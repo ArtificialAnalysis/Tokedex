@@ -33,10 +33,10 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "coreweave-chat-completions--deepseek-ai/DeepSeek-V4-Flash-0731--default",
+          "x-tokedex-deployment": "parasail-chat-completions--google/gemma-4-26B-A4B-it--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-model": "deepseek-ai/DeepSeek-V4-Flash-0731",
-          "x-tokedex-provider": "coreweave",
+          "x-tokedex-model": "google/gemma-4-26B-A4B-it",
+          "x-tokedex-provider": "parasail",
           "x-tokedex-strategy": "routing.ordered.v1"
         },
         "body": {
@@ -63,9 +63,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.novita.ai/openai/v1/chat/completions",
+      "url": "https://api.siliconflow.com/v1/chat/completions",
       "body": {
-        "model": "deepseek/deepseek-v4-flash-0731",
+        "model": "google/gemma-4-26B-A4B-it",
         "messages": [
           {
             "role": "user",
@@ -81,7 +81,6 @@
           }
         ],
         "max_tokens": 64,
-        "separate_reasoning": true,
         "stream": false
       },
       "headers": {
@@ -94,9 +93,9 @@
     },
     {
       "method": "POST",
-      "url": "https://api.novita.ai/openai/v1/chat/completions",
+      "url": "https://api.siliconflow.com/v1/chat/completions",
       "body": {
-        "model": "deepseek/deepseek-v4-flash-0731",
+        "model": "google/gemma-4-26B-A4B-it",
         "messages": [
           {
             "role": "user",
@@ -112,7 +111,6 @@
           }
         ],
         "max_tokens": 64,
-        "separate_reasoning": true,
         "stream": false
       },
       "headers": {
@@ -125,9 +123,9 @@
     },
     {
       "method": "POST",
-      "url": "https://api.novita.ai/openai/v1/chat/completions",
+      "url": "https://api.siliconflow.com/v1/chat/completions",
       "body": {
-        "model": "deepseek/deepseek-v4-flash-0731",
+        "model": "google/gemma-4-26B-A4B-it",
         "messages": [
           {
             "role": "user",
@@ -143,7 +141,6 @@
           }
         ],
         "max_tokens": 64,
-        "separate_reasoning": true,
         "stream": false
       },
       "headers": {
@@ -156,9 +153,9 @@
     },
     {
       "method": "POST",
-      "url": "https://api.inference.wandb.ai/v1/chat/completions",
+      "url": "https://api.parasail.io/v1/chat/completions",
       "body": {
-        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "model": "google/gemma-4-26B-A4B-it",
         "messages": [
           {
             "role": "user",
@@ -173,7 +170,7 @@
             "content": "Go on."
           }
         ],
-        "max_completion_tokens": 64,
+        "max_tokens": 64,
         "stream": false
       },
       "headers": {
@@ -206,5 +203,5 @@
       }
     }
   },
-  "caseDigest": "a654024b6b327520dbacdfdcf4df404751e4ec75414426515a4da47e167dae59"
+  "caseDigest": "78eb326fed46447d3656673e76b7aa82ba6e683f398238f1884049b6625081c3"
 }

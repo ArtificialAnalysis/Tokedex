@@ -1,3 +1,4 @@
+import { addressedGroupRoutes } from '@tokedex/provider-configuration/address-routes';
 import { upstreamCapabilityFailure } from '@tokedex/provider-configuration/upstream-capability-errors';
 import { mixesContinuationDomains } from '@tokedex/provider-configuration/vertex-hosts';
 import { providerAllowed, snapshotProviderConfinement, type ProviderConfinementLayer } from '../provider-confinement.js';
@@ -26,13 +27,14 @@ import type {
   StrategyTreeError,
   TrustedModelMetadata,
 } from '@tokedex/provider-configuration';
-import { canonicalJson, type JsonValue, operatorStrategyIdentity, reviewedModelGroupStrategyIdentity, compiledStrategyTree, strategyTreeProviderSelections, parseStrategyTreeValue, strategyTreeFactSources, evaluateEffortRankings, rankEffortTable, type EffortBasis, type EffortRanking, type EffortRankings, type StrategyTreeEvaluation, type StrategyTreeMember, type StrategyTreeSelectionKeys } from '@tokedex/provider-configuration/strategy';
+import { canonicalJson, type JsonValue, operatorStrategyIdentity, reviewedModelGroupStrategyIdentity, compiledStrategyTree, strategyTreeProviderSelections, parseStrategyTreeValue, strategyTreeFactSources, evaluateEffortRankings, offeredRankingEfforts, rankEffortTable, type EffortBasis, type EffortRanking, type EffortRankings, type StrategyTreeEvaluation, type StrategyTreeMember, type StrategyTreeSelectionKeys } from '@tokedex/provider-configuration/strategy';
 import { parseServingSelection, type CompiledServingSelection } from './serving-selection.js';
 import { evaluateModelGroupSelection } from './strategy-tree.js';
 import { resolveShadowRouterPool, type RouterSelectionFacts, type ShadowRouterAmbiguity, type ShadowRouterDefinition, type ShadowRouterUnavailable } from './shadow-router.js';
 import { modelGroupAttemptBudgetMaximum, projectionContractJson, projectModelGroupDialects } from '@tokedex/provider-configuration/model-group-projection';
-import { assertClassifiedChatControlBindings, inParameterDomain, isParameterDomainSubset, isParameterDomainCovered } from '@tokedex/provider-configuration/behavior-coverage';
+import { admitsDefaultReasoningSummary, assertClassifiedChatControlBindings, inParameterDomain, isParameterDomainSubset, isParameterDomainCovered } from '@tokedex/provider-configuration/behavior-coverage';
 import { CHAT_CONTROL_REQUIREMENTS, evaluateMemberBehavior, pairedBehaviorBindings } from './request-behavior.js';
+import { emulatesStopSequences, stopEmulatingProvider, withoutStop } from './stop-emulation.js';
 import {
   ConfigurationError,
   countInputTokens,
@@ -783,6 +785,12 @@ export interface CompiledClientProfile {
   readonly reasoningSummaries?: readonly string[];
   /** Fidelity modes in which this route admits Responses function-tool namespaces. */
   readonly toolNamespaceModes?: readonly FidelityPolicy[];
+  /** Every serving member carries a native Chat prompt cache key. */
+  readonly supportsScopedChatCaching?: true;
+  readonly maxToolDefinitions?: number;
+  readonly requiresExplicitToolChoice?: true;
+  /** Every serving member runs OpenAI's tool search. */
+  readonly toolSearch?: true;
   readonly fidelityModes: readonly ('strict' | 'best_effort')[];
   readonly contextWindowTokens?: number;
   readonly maxOutputTokens?: number;
@@ -790,6 +798,7 @@ export interface CompiledClientProfile {
 
 /** A non-executable, immutable description of an admitted public Group. */
 export interface CompiledGroupInventory {
+  readonly whenUnavailableGroupId?: string;
   /** Catalogue provider identities for operator provider selection, independent of readiness. */
   readonly providerIds?: readonly string[];
   /** The sealed routing strategy that orders the Group's members, such as `routing.ordered.v1`. */
@@ -1379,11 +1388,13 @@ function largestKnown(values: readonly (number | undefined)[]): number | undefin
 const CLIENT_PROFILES = new WeakMap<CompiledPublicGroup, CompiledClientProfile>();
 
 function groupClientProfile(group: CompiledPublicGroup, readyMembers?: readonly CompiledGroupMember[]): CompiledClientProfile {
+  const members = APPROVED_GROUPS.get(group)!.members;
+  if (readyMembers?.length && readyMembers.length !== members.length) return computedGroupClientProfile(group, readyMembers);
   let profile = CLIENT_PROFILES.get(group);
-  if (profile === undefined) CLIENT_PROFILES.set(group, profile = computedGroupClientProfile(group));
-  if (readyMembers === undefined || profile.toolNamespaceModes === undefined || readyMembers.length === APPROVED_GROUPS.get(group)!.members.length) return profile;
-  const { toolNamespaceModes: _modes, ...rest } = profile;
-  return Object.freeze({ ...rest, ...toolNamespaceProfile(groupToolNamespaceModes(group, readyMembers)) });
+  if (profile === undefined) CLIENT_PROFILES.set(group, profile = computedGroupClientProfile(group, members));
+  if (readyMembers?.length !== 0 || (profile.toolNamespaceModes === undefined && profile.supportsScopedChatCaching === undefined)) return profile;
+  const { toolNamespaceModes: _modes, supportsScopedChatCaching: _cacheKey, ...rest } = profile;
+  return Object.freeze(rest);
 }
 
 function toolNamespaceProfile(modes: readonly FidelityPolicy[]): Pick<CompiledClientProfile, 'toolNamespaceModes'> {
@@ -1412,7 +1423,7 @@ function groupToolNamespaceModes(group: CompiledPublicGroup, members: readonly C
   )));
 }
 
-function computedGroupClientProfile(group: CompiledPublicGroup): CompiledClientProfile {
+function computedGroupClientProfile(group: CompiledPublicGroup, profileMembers: readonly CompiledGroupMember[]): CompiledClientProfile {
   const approved = APPROVED_GROUPS.get(group)!;
   const parameterValues = (bindings: readonly BehaviorContractBinding[], parameterId: string): readonly string[] => sharedValues(bindings
     .flatMap((binding) => binding.parameterBindings)
@@ -1421,7 +1432,7 @@ function computedGroupClientProfile(group: CompiledPublicGroup): CompiledClientP
       const domain = approved.parameterDomains.get(binding.parameterDomainId)?.domain;
       return domain?.kind === 'enum' ? domain.values.filter((value): value is string => typeof value === 'string') : [];
     }));
-  const members = approved.members.map((member) => member.binding.deployment);
+  const members = profileMembers.map((member) => member.binding.deployment);
   const operation = approved.group.operation;
   const sharedParameterValues = (parameterId: string): readonly string[] => sharedValues([
     parameterValues(operation.effectiveBehaviorBindings, parameterId),
@@ -1429,36 +1440,76 @@ function computedGroupClientProfile(group: CompiledPublicGroup): CompiledClientP
   ]);
   const contextWindowTokens = largestKnown(members.map((member) => member.limits.contextWindowTokens));
   const maxOutputTokens = largestKnown(members.map((member) => member.limits.maxOutputTokens));
+  const requiresExplicitToolChoice = members.length > 0 && members.every((member) => member.operations.find((entry) => entry.operationId === operation.operationId)?.requiresExplicitToolChoice);
+  const maxToolDefinitions = largestKnown(members.map((member) => member.operations.find((entry) => entry.operationId === operation.operationId)!.maxToolDefinitions));
   const reasoningSummaries = sharedParameterValues('reasoning.summary');
-  const providerHosted = approved.members.some(({ binding }) => approvedProviderHosted(binding));
+  const providerHosted = profileMembers.some(({ binding }) => approvedProviderHosted(binding));
+  const toolSearch = members.every((member) => member.operations.find((entry) => entry.operationId === operation.operationId)!.effectiveBehaviorBindings
+    .some(({ behaviorContractId }) => approved.behaviorContracts.get(behaviorContractId)?.capabilityId === 'tools.tool-search'));
   return Object.freeze({
     providerDialectIds: Object.freeze([operation.providerDialectId]),
     reasoningEfforts: clientEffortValues(sharedParameterValues('reasoning.effort'), group.group.clientDialectId, providerHosted),
     reasoningModes: sharedParameterValues('reasoning.mode'),
     ...(reasoningSummaries.length === 0 ? {} : { reasoningSummaries }),
-    ...toolNamespaceProfile(groupToolNamespaceModes(group, approved.members)),
+    ...toolNamespaceProfile(groupToolNamespaceModes(group, profileMembers)),
+    ...(operation.clientDialectId === 'openai.chat-completions' && operation.providerDialectId === 'openai.chat-completions'
+      && profileMembers.length > 0 && profileMembers.every(({ binding }) => binding.implementation.supportsScopedChatCaching === true) ? { supportsScopedChatCaching: true as const } : {}),
+    ...(toolSearch ? { toolSearch } : {}),
     fidelityModes: Object.freeze([...operation.fidelityAdmission.requestModes]),
     ...(contextWindowTokens === undefined ? {} : { contextWindowTokens }),
+    ...(maxToolDefinitions === undefined ? {} : { maxToolDefinitions }),
+    ...(requiresExplicitToolChoice ? { requiresExplicitToolChoice: true as const } : {}),
     ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
   });
 }
 
+// A router can select a deployment that accepts disabled reasoning, even when
+// the named Group does not recommend that setting across all its deployments.
+function rankingCandidateProfile(group: CompiledPublicGroup, members = APPROVED_GROUPS.get(group)!.members): CompiledClientProfile {
+  const profile = groupClientProfile(group, members);
+  if (profile.reasoningEfforts.includes('none')) return profile;
+  const approved = APPROVED_GROUPS.get(group)!;
+  const canDisable = members.some(({ binding: { deployment } }) => deploymentEfforts(approved,
+    deployment.operations.find((operation) => operation.operationId === group.group.operation.operationId)).includes('none'));
+  return canDisable ? Object.freeze({ ...profile, reasoningEfforts: Object.freeze(['none', ...profile.reasoningEfforts]) }) : profile;
+}
+
 // A ModelGroup may send a request to any candidate Group, with no limit filter
-// across them, so it keeps the smallest of their advertised limits.
-function modelGroupClientProfile(candidates: readonly CompiledPublicGroup[], namespaceModesFor: (group: CompiledPublicGroup) => readonly FidelityPolicy[] | undefined): CompiledClientProfile {
-  const profiles = candidates.map((group) => groupClientProfile(group));
-  const namespaceModes = candidates.map(namespaceModesFor).filter((modes) => modes !== undefined);
+// across them, so it keeps the smallest of their advertised limits. A candidate
+// refuses output over its own maximum, whatever the others leave unstated.
+function modelGroupClientProfile(approved: ApprovedModelGroup, readyProfileFor: (group: CompiledPublicGroup) => CompiledClientProfile | undefined): CompiledClientProfile {
+  const configured = approved.candidates.map((group) => groupClientProfile(group));
+  const ready = new Map<string, CompiledClientProfile>();
+  for (const group of approved.candidates) {
+    const profile = readyProfileFor(group);
+    if (profile !== undefined) ready.set(group.group.canonicalModelId, profile);
+  }
+  const profiles = ready.size ? [...ready.values()] : configured;
+  const allConfigured = approved.candidates.every((group, index) => ready.get(group.group.canonicalModelId) === configured[index]);
+  const efforts = approved.efforts;
+  const reasoningEfforts = efforts === undefined ? sharedValues(profiles.map((profile) => profile.reasoningEfforts))
+    // Unavailable inventory rows retain their configured profile for inspection.
+    : ready.size === 0 || allConfigured ? efforts.offered
+    : offeredRankingEfforts(efforts, (id, effort) => ready.get(id)?.reasoningEfforts.includes(effort) === true);
   const contextWindowTokens = smallestKnown(profiles.map((profile) => profile.contextWindowTokens));
-  const maxOutputTokens = smallestKnown(profiles.map((profile) => profile.maxOutputTokens));
+  const maxOutputTokens = smallestKnown(profiles.map((profile) => profile.maxOutputTokens).filter((value) => value !== undefined));
+  const requiresExplicitToolChoice = profiles.length > 0 && profiles.every((profile) => profile.requiresExplicitToolChoice);
+  const maxToolDefinitions = largestKnown(profiles.map((profile) => profile.maxToolDefinitions));
+  const fidelityModes = sharedValues(profiles.map((profile) => profile.fidelityModes));
   const reasoningSummaries = sharedValues(profiles.map((profile) => profile.reasoningSummaries ?? []));
   return Object.freeze({
     providerDialectIds: Object.freeze([...new Set(profiles.flatMap((profile) => profile.providerDialectIds))]),
-    reasoningEfforts: sharedValues(profiles.map((profile) => profile.reasoningEfforts)),
+    reasoningEfforts,
     reasoningModes: sharedValues(profiles.map((profile) => profile.reasoningModes)),
     ...(reasoningSummaries.length === 0 ? {} : { reasoningSummaries }),
-    ...toolNamespaceProfile(sharedValues(namespaceModes)),
-    fidelityModes: sharedValues(profiles.map((profile) => profile.fidelityModes)),
+    // Each candidate is admitted on its own, so namespaced tools reach one that takes them.
+    ...toolNamespaceProfile(fidelityModes.filter((mode) => [...ready.values()].some((profile) => profile.toolNamespaceModes?.includes(mode)))),
+    ...(ready.size > 0 && profiles.every((profile) => profile.supportsScopedChatCaching) ? { supportsScopedChatCaching: true as const } : {}),
+    ...(profiles.every((profile) => profile.toolSearch) ? { toolSearch: true as const } : {}),
+    fidelityModes,
     ...(contextWindowTokens === undefined ? {} : { contextWindowTokens }),
+    ...(maxToolDefinitions === undefined ? {} : { maxToolDefinitions }),
+    ...(requiresExplicitToolChoice ? { requiresExplicitToolChoice: true as const } : {}),
     ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
   });
 }
@@ -1468,13 +1519,15 @@ function exceedsDeploymentOutputMaximum(request: CanonicalResponseRequest, deplo
   return request.maxOutputTokens != null && maximum !== undefined && request.maxOutputTokens > maximum;
 }
 
-function groupRoute(group: CompiledPublicGroup, readyMembers?: readonly CompiledGroupMember[]): CompiledGroupRoute {
-  const contextWindowTokens = groupContextWindowTokens(group);
+function groupRoute(group: CompiledPublicGroup, readyMembers?: readonly CompiledGroupMember[], serving = group): CompiledGroupRoute {
+  const clientProfile = groupClientProfile(serving, readyMembers);
+  const { contextWindowTokens } = clientProfile;
   const providerManagedFallback = APPROVED_GROUPS.get(group)?.providerManagedFallback;
   return Object.freeze({
     providerIds: Object.freeze([...new Set((APPROVED_GROUPS.get(group)?.members ?? []).map((member) => member.binding.deployment.providerId))].sort()),
+    ...(group.group.routing.whenUnavailableGroupId === undefined ? {} : { whenUnavailableGroupId: group.group.routing.whenUnavailableGroupId }),
     routingStrategyId: group.group.routingStrategy.routingStrategyId,
-    clientProfile: groupClientProfile(group, readyMembers),
+    clientProfile,
     configurationRevision: group.configurationRevision,
     configurationContentDigest: group.configurationContentDigest,
     tenantId: group.tenantId,
@@ -1501,11 +1554,9 @@ function groupRoute(group: CompiledPublicGroup, readyMembers?: readonly Compiled
 }
 
 function modelGroupRoute(handle: CompiledPublicModelGroup, approved: ApprovedModelGroup,
-  namespaceModesFor = (group: CompiledPublicGroup): readonly FidelityPolicy[] | undefined => groupClientProfile(group).toolNamespaceModes ?? []): CompiledModelGroupRoute {
-  const clientProfile = modelGroupClientProfile(approved.candidates, namespaceModesFor);
+  readyProfileFor: (group: CompiledPublicGroup) => CompiledClientProfile | undefined = groupClientProfile): CompiledModelGroupRoute {
   return Object.freeze({
-    clientProfile: approved.efforts === undefined ? clientProfile
-      : Object.freeze({ ...clientProfile, reasoningEfforts: approved.efforts.offered }),
+    clientProfile: modelGroupClientProfile(approved, readyProfileFor),
     configurationRevision: handle.configurationRevision,
     configurationContentDigest: handle.configurationContentDigest,
     tenantId: handle.tenantId,
@@ -2481,7 +2532,7 @@ function approveModelGroupRows(
       const rankings = modelGroup.strategySource !== 'reviewed' ? undefined : evaluateEffortRankings(tree, members, { sources, endpointIds, strategy: strategyFacts,
         acceptedEfforts: (member) => {
           const candidate = candidates.find((entry) => entry.group.canonicalModelId === member.modelId);
-          return candidate === undefined ? [] : groupClientProfile(candidate).reasoningEfforts;
+          return candidate === undefined ? [] : rankingCandidateProfile(candidate).reasoningEfforts;
         } });
       const efforts = rankings === undefined ? undefined : deepFreeze(rankings);
       const selection = efforts === undefined ? pinnedSelection : efforts.best.selection;
@@ -2654,6 +2705,65 @@ export function admitInstalledRouters(base: AdmittedCompiledGroupPlan, catalogue
     : { id: entry.id, status: entry.state, reason: entry.code }) });
   const plan = registeredPlan(effective.input, effective.createComposition(), Object.freeze({ ...execution.compilation, modelGroups, unavailableRouters, installedRouters, ...indexCompiledGroups(execution.compilation.groups, modelGroups) }), review);
   return Object.freeze({ plan, resolutions: deepFreeze(resolutions) });
+}
+
+/** Build output: the installed routers' approved rows over one build-validated Group index. Never caller input. */
+export interface PrecomputedInstalledRouters {
+  readonly schemaVersion: 'engine-router-index.v1';
+  readonly configurationContentDigest: string;
+  readonly closureDigest: string;
+  readonly modelGroups: readonly (PrecomputedCompiledGroups['modelGroups'][number] & {
+    readonly row: CompiledModelGroup;
+    readonly detachedAuthority: string;
+  })[];
+  readonly unavailableRouters: readonly (readonly [string, string])[];
+  readonly installedRouters: AdmittedCompiledGroupPlan['installedRouters'];
+}
+
+/** Run installed router admission offline and keep what serving reads, without the review. */
+export function precomputeInstalledRouters(base: AdmittedCompiledGroupPlan, catalogueRevision: string, artifact: InstalledRouterAuthority, closureDigest: string): PrecomputedInstalledRouters {
+  const { plan } = admitInstalledRouters(base, catalogueRevision, artifact, closureDigest);
+  const own = new Set(ADMITTED_PLANS.get(base)!.compilation.modelGroups);
+  const { compilation } = ADMITTED_PLANS.get(plan)!;
+  return {
+    schemaVersion: 'engine-router-index.v1',
+    configurationContentDigest: base.input.contentDigest,
+    closureDigest,
+    modelGroups: compilation.modelGroups.filter((handle) => !own.has(handle)).map((handle) => {
+      const { modelGroup, dialect, candidates, ...record } = APPROVED_MODEL_GROUPS.get(handle)!;
+      return { handle, modelGroupId: modelGroup.modelGroupId, clientDialectId: dialect.clientDialectId,
+        candidateGroupIds: candidates.map((group) => group.group.groupId), ...record, row: modelGroup, detachedAuthority: DETACHED_ROUTER_AUTHORITY.get(handle)! };
+    }),
+    unavailableRouters: [...compilation.unavailableRouters ?? []],
+    installedRouters: plan.installedRouters,
+  };
+}
+
+/**
+ * Restore build-proven router admission over the plan it was precomputed on, as
+ * `restoreBuildValidatedCompiledGroups` restores Groups: no resolution or ranking runs.
+ */
+export function restoreBuildValidatedInstalledRouters(base: AdmittedCompiledGroupPlan, index: PrecomputedInstalledRouters, closureDigest: string): AdmittedCompiledGroupPlan {
+  const record = ADMITTED_PLANS.get(base);
+  if (record === undefined) throw new CompiledGroupError('Unknown admitted Group plan');
+  if (index.schemaVersion !== 'engine-router-index.v1' || index.closureDigest !== closureDigest || index.configurationContentDigest !== base.input.contentDigest) {
+    throw new CompiledGroupError('Precomputed installed routers do not match admitted authority');
+  }
+  deepFreeze(index);
+  const handles = index.modelGroups.map((entry) => {
+    const handle = new CompiledPublicModelGroup(entry.handle);
+    APPROVED_MODEL_GROUPS.set(handle, Object.freeze({ modelGroup: entry.row, providerConfined: entry.providerConfined,
+      dialect: entry.row.clientDialects.find((dialect) => dialect.clientDialectId === entry.clientDialectId)!,
+      candidates: Object.freeze(entry.candidateGroupIds.map((id) => record.compilation.byId.get(id)!)), tree: entry.tree, selection: entry.selection,
+      ...(entry.efforts === undefined ? {} : { efforts: entry.efforts }),
+      ...(entry.strategyErrors === undefined ? {} : { strategyErrors: entry.strategyErrors }) }));
+    DETACHED_ROUTER_AUTHORITY.set(handle, entry.detachedAuthority);
+    return handle;
+  });
+  const modelGroups = Object.freeze([...record.compilation.modelGroups, ...handles]);
+  return registeredPlan(base.input, base.createComposition(), Object.freeze({ ...record.compilation, modelGroups,
+    unavailableRouters: new Map(index.unavailableRouters), installedRouters: index.installedRouters,
+    ...indexCompiledGroups(record.compilation.groups, modelGroups) }));
 }
 
 /** Rank an unaddressed row without registering it. Checkout diagnostics only. */
@@ -4121,6 +4231,13 @@ function withoutManualMode(group: CompiledPublicGroup, request: CanonicalRespons
   return { ...request, reasoning: budget };
 }
 
+// A Chat or Messages client cannot name a stored response, and neither API
+// stores by default, so a translated Responses call keeps nothing upstream.
+function translatedStateless(group: CompiledPublicGroup, request: CanonicalResponseRequest): CanonicalResponseRequest {
+  if (group.group.operation.providerDialectId !== 'openai.responses' || group.group.projectionContract.clientDialectId === 'openai.responses') return request;
+  return { ...request, store: false };
+}
+
 // On Google's replay contract a custody history the caller rewrote (for
 // example by compacting it) goes on unrestored and unpinned. Its calls then
 // reach the codec's loss point: strict refuses them, naming the call, and
@@ -4140,6 +4257,8 @@ interface RequestBehaviorAdmission {
   readonly budgetLeveled?: { readonly effort: ReasoningEffort; readonly loss: FidelityDegradation };
   /** Stop sequences the member's upstream refuses, left out of the request, cleared for best effort. */
   readonly stopOmitted?: FidelityDegradation;
+  /** A seed the member's native operation has no field for, left out of the request, cleared for best effort. */
+  readonly seedOmitted?: FidelityDegradation;
 }
 
 /**
@@ -4176,9 +4295,14 @@ function stopRequested(request: CanonicalResponseRequest): boolean {
   return typeof request.stop === 'string' ? request.stop.length > 0 : (request.stop?.length ?? 0) > 0;
 }
 
-/** The request as sent once its stop sequences are left out. */
-function withoutStop(request: CanonicalResponseRequest): CanonicalResponseRequest {
-  const { stop: _stop, ...rest } = request;
+/** The seed omission a native operation with no seed carries, whatever its degradation id. */
+function seedDecision(decision: CompiledDegradationDecision): boolean {
+  return decision.when.semanticFeatureId === 'operational.seed' && decision.when.canonicalPath === '$.seed' && decision.action === 'omit';
+}
+
+/** The request as sent once its seed is left out. */
+function withoutSeed(request: CanonicalResponseRequest): CanonicalResponseRequest {
+  const { seed: _seed, ...rest } = request;
   return rest;
 }
 
@@ -4249,6 +4373,25 @@ function withMemberDefaultEffort(group: CompiledPublicGroup, member: CompiledGro
   return prepared;
 }
 
+// Maps a request given its Group's default summary to the request admission judged.
+const DEFAULT_SUMMARY_BASE = new WeakMap<CanonicalResponseRequest, CanonicalResponseRequest>();
+
+/** The Group's default summary on a member that admits it, outside the Group's own ceiling. */
+function withMemberDefaultSummary(
+  group: CompiledPublicGroup,
+  approved: ApprovedCompiledGroup,
+  operation: CompiledDeployment['operations'][number],
+  request: CanonicalResponseRequest,
+): CanonicalResponseRequest {
+  const summary = group.group.operation.defaultReasoningSummary;
+  // A preserved native body is forwarded as the caller sent it.
+  if (summary === undefined || request.reasoning?.summary !== undefined || nativeRequestPreservationCapability(request) !== undefined) return request;
+  if (!admitsDefaultReasoningSummary(operation.effectiveBehaviorBindings, summary, (id) => approved.parameterDomains.get(id)?.domain)) return request;
+  const summarized = carryRequestAdmission(request, { ...request, reasoning: { ...request.reasoning, summary } });
+  DEFAULT_SUMMARY_BASE.set(summarized, request);
+  return summarized;
+}
+
 function exercisedBehaviorBindings(selected: readonly BehaviorContractBinding[], stated: readonly string[]): readonly BehaviorContractBinding[] {
   const exercised = selected.filter((binding) => binding.parameterBindings.some((parameter) => stated.includes(parameter.parameterId)));
   return exercised.length > 0 ? exercised : selected;
@@ -4298,6 +4441,7 @@ export function compiledRequestDecisionRelevant(
   if (decision.degradationId === TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID) return tools;
   if (decision.degradationId === FORCED_TOOL_CHOICE_REQUIRES_EFFORT_NONE_DEGRADATION_ID) return forcedToolChoice(request);
   if (decision.degradationId === REFUSED_STOP_SEQUENCES_DEGRADATION_ID) return stopRequested(request);
+  if (seedDecision(decision)) return request.seed != null;
   if (projection && ![...projection.fidelityAdmission.degradationDecisions, ...projection.reviewedDegradationApprovals ?? []].some((entry) => sameJson(entry, decision))) return false;
   // The custom-tool projection reshapes only a declared custom tool or custom-tool history.
   if (decision.when.semanticFeatureId === 'operational.custom-tool') return CANONICAL_REQUEST_CAPABILITIES['tools.custom-roundtrip']!(request);
@@ -4328,6 +4472,14 @@ function assertRequestBehavior(
   // A member's own decisions, not the Group's union, say what it serves.
   const memberOperation = member.binding.deployment.operations.find((operation) => operation.operationId === group.group.operation.operationId);
   if (memberOperation === undefined) throw new CompiledGroupError('admitted member operation is missing');
+  const choice = incoming.toolChoice;
+  const automatic = choice === undefined || choice === null || choice === 'auto' || (typeof choice === 'object' && choice.type === 'allowed_tools' && choice.mode === 'auto');
+  if (memberOperation.requiresExplicitToolChoice && incoming.tools?.length && automatic) {
+    throw new FidelityError([{ path: '$.toolChoice', feature: 'Tool declarations require an explicit tool choice', fidelity: 'unsupported' }], 'request');
+  }
+  if (memberOperation.maxToolDefinitions !== undefined && (incoming.tools?.length ?? 0) > memberOperation.maxToolDefinitions) {
+    throw new FidelityError([{ path: '$.tools', feature: 'Declared tool count exceeds the deployment maximum', fidelity: 'unsupported' }], 'request');
+  }
   const providerHosted = approvedProviderHosted(member.binding);
   if (providerHosted || member.binding.deployment.providerId === 'operator') {
     if (Object.keys(incoming.reasoning?.extensions ?? {}).length > 0) {
@@ -4385,7 +4537,7 @@ function assertRequestBehavior(
       const control = controls.find((entry) => entry.capabilityId === result.capabilityId);
       if (control === undefined) throw new CompiledGroupError('Invalid classified control authority');
       const decision = own.degradationDecisions.find((candidate) => (
-        candidate.operationId === 'chat.completions' && candidate.when.semanticFeatureId === control.semanticFeatureId
+        candidate.operationId === group.group.operation.operationId && candidate.when.semanticFeatureId === control.semanticFeatureId
         && candidate.when.canonicalPath === control.path && candidate.semanticClass === 'operational'
         && candidate.action === 'forward_unhonoured' && candidate.resultContract.kind === 'reported-degradation'
         && candidate.resultContract.reportCode === control.reportCode
@@ -4501,9 +4653,9 @@ function assertRequestBehavior(
   // they are never forwarded to it. The fact is the route's, whatever the
   // member's fidelity policy: best effort leaves them out and says so only with
   // the member's own reviewed omission, and otherwise the Group's other
-  // members take the request.
+  // members take the request. A member whose stop is emulated never sends it.
   let stopOmitted: FidelityDegradation | undefined;
-  if (memberOperation.stopSequencesRefused === true && stopRequested(request)) {
+  if (memberOperation.stopSequencesRefused === true && !emulatesStopSequences(memberOperation) && stopRequested(request)) {
     const decision = own.degradationDecisions.find((candidate) => candidate.degradationId === REFUSED_STOP_SEQUENCES_DEGRADATION_ID && candidate.action === 'omit');
     const reason = 'This model refuses stop sequences here, so they are left out and the output runs on past them.';
     if (decision === undefined || request.fidelity !== 'best_effort') {
@@ -4518,6 +4670,27 @@ function assertRequestBehavior(
       feature: 'stop sequences',
       action: 'omit',
       source: 'stop',
+      target: 'provider_default',
+      reason,
+    };
+  }
+  // Such a member never receives a seed: best effort omits it where approved for this caller.
+  let seedOmitted: FidelityDegradation | undefined;
+  if (request.seed != null && memberOperation.fidelityAdmission.degradationDecisions.some(seedDecision)) {
+    const decision = own.degradationDecisions.find(seedDecision);
+    const reason = 'This model takes no seed here, so it is left out and sampling is not repeatable.';
+    if (decision === undefined || request.fidelity !== 'best_effort') {
+      throw new FidelityError([{
+        code: 'provider.parameter.unsupported', path: '$.seed',
+        feature: 'seed', fidelity: 'unsupported', reason: `${reason} Best effort sends the request without it.`,
+      }], 'request');
+    }
+    seedOmitted = {
+      code: decision.resultContract.reportCode as FidelityDegradation['code'],
+      path: decision.when.canonicalPath,
+      feature: 'seed',
+      action: 'omit',
+      source: 'seed',
       target: 'provider_default',
       reason,
     };
@@ -4755,6 +4928,7 @@ function assertRequestBehavior(
     ...(effortPinned === undefined ? {} : { effortPinned }),
     ...(budgetLeveled === undefined ? {} : { budgetLeveled }),
     ...(stopOmitted === undefined ? {} : { stopOmitted }),
+    ...(seedOmitted === undefined ? {} : { seedOmitted }),
   };
 }
 
@@ -4793,6 +4967,10 @@ const NATIVE_REPLAY_STATE_TYPES: Readonly<Record<string, readonly string[]>> = O
   // shape, signed by xAI. It holds its own domain: neither host can read the
   // other's signature, and a Group serving both would retry on the other member.
   'xai.messages.conversation': ['anthropic.thinking', 'anthropic.redacted_thinking'],
+  // Meta serves Muse on the Messages wire under its own signature custody.
+  'meta.messages.conversation': ['anthropic.thinking', 'anthropic.redacted_thinking'],
+  // Z.ai serves GLM on the Messages wire under its own signature custody.
+  'zai.messages.conversation': ['anthropic.thinking', 'anthropic.redacted_thinking'],
   'google.generate-content.conversation': ['google.thought_signature'],
   // Gemini on Vertex holds its own domain, reading its family's state type:
   // Vertex and the Gemini API refuse each other's signatures (compiler.ts).
@@ -5320,6 +5498,9 @@ function carryRequestAdmission(from: CanonicalResponseRequest, to: CanonicalResp
   if (DEFAULTED_FIDELITY.has(from)) DEFAULTED_FIDELITY.add(to);
   const selected = EFFORT_SELECTED_BY_ROUTER.get(from);
   if (selected !== undefined && from !== to) EFFORT_SELECTED_BY_ROUTER.set(to, selected);
+  // A copy keeping the Group's default summary, such as Core's per-route request, is still judged without it.
+  const summaryBase = DEFAULT_SUMMARY_BASE.get(from);
+  if (summaryBase !== undefined && from !== to && to.reasoning?.summary === from.reasoning?.summary) DEFAULT_SUMMARY_BASE.set(to, summaryBase);
   return to;
 }
 
@@ -5558,7 +5739,7 @@ function indexCompiledGroups(groups: readonly CompiledPublicGroup[], modelGroups
     byId.set(group.group.groupId, group);
   }
   for (const group of groups) {
-    for (const route of group.group.routing.capabilityRoutes ?? []) {
+    for (const route of addressedGroupRoutes(group.group.routing)) {
       const target = byId.get(route.groupId);
       if (
         target === undefined || target.group.addressable !== false || target.tenantId !== group.tenantId
@@ -5762,7 +5943,7 @@ export class CompiledGroupConfiguration {
   unavailableRouter(address: Parameters<typeof addressKey>[0]): string | undefined { return this.#unavailableRouters?.get(addressKey(address)); }
 
   /** The target at `address`; given the request, the Group that would serve it (see `#routed`). */
-  resolve(address: CompiledPublicAddress, request?: CanonicalResponseRequest): CompiledPublicTarget {
+  resolve(address: CompiledPublicAddress, request?: CanonicalResponseRequest, scope?: CompiledDiscoveryContext): CompiledPublicTarget {
     const target = this.#byAddress.get(addressKey(address));
     if (target === undefined) throw new CompiledGroupError('public address is missing, stale, or does not match this dialect', { kind: 'NotFound' });
     if (target instanceof CompiledPublicModelGroup) {
@@ -5770,7 +5951,7 @@ export class CompiledGroupConfiguration {
       return target;
     }
     if (!target.group.enabled) throw new CompiledGroupError(`Group ${target.group.groupId} is disabled`, { kind: 'NotFound' });
-    return request === undefined ? target : this.#routed(target, request);
+    return request === undefined ? target : this.#routed(this.#availableTransport(target, scope), request);
   }
 
   /**
@@ -5795,6 +5976,34 @@ export class CompiledGroupConfiguration {
     return source;
   }
 
+  /** Select a transport before a first dispatch. An upstream error never changes the Group. */
+  #availableTransport(source: CompiledPublicGroup, context?: CredentialContext): CompiledPublicGroup {
+    const id = source.group.routing.whenUnavailableGroupId;
+    if (id === undefined) return source;
+    const alternate = this.#byId.get(id);
+    const ready = (group: CompiledPublicGroup) => this.#approval(group).members.some(({ binding: { deployment } }) => this.#discoverable(context, group.tenantId, deployment));
+    return alternate?.group.enabled && !ready(source) && ready(alternate) ? alternate : source;
+  }
+
+  async #servingTransport(handle: CompiledPublicGroup, request: CanonicalResponseRequest, context: CompiledExecutionContext): Promise<CompiledPublicGroup> {
+    const source = this.#admitted(handle);
+    const alternate = source.group.routing.whenUnavailableGroupId;
+    if (alternate === undefined) return this.#routed(source, request);
+    // Stored turns and public tool calls retain the transport that issued them, even if another key becomes ready.
+    const storage = context.publicToolReplayStorage;
+    const custody = storage !== undefined && hasPublicToolReplayHandles(request.input)
+      ? await publicToolReplayRecordAuthority(context.ownerKey, request.input, storage.store, this.#ports.now ?? storage.now)
+      : undefined;
+    const pin = context.requiredServingReceipt?.root.groupId ?? custody?.groupId;
+    if (pin !== undefined) {
+      if ((custody !== undefined && (custody.modelGroupId !== undefined || custody.groupId !== pin))
+        || (pin !== source.group.groupId && pin !== alternate)) throw new ResponseContinuationKeyError('Stored turn belongs to another Group.');
+      // Receipt validation and custody restoration check the full authority and credential on that transport.
+      return this.#admitted(this.#byId.get(pin)!);
+    }
+    return this.#routed(this.#availableTransport(source, context), request);
+  }
+
   #prepareMemberRequest(group: CompiledPublicGroup, member: CompiledGroupMember, request: CanonicalResponseRequest, purpose: 'execute' | 'count' = 'execute'): CanonicalResponseRequest {
     const { deployment } = member.binding;
     if (exceedsDeploymentOutputMaximum(request, deployment)) {
@@ -5815,17 +6024,19 @@ export class CompiledGroupConfiguration {
     }
     const bindings = operation.effectiveBehaviorBindings.filter((binding) => group.group.operation.effectiveBehaviorBindings.some((ceiling) => ceiling.behaviorContractId === binding.behaviorContractId));
     const admission = assertRequestBehavior(group, approved, member, request, bindings);
-    if (nativeRequestPreservationCapability(request) !== undefined && (admission.dropped.length > 0 || admission.effortPinned !== undefined || admission.budgetLeveled !== undefined || admission.stopOmitted !== undefined)) throw unsupportedRequestError('member transformation cannot preserve the native request');
+    if (nativeRequestPreservationCapability(request) !== undefined && (admission.dropped.length > 0 || admission.effortPinned !== undefined || admission.budgetLeveled !== undefined || admission.stopOmitted !== undefined || admission.seedOmitted !== undefined)) throw unsupportedRequestError('member transformation cannot preserve the native request');
     const defaulted = withMemberDefaultEffort(group, member, request);
     const dropped = dropUnboundControls(group, defaulted, admission.dropped);
     const pinned = admission.effortPinned === undefined ? dropped.request : { ...dropped.request, reasoning: { ...dropped.request.reasoning, effort: 'none' as const } };
     const leveled = admission.budgetLeveled === undefined ? pinned : withBudgetAsLevel(pinned, admission.budgetLeveled.effort);
-    const prepared = admission.stopOmitted === undefined ? leveled : withoutStop(leveled);
+    const stopped = admission.stopOmitted === undefined ? leveled : withoutStop(leveled);
+    const prepared = admission.seedOmitted === undefined ? stopped : withoutSeed(stopped);
     const losses = [
       ...dropped.degradations, ...admission.approximated,
       ...(admission.effortPinned === undefined ? [] : [admission.effortPinned]),
       ...(admission.budgetLeveled === undefined ? [] : [admission.budgetLeveled.loss]),
       ...(admission.stopOmitted === undefined ? [] : [admission.stopOmitted]),
+      ...(admission.seedOmitted === undefined ? [] : [admission.seedOmitted]),
     ];
     // A member serves only what it admits itself, the projection's
     // degradations included: a strict member is skipped for a request that
@@ -5838,7 +6049,7 @@ export class CompiledGroupConfiguration {
     approvedCompiledRequestGuard(member.binding, operation.operationId)(effective);
     const declared = PROJECTION_DEGRADATIONS.get(request) ?? [];
     if (losses.length + declared.length > 0) PROJECTION_DEGRADATIONS.set(effective, Object.freeze([...declared, ...losses]));
-    return effective;
+    return withMemberDefaultSummary(group, approved, operation, effective);
   }
 
   #memberAdmits(group: CompiledPublicGroup, member: CompiledGroupMember, request: CanonicalResponseRequest, admitted?: readonly FidelityDegradation[]): boolean {
@@ -5846,16 +6057,17 @@ export class CompiledGroupConfiguration {
     const approved = this.#approval(group);
     const operation = member.binding.deployment.operations.find((candidate) => candidate.operationId === group.group.operation.operationId);
     if (operation === undefined) throw new CompiledGroupError('admitted member operation is missing');
+    const base = DEFAULT_SUMMARY_BASE.get(request) ?? request;
     try {
-      if (withMemberDefaultEffort(group, member, request) !== request) return false;
-      const admission = assertRequestBehavior(group, approved, member, request, operation.effectiveBehaviorBindings.filter((binding) => group.group.operation.effectiveBehaviorBindings.some((ceiling) => ceiling.behaviorContractId === binding.behaviorContractId)));
+      if (withMemberDefaultEffort(group, member, base) !== base) return false;
+      const admission = assertRequestBehavior(group, approved, member, base, operation.effectiveBehaviorBindings.filter((binding) => group.group.operation.effectiveBehaviorBindings.some((ceiling) => ceiling.behaviorContractId === binding.behaviorContractId)));
       const disclosed = admitted ?? PROJECTION_DEGRADATIONS.get(request) ?? [];
       // Disclosure coalesces losses at their report-code/path identity. A
       // reviewed pin and its resulting control share that same loss.
       if (admission.approximated.some((loss) => !disclosed.some((entry) => entry.code === loss.code && entry.path === loss.path && entry.action === loss.action))) return false;
       // This is an effective-input check, not permission to silently perform a
       // new member-specific transformation after public preparation.
-      return admission.dropped.length === 0 && admission.effortPinned === undefined && admission.budgetLeveled === undefined && admission.stopOmitted === undefined;
+      return admission.dropped.length === 0 && admission.effortPinned === undefined && admission.budgetLeveled === undefined && admission.stopOmitted === undefined && admission.seedOmitted === undefined;
     } catch (error) {
       if (!admissionRefusal(error)) throw error;
       return false;
@@ -6434,7 +6646,7 @@ export class CompiledGroupConfiguration {
   }
 
   listed(): readonly CompiledPublicGroup[] {
-    return [...this.#byId.values()].filter((group) => group.group.enabled && group.group.discovery.listed && this.#eligibleMembers(group).length > 0);
+    return [...this.#byId.values()].filter((group) => group.group.enabled && group.group.discovery.listed && this.#eligibleMembers(this.#availableTransport(group)).length > 0);
   }
 
   routes(): CompiledRoutes {
@@ -6448,11 +6660,16 @@ export class CompiledGroupConfiguration {
     const context = scope === undefined ? undefined : snapshotCallCredentials(scope);
     const memo: DiscoverableMemo = new Map();
     return Object.freeze([...this.#byId.values()].map((group) => {
-      const ready = this.#discoveryMembers(group, context, [], memo);
+      const alternateId = group.group.routing.whenUnavailableGroupId;
+      const alternate = alternateId === undefined ? undefined : this.#byId.get(alternateId);
+      const primary = this.#discoveryMembers(group, context, [], memo);
+      const serving = primary.length === 0 && alternate?.group.enabled ? alternate : group;
+      const ready = serving === group ? primary : this.#discoveryMembers(serving, context, [], memo);
+      const reachable = alternate?.group.enabled ? [...this.#reachableGroups(group), ...this.#reachableGroups(alternate)] : this.#reachableGroups(group);
       return Object.freeze({
-        ...groupRoute(group, ready),
+        ...groupRoute(group, ready, serving),
         available: ready.length > 0,
-        readyProviderIds: this.#readyProviders(this.#reachableGroups(group), context, [], memo),
+        readyProviderIds: this.#readyProviders(reachable, context, [], memo),
         nativeBatch: this.#batchCapabilities([group], group.group.enabled),
       });
     }));
@@ -6585,17 +6802,22 @@ export class CompiledGroupConfiguration {
       }, context);
       const readyModels = new Set(readiness.candidates.filter(({ available, modelId }) => available
         && (servable === undefined || servable.has(modelId))).map(({ modelId }) => modelId));
+      const readyProfiles = new Map<CompiledPublicGroup, CompiledClientProfile>();
+      const profileFor = approved.efforts === undefined ? groupClientProfile : rankingCandidateProfile;
+      for (const group of approved.candidates) {
+        const modelId = group.group.canonicalModelId;
+        if (!readyModels.has(modelId)) continue;
+        const owner = this.#own(group);
+        const layers = modelGroupProviderLayers(approved.modelGroup, approved.modelGroup.models.find((member) => member.modelId === modelId));
+        const members = owner.#discoveryMembers(group, context, layers, memoFor(owner));
+        const profile = members.length === 0 ? undefined : profileFor(group, members);
+        if (approved.efforts?.disabledOnly.includes(modelId) && !profile?.reasoningEfforts.includes('none')) readyModels.delete(modelId);
+        else if (profile !== undefined) readyProfiles.set(group, profile);
+      }
       const ready = approved.candidates.some(({ group }) => readyModels.has(group.canonicalModelId));
       const unavailableReason = approved.providerConfined ? 'no-ready-candidate' as const : !hasQualifyingMember(approved) ? 'no-qualifying-member' as const : ready ? undefined : 'no-ready-candidate' as const;
       return Object.freeze({
-        ...modelGroupRoute(handle, approved, (group) => {
-          if (!readyModels.has(group.group.canonicalModelId)) return undefined;
-          const owner = this.#own(group);
-          const layers = modelGroupProviderLayers(approved.modelGroup, approved.modelGroup.models.find((member) => member.modelId === group.group.canonicalModelId));
-          const members = owner.#discoveryMembers(group, context, layers, memoFor(owner));
-          // An available Group with no namespace support still vetoes these modes.
-          return members.length === 0 ? undefined : groupClientProfile(group, members).toolNamespaceModes ?? [];
-        }),
+        ...modelGroupRoute(handle, approved, (group) => readyProfiles.get(group)),
         available: unavailableReason === undefined,
         readyProviderIds: Object.freeze([...new Set(approved.dialect.candidates.flatMap((candidate) => {
           const group = this.#candidateGroup(candidate.groupId);
@@ -6706,7 +6928,7 @@ export class CompiledGroupConfiguration {
     const withoutUnbound = dropUnboundControls(group, 'degradations' in result ? result.request : result, behavior.dropped);
     // The public ceiling may reject a pin, but only a selected member may
     // perform it and own its disclosure. A Group union is not that member.
-    const pinned = withoutCarriedOrigins(withoutManualMode(group, withoutUnbound.request));
+    const pinned = translatedStateless(group, withoutCarriedOrigins(withoutManualMode(group, withoutUnbound.request)));
     const declared = [
       ...projectedTools.degradations,
       ...projectedReasoning.degradations,
@@ -7402,6 +7624,40 @@ export class CompiledGroupConfiguration {
     context: CompiledExecutionContext,
     custody: boolean,
   ): Promise<ModelGroupPlan> {
+    try {
+      return await this.#rankedModelGroupPlan(handle, request, context, custody);
+    } catch (error) {
+      if (!(error instanceof CompiledGroupError) || (error.kind !== 'NotFound' && !effortSlotAdmissionRefusal(error))
+        || hasReasoningControl(request) || request.reasoning?.summary != null) throw error;
+      const approved = this.#admittedModelGroup(handle, context);
+      const efforts = approved.efforts;
+      if (!efforts?.disabledOnly.length) throw error;
+      // Keep the ordinary ranking when any ready member qualifies at another setting.
+      // The scored model and the deployment that accepts none must both be in this call's scope.
+      let canDisable = false;
+      for (const candidate of approved.candidates) {
+        const modelId = candidate.group.canonicalModelId;
+        if (!efforts.scored.includes(modelId)) continue;
+        const members = this.#eligibleMembers(candidate, modelGroupProviderContext(approved.modelGroup, candidate, context));
+        if (!members.length) continue;
+        if (!efforts.disabledOnly.includes(modelId) || (sameProtocolTarget(candidate) && nativeRequestPreservationCapability(request) !== undefined)) throw error;
+        if (rankingCandidateProfile(candidate, members).reasoningEfforts.includes('none')) canDisable = true;
+      }
+      if (!canDisable) throw error;
+      const selection = efforts.disabled.selection;
+      return this.#rankedModelGroupPlan(handle, request, context, custody, {
+        selection, sends: new Map(selection.ranked.map(({ modelId }) => [modelId, 'none'])),
+      });
+    }
+  }
+
+  async #rankedModelGroupPlan(
+    handle: CompiledPublicModelGroup,
+    request: CanonicalResponseRequest,
+    context: CompiledExecutionContext,
+    custody: boolean,
+    onlyOff?: RequestRanking,
+  ): Promise<ModelGroupPlan> {
     const admittedGroup = this.#admittedModelGroup(handle, context);
     // Pins read only the admitted candidates, so they resolve before the ranking can refuse.
     const custodyPin = custody ? await this.#modelGroupCustodyPin(handle, admittedGroup, request, context) : undefined;
@@ -7413,7 +7669,7 @@ export class CompiledGroupConfiguration {
     }
     const pin = custodyPin ?? receiptPin ?? leasePin;
     // A pinned turn ranks the same way, so its member is sent the effort the turn it continues was.
-    const ranking = requestRanking(handle, admittedGroup, request, pin?.group.canonicalModelId, this.#budgetDroppingCandidates(admittedGroup, request),
+    const ranking = onlyOff ?? requestRanking(handle, admittedGroup, request, pin?.group.canonicalModelId, this.#budgetDroppingCandidates(admittedGroup, request),
       this.#effortDroppingCandidates(admittedGroup, request));
     // Every later step reads the ranking this request uses.
     const approved: ApprovedModelGroup = ranking.selection === admittedGroup.selection ? admittedGroup : { ...admittedGroup, selection: ranking.selection };
@@ -7935,7 +8191,9 @@ export class CompiledGroupConfiguration {
         // throws, says nothing of the key.
         const reportOf = (key: EnabledCredentialCandidate, report: KeyAttempt): KeyAttempt => (outcome) => report(signed.has(key.candidateId) ? outcome : undefined);
         const keys = enabled === undefined ? undefined : untried(enabled);
-        const routeFor = (authentication: CompiledAuthenticationResolver) => createCompiledRoute(member.binding, {
+        const memberOperation = member.binding.deployment.operations.find((operation) => operation.operationId === group.group.operation.operationId);
+        const emulatesStop = memberOperation !== undefined && emulatesStopSequences(memberOperation);
+        const compiledRoute = (authentication: CompiledAuthenticationResolver) => createCompiledRoute(member.binding, {
           operationId: group.group.operation.operationId,
           authentication: fileUris.length === 0 ? authentication : {
             ...authentication,
@@ -7953,6 +8211,10 @@ export class CompiledGroupConfiguration {
           ...(this.#ports.keepRaw === undefined ? {} : { keepRaw: this.#ports.keepRaw }),
           ...(this.#ports.documentFetch === undefined ? {} : { documentFetch: this.#ports.documentFetch }),
         });
+        const routeFor = (authentication: CompiledAuthenticationResolver) => {
+          const route = compiledRoute(authentication);
+          return emulatesStop ? { ...route, provider: stopEmulatingProvider(route.provider) } : route;
+        };
         // A count names the first key, as it names the first member, and takes no turn.
         const several = keys !== undefined && keys.length > 1 && purpose !== 'count';
         const rotating = several && this.#requestCandidates(context, group.tenantId, member.binding.deployment)?.strategy === 'rotate';
@@ -8133,7 +8395,7 @@ export class CompiledGroupConfiguration {
         this.#own(candidate).#respondProjectedGroup(candidate, candidateRequest, candidateContext, scope)
       ));
     }
-    target = this.#routed(target, request);
+    target = await this.#servingTransport(target, request, context);
     this.#assertPinServable(target, context);
     if (storedTurnTooLarge(target, context)) throw new ResponseContinuationInputTooLargeError();
     return this.#respondProjectedGroup(target, request, context);
@@ -8226,7 +8488,7 @@ export class CompiledGroupConfiguration {
         this.#own(candidate).#respond(candidate, candidateRequest, candidateContext, undefined, scope)
       ));
     }
-    target = this.#routed(target, request);
+    target = await this.#servingTransport(target, request, context);
     this.#assertPinServable(target, context);
     if (storedTurnTooLarge(target, context)) throw new ResponseContinuationInputTooLargeError();
     return this.#respond(target, request, context);
@@ -8247,7 +8509,7 @@ export class CompiledGroupConfiguration {
     assertCanonicalRequestBounds(request);
     context = snapshotExecutionContext(context);
     if (!(target instanceof CompiledPublicModelGroup)) {
-      const root = this.#admitted(this.#routed(target, request));
+      const root = await this.#servingTransport(target, request, context);
       this.#assertPinServable(root, context);
       return this.#countPreparedTokens(root, this.#preparedRequest(root, request), context);
     }
@@ -8642,7 +8904,7 @@ export class CompiledGroupConfiguration {
       yield* this.#streamModelGroup(target, request, context);
       return;
     }
-    target = this.#routed(target, request);
+    target = await this.#servingTransport(target, request, context);
     this.#assertPinServable(target, context);
     if (storedTurnTooLarge(target, context)) throw new ResponseContinuationInputTooLargeError();
     yield* this.#streamProjectedGroup(target, request, context);
@@ -9020,8 +9282,8 @@ export class CompiledGroupEngine {
     this.#configuration = next;
   }
 
-  resolve(address: CompiledPublicAddress, request?: CanonicalResponseRequest): CompiledPublicTarget {
-    return this.#configuration.resolve(address, request);
+  resolve(address: CompiledPublicAddress, request?: CanonicalResponseRequest, scope?: CompiledDiscoveryContext): CompiledPublicTarget {
+    return this.#configuration.resolve(address, request, scope);
   }
 
   admittingDeploymentIds(address: CompiledPublicAddress, request: CanonicalResponseRequest): readonly string[] {

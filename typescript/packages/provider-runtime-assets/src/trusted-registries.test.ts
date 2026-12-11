@@ -25,11 +25,13 @@ test('installed Chat projections admit only their exact reviewed identity and co
   const registry = createTrustedGatewayProjectionRegistry(production.registries.projectionContract);
   const contracts = ['gateway.openai-chat.v5', 'gateway.openai-chat.strict.v5', 'gateway.openai-chat.custom.v5']
     .map((id) => production.registries.projectionContract.contracts.find((contract) => contract.projectionContractId === id)!);
+  // A registered projection need not serve a shipped Group, so each is checked on a shipped Chat Group projected through it.
+  const chat = production.compiled.deploymentGroups.find((group) => group.clientDialectId === 'openai.chat-completions');
+  assert.ok(chat);
   for (const projection of contracts) {
     const implementation = registry.get(projection.trustedImplementationId, projection.trustedImplementationVersion);
     assert.ok(implementation);
-    const group = production.compiled.deploymentGroups.find((group) => group.projectionContract.projectionContractId === projection.projectionContractId)!;
-    assert.ok(group);
+    const group = { ...chat, projectionContract: projection };
     assert.doesNotThrow(() => implementation.assertProjection({ tenantId: 'production', group, projection }));
     for (const other of contracts.filter((other) => other !== projection)) {
       assert.throws(() => implementation.assertProjection({ tenantId: 'production', group, projection: other }), /outside this trusted gateway projection registration/u);

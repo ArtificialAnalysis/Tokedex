@@ -59,6 +59,19 @@ export function pickOpenAiTemplate(compiled: any, providerDialectId: string, dia
 }
 
 /**
+ * The Chat Completions deployment a native differential templates on: of those
+ * with a Group on every generation dialect, the one binding the most behaviours,
+ * then the first by deployment id. OpenAI serves no model on Chat Completions,
+ * so any host's may be the template.
+ */
+export function pickChatTemplate(compiled: any, dialects: readonly string[] = GENERATION_DIALECTS): any {
+  const chat = 'openai.chat-completions';
+  const bound = (deployment: any) => deployment.operations.find((operation: any) => operation.providerDialectId === chat).effectiveBehaviorBindings.length;
+  return compiled.deployments.filter((deployment: any) => servesProtocol(deployment, chat) && servedOnEveryDialect(compiled, deployment, dialects))
+    .sort((a: any, b: any) => bound(b) - bound(a) || (a.deploymentId < b.deploymentId ? -1 : a.deploymentId > b.deploymentId ? 1 : 0))[0];
+}
+
+/**
  * The installed Responses Group whose two enabled members sit in different
  * continuation domains and both take Responses reasoning and provider-state
  * continuation. Without either half, a Group whose member refuses a replayed

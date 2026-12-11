@@ -25,10 +25,10 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-chat-completions--chat-latest--default",
+          "x-tokedex-deployment": "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-model": "chat-latest",
-          "x-tokedex-provider": "openai",
+          "x-tokedex-model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "x-tokedex-provider": "deepinfra",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
@@ -55,9 +55,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.openai.com/v1/chat/completions",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
       "body": {
-        "model": "chat-latest",
+        "model": "XiaomiMiMo/MiMo-V2.6-Flash",
         "messages": [
           {
             "role": "user",
@@ -97,5 +97,5 @@
       }
     }
   },
-  "caseDigest": "d10a841e0260db1c52b5db35cd44a44f3e68c3a438cde1557abe5cd2a5886143"
+  "caseDigest": "c59d7c309e735571f7d9f875820e0495298c2d7a9b00bbebc6c83fc86f73dbda"
 }

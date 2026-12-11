@@ -47,7 +47,7 @@ const GROUP_KEYING = {
   routingStrategy: 'unkeyed',
 } as const satisfies Record<keyof Group, Keying>;
 const ROUTING_KEYING = {
-  capabilityRoutes: 'keyed', fallbackRules: 'keyed', maxTotalNativeAttempts: 'keyed',
+  capabilityRoutes: 'keyed', fallbackRules: 'keyed', maxTotalNativeAttempts: 'keyed', whenUnavailableGroupId: 'keyed',
   // Act only after a failed attempt.
   maxRequestNativeAttempts: 'unkeyed', withinGroupRetryableFailureClasses: 'unkeyed',
 } as const satisfies Record<keyof Group['routing'], Keying>;

@@ -36,7 +36,7 @@ const mono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Tokedex — multi-provider token router",
+    default: "Tokedex: an open-source router and token management gateway by Artificial Analysis",
     template: "%s · Tokedex",
   },
   description: SITE_DESCRIPTION,

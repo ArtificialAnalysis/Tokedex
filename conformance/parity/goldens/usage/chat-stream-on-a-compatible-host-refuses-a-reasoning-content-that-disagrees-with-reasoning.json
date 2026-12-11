@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "usage/chat-stream-on-a-compatible-host-refuses-a-reasoning-content-that-disagrees-with-reasoning",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture-chat",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ],
+          "max_completion_tokens": 64,
+          "stream_options": {
+            "include_usage": true
+          },
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 502,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"deepinfra:openai-chat\"}"
+        },
+        "body": {
+          "error": {
+            "code": "invalid_upstream_response",
+            "message": "upstream returned an invalid response",
+            "type": "api_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
+      "body": {
+        "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "max_completion_tokens": 64,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 502,
+    "error": {
+      "code": "invalid_upstream_response",
+      "message": "upstream returned an invalid response",
+      "type": "api_error"
+    }
+  },
+  "caseDigest": "9d2739efe3209584ddd734007dc26e6c9968409850cbd19dfff17c7875957fa4"
+}

@@ -21,6 +21,7 @@ import {
   canonicalJson,
   encodingProviderRequest,
   providerEgressContext,
+  type CanonicalResponse,
   type CanonicalResponseRequest,
   type ModelInvocationResult,
   type ModelStreamEvent,
@@ -408,15 +409,18 @@ export function createOpenAiCompatibleClient(opts: OpenAiCompatibleOptions, host
     requestGuard?.(canonicalRequest);
     const body = encodingProviderRequest(() => ({ ...encodeOpenAiChatRequest(canonicalRequest, providerEgressContext(profile, url, ctx.secrets, ctx.fidelity), encoderConventions(chatLane)), stream: false }));
     const apiKey = await resolveApiKey();
-    const res = await postWithTransportClassification(apiKey, body, request, ctx, await promptCacheHeaders(providerName, canonicalRequest, ctx, conventions));
+    const res = await postWithTransportClassification(apiKey, body, request, ctx, await scopePromptCache(body, providerName, canonicalRequest, ctx, conventions));
     if (!res.ok) throw await httpError(res, providerName, request.model, apiKey.secrets);
     const raw = await parseProviderJsonResponse(res, providerName, request.model, ctx.signal);
     ctx.captureRaw?.(redactSecretsInValue(raw, apiKey.secrets));
+    let decoded: ModelInvocationResult;
     try {
-      return redactSecretsInInvocation(decodeOpenAiChatResponse(raw, providerIngressContext(profile, request.model, customToolNames(canonicalRequest, conventions)), responseConventions(canonicalRequest, conventions)), apiKey.secrets);
+      decoded = decodeOpenAiChatResponse(raw, providerIngressContext(profile, request.model, customToolNames(canonicalRequest, conventions)), responseConventions(canonicalRequest, conventions));
     } catch (error) {
       throw malformedCanonicalResponse(providerName, request.model, error);
     }
+    if (decoded.responses.some(failedTurn)) throw failedTurnError(providerName, request.model);
+    return redactSecretsInInvocation(decoded, apiKey.secrets);
   }
 
   async function* streamEvents(received: CanonicalResponseRequest, ctx: CanonicalRequestContext, chatLane = false): AsyncIterable<ModelStreamEvent> {
@@ -431,18 +435,27 @@ export function createOpenAiCompatibleClient(opts: OpenAiCompatibleOptions, host
     // Set last, so a passthrough or default `stream` cannot change the transport mode.
     const body = encodingProviderRequest(() => ({ ...encodeOpenAiChatRequest(canonicalRequest, providerEgressContext(profile, url, ctx.secrets, ctx.fidelity), encoderConventions(chatLane)), stream: true }));
     const apiKey = await resolveApiKey();
-    const res = await postWithTransportClassification(apiKey, body, request, ctx, await promptCacheHeaders(providerName, canonicalRequest, ctx, conventions));
+    const res = await postWithTransportClassification(apiKey, body, request, ctx, await scopePromptCache(body, providerName, canonicalRequest, ctx, conventions));
     if (!res.ok) throw await httpError(res, providerName, request.model, apiKey.secrets);
     if (res.body === null) {
       throw new NetworkError({ kind: 'Network', subkind: 'Other', provider: providerName, model: request.model, message: `${providerName}: streaming response has no body` });
     }
     const decoder = createOpenAiChatStreamDecoder(providerIngressContext(profile, request.model, customToolNames(canonicalRequest, conventions)), responseConventions(canonicalRequest, conventions));
     let terminal = false;
+    const served = (decoded: ModelStreamEvent): ModelStreamEvent => {
+      if (decoded.event.type === 'response.failed' && failedTurn(decoded.event.response)) throw failedTurnError(providerName, request.model);
+      return redactSecretsInStreamEvent(decoded, apiKey.secrets);
+    };
+    function* finishedEvents(): Iterable<ModelStreamEvent> {
+      let finished: readonly ModelStreamEvent[];
+      try { finished = decoder.finish(); }
+      catch (error) { throw malformedCanonicalResponse(providerName, request.model, error); }
+      for (const decoded of finished) yield served(decoded);
+    }
     for await (const event of classifiedSse(res.body, providerName, request.model, ctx.signal)) {
       if (event.data === '[DONE]') {
         if (!terminal) throw new NetworkError({ kind: 'Network', subkind: 'Other', provider: providerName, model: request.model, message: `${providerName} stream: [DONE] arrived before a terminal finish reason` });
-        try { for (const decoded of decoder.finish()) yield redactSecretsInStreamEvent(decoded, apiKey.secrets); }
-        catch (error) { throw malformedCanonicalResponse(providerName, request.model, error); }
+        yield* finishedEvents();
         return;
       }
       let raw: unknown;
@@ -468,19 +481,20 @@ export function createOpenAiCompatibleClient(opts: OpenAiCompatibleOptions, host
       if (isObject(raw) && raw['error'] != null) {
         throw new ProviderError({ kind: 'Provider', subkind: 'ServerError', provider: providerName, model: request.model, message: `${providerName} stream: upstream sent an error event` });
       }
+      let decodedEvents: readonly ModelStreamEvent[];
       try {
         if (typeof raw === 'object' && raw !== null && Array.isArray((raw as Record<string, unknown>)['choices'])) {
           terminal ||= ((raw as Record<string, unknown>)['choices'] as unknown[]).some((choice) => typeof choice === 'object' && choice !== null && (choice as Record<string, unknown>)['finish_reason'] != null);
         }
-        for (const decoded of decoder.decode(raw)) yield redactSecretsInStreamEvent(decoded, apiKey.secrets);
+        decodedEvents = decoder.decode(raw);
       } catch (error) {
         throw malformedCanonicalResponse(providerName, request.model, error);
       }
+      for (const decoded of decodedEvents) yield served(decoded);
     }
     if (ctx.signal.aborted) throw new NetworkError({ kind: 'Network', subkind: networkErrorSubkind(ctx.signal.reason, ctx.signal), provider: providerName, model: request.model, message: `${providerName} stream aborted` });
     if (!terminal) throw new NetworkError({ kind: 'Network', subkind: 'Other', provider: providerName, model: request.model, message: `${providerName} stream: connection closed before a terminal finish reason` });
-    try { for (const decoded of decoder.finish()) yield redactSecretsInStreamEvent(decoded, apiKey.secrets); }
-    catch (error) { throw malformedCanonicalResponse(providerName, request.model, error); }
+    yield* finishedEvents();
   }
 
   // Build the provider via `defineProvider` so the type-level linkage
@@ -534,22 +548,26 @@ export function createOpenAiCompatibleClient(opts: OpenAiCompatibleOptions, host
 // framed as its length and then its UTF-16 code units, so no two different
 // sets of parts hash the same. UTF-8 would not do: it turns every unpaired
 // surrogate into the same replacement character.
-async function promptCacheHeaders(
+async function scopePromptCache(
+  body: Record<string, unknown>,
   provider: string,
   request: CanonicalResponseRequest,
   ctx: CanonicalRequestContext,
   conventions: OpenAiChatHostConventions,
 ): Promise<Readonly<Record<string, string>>> {
-  const key = promptCacheHeaderKey(request, conventions);
-  if (key === undefined || conventions.promptCacheKeyHeader === undefined) return {};
-  if (ctx.promptCacheScope === undefined) {
+  const inBody = conventions.promptCacheKeyBody === true;
+  const key = inBody ? body['prompt_cache_key'] : promptCacheHeaderKey(request, conventions);
+  if (key == null) return {};
+  if (typeof key !== 'string' || ctx.promptCacheScope === undefined) {
     throw new ConfigurationError({
       kind: 'Configuration',
       subkind: 'InvalidConfig',
-      message: `${provider}: a prompt-cache key cannot be sent in ${conventions.promptCacheKeyHeader} without a cache scope`,
+      message: `${provider}: a prompt-cache key cannot be sent in ${conventions.promptCacheKeyHeader ?? 'prompt_cache_key'} without a cache scope and a string key`,
     });
   }
-  return { [conventions.promptCacheKeyHeader]: await promptCacheAffinity(provider, request.model, ctx.promptCacheScope, key) };
+  const digest = await promptCacheAffinity(provider, String(body['model'] ?? request.model), ctx.promptCacheScope, key);
+  if (inBody) body['prompt_cache_key'] = digest;
+  return conventions.promptCacheKeyHeader === undefined ? {} : { [conventions.promptCacheKeyHeader]: digest };
 }
 
 /** A response carries the plain reasoning envelope only when the request asked for encrypted reasoning. */
@@ -601,6 +619,15 @@ function mergeCanonicalDefaults(request: CanonicalResponseRequest, defaults: Ope
       },
     },
   };
+}
+
+// A host that documents a failed-turn finish reason (Mistral's `error`) failed upstream, so a Group may retry or fall back.
+function failedTurn(response: CanonicalResponse): boolean {
+  return response.status === 'failed' && response.termination?.reason === 'error';
+}
+
+function failedTurnError(provider: string, model: string): ProviderError {
+  return new ProviderError({ kind: 'Provider', subkind: 'ServerError', provider, model, message: `${provider}: upstream ended the turn with an error` });
 }
 
 function malformedCanonicalResponse(provider: string, model: string, error: unknown): ProviderError {

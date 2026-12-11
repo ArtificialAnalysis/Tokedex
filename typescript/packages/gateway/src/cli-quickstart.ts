@@ -60,3 +60,9 @@ export function announceQuickstart(url: string | undefined, key: string, options
     console.log(`${intro} ${signIn} ${next}`);
   }
 }
+
+/** Announce a gateway that does not save its master key, without printing the key. */
+export function announceUnsavedMasterKey(url: string | undefined): void {
+  const intro = url === undefined ? 'Gateway is ready.' : `Gateway is up at ${url}.`;
+  console.log(`${intro} Sign in with your account or the master key; the gateway does not save the key on disk. Follow the Quick start on Home after signing in.`);
+}

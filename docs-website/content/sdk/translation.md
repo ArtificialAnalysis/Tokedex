@@ -278,7 +278,7 @@ Each model has its own short list of changes on each API. For example, `best_eff
 :::when api=chat
 
 - send a custom tool to an Anthropic model as a function that takes one string;
-- send `reasoning_effort` as `none` when `openai/gpt-6-luna` gets tools, since OpenAI Chat Completions takes its tools only without reasoning.
+- leave out `seed` for a model served on the Responses API, such as OpenAI's models, since Responses has no `seed`.
 
 :::
 
@@ -292,6 +292,36 @@ Each model has its own short list of changes on each API. For example, `best_eff
 It never changes a function tool, a tool call's arguments or result, or an ID.
 
 Under `best_effort`, pass [[onFidelityDecision|on_fidelity_decision|on_fidelity_decision]] as the opening sample does and log what it reports, so a dropped field shows in your logs and not only as a different answer.
+
+## Stop sequences on the Responses API
+
+:::when api=responses
+
+The Responses API has no stop sequences. A Chat Completions `stop` or a Messages `stop_sequences` sent to a model on the Responses API is applied by the Router, as the Chat Completions and Messages versions of this page describe.
+
+:::
+
+:::when api=chat
+
+The Responses API has no stop sequences, and the Router sends every OpenAI model there. When `stop` reaches a model on that API, the Router applies it itself, under either policy:
+
+- the answer ends just before the first stop sequence, which is not included, and `finish_reason` is `stop`;
+- in a stream, the Router holds back the last few characters of text until it knows they don't start a stop sequence, and sends nothing after the match;
+- tool calls and reasoning pass through unchanged.
+
+:::
+
+:::when api=messages
+
+The Responses API has no stop sequences, and the Router sends every OpenAI model there. When `stop_sequences` reaches a model on that API, the Router applies it itself, under either policy:
+
+- the answer ends just before the first stop sequence, which is not included, `stop_reason` is `stop_sequence` and `stop_sequence` names the one that matched;
+- in a stream, the Router holds back the last few characters of text until it knows they don't start a stop sequence, and sends nothing after the match;
+- tool calls and thinking pass through unchanged.
+
+:::
+
+The provider never sees the stop sequence, so it writes its whole answer and bills all of it, streamed or not. A stream ends when the provider's answer does, which can be well after the match: the Router reads the rest without sending it, for the usage the provider reports at the end. `usage` reports the tokens the provider counted, so it can be more than the text you receive. Set `max_tokens` to bound the cost and the wait.
 
 ## Set the policy
 

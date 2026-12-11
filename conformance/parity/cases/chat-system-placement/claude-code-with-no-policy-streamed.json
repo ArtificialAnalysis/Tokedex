@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "chat-system-placement/claude-code-with-no-policy-streamed",
+  "source": "a Chat model whose template takes system messages only at the start gets one leading system message, and a later instruction in the user turn, reported > Claude Code with no policy streamed",
+  "authority": "differential-chat-system-placement",
+  "credentials": {
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.stream",
+      "body": {
+        "model": "deepseek/deepseek-v3.2",
+        "max_tokens": 1024,
+        "system": [
+          {
+            "type": "text",
+            "text": "You are a coding agent."
+          },
+          {
+            "type": "text",
+            "text": "Work in the repository.",
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "First"
+          },
+          {
+            "role": "assistant",
+            "content": "Acknowledged"
+          },
+          {
+            "role": "system",
+            "content": "Keep it brief."
+          },
+          {
+            "role": "user",
+            "content": "Continue"
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "data: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"deepseek.v3.2\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ready λ\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"deepseek.v3.2\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"created\":1,\"model\":\"deepseek.v3.2\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\ndata: [DONE]\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

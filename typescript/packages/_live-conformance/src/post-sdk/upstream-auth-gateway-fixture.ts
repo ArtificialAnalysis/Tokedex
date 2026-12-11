@@ -5,7 +5,7 @@ export function upstreamAuthPreloadSource(): string {
   return `
 globalThis.fetch = async (input, init) => {
   const request = new Request(input, init);
-  if (!['https://api.openai.com/v1/chat/completions', 'https://api.openai.com/v1/responses', 'https://api.anthropic.com/v1/messages'].includes(request.url)) throw new Error('unexpected outbound request');
+  if (!['https://api.openai.com/v1/responses', 'https://api.anthropic.com/v1/messages'].includes(request.url)) throw new Error('unexpected outbound request');
   if (request.url.startsWith('https://api.openai.com/') && request.headers.get('authorization') !== 'Bearer synthetic-openai-key') throw new Error('unexpected OpenAI provider credential');
   if (request.url.startsWith('https://api.anthropic.com/') && request.headers.get('x-api-key') !== 'synthetic-anthropic-key') throw new Error('unexpected Anthropic provider credential');
   const body = await request.json();
@@ -17,12 +17,9 @@ globalThis.fetch = async (input, init) => {
     if (request.url.endsWith('/messages')) {
       first = 'event: message_start\\ndata: ' + JSON.stringify({ type: 'message_start', message: { id: 'msg-fixture', type: 'message', role: 'assistant', model: body.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 0 } } }) + '\\n\\n';
       last = 'event: error\\ndata: ' + JSON.stringify({ type: 'error', error: { type, message: 'private-fixture-upstream-diagnostic' } }) + '\\n\\n';
-    } else if (request.url.endsWith('/responses')) {
+    } else {
       first = 'event: response.created\\ndata: ' + JSON.stringify({ type: 'response.created', sequence_number: 0, response: { id: 'resp-fixture', object: 'response', created_at: 1, model: body.model, status: 'in_progress', output: [] } }) + '\\n\\n';
       last = 'event: error\\ndata: ' + JSON.stringify({ type: 'error', sequence_number: 1, code: type, message: 'private-fixture-upstream-diagnostic', param: null }) + '\\n\\n';
-    } else {
-      first = 'data: ' + JSON.stringify({ id: 'chat-fixture', object: 'chat.completion.chunk', created: 1, model: body.model, choices: [{ index: 0, delta: { role: 'assistant', content: 'started' }, finish_reason: null }] }) + '\\n\\n';
-      last = 'data: ' + JSON.stringify({ error: { type, code: type, message: 'private-fixture-upstream-diagnostic' } }) + '\\n\\n';
     }
     return new Response(new ReadableStream({ start(controller) { if (!JSON.stringify(body).includes('fixture-error-only')) controller.enqueue(new TextEncoder().encode(first)); setTimeout(() => { controller.enqueue(new TextEncoder().encode(last)); controller.close(); }, 30); } }), { headers: { 'content-type': 'text/event-stream' } });
   }
@@ -67,7 +64,7 @@ export interface UpstreamAuthCalledModels { readonly openai: string; readonly an
  */
 export function upstreamAuthCalledModels(compiled: Pick<CompiledProviderConfiguration, 'deploymentGroups' | 'deployments'>): UpstreamAuthCalledModels {
   const alone = (publicModelId: string, dialect: string, providerId: string): boolean => compiled.deploymentGroups.some((group) => (
-    group.publicModelId === publicModelId && group.clientDialectId === dialect && group.operation.providerDialectId === dialect
+    group.publicModelId === publicModelId && group.clientDialectId === dialect
     && group.enabled && group.discovery.listed && group.addressable !== false && group.deploymentIds.length === 1
     && compiled.deployments.some((deployment) => deployment.deploymentId === group.deploymentIds[0] && deployment.enabled && deployment.providerId === providerId)
   ));

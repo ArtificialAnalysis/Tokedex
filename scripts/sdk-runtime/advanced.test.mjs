@@ -83,9 +83,10 @@ test('a selected inventory without tool contracts keeps independent advanced che
 
 test('the Python public consumer preserves request fidelity refusal findings', async () => {
   // The boundary this case is about is a grammar format inside a custom tool,
-  // so the route has to admit the custom tool itself; otherwise the refusal is
-  // the tool, not its format. Custom roundtrip is a reviewed per-model binding
-  // on this host, and most of its Responses models do not carry it.
+  // which strict refuses, so the route has to admit the custom tool itself;
+  // otherwise the refusal is the tool, not its format. Custom roundtrip is a
+  // reviewed per-model binding on this host, and most of its Responses models
+  // do not carry it.
   const cell = qualification.cells.find((candidate) => candidate.continuationDomainId === 'xai.responses.conversation'
     && candidate.behaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.xai.responses.custom-roundtrip.v1'));
   assert.ok(cell, 'the installed xAI family supplies the unsupported grammar boundary');
@@ -101,10 +102,11 @@ test('the Python public consumer preserves request fidelity refusal findings', a
         toolChoice: { type: 'custom', name: 'fixture_patch' },
         store: false,
       },
+      fidelity: 'strict',
       fixtures: [],
     });
     assert.equal(output.ok, false);
-    assert.equal(output.requests.length, 0, 'unsupported grammar refuses before provider dispatch');
+    assert.equal(output.requests.length, 0, 'an unenforced grammar refuses before provider dispatch under strict');
     assert.equal(output.error.kind, 'FidelityError');
     assert.equal(output.error.phase, 'request');
     assert.ok(Array.isArray(output.error.issues), 'typed fidelity findings survive consumer serialization');

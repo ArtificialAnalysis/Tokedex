@@ -34,6 +34,7 @@ import {
   type ProviderRequestAnalysis,
   type ProviderRequestFeature,
   type Termination,
+  type TokenLogprob,
   type ToolDefinition,
   type Usage,
 } from '@tokedex/core/ir';
@@ -844,6 +845,14 @@ function carriesForeignContextManagement(request: CanonicalResponseRequest): boo
     && request.contextManagement.some((edit) => !NATIVE_CONTEXT_MANAGEMENT_EDITS.has(edit['type']));
 }
 
+// Bedrock serves the Responses wire, but answers 400 to a metadata value outside
+// this grammar, such as the JSON Claude Code sends as its user id.
+const BEDROCK_METADATA_VALUE = /^[a-zA-Z0-9\s:_@$#=/+,.-]{0,256}$/u;
+
+function carriesRefusedMetadata(request: CanonicalResponseRequest, profile: ProviderProfile): boolean {
+  return profile.provider === 'amazon-bedrock' && Object.values(request.metadata ?? {}).some((value) => !BEDROCK_METADATA_VALUE.test(value));
+}
+
 function reasoningIssues(request: CanonicalResponseRequest): FidelityIssue[] {
   const reasoning = request.reasoning;
   if (reasoning === undefined || reasoning === null) return [];
@@ -998,7 +1007,13 @@ function analyzeResponsesRequestWithCachePolicy(
     code: 'provider.degradation.openai.context_management_noop', path: '$.contextManagement', feature: 'context management edits', fidelity: 'unsupported',
     reason: 'OpenAI Responses context management has no carrier for another dialect\'s history edit.',
   });
+  const refusedMetadata = carriesRefusedMetadata(request, profile);
+  if (refusedMetadata) issues.push({
+    code: 'provider.degradation.openai.request_metadata_omitted', path: '$.metadata', feature: 'metadata', fidelity: 'unsupported',
+    reason: 'Bedrock takes a metadata value of at most 256 letters, digits, spaces and a few symbols.',
+  });
   const features = new Set<ProviderRequestFeature>();
+  if (refusedMetadata) features.add('request.metadata');
   if (request.parallelToolCalls != null) features.add('tool_calls.parallel');
   if (request.promptCache != null) features.add('prompt_cache.transport_hint');
   for (const feature of foreignAnthropicBetaFeature(request)) features.add(feature);
@@ -1078,6 +1093,7 @@ function encodeResponsesRequestWithCachePolicy(
     const value = request[key];
     if (value === undefined || value === null || key === 'candidateCount' || key === 'include' || key === 'logprobs' || key === 'promptCache' || UNSUPPORTED_CONTROLS.includes(key)) continue;
     if (key === 'contextManagement' && carriesForeignContextManagement(request)) continue;
+    if (key === 'metadata' && carriesRefusedMetadata(request, context.profile)) continue;
     result[snake(key)] = controlToWire(key, value);
   }
   if (request.promptCache !== undefined && request.promptCache !== null) {
@@ -1106,10 +1122,34 @@ function annotationFromWire(raw: unknown): Annotation {
   return { type: 'provider_citation', dialect: 'openai.responses', citation: canonicalJson(value) as JsonObject };
 }
 
+/** Token logprobs as the Responses wire spells them; fields it does not define are not kept. */
+function tokenLogprobsFromWire(raw: readonly unknown[], path: string): TokenLogprob[] {
+  return raw.map((entry, index) => {
+    const value = object(entry, `${path}[${index}]`);
+    const bytes = value['bytes'];
+    if (bytes !== undefined && bytes !== null && (!Array.isArray(bytes) || bytes.some((byte) => !Number.isInteger(byte)))) {
+      throw new TypeError(`${path}[${index}].bytes: expected an integer array or null`);
+    }
+    const logprob = finite(value['logprob']);
+    if (logprob === undefined) throw new TypeError(`${path}[${index}].logprob: expected number`);
+    const top = value['top_logprobs'];
+    return {
+      token: string(value['token'], `${path}[${index}].token`),
+      logprob,
+      ...(bytes === null || Array.isArray(bytes) ? { bytes: bytes as readonly number[] | null } : {}),
+      ...(Array.isArray(top) ? { topLogprobs: tokenLogprobsFromWire(top, `${path}[${index}].top_logprobs`) } : {}),
+    };
+  });
+}
+
 function outputPartFromWire(raw: unknown): OutputContentPart {
   const value = object(raw, '$.content[]');
   const type = string(value['type'], '$.content[].type');
-  if (type === 'output_text') return { type, text: typeof value['text'] === 'string' ? value['text'] : '', annotations: Array.isArray(value['annotations']) ? value['annotations'].map(annotationFromWire) : [] };
+  if (type === 'output_text') {
+    // OpenAI sends an empty list on every part; only requested tokens are kept.
+    const logprobs = Array.isArray(value['logprobs']) && value['logprobs'].length > 0 ? tokenLogprobsFromWire(value['logprobs'], '$.content[].logprobs') : undefined;
+    return { type, text: typeof value['text'] === 'string' ? value['text'] : '', annotations: Array.isArray(value['annotations']) ? value['annotations'].map(annotationFromWire) : [], ...(logprobs !== undefined ? { logprobs } : {}) };
+  }
   if (type === 'refusal') return { type, refusal: typeof value['refusal'] === 'string' ? value['refusal'] : '' };
   if (type === 'reasoning_text') return { type, text: typeof value['text'] === 'string' ? value['text'] : '' };
   if (type === 'output_audio') {
@@ -1732,6 +1772,16 @@ export const OPENAI_RESPONSES_PROFILE: ProviderProfile = {
     source: 'request.context_management',
     target: 'provider_default',
     reason: 'Cross-dialect history carries no Anthropic thinking blocks, so a clear-thinking edit has nothing to clear.',
+  }, {
+    code: 'provider.degradation.openai.request_metadata_omitted',
+    when: { all: ['request.metadata'] },
+    path: '$.metadata',
+    feature: 'request metadata',
+    action: 'omit',
+    semantic: 'advisory',
+    source: 'request.metadata',
+    target: 'provider_default',
+    reason: 'This host refuses the metadata value, so the label is dropped rather than forwarded.',
   }, {
     code: 'provider.degradation.openai.reasoning_display_noop',
     when: { all: ['reasoning.display_omitted'] },

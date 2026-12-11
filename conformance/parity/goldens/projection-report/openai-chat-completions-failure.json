@@ -26,9 +26,9 @@
         "headers": {
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
-          "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
-          "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "gpt-5.3-codex",
+          "x-tokedex-deployment": "openai-responses--chat-latest--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "chat-latest",
           "x-tokedex-provider": "openai",
           "x-tokedex-strategy": "routing.single.v1"
         },
@@ -89,7 +89,7 @@
                 "type": "invalid_request_error"
               },
               "x-tokedex-fidelity-v1": {
-                "policy": "strict",
+                "policy": "best_effort",
                 "providerProfileId": "openai:responses",
                 "fidelity": "lossy_transform",
                 "degradations": [
@@ -118,7 +118,7 @@
       "method": "POST",
       "url": "https://api.openai.com/v1/responses",
       "body": {
-        "model": "gpt-5.3-codex",
+        "model": "chat-latest",
         "input": [
           {
             "type": "message",
@@ -126,7 +126,8 @@
             "content": "Reply ready."
           }
         ],
-        "stream": true
+        "stream": true,
+        "store": false
       },
       "headers": {
         "content-type": "application/json"
@@ -145,7 +146,7 @@
       "message": "response cannot be represented without losing required state",
       "type": "invalid_request_error",
       "projectionReport": {
-        "policy": "strict",
+        "policy": "best_effort",
         "providerProfileId": "openai:responses",
         "fidelity": "lossy_transform",
         "degradations": [
@@ -162,5 +163,5 @@
       }
     }
   },
-  "caseDigest": "6f418ed358cc0614318e2d1f45f58d7d596a336d3ca946a0cd15afa2bc46e0a4"
+  "caseDigest": "4a9ea4284c73782968b6e301ee0f833c4200957bc45745977e55990906438d23"
 }

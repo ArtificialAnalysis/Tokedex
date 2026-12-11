@@ -15,7 +15,7 @@ import { resolveAuthProfile } from '@tokedex/provider-runtime-assets/trusted-com
 
 import { REPOSITORY_ROOT } from '../../../../sdk/src/parity.fixtures.js';
 
-import { GENERATION_DIALECTS, pickOpenAiTemplate, servedOnEveryDialect } from './selection.js';
+import { GENERATION_DIALECTS, pickChatTemplate, pickOpenAiTemplate, servedOnEveryDialect } from './selection.js';
 
 export const CATALOGUE_PATH = join(REPOSITORY_ROOT, 'typescript/catalogue/production/expected/compiled.v1.json');
 const PROVIDER_FACTS_PATH = join(REPOSITORY_ROOT, 'typescript/catalogue/sdk-runtime/provider-facts.v1.json');
@@ -78,12 +78,17 @@ export function retainAuthorityClosure(authority: Authority, groupIds: readonly 
   for (const modelGroup of modelGroups ?? []) for (const member of modelGroup.models) {
     for (const reference of member.deploymentGroups) ids.add(reference.groupId);
   }
+  // A directly selected hidden provider route needs the address that authorizes it.
+  for (const group of authority.deploymentGroups) {
+    if (group.routing.whenUnavailableGroupId !== undefined && ids.has(group.routing.whenUnavailableGroupId)) ids.add(group.groupId);
+  }
   let previous;
   do {
     previous = ids.size;
     for (const group of authority.deploymentGroups.filter((candidate: any) => ids.has(candidate.groupId))) {
       for (const rule of group.routing.fallbackRules) for (const id of rule.fallbackGroupIds) ids.add(id);
       for (const route of group.routing.capabilityRoutes ?? []) ids.add(route.groupId);
+      if (group.routing.whenUnavailableGroupId !== undefined) ids.add(group.routing.whenUnavailableGroupId);
     }
   } while (previous !== ids.size);
   const deploymentGroups = authority.deploymentGroups.filter((group: any) => ids.has(group.groupId));
@@ -132,20 +137,52 @@ export function servingAlone(authority: Authority, group: any, deploymentId: str
   assert.ok(single, 'the authority installs single-attempt routing');
   const contracts = new Map<string, any>(authority.behaviorContractDefinitions.map((row: any) => [row.behaviorContractId, row]));
   const domains = new Map<string, any>(authority.parameterDomainDefinitions.map((row: any) => [row.parameterDomainId, row]));
-  const exact = exactChatControlFeatures(group.operation.effectiveBehaviorBindings, {
+  const effectiveBehaviorBindings = memberSelections(group.operation.effectiveBehaviorBindings, member.effectiveBehaviorBindings, contracts, domains);
+  const exact = exactChatControlFeatures(effectiveBehaviorBindings, {
     getBehaviorContract: (id: string) => contracts.get(id),
     getParameterDomain: (id: string) => domains.get(id),
   });
   const { fidelityAdmission, reviewedDegradationApprovals } = deriveGroupOperationFidelity([member], group.projectionContract, exact);
   const { reviewedDegradationApprovals: _spanning, ...operation } = group.operation;
+  const capabilities = [...new Set(effectiveBehaviorBindings.map((binding: any) => contracts.get(binding.behaviorContractId)?.capabilityId)
+    .filter((capability: unknown) => capability !== undefined))].sort();
   return {
     ...group,
+    capabilities,
     deploymentIds: [deploymentId],
     routingStrategy: single.routingStrategy,
     routing: { ...group.routing, maxTotalNativeAttempts: 1 },
     totalNativeAttemptCeiling: 1,
-    operation: { ...operation, fidelityAdmission, ...(reviewedDegradationApprovals === undefined ? {} : { reviewedDegradationApprovals }) },
+    operation: { ...operation, effectiveBehaviorBindings, fidelityAdmission, ...(reviewedDegradationApprovals === undefined ? {} : { reviewedDegradationApprovals }) },
   };
+}
+
+/**
+ * A Group's selections as one member serves them: each the member binds too,
+ * at the member's own domain where the Group's spans another member's wider one,
+ * less any whose required contract that leaves out.
+ */
+function memberSelections(selected: readonly any[], own: readonly any[], contracts: Map<string, any>, domains: Map<string, any>): any[] {
+  const values = (id: string) => { const domain = domains.get(id)?.domain; return domain?.kind === 'enum' ? domain.values as unknown[] : undefined; };
+  const within = (narrower: string, broader: string) => narrower === broader
+    || (values(narrower) !== undefined && values(broader) !== undefined && values(narrower)!.every((value) => values(broader)!.includes(value)));
+  let kept = selected.flatMap((binding: any) => {
+    const mine = own.find((candidate: any) => candidate.behaviorContractId === binding.behaviorContractId);
+    if (mine === undefined) return [];
+    const parameterBindings = binding.parameterBindings.map((parameter: any) => {
+      const memberDomain = mine.parameterBindings.find((candidate: any) => candidate.parameterId === parameter.parameterId)?.parameterDomainId;
+      if (memberDomain === undefined) return undefined;
+      if (within(parameter.parameterDomainId, memberDomain)) return parameter;
+      return within(memberDomain, parameter.parameterDomainId) ? { ...parameter, parameterDomainId: memberDomain } : undefined;
+    });
+    return parameterBindings.includes(undefined) ? [] : [{ ...binding, parameterBindings }];
+  });
+  for (let size = -1; size !== kept.length;) {
+    size = kept.length;
+    const ids = new Set(kept.map((binding: any) => binding.behaviorContractId));
+    kept = kept.filter((binding: any) => (contracts.get(binding.behaviorContractId)?.requiredBehaviorContractIds ?? []).every((id: string) => ids.has(id)));
+  }
+  return kept;
 }
 
 /**
@@ -219,9 +256,9 @@ export function buildNativeAuthority(source: any): NativeData {
     && deployment.operations.every((operation: any) => operation.authProfile?.type !== 'oauth2-jwt-bearer');
   const servedOnEvery = (deployment: any) => servedOnEveryDialect(source.compiled, deployment, dialects);
   const templates: [string, any][] = [
-    // The first OpenAI deployment of each protocol with a Group on every generation dialect,
+    // A deployment of each protocol with a Group on every generation dialect,
     // so a model served on fewer dialects never becomes the template.
-    ['chat', pickOpenAiTemplate(source.compiled, 'openai.chat-completions', dialects)],
+    ['chat', pickChatTemplate(source.compiled, dialects)],
     ['responses', pickOpenAiTemplate(source.compiled, 'openai.responses', dialects)],
     ['messages', primary], ['fallback', target],
     ['google', source.compiled.deployments.find((deployment: any) => gemini(deployment) && servedOnEvery(deployment))],

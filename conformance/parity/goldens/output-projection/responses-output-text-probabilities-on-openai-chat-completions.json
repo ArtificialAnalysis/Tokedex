@@ -24,9 +24,9 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
-          "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "gpt-5.3-codex",
+          "x-tokedex-deployment": "openai-responses--chat-latest--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "chat-latest",
           "x-tokedex-provider": "openai",
           "x-tokedex-strategy": "routing.single.v1"
         },
@@ -43,7 +43,31 @@
                 "content": "yes"
               },
               "finish_reason": "stop",
-              "logprobs": null
+              "logprobs": {
+                "content": [
+                  {
+                    "token": "yes",
+                    "logprob": -0.12,
+                    "bytes": [
+                      121,
+                      101,
+                      115
+                    ],
+                    "top_logprobs": [
+                      {
+                        "token": "yes",
+                        "logprob": -0.12,
+                        "bytes": [
+                          121,
+                          101,
+                          115
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "refusal": null
+              }
             }
           ],
           "usage": {
@@ -60,7 +84,7 @@
       "method": "POST",
       "url": "https://api.openai.com/v1/responses",
       "body": {
-        "model": "gpt-5.3-codex",
+        "model": "chat-latest",
         "input": [
           {
             "type": "message",
@@ -68,6 +92,7 @@
             "content": "Reply yes."
           }
         ],
+        "store": false,
         "stream": false
       },
       "headers": {
@@ -86,7 +111,31 @@
         {
           "finish_reason": "stop",
           "index": 0,
-          "logprobs": null,
+          "logprobs": {
+            "content": [
+              {
+                "bytes": [
+                  121,
+                  101,
+                  115
+                ],
+                "logprob": -0.12,
+                "token": "yes",
+                "top_logprobs": [
+                  {
+                    "bytes": [
+                      121,
+                      101,
+                      115
+                    ],
+                    "logprob": -0.12,
+                    "token": "yes"
+                  }
+                ]
+              }
+            ],
+            "refusal": null
+          },
           "message": {
             "content": "yes",
             "role": "assistant"
@@ -104,5 +153,5 @@
       }
     }
   },
-  "caseDigest": "c75b5a963ed23f53375178992b1388fd6fb8382deff64bbe38bc52dad740acc0"
+  "caseDigest": "dfbb4ef88e246a3e6ac99ae838a3a91c284ebc8652b167a13b8ce24ad9241612"
 }

@@ -100,12 +100,12 @@ export const BATCH_DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
   {
     family: 'batches-xai-cursor', modes: ['embedded', 'gateway-client'], test: 'xAI Batch readers follow the opaque native cursor in both modes',
     build: () => {
-      const { cell, authority } = batchFixture('xai', 'openai.chat-completions');
-      const first = { batch_request_id: 'first', batch_result: { response: { chat_get_completion: { id: 'fixture-response' } } } };
+      const { cell, authority } = batchFixture('xai', 'openai.responses');
+      const first = { batch_request_id: 'first', batch_result: { response: { responses: { id: 'fixture-response' } } } };
       const last = { batch_request_id: 'last', error_message: 'cancelled' };
       const token = 'opaque+/=';
-      const submission = { model: cell.alias, operation: 'chat.completions', items: [first, last].map((row) => ({
-        customId: row.batch_request_id, body: { messages: [{ role: 'user', content: 'Fixture.' }] },
+      const submission = { model: cell.alias, operation: 'responses', items: [first, last].map((row) => ({
+        customId: row.batch_request_id, body: { input: 'Fixture.' },
       })) };
       return { authority, cases: [{
         name: 'results follow the opaque native cursor', ...RECEIPTS, cell, accepted: true, calls: 4,
@@ -119,13 +119,14 @@ export const BATCH_DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       }] };
     },
   },
-  ...([['anthropic', 'anthropic.messages', 'messages'], ['xai', 'openai.chat-completions', 'chat.completions']] as const).map(([provider, dialect, operation]) => ({
+  ...([['anthropic', 'anthropic.messages', 'messages'], ['xai', 'openai.responses', 'responses']] as const).map(([provider, dialect, operation]) => ({
     family: `batches-blank-${provider}`, modes: ['embedded', 'gateway-client'] as const,
     test: 'Batch clients reject blank provider job IDs and pagination cursors at the same request as the gateway',
     build: () => {
       const { cell, authority } = batchFixture(provider, dialect);
-      const submission = create({ model: cell.alias, operation, items: [{ customId: 'row', body: { messages: [{ role: 'user', content: 'Ready?' }] } }] });
       const xai = provider === 'xai';
+      const body = xai ? { input: 'Ready?' } : { messages: [{ role: 'user', content: 'Ready?' }] };
+      const submission = create({ model: cell.alias, operation, items: [{ customId: 'row', body }] });
       return { authority, cases: [{
         name: xai ? 'a blank pagination cursor' : 'a blank provider job id', ...RECEIPTS, cell, accepted: false, errorStatus: 502, calls: xai ? 3 : 1,
         steps: xai ? [submission, follow('results')] : [submission],

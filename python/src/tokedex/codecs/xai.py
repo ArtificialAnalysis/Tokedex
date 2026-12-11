@@ -76,6 +76,24 @@ def prepare_xai_request(request: Json, profile: Json) -> tuple[Json, set[str], l
             )
         )
 
+    # Best effort tells the model a grammar the string function can't enforce; strict refuses it.
+    if request.get("fidelity", "strict") != "best_effort":
+        for index, tool in enumerate(array_value(request.get("tools"))):
+            tool_format = tool.get("format")
+            if (
+                tool.get("type") == "custom"
+                and is_object(tool_format)
+                and tool_format.get("type") == "grammar"
+            ):
+                issues.append(
+                    FidelityIssue(
+                        code="provider.fidelity.xai.unsupported",
+                        path=f"$.tools[{index}].format",
+                        feature="grammar-constrained custom tool",
+                        reason="A string function argument cannot enforce the custom tool grammar.",
+                    )
+                )
+
     def drop(feature: str) -> None:
         if feature in features:
             return

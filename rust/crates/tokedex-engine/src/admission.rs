@@ -6,7 +6,7 @@ use crate::error::{EngineError, GatewayErrorKind, config, gateway};
 use crate::native_request::reviewed_chat_implementation;
 use crate::routing::Target;
 use crate::{reasoning_admission, tool_admission};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 use tokedex_codecs::canonical::{
     MessagesThinkingOrigin, chat_reasoning_replay, encrypted_reasoning_requested, unsupported,
@@ -55,6 +55,13 @@ fn member_decisions(target: &Target, operation: &Value, defaulted: bool) -> Vec<
 
 const FORCED_CHOICE_PIN: &str = "pin-reasoning-effort-none-with-forced-tool-choice";
 const REFUSED_STOP: &str = "omit-refused-stop-sequences";
+
+/// The seed omission a native operation with no seed carries, whatever its degradation id.
+fn seed_decision(rule: &Value) -> bool {
+    rule["when"]["semanticFeatureId"] == "operational.seed"
+        && rule["when"]["canonicalPath"] == "$.seed"
+        && rule["action"] == "omit"
+}
 
 /// Whether the request names at least one stop sequence.
 fn stop_requested(request: &Value) -> bool {
@@ -314,7 +321,7 @@ impl CompiledEngine {
                 &target.group["operation"]["effectiveBehaviorBindings"],
             )
         };
-        if !exact.is_empty() {
+        if !exact.is_empty() && crate::catalogue::holds_classified_controls(operation) {
             let honoured = crate::catalogue::exact_chat_controls(
                 &self.inner.catalogue,
                 &operation["effectiveBehaviorBindings"],
@@ -342,6 +349,19 @@ impl CompiledEngine {
         let decisions = own.as_slice();
         let mut served_group = target.group.clone();
         served_group["operation"]["fidelityAdmission"]["degradationDecisions"] = json!(own);
+        // Before any history item is dropped, so a replayed declaration keeps its caller path.
+        let namespaces = crate::tool_namespace::flatten(
+            &mut effective,
+            &target.group,
+            &self.inner.catalogue.facts()["toolFamilies"],
+        )?;
+        if preserved && !namespaces.degradations.is_empty() {
+            return Err(unsupported(
+                "$.nativePreservation",
+                "member transformation cannot preserve the admitted native request",
+            )
+            .into());
+        }
         let mut replay_loss = None;
         // The projection omits foreign signed reasoning for the Group; a member
         // that does not admit that omission itself refuses it as the loss.
@@ -424,10 +444,13 @@ impl CompiledEngine {
             defaulted,
             preserved,
         )?;
-        let deferral_loss = if operation["providerDialectId"] == "anthropic.messages" {
-            None
+        let (deferral_loss, beta_loss) = if operation["providerDialectId"] == "anthropic.messages" {
+            (None, None)
         } else {
-            take_tool_deferral(&mut effective, decisions, best_effort)?
+            (
+                take_tool_deferral(&mut effective, decisions, best_effort)?,
+                take_betas(&mut effective, &target.group, decisions, best_effort)?,
+            )
         };
         let custom_approximated = self.inner.catalogue.facts()["toolFamilies"]
             .as_array()
@@ -634,7 +657,12 @@ impl CompiledEngine {
         // and says so only with the member's own reviewed omission, and
         // otherwise the Group's other members take the request.
         let mut stop_loss = None;
-        if stop_requested(&effective) && operation["stopSequencesRefused"] == true {
+        // An emulated stop is never sent; the engine cuts the answer itself.
+        if crate::stop_emulation::emulates(operation["providerDialectId"].as_str().unwrap_or("")) {
+            if let Some(request) = effective.as_object_mut() {
+                request.remove("stop");
+            }
+        } else if stop_requested(&effective) && operation["stopSequencesRefused"] == true {
             let decision = decisions
                 .iter()
                 .find(|rule| rule["degradationId"] == REFUSED_STOP && rule["action"] == "omit");
@@ -678,6 +706,65 @@ impl CompiledEngine {
                 feature: "stop sequences".into(),
                 action: FidelityDegradationAction::Omit,
                 source: "stop".into(),
+                target: Some("provider_default".into()),
+                reason: reason.into(),
+                provider_profile_id: None,
+            });
+        }
+        // Best effort omits a seed where the member approves that for this caller.
+        let mut seed_loss = None;
+        if !effective["seed"].is_null()
+            && operation["fidelityAdmission"]["degradationDecisions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(seed_decision)
+        {
+            let reason =
+                "This model takes no seed here, so it is left out and sampling is not repeatable.";
+            let Some(decision) = decisions
+                .iter()
+                .find(|rule| seed_decision(rule))
+                .filter(|_| effective["fidelity"] == "best_effort")
+            else {
+                return Err(
+                    RouterError::FidelityError(tokedex_core::errors::FidelityError::new(
+                        vec![FidelityIssue {
+                            code: Some("provider.parameter.unsupported".into()),
+                            path: "$.seed".into(),
+                            related_paths: None,
+                            feature: "seed".into(),
+                            fidelity: Fidelity::Unsupported,
+                            reason: Some(format!(
+                                "{reason} Best effort sends the request without it."
+                            )),
+                            provider_profile_id: None,
+                        }],
+                        tokedex_core::errors::FidelityPhase::Request,
+                    ))
+                    .into(),
+                );
+            };
+            if preserved {
+                return Err(unsupported(
+                    "$.nativePreservation",
+                    "member transformation cannot preserve the admitted native request",
+                )
+                .into());
+            }
+            let code = decision["resultContract"]["reportCode"]
+                .as_str()
+                .ok_or_else(|| config("compiled degradation lacks its report code"))?;
+            if let Some(request) = effective.as_object_mut() {
+                request.remove("seed");
+            }
+            seed_loss = Some(FidelityDegradation {
+                code: code.into(),
+                path: "$.seed".into(),
+                related_paths: None,
+                feature: "seed".into(),
+                action: FidelityDegradationAction::Omit,
+                source: "seed".into(),
                 target: Some("provider_default".into()),
                 reason: reason.into(),
                 provider_profile_id: None,
@@ -750,7 +837,34 @@ impl CompiledEngine {
             }
         }
         prepare_chat_history(&mut effective, &target.group)?;
-        self.admit(&effective, target, native_messages)?;
+        let choice = &effective["toolChoice"];
+        if operation["requiresExplicitToolChoice"] == true
+            && effective["tools"]
+                .as_array()
+                .is_some_and(|tools| !tools.is_empty())
+            && (choice.is_null()
+                || choice == "auto"
+                || (choice["type"] == "allowed_tools" && choice["mode"] == "auto"))
+        {
+            return Err(unsupported(
+                "$.toolChoice",
+                "Tool declarations require an explicit tool choice",
+            )
+            .into());
+        }
+        if let Some(limit) = operation["maxToolDefinitions"].as_u64()
+            && effective["tools"]
+                .as_array()
+                .is_some_and(|tools| tools.len() as u64 > limit)
+        {
+            return Err(unsupported(
+                "$.tools",
+                "Declared tool count exceeds the deployment maximum",
+            )
+            .into());
+        }
+        self.admit(&effective, target, native_messages)
+            .map_err(|error| namespaces.caller_position(error))?;
         if (effective["fidelity"] != "best_effort" || !replay_admitted)
             && let Some(loss) = &replay_loss
         {
@@ -771,6 +885,9 @@ impl CompiledEngine {
             );
         }
         let mut fidelity = self.fidelity(&effective, target, native_messages)?;
+        if let Some(refusal) = namespaces.refusal(best_effort, decisions, &target.group) {
+            return Err(refusal);
+        }
         for loss in &fidelity.degradations {
             if !decisions.iter().any(|rule| {
                 let path = &rule["when"]["canonicalPath"];
@@ -802,6 +919,10 @@ impl CompiledEngine {
             fidelity.degradations.push(loss);
             fidelity.fidelity = Fidelity::LossyTransform;
         }
+        if let Some(loss) = seed_loss {
+            fidelity.degradations.push(loss);
+            fidelity.fidelity = Fidelity::LossyTransform;
+        }
         if let Some(loss) = deferral_loss {
             fidelity.degradations.push(loss);
             fidelity.fidelity = Fidelity::LossyTransform;
@@ -812,6 +933,14 @@ impl CompiledEngine {
         }
         if let Some(loss) = replay_loss {
             fidelity.degradations.insert(0, loss);
+            fidelity.fidelity = Fidelity::LossyTransform;
+        }
+        if let Some(loss) = beta_loss {
+            fidelity.degradations.insert(0, loss);
+            fidelity.fidelity = Fidelity::LossyTransform;
+        }
+        if !namespaces.degradations.is_empty() {
+            fidelity.degradations.splice(0..0, namespaces.degradations);
             fidelity.fidelity = Fidelity::LossyTransform;
         }
         if target.ranked_effort.send.is_some() || target.ranked_effort.note {
@@ -837,6 +966,21 @@ impl CompiledEngine {
                     reason: Some(reason),
                     provider_profile_id: None,
                 });
+        }
+        // Outside the Group's ceiling: admission judged the request without it.
+        if let Some(summary) = target.group["operation"]["defaultReasoningSummary"].as_str()
+            && !preserved
+            && effective["reasoning"].get("summary").is_none()
+            && crate::catalogue::admits_default_summary(
+                self.inner.catalogue.compiled(),
+                operation,
+                summary,
+            )
+        {
+            if !effective["reasoning"].is_object() {
+                effective["reasoning"] = json!({});
+            }
+            effective["reasoning"]["summary"] = json!(summary);
         }
         Ok((effective, fidelity))
     }
@@ -1165,7 +1309,9 @@ impl CompiledEngine {
             ));
         }
         let format = request.pointer("/text/format/type").and_then(Value::as_str);
-        if operation["providerDialectId"] == "openai.chat-completions"
+        if (operation["providerDialectId"] == "openai.chat-completions"
+            || operation["providerDialectId"] == "openai.responses"
+                && crate::catalogue::holds_classified_controls(operation))
             && matches!(format, Some("json_schema" | "json_object"))
             && !supports(if format == Some("json_schema") {
                 "output.json-schema"
@@ -1259,6 +1405,10 @@ impl CompiledEngine {
                 },
                 reviewed_chat: reviewed_chat_implementation(&target.deployment),
                 preserves_messages: native_messages,
+                leading_system_message: tokedex_codecs::canonical::binds_contract(
+                    &target.deployment["operations"][0],
+                    tokedex_codecs::canonical::LEADING_SYSTEM_MESSAGE,
+                ),
             }),
             target.deployment["upstreamModelId"].as_str(),
         )?;
@@ -1288,7 +1438,6 @@ fn prepare_chat_history(request: &mut Value, group: &Value) -> Result<(), Engine
     {
         return Ok(());
     }
-    let omit = crate::response_projection::omits_reasoning_echo(group, request);
     let Some(ingress) = request
         .get_mut("extensions")
         .and_then(Value::as_object_mut)
@@ -1296,11 +1445,11 @@ fn prepare_chat_history(request: &mut Value, group: &Value) -> Result<(), Engine
     else {
         return Ok(());
     };
-    let replay = operation["continuationDomainId"] == "xai.responses.conversation";
+    let omit = crate::response_projection::reviews_echo_omission(group);
+    let replayable = ingress["replayable"] == true;
+    let replay = crate::response_projection::replays_reasoning_echo(group, replayable);
     if ingress["unrepresentableAssistantFields"] == true
-        || ingress["unsignedReasoningEcho"] == true
-            && !omit
-            && !(replay && ingress["replayable"] == true)
+        || ingress["unsignedReasoningEcho"] == true && !(if replay { replayable } else { omit })
     {
         let issue = tokedex_core::ir::unsupported(
             "$.messages",
@@ -1471,6 +1620,78 @@ fn drop_foreign_tool_call_signatures(
     }))
 }
 
+/// A Messages caller's betas, which only an Anthropic target can carry: dropped at best effort
+/// where the member approves it, and refused otherwise.
+fn take_betas(
+    request: &mut Value,
+    group: &Value,
+    decisions: &[Value],
+    best_effort: bool,
+) -> Result<Option<FidelityDegradation>, EngineError> {
+    const PATH: &str = "$.publicDialect.anthropicBeta";
+    if group["clientDialectId"] != "anthropic.messages" {
+        return Ok(None);
+    }
+    let Some(betas) = request
+        .pointer_mut("/providerOptions/anthropic")
+        .and_then(Value::as_object_mut)
+        .and_then(|options| options.remove("betas"))
+    else {
+        return Ok(None);
+    };
+    let options = request["providerOptions"]
+        .as_object_mut()
+        .expect("the betas' own options");
+    if options["anthropic"].as_object().is_some_and(Map::is_empty) {
+        options.remove("anthropic");
+    }
+    if options.is_empty() {
+        request
+            .as_object_mut()
+            .expect("canonical request")
+            .remove("providerOptions");
+    }
+    let betas: Vec<_> = betas
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    if betas.is_empty() {
+        return Ok(None);
+    }
+    let rule = decisions
+        .iter()
+        .find(|rule| rule["action"] == "omit" && rule["when"]["canonicalPath"] == PATH);
+    let (Some(rule), true) = (rule, best_effort) else {
+        return Err(unsupported(
+            "$.headers.anthropic-beta",
+            "Anthropic beta semantics on a cross-dialect Group",
+        )
+        .into());
+    };
+    let code = rule["resultContract"]["reportCode"]
+        .as_str()
+        .ok_or_else(|| config("compiled degradation lacks its report code"))?;
+    // Progress updates need their beta, and reach the canonical request as hidden reasoning.
+    let updates = betas.contains(&"thinking-display-updates-2026-08-18")
+        && request["reasoning"]["display"] == "omitted";
+    Ok(Some(FidelityDegradation {
+        code: code.into(),
+        path: PATH.into(),
+        related_paths: updates.then(|| vec!["$.thinking.display".into()]),
+        feature: "Anthropic beta header".into(),
+        action: FidelityDegradationAction::Omit,
+        source: "anthropic.messages.anthropic-beta".into(),
+        target: Some("provider_default".into()),
+        reason: format!(
+            "A non-Anthropic target has no carrier for any anthropic-beta value, so every requested value is dropped: {}.",
+            betas.join(", ")
+        ),
+        provider_profile_id: None,
+    }))
+}
+
 fn take_tool_deferral(
     request: &mut Value,
     decisions: &[Value],
@@ -1578,6 +1799,46 @@ mod tests {
         assert_eq!(replayed["input"][0], json!({"type":"reasoning"}));
         let mut unverified = history;
         unverified["extensions"]["tokedex.chat-public"]["replayable"] = json!(false);
+        group["projectionContract"]
+            .as_object_mut()
+            .unwrap()
+            .remove("requestInputOmissions");
         assert!(prepare_chat_history(&mut unverified, &group).is_err());
+    }
+
+    #[test]
+    fn an_unreplayable_echo_on_the_xai_domain_is_omitted_only_where_the_projection_reviews_it() {
+        let mut group = json!({
+            "clientDialectId":"openai.chat-completions",
+            "operation":{"providerDialectId":"openai.responses","continuationDomainId":"xai.responses.conversation"},
+            "projectionContract":{"requestInputOmissions":["chat.unsigned-reasoning-echo"]}
+        });
+        let answer = json!({"type":"message","role":"assistant","content":"Yes."});
+        let history = json!({
+            "fidelity":"strict",
+            "extensions":{"tokedex.chat-public":{"unsignedReasoningEcho":true}},
+            "input":[{"type":"reasoning","extensions":{"tokedex.chat-public":{"reasoningContentEcho":true}}},answer]
+        });
+        let mut omitted = history.clone();
+        prepare_chat_history(&mut omitted, &group).expect("strict serves the reviewed omission");
+        assert_eq!(omitted["input"], json!([answer]));
+        assert!(crate::response_projection::omits_reasoning_echo(
+            &group, &history
+        ));
+
+        let mut replayable = history.clone();
+        replayable["extensions"]["tokedex.chat-public"]["replayable"] = json!(true);
+        assert!(!crate::response_projection::omits_reasoning_echo(
+            &group,
+            &replayable
+        ));
+        prepare_chat_history(&mut replayable, &group).unwrap();
+        assert_eq!(replayable["input"], json!([{"type":"reasoning"}, answer]));
+
+        group["projectionContract"] = json!({});
+        assert!(!crate::response_projection::omits_reasoning_echo(
+            &group, &history
+        ));
+        assert!(prepare_chat_history(&mut history.clone(), &group).is_err());
     }
 }

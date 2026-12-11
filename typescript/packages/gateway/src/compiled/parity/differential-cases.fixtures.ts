@@ -4,10 +4,14 @@
 // golden it wrote.
 /* eslint-disable @typescript-eslint/no-explicit-any -- authorities and cases are plain JSON */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
+import { COHERE_REASONING_CONTRACT } from '@tokedex/codecs/cohere';
 import { promptCacheAffinity } from '@tokedex/core/provider-utils';
+import { openAiCompatibleHost } from '@tokedex/openai-compatible';
+import { resolveAuthProfile } from '@tokedex/provider-runtime-assets/trusted-composition';
 
-import { installedCatalogue, retainAuthorityClosure, servingAlone, withGroups, type Authority, type NativeData } from './authority.fixtures.js';
+import { fixtureCredentials, installedCatalogue, retainAuthorityClosure, servingAlone, withGroups, type Authority, type NativeData } from './authority.fixtures.js';
 import { qualificationAuthority } from './catalogue.fixtures.js';
 import type { ReferenceRun } from './gateway.fixtures.js';
 import { PARITY_OWNER_KEY } from './gateway.fixtures.js';
@@ -98,39 +102,35 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
     },
   },
   {
-    family: 'refused-stop', modes: ['embedded', 'gateway-client'],
-    test: 'Messages stop sequences reach a Chat member that refuses them at best effort without them, and are refused there under strict',
+    family: 'emulated-stop', modes: ['embedded', 'gateway-client'],
+    test: 'Chat and Messages stop sequences never reach a Responses member, whose answer is cut at the first one',
     build: () => {
       const source = installed();
       const deployments = deploymentsOf(source);
-      const omission = 'omit-refused-stop-sequences';
-      // The route's own fact says the upstream refuses stop; the member's reviewed omission lets best effort leave them out.
-      const omits = (id: string) => deployments.get(id)?.operations.some((operation: any) => operation.operationId === 'chat.completions'
-        && operation.stopSequencesRefused === true
-        && operation.fidelityAdmission.degradationDecisions.some((decision: any) => decision.degradationId === omission)) === true;
-      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
-        && row.clientDialectId === 'anthropic.messages' && row.operation.providerDialectId === 'openai.chat-completions'
-        && row.deploymentIds.length === 1 && omits(row.deploymentIds[0]));
-      assert.ok(group, 'a reviewed Messages-to-Chat Group whose member refuses stop sequences');
-      const member = deployments.get(group.deploymentIds[0]);
-      const cell = { dialect: group.operation.providerDialectId, upstreamModelId: member.upstreamModelId };
-      const input = { model: group.publicModelId, messages: [{ role: 'user', content: 'Answer inside <block></block>.' }], max_tokens: 64,
-        stop_sequences: ['</block>'] };
+      // One Responses deployment that a Chat Group and a Messages Group each serve alone.
+      const alone = (dialect: string, deploymentId: string) => source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
+        && row.clientDialectId === dialect && row.operation.providerDialectId === 'openai.responses' && row.deploymentIds.length === 1 && row.deploymentIds[0] === deploymentId);
+      const member = [...deployments.values()].find((deployment: any) => alone('openai.chat-completions', deployment.deploymentId) && alone('anthropic.messages', deployment.deploymentId));
+      assert.ok(member, 'a Responses deployment that a Chat and a Messages Group each serve alone');
+      const chat = alone('openai.chat-completions', member.deploymentId);
+      const messages = alone('anthropic.messages', member.deploymentId);
+      const cell = { dialect: 'openai.responses', upstreamModelId: member.upstreamModelId };
+      const answer = 'ready </block> later';
       const policy = (fidelity: string) => ({ fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } });
+      const unsent = ({ upstream }: ReferenceRun) => {
+        assert.equal(upstream.length, 1);
+        assert.equal(Object.hasOwn(upstream[0]!.body as object, 'stop'), false, 'the stop sequences are not sent');
+      };
+      const callers = [
+        ['messages', { model: messages.publicModelId, messages: [{ role: 'user', content: 'Answer inside <block></block>.' }], max_tokens: 64, stop_sequences: ['</block>'] }],
+        ['chat.completions', { model: chat.publicModelId, messages: [{ role: 'user', content: 'Answer inside <block></block>.' }], max_tokens: 64, stop: ['</block>'] }],
+      ] as const;
       return {
-        authority: retainAuthorityClosure(source, [group.groupId]),
-        cases: [
-          // Strict refuses before any call: the member's upstream answers stop with an error.
-          { name: 'strict create', cell, operation: 'messages.create', input, ...policy('strict'), accepted: false, calls: 0, fixtures: [] },
-          ...[false, true].map((streamed) => ({
-            name: `best effort ${streamed ? 'stream' : 'create'}`, cell, operation: `messages.${streamed ? 'stream' : 'create'}`,
-            input, ...policy('best_effort'), accepted: true, fixtures: [nativeFixture(cell, streamed)],
-            checkGateway: ({ upstream }: ReferenceRun) => {
-              assert.equal(upstream.length, 1);
-              assert.equal(Object.hasOwn(upstream[0]!.body as object, 'stop'), false, 'the stop sequences are left out');
-            },
-          })),
-        ],
+        authority: retainAuthorityClosure(source, [chat.groupId, messages.groupId]),
+        cases: callers.flatMap(([caller, input]) => ['strict', 'best_effort'].flatMap((fidelity) => [false, true].map((streamed) => ({
+          name: `${caller} ${fidelity} ${streamed ? 'stream' : 'create'}`, cell, operation: `${caller}.${streamed ? 'stream' : 'create'}`,
+          input, ...policy(fidelity), accepted: true, fixtures: [nativeFixture(cell, streamed, answer)], checkGateway: unsent,
+        })))),
       };
     },
   },
@@ -170,6 +170,196 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       };
     },
   },
+  {
+    family: 'explicit-function-choice', modes: ['embedded', 'gateway-client'],
+    test: 'Chat admits explicit function choice and replay on a member that cannot select functions automatically',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
+        && row.clientDialectId === 'openai.chat-completions' && row.operation.providerDialectId === row.clientDialectId
+        && row.deploymentIds.length === 1 && deployments.get(row.deploymentIds[0]).operations
+          .some((operation: any) => operation.operationId === row.operation.operationId && operation.requiresExplicitToolChoice));
+      assert.ok(group, 'a Chat member requiring explicit tool choice');
+      const cell = { dialect: group.operation.providerDialectId, upstreamModelId: deployments.get(group.deploymentIds[0]).upstreamModelId };
+      const operation = 'chat.completions.create';
+      const input = { model: group.publicModelId, messages: [{ role: 'user', content: 'Call lookup.' }], max_completion_tokens: 64 };
+      const tools = [{ type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: {} } } }];
+      const history = [...input.messages, { role: 'assistant', content: null, tool_calls: [
+        { id: 'call_lookup', type: 'function', function: { name: 'lookup', arguments: '{}' } },
+      ] }, { role: 'tool', tool_call_id: 'call_lookup', content: 'fixture result' }];
+      const translated = source.deploymentGroups.filter((row: any) => row.enabled && row.addressable !== false
+        && row.publicModelId === group.publicModelId && row.clientDialectId !== group.clientDialectId
+        && row.deploymentIds.length === 1 && row.deploymentIds[0] === group.deploymentIds[0]);
+      const groupIds = [group.groupId, ...translated.map((row: any) => row.groupId)];
+      assert.deepEqual(new Set(translated.map((row: any) => row.clientDialectId)), new Set(['openai.responses', 'anthropic.messages']));
+      const responseInput = { model: group.publicModelId, input: 'Call lookup.', max_output_tokens: 64,
+        tools: [{ type: 'function', name: 'lookup', parameters: { type: 'object', properties: {} } }] };
+      const messageInput = { model: group.publicModelId, messages: input.messages, max_tokens: 64,
+        tools: [{ name: 'lookup', input_schema: { type: 'object', properties: {} } }] };
+      const named = { type: 'function', function: { name: 'lookup' } };
+      return {
+        authority: retainAuthorityClosure(source, groupIds),
+        cases: [
+          ...['strict', 'best_effort'].flatMap((fidelity) => [undefined, 'auto'].map((choice) => ({
+            name: `automatic choice ${choice ?? 'omitted'} at ${fidelity}`, cell, operation,
+            input: { ...input, tools, ...(choice === undefined ? {} : { tool_choice: choice }) },
+            fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity }, fixtures: [], accepted: false, calls: 0,
+          }))),
+          ...['required', { type: 'function', function: { name: 'lookup' } }].map((choice) => ({
+            name: typeof choice === 'string' ? 'required function' : 'named function', cell, operation,
+            input: { ...input, tools, tool_choice: choice }, fixtures: [nativeToolFixture(cell, false)],
+            accepted: true, calls: 1, upstreamBody: { tool_choice: choice },
+          })),
+          { name: 'answer after a tool', cell, operation, input: { ...input, tools, messages: history, tool_choice: 'none' },
+            fixtures: [nativeFixture(cell, false)], accepted: true, calls: 1, upstreamBody: { tool_choice: 'none' } },
+          { name: 'Responses automatic subset', cell, operation: 'responses.create',
+            input: { ...responseInput, tool_choice: { type: 'allowed_tools', mode: 'auto', tools: [{ type: 'function', name: 'lookup' }] } },
+            fixtures: [], accepted: false, calls: 0 },
+          { name: 'Responses named function', cell, operation: 'responses.create',
+            input: { ...responseInput, tool_choice: { type: 'function', name: 'lookup' } }, fixtures: [nativeToolFixture(cell, false)],
+            accepted: true, calls: 1, upstreamBody: { tool_choice: named } },
+          { name: 'Messages automatic choice', cell, operation: 'messages.create', input: messageInput, fixtures: [], accepted: false, calls: 0 },
+          { name: 'Messages required function', cell, operation: 'messages.create', input: { ...messageInput, tool_choice: { type: 'any' } },
+            fixtures: [nativeToolFixture(cell, false)], accepted: true, calls: 1, upstreamBody: { tool_choice: 'required' } },
+          { name: 'text without tools', cell, operation, input, fixtures: [nativeFixture(cell, false)], accepted: true, calls: 1 },
+        ],
+      };
+    },
+  },
+  {
+    family: 'declared-tool-limit', modes: ['embedded', 'gateway-client'],
+    test: 'Chat routes the complete tool list to a member that accepts its size',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const operation = (member: any) => member.operations.find((op: any) => op.operationId === 'chat.completions');
+      const acceptsFunctions = (member: any) => operation(member)?.effectiveBehaviorBindings.some((b: any) => b.behaviorContractId === 'behavior.openai.chat-completions.function-roundtrip.v1');
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
+        && row.clientDialectId === 'openai.chat-completions' && row.deploymentIds.some((id: string) => operation(deployments.get(id))?.maxToolDefinitions === 1));
+      assert.ok(group, 'a reviewed one-function deployment serves Chat');
+      const members = group.deploymentIds.map((id: string) => deployments.get(id));
+      const index = members.findIndex((member: any) => acceptsFunctions(member) && operation(member).maxToolDefinitions === 1);
+      assert.ok(index >= 0);
+      const limited = members[index];
+      const alternate = members.slice(index + 1).find((member: any) => acceptsFunctions(member) && operation(member).maxToolDefinitions === undefined);
+      assert.ok(alternate, 'a later member accepts both functions');
+      const authority = retainAuthorityClosure(source, [group.groupId]);
+      const credentials = fixtureCredentials({ ...authority, deployments: [limited, alternate] }, 'obvious-tool-limit-fixture');
+      const cell = { dialect: group.operation.providerDialectId, upstreamModelId: limited.upstreamModelId };
+      const input = (names: string[]) => ({ model: group.publicModelId, messages: [{ role: 'user', content: 'Call lookup.' }],
+        tools: names.map((name) => ({ type: 'function', function: { name, parameters: { type: 'object', properties: {} } } })) });
+      const names = ['lookup', 'lookup_again'];
+      return {
+        authority, credentials,
+        cases: [
+          ...[[limited, names.slice(0, 1)], [alternate, names]].map(([member, selected]) => ({
+            name: selected.length === 1 ? 'one function on the limited member' : 'two functions on the alternate member',
+            cell, operation: 'chat.completions.create', input: input(selected), fixtures: [nativeFixture(cell, false)], accepted: true, calls: 1,
+            checkGateway: ({ upstream }: ReferenceRun) => {
+              const body = upstream[0]!.body as { model: string; tools: { function: { name: string } }[] };
+              assert.equal(body.model, member.wireModelId ?? member.upstreamModelId);
+              assert.deepEqual(body.tools.map((tool) => tool.function.name), selected);
+            },
+          })),
+          ...['strict', 'best_effort'].map((fidelity) => ({
+            name: `two functions on the limited member at ${fidelity}`, cell, operation: 'chat.completions.create', input: input(names),
+            fidelity, providers: [limited.providerId], nativeHeaders: { 'x-tokedex-provider': limited.providerId, 'x-tokedex-fidelity-policy': fidelity },
+            fixtures: [], calls: 0, accepted: false,
+          })),
+        ],
+      };
+    },
+  },
+  {
+    family: 'tool-reasoning-replay', modes: ['embedded', 'gateway-client'],
+    test: 'Chat omits blank reasoning beside a tool call only on a deployment that binds it',
+    build: () => {
+      const source = installed();
+      const deployment = source.deployments.find((row: any) => row.operations.some((op: any) =>
+        op.effectiveBehaviorBindings.some((binding: any) => binding.behaviorContractId === 'behavior.chat.omit-blank-tool-reasoning.v1')));
+      assert.ok(deployment, 'a reviewed Chat member omits blank tool-call reasoning');
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
+        && row.clientDialectId === 'openai.chat-completions' && row.deploymentIds.includes(deployment.deploymentId));
+      assert.ok(group, 'the bound member serves a public Chat group');
+      const isolated = servingAlone(source, group, deployment.deploymentId);
+      const cell = { dialect: group.operation.providerDialectId, upstreamModelId: deployment.upstreamModelId };
+      const call = { id: 'lookup123', type: 'function', function: { name: 'lookup', arguments: '{}' } };
+      return {
+        authority: retainAuthorityClosure(withGroups(source, [isolated]), [isolated.groupId]),
+        cases: ([['blank', ' \t'], ['nonblank', ' keep spacing ']] as const).map(([name, reasoning]) => ({
+          name, cell, operation: 'chat.completions.create',
+          input: { model: group.publicModelId, messages: [{ role: 'user', content: 'Look it up.' },
+            { role: 'assistant', content: null, reasoning_content: reasoning, tool_calls: [call] },
+            { role: 'tool', tool_call_id: call.id, content: 'result' }] },
+          fixtures: [nativeFixture(cell, false)], accepted: true, calls: 1,
+          checkGateway: ({ upstream }: ReferenceRun) => {
+            const { messages } = upstream[0]!.body as { messages: Record<string, unknown>[] };
+            const expected = { role: 'assistant', content: null, tool_calls: [call], ...(name === 'blank' ? {} : { reasoning_content: reasoning }) };
+            assert.deepEqual(messages.slice(-2), [expected, { role: 'tool', tool_call_id: call.id, content: 'result' }]);
+          },
+        })),
+      };
+    },
+  },
+  {
+    family: 'function-strict-default', modes: ['embedded', 'gateway-client'],
+    test: 'Chat preserves explicit function strictness on a host requiring a default',
+    build: () => {
+      const source = installed();
+      const deployment = source.deployments.find((row: any) => row.operations.some((op: any) =>
+        op.effectiveBehaviorBindings.some((binding: any) => binding.behaviorContractId === 'behavior.chat.explicit-function-strict-default.v1')));
+      assert.ok(deployment, 'an installed deployment binds the explicit default');
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
+        && row.clientDialectId === 'openai.chat-completions' && row.deploymentIds.includes(deployment.deploymentId));
+      assert.ok(group, 'the deployment serves a public Chat group');
+      const isolated = servingAlone(source, group, deployment.deploymentId);
+      const cell = { dialect: group.operation.providerDialectId, upstreamModelId: deployment.upstreamModelId };
+      const parameters = { type: 'object', properties: {}, additionalProperties: false };
+      return {
+        authority: retainAuthorityClosure(withGroups(source, [isolated]), [isolated.groupId]),
+        cases: [{
+          name: 'mixed-tool-defaults', cell, operation: 'chat.completions.create',
+          input: { model: group.publicModelId, messages: [{ role: 'user', content: 'Hello' }],
+            tools: [{ name: 'ordinary' }, { name: 'enforced', strict: true }, { name: 'loose', strict: false }].map((tool) => ({ type: 'function', function: { ...tool, parameters } })) },
+          fixtures: [nativeFixture(cell, false)], accepted: true, calls: 1,
+          checkGateway: ({ upstream }: ReferenceRun) => {
+            const body = upstream[0]!.body as { tools: { function: { strict?: boolean } }[] };
+            assert.deepEqual(body.tools.map((tool) => tool.function.strict), [false, true, false]);
+          },
+        }],
+      };
+    },
+  },
+  ...(['deepinfra', 'digitalocean', 'togetherai'] as const).map((provider): DifferentialFamily => ({
+    family: `chat-cache-key-${provider}`, modes: ['embedded', 'gateway-client'],
+    test: 'Chat callers send an owner-scoped cache key in the provider body',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
+        && row.clientDialectId === 'openai.chat-completions' && row.operation.providerDialectId === 'openai.chat-completions'
+        && row.deploymentIds.some((id: string) => deployments.get(id)?.providerId === provider));
+      assert.ok(group, `installed Chat group on ${provider}`);
+      const deploymentId = group.deploymentIds.find((id: string) => deployments.get(id)?.providerId === provider);
+      const isolated = servingAlone(source, group, deploymentId);
+      const cell = { dialect: group.operation.providerDialectId, upstreamModelId: deployments.get(deploymentId).upstreamModelId };
+      const key = 'fixture-session';
+      return {
+        authority: retainAuthorityClosure(withGroups(source, [isolated]), [isolated.groupId]),
+        cases: [false, true].map((streamed) => ({
+          name: streamed ? 'stream' : 'create', cell, operation: `chat.completions.${streamed ? 'stream' : 'create'}`,
+          input: { model: group.publicModelId, messages: [{ role: 'user', content: 'Hello' }], prompt_cache_key: key },
+          fidelity: 'strict', nativeHeaders: { 'x-tokedex-fidelity-policy': 'strict' },
+          fixtures: [nativeFixture(cell, streamed)], accepted: true, calls: 1,
+          checkGateway: async ({ upstream }: ReferenceRun) => {
+            const body = upstream[0]!.body as Record<string, unknown>;
+            assert.equal(body.prompt_cache_key, await promptCacheAffinity(provider, String(body.model), PARITY_OWNER_KEY, key));
+          },
+        })),
+      };
+    },
+  })),
   ...(['fireworks', 'xai'] as const).map((provider): DifferentialFamily => ({
     family: `cache-affinity-${provider}`, modes: ['embedded', 'gateway-client'],
     test: 'Responses cache affinity matches the gateway on reviewed header and body carriers',
@@ -178,10 +368,12 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       const deployments = deploymentsOf(source);
       const header = provider === 'fireworks' ? 'x-session-affinity' : undefined;
       const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false && row.clientDialectId === 'openai.responses'
-        && row.deploymentIds.length === 1 && deployments.get(row.deploymentIds[0])?.providerId === provider
+        && row.deploymentIds.some((id: string) => deployments.get(id)?.providerId === provider)
         && row.operation.fidelityAdmission.degradationDecisions.some((rule: any) => rule.when.canonicalPath === '$.promptCache'));
       assert.ok(group, `installed Responses group with reviewed ${provider} cache affinity`);
-      const deployment = deployments.get(group.deploymentIds[0]);
+      const deploymentId = group.deploymentIds.find((id: string) => deployments.get(id)?.providerId === provider);
+      const deployment = deployments.get(deploymentId);
+      const isolated = servingAlone(source, group, deploymentId);
       const cell = { dialect: group.operation.providerDialectId, upstreamModelId: deployment.upstreamModelId };
       const variants: { streamed?: boolean; fidelity?: string; retention?: string; key?: string | null; maxTokens?: number }[] = [
         {}, { streamed: true }, { retention: '24h' }, { retention: '24h', fidelity: 'best_effort' },
@@ -189,7 +381,7 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
         ...(provider === 'xai' ? [{ maxTokens: 256, fidelity: 'best_effort' }] : []),
       ];
       return {
-        authority: retainAuthorityClosure(source, [group.groupId]),
+        authority: retainAuthorityClosure(withGroups(source, [isolated]), [isolated.groupId]),
         cases: variants.map(({ streamed = false, fidelity = 'strict', retention, key = '会話 fixture', maxTokens }) => {
           const accepted = fidelity === 'best_effort' || (!retention && (!header || key !== null));
           return {
@@ -281,19 +473,195 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
     },
   },
   {
+    family: 'chat-system-placement', modes: ['embedded', 'gateway-client'],
+    test: 'a Chat model whose template takes system messages only at the start gets one leading system message, and a later instruction in the user turn, reported',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const chat = 'openai.chat-completions';
+      const code = 'provider.degradation.openai.non_leading_instruction_hoisted';
+      const hoists = (operation: any) => operation.fidelityAdmission.degradationDecisions
+        .some((decision: any) => decision.resultContract.reportCode === code);
+      const groupsOf = (dialect: string) => source.deploymentGroups.filter((row: any) => row.enabled && row.addressable !== false
+        && row.clientDialectId === dialect && row.operation.providerDialectId === chat && hoists(row.operation));
+      const dialects = ['anthropic.messages', 'openai.responses', chat];
+      const leadingOnly = (operation: any) => operation.effectiveBehaviorBindings
+        .some((binding: any) => binding.behaviorContractId === 'behavior.chat.leading-system-message.v1');
+      // One such member that a Messages, a Responses and a Chat Group each serve.
+      const member = [...deployments.values()].find((deployment: any) => deployment.operations.some((operation: any) => leadingOnly(operation) && hoists(operation))
+        && dialects.every((dialect) => groupsOf(dialect).some((row: any) => row.deploymentIds.includes(deployment.deploymentId))));
+      assert.ok(member, 'a reviewed Chat member that moves a later instruction into the user turn, served to every client dialect');
+      const [messages, responses, completions] = dialects.map((dialect) => {
+        const group = groupsOf(dialect).find((row: any) => row.deploymentIds.includes(member.deploymentId));
+        return servingAlone(source, group, member.deploymentId);
+      });
+      const cell = { dialect: chat, upstreamModelId: member.upstreamModelId };
+      const policy = (fidelity?: string) => fidelity === undefined ? {} : { fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } };
+      // Claude Code's captured shape: a system block list, and a system message mid-conversation, with no fidelity policy.
+      const claudeCode = { model: messages.publicModelId, max_tokens: 1024,
+        system: [{ type: 'text', text: 'You are a coding agent.' }, { type: 'text', text: 'Work in the repository.', cache_control: { type: 'ephemeral' } }],
+        messages: [{ role: 'user', content: 'First' }, { role: 'assistant', content: 'Acknowledged' },
+          { role: 'system', content: 'Keep it brief.' }, { role: 'user', content: 'Continue' }] };
+      // Codex's shape: instructions, then developer items before the first user turn.
+      const developer = (text: string) => ({ type: 'message', role: 'developer', content: [{ type: 'input_text', text }] });
+      const codex = (later: boolean) => ({ model: responses.publicModelId, max_output_tokens: 1024, store: false, instructions: 'You are a coding agent.',
+        input: [developer('Sandbox: read-only.'), developer('Approvals: never.'), { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'First' }] },
+          ...(later ? [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Acknowledged' }] }, developer('Model switched.'),
+            { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Continue' }] }] : [])] });
+      const completionsInput = { model: completions.publicModelId, max_completion_tokens: 1024,
+        messages: [{ role: 'system', content: 'You are a coding agent.' }, { role: 'user', content: 'First' }, { role: 'assistant', content: 'Acknowledged' },
+          { role: 'system', content: 'Keep it brief.' }, { role: 'user', content: 'Continue' }] };
+      // One leading system message, and the later instruction at the start of the next user turn.
+      const placed = (instruction?: string) => ({ golden, upstream }: ReferenceRun) => {
+        const sent = (upstream[0]!.body as any).messages;
+        assert.deepEqual(sent.map((message: any) => message.role), instruction === undefined ? ['system', 'user'] : ['system', 'user', 'assistant', 'user']);
+        if (instruction !== undefined) {
+          const turn = JSON.stringify(sent.at(-1).content);
+          assert.ok(turn.includes(instruction) && turn.indexOf(instruction) < turn.indexOf('Continue'), turn);
+        }
+        const report = (golden.exchanges[0] as any).response.headers['x-tokedex-fidelity-v1'];
+        const codes = report === undefined ? [] : JSON.parse(report).degradations.map((item: any) => item.code);
+        assert.equal(codes.includes(code), instruction !== undefined);
+      };
+      return {
+        authority: retainAuthorityClosure(withGroups(source, [messages, responses, completions]), [messages.groupId, responses.groupId, completions.groupId]),
+        cases: [
+          { name: 'Claude Code with no policy', cell, operation: 'messages.create', input: claudeCode, ...policy(),
+            accepted: true, fixtures: [nativeFixture(cell, false)], checkGateway: placed('Keep it brief.') },
+          { name: 'Claude Code with no policy streamed', cell, operation: 'messages.stream', input: claudeCode, ...policy(),
+            accepted: true, fixtures: [nativeFixture(cell, true)] },
+          { name: 'Claude Code under strict', cell, operation: 'messages.create', input: { ...claudeCode, system: 'You are a coding agent.' }, ...policy('strict'),
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: '$.input' },
+          { name: 'Codex leading instructions under strict', cell, operation: 'responses.create', input: codex(false), ...policy('strict'),
+            accepted: true, fixtures: [nativeFixture(cell, false)], checkGateway: placed() },
+          { name: 'Codex later instruction at best effort', cell, operation: 'responses.create', input: codex(true), ...policy('best_effort'),
+            accepted: true, fixtures: [nativeFixture(cell, false)], checkGateway: placed('Model switched.') },
+          { name: 'Chat later system message with no policy', cell, operation: 'chat.completions.create', input: completionsInput, ...policy(),
+            accepted: true, fixtures: [nativeFixture(cell, false)], checkGateway: placed('Keep it brief.') },
+        ],
+      };
+    },
+  },
+  {
+    family: 'messages-output-effort', modes: ['embedded', 'gateway-client'],
+    test: 'Messages output effort beside a manual thinking budget reaches only a same-protocol Group inside its effort domain',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const { registries } = installedCatalogue();
+      const contracts = new Map<string, any>(registries.behaviorContract.behaviorContracts.map((row: any) => [row.behaviorContractId, row]));
+      const domains = new Map<string, any>(registries.behaviorContract.parameterDomains.map((row: any) => [row.parameterDomainId, row]));
+      const messages = 'anthropic.messages';
+      const efforts = (group: any): string[][] => group.operation.effectiveBehaviorBindings
+        .filter((binding: any) => contracts.get(binding.behaviorContractId)?.capabilityId === 'reasoning.control')
+        .flatMap((binding: any) => binding.parameterBindings.filter((parameter: any) => parameter.parameterId === 'reasoning.effort'))
+        .map((parameter: any) => domains.get(parameter.parameterDomainId)?.domain.values ?? []);
+      const admits = (group: any, effort: string) => efforts(group).length > 0 && efforts(group).every((values) => values.includes(effort));
+      const budgeted = (group: any) => group.operation.effectiveBehaviorBindings
+        .some((binding: any) => binding.parameterBindings.some((parameter: any) => parameter.parameterId === 'reasoning.thinking-budget-tokens'));
+      const anthropicMember = (row: any) => row.deploymentIds.map((id: string) => deployments.get(id)).find((deployment: any) => deployment?.providerId === 'anthropic');
+      // Both Groups take a manual budget and a medium effort, so only the output effort's carrier decides.
+      const candidates = source.deploymentGroups.filter((row: any) => row.enabled && row.addressable !== false
+        && row.clientDialectId === messages && budgeted(row) && admits(row, 'medium'));
+      const native = candidates.find((row: any) => {
+        const wire = anthropicMember(row)?.native?.messagesWire;
+        return row.operation.providerDialectId === messages && wire?.outputEffort === 'accepted' && wire.thinkingBlock === 'accepted'
+          && anthropicMember(row).limits.maxOutputTokens >= 8192 && !admits(row, 'xhigh');
+      });
+      assert.ok(native, 'a reviewed same-protocol Anthropic Group with a thinking budget and medium but not xhigh effort');
+      const translated = candidates.find((row: any) => row.operation.providerDialectId !== messages);
+      assert.ok(translated, 'a reviewed translated Messages Group with a thinking budget and medium effort');
+      const member = anthropicMember(native);
+      const preserved = servingAlone(source, native, member.deploymentId);
+      const cell = { dialect: messages, upstreamModelId: member.upstreamModelId };
+      const controls = (effort: string) => ({ thinking: { type: 'enabled', budget_tokens: 4096 }, output_config: { effort } });
+      const input = (group: any, effort: string) => ({ model: group.publicModelId, messages: [{ role: 'user', content: 'Ready?' }], max_tokens: 8192, ...controls(effort) });
+      return {
+        authority: retainAuthorityClosure(withGroups(source, [preserved]), [preserved.groupId, translated.groupId]),
+        cases: [
+          ...[false, true].map((streamed) => ({
+            name: `manual budget with effort ${streamed ? 'stream' : 'create'}`, cell, operation: `messages.${streamed ? 'stream' : 'create'}`,
+            input: input(preserved, 'medium'), accepted: true, fixtures: [nativeFixture(cell, streamed)], upstreamBody: controls('medium'),
+          })),
+          { name: 'manual budget with an effort outside the domain', cell, operation: 'messages.create',
+            input: input(preserved, 'xhigh'), accepted: false, calls: 0, fixtures: [] },
+          { name: 'manual budget with effort on a translated Group', cell, operation: 'messages.create',
+            input: input(translated, 'medium'), accepted: false, calls: 0, fixtures: [] },
+        ],
+      };
+    },
+  },
+  {
+    family: 'reasoning-summary-replay', modes: ['embedded', 'gateway-client'],
+    test: 'a replayed reasoning item whose summary repeats its own text reaches Gemini as the thought alone, and another summary is refused',
+    build: () => {
+      // Grok Build's recorded second turn on a Gemini model: it copies the reasoning item's text into its summary.
+      const recorded = JSON.parse(readFileSync(new URL('../../../../../../conformance/fixtures/grok_build_gemini_second_turn_request.json', import.meta.url), 'utf8'));
+      const source = installed();
+      const { registries } = installedCatalogue();
+      const contracts = new Map<string, any>(registries.behaviorContract.behaviorContracts.map((row: any) => [row.behaviorContractId, row]));
+      const domains = new Map<string, any>(registries.behaviorContract.parameterDomains.map((row: any) => [row.parameterDomainId, row]));
+      const efforts = (group: any): string[][] => group.operation.effectiveBehaviorBindings
+        .filter((binding: any) => contracts.get(binding.behaviorContractId)?.capabilityId === 'reasoning.control')
+        .flatMap((binding: any) => binding.parameterBindings.filter((parameter: any) => parameter.parameterId === 'reasoning.effort'))
+        .map((parameter: any) => domains.get(parameter.parameterDomainId)?.domain.values ?? []);
+      const admits = (group: any, effort: string) => efforts(group).length > 0 && efforts(group).every((values) => values.includes(effort));
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false && row.deploymentIds.length === 1
+        && row.clientDialectId === 'openai.responses' && row.operation.providerDialectId === 'google.generate-content'
+        && ['conversation.history', 'tools.function-roundtrip', 'streaming.lifecycle'].every((capability) => row.capabilities.includes(capability))
+        && admits(row, recorded.reasoning.effort));
+      assert.ok(group, 'a reviewed Responses Group on a Gemini member that takes the recorded effort');
+      const authority = retainAuthorityClosure(source, [group.groupId]);
+      const cell = { dialect: group.operation.providerDialectId, upstreamModelId: authority.deployments[0].upstreamModelId };
+      const reasoningIndex = recorded.input.findIndex((item: any) => item.type === 'reasoning');
+      const { stream: _stream, ...body } = recorded;
+      const input = (summary?: string) => ({
+        ...body, model: group.publicModelId,
+        input: summary === undefined ? body.input : body.input.map((item: any, index: number) => index === reasoningIndex
+          ? { ...item, summary: [{ type: 'summary_text', text: summary }] } : item),
+      });
+      // The recorded call's thought signature is held in the gateway's continuation ledger, which a single case has none of.
+      const fidelity = { fidelity: 'best_effort', nativeHeaders: { 'x-tokedex-fidelity-policy': 'best_effort' } };
+      return {
+        authority,
+        cases: [
+          { name: 'recorded second turn', cell, operation: 'responses.stream', input: input(), ...fidelity,
+            accepted: true, fixtures: [nativeFixture(cell, true)],
+            // The thought reaches Gemini once, as the model turn's thought, and nothing is disclosed about its summary.
+            checkGateway: ({ golden }: ReferenceRun) => {
+              const thought = recorded.input[reasoningIndex].content[0].text;
+              const contents = (golden.upstream as any)[0].body.contents;
+              assert.deepEqual(contents.find((content: any) => content.role === 'model').parts[0], { text: thought, thought: true });
+              assert.equal(JSON.stringify(contents).split(JSON.stringify(thought)).length, 2);
+              assert.ok(!JSON.stringify(golden.outcome).includes(`$.input[${reasoningIndex}].summary`));
+            } },
+          { name: 'a summary of other work', cell, operation: 'responses.stream', input: input('A summary of other work.'), ...fidelity,
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: `$.input[${reasoningIndex}].summary` },
+        ],
+      };
+    },
+  },
+  {
     family: 'reasoning-default', modes: ['embedded', 'gateway-client'],
     test: 'native Messages sends the selected deployment’s omitted-reasoning default',
     build: () => {
       const { authority, cells } = qualificationAuthority();
-      const deployment = authority.deployments.find((row: any) => row.native?.messagesWire?.omittedReasoning === 'adaptive');
+      const deployment = authority.deployments.find((row: any) => row.native?.messagesWire?.omittedReasoning === 'adaptive')
+        ?? authority.deployments.find((row: any) => row.trustedImplementationId === 'anthropic.direct' && row.native?.messagesWire?.adaptiveThinking === 'accepted');
       const cell = cells.find((row) => row.deploymentId === deployment?.deploymentId && row.dialect === 'anthropic.messages');
-      assert.ok(cell, 'a reviewed Messages deployment with an omitted-reasoning default');
+      assert.ok(cell, 'a native Messages deployment with a reviewed adaptive thinking contract');
       const groups = authority.deploymentGroups.filter((group: any) => group.publicModelId === cell.alias).map((group: any) => group.groupId);
+      const input = { model: cell.alias, messages: [{ role: 'user', content: 'Ready?' }], max_tokens: 512 };
+      const adaptive = { type: 'adaptive' };
       return {
         authority: retainAuthorityClosure(authority, groups),
-        cases: [{ name: 'omitted reasoning', cell, operation: 'messages.create', accepted: true,
-          input: { model: cell.alias, messages: [{ role: 'user', content: 'Ready?' }], max_tokens: 512 },
-          fixtures: [nativeFixture(cell, false)], upstreamBody: { thinking: { type: 'adaptive' } } }],
+        cases: [
+          { name: 'omitted reasoning', cell, operation: 'messages.create', input, accepted: true, fixtures: [nativeFixture(cell, false)],
+            checkGateway: ({ golden }: ReferenceRun) => assert.deepEqual((golden.upstream as any)[0].body.thinking,
+              deployment.native.messagesWire.omittedReasoning === 'adaptive' ? adaptive : undefined) },
+          { name: 'explicit adaptive reasoning', cell, operation: 'messages.create', input: { ...input, thinking: adaptive },
+            accepted: true, fixtures: [nativeFixture(cell, false)], upstreamBody: { thinking: adaptive } },
+        ],
       };
     },
   },
@@ -344,6 +712,72 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
             assert.ok(upstream[0]!.url.startsWith(large.providerApiOrigin), `the larger window was tried: ${upstream[0]!.url}`);
           },
         } as any]),
+      };
+    },
+  },
+  {
+    family: 'context-fit-agent-history', modes: ['embedded', 'gateway-client'],
+    test: 'context fit counts a coding agent’s unleased tool-call history as text, so its output reserve reaches the larger window',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const capabilities = new Map<string, string>(installedCatalogue().registries.behaviorContract.behaviorContracts.map((row: any) => [row.behaviorContractId, row.capabilityId]));
+      const dialect = 'openai.chat-completions';
+      // The reserve is the smaller window, so the larger needs room for the history beside it.
+      const room = 1024;
+      let pair: [any, any] | undefined;
+      let group: any;
+      for (const candidate of source.deploymentGroups) {
+        if (!candidate.enabled || candidate.addressable === false || candidate.clientDialectId !== dialect || candidate.operation.providerDialectId !== dialect) continue;
+        const operation = (member: any) => member.operations.find((entry: any) => entry.operationId === candidate.operation.operationId);
+        // Each compared member takes the function-call round trip itself, with a plain key.
+        const roundTrips = (member: any) => operation(member).effectiveBehaviorBindings.some((binding: any) => capabilities.get(binding.behaviorContractId) === 'tools.function-roundtrip');
+        const keyed = (member: any) => resolveAuthProfile(operation(member)).type === 'bearer' && member.slotResolverRefs === undefined;
+        const members = candidate.deploymentIds.map((id: string) => deployments.get(id))
+          .filter((member: any) => member.enabled && member.limits.contextWindowTokens && roundTrips(member) && keyed(member));
+        for (const [index, small] of members.entries()) {
+          // No member's output maximum refuses the reserve, so only the window decides; the
+          // smaller comes first, so authored order alone would send the history there.
+          const takes = (member: any) => (member.limits.maxOutputTokens ?? Infinity) >= small.limits.contextWindowTokens;
+          const large = members.slice(index + 1).find((member: any) => member.limits.contextWindowTokens >= small.limits.contextWindowTokens + room
+            && member.providerId !== small.providerId && takes(member));
+          if (large && takes(small) && (!pair || small.limits.contextWindowTokens < pair[0].limits.contextWindowTokens)) {
+            pair = [small, large];
+            group = candidate;
+          }
+        }
+      }
+      assert.ok(group && pair, 'a Chat Group whose keyed members take function tools with differently sized provider windows');
+      const [small, large] = pair;
+      const cell = { dialect, upstreamModelId: small.upstreamModelId };
+      // A coding agent's turn after a tool call: no continuation lease holds the call.
+      const input = (reserve: number) => ({ model: group.publicModelId, max_tokens: reserve,
+        messages: [
+          { role: 'user', content: 'Look up the fixture key.' },
+          { role: 'assistant', content: null, tool_calls: [{ id: 'call_fixture', type: 'function', function: { name: 'lookup', arguments: '{"key":"fixture"}' } }] },
+          { role: 'tool', tool_call_id: 'call_fixture', content: 'The fixture value.' },
+        ],
+        tools: [{ type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] } } }] });
+      const authority = retainAuthorityClosure(source, [group.groupId]);
+      // A turn after a tool call is a follow-up, which retries its member in place before the walk moves on.
+      const attempts: number = group.routingStrategy.followUpRetry?.attemptsPerDeployment ?? 1;
+      const larger = (calls: number) => ({ upstream }: ReferenceRun) => {
+        assert.equal(upstream.length, calls, 'only the member the history fits is tried');
+        for (const request of upstream) assert.ok(request.url.startsWith(large.providerApiOrigin), `the larger window serves: ${request.url}`);
+      };
+      return {
+        authority,
+        // Only the two compared members are ready to serve.
+        credentials: Object.fromEntries(pair.map((member: any) => [member.credentialResolverRef.reference, 'obvious-context-fixture-key'])),
+        cases: [
+          { name: 'tool history with a small reserve', cell, operation: 'chat.completions.create', accepted: true,
+            input: input(64), fixtures: [nativeFixture(cell, false)] },
+          { name: 'tool history with a reserve only the larger window holds', cell, operation: 'chat.completions.create', accepted: true,
+            input: input(small.limits.contextWindowTokens), fixtures: [nativeFixture(cell, false)], checkGateway: larger(1) },
+          { name: 'tool history the smaller window misses after the larger fails', cell, operation: 'chat.completions.create', accepted: false, calls: attempts,
+            input: input(small.limits.contextWindowTokens), checkGateway: larger(attempts),
+            fixtures: Array.from({ length: attempts }, () => ({ status: 503, json: { error: { message: 'fixture unavailable' } } })) },
+        ],
       };
     },
   },
@@ -419,6 +853,518 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
         }
       }
       return { authority, cases };
+    },
+  },
+  {
+    family: 'cohere-degradations', modes: ['embedded', 'gateway-client'],
+    test: 'a Responses caller on Cohere has its prompt-cache hint dropped by default and its tool namespace flattened at best effort, each reported',
+    build: () => {
+      const source = installed();
+      const decides = (group: any, path: string, feature: string) => group.operation.fidelityAdmission.degradationDecisions
+        .some((decision: any) => decision.clientDialectId === 'openai.responses' && decision.when.canonicalPath === path && decision.when.semanticFeatureId === feature);
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false && row.deploymentIds.length === 1
+        && row.clientDialectId === 'openai.responses' && row.operation.providerDialectId === 'cohere.chat'
+        && row.operation.fidelityAdmission.defaultMode === 'best_effort'
+        && decides(row, '$.promptCache', 'advisory.prompt-cache-hint') && decides(row, '$.tools', 'operational.tool-namespace'));
+      assert.ok(group, 'a reviewed Responses Group on Cohere that drops a cache hint by default and flattens a tool namespace');
+      const authority = retainAuthorityClosure(source, [group.groupId]);
+      const cell = { dialect: group.operation.providerDialectId, upstreamModelId: authority.deployments[0].upstreamModelId };
+      const policy = (fidelity?: string) => fidelity === undefined ? {} : { fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } };
+      const base = { model: group.publicModelId, input: 'Reply ready.', store: false, max_output_tokens: 64 };
+      // Grok Build and Kimi Code send a cache key and no fidelity policy.
+      const cached = { ...base, prompt_cache_key: 'fixture-session' };
+      // Codex sends best effort and groups its tools in a namespace.
+      const parameters = { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] };
+      const namespaced = { ...base, tools: [{ type: 'namespace', name: 'fixture_tools', description: 'Fixture tools', tools: [
+        { type: 'function', name: 'lookup', description: 'Look a key up', parameters },
+        { type: 'function', name: 'search', parameters },
+      ] }] };
+      const reported = (code: string) => ({ golden }: ReferenceRun) => {
+        const { outcome, upstream } = golden as any;
+        assert.deepEqual(outcome.result['x-tokedex-fidelity-v1'].degradations.map((item: any) => [item.code, item.path]), [[code, code.endsWith('prompt_cache_hint_omitted') ? '$.promptCache' : '$.tools']]);
+        assert.ok(!JSON.stringify(upstream).includes('fixture-session'), 'the cache key is not sent');
+      };
+      return {
+        authority,
+        cases: [
+          { name: 'cache key with no policy', cell, operation: 'responses.create', input: cached, ...policy(),
+            accepted: true, fixtures: [nativeFixture(cell, false)], checkGateway: reported('provider.degradation.cohere.prompt_cache_hint_omitted') },
+          { name: 'cache key with no policy streamed', cell, operation: 'responses.stream', input: cached, ...policy(),
+            accepted: true, fixtures: [nativeFixture(cell, true)] },
+          { name: 'cache key under strict', cell, operation: 'responses.create', input: cached, ...policy('strict'),
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: '$.promptCache' },
+          { name: 'tool namespace at best effort', cell, operation: 'responses.create', input: namespaced, ...policy('best_effort'),
+            accepted: true, fixtures: [nativeFixture(cell, false)],
+            checkGateway: (run: ReferenceRun) => {
+              reported('provider.degradation.cohere.tool_namespace_flattened')(run);
+              const tools = (run.golden.upstream as any)[0].body.tools;
+              assert.deepEqual(tools.map((tool: any) => tool.function.name), ['fixture_tools__lookup', 'fixture_tools__search']);
+            } },
+          { name: 'tool namespace under strict', cell, operation: 'responses.create', input: namespaced, ...policy('strict'),
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422 },
+        ],
+      };
+    },
+  },
+  {
+    family: 'bedrock-degradations', modes: ['embedded', 'gateway-client'],
+    test: 'a caller on a Bedrock model has what Bedrock cannot take dropped or rewritten, each reported, and refused under strict',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const onBedrock = (clientDialectId: string, providerDialectId: string, path: string) => {
+        const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false && row.deploymentIds.length === 1
+          && row.clientDialectId === clientDialectId && row.operation.providerDialectId === providerDialectId
+          && deployments.get(row.deploymentIds[0]).providerId === 'amazon-bedrock'
+          && row.operation.fidelityAdmission.degradationDecisions.some((decision: any) => decision.clientDialectId === clientDialectId && decision.when.canonicalPath === path));
+        assert.ok(group, `a ${clientDialectId} Group on Bedrock's ${providerDialectId} that drops ${path}`);
+        return group;
+      };
+      const converse = onBedrock('openai.responses', 'bedrock.converse', '$.promptCache');
+      const converseMessages = onBedrock('anthropic.messages', 'bedrock.converse', '$.metadata');
+      const converseChat = onBedrock('openai.chat-completions', 'bedrock.converse', '$.input');
+      const runtime = onBedrock('anthropic.messages', 'openai.responses', '$.metadata');
+      const cellOf = (group: any) => ({ dialect: group.operation.providerDialectId, upstreamModelId: deployments.get(group.deploymentIds[0]).upstreamModelId });
+      const policy = (fidelity?: string) => fidelity === undefined ? {} : { fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } };
+      const answer = { json: { output: { message: { role: 'assistant', content: [{ text: 'ready λ' }] } }, stopReason: 'end_turn', usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 }, metrics: { latencyMs: 1 } } };
+      const base = { model: converse.publicModelId, input: 'Reply ready.', store: false, max_output_tokens: 64 };
+      // Grok Build and Kimi Code send a cache key and no fidelity policy; Codex groups its tools in a namespace.
+      const cached = { ...base, prompt_cache_key: 'fixture-session' };
+      const parameters = { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] };
+      const namespaced = { ...base, client_metadata: { session_id: 'fixture-session' }, tools: [{ type: 'namespace', name: 'fixture_tools', description: 'Fixture tools', tools: [{ type: 'function', name: 'lookup', description: 'Look a key up', parameters }] }] };
+      const message = (userId: string) => ({ model: runtime.publicModelId, max_tokens: 64, metadata: { user_id: userId }, messages: [{ role: 'user', content: 'Reply ready.' }] });
+      const reported = (...codes: string[]) => ({ golden }: ReferenceRun) => {
+        const report = JSON.parse((golden.exchanges[0] as any).response.headers['x-tokedex-fidelity-v1']);
+        assert.deepEqual(report.degradations.map((item: any) => item.code), codes);
+      };
+      // Claude Code's captured shape: betas, a system block list, a system message after the user's, and a user id.
+      const marked = { cache_control: { type: 'ephemeral' } };
+      const tool = { name: 'lookup', description: 'Look a key up', input_schema: parameters };
+      const claudeCode = { model: converseMessages.publicModelId, max_tokens: 64, tools: [tool], metadata: { user_id: 'fixture-user' },
+        system: [{ type: 'text', text: 'You are a coding agent.' }, { type: 'text', text: 'Work in the repository.', ...marked }],
+        messages: [{ role: 'user', content: [{ type: 'text', text: 'First' }, { type: 'text', text: 'Reply ready.', ...marked }] }, { role: 'system', content: 'Keep it brief.' }] };
+      const betas = { 'anthropic-beta': 'claude-code-20250219,interleaved-thinking-2025-05-14' };
+      // Kimi Code's: thinking turned off, and a cached tool.
+      const kimiCode = { model: converseMessages.publicModelId, max_tokens: 64, tools: [{ ...tool, ...marked }], thinking: { type: 'disabled' }, metadata: { user_id: 'fixture-user' },
+        messages: [{ role: 'user', content: 'Reply ready.' }] };
+      // A Chat caller's system message after a tool result.
+      const chat = { model: converseChat.publicModelId, max_tokens: 64, tools: [{ type: 'function', function: { name: 'lookup', description: 'Look a key up', parameters } }],
+        messages: [
+          { role: 'system', content: 'You are a coding agent.' }, { role: 'user', content: 'Look it up.' },
+          { role: 'assistant', content: null, tool_calls: [{ id: 'call_fixture', type: 'function', function: { name: 'lookup', arguments: '{"key":"a"}' } }] },
+          { role: 'tool', tool_call_id: 'call_fixture', content: 'ready' }, { role: 'system', content: 'Keep it brief.' },
+        ] };
+      const hoisted = 'provider.degradation.bedrock.non_leading_instruction_hoisted';
+      const reportedOnMessages = (...names: string[]) => ({ golden }: ReferenceRun) => {
+        const report = JSON.parse((golden.exchanges[0] as any).response.headers['x-tokedex-fidelity-v1']);
+        assert.deepEqual(report.degradations.map((item: any) => item.code).sort(), names.map((name) => `provider.degradation.bedrock.${name}`).sort());
+        assert.doesNotMatch(JSON.stringify((golden as any).upstream), /fixture-user|cache_control/u);
+      };
+      // Claude Code's user id is JSON, which Bedrock's metadata takes no quote or brace of.
+      const refused = '{"device_id":"fixture"}';
+      return {
+        authority: retainAuthorityClosure(source, [converse.groupId, converseMessages.groupId, converseChat.groupId, runtime.groupId]),
+        cases: [
+          { name: 'cache key with no policy', cell: cellOf(converse), operation: 'responses.create', input: cached, ...policy(),
+            accepted: true, fixtures: [answer], checkGateway: reported('provider.degradation.bedrock.prompt_cache_hint_omitted') },
+          { name: 'cache key under strict', cell: cellOf(converse), operation: 'responses.create', input: cached, ...policy('strict'),
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: '$.promptCache' },
+          { name: 'tool namespace at best effort', cell: cellOf(converse), operation: 'responses.create', input: namespaced, ...policy('best_effort'),
+            accepted: true, fixtures: [answer],
+            checkGateway: (run: ReferenceRun) => {
+              reported('provider.degradation.bedrock.tool_namespace_flattened')(run);
+              assert.equal((run.golden.upstream as any)[0].body.toolConfig.tools[0].toolSpec.name, 'fixture_tools__lookup');
+            } },
+          { name: 'Claude Code with no policy', cell: cellOf(converseMessages), operation: 'messages.create', input: claudeCode, nativeHeaders: betas,
+            accepted: true, fixtures: [answer],
+            checkGateway: (run: ReferenceRun) => {
+              reportedOnMessages('public_beta_omitted', 'cache_control_omitted', 'request_metadata_omitted', 'non_leading_instruction_hoisted')(run);
+              assert.deepEqual((run.golden.upstream as any)[0].body.messages, [{ role: 'user', content: [{ text: 'First' }, { text: 'Reply ready.' }, { text: 'Keep it brief.' }] }]);
+            } },
+          { name: 'Claude Code under strict', cell: cellOf(converseMessages), operation: 'messages.create', input: claudeCode, fidelity: 'strict', nativeHeaders: { ...betas, 'x-tokedex-fidelity-policy': 'strict' },
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422 },
+          { name: 'Kimi Code with no policy', cell: cellOf(converseMessages), operation: 'messages.create', input: kimiCode,
+            accepted: true, fixtures: [answer], checkGateway: reportedOnMessages('cache_control_omitted', 'reasoning_effort_omitted', 'request_metadata_omitted') },
+          { name: 'Chat system message after a tool result', cell: cellOf(converseChat), operation: 'chat.completions.create', input: chat, ...policy(),
+            accepted: true, fixtures: [answer],
+            checkGateway: (run: ReferenceRun) => {
+              reported(hoisted)(run);
+              const body = (run.golden.upstream as any)[0].body;
+              assert.deepEqual([body.system, body.messages.at(-1).content.at(-1)], [[{ text: 'You are a coding agent.' }], { text: 'Keep it brief.' }]);
+            } },
+          { name: 'Chat system message after a tool result under strict', cell: cellOf(converseChat), operation: 'chat.completions.create', input: chat, ...policy('strict'),
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: '$.input' },
+          { name: 'refused metadata at best effort', cell: cellOf(runtime), operation: 'messages.create', input: message(refused), ...policy('best_effort'),
+            accepted: true, fixtures: [nativeFixture(cellOf(runtime), false)],
+            checkGateway: (run: ReferenceRun) => {
+              reported('provider.degradation.openai.request_metadata_omitted')(run);
+              assert.equal((run.golden.upstream as any)[0].body.metadata, undefined);
+            } },
+          { name: 'refused metadata under strict', cell: cellOf(runtime), operation: 'messages.create', input: message(refused), ...policy('strict'),
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: '$.metadata' },
+          { name: 'metadata Bedrock takes', cell: cellOf(runtime), operation: 'messages.create', input: message('fixture-user'), ...policy('strict'),
+            accepted: true, fixtures: [nativeFixture(cellOf(runtime), false)],
+            checkGateway: ({ golden }: ReferenceRun) => assert.deepEqual((golden.upstream as any)[0].body.metadata, { user_id: 'fixture-user' }) },
+        ],
+      };
+    },
+  },
+  {
+    family: 'cohere-messages-degradations', modes: ['embedded', 'gateway-client'],
+    test: 'a Messages caller on Cohere has what it sends for Anthropic alone dropped by default, each reported, and refused under strict',
+    build: () => {
+      const source = installed();
+      const betaCode = 'provider.degradation.cohere.public_beta_omitted';
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false && row.deploymentIds.length === 1
+        && row.clientDialectId === 'anthropic.messages' && row.operation.providerDialectId === 'cohere.chat'
+        && row.operation.fidelityAdmission.degradationDecisions.some((decision: any) => decision.resultContract.reportCode === betaCode));
+      assert.ok(group, 'a reviewed Messages Group on Cohere that drops an Anthropic beta');
+      const authority = retainAuthorityClosure(source, [group.groupId]);
+      const cell = { dialect: group.operation.providerDialectId, upstreamModelId: authority.deployments[0].upstreamModelId };
+      const headers = (values: Record<string, string>) => Object.keys(values).length === 0 ? {} : { nativeHeaders: values };
+      const tool = { name: 'lookup', description: 'Look a key up', input_schema: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] } };
+      const cached = { cache_control: { type: 'ephemeral' } };
+      // Claude Code's captured shape: betas, a system block list, a system message after the user's, and a user id.
+      const claudeCode = { model: group.publicModelId, max_tokens: 1024, tools: [tool], metadata: { user_id: 'fixture-user' },
+        system: [{ type: 'text', text: 'You are a coding agent.' }, { type: 'text', text: 'Work in the repository.', ...cached }],
+        messages: [{ role: 'user', content: [{ type: 'text', text: 'First' }, { type: 'text', text: 'Reply ready.', ...cached }] }, { role: 'system', content: 'Keep it brief.' }] };
+      const betas = { 'anthropic-beta': 'claude-code-20250219,interleaved-thinking-2025-05-14,effort-2025-11-24' };
+      // Kimi Code's: thinking turned off, and a cached tool.
+      const kimiCode = { model: group.publicModelId, max_tokens: 1024, tools: [{ ...tool, ...cached }], thinking: { type: 'disabled' }, metadata: { user_id: 'fixture-session' },
+        messages: [{ role: 'user', content: [{ type: 'text', text: 'Reply ready.' }] }] };
+      const reported = (names: readonly string[]) => ({ golden }: ReferenceRun) => {
+        const report = JSON.parse((golden.exchanges[0] as any).response.headers['x-tokedex-fidelity-v1']);
+        assert.deepEqual(report.degradations.map((item: any) => item.code).sort(), names.map((name) => `provider.degradation.cohere.${name}`).sort());
+        assert.doesNotMatch(JSON.stringify((golden as any).upstream), /fixture-user|fixture-session|cache_control/u);
+      };
+      return {
+        authority,
+        cases: [
+          { name: 'Claude Code with no policy', cell, operation: 'messages.create', input: claudeCode, ...headers(betas),
+            accepted: true, fixtures: [nativeFixture(cell, false)], checkGateway: reported(['public_beta_omitted', 'cache_control_omitted', 'request_metadata_omitted']) },
+          { name: 'Claude Code with no policy streamed', cell, operation: 'messages.stream', input: claudeCode, ...headers(betas),
+            accepted: true, fixtures: [nativeFixture(cell, true)] },
+          { name: 'Claude Code under strict', cell, operation: 'messages.create', input: claudeCode, fidelity: 'strict', ...headers({ ...betas, 'x-tokedex-fidelity-policy': 'strict' }),
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422 },
+          { name: 'Kimi Code with no policy', cell, operation: 'messages.create', input: kimiCode,
+            accepted: true, fixtures: [nativeFixture(cell, false)], checkGateway: reported(['cache_control_omitted', 'reasoning_effort_omitted', 'request_metadata_omitted']) },
+          { name: 'request metadata under strict', cell, operation: 'messages.create', fidelity: 'strict', ...headers({ 'x-tokedex-fidelity-policy': 'strict' }),
+            input: { model: group.publicModelId, max_tokens: 1024, metadata: { user_id: 'fixture-user' }, messages: [{ role: 'user', content: 'Reply ready.' }] },
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: '$.metadata' },
+        ],
+      };
+    },
+  },
+  {
+    family: 'cohere-plan-replay', modes: ['embedded', 'gateway-client'],
+    test: 'a Messages caller replays a Cohere tool plan as thinking, which a Cohere model without a thinking mode gets back as a plan',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const reasons = (row: any) => deployments.get(row.deploymentIds[0]).operations.some((operation: any) => operation.operationId === row.operation.operationId
+        && operation.effectiveBehaviorBindings.some((binding: any) => binding.behaviorContractId === COHERE_REASONING_CONTRACT));
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false && row.deploymentIds.length === 1
+        && row.clientDialectId === 'anthropic.messages' && row.operation.providerDialectId === 'cohere.chat' && !reasons(row));
+      assert.ok(group, 'a reviewed Messages Group on a Cohere model without a thinking mode');
+      const authority = retainAuthorityClosure(source, [group.groupId]);
+      const cell = { dialect: group.operation.providerDialectId, upstreamModelId: authority.deployments[0].upstreamModelId };
+      const tool = { name: 'lookup', description: 'Look a key up', input_schema: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] } };
+      const plan = 'I will look the key up.';
+      const input = { model: group.publicModelId, max_tokens: 1024, tools: [tool], messages: [
+        { role: 'user', content: 'Look the key up.' },
+        { role: 'assistant', content: [{ type: 'thinking', thinking: plan, signature: '' }, { type: 'tool_use', id: 'call_lookup', name: 'lookup', input: { key: 'value' } }] },
+        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'call_lookup', content: 'found' }] },
+      ] };
+      return {
+        authority,
+        cases: [false, true].map((streamed) => ({ name: streamed ? 'after a tool call streamed' : 'after a tool call', cell, operation: `messages.${streamed ? 'stream' : 'create'}`, input,
+          accepted: true, fixtures: [nativeFixture(cell, streamed)],
+          checkGateway: ({ golden }: ReferenceRun) => {
+            const turn = (golden as any).upstream[0].body.messages.find((message: any) => message.role === 'assistant');
+            assert.equal(turn.tool_plan, plan);
+            assert.ok(!JSON.stringify(turn).includes('thinking'), 'the model is sent no thinking');
+          } })),
+      };
+    },
+  },
+  {
+    family: 'chat-instructions-role', modes: ['embedded', 'gateway-client'],
+    test: 'a Chat host that refuses the developer role gets instructions and developer messages as system, and a named Responses message keeps its name',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const chat = 'openai.chat-completions';
+      // Instructions as system, with system messages taken anywhere, so only the role changes.
+      const systemRole = (deployment: any) => {
+        const host = openAiCompatibleHost(deployment.providerId);
+        return host?.instructionsRole === 'system' && host.systemMessages === undefined && !deployment.operations.some((operation: any) =>
+          operation.effectiveBehaviorBindings.some((binding: any) => binding.behaviorContractId === 'behavior.chat.leading-system-message.v1'));
+      };
+      const alone = (dialect: string, deploymentId: string) => source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
+        && row.clientDialectId === dialect && row.operation.providerDialectId === chat && row.deploymentIds.length === 1 && row.deploymentIds[0] === deploymentId);
+      const member = [...deployments.values()].find((deployment: any) => systemRole(deployment)
+        && alone('openai.responses', deployment.deploymentId) && alone(chat, deployment.deploymentId));
+      assert.ok(member, 'a Chat member of a host that takes instructions as system, served alone to Responses and Chat');
+      const responses = alone('openai.responses', member.deploymentId);
+      const completions = alone(chat, member.deploymentId);
+      const cell = { dialect: chat, upstreamModelId: member.upstreamModelId };
+      const policy = { fidelity: 'strict', nativeHeaders: { 'x-tokedex-fidelity-policy': 'strict' } };
+      // Codex's shape: instructions, a developer item, then the user turn, here named.
+      const codex = { model: responses.publicModelId, max_output_tokens: 1024, store: false, instructions: 'You are a coding agent.',
+        input: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: 'Sandbox: read-only.' }] },
+          { type: 'message', role: 'user', name: 'ana', content: [{ type: 'input_text', text: 'Reply ready.' }] }] };
+      const completionsInput = { model: completions.publicModelId, max_completion_tokens: 1024,
+        messages: [{ role: 'developer', content: 'Sandbox: read-only.' }, { role: 'user', content: 'Reply ready.' }] };
+      // Every instruction is a system message and none is developer; a named user turn keeps its name.
+      const asSystem = (expected: readonly (readonly [string, string | null])[]) => ({ upstream }: ReferenceRun) => {
+        const sent = (upstream[0]!.body as any).messages;
+        assert.deepEqual(sent.map((message: any) => [message.role, message.name ?? null]), expected);
+        assert.ok(!sent.some((message: any) => message.role === 'developer'), JSON.stringify(sent));
+      };
+      return {
+        authority: retainAuthorityClosure(source, [responses.groupId, completions.groupId]),
+        cases: [
+          ...[false, true].map((streamed) => ({
+            name: `Codex instructions and developer item ${streamed ? 'stream' : 'create'}`, cell, operation: `responses.${streamed ? 'stream' : 'create'}`,
+            input: codex, ...policy, accepted: true, fixtures: [nativeFixture(cell, streamed)],
+            checkGateway: asSystem([['system', null], ['system', null], ['user', 'ana']]),
+          })),
+          { name: 'Chat developer message', cell, operation: 'chat.completions.create', input: completionsInput, ...policy,
+            accepted: true, fixtures: [nativeFixture(cell, false)], checkGateway: asSystem([['system', null], ['user', null]]) },
+        ],
+      };
+    },
+  },
+  {
+    family: 'empty-reasoning-replay', modes: ['embedded', 'gateway-client'],
+    test: 'a replayed reasoning item whose only summary is empty reaches a Chat host as nothing, and a summary that says something does not',
+    build: () => {
+      // Kimi Code's recorded second turn: its reasoning item carries one empty summary part.
+      const recorded = JSON.parse(readFileSync(new URL('../../../../../../conformance/fixtures/kimi_code_chat_second_turn_request.json', import.meta.url), 'utf8'));
+      const source = installed();
+      // Kimi Code names no policy and sends a cache key, which the Group drops by default.
+      const dropsCacheHint = (group: any) => group.operation.fidelityAdmission.defaultMode === 'best_effort'
+        && group.operation.fidelityAdmission.degradationDecisions.some((decision: any) => decision.when.canonicalPath === '$.promptCache' && decision.action === 'omit');
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false && row.deploymentIds.length === 1
+        && row.clientDialectId === 'openai.responses' && row.operation.providerDialectId === 'openai.chat-completions'
+        && ['conversation.history', 'tools.function-roundtrip', 'streaming.lifecycle', 'reasoning.control'].every((capability) => row.capabilities.includes(capability))
+        && dropsCacheHint(row));
+      assert.ok(group, 'a reviewed Responses Group on a reasoning Chat member that drops a cache hint by default');
+      const authority = retainAuthorityClosure(source, [group.groupId]);
+      const cell = { dialect: group.operation.providerDialectId, upstreamModelId: authority.deployments[0].upstreamModelId };
+      const reasoningIndex = recorded.input.findIndex((item: any) => item.type === 'reasoning');
+      const { stream: _stream, ...body } = recorded;
+      const input = (summary?: string) => ({
+        ...body, model: group.publicModelId,
+        input: summary === undefined ? body.input : body.input.map((item: any, index: number) => index === reasoningIndex
+          ? { ...item, summary: [{ type: 'summary_text', text: summary }] } : item),
+      });
+      // The tool turn reaches the host whole, with no reasoning text and nothing disclosed about the item.
+      const intact = ({ golden, upstream }: ReferenceRun) => {
+        const sent = (upstream[0]!.body as any).messages;
+        assert.deepEqual(sent.map((message: any) => message.role), ['system', 'user', 'assistant', 'tool']);
+        const assistant = sent[2];
+        assert.deepEqual(assistant.tool_calls.map((call: any) => call.function.name), ['Write']);
+        assert.ok(Object.entries(assistant).every(([key, value]) => !key.startsWith('reasoning') || value === ''), JSON.stringify(assistant));
+        assert.match(String(sent[3].content), /^Wrote 20 bytes to \/work\/hello\.py/u);
+        assert.ok(!JSON.stringify(golden.outcome).includes(`$.input[${reasoningIndex}]`));
+      };
+      return {
+        authority,
+        cases: [
+          ...[false, true].map((streamed) => ({
+            name: `recorded second turn ${streamed ? 'stream' : 'create'}`, cell, operation: `responses.${streamed ? 'stream' : 'create'}`, input: input(),
+            accepted: true, fixtures: [nativeFixture(cell, streamed)], checkGateway: intact,
+          })),
+          { name: 'a summary that says something', cell, operation: 'responses.create', input: input('Writing the file.'),
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: `$.input[${reasoningIndex}]` },
+        ],
+      };
+    },
+  },
+  {
+    family: 'echoed-reasoning-envelope-replay', modes: ['embedded', 'gateway-client'],
+    test: 'a replayed plain reasoning envelope whose summary and content both repeat its text reaches a Chat host strictly as that text, and a differing echo does not',
+    build: () => {
+      // Grok Build's recorded second turn on a router: it echoes the envelope's text as both summary and content.
+      const recorded = JSON.parse(readFileSync(new URL('../../../../../../conformance/fixtures/grok_build_router_second_turn_request.json', import.meta.url), 'utf8'));
+      const source = installed();
+      const { registries } = installedCatalogue();
+      const contracts = new Map<string, any>(registries.behaviorContract.behaviorContracts.map((row: any) => [row.behaviorContractId, row]));
+      const domains = new Map<string, any>(registries.behaviorContract.parameterDomains.map((row: any) => [row.parameterDomainId, row]));
+      const efforts = (group: any): string[][] => group.operation.effectiveBehaviorBindings
+        .filter((binding: any) => contracts.get(binding.behaviorContractId)?.capabilityId === 'reasoning.control')
+        .flatMap((binding: any) => binding.parameterBindings.filter((parameter: any) => parameter.parameterId === 'reasoning.effort'))
+        .map((parameter: any) => domains.get(parameter.parameterDomainId)?.domain.values ?? []);
+      const admits = (group: any, effort: string) => efforts(group).length > 0 && efforts(group).every((values) => values.includes(effort));
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false && row.deploymentIds.length === 1
+        && row.clientDialectId === 'openai.responses' && row.operation.providerDialectId === 'openai.chat-completions'
+        && ['conversation.history', 'tools.function-roundtrip', 'streaming.lifecycle', 'reasoning.control'].every((capability) => row.capabilities.includes(capability))
+        && admits(row, recorded.reasoning.effort));
+      assert.ok(group, 'a reviewed Responses Group on a reasoning Chat member that takes the recorded effort');
+      const authority = retainAuthorityClosure(source, [group.groupId]);
+      const cell = { dialect: group.operation.providerDialectId, upstreamModelId: authority.deployments[0].upstreamModelId };
+      const reasoningIndex = recorded.input.findIndex((item: any) => item.type === 'reasoning');
+      const thought = recorded.input[reasoningIndex].content[0].text;
+      // A strict request cannot have its cache hint dropped, so the case leaves it out.
+      const { stream: _stream, prompt_cache_key: _cacheKey, ...body } = recorded;
+      const input = (echo: { summary?: string; content?: string } = {}) => ({
+        ...body, model: group.publicModelId,
+        input: body.input.map((item: any, index: number) => index !== reasoningIndex ? item : {
+          ...item,
+          ...(echo.summary === undefined ? {} : { summary: [{ type: 'summary_text', text: echo.summary }] }),
+          ...(echo.content === undefined ? {} : { content: [{ type: 'reasoning_text', text: echo.content }] }),
+        }),
+      });
+      const policy = { fidelity: 'strict', nativeHeaders: { 'x-tokedex-fidelity-policy': 'strict' } };
+      // The thought reaches the host once, as the tool turn's reasoning.
+      const replayed = ({ golden, upstream }: ReferenceRun) => {
+        const sent = (upstream[0]!.body as any).messages;
+        const assistant = sent.find((message: any) => message.role === 'assistant');
+        assert.deepEqual(assistant.tool_calls.map((call: any) => call.function.name), ['write', 'run_terminal_command']);
+        assert.ok(Object.entries(assistant).some(([key, value]) => key.startsWith('reasoning') && value === thought), JSON.stringify(assistant));
+        assert.equal(JSON.stringify(sent).split(JSON.stringify(thought).slice(1, -1)).length, 2);
+        assert.ok(!JSON.stringify(golden.outcome).includes(`$.input[${reasoningIndex}]`));
+      };
+      return {
+        authority,
+        cases: [
+          ...[false, true].map((streamed) => ({
+            name: `recorded second turn ${streamed ? 'stream' : 'create'}`, cell, operation: `responses.${streamed ? 'stream' : 'create'}`, input: input(), ...policy,
+            accepted: true, fixtures: [nativeFixture(cell, streamed)], checkGateway: replayed,
+          })),
+          ...[{ content: 'Other work.' }, { summary: 'Other work.' }].map((echo) => ({
+            name: `${echo.content === undefined ? 'a summary' : 'content'} of other work`, cell, operation: 'responses.create', input: input(echo), ...policy,
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: `$.input[${reasoningIndex}].encryptedContent`,
+          })),
+        ],
+      };
+    },
+  },
+  {
+    family: 'tool-namespace-flatten', modes: ['embedded', 'gateway-client'],
+    test: 'a Responses tool namespace reaches a Chat target as prefixed function tools at best effort, reported, is refused under strict, and reaches native Responses unchanged',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const flattens = (group: any) => group.operation.fidelityAdmission.degradationDecisions
+        .some((decision: any) => decision.clientDialectId === 'openai.responses' && decision.when.semanticFeatureId === 'operational.tool-namespace');
+      const single = (row: any) => row.enabled && row.addressable !== false && row.deploymentIds.length === 1 && row.clientDialectId === 'openai.responses';
+      const chat = source.deploymentGroups.find((row: any) => single(row) && row.operation.providerDialectId === 'openai.chat-completions' && flattens(row));
+      assert.ok(chat, 'a reviewed Responses Group on a Chat member that flattens a tool namespace');
+      const native = source.deploymentGroups.find((row: any) => single(row) && row.operation.providerDialectId === 'openai.responses'
+        && deployments.get(row.deploymentIds[0]).providerId === 'openai' && row.capabilities.includes('tools.namespace') && !flattens(row));
+      assert.ok(native, 'a reviewed native OpenAI Responses Group that binds tool namespaces');
+      const cellOf = (group: any) => ({ dialect: group.operation.providerDialectId, upstreamModelId: deployments.get(group.deploymentIds[0]).upstreamModelId });
+      const policy = (fidelity: string) => ({ fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } });
+      // Codex groups its tools in a namespace.
+      const parameters = { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] };
+      const namespace = { type: 'namespace', name: 'fixture_tools', description: 'Fixture tools', tools: [
+        { type: 'function', name: 'lookup', description: 'Look a key up', parameters },
+        { type: 'function', name: 'search', parameters },
+      ] };
+      const request = (group: any, input: unknown = 'Look the key up.') => ({ model: group.publicModelId, input, store: false, max_output_tokens: 64, tools: [namespace] });
+      // Codex's second turn replays its call by namespace and name.
+      const replayed = [
+        { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Look the key up.' }] },
+        { type: 'function_call', call_id: 'call_fixture', namespace: 'fixture_tools', name: 'lookup', arguments: '{"key":"value"}' },
+        { type: 'function_call_output', call_id: 'call_fixture', output: 'found' },
+      ];
+      const code = 'provider.degradation.openai.tool_namespace_flattened';
+      const flattened = (calls: readonly string[] = []) => ({ golden }: ReferenceRun) => {
+        const { outcome, upstream } = golden as any;
+        assert.deepEqual(outcome.result['x-tokedex-fidelity-v1'].degradations.map((item: any) => [item.code, item.path]), [[code, '$.tools']]);
+        const sent = upstream[0].body;
+        assert.deepEqual(sent.tools.map((tool: any) => [tool.type, tool.function.name, tool.function.description ?? null]),
+          [['function', 'fixture_tools__lookup', 'Look a key up'], ['function', 'fixture_tools__search', null]]);
+        assert.deepEqual(sent.messages.flatMap((message: any) => message.tool_calls ?? []).map((call: any) => call.function.name), calls);
+      };
+      const chatCell = cellOf(chat);
+      const nativeCell = cellOf(native);
+      return {
+        authority: retainAuthorityClosure(source, [chat.groupId, native.groupId]),
+        cases: [
+          { name: 'Chat target at best effort', cell: chatCell, operation: 'responses.create', input: request(chat), ...policy('best_effort'),
+            accepted: true, fixtures: [nativeFixture(chatCell, false)], checkGateway: flattened() },
+          { name: 'Chat target at best effort streamed', cell: chatCell, operation: 'responses.stream', input: request(chat), ...policy('best_effort'),
+            accepted: true, fixtures: [nativeFixture(chatCell, true)] },
+          { name: 'Chat target replaying a namespaced call', cell: chatCell, operation: 'responses.create', input: request(chat, replayed), ...policy('best_effort'),
+            accepted: true, fixtures: [nativeFixture(chatCell, false)], checkGateway: flattened(['fixture_tools__lookup']) },
+          { name: 'Chat target under strict', cell: chatCell, operation: 'responses.create', input: request(chat), ...policy('strict'),
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422,
+            // The tool-requires-best-effort refusal, naming the caller's tool.
+            checkGateway: ({ golden }: ReferenceRun) => assert.match((golden.outcome as any).error.message, /^tools\[0\] of type "namespace" is served by this model only at best effort/u) },
+          { name: 'native Responses under strict', cell: nativeCell, operation: 'responses.create', input: request(native), ...policy('strict'),
+            accepted: true, fixtures: [nativeFixture(nativeCell, false)],
+            checkGateway: ({ golden }: ReferenceRun) => {
+              const { outcome, upstream } = golden as any;
+              assert.deepEqual(upstream[0].body.tools, [namespace]);
+              assert.equal(outcome.result['x-tokedex-fidelity-v1'], undefined);
+            } },
+        ],
+      };
+    },
+  },
+  {
+    family: 'chat-stream-call-index-reuse', modes: ['embedded', 'gateway-client'],
+    test: 'a Chat stream that sends each whole tool call at index 0 under its own id yields one call per id',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const chat = 'openai.chat-completions';
+      const alone = (dialect: string, deploymentId: string) => source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
+        && row.clientDialectId === dialect && row.operation.providerDialectId === chat && row.deploymentIds.length === 1 && row.deploymentIds[0] === deploymentId);
+      const plainHost = (deployment: any) => {
+        const host = openAiCompatibleHost(deployment.providerId);
+        return host !== undefined && host.objectCallArguments !== true;
+      };
+      const member = [...deployments.values()].find((deployment: any) => plainHost(deployment)
+        && alone('openai.responses', deployment.deploymentId) && alone(chat, deployment.deploymentId));
+      assert.ok(member, 'a Chat member served alone to Responses and Chat');
+      const responses = alone('openai.responses', member.deploymentId);
+      const completions = alone(chat, member.deploymentId);
+      const cell = { dialect: chat, upstreamModelId: member.upstreamModelId };
+      const policy = { fidelity: 'strict', nativeHeaders: { 'x-tokedex-fidelity-policy': 'strict' } };
+      const schema = { type: 'object', properties: { value: { type: 'string' } }, required: ['value'] };
+      const base = { id: 'upstream-fixture', object: 'chat.completion.chunk', created: 1, model: member.upstreamModelId };
+      const chunk = (delta: unknown, finish: string | null = null) => `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
+      const call = (id: string, name: string) => ({ index: 0, id, type: 'function', function: { name, arguments: '{"value":"' + name + '"}' } });
+      // Two whole calls, both at index 0 under their own ids, as some hosts stream them.
+      const fixture = { text: chunk({ role: 'assistant', content: 'Writing, then running.' }) + chunk({ tool_calls: [call('call_write', 'write')] })
+        + chunk({ tool_calls: [call('call_run', 'run')] }) + chunk({}, 'tool_calls')
+        + `data: ${JSON.stringify({ ...base, choices: [], usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 } })}\n\n` + 'data: [DONE]\n\n' };
+      // Text after a call, as some models write it, keeps its place in a stream.
+      const trailing = { text: chunk({ role: 'assistant', content: 'Writing.' }) + chunk({ tool_calls: [call('call_write', 'write')] })
+        + chunk({ content: 'Now running.' }) + chunk({ tool_calls: [{ ...call('call_run', 'run'), index: 1 }] }) + chunk({}, 'tool_calls')
+        + `data: ${JSON.stringify({ ...base, choices: [], usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 } })}\n\n` + 'data: [DONE]\n\n' };
+      // A call's last fragment numbered one too high, beside text deltas that each carry an empty call list.
+      const misnumbered = { text: chunk({ role: 'assistant', content: 'Writing, ', tool_calls: [] }) + chunk({ content: 'then running.', tool_calls: [] })
+        + chunk({ tool_calls: [call('call_write', 'write')] }) + chunk({ tool_calls: [{ ...call('call_run', 'run'), index: 1, function: { name: 'run', arguments: '{"value":' } }] })
+        + chunk({ tool_calls: [{ index: 2, function: { arguments: '"run"}' } }] }, 'tool_calls')
+        + `data: ${JSON.stringify({ ...base, choices: [], usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 } })}\n\n` + 'data: [DONE]\n\n' };
+      // Plain reasoning after text, as a host may send it, keeps its place in a stream.
+      const musing = { text: chunk({ role: 'assistant', content: 'Writing.' }) + chunk({ reasoning_content: 'thought' }) + chunk({ tool_calls: [call('call_write', 'write')] })
+        + chunk({ tool_calls: [{ ...call('call_run', 'run'), index: 1 }] }) + chunk({}, 'tool_calls')
+        + `data: ${JSON.stringify({ ...base, choices: [], usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 } })}\n\n` + 'data: [DONE]\n\n' };
+      const bothCalls = ({ golden }: ReferenceRun) => assert.match(JSON.stringify(golden), /call_write[\s\S]*call_run/u);
+      const chatInput = { model: completions.publicModelId, max_completion_tokens: 256, messages: [{ role: 'user', content: 'Write then run.' }],
+        tools: ['write', 'run'].map((name) => ({ type: 'function', function: { name, parameters: schema } })) };
+      return {
+        authority: retainAuthorityClosure(source, [responses.groupId, completions.groupId]),
+        cases: [
+          { name: 'Responses stream', cell, operation: 'responses.stream', ...policy, accepted: true, fixtures: [fixture], checkGateway: bothCalls,
+            input: { model: responses.publicModelId, max_output_tokens: 256, store: false, input: 'Write then run.',
+              tools: ['write', 'run'].map((name) => ({ type: 'function', name, parameters: schema })) } },
+          { name: 'Chat stream', cell, operation: 'chat.completions.stream', ...policy, accepted: true, fixtures: [fixture], checkGateway: bothCalls,
+            input: chatInput },
+          { name: 'Responses stream with a misnumbered fragment', cell, operation: 'responses.stream', ...policy, accepted: true, fixtures: [misnumbered], checkGateway: bothCalls,
+            input: { model: responses.publicModelId, max_output_tokens: 256, store: false, input: 'Write then run.',
+              tools: ['write', 'run'].map((name) => ({ type: 'function', name, parameters: schema })) } },
+          { name: 'Chat stream with a misnumbered fragment', cell, operation: 'chat.completions.stream', ...policy, accepted: true, fixtures: [misnumbered], checkGateway: bothCalls, input: chatInput },
+          { name: 'Chat stream with reasoning after text', cell, operation: 'chat.completions.stream', ...policy, accepted: true, fixtures: [musing], checkGateway: bothCalls, input: chatInput },
+          { name: 'Chat stream with text after a call', cell, operation: 'chat.completions.stream', ...policy, accepted: true, fixtures: [trailing], checkGateway: bothCalls, input: chatInput },
+        ],
+      };
     },
   },
   {

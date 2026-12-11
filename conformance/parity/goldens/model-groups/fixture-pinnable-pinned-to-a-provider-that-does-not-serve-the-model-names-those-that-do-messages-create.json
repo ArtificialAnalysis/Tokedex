@@ -32,12 +32,12 @@
           "error": {
             "code": "provider_not_served",
             "type": "invalid_request_error",
-            "message": "anthropic does not serve this model on this API. Providers that can serve it here: baseten, coreweave, deepinfra, novita.",
+            "message": "anthropic does not serve this model on this API. Providers that can serve it here: coreweave, deepinfra, parasail, siliconflow.",
             "providers": [
-              "baseten",
               "coreweave",
               "deepinfra",
-              "novita"
+              "parasail",
+              "siliconflow"
             ]
           }
         }
@@ -51,14 +51,14 @@
     "error": {
       "code": "provider_not_served",
       "type": "invalid_request_error",
-      "message": "anthropic does not serve this model on this API. Providers that can serve it here: baseten, coreweave, deepinfra, novita.",
+      "message": "anthropic does not serve this model on this API. Providers that can serve it here: coreweave, deepinfra, parasail, siliconflow.",
       "providers": [
-        "baseten",
         "coreweave",
         "deepinfra",
-        "novita"
+        "parasail",
+        "siliconflow"
       ]
     }
   },
-  "caseDigest": "b61092c54ab80f3ae1492b976f6641f5ba234d3989065de7902c4d59781fd420"
+  "caseDigest": "174a34dff9f7b3daf623e0a08ba7ef7e6558687de16440aa6bdfe4aae977a0c6"
 }

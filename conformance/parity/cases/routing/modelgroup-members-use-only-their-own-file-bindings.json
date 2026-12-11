@@ -11,14 +11,13 @@
     "BASETEN_API_KEY": "obvious-offline-fixture-key",
     "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
-    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
     "GEMINI_API_KEY": "obvious-offline-fixture-key",
     "MOONSHOT_API_KEY": "obvious-offline-fixture-key",
-    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
     "NOVITA_API_KEY": "obvious-offline-fixture-key",
     "OPENAI_API_KEY": "obvious-offline-fixture-key",
-    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
-    "XAI_API_KEY": "obvious-offline-fixture-key"
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -48,23 +47,29 @@
   "upstream": [
     {
       "json": {
-        "id": "upstream-fixture",
-        "created": 1,
-        "model": "chat-latest",
-        "object": "chat.completion",
-        "choices": [
+        "object": "response",
+        "id": "resp_fixture",
+        "created_at": 1,
+        "model": "gpt-5.3-codex",
+        "status": "completed",
+        "output": [
           {
-            "index": 0,
-            "message": {
-              "role": "assistant",
-              "content": "ready λ"
-            },
-            "finish_reason": "stop"
+            "type": "message",
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "ready λ",
+                "annotations": []
+              }
+            ]
           }
         ],
         "usage": {
-          "prompt_tokens": 3,
-          "completion_tokens": 2,
+          "input_tokens": 3,
+          "output_tokens": 2,
           "total_tokens": 5
         }
       }

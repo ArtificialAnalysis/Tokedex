@@ -25,7 +25,7 @@
         "headers": {
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "coreweave-chat-completions--ibm-granite/granite-4.2-8b--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-model": "ibm-granite/granite-4.2-8b",
           "x-tokedex-provider": "coreweave",
           "x-tokedex-strategy": "routing.single.v1"

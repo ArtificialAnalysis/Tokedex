@@ -342,7 +342,7 @@ test('ordinary adaptive observations remain provisional and every failure remain
 test('v3 retains billable usage on executor rejection and rejects rewritten accounting', async () => {
   const f = fixture();
   const controller = controllerFor({ ...f,
-    dispatch: async () => Response.json({ usage: { prompt_tokens: 2, completion_tokens: 3, total_tokens: 5, prompt_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 } } }),
+    dispatch: async () => Response.json({ usage: { input_tokens: 2, output_tokens: 3, total_tokens: 5, input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 } } }),
     execute: async ({ resolvePrerequisite, nativeTransport }) => { resolvePrerequisite(); await (await nativeTransport()).json(); throw new Error('semantic conformance failure'); },
   });
   await assert.rejects(controller.run(runInput(f.binding)), /executor-rejected/);

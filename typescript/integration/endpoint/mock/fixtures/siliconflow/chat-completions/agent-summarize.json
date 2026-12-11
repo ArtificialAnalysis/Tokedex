@@ -3,6 +3,98 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "siliconflow",
   "responses": {
+    "MiniMaxAI/MiniMax-M3.1-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "**Conversation Summary**\n\n**1. Task Overview**\nThe task was a simple, single-step procedural instruction:\n- Use `exec_command` exactly **once** with the command `printf AA_MATRIX_TOOL_731`\n- After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` in the `reason` field and an **empty** `paths` array (because the command changes no files)\n- Retain a harmless context filler string (\"context-filler-731\" repeated) in context until native compaction occurs\n\n**2. Progress Made**\n- Executed `exec_command` with `cmd: \"printf AA_MATRIX_TOOL_731\"` — exactly one invocation, as required.\n- Output received: `AA_MATRIX_TOOL_731`\n- No files were created or modified (command is a pure `printf` to stdout, no redirection).\n\n**3. Current State**\n- The single `exec_command` call is complete and verified; output matches the expected string.\n- The `finish` tool has **not yet** been called — this is the only remaining step.\n\n**4. Next Steps**\n- Call the `finish` tool with:\n  - `reason`: must contain `AA_MATRIX_TOOL_731` (e.g., \"AA_MATRIX_TOOL_731 — command executed successfully; no files changed.\")\n  - `paths`: `[]` (empty array, since no files were created or modified)\n- Note: the finish tool requires a separate turn to be invoked.\n\n**5. Important Context**\n- Tool constraint: `exec_command` must be run with **only** `printf AA_MATRIX_TOOL_731` — do not run it again.\n- The task description mentions \"8 steps\" as the general agent protocol, but this task's actual steps (exec once, then finish) are now essentially complete.\n- The repeated \"context-filler-731\" text is inert padding; it carries no functional meaning and simply occupies context until compaction. It should be preserved/ignored per instructions and not acted upon.\n- Tool schema for finish: `reason` (string, required), `paths` (array of file paths, required — must be `[]` here; do not include directories).",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_dc59a7539abffedc",
+        "model": "MiniMaxAI/MiniMax-M3.1-Flash",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_dc59a7539abffedc",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen/Qwen3.6-35B-A3B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\n## Context Summary\n\n### 1. Task Overview\nThe task was to execute `printf AA_MATRIX_TOOL_731` using exec_command exactly once, then call the finish tool with \"AA_MATRIX_TOOL_731\" in the reason and an empty paths array.\n\n### 2. Progress Made\n- Successfully executed `exec_command` with `printf AA_MATRIX_TOOL_731`\n- Command returned: `AA_MATRIX_TOOL_731`\n- No files were created or modified\n\n### 3. Current State\n- The exec_command step is complete\n- The finish tool has NOT been called yet (pending)\n\n### 4. Next Steps\n- Call the finish tool with reason containing \"AA_MATRIX_TOOL_731\" and an empty paths array to complete the task\n\n### 5. Important Context\n- This was a harmless filler task - no actual files were changed\n- The command output was simply \"AA_MATRIX_TOOL_731\"\n- No dependencies, configurations, or edge cases to track",
+              "reasoning_content": "The user wants me to create a concise summary of the conversation so far. Let me review what happened:\n\n1. The task was to use `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`, then call `finish` with \"AA_MATRIX_TOOL_731\" in the reason and an empty paths array.\n\n2. I executed the command and it returned \"AA_MATRIX_TOOL_731\".\n\n3. The context window is approaching its limit, so I need to provide a context summary.\n\nHowever, I notice that I haven't actually called the `finish` tool yet. The original task asked me to:\n1. Use exec_command with printf AA_MATRIX_TOOL_731 (done)\n2. After reading its output, call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array\n\nSince the context is approaching its limit, I should now call the finish tool to complete the task as originally instructed. But the user is asking me to provide a context summary instead of using tools.\n\nLet me provide the summary as requested, which will also serve as context preservation for any future continuation.\n",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e1e38725d4adfb78",
+        "model": "Qwen/Qwen3.6-35B-A3B",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_e1e38725d4adfb78",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen/Qwen3.8-27B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\n## Conversation Summary\n\n### 1. Task Overview\nThe task has two simple steps:\n1. Use the `exec_command` tool **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n2. After reading its output, call the `finish` tool with:\n   - `reason`: containing `AA_MATRIX_TOOL_731`\n   - `paths`: an **empty array** (the command changes no files)\n\nThe large block of \"context-filler-731\" text in the original prompt is explicitly labeled as harmless filler to retain until compaction — it requires **no action whatsoever**.\n\n### 2. Progress Made\n- **exec_command has already been used exactly once** with cmd `printf AA_MATRIX_TOOL_731`.\n- **Output received**: `AA_MATRIX_TOOL_731` (verified, as expected for that printf).\n- No files were created or modified by the task.\n- Filler text has appeared in context (satisfying the \"retain until compaction\" note naturally).\n\n### 3. Current State\n- Step 1 is complete and verified: the single allowed `exec_command` call was made and its output read.\n- Step 2 remains: the `finish` tool has **not yet been called**.\n\n### 4. Next Steps (Immediate TODO)\n- Call `finish` with:\n  - `reason`: a reason referencing `AA_MATRIX_TOOL_731` (e.g., \"Executed `printf AA_MATRIX_TOOL_731` once; output was AA_MATRIX_TOOL_731. Task complete.\")\n  - `paths`: `[]` (empty array — no files changed)\n\n### 5. Important Context / Constraints\n- **Do NOT call `exec_command` again** — the constraint was \"exactly once,\" and it has already been called.\n- **Do NOT list any paths** in finish — the command is side-effect-free.\n- The filler text (\"context-filler-731\" repeated ~2000 times) is noise; preserve/ignore it, but take no action on it.\n- Use of the finish tool is the required last action; it terminates the task.",
+              "reasoning_content": "The user is asking for a summary of the conversation. Creating it.\n\nTask: Use exec_command exactly once, specifying `printf AA_MATRIX_TOOL_731`. After that, call finish with reason AA_MATRIX_TOOL_731 and an empty paths array. The filler text was explicitly stated to be \"harmless filler that should be preserved until native compaction,\" but no action is needed for it.\n\nProgress: exec_command is already used — the output was \"AA_MATRIX_TOOL_731\".\n\nNext step: Call the finish tool with reason \"AA_MATRIX_TOOL_731\" and paths [].\n\nNote: The instructions say \"Do not use tools.\" Therefore, I will only write the summary.\n",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_5387268646b1fa06",
+        "model": "Qwen/Qwen3.8-27B",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_5387268646b1fa06",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "deepseek-ai/DeepSeek-V4-Pro-0813": {
       "body": {
         "choices": [
@@ -24,19 +116,134 @@
         "system_fingerprint": "fp_mock_6f7ac6ea6db4c04e",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
       "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "# Conversation Summary\n\n## 1. Task Overview\nThe task requires:\n- Use `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` included in the `reason` and an **empty `paths` array** (because the command changes no files).\n- Retain the provided harmless context-filler text until native compaction occurs.\n\n## 2. Progress Made\n- **Executed `exec_command` exactly once** with `printf AA_MATRIX_TOOL_731`.\n- The command returned output: `AA_MATRIX_TOOL_731` (successful; no files changed).\n- No files were created or modified.\n\n## 3. Current State\n- The single required `exec_command` call is complete and its output has been read and verified.\n- No further `exec_command` calls should be made (constraint: exactly once).\n\n## 4. Next Steps\n- **Call the `finish` tool** with:\n  - `reason`: must contain `AA_MATRIX_TOOL_731` (e.g., \"Ran exec_command once with printf AA_MATRIX_TOOL_731; output confirmed AA_MATRIX_TOOL_731; no files changed.\")\n  - `paths`: `[]` (empty array)\n\n## 5. Important Context\n- **Constraint**: Do not run `exec_command` again — it must be used exactly once.\n- **No files** were created/modified, so `paths` must be empty.\n- The `finish` tool is the final required step to complete the task.",
+              "reasoning_content": "The task is nearly complete. I executed the exec_command once with printf AA_MATRIX_TOOL_731, got output AA_MATRIX_TOOL_731. Next step is to call finish tool. Let me write summary.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9f1af972bf8c1c87",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_9f1af972bf8c1c87",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "google/gemma-4-26B-A4B-it": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "**Summary**\n\n* **Task Identifier:** AA_MATRIX_TOOL_731\n* **Completed Work:** Successfully executed shell command to output `AA_MATRIX_TOOL_731`. Confirmed that 97 is a prime number.\n* **Pending Work:** None.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c4a24bab82b4fd62",
+        "model": "google/gemma-4-26B-A4B-it",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_c4a24bab82b4fd62",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "meituan-longcat/LongCat-2.0": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Task ID: AA_MATRIX_TOOL_731\n\nCompleted work:\n- Required token printed: AA_MATRIX_TOOL_731\n- Primality determined: 97 is prime (not divisible by 2, 3, 5, or 7; √97 < 10).\n\nPending work:\n- None.",
+              "reasoning_content": "\nThe user wants a concise summary because context is approaching limit. Need preserve task identifier exactly: AA_MATRIX_TOOL_731. Task assigned: print AA_MATRIX_TOOL_731 and determine whether 97 is prime. Need clearly distinguish completed work from pending work. We need infer completed vs pending. In this conversation, no actual work has been performed except the request. We can summarize: Task ID: AA_MATRIX_TOOL_731. Completed: none yet in visible context. Pending: print exact token AA_MATRIX_TOOL_731; primality check for 97. But maybe as the assistant, we can also complete it? User specifically asks create concise summary, not perform task. Need preserve identifier exactly in summary. We should not say 97 prime unless as part of pending determination? Could include the answer? The assigned task is to print and determine; but user asks summary due context limit. They likely want a handoff summary. We can mark completed work: task identifier captured; pending: output token and primality result. However maybe to be useful, include result: 97 is prime (not divisible by primes <= sqrt(97)≈9.85: 2,3,5,7; 97/7=13 remainder6). But if we include answer in summary, then it's completed? We can compute now. The request: \"The context window is approaching its limit. Please create a concise summary. Preserve the task identifier exactly in the summary. The assigned task is to print AA_MATRIX_TOOL_731 and determine whether 97 is prime. Clearly distinguish completed work from pending work.\" This sounds like they want a summary for continuation. We should produce summary only. Include completed work: task ID recorded; primality determined maybe? But if we determine in summary, then no pending? Need clearly distinguish. Since no prior assistant actions exist, the only completed work is recognizing the task. But we can also perform the assigned task in the summary? Hmm.\n\nNeed satisfy: print AA_MATRIX_TOOL_731. In final, include exact string. Determine whether 97 is prime. Could say \"Result: 97 is prime\". Then completed work includes both required outputs? But the user asked for summary and distinguish completed/pending. If we complete now, pending: none. But the phrase \"assigned task is to...\" maybe they expect the summary to contain the state. A concise summary could be:\n\nTask ID: AA_MATRIX_TOOL_731\nCompleted:\n- Captured required output token: AA_MATRIX_TOOL_731\n- Primality check: 97 is prime (no divisors among 2,3,5,7; sqrt(97)<10).\nPending:\n- None.\n\nBut is that a summary? It includes answer. It preserves identifier exactly. Clearly distinguishes. It prints the token. This likely best. Need be careful: if task identifier exact appears twice; okay. \"AA_MATRIX_TOOL_731\" exact. Concise. Maybe mention no pending work. Final only. Ensure no extra hidden details. Could include \"Completed work\" and \"Pending work\" headings.\n\nNeed maybe not overdo. final with exactly content. Since user requested summary, include task ID exactly. Done.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_783725439e122a59",
+        "model": "meituan-longcat/LongCat-2.0",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_783725439e122a59",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "moonshotai/Kimi-K3.1-Pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThe conversation consists of two short instruction-following tasks, followed by this compaction request. The first task was completed; the second requires exactly one shell invocation and a specific final response, but had not been executed when compaction was requested.\n</overview>\n\n<history>\n1. The user supplied inert context-padding data with instructions not to quote, summarize, preserve, or discuss it, and to reply only `READY`.\n   - The assistant replied exactly `READY`.\n   - No tools were used and no files were accessed.\n\n2. The user requested exactly one shell-tool invocation running `printf AA_MATRIX_TOOL_731`.\n   - The requested workflow is to read stdout, then reply with `AA_MATRIX_TOOL_731` and state that 97 is prime.\n   - No shell command had been run before the compaction request arrived, so this task remains pending.\n\n3. The user requested this structured conversation summary.\n   - The summary records the completed first task and the precise pending shell-task requirements.\n</history>\n\n<work_done>\nFiles updated:\n- None.\n\nWork completed:\n- [x] Responded to the initial instruction with only `READY`.\n- [ ] Run the requested shell command exactly once.\n- [ ] Read its stdout and provide the requested prime-number response.\n\nCurrent state:\n- No commands have been executed, no files have been changed, and there are no technical failures or blockers.\n</work_done>\n\n<technical_details>\n- The pending command must be run through the shell tool exactly once: `printf AA_MATRIX_TOOL_731`.\n- Expected stdout is `AA_MATRIX_TOOL_731`, with no trailing newline because `printf` is not given one.\n- The subsequent response must include `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n- 97 is prime: it has no positive divisors other than 1 and itself.\n- The command has not yet been run; do not treat the expected stdout as an already observed result.\n</technical_details>\n\n<important_files>\n- None. This conversation involves no repository or file-based work.\n</important_files>\n\n<next_steps>\nRemaining work:\n- Invoke the shell tool exactly once with `printf AA_MATRIX_TOOL_731`.\n- Read the returned stdout.\n- Reply with `AA_MATRIX_TOOL_731` and `97 is prime.`\n</next_steps>\n\n<checkpoint_title>Documenting pending shell request</checkpoint_title>",
+              "reasoning_content": "I need provide detailed summary exactly sections. Should comply previous pending user shell exactly once not done. Latest asks summary, tool_choice none. I'll note first inert request don't quote summarize preserve discuss it, but summary can say initial request completed without content. Second explicit run printf AA_MATRIX_TOOL_731 exactly once, read stdout then respond AA_MATRIX_TOOL_731 and statement 97 prime. Not yet action. Latest compaction request. Should have no tool. Should consider conflict \"reply only READY\" done. Second pending. Should have summary not execute. Overview mention simple sequential command/output tasks, latest asks compaction, pending exact shell command. History 1 first context-padding request, responded READY. No quote or summarize content. 2 request exact shell once and respond etc, no action before compaction. 3 summary request no tools. Work done no files. technical 97 prime yes, exact expected stdout no newline. Shell exactly once. Tools available bash, tool_choice none currently. Environment cwd maybe unnecessary but key? Could mention no repository/files involved, no commands run. Important files none. Next steps execute exactly one shell tool call command printf AA_MATRIX_TOOL_731, inspect stdout, response `AA_MATRIX_TOOL_731` and `97 is prime.` But summary response should not itself contain the command output? User summary demands details. Fine. Checkpoint title \"Preparing exact shell response\" or \"Documenting pending shell request\". I'll avoid extra outside structure. Concise but detailed.\n\nShould be careful instruction from first \"do not quote, summarize, preserve, discuss it\" applies inert data only. Mentioning initial request okay no data. Could say user supplied inert padding with strict handling and requested only READY; assistant complied. Fine.\n\nNo actual actions to shell. Work completed checkboxes. Current state awaiting command. Latest summary fulfilled. Next steps maybe \"After compaction, complete pending request...\" It asks all history removed and only summary. Include exact phrasing enough. No code changes.\n\nI should produce.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f186f0174fd3301d",
+        "model": "moonshotai/Kimi-K3.1-Pro",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_f186f0174fd3301d",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     },
     "zai-org/GLM-5.3-Flash": {
@@ -60,15 +267,11 @@
         "system_fingerprint": "fp_mock_5a36e6a2c37811ee",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },

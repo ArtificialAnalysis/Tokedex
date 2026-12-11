@@ -3,6 +3,7 @@ import { resolveTenantEndpoint, type SlotReference } from '@tokedex/provider-con
 import { adaptiveStateKindsV2, type AdaptiveCoverageObservationV2 } from "./adaptive-conformance-v2.js";
 import assert from "node:assert/strict";
 import { tool, type AssistantMessage, type ChatResponse, type ProviderClient } from "@tokedex/core";
+import { decodeChatSdkRequest, encodeReplayableChatSdkResponse, encodeReplayableChatSdkStream } from "@tokedex/codecs/openai-chat";
 import {
   createInMemoryContinuationLeaseStore,
   type Annotation,
@@ -50,8 +51,7 @@ import {
 } from "./controlled-provider-fetch-v2.js";
 import type { PostSdkCaseBindingV2 } from "./binding-v2.js";
 import type { PortBindingV2 } from "./ports-v2.js";
-import "./cohort-v2.js";
-import type { POST_SDK_RICH_SCENARIOS_V2 } from "./cohort-v2.js";
+import { POST_SDK_GATEWAY_CELLS_V2, type POST_SDK_RICH_SCENARIOS_V2 } from "./cohort-v2.js";
 import { observeAdaptiveNativeReasoningV2 } from "./adaptive-response-observation-v2.js";
 import { HistoryDiagnosticErrorV2, historyTextMismatchKindV2 } from "./history-diagnostic-v2.js";
 import type { CallReservation } from '../framework/call-budget.js';
@@ -699,7 +699,7 @@ async function invokeGoogle(
   return "passed";
 }
 
-function adaptiveEngine(
+function compiledGroupEngine(
   compiled: CompiledProviderConfiguration,
   state: ConsumedSdkRichStateV2,
   credential: () => string,
@@ -721,6 +721,23 @@ function adaptiveEngine(
   });
 }
 
+// A Chat client of a Group translated onto another dialect, served through the
+// compiled Group as the SDK's Chat lane serves it.
+function translatedChatClient(
+  engine: CompiledGroupEngine,
+  address: Parameters<CompiledGroupEngine["respond"]>[0],
+): ProviderClient {
+  const context = (signal: AbortSignal | undefined) => ({ ownerKey: "post-sdk-rich", signal: signal ?? new AbortController().signal });
+  return {
+    name: "post-sdk-translated-chat",
+    capabilities: new Set(["streaming"] as const),
+    chat: async (request, { signal }) =>
+      encodeReplayableChatSdkResponse(await engine.respond(address, decodeChatSdkRequest(request), context(signal))),
+    stream: (request, { signal }) =>
+      encodeReplayableChatSdkStream(engine.stream(address, decodeChatSdkRequest({ ...request, stream: true }), context(signal))),
+  };
+}
+
 async function invokeAdaptive(
   compiled: CompiledProviderConfiguration,
   s: ConsumedSdkRichScenarioV2,
@@ -734,7 +751,7 @@ async function invokeAdaptive(
   resolveSlot?: (reference: SlotReference) => string | undefined,
 ): Promise<"continue" | "passed"> {
   let nativeReasoningPresent: boolean | "not-observed" = "not-observed";
-  const engine = adaptiveEngine(compiled, state, credential, async (request, init) => {
+  const engine = compiledGroupEngine(compiled, state, credential, async (request, init) => {
     const response = await fetchImpl(request, init);
     if (state.adaptiveOutput === undefined) nativeReasoningPresent = await observeAdaptiveNativeReasoningV2(response, signal);
     return response;
@@ -869,7 +886,7 @@ async function invokeAdaptiveDiagnostic(
 ): Promise<"passed"> {
   let nativeReasoningPresent: boolean | "not-observed" = "not-observed";
   const observeWithNative = (observation: unknown) => observe({ ...(observation as Record<string, unknown>), nativeReasoningPresent });
-  const engine = adaptiveEngine(compiled, state, credential, async (request, init) => {
+  const engine = compiledGroupEngine(compiled, state, credential, async (request, init) => {
     const response = await fetchImpl(request, init);
     nativeReasoningPresent = await observeAdaptiveNativeReasoningV2(response, signal);
     return response;
@@ -968,11 +985,198 @@ export function createConsumedSdkRichExecutionV2(input: {
         }
       },
     });
+  let nativeReasoningPresent: boolean | "not-observed" = "not-observed";
+  let nativeVisibleReasoning: GoogleVisibleThoughtObservation = { kind: "unobserved" };
+  const execute = async ({ provider, signal, reservation, observeAdaptiveCoverage }: {
+    readonly provider: ProviderClient;
+    readonly signal: AbortSignal;
+    readonly reservation: CallReservation;
+    readonly observeAdaptiveCoverage?: (observation: unknown) => void;
+  }): Promise<"continue" | "passed"> => {
+    try {
+      const call = reservation.callNumber;
+      if (isResponses(s))
+        return invokeResponses(
+          provider,
+          s,
+          deployment.upstreamModelId,
+          call,
+          signal,
+          state,
+        );
+      if (s.cellId.startsWith("google-"))
+        return invokeGoogle(
+          provider,
+          s,
+          deployment.upstreamModelId,
+          call,
+          signal,
+          state,
+          () => nativeVisibleReasoning,
+        );
+      const messages =
+        s.kind === "history"
+          ? [
+              {
+                role: "user" as const,
+                content: "The agreed retrieval code is alpha.",
+              },
+              {
+                role: "assistant" as const,
+                content: "I will retain the agreed retrieval code.",
+              },
+              {
+                role: "user" as const,
+                content:
+                  "What retrieval code did we agree on? Reply only with it.",
+              },
+            ]
+          : call === 1
+            ? [
+                {
+                  role: "user" as const,
+                  content: isTool(s.kind)
+                    ? "Weather in Paris?"
+                    : "Reply with alpha.",
+                },
+              ]
+            : [
+                { role: "user" as const, content: "Weather in Paris?" },
+                {
+                  role: "assistant" as const,
+                  content: state.first?.text ?? "",
+                  ...(state.first?.toolCalls.length
+                    ? { toolCalls: state.first.toolCalls }
+                    : {}),
+                },
+                ...(state.first?.toolCalls ?? []).map((item) => ({
+                  role: "tool" as const,
+                  toolCallId: item.id,
+                  content: '{"tempC":22}',
+                })),
+              ];
+      if (s.kind === "stream-text-terminal") {
+        assert.ok(provider.stream);
+        const accumulator = newStreamAccumulator();
+        for await (const d of provider.stream(
+          {
+            model: deployment.upstreamModelId,
+            messages,
+            maxOutputTokens: chatOrMessagesOutputCap(s),
+            streamOptions: { includeUsage: true },
+          },
+          { signal },
+        ))
+          accumulator.accumulate(d);
+        const snapshot = accumulator.snapshot();
+        assert.ok(snapshot.text.trim().length > 0);
+        assert.equal(snapshot.finishReason, "stop");
+        const totalTokens = snapshot.usage?.totalTokens;
+        assert.ok(typeof totalTokens === "number" && Number.isSafeInteger(totalTokens) && totalTokens > 0, "stream reports a positive total token count");
+        return "passed";
+      }
+      const adaptiveStateWitness = s.id === "anthropic-buffered-adaptive-signed-state-xhigh-math";
+      let response: ChatResponse;
+      try { response = await provider.chat(
+        {
+          model: deployment.upstreamModelId,
+          messages: adaptiveStateWitness
+            ? [{ role: "user" as const, content: adaptiveMathPrompt }]
+            : messages,
+          ...(isTool(s.kind)
+            ? {
+                tools: [weatherTool],
+                toolChoice:
+                  call === 1 ? ("required" as const) : ("auto" as const),
+              }
+            : {}),
+          ...(adaptiveStateWitness
+            ? { reasoning: { mode: "adaptive" as const, effort: "xhigh" as const } }
+            : s.kind.includes("adaptive")
+            ? {
+                reasoning: {
+                  mode: "adaptive" as const,
+                  effort: "high" as const,
+                },
+              }
+            : s.kind === "function-continuation"
+              ? { reasoning: { effort: "none" as const } }
+            : {}),
+          maxOutputTokens: adaptiveStateWitness
+            ? RICH_ADAPTIVE_MAX_OUTPUT_TOKENS
+            : chatOrMessagesOutputCap(s),
+        },
+        { signal },
+      ); } catch (error) {
+        if (input.historyDiagnostic) throw new HistoryDiagnosticErrorV2("provider-return-failed");
+        throw error;
+      }
+      if (isTool(s.kind)) assertPositiveUsage(response.usage, s.id);
+      if (s.kind === "adaptive-reasoning-state") {
+        // Sonnet 5 may omit thinking display while retaining its signed
+        // provider state: https://platform.claude.com/docs/en/build-with-claude/thinking#controlling-thinking-display
+        const reasoningPresent = response.reasoning !== undefined || response.reasoningSignature !== undefined;
+        assert.ok(nativeReasoningPresent === "not-observed" || nativeReasoningPresent === reasoningPresent, "adaptive native reasoning must survive decoding");
+        if (reasoningPresent) {
+          assert.ok(adaptiveStateKindsV2(compiled, publicAnthropicModelId()).includes("anthropic.thinking"), "captured state must be declared by compiled Group");
+          assert.equal(typeof response.reasoning, "string", `${s.id} preserves captured reasoning, including omitted display`);
+          assert.ok(response.reasoningSignature && response.reasoningSignature.length > 0, `${s.id} preserves captured signed state`);
+        }
+        assert.equal(response.text, "1199, no", `${s.id} returns the deterministic final answer`);
+        assert.equal(response.finishReason, "stop", `${s.id} stops normally`);
+        assert.ok(
+          Number.isSafeInteger(response.usage.inputTokens) && response.usage.inputTokens >= 0 &&
+            Number.isSafeInteger(response.usage.outputTokens) && response.usage.outputTokens >= 0 &&
+            Number.isSafeInteger(response.usage.totalTokens) && response.usage.totalTokens > 0,
+          `${s.id} reports safe nonnegative usage with a positive total`,
+        );
+        observeAdaptiveCoverage?.({ phase: "buffered", toolSelected: false, reasoningPresent, signedState: reasoningPresent ? "observed" : "not-observed", signedReplay: "not-observed" });
+      }
+      if (isTool(s.kind) && call === 1) {
+        assert.equal(response.toolCalls[0]?.name, "get_weather");
+        state.first = response;
+        return "continue";
+      }
+      if (s.kind === "history") {
+        if (input.historyDiagnostic) {
+          const mismatch = historyTextMismatchKindV2(response.text, response.finishReason);
+          if (mismatch !== undefined) throw new HistoryDiagnosticErrorV2(mismatch);
+        }
+        assert.equal(
+          response.text.trim(),
+          "alpha",
+          `${s.id} retains prior context`,
+        );
+      }
+      else
+        assert.ok(
+          response.text.length > 0,
+          `${s.id} final response carries text`,
+        );
+      return "passed";
+    } finally {
+      release(reservation);
+    }
+  };
+  const cell = POST_SDK_GATEWAY_CELLS_V2.find((candidate) => candidate.id === s.cellId);
+  if (cell !== undefined && "clientDialectId" in cell) {
+    const group = compiled.deploymentGroups.find((candidate) => candidate.groupId === cell.groupId);
+    assert.ok(group?.clientDialectId === cell.clientDialectId && group.deploymentIds.includes(deployment.deploymentId), "translated Chat execution requires its compiled Group");
+    const address = { tenantId: "production", clientDialectId: group.clientDialectId, publicModelId: group.publicModelId } as const;
+    return Object.freeze({
+      mode: "compiled-engine",
+      executeCompiled: ({ fetchImpl, signal, reservation, observeAdaptiveCoverage }) =>
+        execute({
+          provider: translatedChatClient(compiledGroupEngine(compiled, state, credential(reservation), fetchImpl, input.resolveSlot), address),
+          signal,
+          reservation,
+          ...(observeAdaptiveCoverage === undefined ? {} : { observeAdaptiveCoverage }),
+        }),
+    });
+  }
   const binding = approvedBindings(compiled).find((candidate) => candidate.deployment.deploymentId === deployment.deploymentId);
   assert.ok(binding, "consumed SDK deployment requires an approved binding");
   assert.deepEqual(binding.deployment, deployment);
-  let nativeReasoningPresent: boolean | "not-observed" = "not-observed";
-  let nativeVisibleReasoning: GoogleVisibleThoughtObservation = { kind: "unobserved" };
   return Object.freeze({
     mode: "consumed-sdk",
     createProvider: ({ fetchImpl, reservation, signal }) =>
@@ -990,172 +1194,7 @@ export function createConsumedSdkRichExecutionV2(input: {
           return response;
         } : fetchImpl,
       }).provider,
-    execute: async ({ provider, signal, reservation, observeAdaptiveCoverage }) => {
-      try {
-        const call = reservation.callNumber;
-        if (isResponses(s))
-          return invokeResponses(
-            provider,
-            s,
-            deployment.upstreamModelId,
-            call,
-            signal,
-            state,
-          );
-        if (s.cellId.startsWith("google-"))
-          return invokeGoogle(
-            provider,
-            s,
-            deployment.upstreamModelId,
-            call,
-            signal,
-            state,
-            () => nativeVisibleReasoning,
-          );
-        const messages =
-          s.kind === "history"
-            ? [
-                {
-                  role: "user" as const,
-                  content: "The agreed retrieval code is alpha.",
-                },
-                {
-                  role: "assistant" as const,
-                  content: "I will retain the agreed retrieval code.",
-                },
-                {
-                  role: "user" as const,
-                  content:
-                    "What retrieval code did we agree on? Reply only with it.",
-                },
-              ]
-            : call === 1
-              ? [
-                  {
-                    role: "user" as const,
-                    content: isTool(s.kind)
-                      ? "Weather in Paris?"
-                      : "Reply with alpha.",
-                  },
-                ]
-              : [
-                  { role: "user" as const, content: "Weather in Paris?" },
-                  {
-                    role: "assistant" as const,
-                    content: state.first?.text ?? "",
-                    ...(state.first?.toolCalls.length
-                      ? { toolCalls: state.first.toolCalls }
-                      : {}),
-                  },
-                  ...(state.first?.toolCalls ?? []).map((item) => ({
-                    role: "tool" as const,
-                    toolCallId: item.id,
-                    content: '{"tempC":22}',
-                  })),
-                ];
-        if (s.kind === "stream-text-terminal") {
-          assert.ok(provider.stream);
-          const accumulator = newStreamAccumulator();
-          for await (const d of provider.stream(
-            {
-              model: deployment.upstreamModelId,
-              messages,
-              maxOutputTokens: chatOrMessagesOutputCap(s),
-              streamOptions: { includeUsage: true },
-            },
-            { signal },
-          ))
-            accumulator.accumulate(d);
-          const snapshot = accumulator.snapshot();
-          assert.ok(snapshot.text.trim().length > 0);
-          assert.equal(snapshot.finishReason, "stop");
-          const totalTokens = snapshot.usage?.totalTokens;
-          assert.ok(typeof totalTokens === "number" && Number.isSafeInteger(totalTokens) && totalTokens > 0, "stream reports a positive total token count");
-          return "passed";
-        }
-        const adaptiveStateWitness = s.id === "anthropic-buffered-adaptive-signed-state-xhigh-math";
-        let response: ChatResponse;
-        try { response = await provider.chat(
-          {
-            model: deployment.upstreamModelId,
-            messages: adaptiveStateWitness
-              ? [{ role: "user" as const, content: adaptiveMathPrompt }]
-              : messages,
-            ...(isTool(s.kind)
-              ? {
-                  tools: [weatherTool],
-                  toolChoice:
-                    call === 1 ? ("required" as const) : ("auto" as const),
-                }
-              : {}),
-            ...(adaptiveStateWitness
-              ? { reasoning: { mode: "adaptive" as const, effort: "xhigh" as const } }
-              : s.kind.includes("adaptive")
-              ? {
-                  reasoning: {
-                    mode: "adaptive" as const,
-                    effort: "high" as const,
-                  },
-                }
-              : s.kind === "function-continuation"
-                ? { reasoning: { effort: "none" as const } }
-              : {}),
-            maxOutputTokens: adaptiveStateWitness
-              ? RICH_ADAPTIVE_MAX_OUTPUT_TOKENS
-              : chatOrMessagesOutputCap(s),
-          },
-          { signal },
-        ); } catch (error) {
-          if (input.historyDiagnostic) throw new HistoryDiagnosticErrorV2("provider-return-failed");
-          throw error;
-        }
-        if (isTool(s.kind)) assertPositiveUsage(response.usage, s.id);
-        if (s.kind === "adaptive-reasoning-state") {
-          // Sonnet 5 may omit thinking display while retaining its signed
-          // provider state: https://platform.claude.com/docs/en/build-with-claude/thinking#controlling-thinking-display
-          const reasoningPresent = response.reasoning !== undefined || response.reasoningSignature !== undefined;
-          assert.ok(nativeReasoningPresent === "not-observed" || nativeReasoningPresent === reasoningPresent, "adaptive native reasoning must survive decoding");
-          if (reasoningPresent) {
-            assert.ok(adaptiveStateKindsV2(compiled, publicAnthropicModelId()).includes("anthropic.thinking"), "captured state must be declared by compiled Group");
-            assert.equal(typeof response.reasoning, "string", `${s.id} preserves captured reasoning, including omitted display`);
-            assert.ok(response.reasoningSignature && response.reasoningSignature.length > 0, `${s.id} preserves captured signed state`);
-          }
-          assert.equal(response.text, "1199, no", `${s.id} returns the deterministic final answer`);
-          assert.equal(response.finishReason, "stop", `${s.id} stops normally`);
-          assert.ok(
-            Number.isSafeInteger(response.usage.inputTokens) && response.usage.inputTokens >= 0 &&
-              Number.isSafeInteger(response.usage.outputTokens) && response.usage.outputTokens >= 0 &&
-              Number.isSafeInteger(response.usage.totalTokens) && response.usage.totalTokens > 0,
-            `${s.id} reports safe nonnegative usage with a positive total`,
-          );
-          observeAdaptiveCoverage?.({ phase: "buffered", toolSelected: false, reasoningPresent, signedState: reasoningPresent ? "observed" : "not-observed", signedReplay: "not-observed" });
-        }
-        if (isTool(s.kind) && call === 1) {
-          assert.equal(response.toolCalls[0]?.name, "get_weather");
-          state.first = response;
-          return "continue";
-        }
-        if (s.kind === "history") {
-          if (input.historyDiagnostic) {
-            const mismatch = historyTextMismatchKindV2(response.text, response.finishReason);
-            if (mismatch !== undefined) throw new HistoryDiagnosticErrorV2(mismatch);
-          }
-          assert.equal(
-            response.text.trim(),
-            "alpha",
-            `${s.id} retains prior context`,
-          );
-        }
-        else
-          assert.ok(
-            response.text.length > 0,
-            `${s.id} final response carries text`,
-          );
-        return "passed";
-      } finally {
-        release(reservation);
-      }
-    },
+    execute,
   });
 }
 
@@ -1312,23 +1351,27 @@ export async function assertConsumedSdkRichNativeRequestV2(input: {
     return;
   }
   if (s.cellId.startsWith("openai-chat")) {
-    assert.equal(new URL(request.url).pathname, "/v1/chat/completions");
-    assert.equal(native.max_completion_tokens, chatOrMessagesOutputCap(s), "Chat requests retain the scenario-appropriate total output cap");
+    // The Chat Group is translated onto its Responses deployment.
+    assert.equal(new URL(request.url).pathname, "/v1/responses");
+    assert.equal(native.max_output_tokens, chatOrMessagesOutputCap(s), "translated Chat requests retain the scenario-appropriate total output cap");
+    assert.equal(native.store, false, "a translated Chat request stores nothing upstream");
+    assert.equal(native.previous_response_id, undefined);
     assert.equal(native.stream, s.cellId === "openai-chat-streamed");
     if (s.kind === "history")
       assert.match(
-        JSON.stringify(native.messages),
+        JSON.stringify(native.input),
         /agreed retrieval code/u,
       );
-    if (s.kind === "function-continuation" && state.first) {
-      assert.equal(native.reasoning_effort, "none");
+    if (s.kind === "function-continuation") {
+      assert.equal((native.reasoning as Record<string, unknown> | undefined)?.effort, "none");
       assert.equal(Array.isArray(native.tools), true);
-      assert.match(JSON.stringify(native.messages), /tool_calls/u);
-      assert.match(JSON.stringify(native.messages), /tool_call_id/u);
     }
-    if (s.kind === "function-continuation" && state.first === undefined) {
-      assert.equal(native.reasoning_effort, "none");
-      assert.equal(Array.isArray(native.tools), true);
+    if (s.kind === "function-continuation" && state.first) {
+      const rows = native.input as readonly Record<string, unknown>[];
+      const callId = state.first.toolCalls[0]?.id;
+      assert.ok(callId !== undefined, "translated Chat continuation replays the captured call");
+      assert.equal(rows.find((row) => row.type === "function_call")?.call_id, callId);
+      assert.equal(rows.find((row) => row.type === "function_call_output")?.call_id, callId);
     }
     return;
   }

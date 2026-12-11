@@ -45,9 +45,10 @@ function representatives<T extends ArtifactCell>(compiled: CompiledProviderConfi
       operation.requestContractId, operation.responseContractId, operation.streamContractId,
       operation.continuationDomainId, operation.continuationPolicyId, operation.replayContractId,
       // The three-turn transcript exercises native history and tool state, and
-      // may need an explicitly stated none-only effort. Plain text exercises
-      // none of those branches, so its model-specific native facts add no case.
-      ...(rich && 'behaviorContractIds' in cell ? [deployment.native, cell.behaviorContractIds, cell.parameterValues] : []),
+      // may need an explicitly stated none-only effort or a Chat convention.
+      // Plain text exercises none of those branches, so its model-specific
+      // native facts add no case.
+      ...(rich && 'behaviorContractIds' in cell ? [deployment.native, cell.behaviorContractIds, cell.parameterValues, cell.chatConventionIds] : []),
     ]);
     const reachable = postSdkReachableDeploymentsV2(compiled, group);
     const hosts = new Set(reachable.map((member) => member.endpointId)).size;

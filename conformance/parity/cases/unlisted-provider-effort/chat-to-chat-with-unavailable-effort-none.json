@@ -8,6 +8,7 @@
     "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
     "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
     "AWS_BEDROCK_REGION": "us-east-1",
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
     "AZURE_API_KEY": "obvious-offline-fixture-key",
     "AZURE_RESOURCE_NAME": "fixture-tenant",
     "BASETEN_API_KEY": "obvious-offline-fixture-key",
@@ -16,11 +17,8 @@
     "CLOUDFLARE_WORKERS_AI_ACCOUNT_ID": "feedfacefeedfacefeedfacefeedface",
     "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
-    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
     "GROQ_API_KEY": "obvious-offline-fixture-key",
-    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
     "NEBIUS_API_KEY": "obvious-offline-fixture-key",
-    "NOVITA_API_KEY": "obvious-offline-fixture-key",
     "PARASAIL_API_KEY": "obvious-offline-fixture-key",
     "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
     "VERTEX_SERVICE_ACCOUNT_JSON": "obvious-offline-fixture-key",
@@ -38,7 +36,7 @@
       },
       {
         "model": "fixture-provider-messages",
-        "provider": "minimax",
+        "provider": "anthropic",
         "upstreamModel": "fixture-unlisted-upstream",
         "protocol": "anthropic.messages",
         "messages": {

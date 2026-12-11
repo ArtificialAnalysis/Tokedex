@@ -247,6 +247,11 @@ export const CONTROL_MAX_BODY_BYTES = 1024 * 1024;
 const BODIES = new WeakMap<Request, string>();
 
 /** The gate's decision for this request; a handler behind the gate always has one. */
+/** Whether the access gate authorized this request for a principal. */
+export function hasGateDecision(c: Context): boolean {
+  return DECISIONS.has(c.req.raw);
+}
+
 export function gateDecision(c: Context): GateDecision {
   const decision = DECISIONS.get(c.req.raw);
   if (decision === undefined) throw new Error(`no gate decision for ${c.req.method} ${c.req.path}: the route is not behind the access gate`);

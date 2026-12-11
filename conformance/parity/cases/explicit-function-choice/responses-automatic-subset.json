@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "explicit-function-choice/responses-automatic-subset",
+  "source": "Chat admits explicit function choice and replay on a member that cannot select functions automatically > Responses automatic subset",
+  "authority": "differential-explicit-function-choice",
+  "credentials": {
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "google/gemma-3-4b-it",
+        "input": "Call lookup.",
+        "max_output_tokens": 64,
+        "tools": [
+          {
+            "type": "function",
+            "name": "lookup",
+            "parameters": {
+              "type": "object",
+              "properties": {}
+            }
+          }
+        ],
+        "tool_choice": {
+          "type": "allowed_tools",
+          "mode": "auto",
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

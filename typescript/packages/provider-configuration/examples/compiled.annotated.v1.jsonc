@@ -54,38 +54,38 @@
     // it.
     "revisionInputs": {
       // The reviewed source snapshot behind the catalogue.
-      "reviewedSourceDigest": "sha256:f3ea6d0bcd7c37dc6a7802b822f6a179bc3adecd61ddc099c53f4f05dbd1dfc4",
+      "reviewedSourceDigest": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0",
 
       // The selector that chose what the catalogue kept.
-      "selectorDigest": "sha256:940f7558c4c0925752e5e2e47a9ee754a0ce47c1c7e85af273ceaadd6a663c6f",
+      "selectorDigest": "sha256:492f536531432b1989f779c76281ba2ea5229397c57b6900a61c4215aacaa08f",
 
       // The catalogue that was compiled.
-      "catalogueDigest": "sha256:c9eb0449199fc99f341ede59d92b48ebc851ea58dd7fae0c4a40287b5e54c638",
+      "catalogueDigest": "sha256:424062012f3905cca0be13fbc563382199f9bdb07fe13efedd34d25cd3daa979",
 
       // The tenant authoring that was compiled.
-      "tenantConfigurationDigest": "sha256:567f4b7c604184f6d467d08c11bc146211689d2fef353fee14427517e18d4bdd",
+      "tenantConfigurationDigest": "sha256:db17e127fd60d759600fa8f20214a5a115ca8d64c0a421b4f293ab14567ddf22",
 
       // The adapter registry snapshot the ceilings came from.
-      "adapterRegistryDigest": "sha256:f1182b2415ed58ed7e305e1f0202b3426dbd22009f58e16ac915ca913801174f",
+      "adapterRegistryDigest": "sha256:ec4ded60ac260de704edaab05976607b6afa6bb030eb5ae95d695a6cb7ce82e9",
 
       // The behavior registry snapshot the definitions came from.
       "behaviorContractRegistry": {
         // The registry snapshot's contentDigest, so the inlined vocabulary can be matched to its
         // source.
-        "contentDigest": "sha256:694737d57ca5fd7efa2325e8bb2d753a00fa6047abebd59a7899f477e1ac6841",
+        "contentDigest": "sha256:e0d0d9143a43b6d1819485a8179b878d939bea2a9b543897aba43a94ed1bbac6",
 
         // The registry snapshot's revision, the digest of its own revisionInputs.
-        "revision": "sha256:71fe12146111960367c3d6b6f4239678e644cc31a250e0381ab4e8b339df890d"
+        "revision": "sha256:e2c71843bdc86b9ed77d47aa209598d1aa7d4565e1c272e36888959935ba1978"
       },
 
       // The projection registry snapshot the public contracts came from.
-      "projectionContractRegistryDigest": "sha256:6fc9f9de59ea721a24e14f7916260e8f9aa1a7cc999d585d15c7d36b44e55248",
+      "projectionContractRegistryDigest": "sha256:87fb8c6c6c90167fb28407396a6678aab3d3a4cdf6d6d4b2d9f9de6a096a23f7",
 
       // The routing registry snapshot the strategies came from.
-      "routingStrategyRegistryDigest": "sha256:02df35b4e6ba05df89c8480b27b3e4c8445acb5480f29353bf072187ed140278",
+      "routingStrategyRegistryDigest": "sha256:94fcbf948e12a844f04ec69d5347e438d6c3b8ac426199f62acc2bf2603418c0",
 
       // The ModelGroup strategy registry snapshot; present exactly when ModelGroups are.
-      "modelGroupStrategyRegistryDigest": "sha256:82d2afc831444f8703a04434c3f9d08b7443ed9c87f51e007afca371b873548f",
+      "modelGroupStrategyRegistryDigest": "sha256:7f16ae4c5e021b44d747809925fcb2c191d9d0047bea6e8cb39d3a4013c1e2a6",
 
       // The compiler contract that produced this plan.
       "compilerContractVersion": "provider-configuration-compiler.v1",
@@ -483,9 +483,15 @@
                 ["drop-cross-dialect-cache-control", "anthropic.messages", "fidelity-report-header"],
                 ["drop-document-citations", "anthropic.messages", "fidelity-report-header"],
                 ["drop-foreign-reasoning-replay", "anthropic.messages", "fidelity-report-header"],
+                ["drop-foreign-reasoning-replay", "openai.chat-completions", "fidelity-report-header"],
+                ["drop-foreign-reasoning-replay", "openai.responses", "fidelity-report-header"],
+                ["drop-reasoning-summary", "openai.responses", "fidelity-report-header"],
                 ["drop-unbound-reasoning-budget", "anthropic.messages", "fidelity-report-header"],
                 ["drop-unbound-reasoning-display", "anthropic.messages", "fidelity-report-header"],
                 ["drop-unbound-reasoning-effort", "anthropic.messages", "fidelity-report-header"],
+                ["drop-unbound-reasoning-effort", "openai.chat-completions", "fidelity-report-header"],
+                ["drop-unbound-reasoning-effort", "openai.responses", "fidelity-report-header"],
+                ["drop-unsupported-seed", "openai.chat-completions", "fidelity-report-header"],
                 ["noop-context-management", "anthropic.messages", "fidelity-report-header"],
                 ["noop-omitted-reasoning-display", "anthropic.messages", "fidelity-report-header"]
               ],
@@ -504,9 +510,15 @@
               ["drop-cross-dialect-cache-control", "anthropic.messages", "fidelity-report-header"],
               ["drop-document-citations", "anthropic.messages", "fidelity-report-header"],
               ["drop-foreign-reasoning-replay", "anthropic.messages", "fidelity-report-header"],
+              ["drop-foreign-reasoning-replay", "openai.chat-completions", "fidelity-report-header"],
+              ["drop-foreign-reasoning-replay", "openai.responses", "fidelity-report-header"],
+              ["drop-reasoning-summary", "openai.responses", "fidelity-report-header"],
               ["drop-unbound-reasoning-budget", "anthropic.messages", "fidelity-report-header"],
               ["drop-unbound-reasoning-display", "anthropic.messages", "fidelity-report-header"],
               ["drop-unbound-reasoning-effort", "anthropic.messages", "fidelity-report-header"],
+              ["drop-unbound-reasoning-effort", "openai.chat-completions", "fidelity-report-header"],
+              ["drop-unbound-reasoning-effort", "openai.responses", "fidelity-report-header"],
+              ["drop-unsupported-seed", "openai.chat-completions", "fidelity-report-header"],
               ["noop-context-management", "anthropic.messages", "fidelity-report-header"],
               ["noop-omitted-reasoning-display", "anthropic.messages", "fidelity-report-header"]
             ],
@@ -520,6 +532,111 @@
         "trustedImplementationId": "openai.direct",
         "upstreamModelId": "fixture-openai-chat-none-tools",
         "variants": [{"displayName": "Fixture openai chat none tools (high)", "effort": "high", "reasoning": "enabled", "variantId": "high"}]
+      },
+      // The Responses Deployment the Chat Group openai-chat-fixture-openai-responses-only serves
+      // through; its behavior bindings are excerpted.
+      {
+        "adapterManifestRef": {
+          "adapterId": "openai.responses",
+          "adapterVersion": "1.0.0"
+        },
+        "credentialResolverRef": {
+          "kind": "environment",
+          "reference": "OPENAI_API_KEY"
+        },
+        "deploymentId": "openai-responses--fixture-openai-responses-only--default",
+        "enabled": true,
+        "endpointId": "openai-responses--fixture-openai-responses-only",
+        "limits": {
+          "contextWindowTokens": 400000,
+          "maxNativeAttempts": 1
+        },
+        "modelId": "aa-release:fixture-release-2",
+        "nativeBatchTransport": {
+          "basePath": "/v1",
+          "driverId": "openai-files",
+          "operations": [
+            {
+              "fileRequestPath": "/v1/responses",
+              "nativeOperationId": "openai.responses.create"
+            }
+          ],
+          "originPolicy": "root"
+        },
+        "operations": [
+          {
+            "authProfileId": "openai.bearer",
+            "continuationDomainId": "openai.responses.conversation",
+            "continuationPolicyId": "preserve-provider-state",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+                "parameterBindings": []
+              }
+            ],
+            "errorContractId": "openai.responses.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "best_effort",
+              "degradationDecisions": [
+                ["default-adaptive-reasoning", "anthropic.messages", "fidelity-report-header"],
+                ["drop-anthropic-no-op-beta", "anthropic.messages", "fidelity-report-header"],
+                ["drop-anthropic-tool-deferral", "anthropic.messages", "fidelity-report-header"],
+                ["drop-cross-dialect-cache-control", "anthropic.messages", "fidelity-report-header"],
+                ["drop-document-citations", "anthropic.messages", "fidelity-report-header"],
+                ["drop-foreign-reasoning-replay", "anthropic.messages", "fidelity-report-header"],
+                ["drop-foreign-reasoning-replay", "openai.chat-completions", "fidelity-report-header"],
+                ["drop-unbound-reasoning-budget", "anthropic.messages", "fidelity-report-header"],
+                ["drop-unbound-reasoning-display", "anthropic.messages", "fidelity-report-header"],
+                ["drop-unbound-reasoning-effort", "anthropic.messages", "fidelity-report-header"],
+                ["drop-unbound-reasoning-effort", "openai.chat-completions", "fidelity-report-header"],
+                ["drop-unsupported-seed", "openai.chat-completions", "fidelity-report-header"],
+                ["noop-context-management", "anthropic.messages", "fidelity-report-header"],
+                ["noop-omitted-reasoning-display", "anthropic.messages", "fidelity-report-header"]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "openai.responses.create",
+            "operationId": "responses",
+            "providerDialectId": "openai.responses",
+            "replayContractId": "openai.responses.replay.v1",
+            "requestContractId": "openai.responses.request.v1",
+            "responseContractId": "openai.responses.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              ["default-adaptive-reasoning", "anthropic.messages", "fidelity-report-header"],
+              ["drop-anthropic-no-op-beta", "anthropic.messages", "fidelity-report-header"],
+              ["drop-anthropic-tool-deferral", "anthropic.messages", "fidelity-report-header"],
+              ["drop-cross-dialect-cache-control", "anthropic.messages", "fidelity-report-header"],
+              ["drop-document-citations", "anthropic.messages", "fidelity-report-header"],
+              ["drop-foreign-reasoning-replay", "anthropic.messages", "fidelity-report-header"],
+              ["drop-foreign-reasoning-replay", "openai.chat-completions", "fidelity-report-header"],
+              ["drop-unbound-reasoning-budget", "anthropic.messages", "fidelity-report-header"],
+              ["drop-unbound-reasoning-display", "anthropic.messages", "fidelity-report-header"],
+              ["drop-unbound-reasoning-effort", "anthropic.messages", "fidelity-report-header"],
+              ["drop-unbound-reasoning-effort", "openai.chat-completions", "fidelity-report-header"],
+              ["drop-unsupported-seed", "openai.chat-completions", "fidelity-report-header"],
+              ["noop-context-management", "anthropic.messages", "fidelity-report-header"],
+              ["noop-omitted-reasoning-display", "anthropic.messages", "fidelity-report-header"]
+            ],
+            "streamContractId": "openai.responses.stream.v1"
+          }
+        ],
+        "providerApiId": "openai-responses",
+        "providerApiOrigin": "https://api.openai.com",
+        "providerId": "openai",
+        "providerTenantId": "openai-default",
+        "trustedImplementationId": "openai.direct",
+        "upstreamModelId": "fixture-openai-responses-only",
+        "variants": [
+          {
+            "displayName": "Fixture openai responses only (xhigh)",
+            "effort": "xhigh",
+            "reasoning": "enabled",
+            "variantId": "xhigh"
+          }
+        ]
       }
     ],
 
@@ -900,10 +1017,20 @@
               ]
             }
           ],
+          // ApprovalRefSchema[]
+          "reviewedDegradationApprovalRefs": [
+            ["drop-foreign-reasoning-replay","openai.responses","fidelity-report-header"],
+            ["drop-reasoning-summary","openai.responses","fidelity-report-header"],
+            ["drop-unbound-reasoning-effort","openai.responses","fidelity-report-header"]
+          ],
           "fidelityAdmission": {
-            "defaultMode": "strict",
-            "requestModes": ["strict"],
-            "degradationDecisions": []
+            "defaultMode": "best_effort",
+            "requestModes": ["strict", "best_effort"],
+            "degradationDecisions": [
+              ["drop-foreign-reasoning-replay","openai.responses","fidelity-report-header"],
+              ["drop-reasoning-summary","openai.responses","fidelity-report-header"],
+              ["drop-unbound-reasoning-effort","openai.responses","fidelity-report-header"]
+            ]
           }
         }
       },
@@ -916,8 +1043,6 @@
         "discovery": {
           "listed": true
         },
-        // The referenced Deployment is omitted from this excerpt; see it in the test
-        // catalogue's compiled.v1.json.
         "deploymentIds": ["openai-responses--fixture-openai-responses-only--default"],
         "capabilities": ["conversation.history",
 "input.file", "input.image", "streaming.lifecycle", "tools.function-roundtrip"],
@@ -961,10 +1086,16 @@
               "parameterBindings": []
             }
           ],
+          // ApprovalRefSchema[]
+          "reviewedDegradationApprovalRefs": [
+            ["drop-unbound-reasoning-effort","openai.chat-completions","fidelity-report-header"]
+          ],
           "fidelityAdmission": {
-            "defaultMode": "strict",
-            "requestModes": ["strict"],
-            "degradationDecisions": []
+            "defaultMode": "best_effort",
+            "requestModes": ["strict", "best_effort"],
+            "degradationDecisions": [
+              ["drop-unbound-reasoning-effort","openai.chat-completions","fidelity-report-header"]
+            ]
           }
         }
       }
@@ -1745,11 +1876,11 @@
     },
 
     // Digest of revisionInputs alone; it changes only when the inputs change.
-    "revision": "sha256:0b288b729c3b97c960723df16fc01037a7025e3c699c626a1fb0161ee82eb53f",
+    "revision": "sha256:f96740db2cb4c04372d040ee14545cc15d888442828923361a30b5dbb553b4fd",
 
     // Digest sealing every semantic field in this artifact; comments and formatting stay
     // deliberately outside it.
-    "contentDigest": "sha256:958387bfb39f22eee73151304d52169bbaf1aef655d79edbacc3b484156e10e3"
+    "contentDigest": "sha256:0b74738a10cfe297a0167bab40bf7d13b474e40ec1f3955030c372ac846c9864"
   },
 
   // The five reviewed registries, each a sealed document stored verbatim. The compiled
@@ -1764,7 +1895,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:f3ea6d0bcd7c37dc6a7802b822f6a179bc3adecd61ddc099c53f4f05dbd1dfc4"
+        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
       },
 
       // One manifest per reviewed adapter: the widest thing that adapter can do, before any tenant
@@ -2112,6 +2243,22 @@
                   "resultContract": {"kind": "reported-degradation", "reportCode": "provider.degradation.openai.document_citations_omitted"},
                   "semanticClass": "operational",
                   "when": {"canonicalPath": "$.input", "semanticFeatureId": "operational.document-citations"}
+                },
+                {
+                  "action": "omit",
+                  "degradationId": "drop-unsupported-seed",
+                  "operationId": "responses",
+                  "resultContract": {"kind": "reported-degradation", "reportCode": "provider.degradation.request.seed_omitted"},
+                  "semanticClass": "operational",
+                  "when": {"canonicalPath": "$.seed", "semanticFeatureId": "operational.seed"}
+                },
+                {
+                  "action": "omit",
+                  "degradationId": "drop-reasoning-summary",
+                  "operationId": "responses",
+                  "resultContract": {"kind": "reported-degradation", "reportCode": "provider.degradation.openai.reasoning_summary_omitted"},
+                  "semanticClass": "advisory",
+                  "when": {"canonicalPath": "$.reasoning.summary", "semanticFeatureId": "advisory.reasoning-summary"}
                 }
               ],
               "errorContractId": "openai.responses.error.v1",
@@ -2122,6 +2269,16 @@
               "reportCarriers": [
                 {
                   "clientDialectId": "anthropic.messages",
+                  "contractVersion": "degradation-report.v1",
+                  "reportCarrierId": "fidelity-report-header"
+                },
+                {
+                  "clientDialectId": "openai.chat-completions",
+                  "contractVersion": "degradation-report.v1",
+                  "reportCarrierId": "fidelity-report-header"
+                },
+                {
+                  "clientDialectId": "openai.responses",
                   "contractVersion": "degradation-report.v1",
                   "reportCarrierId": "fidelity-report-header"
                 }
@@ -2137,11 +2294,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:515d140dbec43bcc331fbeea648c301a59d9fc888669d71d31a26e33e3272189",
+      "revision": "sha256:f79a4e851a29431b6d8ecf6cf66bccaf858857caee5a621e560f46ae7cf09e5a",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:64bfff456fceefe219b4e7fa02a2193702b7a4971b7f44f1ca08b84d15284ccc"
+      "contentDigest": "sha256:019e9945955756ecc00a1d7bf8c454cc14c9526f1aeee1c0e4918bc299bd32d0"
     },
 
     // The behavior registry: the vocabulary
@@ -2153,7 +2310,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:f3ea6d0bcd7c37dc6a7802b822f6a179bc3adecd61ddc099c53f4f05dbd1dfc4"
+        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
       },
 
       // The vocabulary every binding elsewhere selects from: what a behavior means, independent of
@@ -2474,11 +2631,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:71fe12146111960367c3d6b6f4239678e644cc31a250e0381ab4e8b339df890d",
+      "revision": "sha256:e2c71843bdc86b9ed77d47aa209598d1aa7d4565e1c272e36888959935ba1978",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:4fb49c22cff4979b3ad9caf564ce8aab79eecaa15703ea8a4b02940fe7576022"
+      "contentDigest": "sha256:2492f143951a488e19c04f3b8834205a1be94f120c4c36119ab51b78f810ac43"
     },
 
     // The projection registry: each installed
@@ -2491,7 +2648,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:f3ea6d0bcd7c37dc6a7802b822f6a179bc3adecd61ddc099c53f4f05dbd1dfc4"
+        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
       },
 
       // One contract per installed client dialect: how it is encoded and the widest posture any
@@ -2793,11 +2950,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:f087d7dc784353cd539660c9a26a6c596144e143729835231b3107435e998cd7",
+      "revision": "sha256:aa0eb34288b119c93ad08408a2a64aef455db730fed70dc4d87366c0d37e3fa8",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:c0a73fe92705ad8d4a519cd390dd083769d4d998bc654b3ea7fcfba6735eb68e"
+      "contentDigest": "sha256:621077f7c3cb46e40cfcb021e68f96d5854f4aa1d9b8a1e682181310113b743d"
     },
 
     // The routing registry: the sealed retry
@@ -2809,7 +2966,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:f3ea6d0bcd7c37dc6a7802b822f6a179bc3adecd61ddc099c53f4f05dbd1dfc4"
+        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
       },
 
       // The sealed retry and failover strategies; Group authoring may narrow one but never widen
@@ -2856,11 +3013,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:65b8ddaf0618fae9243e127f2bee8bf7a022cfde7ac76d4293881938864a270f",
+      "revision": "sha256:f4f49a2dc03bc53cac34b4d621a28ff6c556ff3ddeaf435abb1fe93772fc90b8",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:02df35b4e6ba05df89c8480b27b3e4c8445acb5480f29353bf072187ed140278"
+      "contentDigest": "sha256:94fcbf948e12a844f04ec69d5347e438d6c3b8ac426199f62acc2bf2603418c0"
     },
 
     // The ModelGroup strategy registry: the
@@ -2873,7 +3030,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:f3ea6d0bcd7c37dc6a7802b822f6a179bc3adecd61ddc099c53f4f05dbd1dfc4"
+        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
       },
 
       // The sealed cross-model selection strategies; a ModelGroup may narrow one but never widen
@@ -2984,11 +3141,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:121442032ea12d92a539a5f0fbba29abe1f3c5eff6a9dfaeafc8dc8f8b0d0012",
+      "revision": "sha256:3dbdd29a93a9ec804962a2af78aa1e5199b333157e4495c557dca6cc066b5194",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:82d2afc831444f8703a04434c3f9d08b7443ed9c87f51e007afca371b873548f"
+      "contentDigest": "sha256:7f16ae4c5e021b44d747809925fcb2c191d9d0047bea6e8cb39d3a4013c1e2a6"
     }
   },
 
@@ -3012,7 +3169,7 @@
 
       // The projection contract that decided which offerings became which Endpoints
       // and variants.
-      "projectionDigest": "sha256:940f7558c4c0925752e5e2e47a9ee754a0ce47c1c7e85af273ceaadd6a663c6f",
+      "projectionDigest": "sha256:492f536531432b1989f779c76281ba2ea5229397c57b6900a61c4215aacaa08f",
 
       // Seals the full authored price history, including retired Endpoints.
       "priceLedgerDigest": "sha256:04239cc4286b6c0f75086853f6ce6647124df1fdee119394d9325d13069fb64b",
@@ -3392,11 +3549,11 @@
     ],
 
     // Digest of revisionInputs alone; it changes only when the inputs change.
-    "revision": "sha256:d45da272c0bbaf382d02ea4191b9bf03f54a912ef3cfc018c9e15b0cf3481e25",
+    "revision": "sha256:9db814f51b918df08fbad351c5fa687fa6e3fabb526d579cf361ae18bcbd81e0",
 
     // Digest sealing every semantic field in this artifact; comments and formatting stay
     // deliberately outside it.
-    "contentDigest": "sha256:97234787d4792b98359dc5d505e07a3b8aa71054c97d0bb1b5906f0f19690b83"
+    "contentDigest": "sha256:079fa80c4f9ed9b3b7338513aeacb943a2777c4747fbd87c3c1af38c233f2d32"
   },
 
   // The authoring documents the compiled section was compiled from, stored verbatim.
@@ -3415,10 +3572,10 @@
         "kind": "source-projection",
 
         // The reviewed source snapshot the projection read.
-        "sourceSnapshotDigest": "sha256:f3ea6d0bcd7c37dc6a7802b822f6a179bc3adecd61ddc099c53f4f05dbd1dfc4",
+        "sourceSnapshotDigest": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0",
 
         // The selector that decided what the projection kept.
-        "selectorDigest": "sha256:940f7558c4c0925752e5e2e47a9ee754a0ce47c1c7e85af273ceaadd6a663c6f",
+        "selectorDigest": "sha256:492f536531432b1989f779c76281ba2ea5229397c57b6900a61c4215aacaa08f",
 
         // The generator contract that produced this shape.
         "generatorContractVersion": "provider-catalogue-generator.v1"
@@ -3703,11 +3860,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:e35ac6583c6f7e1f5ecc024eee99ab408452c1d04253e56fc9e2c822f53f07bd",
+      "revision": "sha256:0c7b2e082fd087f98a7052a373122e3d208ab61c6978ecf72a7e4400b9017e72",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:e309e44e0ebcc05df2b5e8d5f29539e67bf43b1c95029d820b9c8b1fdc29bbfb"
+      "contentDigest": "sha256:973c99e00357f183c10e3453c6b2b550fcf246276979583bbbbe36b7272a2623"
     },
 
     // Tenant authoring: which accounts we
@@ -3720,7 +3877,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:f3ea6d0bcd7c37dc6a7802b822f6a179bc3adecd61ddc099c53f4f05dbd1dfc4"
+        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
       },
 
       // The tenant this authoring belongs to.
@@ -4440,11 +4597,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:b57bc1720e3d8def37fb582e67f4cdaae7f556020385898fe0543be1faeea7bc",
+      "revision": "sha256:b2c63542e34057ce509a64ed0ff487c9c07323538601cc0dc72a2e31c008434b",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:7022b8dc73063d7a55cbdd2abdda4b4f7087f47c77cace682fc98ad53a70ec84"
+      "contentDigest": "sha256:cf3393cdc25a0671f8148c813b2162f65217a34bcb36cbecf1c424ee2ff67157"
     }
   }
 }

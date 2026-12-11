@@ -16,7 +16,7 @@ import type { DashboardAssets, DashboardServeOptions } from '../dashboard/serve.
 import type { ControllerCatalogue } from '../control-plane/controller.js';
 import type { CoordinatorActor, MutationCoordinator } from '../control-plane/mutation-coordinator.js';
 import type { ObservabilityReadAccess } from '../observability/read-api/router.js';
-import { describeError, principalAllows, type RouteRow } from './contract/index.js';
+import { describeError, principalAllows, type ReleaseDto, type RouteRow } from './contract/index.js';
 import { createAccessControlApi } from './control-api.js';
 import { createControlGate, gateDecision, type ControlGate, type GateEvent, type GateResourceResolver } from './control-gate.js';
 import { coordinatorActorFor } from './coordinator-actor.js';
@@ -53,6 +53,8 @@ export interface AccessControlPlaneOptions {
   /** The address the server binds: a loopback bind keeps loopback hosts allowed beside a public URL. */
   readonly bindHost: string;
   readonly catalogue: (workspaceId?: string) => ControllerCatalogue | undefined;
+  /** What `GET /control/v1/release` reports; absent, it answers not found. */
+  readonly release?: () => ReleaseDto;
   /** Journals the gate's refusals, sign-ins and sign-outs; absent in unaudited embeddings. */
   readonly coordinator?: MutationCoordinator;
   readonly now?: () => number;
@@ -179,6 +181,7 @@ export async function createAccessControlPlane(runtime: AccessRuntime, options: 
       return session === undefined ? undefined : Date.parse(session.view.idleExpiresAt);
     },
     identityTier: () => identityTierOf(identity),
+    ...(options.release === undefined ? {} : { release: options.release }),
   });
   registerSessionRoutes(api.app, identity);
   qualificationDevice.register(api.app);

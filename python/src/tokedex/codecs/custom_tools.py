@@ -120,7 +120,7 @@ def prepare_xai_custom_tools(request: Json) -> Json:
     """xAI carries a custom tool as one function whose argument is a string."""
     result = copy.deepcopy(request)
     names: set[str] = set()
-    for index, tool in enumerate(array_value(result.get("tools"))):
+    for tool in array_value(result.get("tools")):
         if tool["type"] in {"custom", "function"}:
             if tool["name"] in names:
                 raise FidelityError(
@@ -129,18 +129,7 @@ def prepare_xai_custom_tools(request: Json) -> Json:
             names.add(tool["name"])
         if tool["type"] != "custom":
             continue
-        format: Json = tool.get("format") or Json()
-        if format.get("type") == "grammar":
-            raise FidelityError(
-                [
-                    FidelityIssue(
-                        path=f"$.tools[{index}].format",
-                        feature="grammar-constrained custom tool",
-                        reason="A string function argument cannot enforce the custom tool grammar.",
-                    )
-                ],
-                "request",
-            )
+        # As on Chat, the format is told to the model, not enforced.
         property: Json = {"type": "string"}
         if tool.get("format") is not None:
             property["description"] = (

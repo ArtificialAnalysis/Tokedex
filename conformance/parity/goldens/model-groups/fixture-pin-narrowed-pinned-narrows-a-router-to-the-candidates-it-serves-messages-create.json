@@ -9,7 +9,7 @@
         "headers": {
           "content-type": "application/json",
           "authorization": "Bearer $api-key",
-          "x-tokedex-provider": "baseten"
+          "x-tokedex-provider": "coreweave"
         },
         "body": {
           "model": "fixture/pin-narrowed",
@@ -26,10 +26,10 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "baseten-chat-completions--deepseek-ai/DeepSeek-V4-Flash-0731--default",
+          "x-tokedex-deployment": "coreweave-chat-completions--google/gemma-4-26B-A4B-it--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-model": "deepseek-ai/DeepSeek-V4-Flash-0731",
-          "x-tokedex-provider": "baseten",
+          "x-tokedex-model": "google/gemma-4-26B-A4B-it",
+          "x-tokedex-provider": "coreweave",
           "x-tokedex-strategy": "fixture-policy-pin-narrowed"
         },
         "body": {
@@ -56,16 +56,16 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://inference.baseten.co/v1/chat/completions",
+      "url": "https://api.inference.wandb.ai/v1/chat/completions",
       "body": {
-        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "model": "google/gemma-4-26B-A4B-it",
         "messages": [
           {
             "role": "user",
             "content": "Ready?"
           }
         ],
-        "max_tokens": 64,
+        "max_completion_tokens": 64,
         "stream": false
       },
       "headers": {
@@ -98,5 +98,5 @@
       }
     }
   },
-  "caseDigest": "fb6ae8c5d7965fea4bf1550a5e24cc9aad352c486887a3f5ed6f436cf28ab9aa"
+  "caseDigest": "948c47f3d9b2c2de10886908dbd3773d3fee2dd42634df25adf689423cb619d5"
 }

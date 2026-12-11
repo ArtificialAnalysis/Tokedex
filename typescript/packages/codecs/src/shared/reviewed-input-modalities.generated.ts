@@ -47,9 +47,6 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['global.anthropic.claude-sonnet-5', ['image']],
     ['global.anthropic.claude-sonnet-5-5', ['image']],
   ]) },
-  { providerId: 'amazon-bedrock', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'amazon-bedrock-runtime-chat-completions', models: new Map([
-    ['global.amazon.ergo-1.0', []],
-  ]) },
   { providerId: 'amazon-bedrock', providerDialectId: 'openai.responses', operationId: 'responses', providerApiId: 'amazon-bedrock-runtime-responses', models: new Map([
     ['global.amazon.ergo-1.0', []],
   ]) },
@@ -79,13 +76,8 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['Kimi-K2.6', ['image']],
     ['Llama-3.3-70B-Instruct', []],
     ['Llama-4-Maverick-17B-128E-Instruct-FP8', ['image']],
-    ['gpt-5.5', ['image']],
-    ['gpt-5.6-sol', ['image']],
-    ['gpt-6-astra', ['image']],
-    ['gpt-6-luna', ['image']],
     ['gpt-oss-120b', []],
     ['grok-4', ['image']],
-    ['grok-4.3', ['image']],
   ]) },
   { providerId: 'azure', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'azure-foundry-messages', models: new Map([
     ['claude-fable-5', ['image']],
@@ -142,6 +134,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['google/gemma-4-26B-A4B-it', []],
     ['google/gemma-4-31B-it', []],
     ['ibm-granite/granite-4.2-8b', []],
+    ['meta-llama/Llama-3.3-70B-Instruct', []],
     ['moonshotai/Kimi-K2.7-Code', ['image']],
     ['nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B', []],
     ['nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B', []],
@@ -260,9 +253,6 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
   { providerId: 'hyperbolic', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'hyperbolic-chat-completions', models: new Map([
     ['glm-5.3-flash', []],
   ]) },
-  { providerId: 'inco', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'inco-chat-completions', models: new Map([
-    ['glm-5.3', []],
-  ]) },
   { providerId: 'kimi', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'kimi-chat-completions', models: new Map([
     ['kimi-k3', []],
     ['kimi-k3.1-pro', ['image']],
@@ -285,11 +275,6 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
   { providerId: 'minimax', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'minimax-chat-completions', models: new Map([
     ['MiniMax-M3', ['image']],
     ['MiniMax-M3.1-Flash', ['image']],
-    ['MiniMax-M4', []],
-  ]) },
-  { providerId: 'minimax', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'minimax-messages', models: new Map([
-    ['MiniMax-M3', []],
-    ['MiniMax-M3.1-Flash', []],
     ['MiniMax-M4', []],
   ]) },
   { providerId: 'mistral', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'mistral-chat-completions', models: new Map([
@@ -334,25 +319,8 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['zai-org/glm-5.3', []],
     ['zai-org/glm-5.3-flash', ['image']],
   ]) },
-  { providerId: 'openai', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'openai-chat-completions', models: new Map([
-    ['chat-latest', ['image', 'file']],
-    ['gpt-4.1-2025-04-14', ['image', 'file']],
-    ['gpt-4.1-mini-2025-04-14', ['image', 'file']],
-    ['gpt-4o-2024-08-06', ['image', 'file']],
-    ['gpt-4o-mini-2024-07-18', ['image', 'file']],
-    ['gpt-5.6-luna', ['image', 'file']],
-    ['gpt-5.6-sol', ['image', 'file']],
-    ['gpt-5.6-terra', ['image', 'file']],
-    ['gpt-6-astra', ['image', 'file']],
-    ['gpt-6-luna', ['image', 'file']],
-    ['gpt-6-sol', ['image', 'file']],
-    ['gpt-6.1-sol', ['image', 'file']],
-    ['gpt-6.1-terra', ['image', 'file']],
-    ['gpt-6.2-astra', ['image', 'file']],
-    ['gpt-6.2-sol', ['image', 'file']],
-    ['o3-2025-04-16', ['image', 'file']],
-  ]) },
   { providerId: 'openai', providerDialectId: 'openai.responses', operationId: 'responses', providerApiId: 'openai-responses', models: new Map([
+    ['chat-latest', ['image', 'file']],
     ['gpt-4.1-2025-04-14', ['image', 'file']],
     ['gpt-4.1-mini-2025-04-14', ['image', 'file']],
     ['gpt-4o-2024-08-06', ['image', 'file']],
@@ -436,7 +404,6 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['moonshotai/Kimi-K3.1-Pro', []],
     ['nvidia/NVIDIA-Nemotron-3.5-Super-VL', []],
     ['reflection/Beam-1.0-501B-A23B', []],
-    ['thinkingmachines/Inkling', ['image']],
     ['thinkingmachines/Inkling-2-Small', []],
     ['zai-org/GLM-5.2', []],
     ['zai-org/GLM-5.3', []],
@@ -461,13 +428,6 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['GLM-5.3-Flash', ['image']],
     ['Qwen3.8-27B', ['image']],
   ]) },
-  { providerId: 'xai', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'xai-chat-completions', models: new Map([
-    ['grok-4.20-0309-reasoning', ['image']],
-    ['grok-4.3', ['image']],
-    ['grok-4.5', ['image']],
-    ['grok-4.6', ['image']],
-    ['grok-4.7', ['image']],
-  ]) },
   { providerId: 'xai', providerDialectId: 'openai.responses', operationId: 'responses', providerApiId: 'xai-responses', models: new Map([
     ['grok-4.20-0309-reasoning', ['image', 'file']],
     ['grok-4.3', ['image', 'file']],
@@ -487,5 +447,8 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['glm-5.2', []],
     ['glm-5.3', []],
     ['glm-5.3-flash', ['image']],
+  ]) },
+  { providerId: 'zai', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'zai-messages', models: new Map([
+    ['glm-5.4', ['image']],
   ]) },
 ];

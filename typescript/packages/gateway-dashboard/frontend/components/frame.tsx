@@ -10,6 +10,8 @@ import { PUBLIC_DOCUMENTATION_URL } from '../../src/documentation.js';
 import { issueReportUrl } from '../../src/issue-report.js';
 import { navEntryActive, type NavEntryDescriptor, type NavGroup } from '../../src/user-management/shared.js';
 import { Icon, NavLinkIcon, navLinkTitle, type NavBadge } from './nav-icon.js';
+import { ReleaseLine } from './release-line.js';
+import type { ReleaseView } from '../../src/user-management/shared-dto.js';
 
 type ResolvedTheme = 'light' | 'dark';
 type ThemePreference = ResolvedTheme | 'system';
@@ -110,6 +112,7 @@ export function Frame({
   account,
   overlays,
   badges,
+  release,
   onSignOut,
   children,
 }: {
@@ -123,13 +126,15 @@ export function Frame({
   account?: FrameAccount;
   overlays?: ReactNode;
   badges?: Readonly<Record<string, NavBadge>> | undefined;
+  /** The release and catalogue a signed-in read reported, shown at the foot of Help. */
+  release?: ReleaseView | null | undefined;
   onSignOut: () => void;
   children: ReactNode;
 }) {
   const navigationId = useId();
   const [releaseMetadata, setReleaseMetadata] = useState<unknown>();
   const [reportBrowser, setReportBrowser] = useState<{ pathname: string; userAgent: string }>();
-  const reportHref = issueReportUrl(releaseMetadata, reportBrowser);
+  const reportHref = issueReportUrl(releaseMetadata, reportBrowser, release?.version);
   useEffect(() => {
     setReportBrowser({ pathname: window.location.pathname, userAgent: navigator.userAgent });
   }, [pathname]);
@@ -217,6 +222,7 @@ export function Frame({
                 <span className="sb-link-icon"><Icon name="external" /></span>
                 <span>Open an issue on GitHub</span>
               </a>
+              {release != null && <ReleaseLine release={release} />}
             </nav>
             </div>
             <div className="sb-footer">

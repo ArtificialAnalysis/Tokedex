@@ -3,6 +3,64 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "nebius",
   "responses": {
+    "MiniMaxAI/MiniMax-M3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The project codename you mentioned is violet-731.",
+              "function_call": null,
+              "reasoning_content": "The user is asking me to recall the project codename they mentioned earlier. It was \"violet-731\". I should answer in one short sentence.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_5535699fa368e474",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "MiniMaxAI/MiniMax-M3",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_5535699fa368e474",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen/Qwen3.8-27B": {
       "body": {
         "choices": [
@@ -28,13 +86,7 @@
         "id": "chatcmpl_mock_60683d14f01f8fcd",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 46,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 46, "start": 0, "version": "default" }]
         },
         "model": "Qwen/Qwen3.8-27B",
         "moderation": null,
@@ -52,10 +104,7 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -87,13 +136,7 @@
         "id": "chatcmpl_mock_f7a473e134d034ca",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 44,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 44, "start": 0, "version": "default" }]
         },
         "model": "deepseek-ai/DeepSeek-V4-Pro-0813",
         "moderation": null,
@@ -234,6 +277,62 @@
       "request_parameters": {},
       "status": 200
     },
+    "nvidia/Nemotron-3-Ultra-550b-a55b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The project codename is **violet-731**.",
+              "function_call": null,
+              "reasoning_content": "The user is asking for the project codename mentioned in the previous turn.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_ee2aa6da8f042f51",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "nvidia/Nemotron-3-Ultra-550b-a55b",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_ee2aa6da8f042f51",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "nvidia/Nemotron-3.5-Super-VL": {
       "body": {
         "choices": [
@@ -290,6 +389,57 @@
       "request_parameters": {},
       "status": 200
     },
+    "nvidia/Nemotron-3_5-Lightning": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The project codename is violet-731.",
+              "function_call": null,
+              "reasoning": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - User says: \"What is the project codename I mentioned earlier? Answer in one short sentence.\"\n   - Context from previous turn: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n   - My previous response: \"Understood. violet-731 noted for our conversation.\"\n\n2.  **Identify the Core Question:**\n   - User is asking me to state the project codename they mentioned earlier.\n   - They want a one-sentence answer.\n\n3.  **Extract the Codename:**\n   - From the first message: \"the project codename is violet-731\"\n   - So the codename is \"violet-731\"\n\n4.  **Formulate Response:**\n   - Need one short sentence stating the codename.\n   - Simple and direct: \"The project codename is violet-731.\"\n   - Check constraints: one short sentence. ✓\n\n5.  **Final Output Generation:**\n   - \"The project codename is violet-731.\"\n   - Done.✅\n",
+              "reasoning_content": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - User says: \"What is the project codename I mentioned earlier? Answer in one short sentence.\"\n   - Context from previous turn: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\"\n   - My previous response: \"Understood. violet-731 noted for our conversation.\"\n\n2.  **Identify the Core Question:**\n   - User is asking me to state the project codename they mentioned earlier.\n   - They want a one-sentence answer.\n\n3.  **Extract the Codename:**\n   - From the first message: \"the project codename is violet-731\"\n   - So the codename is \"violet-731\"\n\n4.  **Formulate Response:**\n   - Need one short sentence stating the codename.\n   - Simple and direct: \"The project codename is violet-731.\"\n   - Check constraints: one short sentence. ✓\n\n5.  **Final Output Generation:**\n   - \"The project codename is violet-731.\"\n   - Done.✅\n",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": null
+            },
+            "stop_reason": null,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_0c72c0f4fe2fced3",
+        "kv_transfer_params": null,
+        "model": "nvidia/Nemotron-3_5-Lightning",
+        "moderation": null,
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "openai/gpt-oss-120b": {
       "body": {
         "choices": [
@@ -327,10 +477,7 @@
           "completion_tokens": 0,
           "completion_tokens_details": null,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -362,13 +509,7 @@
         "id": "chatcmpl_mock_781d70e2e60118dc",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 52,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 52, "start": 0, "version": "default" }]
         },
         "model": "reflection/beam",
         "moderation": null,
@@ -386,10 +527,7 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -421,13 +559,7 @@
         "id": "chatcmpl_mock_b721f6c46b910432",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 43,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 43, "start": 0, "version": "default" }]
         },
         "model": "zai-org/GLM-5.3",
         "moderation": null,
@@ -445,10 +577,7 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -480,13 +609,7 @@
         "id": "chatcmpl_mock_a3b565d686185d23",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [
-            {
-              "end": 69,
-              "start": 0,
-              "version": "default"
-            }
-          ]
+          "weight_versions": [{ "end": 69, "start": 0, "version": "default" }]
         },
         "model": "zai-org/GLM-5.3-Flash",
         "moderation": null,
@@ -504,10 +627,7 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }

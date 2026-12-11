@@ -60,6 +60,7 @@ import type { AdminInstalledAuthority } from '../compiled/admin-lifecycle.js';
 import { FINGERPRINT_KEY_ENV, installFingerprintKey } from '../fingerprint-key.js';
 import { VERIFIER_ROOT_ENV } from '../auth/verifier-root.js';
 import { KEK_DIR_ENV, resolveKekCustody } from '../control-plane/kek-custody.js';
+import { masterKeySaveEnabled } from '../control-plane/master-key-provisioning.js';
 import type { ObservabilityBackend } from '../observability/store/index.js';
 import { createLocalBlobStore } from './local-blob-store.js';
 import { describeError } from '../access/contract/http.js';
@@ -467,6 +468,7 @@ export async function createRequiredBackendReadiness(contract: Pick<BackendsCont
  */
 export async function createBackendsFromEnv(env: EnvSource, options: BackendsOptions = {}): Promise<Backends> {
   assertCatalogueStartupSettings(env);
+  masterKeySaveEnabled(env);
   const installed = options.installed === undefined ? createInstalledCompiledGatewayAuthority() : assertInstalledAuthority(options.installed);
   const contract = resolveBackendsContract(env, options);
   const readiness = await createRequiredBackendReadiness(contract);

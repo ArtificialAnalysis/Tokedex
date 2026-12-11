@@ -44,9 +44,26 @@ test('offline public rich inventory derives every admitted Group and rejects mis
   const actualRoutes = new Set(cells.map((cell) => [cell.deploymentId, cell.operationId, cell.canonicalModelId, cell.upstreamModelId, cell.providerDialectId].join('\u0000')));
   assert.deepEqual(actualRoutes, expectedRoutes, 'packed SDK native routes must match compiled public tool Groups: missing or extra route');
   // A Group that pins effort none for tools states it, whatever else its effort domain admits.
+  const domainOf = new Map(compiled.parameterDomainDefinitions.map((definition) => [definition.parameterDomainId, definition.domain]));
+  const effortNone = (group: (typeof toolGroups)[number]) => {
+    const efforts = group.operation.effectiveBehaviorBindings
+      .filter((binding) => capabilityOf.get(binding.behaviorContractId) === 'reasoning.control')
+      .flatMap((binding) => binding.parameterBindings.filter((parameter) => parameter.parameterId === 'reasoning.effort')
+        .map((parameter) => ({ behaviorContractId: binding.behaviorContractId, domain: domainOf.get(parameter.parameterDomainId) })));
+    return efforts.length > 0 && efforts.every(({ domain }) => domain?.kind === 'enum' && domain.values.includes('none'))
+      ? efforts.map(({ behaviorContractId }) => ({ behaviorContractId, parameterId: 'reasoning.effort', value: 'none' }))
+      : undefined;
+  };
   const pinsTools = new Set(toolGroups.filter((group) => group.operation.fidelityAdmission.degradationDecisions
     .some((decision) => decision.degradationId === TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID)).map((group) => group.groupId));
-  assert.ok(pinsTools.size > 0);
+  // The shipped catalogue need not carry the pin, so one Chat tool Group is given it.
+  const pinnable = toolGroups.find((group) => group.operation.clientDialectId === 'openai.chat-completions' && !pinsTools.has(group.groupId) && effortNone(group) !== undefined);
+  assert.ok(pinnable);
+  const pin = { degradationId: TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID } as unknown as (typeof pinnable.operation.fidelityAdmission.degradationDecisions)[number];
+  const pinned = createPostSdkOfflinePublicRichInventoryV2({ ...compiled, deploymentGroups: compiled.deploymentGroups.map((group) => group === pinnable ? { ...group, operation: { ...group.operation, fidelityAdmission: { ...group.operation.fidelityAdmission, degradationDecisions: [...group.operation.fidelityAdmission.degradationDecisions, pin] } } } : group) })
+    .filter((cell) => cell.groupId === pinnable.groupId);
+  assert.ok(pinned.length > 0);
+  for (const cell of pinned) assert.deepEqual(cell.parameterValues, effortNone(pinnable));
   const first = compiled.deploymentGroups.find((group) => group.groupId === cells[0]!.groupId)!;
   const hostile = { ...compiled, deploymentGroups: compiled.deploymentGroups.map((group) => group.groupId === first.groupId ? { ...group, operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== 'behavior.chat.history.v1' && binding.behaviorContractId !== 'behavior.responses.history.v1') } } : group) };
   assert.throws(() => createPostSdkOfflinePublicRichInventoryV2(hostile), /history admission/);
@@ -59,6 +76,6 @@ test('offline public rich inventory derives every admitted Group and rejects mis
   for (const cell of cells) assert.deepEqual(cell.parameterValues, cell.providerDialectId === 'google.generate-content'
     ? [{ behaviorContractId: 'behavior.google.generate-content.opaque-signed-tool-continuation.v1', parameterId: 'continuation.signed-state-kind', value: 'thought-signature' }]
     : pinsTools.has(cell.groupId)
-      ? [{ behaviorContractId: 'behavior.openai.chat-completions.reasoning.v1', parameterId: 'reasoning.effort', value: 'none' }]
+      ? effortNone(toolGroups.find((group) => group.groupId === cell.groupId)!)
       : []);
 });

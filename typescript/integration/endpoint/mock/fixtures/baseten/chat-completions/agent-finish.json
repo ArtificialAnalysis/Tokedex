@@ -39,10 +39,7 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": 0,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -143,6 +140,53 @@
       "request_parameters": {},
       "status": 200
     },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": null,
+              "reasoning_content": "Now call finish.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Ran `printf AA_MATRIX_TOOL_731` exactly once; it printed AA_MATRIX_TOOL_731. The command modified no files, so the paths array is empty.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_95f3dbaaa3779a80_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_95f3dbaaa3779a80",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "meta-models/muse-spark-open": {
       "body": {
         "choices": [
@@ -179,10 +223,7 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": 0,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -225,10 +266,50 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": null,
+              "reasoning_content": " have executed command, got output. Now need to call finish with reason AA_MATRIX_TOOL_731 and empty paths. Use finish tool.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\":\"AA_MATRIX_TOOL_731\",\"paths\":[]}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_558e294a6e57b437_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_558e294a6e57b437",
+        "model": "openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
             "audio_tokens": 0,
-            "cached_tokens": 0
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
           },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -271,9 +352,98 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "I executed the command and read its output: `AA_MATRIX_TOOL_731`. No files were created or modified, so I'll now call the finish tool.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Executed exec_command exactly once with `printf AA_MATRIX_TOOL_731` and read the output AA_MATRIX_TOOL_731. The command changes no files, so paths is empty.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_27ecd37eee74826d_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_27ecd37eee74826d",
+        "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
           "prompt_tokens_details": {
             "audio_tokens": 0,
-            "cached_tokens": 0
+            "cached_tokens": 0,
+            "image_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3-Fast": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"Executed the command once; it printed AA_MATRIX_TOOL_731 as output. No files were created or modified.\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_00dd66ca1dfea313_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_00dd66ca1dfea313",
+        "model": "zai-org/GLM-5.3-Fast",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0
           },
           "total_tokens": 0
         }
@@ -316,10 +486,7 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": 0,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },

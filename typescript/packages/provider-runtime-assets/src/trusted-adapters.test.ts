@@ -17,6 +17,7 @@ import { testCatalogue } from '../../provider-configuration/src/catalogue-file.f
 import { selectGroup, traits } from '../../provider-configuration/src/catalogue-traits.fixtures.js';
 import { testCatalogueRegistries } from './trusted-registries.fixtures.js';
 import { compiledCustomToolsAsStringFunctions } from '@tokedex/codecs/internal/compiled-request-guard';
+import { CLASSIFIED_RESPONSES_CONTROLS } from '@tokedex/provider-configuration/behavior-coverage';
 import { createRequestAuthorizerRegistry } from '@tokedex/core/provider-utils';
 import { resolveAuthProfile, trustedBinding, workloadIdentityOf } from './trusted-adapters.js';
 import { MESSAGES_HOSTS } from '@tokedex/provider-configuration/messages-hosts';
@@ -102,6 +103,22 @@ test('trusted semantic execution registration recognizes complete native tuples 
   operation.providerDialectId = 'openai.responses';
   assert.doesNotThrow(() => assertInstalledOperationTuple(snapshot.manifests, operation));
   assert.throws(() => installTrustedAdapters(snapshot, catalogue.compiled.deployments).get('openai.direct')!.resolveChatControlApplicability(operation), /Unknown semantic execution tuple/);
+});
+
+test('a Responses route holds caller controls to its bindings only once it binds a classified Responses control', () => {
+  const catalogue = testCatalogue();
+  const registry = testCatalogueRegistries(catalogue).adapters;
+  const responses = catalogue.compiled.deployments.flatMap((deployment) => deployment.operations
+    .filter((operation) => operation.providerDialectId === 'openai.responses').map((operation) => ({ adapter: registry.get(deployment.trustedImplementationId)!, operation })));
+  assert.ok(responses.length > 0);
+  for (const { adapter, operation } of responses) {
+    const bound = { ...operation, effectiveBehaviorBindings: [...operation.effectiveBehaviorBindings,
+      { behaviorContractId: CLASSIFIED_RESPONSES_CONTROLS[0]!.behaviorContractId, parameterBindings: [{ parameterId: 'control.honoring', parameterDomainId: 'fixture.control.exact' }] }] };
+    assert.equal(adapter.resolveChatControlApplicability(operation), false);
+    assert.equal(adapter.resolveChatControlApplicability(bound), true);
+    // The Responses encoder carries custom tools natively whatever the route binds.
+    assert.equal(compiledCustomToolsAsStringFunctions(adapter.resolveRequestGuard(bound, [])), false);
+  }
 });
 
 test('compiled Chat raw controls cannot bypass canonical ownership in selected or shadowed bags', () => {
@@ -488,8 +505,9 @@ test('installs an OpenAI-compatible implementation only for a host with a review
     assert.equal(host.catalogueAdmission, true, `transport-only ${host.providerId} has a shipped manifest`);
     assert.ok(implementation !== undefined, host.providerId);
     assert.equal(implementation.providerId, host.providerId);
-    // An admitted host ships its manifest before the catalogue holds an offering for it; its binding is checked once a deployment exists.
-    const deployment = COMPILED_PROVIDER_CONFIGURATION.deployments.find((candidate) => candidate.providerId === host.providerId);
+    // An admitted host ships its manifest before the catalogue holds an offering on it, and
+    // keeps it once its provider serves only through another API; its binding is checked once a deployment uses it.
+    const deployment = COMPILED_PROVIDER_CONFIGURATION.deployments.find((candidate) => candidate.trustedImplementationId === trustedImplementationId);
     if (deployment === undefined) continue;
     assert.doesNotThrow(() => implementation.assertBinding({ tenantId: 'production', deployment }));
     assert.throws(() => implementation.assertBinding({ tenantId: 'production', deployment: { ...deployment, providerApiOrigin: `${host.origin}/other` } }), CompiledBindingError);

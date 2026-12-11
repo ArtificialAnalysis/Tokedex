@@ -559,16 +559,60 @@ async fn embedded_batch_pin_is_refused_as_any_other_calls_is() {
         .find(|provider| *provider != "deepinfra")
         .unwrap()
         .to_owned();
+    let catalogue = tokedex_catalogue::Catalogue::bundled().unwrap();
+    // Select a model where both providers serve Chat and just one has verified Batch.
+    let (group, keys) = catalogue.compiled()["deploymentGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|g| {
+            g["enabled"] == true
+                && g["clientDialectId"] == "anthropic.messages"
+                && g["operation"]["providerDialectId"] == "openai.chat-completions"
+        })
+        .find_map(|g| {
+            let members: Vec<_> = g["deploymentIds"]
+                .as_array()?
+                .iter()
+                .filter_map(|id| catalogue.deployment(id.as_str()?))
+                .filter(|d| d["enabled"] == true)
+                .collect();
+            let batch = members.iter().find(|d| {
+                d["providerId"] == "deepinfra" && d["nativeBatch"]["status"] == "supported"
+            })?;
+            let other = members.iter().find(|d| {
+                d["providerId"] == no_batch && d["nativeBatch"]["status"] != "supported"
+            })?;
+            Some((
+                g,
+                [batch, other].map(|d| {
+                    d["credentialResolverRef"]["reference"]
+                        .as_str()
+                        .unwrap()
+                        .to_owned()
+                }),
+            ))
+        })
+        .expect("a Chat model on a Batch provider and a provider without Batch");
+    let batch_router = Router::builder()
+        .credentials(Arc::new(move |name: &str| {
+            keys.iter()
+                .any(|key| key == name)
+                .then(|| "fixture-key".to_owned())
+        }))
+        .transport(mock(|_| panic!("a refused Batch pin must not dispatch")))
+        .build()
+        .unwrap();
     let chat = BatchSubmission {
+        model: group["publicModelId"].as_str().unwrap().to_owned(),
         operation: BatchOperation::ChatCompletions,
         items: vec![BatchItem {
             custom_id: "fixture-item".into(),
             body: json!({"messages": []}),
         }],
         client_dialect_id: Some("anthropic.messages".into()),
-        ..submission
     };
-    match router
+    match batch_router
         .batches()
         .create(&chat, pinned(vec![no_batch.clone()]))
         .await

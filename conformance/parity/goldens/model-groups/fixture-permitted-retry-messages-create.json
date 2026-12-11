@@ -25,10 +25,10 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "novita-chat-completions--deepseek/deepseek-v4-flash-0731--default",
+          "x-tokedex-deployment": "siliconflow-chat-completions--google/gemma-4-26B-A4B-it--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-model": "deepseek/deepseek-v4-flash-0731",
-          "x-tokedex-provider": "novita",
+          "x-tokedex-model": "google/gemma-4-26B-A4B-it",
+          "x-tokedex-provider": "siliconflow",
           "x-tokedex-strategy": "fixture-policy-permitted-retry"
         },
         "body": {
@@ -55,16 +55,16 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://inference.baseten.co/v1/chat/completions",
+      "url": "https://api.inference.wandb.ai/v1/chat/completions",
       "body": {
-        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "model": "google/gemma-4-26B-A4B-it",
         "messages": [
           {
             "role": "user",
             "content": "Ready?"
           }
         ],
-        "max_tokens": 64,
+        "max_completion_tokens": 64,
         "stream": false
       },
       "headers": {
@@ -77,9 +77,9 @@
     },
     {
       "method": "POST",
-      "url": "https://api.novita.ai/openai/v1/chat/completions",
+      "url": "https://api.siliconflow.com/v1/chat/completions",
       "body": {
-        "model": "deepseek/deepseek-v4-flash-0731",
+        "model": "google/gemma-4-26B-A4B-it",
         "messages": [
           {
             "role": "user",
@@ -87,7 +87,6 @@
           }
         ],
         "max_tokens": 64,
-        "separate_reasoning": true,
         "stream": false
       },
       "headers": {
@@ -120,5 +119,5 @@
       }
     }
   },
-  "caseDigest": "5367957e39c862878329523b859c9f114c178a65248c001f18721cf15acb93fa"
+  "caseDigest": "809db353ab4d71fe84e0f7a24b7d7c76583881c847279a2b33897fd9f88a1a9e"
 }

@@ -25,7 +25,7 @@ const key = { object: 'inference_key', id: 'review-key-1', name: 'Build', status
 const plainPrincipal = { object: 'principal', kind: 'management_key', id: 'review-id', name: 'Harbor operator', via: 'bearer',
   breakGlass: false, permissions: ['catalogue.read', 'status.read'], installPermissions: ['status.read'] };
 const leakingPrincipal = { ...plainPrincipal, name: family, permissions: [percent, link, 'catalogue.read'], installPermissions: [twice, 'status.read'] };
-const health = { 'GET /healthz': { ok: true, service: 'tokedex' }, 'GET /version': { service: 'tokedex', release: { environment: 'review' } } };
+const health = { 'GET /healthz': { ok: true, service: 'tokedex' }, 'GET /control/v1/release': { object: 'release', version: 'source', environment: 'review', commit: null, catalogue: null } };
 const create = ['api-keys', 'create', '--name', 'Build', '--all-models'];
 const many = { secret: Array.from({ length: 1030 }, (_, index) => `sentinel-limit-${String(index).padStart(4, '0')}`) };
 const runtimeFailure = '., error("synthetic-filter-failure")';

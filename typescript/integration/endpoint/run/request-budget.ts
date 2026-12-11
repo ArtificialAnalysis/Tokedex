@@ -271,6 +271,7 @@ export function assertCustomToolDisclosure(answers: readonly TargetAnswer[]) {
     throw new Error(
       "no successful custom-bearing Chat response observed by the proxy",
     );
+  let native = 0;
   for (const answer of relevant) {
     const decision = answer.route.fidelity_decision as
       | {
@@ -279,6 +280,19 @@ export function assertCustomToolDisclosure(answers: readonly TargetAnswer[]) {
           degradations?: Record<string, string>[];
         }
       | undefined;
+    // A Responses deployment carries custom tools as they are, so there is nothing to disclose.
+    if (
+      answer.disclosure === "present" &&
+      answer.route.fidelity_policy === "best_effort" &&
+      decision?.policy === "best_effort" &&
+      decision.fidelity === "native" &&
+      decision.degradations?.length === 0 &&
+      typeof answer.route.deployment === "string" &&
+      /-responses--/u.test(answer.route.deployment)
+    ) {
+      native += 1;
+      continue;
+    }
     if (
       answer.disclosure !== "present" ||
       answer.route.fidelity_policy !== "best_effort" ||
@@ -299,7 +313,9 @@ export function assertCustomToolDisclosure(answers: readonly TargetAnswer[]) {
       );
     }
   }
-  return { custom_tool_disclosure_observed: true };
+  return native === relevant.length
+    ? { custom_tools_native_observed: true }
+    : { custom_tool_disclosure_observed: true };
 }
 
 const BUDGET_EXHAUSTED_STATUS = 508;
@@ -307,6 +323,7 @@ const BUDGET_EXHAUSTED_STATUS = 508;
 const ERROR_BODY_LIMIT = 64 * 1024;
 /** The response header a router target names its serving deployment in. */
 const SERVING_DEPLOYMENT_HEADER = "x-tokedex-deployment";
+const REQUEST_ID_HEADER = "x-tokedex-request-id";
 const FIDELITY_POLICY_HEADER = "x-tokedex-fidelity-policy";
 
 /** The status, public `error.code` and body of an error response the target sent. */
@@ -344,6 +361,8 @@ export type RequestBudget = {
   /** Request metadata, including a request refused over budget; no bodies or headers. */
   observed: () => readonly (SentRequest & { forwarded: boolean })[];
   answers: () => readonly TargetAnswer[];
+  /** The target's id for each request it answered, where it named one. */
+  requestIds: () => readonly string[];
   close: () => Promise<void>;
 };
 
@@ -429,6 +448,7 @@ async function openRequestBudget(
   let lastError: TargetError | undefined;
   let deploymentAnswered = false;
   const answers: TargetAnswer[] = [];
+  const requestIds: string[] = [];
   const sent: {
     request: SentRequest;
     complete: boolean;
@@ -530,6 +550,8 @@ async function openRequestBudget(
             : { reviewedChatSummary: false }),
         };
         answers.push(observed);
+        const requestId = answer.headers[REQUEST_ID_HEADER];
+        if (typeof requestId === "string") requestIds.push(requestId);
         // Complete once the upstream ended whole and the client took all of
         // it, or once the client left on the answer's success terminal.
         // Copilot closes a Chat stream as soon as it reads `[DONE]`, and the
@@ -652,6 +674,7 @@ async function openRequestBudget(
     observed: () =>
       sent.map((entry) => ({ ...entry.request, forwarded: entry.forwarded })),
     answers: () => answers,
+    requestIds: () => requestIds,
     close: async () => {
       server.closeAllConnections();
       await closeServer(server);

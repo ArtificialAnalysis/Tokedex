@@ -50,11 +50,11 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-chat-completions--chat-latest--default",
+          "x-tokedex-deployment": "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"lossless_transform\",\"issues\":[{\"code\":\"provider.openai.tool_attachments_relocated\",\"path\":\"$.input[2].output[1]\",\"feature\":\"tool-result attachments\",\"fidelity\":\"lossless_transform\",\"reason\":\"Chat Completions tool messages take text only, so 2 tool-result attachments are sent in a user message after the tool messages.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"openai:chat_completions\"}",
-          "x-tokedex-model": "chat-latest",
-          "x-tokedex-provider": "openai",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"lossless_transform\",\"issues\":[{\"code\":\"provider.openai.tool_attachments_relocated\",\"path\":\"$.input[2].output[1]\",\"feature\":\"tool-result attachments\",\"fidelity\":\"lossless_transform\",\"reason\":\"Chat Completions tool messages take text only, so 2 tool-result attachments are sent in a user message after the tool messages.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"deepinfra:openai-chat\"}",
+          "x-tokedex-model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "x-tokedex-provider": "deepinfra",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
@@ -92,7 +92,7 @@
           },
           "x-tokedex-fidelity-v1": {
             "policy": "best_effort",
-            "providerProfileId": "openai:chat_completions",
+            "providerProfileId": "deepinfra:openai-chat",
             "fidelity": "lossless_transform",
             "degradations": [],
             "issues": [
@@ -112,9 +112,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.openai.com/v1/chat/completions",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
       "body": {
-        "model": "chat-latest",
+        "model": "XiaomiMiMo/MiMo-V2.6-Flash",
         "messages": [
           {
             "role": "user",
@@ -222,9 +222,9 @@
           }
         ],
         "policy": "best_effort",
-        "providerProfileId": "openai:chat_completions"
+        "providerProfileId": "deepinfra:openai-chat"
       }
     }
   },
-  "caseDigest": "25e2f662749f269e3130f76e50ec0d82b14a666f5cb8ac75a3ee7a8dc44fe6a2"
+  "caseDigest": "c63a5575d05f006b726a7237a0e64ba26c4d57347ae9a27491a42b6ac3290132"
 }

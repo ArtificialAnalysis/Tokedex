@@ -31,6 +31,25 @@ const PROVIDER_PIN_TARGETS = Object.freeze([
     fidelity: "best_effort",
     providers: ["azure", "amazon-bedrock"],
   },
+  // Azure's gpt-oss-120b streams every tool call at index 0, which the gateway
+  // reads as separate calls for the other agents too, at the fidelity the
+  // dashboard's setup gets. No recording holds Cline's finish call there.
+  ...Object.entries({
+    "claude-cli": "messages",
+    "kimi-code": "messages",
+    "mistral-vibe": "responses",
+    opencode: "chat-completions",
+    pi: "chat-completions",
+    "grok-build": "chat-completions",
+    "deepseek-harness": "chat-completions",
+    mirror: "chat-completions",
+  }).map(([client, protocol]) => ({
+    slug: "openai/gpt-oss-120b",
+    client,
+    protocol,
+    fidelity: "best_effort",
+    providers: ["azure"],
+  })),
 ]);
 
 export const PROVIDER_PIN_MODELS = Object.freeze([

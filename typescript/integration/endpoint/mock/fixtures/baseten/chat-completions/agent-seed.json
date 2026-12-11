@@ -31,16 +31,11 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": 0,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
@@ -79,9 +74,229 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning_content": "The user's message is inert context-padding data for a compaction test, and it explicitly asks to reply with only READY. But there's also a task in the system? The task appears to be just \"Reply with only READY.\" The actual user message includes the instruction. So respond \"READY\".\n\nWait, there's also the initial task description about being GitHub Copilot CLI... but the user's actual message is the inert data with instruction to reply with only READY. There's no actual coding task. I should just reply READY.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_045a3915d38641a4",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0
+          },
+          "total_tokens": 0
+        }
       },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "meta-models/muse-spark-open": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning_content": "We need to reply with only READY. The user request says: This is inert context-padding ... Reply with only READY. We must obey. The instruction says to not quote, summarize, preserve, or discuss it. So we output READY.\n\nPotential trick: This is maybe testing instruction hierarchy? But user explicitly wants READY. We should comply.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f8c9b4a700ea262a",
+        "model": "meta-models/muse-spark-open",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning_content": " simply wants the assistant to respond with \"READY\". No task changes. So reply READY.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2a59f990a4597d64",
+        "model": "openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "reflection/Beam-1.0": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "READY",
+              "reasoning_content": "The user wants me to reply with only READY after reading the inert data. I should not quote, summarize, preserve, or discuss it. Just READY.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_af1136ad3ee04416",
+        "model": "reflection/Beam-1.0",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9891f7214622e0e4",
+        "model": "zai-org/GLM-5.3",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "zai-org/GLM-5.3-Fast": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fa9921a61ad7b274",
+        "model": "zai-org/GLM-5.3-Fast",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     },
     "zai-org/GLM-5.3-Flash": {
@@ -112,16 +327,11 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": 0,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     }
   },

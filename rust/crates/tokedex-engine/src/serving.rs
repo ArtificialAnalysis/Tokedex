@@ -254,6 +254,9 @@ impl CompiledEngine {
                 deadline,
                 &options.context,
             );
+            let stops = crate::stop_emulation::emulates(&policy.dialect)
+                .then(|| crate::stop_emulation::stop_sequences(&prepared.request))
+                .filter(|stops| !stops.is_empty());
             let result: Result<ModelInvocationResult, EngineError> = async {
                 let response = checked_protocol_response(
                     deadline
@@ -289,6 +292,11 @@ impl CompiledEngine {
                     let single = result.responses.len() == 1;
                     for response in &mut result.responses {
                         let mut value = json!(response);
+                        if let Some(stopped) = stops.as_deref().and_then(|stops| {
+                            crate::stop_emulation::stopped_response(&value, stops)
+                        }) {
+                            value = stopped;
+                        }
                         tokedex_core::errors::redact_error_detail(&mut value, &sensitive_values);
                         tokedex_codecs::canonical::project_native_response(
                             &mut value,
@@ -307,6 +315,12 @@ impl CompiledEngine {
                     decode_response(&raw, &policy, &policy.model).map_err(|error| {
                         canonical_decode_error(error, &native.provider, &native.model)
                     })?;
+                if let Some(stopped) = stops
+                    .as_deref()
+                    .and_then(|stops| crate::stop_emulation::stopped_response(&response, stops))
+                {
+                    response = stopped;
+                }
                 if target.group["clientDialectId"] != policy.dialect
                     && let Some(termination) = response["termination"].as_object_mut()
                 {
@@ -648,6 +662,10 @@ impl CompiledEngine {
                         futures::StreamExt::boxed(tokedex_core::sse::frame_sse(response.body))
                     };
                 futures::pin_mut!(frames);
+                let mut stop = crate::stop_emulation::emulates(&policy.dialect)
+                    .then(|| crate::stop_emulation::stop_sequences(&prepared.request))
+                    .filter(|stops| !stops.is_empty())
+                    .map(crate::stop_emulation::StoppedStream::new);
                 let mut pending = Vec::new();
                 let mut terminal_events = Vec::new();
                 let mut committed = false;
@@ -752,6 +770,10 @@ impl CompiledEngine {
                             failure = Some(error);
                             break;
                         }
+                    };
+                    let events: Vec<Value> = match &mut stop {
+                        Some(stop) => events.into_iter().flat_map(|event| stop.push(event)).collect(),
+                        None => events,
                     };
                     if let Some(plan) = &mut messages_policy {
                         let id = events.iter().find_map(|event| event["response"]["id"].as_str());
@@ -904,6 +926,14 @@ impl CompiledEngine {
                         last = Some(error.into());
                         continue;
                     }
+                };
+                let response = match stop.as_ref().and_then(|stop| stop.finish(&response)) {
+                    Some(mut stopped) => {
+                        tokedex_codecs::canonical::project_native_response(&mut stopped, &policy.provider, &policy.dialect, &prepared.request)
+                            .map_err(|error| canonical_decode_error(error, &native.provider, &native.model))?;
+                        stopped
+                    }
+                    None => response,
                 };
                 let response = CanonicalResponse::from_value(response)
                     .map_err(|error| canonical_decode_error(error, &native.provider, &native.model))?;

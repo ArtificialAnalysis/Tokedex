@@ -787,7 +787,23 @@ test("continuation failure assessment preserves original assertions and exact re
 });
 
 test("Chat continuation effort follows the reachable Groups' tools pin", async () => {
-  const authority = await readCompiledAuthority();
+  const shipped = await readCompiledAuthority();
+  // No shipped Chat Group pins effort none for tools: OpenAI's run over its
+  // Responses members. Pin gpt-6-luna's here, as its native Chat Group did.
+  const authority = structuredClone(shipped);
+  const admission = authority.deploymentGroups.find(
+    (group) =>
+      group.publicModelId === "openai/gpt-6-luna" &&
+      group.clientDialectId === "openai.chat-completions",
+  )!.operation.fidelityAdmission!;
+  admission.degradationDecisions = [
+    ...admission.degradationDecisions!,
+    {
+      ...admission.degradationDecisions![0]!,
+      degradationId: TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
+    },
+  ];
+  assert.equal(continuationChatEffort(shipped, "openai/gpt-6-luna"), undefined);
   // Stated from the authority, not through compiledRoute: the root's own
   // listed Chat Group, else its listed ModelGroup's declared Chat candidates.
   // "none" exactly when each pins effort none for tools, whatever its effort
@@ -914,11 +930,12 @@ test("Chat continuation effort follows the reachable Groups' tools pin", async (
   assert.equal(continuationChatEffort(modified, pinnedRoot), "none");
   domain.domain.values = ["none", "low", "high"];
   assert.equal(continuationChatEffort(modified, pinnedRoot), "none");
-  const admission = group.operation.fidelityAdmission!;
-  admission.degradationDecisions = admission.degradationDecisions!.filter(
-    (decision) =>
-      decision.degradationId !== TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
-  );
+  const modifiedAdmission = group.operation.fidelityAdmission!;
+  modifiedAdmission.degradationDecisions =
+    modifiedAdmission.degradationDecisions!.filter(
+      (decision) =>
+        decision.degradationId !== TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
+    );
   assert.equal(continuationChatEffort(modified, pinnedRoot), undefined);
   assert.equal(continuationChatEffort(authority, "unbound-root"), undefined);
 });

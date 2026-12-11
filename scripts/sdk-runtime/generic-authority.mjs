@@ -6,12 +6,28 @@ import { isInvokedAsMain } from '../../typescript/scripts/invoked-as-main.mjs';
 
 // Installed executable contracts stay real; model identities, prices and routing
 // inventories are invented and have no dependency on production model choices.
+// The production catalogue serves no OpenAI Chat deployment, so the template
+// comes from the invented test catalogue, under the installed registries.
+const testCataloguePath = new URL('../../typescript/catalogue/test/expected/compiled.v1.json', import.meta.url);
+
 export async function genericAuthority() {
-  const source = validateCatalogueFile(JSON.parse(await readFile(cataloguePath, 'utf8')));
-  const { registries } = source;
-  const template = source.compiled.deployments.find((deployment) => deployment.providerId === 'openai' && deployment.operations.some((operation) => operation.providerDialectId === 'openai.chat-completions'));
-  const endpoint = source.catalogue.endpoints.find((endpoint) => endpoint.endpointId === template.endpointId);
-  const deployment = source.tenantConfiguration.deployments.find((deployment) => deployment.deploymentId === template.deploymentId);
+  const { registries } = validateCatalogueFile(JSON.parse(await readFile(cataloguePath, 'utf8')));
+  const source = validateCatalogueFile(JSON.parse(await readFile(testCataloguePath, 'utf8')));
+  // The OpenAI Chat fixture with the most behaviours, under the fidelity policy of one that approves no Chat-caller loss.
+  const bindingCount = (deployment) => source.catalogue.endpoints.find((endpoint) => endpoint.endpointId === deployment.endpointId).routes.flatMap((route) => route.behaviorBindings).length;
+  const template = source.compiled.deployments.filter((deployment) => deployment.providerId === 'openai' && deployment.operations.some((operation) => operation.providerDialectId === 'openai.chat-completions'))
+    .sort((a, b) => bindingCount(b) - bindingCount(a))[0];
+  // Only what the installed adapter admits: with no OpenAI Chat model served, its ceiling has no effort.
+  const adapter = new Set(registries.adapter.manifests.find((manifest) => manifest.adapterId === template.adapterManifestRef.adapterId)
+    .operations.flatMap((operation) => operation.behaviorCeiling.map((binding) => binding.behaviorContractId)));
+  const admitted = (bindings) => bindings.filter((binding) => adapter.has(binding.behaviorContractId));
+  const sourceEndpoint = source.catalogue.endpoints.find((endpoint) => endpoint.endpointId === template.endpointId);
+  const endpoint = { ...sourceEndpoint, routes: sourceEndpoint.routes.map((route) => ({ ...route, behaviorBindings: admitted(route.behaviorBindings) })) };
+  const sourceDeployment = source.tenantConfiguration.deployments.find((deployment) => deployment.deploymentId === template.deploymentId);
+  const plain = source.compiled.deployments.find((candidate) => candidate.providerId === 'openai' && candidate.operations.some((operation) => operation.providerDialectId === 'openai.chat-completions'
+    && !operation.fidelityAdmission.degradationDecisions.some((decision) => decision.clientDialectId === 'openai.chat-completions')));
+  const { fidelityPolicyId } = source.tenantConfiguration.deployments.find((candidate) => candidate.deploymentId === plain.deploymentId);
+  const deployment = { ...sourceDeployment, fidelityPolicyId, behaviorSelections: sourceDeployment.behaviorSelections.map((selection) => ({ ...selection, bindings: admitted(selection.bindings) })) };
   const providerTenant = source.tenantConfiguration.providerTenants.find((tenant) => tenant.providerTenantId === template.providerTenantId);
   const withoutSeal = ({ revision: _revision, contentDigest: _digest, modelGroups: _modelGroups, ...artifact }) => artifact;
   const catalogue = sealArtifact('catalogue.v1', {
@@ -40,7 +56,9 @@ export async function genericAuthority() {
   });
   const behaviorContractRegistry = sealArtifact('behavior-contract-registry-snapshot.v1', {
     ...withoutSeal(registries.behaviorContract),
-    ...projectUpstreamCapabilities(catalogue, registries.behaviorContract.parameterDomains.map(({bindingScope: _scope, ...domain}) => domain)),
+    ...projectUpstreamCapabilities(catalogue, [...registries.behaviorContract.parameterDomains, ...source.registries.behaviorContract.parameterDomains
+      .filter((domain) => !registries.behaviorContract.parameterDomains.some((installed) => installed.parameterDomainId === domain.parameterDomainId))]
+      .map(({bindingScope: _scope, ...domain}) => domain)),
   });
   return compileProviderConfiguration({ catalogue, tenantConfiguration, adapterRegistry: registries.adapter, behaviorContractRegistry, projectionContractRegistry: registries.projectionContract, routingStrategyRegistry: registries.routingStrategy });
 }

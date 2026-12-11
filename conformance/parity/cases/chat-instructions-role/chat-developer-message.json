@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "chat-instructions-role/chat-developer-message",
+  "source": "a Chat host that refuses the developer role gets instructions and developer messages as system, and a named Responses message keeps its name > Chat developer message",
+  "authority": "differential-chat-instructions-role",
+  "credentials": {
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "qwen/qwen3.6-plus",
+        "max_completion_tokens": 1024,
+        "messages": [
+          {
+            "role": "developer",
+            "content": "Sandbox: read-only."
+          },
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "qwen3.6-plus",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

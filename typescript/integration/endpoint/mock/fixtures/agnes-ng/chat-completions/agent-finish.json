@@ -1,0 +1,66 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "agnes-ng",
+  "responses": {
+    "agnes-2.5-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "\n\n",
+              "reasoning_content": "The command output is \"AA_MATRIX_TOOL_731\". Now, I need to call the finish tool with \"AA_MATRIX_TOOL_731\" in the reason, and use an empty path array.\n",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"AA_MATRIX_TOOL_731\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_a111271936b2799e_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            },
+            "provider_specific_fields": {
+              "matched_stop": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a111271936b2799e",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 90,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "agnes-2.5-pro",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

@@ -11,7 +11,7 @@
           "authorization": "Bearer $api-key"
         },
         "body": {
-          "model": "sdk-qualification-d3460e9410ff0dd5a2335607fbe802c4",
+          "model": "sdk-qualification-f524f3594949c67ec3369eccbb0412ad",
           "messages": [
             {
               "role": "user",
@@ -25,17 +25,17 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "minimax-messages--MiniMax-M3--default",
-          "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-model": "MiniMax-M3",
-          "x-tokedex-provider": "minimax",
+          "x-tokedex-deployment": "anthropic-messages--claude-fable-5--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "claude-fable-5",
+          "x-tokedex-provider": "anthropic",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
           "id": "$identity-0",
           "type": "message",
           "role": "assistant",
-          "model": "sdk-qualification-d3460e9410ff0dd5a2335607fbe802c4",
+          "model": "sdk-qualification-f524f3594949c67ec3369eccbb0412ad",
           "content": [
             {
               "type": "text",
@@ -55,19 +55,16 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "url": "https://api.anthropic.com/v1/messages",
       "body": {
-        "model": "MiniMax-M3",
+        "model": "claude-fable-5",
         "messages": [
           {
             "role": "user",
             "content": "Ready?"
           }
         ],
-        "max_tokens": 512,
-        "thinking": {
-          "type": "adaptive"
-        }
+        "max_tokens": 512
       },
       "headers": {
         "content-type": "application/json"
@@ -89,7 +86,7 @@
         }
       ],
       "id": "$identity-0",
-      "model": "sdk-qualification-d3460e9410ff0dd5a2335607fbe802c4",
+      "model": "sdk-qualification-f524f3594949c67ec3369eccbb0412ad",
       "role": "assistant",
       "stop_reason": "end_turn",
       "stop_sequence": null,
@@ -100,5 +97,5 @@
       }
     }
   },
-  "caseDigest": "6023bb01e5873bc57cd07332c955d0dd883be34b56b88904da241eec45976d6c"
+  "caseDigest": "930fb8ba7f1faaddbead888863bfda11985297878a43cfc679993c164c025b47"
 }

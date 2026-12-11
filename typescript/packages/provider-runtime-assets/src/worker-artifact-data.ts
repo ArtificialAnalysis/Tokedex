@@ -1,9 +1,11 @@
 import type { CatalogueRuntime } from '@tokedex/provider-configuration/catalogue-file';
-import type { PrecomputedCompiledGroups } from '@tokedex/engine/internal/build-validated-groups';
+import type { PrecomputedCompiledGroups, PrecomputedInstalledRouters } from '@tokedex/engine/internal/build-validated-groups';
 
 export interface WorkerArtifactData {
   readonly runtime: CatalogueRuntime;
   readonly groups: PrecomputedCompiledGroups;
+  /** Present when the build shipped installed router authority with the catalogue. */
+  readonly routers?: PrecomputedInstalledRouters;
 }
 
 type Primitive = string | number | boolean | null;

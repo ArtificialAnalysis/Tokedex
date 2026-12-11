@@ -21,13 +21,13 @@ test('bounded sample gates all instruction-state refusals, valid capability clos
     ['openai.chat-completions.conversation', []],
     ['google.generate-content.conversation', ['google.thought_signature']],
     ['xai.responses.conversation', ['xai.reasoning']],
-    ['minimax.messages.conversation', ['minimax.thinking']],
+    ['openai.responses.conversation', ['openai.reasoning']],
   ]) {
     const foreign = inventory.cells.filter(cell => cell.block === 'foreign-domain' && cell.profile === domain);
     for (const policy of ['strict', 'best_effort']) {
       assert.deepEqual(foreign.filter(cell => cell.policy === policy).map(cell => cell.replayKind).sort(), kinds.filter(kind => !own.includes(kind)));
     }
-    const target = inventory.targets.find(target => target.group?.operation.continuationDomainId === domain);
+    const target = inventory.targets.find(target => target.dialect === foreign[0].target);
     assert.ok(target.group.operation.fidelityAdmission.degradationDecisions.some(rule => rule.degradationId === 'drop-foreign-reasoning-replay'));
   }
   for (const cell of inventory.cells.filter(cell => cell.block === 'foreign-domain')) {

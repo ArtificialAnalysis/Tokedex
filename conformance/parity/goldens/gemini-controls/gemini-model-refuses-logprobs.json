@@ -52,5 +52,5 @@
       "message": "request cannot be represented by this deployment without losing required state: $.logprobs; this model does not accept log probabilities; remove them to have it answered"
     }
   },
-  "caseDigest": "22a1080e943805ea6c1515032dfb4b7a0ecc6bb7ef6bddd7b256dee34020a753"
+  "caseDigest": "cabff40e2b03c2b0f946bbfa1f081bdffdce330c3f85a93ade58b1caa62a7458"
 }

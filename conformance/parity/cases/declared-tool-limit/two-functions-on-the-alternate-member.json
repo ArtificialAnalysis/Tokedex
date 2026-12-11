@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "declared-tool-limit/two-functions-on-the-alternate-member",
+  "source": "Chat routes the complete tool list to a member that accepts its size > two functions on the alternate member",
+  "authority": "differential-declared-tool-limit",
+  "credentials": {
+    "AZURE_API_KEY": "obvious-tool-limit-fixture",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "COREWEAVE_API_KEY": "obvious-tool-limit-fixture"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "meta-llama/llama-3.3-70b-instruct",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call lookup."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup_again",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "Llama-3.3-70B-Instruct",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -534,9 +534,7 @@ test("a sealed ModelGroup must advertise its reviewed window, ceiling included",
   );
 });
 
-// The shipped addresses a CoreWeave-only run can serve. The routers have no
-// CoreWeave member on Chat, so a CoreWeave-only run serves them on Messages and
-// Responses only.
+// The independently reviewed addresses served with only CoreWeave configured.
 const COREWEAVE_ADDRESSES = [
   ...[
     "aa/cheapest",
@@ -546,13 +544,21 @@ const COREWEAVE_ADDRESSES = [
     "aa/most-intelligent-under-1-dollars-per-task",
     "aa/most-intelligent-under-5-dollars-per-task",
   ].flatMap((model) =>
-    ["anthropic.messages", "openai.responses"].map((dialect) => [
-      model,
-      dialect,
-    ]),
+    ["anthropic.messages", "openai.chat-completions", "openai.responses"].map(
+      (dialect) => [model, dialect],
+    ),
   ),
   ...[
     "deepseek/deepseek-v4-flash-0731",
+    "deepseek/deepseek-v4.1-flash-1017",
+    "ibm-granite/granite-4.2-8b",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-lightning",
+    "nvidia/nemotron-3.5-super-vl",
+    "qwen/qwen3.6-35b-a3b",
+    "google/gemma-4-26b-a4b-it",
+    "google/gemma-4-31b-it",
+    "meta-llama/llama-3.3-70b-instruct",
     "moonshotai/kimi-k2.7-code",
     "openai/gpt-oss-120b",
     "qwen/qwen3.8-27b",

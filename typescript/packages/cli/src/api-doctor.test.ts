@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { constants } from 'node:fs';
-import { mkdtemp, open, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -449,13 +449,22 @@ test('api preserves public JSON scalars and arrays rather than mistaking null or
   } finally { await http.close(); }
 });
 
-test('doctor reports safe connection, login and release identity without inventing a catalogue version', async () => {
+const release050 = 'https://github.com/ArtificialAnalysis/Tokedex/releases/tag/v0.5.0';
+
+test('doctor reports safe connection, login, release and catalogue revisions from the signed-in release read', async () => {
   let deny = false;
+  const served = `sha256:${'b'.repeat(64)}`;
+  const shipped = `sha256:${'c'.repeat(64)}`;
   const http = await gateway((request, response) => {
     response.setHeader('Content-Type', 'application/json');
     if (request.url === '/healthz') response.end(JSON.stringify({ ok: true, service: 'tokedex', token: 'sentinel-health' }));
-    else if (request.url === '/version') response.end(JSON.stringify({ service: 'tokedex', release: { environment: 'fixture', commit_sha: 'a'.repeat(40), token: 'sentinel-version' }, catalogueVersion: 'sentinel-not-authority' }));
-    else if (request.url === '/control/v1/me') {
+    else if (request.url === '/control/v1/release') {
+      response.statusCode = deny ? 401 : 200;
+      if (!deny) response.setHeader('Tokedex-Update', `latest="0.5.0", url="${release050}", catalogue=?0`);
+      response.end(JSON.stringify({ object: 'release', version: '0.4.1', environment: 'fixture', commit: 'a'.repeat(40), token: 'sentinel-version',
+        catalogue: { revision: served, releaseRevision: shipped, isReleaseCatalogue: false, extra: 'sentinel-catalogue' },
+        update: { state: 'available', latest: '0.5.0', url: release050, checkedAt: Date.UTC(2026, 11, 9), catalogue: 'check' } }));
+    } else if (request.url === '/control/v1/me') {
       response.statusCode = deny ? 401 : 200; response.end(JSON.stringify(principal));
     } else { response.statusCode = 404; response.end('{}'); }
   });
@@ -465,21 +474,84 @@ test('doctor reports safe connection, login and release identity without inventi
     const data = JSON.parse(result.stdout).data;
     assert.deepEqual(data.connection, { ok: true, service: 'tokedex' });
     assert.equal(data.login.ok, true);
-    assert.deepEqual(data.gatewayVersion, { available: true, environment: 'fixture', commit: 'a'.repeat(40) });
-    assert.equal(data.catalogueVersion.available, false);
-    assert.equal(data.catalogueVersion.version, null);
+    assert.deepEqual(data.gatewayVersion, { available: true, version: '0.4.1', environment: 'fixture', commit: 'a'.repeat(40),
+      update: { available: true, state: 'available', latest: '0.5.0', url: release050, checkedAt: '2026-12-09T00:00:00.000Z', catalogue: 'check' } });
+    // Doctor always names a newer release in notices, and leaves stderr alone.
+    assert.deepEqual(data.notices, [{ kind: 'update', latest: '0.5.0', url: release050, catalogue: 'check',
+      message: `This gateway can be upgraded to Tokedex 0.5.0. Its catalogue change needs a check before you upgrade. Release notes: ${release050}` }]);
+    assert.equal(result.stderr, '');
+    assert.deepEqual(data.catalogueVersion, { available: true, revision: served, releaseRevision: shipped, isReleaseCatalogue: false });
     assert.equal(data.backend.available, false);
+    assert.doesNotMatch(result.stdout, /sentinel-/u);
     safe(result);
     assert.deepEqual(http.requests.map((request) => [request.method, request.path]), [
-      ['GET', '/healthz'], ['GET', '/control/v1/me'], ['GET', '/version'],
+      ['GET', '/healthz'], ['GET', '/control/v1/me'], ['GET', '/control/v1/release'],
     ]);
+    // Behind sign-in, a refused bearer gets neither the release nor the catalogue.
     deny = true;
-    const denied = await invoke(['doctor', '--json=login,gatewayVersion'], http.env);
+    const denied = await invoke(['doctor', '--json=login,gatewayVersion,catalogueVersion'], http.env);
     assert.equal(denied.code, 1, denied.stderr);
-    assert.deepEqual(JSON.parse(denied.stdout).data.login, { ok: false, error: 'AUTHENTICATION_FAILED' });
-    assert.equal(JSON.parse(denied.stdout).data.gatewayVersion.available, true);
+    const refused = JSON.parse(denied.stdout).data;
+    assert.deepEqual(refused.login, { ok: false, error: 'AUTHENTICATION_FAILED' });
+    assert.deepEqual(refused.gatewayVersion, { available: false, version: null, environment: null, commit: null, error: 'AUTHENTICATION_FAILED' });
+    assert.equal(refused.catalogueVersion.available, false);
     safe(denied);
   } finally { await http.close(); }
+});
+
+test('doctor marks only the update unavailable when its check time is outside the dates JavaScript can hold', async () => {
+  const http = await gateway((request, response) => {
+    response.setHeader('Content-Type', 'application/json');
+    if (request.url === '/healthz') response.end(JSON.stringify({ ok: true, service: 'tokedex' }));
+    else if (request.url === '/control/v1/release') {
+      response.end(JSON.stringify({ object: 'release', version: '0.4.1', environment: 'fixture', commit: null, catalogue: null,
+        update: { state: 'available', latest: '0.5.0', url: release050, checkedAt: Number.MAX_SAFE_INTEGER, catalogue: 'check' } }));
+    } else if (request.url === '/control/v1/me') response.end(JSON.stringify(principal));
+    else { response.statusCode = 404; response.end('{}'); }
+  });
+  try {
+    const result = await invoke(['doctor', '--json'], http.env);
+    assert.equal(result.code, 0, result.stderr);
+    const data = JSON.parse(result.stdout).data;
+    assert.deepEqual(data.gatewayVersion, { available: true, version: '0.4.1', environment: 'fixture', commit: null, update: { available: false } });
+    assert.equal(data.login.ok, true);
+  } finally { await http.close(); }
+});
+
+test('other commands pass a newer release on as one stderr line a day for each gateway, and only Tokedex\'s own release page', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'update-notice-'));
+  await mkdir(join(directory, 'tokedex'), { mode: 0o700 });
+  let header = `latest="0.5.0", url="${release050}", catalogue=?1`;
+  const http = await gateway((_request, response) => {
+    response.setHeader('Content-Type', 'application/json');
+    response.setHeader('Tokedex-Update', header);
+    response.end(JSON.stringify(principal));
+  });
+  const env = { ...http.env, XDG_CONFIG_HOME: directory };
+  try {
+    const first = await invoke(['api', 'GET', '/control/v1/me', '--json'], env);
+    assert.equal(first.code, 0, first.stderr);
+    assert.equal(first.stderr, `tdx: This gateway can be upgraded to Tokedex 0.5.0. Release notes: ${release050}\n`);
+    assert.doesNotMatch(first.stdout, /0\.5\.0/u);
+    assert.equal((await invoke(['api', 'GET', '/control/v1/me', '--json'], env)).stderr, '', 'printed twice in a day');
+    // auth status reports it every time, in its output.
+    const status = await invoke(['auth', 'status', '--json=notices'], env);
+    assert.deepEqual(JSON.parse(status.stdout).data.notices.map((notice: { latest: string }) => notice.latest), ['0.5.0']);
+    assert.equal(status.stderr, '');
+    // A gateway cannot make tdx relay any other link.
+    header = 'latest="0.5.0", url="https://example.test/upgrade", catalogue=?1';
+    const spoofed = await invoke(['auth', 'status', '--json=notices'], env);
+    assert.deepEqual(JSON.parse(spoofed.stdout).data.notices, []);
+    // With no profile directory to keep the day in, as with a token from the environment in CI, the line never repeats: it stays quiet.
+    header = `latest="0.5.0", url="${release050}", catalogue=?1`;
+    const bare = { ...http.env, XDG_CONFIG_HOME: join(directory, 'empty') };
+    await mkdir(bare.XDG_CONFIG_HOME, { mode: 0o700 });
+    for (const run of [1, 2]) assert.equal((await invoke(['api', 'GET', '/control/v1/me', '--json'], bare)).stderr, '', `run ${run}`);
+    assert.equal(JSON.parse((await invoke(['auth', 'status', '--json=notices'], bare)).stdout).data.notices.length, 1, 'auth status still reports it');
+  } finally {
+    await http.close();
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test('api saved login and explicit profile preserve request, response and source without bearer echoes', async () => {
@@ -604,7 +676,7 @@ test('doctor failures gate scripts on connection or login but not gateway versio
     response.setHeader('Content-Type', 'application/json');
     if (request.url === '/healthz') response.end(JSON.stringify({ ok: health, service: 'tokedex' }));
     else if (request.url === '/control/v1/me') { response.statusCode = login ? 200 : 401; response.end(JSON.stringify(principal)); }
-    else { response.statusCode = version ? 200 : 404; response.end(JSON.stringify({ service: 'tokedex', release: { environment: 'fixture' } })); }
+    else { response.statusCode = version ? 200 : 404; response.end(JSON.stringify({ object: 'release', version: 'source', environment: 'fixture', commit: null, catalogue: null })); }
   });
   try {
     for (const flags of [[false, true, true], [true, false, true], [false, false, false], [true, true, false]]) {

@@ -260,10 +260,6 @@ export function providerHostedBehaviors(
   })], registry);
 }
 
-export function bindsProviderHostedEffort(bindings: readonly BehaviorContractBinding[]): boolean {
-  return bindings.some(({ parameterBindings }) => parameterBindings.some(({ parameterId }) => parameterId === 'reasoning.effort'));
-}
-
 /** The bindings a public projection can carry: those inside its ceiling whose prerequisites it also carries. */
 export function withinProjection(
   bindings: readonly BehaviorContractBinding[],

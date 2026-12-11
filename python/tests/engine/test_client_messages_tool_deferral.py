@@ -90,6 +90,7 @@ async def test_messages_defer_loading_reaches_anthropic_and_drops_elsewhere() ->
         group
         for group in messages_groups
         if group["operation"]["providerDialectId"] == "openai.responses"
+        and deployments[group["deploymentIds"][0]]["providerId"] == "openai"
         and any(
             rule["degradationId"] == "drop-anthropic-tool-deferral"
             for rule in group["operation"]["fidelityAdmission"]["degradationDecisions"]

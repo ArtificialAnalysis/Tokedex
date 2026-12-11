@@ -10,6 +10,7 @@ from tokedex.catalogue import load_provider_facts, load_runtime
 from tokedex.codecs.canonical import (
     GOOGLE,
     MESSAGES,
+    bound_chat_conventions,
     chat_inlined_text_file,
     chat_named_choice_issues,
     chat_reasoning_include_issues,
@@ -115,8 +116,8 @@ def protocol_profile(facts: Json, dialect: str, provider: str) -> Json:
         profile["id"] = (
             "openai:chat_completions" if provider == "openai" else provider + ":openai-chat"
         )
-    elif dialect == "openai.responses" and provider == "openai":
-        profile["id"] = "openai:responses"
+    elif dialect == "openai.responses" and provider != "xai":
+        profile["id"] = provider + ":responses"
     return profile
 
 
@@ -147,7 +148,7 @@ class RequestAnalysis:
         facts: Json | None = None,
         responses_cache_policy: Json | None = None,
         request_contract_id: str | None = None,
-        cache_key_header: str | None = None,
+        carries_cache_key: bool = False,
         chat_host: Json | None = None,
         refused_betas: Sequence[str] = (),
     ) -> None:
@@ -182,7 +183,7 @@ class RequestAnalysis:
         )
         self._responses_cache_policy = copy.deepcopy(responses_cache_policy)
         self._request_contract_id = request_contract_id
-        self._cache_key_header = cache_key_header
+        self._carries_cache_key = carries_cache_key
         # The `anthropic-beta` values the deployment's host answers with a 400.
         self._refused_betas = tuple(refused_betas)
 
@@ -531,11 +532,19 @@ class RequestAnalysis:
             )
             wire: Json = deployment.get("native", {}).get("messagesWire") or Json()
             history = prepared.get("input")
-            if (
+            # Anthropic, and a Chat model whose template takes system messages only at the
+            # start, carry a later instruction as text in the adjacent user turn.
+            hoists_instructions = (
                 self.dialect == MESSAGES
-                and is_array(history)
                 and (not native_messages or wire.get("midConversationSystem") != "accepted")
-            ):
+            ) or (
+                self.dialect == "openai.chat-completions"
+                and {**(self.chat_host or Json()), **bound_chat_conventions(deployment)}.get(
+                    "systemMessages"
+                )
+                == "leading-only"
+            )
+            if hoists_instructions and is_array(history):
                 started = False
                 for item in history:
                     if item["type"] == "message" and item["role"] in {"system", "developer"}:
@@ -603,7 +612,7 @@ class RequestAnalysis:
             reports.append(fidelity_report(stream_issues, policy))
         cache: Json = prepared.get("promptCache") or Json()
         if cache:
-            if self._cache_key_header is not None:
+            if self._carries_cache_key:
                 carried = isinstance(cache.get("key"), str) and all(
                     key == "key" or value is None for key, value in cache.items()
                 )
@@ -741,13 +750,6 @@ class RequestAnalysis:
                         )
                     )
         if self.dialect == "openai.chat-completions":
-            if openai_options.get("moderation") is not None:
-                control_issues.append(
-                    FidelityIssue(
-                        path="$.providerOptions.openai.moderation",
-                        feature="OpenAI moderation on Chat Completions",
-                    )
-                )
             host: Json = next(
                 (
                     row
@@ -756,17 +758,24 @@ class RequestAnalysis:
                 ),
                 Json(),
             )
+            # A host without OpenAI's request options refuses the options as a whole.
+            if self.name != "openai" and not host.get("openAiRequestOptions"):
+                if "openai" in provider_options:
+                    control_issues.append(
+                        FidelityIssue(
+                            path="$.providerOptions.openai",
+                            feature="OpenAI-specific options on Chat-compatible target",
+                        )
+                    )
+            elif openai_options.get("moderation") is not None:
+                control_issues.append(
+                    FidelityIssue(
+                        path="$.providerOptions.openai.moderation",
+                        feature="OpenAI moderation on Chat Completions",
+                    )
+                )
             if compiled_openai_chat and request.get("promptCache") is not None:
                 control_issues.append(FidelityIssue(path="$.promptCache", feature="promptCache"))
-            if self.name != "openai" and not host.get("openAiRequestOptions"):
-                for field in ("prediction", "safetyIdentifier"):
-                    if openai_options.get(field) is not None:
-                        control_issues.append(
-                            FidelityIssue(
-                                path="$.providerOptions.openai." + field,
-                                feature="OpenAI-specific options on Chat-compatible target",
-                            )
-                        )
         input_items = request.get("input")
         input_items = input_items if is_array(input_items) else list[Json]()
         capabilities: Json = profile["capabilities"]
@@ -918,6 +927,10 @@ def _request_features(request: Json, dialect: str, profile: Json) -> set[str]:
         if request.get("contextManagement") is not None:
             features.add("request.context_management")
     if dialect == "openai.responses":
+        from tokedex.codecs.canonical import carries_refused_metadata
+
+        if carries_refused_metadata(request, profile["provider"]):
+            features.add("request.metadata")
         context = request.get("contextManagement")
         if context is not None and any(edit.get("type") != "compaction" for edit in context):
             features.add("request.context_management")

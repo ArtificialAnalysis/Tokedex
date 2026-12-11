@@ -27,4 +27,4 @@ console.log(outputParsed?.greeting);
 const local = new Router({
   customModels: [{ model: 'local/llama', baseUrl: 'http://localhost:11434', upstreamModel: 'llama3.2', protocol: 'openai.chat-completions' }],
 });
-console.log(await local.models.list());
+console.log((await local.models.list()).find(({ id }) => id === 'local/llama'));

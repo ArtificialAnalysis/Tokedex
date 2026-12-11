@@ -1,0 +1,83 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "declared-tool-limit/two-functions-on-the-limited-member-at-best-effort",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "azure",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "meta-llama/llama-3.3-70b-instruct",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call lookup."
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            },
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup_again",
+                "parameters": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_not_served",
+            "message": "None of the requested providers (azure) can serve this request. Providers that can serve it here: coreweave, parasail.",
+            "type": "invalid_request_error",
+            "param": "x-tokedex-provider",
+            "providers": [
+              "coreweave",
+              "parasail"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "message": "None of the requested providers (azure) can serve this request. Providers that can serve it here: coreweave, parasail.",
+      "type": "invalid_request_error",
+      "param": "x-tokedex-provider",
+      "providers": [
+        "coreweave",
+        "parasail"
+      ]
+    }
+  },
+  "caseDigest": "1dff9d07dac6015da852661a76012a1e213907f9894b346f2edea6b77b55a6a0"
+}

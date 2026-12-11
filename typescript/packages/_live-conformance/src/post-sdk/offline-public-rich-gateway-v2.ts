@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { parsePublicToolCallId } from '@tokedex/engine';
 import type { CompiledDeploymentGroup, CompiledProviderConfiguration } from '@tokedex/provider-configuration';
-import type { PostSdkOfflinePublicRichCellV2 } from './offline-public-rich-inventory-v2.js';
+import type { ChatTranscriptConventionId, PostSdkOfflinePublicRichCellV2 } from './offline-public-rich-inventory-v2.js';
 import { nativeRichStreamResponseV2 } from './offline-public-rich-stream-v2.js';
 
 export type RichGatewayRequestV2 = Readonly<{ path: string; headers: HeadersInit; body: string }>;
@@ -130,26 +130,33 @@ function statedEffort(cell: PostSdkOfflinePublicRichCellV2): Wire {
   return value === undefined ? {} : { reasoning_effort: value };
 }
 function publicRequest(cell: PostSdkOfflinePublicRichCellV2, previous: string | undefined, key: string, firstWire: string | undefined, custody: PublicRichCustodyHandleV2 | undefined): RichGatewayRequestV2 {
+  let selection: Wire = {};
+  if (cell.requiresExplicitToolChoice) {
+    const named = previous === undefined;
+    if (cell.clientDialectId === 'anthropic.messages') selection = { tool_choice: named ? { type: 'tool', name: 'get_weather' } : { type: 'none' } };
+    else if (cell.clientDialectId === 'openai.responses') selection = { tool_choice: named ? { type: 'function', name: 'get_weather' } : 'none' };
+    else selection = { tool_choice: named ? { type: 'function', function: { name: 'get_weather' } } : 'none' };
+  }
   if (cell.clientDialectId === 'openai.chat-completions') {
-    if (previous === undefined) return { path: '/v1/chat/completions', headers: auth(key), body: JSON.stringify({ model: cell.publicModelId, messages: [{ role: 'user', content: weather }], tools: [tool], ...statedEffort(cell) }) };
+    if (previous === undefined) return { path: '/v1/chat/completions', headers: auth(key), body: JSON.stringify({ model: cell.publicModelId, messages: [{ role: 'user', content: weather }], tools: [tool], ...selection, ...statedEffort(cell) }) };
     const first = ((json(firstWire ?? previous).choices as Wire[])[0]?.message as Wire | undefined);
     const call = chatCall(firstWire ?? previous, custody); const prior = ((json(previous).choices as Wire[])[0]?.message as Wire | undefined);
     const messages: Wire[] = [{ role: 'user', content: weather }, { role: 'assistant', ...first }, { role: 'tool', tool_call_id: call.id, content: result }];
     if (prior?.content === 'Paris is 22C.') messages.push({ role: 'assistant', ...prior }, { role: 'user', content: 'Summarize it' });
-    return { path: '/v1/chat/completions', headers: auth(key), body: JSON.stringify({ model: cell.publicModelId, messages, tools: [tool], ...statedEffort(cell) }) };
+    return { path: '/v1/chat/completions', headers: auth(key), body: JSON.stringify({ model: cell.publicModelId, messages, tools: [tool], ...selection, ...statedEffort(cell) }) };
   }
   if (cell.clientDialectId === 'openai.responses') {
-    if (previous === undefined) return { path: '/v1/responses', headers: auth(key), body: JSON.stringify({ model: cell.publicModelId, input: weather, tools: [responseTool] }) };
+    if (previous === undefined) return { path: '/v1/responses', headers: auth(key), body: JSON.stringify({ model: cell.publicModelId, input: weather, tools: [responseTool], ...selection }) };
     const call = responseCall(firstWire ?? previous, custody); const reply = responseOutput(previous).find((item) => item.type === 'message');
     const input: Wire[] = [{ type: 'message', role: 'user', content: weather }, call, { type: 'function_call_output', call_id: call.call_id, output: result }];
     if (reply !== undefined) input.push(reply, { type: 'message', role: 'user', content: 'Summarize it' });
-    return { path: '/v1/responses', headers: auth(key), body: JSON.stringify({ model: cell.publicModelId, input, tools: [responseTool] }) };
+    return { path: '/v1/responses', headers: auth(key), body: JSON.stringify({ model: cell.publicModelId, input, tools: [responseTool], ...selection }) };
   }
-  if (previous === undefined) return { path: '/v1/messages', headers: auth(key), body: JSON.stringify({ model: cell.publicModelId, max_tokens: 32, messages: [{ role: 'user', content: weather }], tools: [messageTool] }) };
+  if (previous === undefined) return { path: '/v1/messages', headers: auth(key), body: JSON.stringify({ model: cell.publicModelId, max_tokens: 32, messages: [{ role: 'user', content: weather }], tools: [messageTool], ...selection }) };
   const call = messageCall(firstWire ?? previous, custody); const firstParts = json(firstWire ?? previous).content as Wire[]; const parts = json(previous).content as Wire[]; const reply = parts.find((part) => part.type === 'text')?.text;
   const messages: Wire[] = [{ role: 'user', content: weather }, { role: 'assistant', content: firstParts }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: result }] }];
   if (reply === 'Paris is 22C.') messages.push({ role: 'assistant', content: parts }, { role: 'user', content: 'Summarize it' });
-  return { path: '/v1/messages', headers: auth(key), body: JSON.stringify({ model: cell.publicModelId, max_tokens: 32, messages, tools: [messageTool] }) };
+  return { path: '/v1/messages', headers: auth(key), body: JSON.stringify({ model: cell.publicModelId, max_tokens: 32, messages, tools: [messageTool], ...selection }) };
 }
 function assertPublicState(cell: PostSdkOfflinePublicRichCellV2, wire: string, turn: number, custody: PublicRichCustodyHandleV2 | undefined): void {
   if (turn !== 1) return;
@@ -205,8 +212,22 @@ function assertPublic(cell: PostSdkOfflinePublicRichCellV2, wire: string, turn: 
   } else { assert.equal(body.type, 'message'); text(body.id, 'public Messages id'); assert.equal(body.role, 'assistant'); assert.equal(body.stop_reason, 'end_turn'); const source = body.usage as Wire; count(source?.input_tokens, turn, 'input_tokens'); count(source?.output_tokens, 1, 'output_tokens'); const content = body.content as Wire[]; assert.equal(content.length, 1); assert.equal(content[0]?.text, turn === 2 ? 'Paris is 22C.' : 'Summary: Paris is 22C.'); }
   assertPublicState(cell, wire, turn, custody); return turn === 3 ? 'passed' : 'continue';
 }
-function nativeHistory(turn: number): Wire[] {
-  const history: Wire[] = [{ role: 'user', content: weather }, { role: 'assistant', content: null, tool_calls: [{ id: 'weather_call_1', type: 'function', function: { name: 'get_weather', arguments: '{"city":"Paris"}' } }] }, { role: 'tool', tool_call_id: 'weather_call_1', content: result }];
+const toolCallFormat = 'To call a function, respond with only the function call(s) in the format [func_name1(...), …] and no other text. After you get the results, call more functions or answer the user.';
+const unfencedToolCallInstruction = 'When using a function, emit the bare tool-call syntax. Markdown code fences, backticks, explanations, and an example tool call prevent execution. Output only the call, then wait for the tool result.';
+const jsonToolCallFormat = 'To call a function, respond with only the function call in the format {"name": function name, "parameters": dictionary of argument name and its value} and no other text. After you get the results, call more functions or answer the user.';
+function nativeChatMessages(cell: PostSdkOfflinePublicRichCellV2, turn: number): Wire[] {
+  const binds = (id: ChatTranscriptConventionId) => cell.chatConventionIds.includes(id);
+  const format = binds('behavior.chat.unfenced-tool-calls.v1') ? `${toolCallFormat}\n\n${unfencedToolCallInstruction}` : toolCallFormat;
+  const [user, ...rest] = nativeHistory(turn, binds('behavior.chat.kimi-tool-call-ids.v1') ? 'functions.get_weather:0' : toolCallId, binds('behavior.chat.tool-message-text.v1') ? '' : null);
+  return [
+    ...(binds('behavior.chat.tool-call-format-instruction.v1') ? [{ role: cell.chatInstructionRole ?? 'developer', content: format }] : []),
+    binds('behavior.chat.json-tool-call-format-instruction.v1') ? { ...user, content: `${jsonToolCallFormat}\n\n${weather}` } : user!,
+    ...rest,
+  ];
+}
+function nativeHistory(turn: number, callId: string, toolCallContent: string | null): Wire[] {
+  if (turn === 1) return [{ role: 'user', content: weather }];
+  const history: Wire[] = [{ role: 'user', content: weather }, { role: 'assistant', content: toolCallContent, tool_calls: [{ id: callId, type: 'function', function: { name: 'get_weather', arguments: '{"city":"Paris"}' } }] }, { role: 'tool', tool_call_id: callId, content: result }];
   if (turn === 3) history.push({ role: 'assistant', content: 'Paris is 22C.' }, { role: 'user', content: 'Summarize it' }); return history;
 }
 export async function assertPublicRichNativeRequestV2(cell: PostSdkOfflinePublicRichCellV2, request: Request, turn: number, replayFacts: PublicRichReplayFactsV2 = {}, stream = false): Promise<void> {
@@ -215,7 +236,11 @@ export async function assertPublicRichNativeRequestV2(cell: PostSdkOfflinePublic
   const body = await request.json() as Wire; const messagesUserText = replayFacts.messagesUserText === 'string' ? weather : [{ type: 'text', text: weather }]; if (cell.providerDialectId !== 'google.generate-content') { assert.equal(body.model, cell.upstreamModelId, 'native upstream model'); if (stream) assert.equal(body.stream, true, 'native stream flag'); else assert.ok(body.stream === undefined || body.stream === false, 'buffered native stream flag'); }
   if (cell.providerDialectId === 'openai.chat-completions') {
     assertChatToolDefaults(body.tools);
-    if (turn === 1) { assert.deepEqual(body.messages, [{ role: 'user', content: weather }]); return; }
+    if (cell.requiresExplicitToolChoice) {
+      const expected = turn === 1 ? { type: 'function', function: { name: 'get_weather' } } : 'none';
+      assert.deepEqual(body.tool_choice, expected, 'native Chat must preserve the declared tool choice on each turn');
+    }
+    if (turn === 1) { assert.deepEqual(body.messages, nativeChatMessages(cell, turn)); return; }
   } else if (cell.providerDialectId === 'openai.responses') {
     assertToolDefaults(body.tools, responseTool, { description: true, strict: true }, 'native Responses tool');
     if (turn === 1) { assert.deepEqual(body.input, replayFacts.initialResponsesInput === 'single_user_message' ? [{ type: 'message', role: 'user', content: weather }] : weather); return; }
@@ -229,7 +254,7 @@ export async function assertPublicRichNativeRequestV2(cell: PostSdkOfflinePublic
     const outer = { ...((body.tools as Wire[] | undefined)?.[0]) }; const declarations = outer.functionDeclarations as Wire[] | undefined; assert.equal((body.tools as Wire[] | undefined)?.length, 1); assert.equal(declarations?.length, 1); const declaration = { ...declarations?.[0] }; assert.ok(declaration.description === undefined || declaration.description === '', 'native Google declaration description default'); delete declaration.description; outer.functionDeclarations = [declaration]; assert.deepEqual(outer, { functionDeclarations: [{ name: 'get_weather', parametersJsonSchema: tool.function.parameters }] }, 'native Google declaration schema');
     if (turn === 1) { assert.deepEqual(body.contents, [{ role: 'user', parts: [{ text: weather }] }]); return; }
   }
-  if (cell.providerDialectId === 'openai.chat-completions') assert.deepEqual(body.messages, nativeHistory(turn));
+  if (cell.providerDialectId === 'openai.chat-completions') assert.deepEqual(body.messages, nativeChatMessages(cell, turn));
   else if (cell.providerDialectId === 'openai.responses') {
     if (replayFacts.responsesItemIdentity === 'router_generated') {
       assert.equal(replayFacts.responsesFunctionCall, undefined, 'generated Responses items cannot use echoed function identity');

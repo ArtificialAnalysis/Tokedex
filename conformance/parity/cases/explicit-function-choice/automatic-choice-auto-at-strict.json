@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "explicit-function-choice/automatic-choice-auto-at-strict",
+  "source": "Chat admits explicit function choice and replay on a member that cannot select functions automatically > automatic choice auto at strict",
+  "authority": "differential-explicit-function-choice",
+  "credentials": {
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "google/gemma-3-4b-it",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call lookup."
+          }
+        ],
+        "max_completion_tokens": 64,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        ],
+        "tool_choice": "auto"
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

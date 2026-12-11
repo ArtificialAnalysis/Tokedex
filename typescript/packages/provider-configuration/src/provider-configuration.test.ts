@@ -29,6 +29,7 @@ import {
   validateCatalogueGraph,
 } from './index.js';
 import { NativeBlockSchema } from './native-registry/registry.js';
+import type { AdapterRegistrySnapshot } from './schemas.js';
 import {
   fixtureAdapterRegistry,
   fixtureBehaviorContractRegistry,
@@ -795,6 +796,55 @@ test('unknown policies, unreviewed degradations, and mandatory paths fail closed
   });
   assert.doesNotThrow(() => compileWith(stopRegistry('provider.degradation.output.stop_sequences_omitted')));
   assert.throws(() => compileWith(stopRegistry('provider.degradation.output.stop_sequences_unhonoured')), /closed unchanged-forward authority/);
+});
+
+test('a seed omission and the unchanged control forwards are closed rules on Chat Completions and Responses', () => {
+  const { revision: _revision, contentDigest: _digest, ...adapters } = testArtifact('adapter-registry.v1.json') as AdapterRegistrySnapshot;
+  type Rule = Omit<AdapterRegistrySnapshot['manifests'][number]['operations'][number]['degradationRules'][number], 'operationId'>;
+  const seed: Rule = { degradationId: 'fixture-seed', when: { semanticFeatureId: 'operational.seed', canonicalPath: '$.seed' }, action: 'omit',
+    semanticClass: 'operational', resultContract: { kind: 'reported-degradation', reportCode: 'provider.degradation.request.seed_omitted' } };
+  const forwards = ([
+    ['operational.named-tool-choice', '$.toolChoice', 'provider.degradation.tools.named_choice_unhonoured'],
+    ['operational.required-tool-choice', '$.toolChoice', 'provider.degradation.tools.required_choice_unhonoured'],
+    ['operational.parallel-tool-calls-false', '$.parallelToolCalls', 'provider.degradation.tools.parallel_false_unhonoured'],
+    ['operational.json-object-format', '$.text.format.type', 'provider.degradation.output.json_object_unhonoured'],
+    ['operational.json-schema-format', '$.text.format.type', 'provider.degradation.output.json_schema_unhonoured'],
+  ] as const).map(([semanticFeatureId, canonicalPath, reportCode], index): Rule => ({ degradationId: `fixture-forward-${index}`, when: { semanticFeatureId, canonicalPath },
+    action: 'forward_unhonoured', semanticClass: 'operational', resultContract: { kind: 'reported-degradation', reportCode } }));
+  const compileWith = (rules: Readonly<Record<string, readonly Rule[]>>) => compileProviderConfiguration({
+    catalogue: testArtifact('catalogue.v1.json') as CatalogueArtifact, tenantConfiguration: TenantConfigurationSchema.parse(testArtifact('tenant.v1.json')),
+    adapterRegistry: sealArtifact('adapter-registry-snapshot.v1', { ...adapters, manifests: adapters.manifests.map((manifest) => ({ ...manifest,
+      operations: manifest.operations.map((operation) => ({ ...operation, degradationRules: [...operation.degradationRules,
+        ...(rules[operation.operationId] ?? []).map((rule) => ({ ...rule, operationId: operation.operationId }))] })) })) }),
+    behaviorContractRegistry: testArtifact('behavior-contract-registry.v1.json'), projectionContractRegistry: testArtifact('projection-contract-registry.v1.json'),
+    routingStrategyRegistry: testArtifact('routing-strategy-registry.v1.json'), modelGroupStrategyRegistry: testArtifact('model-group-strategy-registry.v1.json'),
+    modelMetadata: testArtifact('model-metadata.v1.json'),
+  });
+  assert.doesNotThrow(() => compileWith({ 'chat.completions': [seed], responses: [seed, ...forwards] }));
+  for (const wrong of [{ ...seed, action: 'approximate' as const }, { ...seed, resultContract: { ...seed.resultContract, reportCode: 'provider.degradation.request.seed_unhonoured' } }]) {
+    assert.throws(() => compileWith({ responses: [wrong] }), /closed unchanged-forward authority/);
+  }
+  assert.throws(() => compileWith({ responses: [{ ...forwards[0]!, resultContract: seed.resultContract }] }), /closed unchanged-forward authority/);
+});
+
+test('a Group\'s default reasoning summary compiles only when a member\'s Responses summary domain admits it', () => {
+  const compileWith = (defaults: Readonly<Record<string, 'auto' | 'concise' | 'detailed'>>) => {
+    const input = testFallbackFixture();
+    for (const group of input.tenantConfiguration.deploymentGroups) {
+      const summary = defaults[group.groupId];
+      if (summary !== undefined) group.defaultReasoningSummary = summary;
+    }
+    return compileFallbackFixture(input);
+  };
+  const compiled = compileWith({ 'openai-chat-fixture-openai-responses-only': 'auto' });
+  assert.equal(compiled.deploymentGroups.find((group) => group.groupId === 'openai-chat-fixture-openai-responses-only')?.operation.defaultReasoningSummary, 'auto');
+  // The xAI Chat fixture's member binds no summary; the namespace fixture's summary domain lacks concise.
+  assert.throws(() => compileWith({ 'xai-fixture-xai-chat-responses': 'auto' }), /Group xai-fixture-xai-chat-responses default reasoning summary auto is admitted by no member/);
+  assert.throws(() => compileWith({ 'openai-fixture-openai-responses-namespace-responses': 'concise' }), /default reasoning summary concise is admitted by no member/);
+  const { revision: _revision, contentDigest: _digest, ...body } = structuredClone(compiled);
+  body.deploymentGroups.find((group) => group.groupId === 'xai-fixture-xai-chat-responses')!.operation.defaultReasoningSummary = 'auto';
+  assert.throws(() => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', body)),
+    /Compiled Deployment Group xai-fixture-xai-chat-responses default reasoning summary auto is admitted by no member/);
 });
 
 test('Deployment Groups are explicit, derived, and reject unsafe membership or fallback authority', () => {

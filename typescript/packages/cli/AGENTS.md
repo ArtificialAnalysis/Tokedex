@@ -48,6 +48,6 @@ CI installs gitleaks, fish and zsh, runs `build:refs` and the test typecheck, th
 - every member, with gitleaks and the vendored rules;
 - that no runtime file references the gateway.
 
-When `TOKEDEX_MANAGED_WORKER_DIR` is set, it also refuses the names and hosts that directory declares; the maintainers' CI sets it.
+The maintainers' CI sets `TOKEDEX_CLI_RELEASE_IDENTITIES` to the private list of deployment names, zones and hosts that the release scan rejects.
 
 A `v*` tag publishes the CLI and SDK to npm with public access (`npm-publish.yml`, `typescript/scripts/npm-release.mjs`).

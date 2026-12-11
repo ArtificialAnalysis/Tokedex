@@ -57,7 +57,7 @@ export async function checkControlAndObservability({ gatewayUrl, authorization, 
   const inventory = await json(INVENTORY_PATH, `${gatewayUrl}${INVENTORY_PATH}`, { headers: authorization });
   assert(Array.isArray(inventory['data']), 'compiled inventory has no data array');
   for (const expected of [
-    { groupId: 'openai-gpt-5-6-luna-chat', clientDialectId: 'openai.chat-completions', publicModelId: 'openai/gpt-5.6-luna', deploymentId: 'openai-chat-completions--gpt-5.6-luna--default' },
+    { groupId: 'openai-gpt-5-6-luna-chat', clientDialectId: 'openai.chat-completions', publicModelId: 'openai/gpt-5.6-luna', deploymentId: 'openai-responses--gpt-5.6-luna--default' },
     { groupId: 'anthropic-claude-sonnet-5-messages', clientDialectId: 'anthropic.messages', publicModelId: 'anthropic/claude-sonnet-5', deploymentId: 'anthropic-messages--claude-sonnet-5--default' },
   ]) {
     const group = (status['deploymentGroups'] as Json[]).find((candidate) =>
@@ -141,7 +141,7 @@ export async function checkTraceRoundTrip({ gatewayUrl, authorization, inference
   assert(group?.['clientDialectId'] === 'openai.chat-completions' &&
     group?.['publicModelId'] === 'openai/gpt-5.6-luna' &&
     group?.['gatewayStatus'] === 'routeable' &&
-    Array.isArray(group?.['deploymentIds']) && group['deploymentIds'].includes('openai-chat-completions--gpt-5.6-luna--default'),
+    Array.isArray(group?.['deploymentIds']) && group['deploymentIds'].includes('openai-responses--gpt-5.6-luna--default'),
   'zero-egress trace smoke requires the sealed OpenAI Chat Group identity');
   // No member ready, however many hosts the Group spans: nothing can egress.
   assert(group['available'] === false, 'zero-egress trace smoke requires the OpenAI Chat Group to have no ready credential');

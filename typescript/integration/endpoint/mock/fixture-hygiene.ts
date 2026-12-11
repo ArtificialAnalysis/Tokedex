@@ -49,7 +49,7 @@ const RUN_LOCAL_PATH = new RegExp(
  * directory), and it differs on every run and machine.
  */
 const CELL_WORKSPACE_PATH = new RegExp(
-  `(?:/[^/\\s"'\`<>]+)*/${CELL_WORKSPACE_PREFIX}[A-Za-z0-9]+`,
+  `(?:/[^/\\s"'\`<>]+)*/${CELL_WORKSPACE_PREFIX}(?:[A-Za-z0-9]+|\\.{3})`,
   "gu",
 );
 

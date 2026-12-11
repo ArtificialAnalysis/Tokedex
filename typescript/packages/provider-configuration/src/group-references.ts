@@ -1,3 +1,4 @@
+import { retargetAddressRoutes } from './address-routes.js';
 import { contentDigest } from './artifact-digests.js';
 import type { DeploymentGroup, TenantConfiguration } from './schemas.js';
 
@@ -5,6 +6,7 @@ interface GroupReferenceSource {
   readonly deploymentGroups: readonly {
     readonly routing: {
       readonly fallbackRules: readonly { readonly fallbackGroupIds: readonly string[] }[];
+      readonly whenUnavailableGroupId?: string | undefined;
       readonly capabilityRoutes?: readonly { readonly groupId: string }[] | undefined;
     };
   }[];
@@ -13,11 +15,12 @@ interface GroupReferenceSource {
   }[] | undefined;
 }
 
-/** Every DeploymentGroup id a fallback rule, a capability route or a ModelGroup member names. */
+/** Every DeploymentGroup id a fallback, an address route or a ModelGroup member names. */
 export function referencedGroupIds(configuration: GroupReferenceSource): ReadonlySet<string> {
   return new Set([
     ...configuration.deploymentGroups.flatMap((group) => group.routing.fallbackRules.flatMap((rule) => rule.fallbackGroupIds)),
     ...configuration.deploymentGroups.flatMap((group) => (group.routing.capabilityRoutes ?? []).map((route) => route.groupId)),
+    ...configuration.deploymentGroups.flatMap((group) => group.routing.whenUnavailableGroupId ?? []),
     ...(configuration.modelGroups ?? []).flatMap((modelGroup) => modelGroup.models.flatMap((member) => member.deploymentGroups.map((entry) => entry.groupId))),
   ]);
 }
@@ -36,7 +39,7 @@ export function memberOnlyGroupId(reviewedGroupId: string): string {
  * only an addressed Group follows one.
  */
 export function memberOnlyGroup(reviewed: DeploymentGroup): DeploymentGroup {
-  const { capabilityRoutes: _addressedOnly, ...routing } = reviewed.routing;
+  const { capabilityRoutes: _capabilities, whenUnavailableGroupId: _whenUnavailable, ...routing } = reviewed.routing;
   return { ...reviewed, groupId: memberOnlyGroupId(reviewed.groupId), addressable: false, discovery: { listed: false }, routing };
 }
 
@@ -56,11 +59,8 @@ export function retargetGroupReferences<Configuration extends GroupReferences>(
     deploymentGroups: configuration.deploymentGroups.map((group) => ({
       ...group,
       routing: {
-        ...group.routing,
+        ...retargetAddressRoutes(group.routing, target),
         fallbackRules: group.routing.fallbackRules.map((rule) => ({ ...rule, fallbackGroupIds: rule.fallbackGroupIds.map(target) })),
-        ...(group.routing.capabilityRoutes === undefined ? {} : {
-          capabilityRoutes: group.routing.capabilityRoutes.map((route) => ({ ...route, groupId: target(route.groupId) })),
-        }),
       },
     })),
     ...(configuration.modelGroups === undefined ? {} : {

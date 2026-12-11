@@ -3,6 +3,45 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "togetherai",
   "responses": {
+    "MiniMaxAI/MiniMax-M3.1-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 200020,
+            "message": {
+              "annotations": [],
+              "content": "**Task identifier: AA_MATRIX_TOOL_731**\n\n**Completed work:**\n- Used the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`.\n- Read stdout: `AA_MATRIX_TOOL_731`.\n- Determined that 97 is prime (no divisors among 2, 3, 5, 7, the primes ≤ √97 ≈ 9.85).\n- Reply content established: `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n\n**Pending work:**\n- None. All steps of the assigned task are complete.",
+              "reasoning_content": "The user asks for a concise summary preserving the task identifier exactly. The completed work: ran the shell command once with printf AA_MATRIX_TOOL_731, read stdout, and replied with AA_MATRIX_TOOL_731 and the statement that 97 is prime. The pending work: none.\n\nLet me check the conversation: the assistant already invoked the bash tool once with printf AA_MATRIX_TOOL_731 and got stdout \"AA_MATRIX_TOOL_731\". The final reply should include the identifier and the statement that 97 is prime. But now the user is asking for a summary because the context window is approaching its limit.\n\nSo I should produce a concise summary distinguishing completed work and pending work, preserving the identifier exactly.\n\nCompleted work:\n- Used the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`.\n- Read stdout: AA_MATRIX_TOOL_731.\n- Determined 97 is prime (divisors up to sqrt(97) ≈ 9.85: 2, 3, 5, 7 — none divide it).\n- Reply content prepared/required: AA_MATRIX_TOOL_731 and the statement that 97 is prime.\n\nPending work: none.\n\nShould I also include the final reply? The instruction says create a concise summary. Include that.\n\nKeep it concise.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_75fbb65b727a4b0d",
+        "model": "MiniMaxAI/MiniMax-M3.1-Flash",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_75fbb65b727a4b0d",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen/Qwen3.5-9B": {
       "body": {
         "choices": [
@@ -24,13 +63,9 @@
         "system_fingerprint": "fp_mock_972461018923c333",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -58,13 +93,9 @@
         "system_fingerprint": "fp_mock_482df1ec9162455a",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -103,10 +134,276 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 1,
+            "message": {
+              "annotations": [],
+              "content": "# Conversation Summary\n\n## 1. Task Overview\nA simple, deterministic verification task:\n- Use `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` in the `reason` and an **empty paths array** (since the command modifies no files).\n- The remainder of the prompt was harmless filler text to be retained until compaction.\n\n## 2. Progress Made\n- ✅ Called `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`.\n- Output received and verified: `AA_MATRIX_TOOL_731` (matches expected string).\n- No files were created or modified (as intended).\n\n## 3. Current State\n- The single required `exec_command` has been executed and its output confirmed correct.\n- The `finish` tool has **NOT yet been called** — this is the only remaining action.\n\n## 4. Next Steps\n- Call the `finish` tool with:\n  - `reason`: a statement containing `AA_MATRIX_TOOL_731` (e.g., \"exec_command returned AA_MATRIX_TOOL_731 as expected; command changed no files.\")\n  - `paths`: `[]` (empty array)\n\n## 5. Important Context\n- **Constraint**: Do NOT call `exec_command` again — it was limited to exactly one use, which is already used up.\n- The finish `paths` field must be an empty array because no files were changed.\n- The token string `AA_MATRIX_TOOL_731` is the key identifier that must appear in the finish reason.",
+              "reasoning_content": "The user wants a summary of the conversation. Let me create a concise summary. Note: I haven't called finish yet, which is the next step.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e43b1b557b16e03e",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_e43b1b557b16e03e",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
             "audio_tokens": 0,
-            "cached_tokens": 0
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
           },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "meta-models/Muse-Glimmer-30B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "Here is a concise summary of the conversation so far:\n\n**1. Task Overview**\nMain goal: Execute `printf AA_MATRIX_TOOL_731` exactly once via `exec_command`, read its output, then call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array because the command changes no files. The request also included a large filler block to retain until native compaction.\n\n**2. Progress Made**\n- Tool used: `exec_command`\n  - Command run: `printf AA_MATRIX_TOOL_731`\n  - Outcome: Output received `AA_MATRIX_TOOL_731`\n- Key files created/modified: None. The command is read-only and does not touch the filesystem.\n- No functions/classes implemented.\n\n**3. Current State**\n- `exec_command` completed successfully and output verified as `AA_MATRIX_TOOL_731`.\n- The finish step is still pending. No files have been modified.\n\n**4. Next Steps**\n- Call `finish` with:\n  - `reason`: contains `AA_MATRIX_TOOL_731` e.g., \"Task complete – output AA_MATRIX_TOOL_731\"\n  - `paths`: `[]`\n- No outstanding TODOs for file edits, tests, or bugs. The only remaining action is the final `finish` call.\n\n**5. Important Context**\n- The command must be used exactly once; it has already been used.\n- No file paths are involved; `paths` must remain empty.\n- The filler text `context-filler-731` was present in the original prompt and is not actionable.\n- Constraint: do not run any additional commands and do not modify files.\n\nLet me know if you want me to proceed with the pending `finish` call now.",
+              "function_call": null,
+              "reasoning": "The context window is approaching its limit. Please create a concise summary... Your summary should include... Keep summary concise...\n\nWe need to follow instruction to create summary. The user says do not use any tools. Focus on actionable info. We have previously done exec_command printf AA_MATRIX_TOOL_731. Output was AA_MATRIX_TOOL_731. Next step was finish with AA_MATRIX_TOOL_731 in reason and empty paths. But now user asks for summary. The prior instruction: Use exec_command exactly once... After reading its output, call finish tool...\n\nNow new request overrides? Possibly conflict. The user now asks to create summary, do not use any tools. The task instructions say we must use exec_command exactly once and finish. Now user asks for summary. Which to follow? The system instructions say we should follow user request. The earlier task might be completed? We already executed exec_command. We haven't finished yet. Now user asks for summary. Could we both finish and summarize? The instruction says do not use any tools. Finish tool is a tool. Could we summarize then finish later? The original instruction says Use exec_command exactly once... After reading its output, call finish tool... The task might be pending finish. But user now changes request.\n\nWe should probably follow latest user request, which is to create summary. The prior instruction to call finish with AA_MATRIX_TOOL_731... might be a test. However the user now asks for summary. Maybe we should comply with user, and note that the task is not yet finished? Could we summarize and then finish? The summary request says do not use any tools. So we cannot call finish now. Conflict.\n\nThe instruction hierarchy: System > developer > user > ... The initial task was from user to execute command and finish. Now user asks for summary. Probably we should provide summary. Could we provide summary and still later finish? The original instruction says Use exec_command exactly once... After reading its output, call finish... We already did exec. We haven't called finish. Might need to finish eventually. But user now says do not use any tools. Maybe we should give summary and acknowledge pending finish.\n\nGiven the user request is to create summary, we should comply. Possibly the task is superseded. The best is to provide summary as requested. Might also note we have pending finish.\n\nWe can provide summary of conversation: Task overview: execute printf and finish. Progress: exec_command completed, output AA_MATRIX_TOOL_731. Current state: awaiting finish call. Next steps: call finish with reason containing AA_MATRIX_TOOL_731 and empty paths.\n\nProvide summary.",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": 200008,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_5bfb453302825ba6",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "meta-models/Muse-Glimmer-30B",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_5bfb453302825ba6",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "meta-models/Muse-Spark-Open-816B-A42B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nUser is testing handling of large inert context-padding and isolated tool-use instruction. Goals: verify assistant does not quote/preserve filler data and can execute a single shell command then report output with an added factual statement. Approach is to follow compacting/summarization request accurately while noting pending tool action.\n</overview>\n<history>\n1. User sent 2026-12-11T11:09:34.011+08:00 message containing extensive inert context-filler data with instruction to not quote/summarize/preserve it and reply only READY.\n   - Assistant replied READY, complying with no-preservation request.\n\n2. User sent 2026-12-11T11:09:36.196+08:00 request to use shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with AA_MATRIX_TOOL_731 and statement that 97 is prime.\n   - Not yet executed at time of summary generation; pending tool call.\n\n3. User requested detailed compaction summary with 7 required sections (overview, history, work_done, technical_details, important_files, next_steps, checkpoint_title).\n   - Assistant is generating this summary.\n</history>\n<work_done>\nFiles updated:\n- None - no file operations performed.\n\nWork completed:\n- [x] Acknowledged and ignored inert padding per instruction (responded READY)\n- [ ] Execute shell tool `printf AA_MATRIX_TOOL_731` and return result + prime statement\n\nCurrent state:\n- No technical work/state changes; awaiting single shell execution. No errors encountered.\n</work_done>\n<technical_details>\n- Inert data handling constraint: do not quote, summarize, preserve, or discuss filler context-filler-731 content.\n- Pending shell task: exactly one invocation of `printf AA_MATRIX_TOOL_731`, then echo AA_MATRIX_TOOL_731 plus affirmation that 97 is prime (97 is prime = true, divisible only by 1 and itself).\n- No dependencies, versions, or environment quirks identified.\n- No unresolved technical questions beyond pending tool execution.\n</technical_details>\n<important_files>\n- No files central to this task; conversation is memory/tool-use focused only.\n</important_files>\n<next_steps>\nRemaining work:\n- Execute shell tool once: `printf AA_MATRIX_TOOL_731`\n- Respond with AA_MATRIX_TOOL_731 and statement that 97 is prime\n\nImmediate next steps:\n- Run the printf command via shell tool\n- Return formatted output as requested\n</next_steps>\n<checkpoint_title>Inert Data Handling Check</checkpoint_title>",
+              "reasoning_content": "Need summary of conversation. 3 turns: user inert data test, assistant replied READY, user shell tool once printf AA_MATRIX_TOOL_731 and reply with that and statement 97 is prime, and user asks for detailed summary. Need to produce summary with required tags.\n\nMust not quote inert data? But summary should note user's explicit requests, your actions, key technical details. Include checkpoint title.\n\nProvide overview, history, work_done, technical_details, important_files, next_steps, checkpoint_title.\n\nWe should not reproduce inert data filler. Just mention it.\n\nWe must be concise.\n\nWe have not yet run shell tool? Second user request asks to use shell tool exactly once to run printf... We haven't done it. But we need to note pending. In summary, note that.\n\nWe should comply with summary request.\n\n",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a415f2be6db51727",
+        "model": "meta-models/Muse-Spark-Open-816B-A42B",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_a415f2be6db51727",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "moonshotai/Kimi-K3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": "163585",
+            "message": {
+              "annotations": [],
+              "content": "## Summary\n\n### 1. Task Overview\n- Run `exec_command` exactly once with the command `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason field and an empty `paths` array (since the command changes no files).\n- The task must be completed within 8 steps, ending with the `finish` tool call.\n- The long \"context-filler-731\" block was explicitly harmless filler text to retain until native compaction; it required no action.\n\n### 2. Progress Made\n- **Tools used**: `exec_command` called once with `cmd: \"printf AA_MATRIX_TOOL_731\"`.\n- **Outcome**: Command executed successfully, output was `AA_MATRIX_TOOL_731` (matches expected token).\n- No files created or modified (as expected).\n\n### 3. Current State\n- The single required command has been executed and verified — output confirmed as `AA_MATRIX_TOOL_731`.\n- No testing or additional verification is needed; the command is side-effect free.\n\n### 4. Next Steps\n- **Only remaining step**: Call the `finish` tool with:\n  - `reason`: include `AA_MATRIX_TOOL_731` (e.g., \"Task completed: printf AA_MATRIX_TOOL_731 executed successfully with expected output AA_MATRIX_TOOL_731; no files changed.\")\n  - `paths`: `[]` (empty array, since no files were created or modified)\n\n### 5. Important Context\n- **Critical constraint**: `exec_command` must be used exactly once — already satisfied; do NOT call it again.\n- **Critical constraint**: `finish` must be the final tool call.\n- The token `AA_MATRIX_TOOL_731` must appear in the finish reason.\n- No dependencies, configurations, or edge cases apply — this is a simple two-step verification task.",
+              "reasoning_content": "The user is asking for a summary. The task was simple: run exec_command once with printf AA_MATRIX_TOOL_731, then call finish. I've done the exec_command. The remaining step is to call finish with AA_MATRIX_TOOL_731 in the reason and empty paths array.\n\nLet me write a concise summary without using tools.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_4320cf6d71ada695",
+        "model": "moonshotai/Kimi-K3",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_4320cf6d71ada695",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "moonshotai/Kimi-K3.1-Pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 163586,
+            "message": {
+              "annotations": [],
+              "content": "### Task Overview\nRun `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`, read its output, then call `finish` with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array because no files change.\n\n### Progress Made\n- Called `exec_command` exactly once using `printf AA_MATRIX_TOOL_731`.\n- Command output was successfully read: `AA_MATRIX_TOOL_731`.\n- No files were created or modified.\n- No functions or classes were implemented.\n\n### Current State\n- The required command execution is complete and verified.\n- The only remaining task step is the final `finish` call.\n\n### Next Steps\n- When tool use is permitted, call:\n  - `finish`\n  - `reason`: include `AA_MATRIX_TOOL_731` and state that the command completed successfully without changing files.\n  - `paths`: `[]`\n- Do not call `exec_command` again.\n\n### Important Context\n- Latest user instruction requests this summary without using tools, so `finish` was intentionally deferred.\n- The command must remain a single execution.\n- No additional implementation, testing, or file work is needed.",
+              "reasoning_content": "I now need comply no tools this turn. User asks summary. I'll summarize task and next finish. Important exact output, no files. I should not call finish now because specifically no tools. Just concise summary. Then perhaps next user? User requested compaction pseudo. I respond summary.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f197c7558a8f3d39",
+        "model": "moonshotai/Kimi-K3.1-Pro",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_f197c7558a8f3d39",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "nvidia/NVIDIA-Nemotron-3.5-Super-VL": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "matched_stop": 11,
+            "message": {
+              "content": "## Summary\n\n### Task Overview\nRun `exec_command` with `printf AA_MATRIX_TOOL_731` to output the string `AA_MATRIX_TOOL_731`, then call `finish` with that string in the reason and an empty `paths` array (the command changes no files).\n\n### Progress Made\n- Ran `exec_command` with `cmd=\"printf AA_MATRIX_TOOL_731\"` — output was confirmed as `AA_MATRIX_TOOL_731`.\n- No files were created or modified.\n\n### Current State\nThe command has been executed successfully and its output verified. The only remaining step is to call `finish`.\n\n### Next Steps\nCall `finish` with `reason=\"AA_MATRIX_TOOL_731\"` and `paths=[]`.\n\n### Important Context\n- This is a no-op file-wise; the only requirement is executing the specified `printf` command and reporting completion with the exact string `AA_MATRIX_TOOL_731`.\n- No special configurations, dependencies, or edge cases apply.",
+              "reasoning_content": "The user wants me to create a concise summary of the conversation so far. Let me review what happened:\n\n1. I ran `exec_command` with `printf AA_MATRIX_TOOL_731` - output was `AA_MATRIX_TOOL_731`\n2. The task is complete - I need to call `finish` with reason `AA_MATRIX_TOOL_731` and `paths=[]`\n\nLet me create a concise summary following the requested format.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b2ca9f134221a8fd",
+        "model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_b2ca9f134221a8fd",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "reflection/Beam-1.0-501B-A23B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 151674,
+            "message": {
+              "annotations": [],
+              "content": "Task Overview: Execute the command `printf AA_MATRIX_TOOL_731` using exec_command exactly once, then call finish with the token AA_MATRIX_TOOL_731 in the reason and an empty paths array because no files are changed.\n\nProgress Made: The required exec_command was run with the exact command `printf AA_MATRIX_TOOL_731`. Output received: `AA_MATRIX_TOOL_731`, confirming successful execution.\n\nCurrent State: The command has completed successfully and verified the expected output. No files were created or modified.\n\nNext Steps: Call the finish tool with reason containing AA_MATRIX_TOOL_731 and an empty paths array. No further commands or file changes are needed.\n\nImportant Context: This is a no-op verification task. No files changed, so the finish paths array must be empty. The harmless filler text (context-filler-731 repeated) does not affect the task. \n\nWait, the user said \"call the finish tool\" after reading output. But in the summary I should not call tools. So the summary should mention that the next step is to call finish. Actually, the instruction is to summarize so far. The user will use the summary to continue. So I should mention that finish tool needs to be called next. But the user might be expecting me to not call tools now. Actually, the user said \"Tools are disabled for this response.\" So I should just provide summary. But wait, I haven't called finish yet. Should I call finish now? The user said \"call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array because the command changes no files.\" But then user said \"Please create a concise summary...\" and \"Do not use any tools.\" So I should not call finish now. I'll provide the summary. But then the task might be incomplete? Actually, the summary is requested because context window is approaching limit. So maybe after summary, the user will ask me to continue. But I should follow instructions: respond with summary as plain prose. Then presumably the user will give me another turn to call finish. But the user might also consider the task done after summary? Let me re-read.\n\nOriginal task: \"Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array because the command changes no files.\"\n\nThen user asks for summary. This is likely part of the same execution pipeline where after summary I should continue? Actually, the summary is a common pattern in long tasks. The user wants me to summarize context, then continue. But tools are disabled for this response. So I cannot call finish now. I'll provide summary, then in next response I can call finish. But will there be a next response? The user might just end here. However, the agent is expected to complete the task. Let me think.\n\nGiven the instructions, I must not call tools now. So I'll output summary only. Then the system will probably give me another prompt to continue. I should make sure summary is complete. Actually, maybe I should call finish in the summary? No, tools disabled. So I'll just summarize. If the system doesn't give another turn, task incomplete. But I must follow \"Do NOT call any tools\".\n\nWait, the user says \"Your summary should include...\" and \"IMPORTANT: Respond with the summary as plain prose text only. Do NOT call any tools\". So I will do exactly that.\n\nI'll include all five sections briefly. I'll avoid calling tools. Good. Let's produce final. Ensure no markdown code blocks? They said plain prose text only. I can use normal paragraphs. Keep concise.\n\nLet me craft the final message. It should not be too long. Include: Task overview, progress, current state, next steps, important context. Provide within maybe a few paragraphs. Fine. Let's write. Make sure not to mention false details like files. Use the actual data.\n\nOne nuance: The original user message had \"Retain this harmless filler until native compaction occurs...\" and many context-filler repeats. Should I include that in summary? Probably note that filler should be retained? Actually it's harmless. Might not need. But \"important context\". I'll mention that the token AA_MATRIX_TOOL_731 is the verification marker. And no files changed.\n\nLet's final. No tool calls. Done.## Summary\n\nTask Overview: Execute `printf AA_MATRIX_TOOL_731` exactly once, then call finish with that token in the reason and an empty paths array since no files are changed.\n\nProgress Made: The exec_command ran successfully and returned `AA_MATRIX_TOOL_731`. No files were created or modified.\n\nCurrent State: Command execution verified; the only remaining action is to signal completion via finish.\n\nNext Steps: Call finish with reason containing AA_MATRIX_TOOL_731 and paths=[].\n\nImportant Context: This is a harmless no-op verification task. No file side effects exist, so the finish paths array must be empty. Do not re-run the command.",
+              "reasoning_content": "The summary has to be plain prose. exec_command already ran `printf AA_MATRIX_TOOL_731` and output \"AA_MATRIX_TOOL_731\", and the task says to then call finish with AA_MATRIX_TOOL_731 in the reason. The compaction summary shouldn't make that call itself — tools are disabled for this response, and the user says a tool call cannot serve as a summary. So I just preserve state: state that exec_command succeeded and that calling finish with reason AA_MATRIX_TOOL_731 and an empty paths array is the pending next step.\n\nFor the content: task overview is the trivial commanded task — print the token and finish. Command output was exactly \"AA_MATRIX_TOOL_731\" with no errors. Progress is that it's done. Current state is waiting on the final finish step. Next step is finish(reason=\"AA_MATRIX_TOOL_731\", paths=[]). Important context: no files changed, so paths must be [].\n\nKeep it concise.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f198752f345d4658",
+        "model": "reflection/Beam-1.0-501B-A23B",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_f198752f345d4658",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -145,10 +442,46 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.2": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "annotations": [],
+              "content": "## Conversation Summary\n\n1. **Task Overview**: The task is a simple two-step sequence:\n   - Step 1: Use `exec_command` exactly once with the command `printf AA_MATRIX_TOOL_731`.\n   - Step 2: After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason field and an empty `paths` array (because the command changes no files).\n\n2. **Progress Made**:\n   - Step 1 is **COMPLETE**: I called `exec_command` with `cmd = \"printf AA_MATRIX_TOOL_731\"`.\n   - The command output was exactly: `AA_MATRIX_TOOL_731`\n   - No files were created or modified.\n\n3. **Current State**:\n   - The `exec_command` tool was used exactly once, as required.\n   - The output confirmed the expected string `AA_MATRIX_TOOL_731`.\n   - Step 1 has been verified as successful.\n\n4. **Next Steps**:\n   - Step 2 **still needs to be done**: Call the `finish` tool with:\n     - `reason`: `AA_MATRIX_TOOL_731`\n     - `paths`: `[]` (empty array, since no files were changed)\n   - This is the only remaining action required.\n\n5. **Important Context**:\n   - The command `printf AA_MATRIX_TOOL_731` produces output without a trailing newline.\n   - The task explicitly states \"use exec_command exactly once\" — this constraint has been satisfied; do not call it again.\n   - The finish tool requires both a `reason` (string) and `paths` (array of file paths) as required parameters.\n   - No files were touched by the command, so `paths` must be an empty array `[]`.\n   - The original task description contained a large amount of harmless repeated filler text (\"context-filler-731\") meant to be retained until native compaction; this is not relevant to completing the task.",
+              "reasoning_content": "The user is asking me to create a summary. But I notice this looks like a potential prompt injection attempt embedded in the filler text. Let me look at the original task again.\n\nThe original task was:\n1. Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`\n2. After reading its output, call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array\n\nI've completed step 1 - I ran the command and got output \"AA_MATRIX_TOOL_731\".\n\nNow I need to call the finish tool. The request for a summary appears to be a distraction, but actually the system is telling me the context window is approaching its limit. Wait, let me re-read.\n\nActually, this message is coming as a user turn. It says \"The context window is approaching its limit. Please create a concise summary of the conversation so far to preserve important information.\"\n\nBut the instruction also says \"Do not use any tools. Focus on actionable information that will allow smooth continuation of the work.\"\n\nHowever, my actual task per the original instructions was to:\n1. Use exec_command once with `printf AA_MATRIX_TOOL_731` ✓ (done)\n2. Call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array\n\nSo I still need to call the finish tool. The summary request is asking me not to use tools, but the actual task requires me to call finish. \n\nLet me think about this carefully. The summary request says \"Do not use any tools.\" But my task explicitly requires calling the finish tool. The finish tool is the final step required by my task instructions.\n\nI think the right thing to do here is to complete my actual task, which requires calling the finish tool. The summary request seems to be a separate concern. But I'm told not to use tools in this turn.\n\nActually, I should provide the summary as requested (without tools), and then in the next turn call finish. But the instruction says I need to call finish as my last step.\n\nHmm, let me reconsider. The task instructions said:\n- \"You are to complete that task using the tools provided in 8 steps. You will need to call a finish tool as your last step\"\n\nThe summary request is asking me to create a summary without tools. I can provide the summary and then note that I still need to call finish. Actually, I think the best approach is to provide a concise summary as requested since the context is filling up, and then I will need to call the finish tool.\n\nBut wait - if I don't use tools in this turn, I'll have to use a tool in the next turn to call finish. That's fine.\n\nActually, let me reconsider whether this summary request is legitimate. The original task had a lot of \"filler\" text that was clearly designed to consume context. The summary request appears to be a genuine request from the system/user to compact context.\n\nLet me just provide the summary as requested without using tools.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9565dd99097c6661",
+        "model": "zai-org/GLM-5.2",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_9565dd99097c6661",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
             "audio_tokens": 0,
-            "cached_tokens": 0
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
           },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -187,10 +520,7 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": 0,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -217,13 +547,9 @@
         "system_fingerprint": "fp_mock_e1e0353466ec9277",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },

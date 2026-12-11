@@ -73,6 +73,7 @@ Google's Gemini SDK uploads files through the gateway into the Google project be
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `TOKEDEX_STATE_DIR` | Absolute path of the gateway's state directory, which holds the saved master key | `~/.tokedex`; `/home/node/.tokedex` in the container |
+| `TOKEDEX_MASTER_KEY_SAVE` | `on` (or `1`, `true`, `yes`) saves the master key as `master-key` in the state directory. `off` (or `0`, `false`, `no`) never reads or writes that file, and needs `TOKEDEX_MASTER_KEY` only on the first start and to rotate the key. See [Master key](hardening.md#master-key). | `on`; `off` in the Helm chart |
 | `TOKEDEX_SPEND_SPILL_DIR` | Where the gateway keeps spend on disk when it cannot write to the ledger yet. Replicas can share one directory. | `~/.tokedex/spend-unwritten`; with Postgres, `~/.tokedex/state/spend-unwritten` |
 | `TOKEDEX_CONTROL_JOURNAL_MAX_AGE_SECONDS` | How long Postgres keeps audit log entries | 30 days |
 | `TOKEDEX_CONTROL_JOURNAL_MAX_EVENTS` | How many audit log entries Postgres keeps | No limit |
@@ -154,6 +155,7 @@ The Helm chart's bundled Redis uses authentication, append-only persistence and 
 | `TOKEDEX_DATABASE_MIGRATE` | `postgresql.migrationMode` |
 | `TOKEDEX_CATALOGUE_UPGRADE` | `catalogue.upgrade` |
 | `TOKEDEX_CATALOGUE_ACKNOWLEDGE` | `catalogue.acknowledge` |
+| `TOKEDEX_MASTER_KEY_SAVE` | `secrets.saveMasterKey`: `false` (the default) sets `off`, `true` sets `on` |
 | Verifier root, fingerprint key and password pepper | Keys of the Secret named in `secrets.existingSecret` |
 | KEK | `custody.mode: file` keeps it on the volume claim; `custody.mode: kms` with `custody.kmsKeyId` uses AWS KMS |
 | Several replicas | `replicaCount` or `autoscaling`, with Postgres and `persistence.accessMode: ReadWriteMany` |

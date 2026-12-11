@@ -28,7 +28,7 @@ function routed(providerId: string, providerDialectIds: readonly string[], card:
   }
   throw new Error(`the shipped catalogue has no ${providerId} route with the needed trait`);
 }
-const OPENAI = routed('openai', ['openai.responses', 'openai.chat-completions'], (prices) => prices.cacheWrite !== null && prices.tiers.length > 0);
+const OPENAI = routed('openai', ['openai.responses'], (prices) => prices.cacheWrite !== null && prices.tiers.length > 0);
 const ANTHROPIC = routed('anthropic', ['anthropic.messages'], (prices) => prices.cacheWrite !== null && prices.cacheWriteLong !== null);
 const GOOGLE = routed('google', ['google.generate-content'], () => true);
 const openai = { compiledConfigurationDigest: SHIPPED, providerId: 'openai', upstreamModelId: OPENAI.upstreamModelId, providerDialectId: 'openai.responses', standardTextBillingContext: true, usageComplete: true, quantities: { inputTokens: 1_000, outputTokens: 50, cachedReadTokens: 100, cacheWriteTokens: 200, reasoningTokens: 20 } };
@@ -45,15 +45,13 @@ const usage = {
 const expectedNano = (endpointId: string, priced: PricedUsage) => Number(nanoFromPicoCeil(priceUsage(priced, compilePriceCard(cardInputOf(priceOf(endpointId)!), endpointId))));
 const AMOUNTS = {
   openaiResponses: expectedNano(OPENAI.endpoints[0]!, usage.openai),
-  openaiChat: expectedNano(OPENAI.endpoints[1]!, usage.openai),
   anthropic: expectedNano(ANTHROPIC.endpoints[0]!, usage.anthropic),
   google: expectedNano(GOOGLE.endpoints[0]!, usage.google),
 };
 
-test('native billing partitions price cached input and reasoning exactly once across four catalogue routes', () => {
+test('native billing partitions price cached input and reasoning exactly once across three catalogue routes', () => {
   assert.ok(Object.values(AMOUNTS).every((amount) => amount > 0));
   assert.deepEqual(estimate({ ...openai, providerDialectId: 'openai.responses' }), { status: 'estimated', rateSnapshotDigest: digest, profileId: OPENAI.endpoints[0], amountNanoUsd: AMOUNTS.openaiResponses });
-  assert.deepEqual(estimate({ ...openai, providerDialectId: 'openai.chat-completions' }), { status: 'estimated', rateSnapshotDigest: digest, profileId: OPENAI.endpoints[1], amountNanoUsd: AMOUNTS.openaiChat });
   assert.deepEqual(estimate(anthropic), { status: 'estimated', rateSnapshotDigest: digest, profileId: ANTHROPIC.endpoints[0], amountNanoUsd: AMOUNTS.anthropic });
   assert.deepEqual(estimate(google), { status: 'estimated', rateSnapshotDigest: digest, profileId: GOOGLE.endpoints[0], amountNanoUsd: AMOUNTS.google });
 });

@@ -30,8 +30,8 @@ export function nativeUsageCases({ cells }: NativeData): any[] {
   const overcountedStream = frame({ ...chunk, choices: [{ index: 0, delta: { role: 'assistant', content: '' }, finish_reason: null }] })
     + frame({ ...chunk, choices: [{ index: 0, delta: {}, finish_reason: 'length' }] })
     + frame({ ...chunk, choices: [], usage: overcounted }) + 'data: [DONE]\n\n';
-  // Native OpenAI Chat takes reasoning over a reasoning_content that disagrees with it; only the
-  // compiled OpenAI-compatible lane (custom-chat-reasoning-aliases) refuses the same pair.
+  // No OpenAI Chat deployment is installed, so the Chat template is an OpenAI-compatible host, whose
+  // lane refuses a reasoning_content that disagrees with reasoning. Native Chat's preference is a codec test.
   const aliased = { ...buffered, choices: [{ ...buffered.choices[0], message: { ...buffered.choices[0].message, reasoning: 'Think first.', reasoning_content: 'Think twice.' } }] };
   const aliasedStream = frame({ ...chunk, choices: [{ index: 0, delta: { role: 'assistant', reasoning: 'Think first.', reasoning_content: 'Think twice.' }, finish_reason: null }] })
     + frame({ ...chunk, choices: [{ index: 0, delta: { content: 'ready' }, finish_reason: 'stop' }] })
@@ -48,8 +48,8 @@ export function nativeUsageCases({ cells }: NativeData): any[] {
     entry('Chat clamps a reasoning count above its completion tokens', chatCell,
       { json: { ...buffered, choices: [{ ...buffered.choices[0], finish_reason: 'length' }], usage: overcounted } }),
     entry('Chat stream clamps a reasoning count above its completion tokens', chatCell, { text: overcountedStream }, true),
-    entry('Chat natively takes reasoning over a disagreeing reasoning_content', chatCell, { json: aliased }),
-    entry('Chat stream natively takes reasoning over a disagreeing reasoning_content', chatCell, { text: aliasedStream }, true),
+    { ...entry('Chat on a compatible host refuses a reasoning_content that disagrees with reasoning', chatCell, { json: aliased }, false, false), errorStatus: 502 },
+    { ...entry('Chat stream on a compatible host refuses a reasoning_content that disagrees with reasoning', chatCell, { text: aliasedStream }, true, false), errorStatus: 502 },
     entry('Chat reports Anthropic cache writes', anthropic, { json: message }),
     entry('Responses fills missing counters beside known cache reads', direct, { json: partial }),
     entry('Responses refuses Chat prediction usage without a wire field', cellFor('chat', responses),
@@ -66,6 +66,17 @@ export function nativeCases({ cells }: NativeData): any[] {
       name: `${cell.clientDialect} over ${cell.dialect} ${streaming ? 'stream' : 'create'} ${tools ? 'tools' : 'text'}`,
       operation, input: request(cell, streaming, tools), cell, accepted: true,
       fixtures: [tools ? nativeToolFixture(cell, streaming) : nativeFixture(cell, streaming)],
+    });
+  }
+  // A Chat Group may target its model's Responses deployment, so Chat JSON output travels as text.format.
+  const chatOverResponses = cells.find((cell: any) => cell.name === 'responses' && cell.clientDialect === 'openai.chat-completions');
+  const schema = { type: 'object', properties: { nonce: { type: 'integer' } }, required: ['nonce'], additionalProperties: false };
+  for (const [label, response_format] of <any[]>[['object', { type: 'json_object' }], ['schema', { type: 'json_schema', json_schema: { name: 'reply', strict: true, schema } }]]) {
+    for (const streaming of [false, true]) cases.push({
+      name: `Chat JSON ${label} over Responses ${streaming ? 'stream' : 'create'}`,
+      operation: `native.${nativeResources[chatOverResponses.clientDialect]}.${streaming ? 'stream' : 'create'}`,
+      input: { ...request(chatOverResponses, streaming), messages: [{ role: 'user', content: 'Reply with a JSON nonce.' }], response_format },
+      cell: chatOverResponses, accepted: true, fixtures: [nativeFixture(chatOverResponses, streaming, '{"nonce":0}')],
     });
   }
   const responses = cells.find((cell: any) => cell.name === 'responses' && cell.clientDialect === 'openai.responses');

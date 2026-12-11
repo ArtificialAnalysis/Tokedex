@@ -920,7 +920,7 @@ describe('control API: pricing calls made with no price', () => {
   });
 
   it('covers a custom model’s historical usage with its own price only for the same upstream', async () => {
-    const declaration = { publicModelId: 'team/retarget', provider: 'openai', upstreamModelId: 'original-upstream', protocol: 'openai.chat-completions' };
+    const declaration = { publicModelId: 'team/retarget', provider: 'openai', upstreamModelId: 'original-upstream', protocol: 'openai.responses' };
     const harness = await accessHarness({ customModels: [declaration] });
     try {
       const listedModels = await call(harness, 'GET', '/control/compiled/custom-models', MASTER);

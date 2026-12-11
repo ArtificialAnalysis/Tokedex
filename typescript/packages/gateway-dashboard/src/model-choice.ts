@@ -93,6 +93,10 @@ export interface CatalogueClientProfile {
   readonly reasoningSummaries?: readonly string[];
   readonly reasoningModes: readonly string[];
   readonly toolNamespaceModes?: readonly ('strict' | 'best_effort')[];
+  readonly toolSearch?: true;
+  readonly supportsScopedChatCaching?: true;
+  readonly maxToolDefinitions?: number;
+  readonly requiresExplicitToolChoice?: true;
   readonly fidelityModes: readonly ('strict' | 'best_effort')[];
   readonly contextWindowTokens?: number;
   readonly maxOutputTokens?: number;

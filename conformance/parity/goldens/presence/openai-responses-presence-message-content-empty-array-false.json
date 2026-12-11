@@ -26,9 +26,9 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
-          "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "gpt-5.3-codex",
+          "x-tokedex-deployment": "openai-responses--chat-latest--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "chat-latest",
           "x-tokedex-provider": "openai",
           "x-tokedex-strategy": "routing.single.v1"
         },
@@ -64,6 +64,12 @@
             "output_tokens_details": {
               "reasoning_tokens": 0
             }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "openai:responses",
+            "fidelity": "native",
+            "degradations": []
           }
         }
       }
@@ -74,7 +80,7 @@
       "method": "POST",
       "url": "https://api.openai.com/v1/responses",
       "body": {
-        "model": "gpt-5.3-codex",
+        "model": "chat-latest",
         "input": [
           {
             "type": "message",
@@ -129,8 +135,14 @@
           "reasoning_tokens": 0
         },
         "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "openai:responses"
       }
     }
   },
-  "caseDigest": "4e5b43e5f44398efde0dad91116ae4b48c7ee1a3d4a3b2b9dc8d4c2b2ae4d285"
+  "caseDigest": "27977e7f711ee87da7f11358c2dda62ab4602f98aff9d0b4e91a0714e218f441"
 }

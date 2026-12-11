@@ -361,6 +361,34 @@ describe('first-run wiring: the supplied key reaches the config only as a verifi
 // `runFirstRunInit` is the whole shipped first run minus the terminal, so these
 // hold the ORDER — which is the actual security property. `cli.ts` only supplies
 // readline and `process.stdin.isTTY`.
+describe('runFirstRunInit: interactive with TOKEDEX_MASTER_KEY_SAVE=off', () => {
+  const credentials = [{ name: 'OPENAI_API_KEY', kind: 'key', providers: ['openai'] }] as const;
+  const neverAsk: PromptIo = {
+    ask: async (question) => assert.fail(`asked before refusing: ${question}`),
+    askHidden: async (question) => assert.fail(`asked before refusing: ${question}`),
+  };
+
+  it('refuses without the env var before asking anything, generating and showing nothing', async () => {
+    await assert.rejects(
+      runFirstRunInit(neverAsk, { compiledCredentials: credentials, env: testEnv({ TOKEDEX_MASTER_KEY_SAVE: 'off' }), interactive: true,
+        generateMasterKey: neverGenerate, defaultPort: 4000, print: () => assert.fail('printed') }),
+      /TOKEDEX_MASTER_KEY_SAVE is off, so setup requires TOKEDEX_MASTER_KEY/u,
+    );
+  });
+
+  it('takes the env var without showing it or asking for it again', async () => {
+    const io = scriptedIo(['sk-provider', '4000']);
+    const printed: string[] = [];
+    const result = await runFirstRunInit(io, { compiledCredentials: credentials,
+      env: testEnv({ TOKEDEX_MASTER_KEY_SAVE: 'off', [MASTER_KEY_ENV]: SUPPLIED_KEY }),
+      interactive: true, generateMasterKey: neverGenerate, defaultPort: 4000, print: (line) => printed.push(line) });
+    assert.equal(result.masterKeyDisplayed, false);
+    assert.equal(result.state.config.server.masterKeyVerifier, computeMasterKeyVerifier(SUPPLIED_KEY, ROOT_ENV));
+    assert.equal(io.asked.length, 2, 'no re-entry prompt');
+    assert.ok(!printed.join('\n').includes(SUPPLIED_KEY));
+  });
+});
+
 describe('runFirstRunInit: the order the shipped first run happens in', () => {
   const WIZARD_ANSWERS: ReadonlyArray<string> = ['sk-provider', '4000'];
 

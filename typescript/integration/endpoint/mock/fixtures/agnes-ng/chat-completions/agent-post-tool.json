@@ -1,0 +1,41 @@
+{
+  "key": "agent-post-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "agnes-ng",
+  "responses": {
+    "agnes-2.5-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\nAA_MATRIX_TOOL_731 — 97 is prime.",
+              "reasoning_content": "The user has instructed me to run `printf AA_MATRIX_TOOL_731` exactly once via the shell tool, read stdout, and reply with AA_MATRIX_TOOL_731 along with a statement saying 97 is prime.\n\nThe shell call was already made in the previous turn (the tool call and its result are shown in the conversation). The task says \"use the shell tool exactly once.\" The tool has already been called once and returned `AA_MATRIX_TOOL_731`. Should I call it again?\n\nLooking at the conversation: the assistant already called bash with `printf AA_MATRIX_TOOL_731` and received output. That call was made in the context of a previous turn (as part of the compacted session). The instruction \"use the shell tool exactly once\" — since the tool has already been used once, I shouldn't use it again. The output has been read: `AA_MATRIX_TOOL_731`.\n\nSo the final reply should be: AA_MATRIX_TOOL_731 and a statement saying 97 is prime.\n\nSince the tool call has already been executed (exactly once), I just need to provide the final answer. 97 is prime — let me verify: 97 is not divisible by 2, 3, 5, 7 (7×13=91, 7×14=98). sqrt(97)≈9.85. So 97 is prime. Correct.\n",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_4270a190d1734d8d",
+        "model": "agnes-2.5-pro",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

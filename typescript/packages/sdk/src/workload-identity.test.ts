@@ -21,6 +21,12 @@ function provider(exchangeStatus: number | ((n: number) => number) = 200, expire
     }
     upstream.push(request.headers.get('authorization'));
     hosts.push(new URL(request.url).host);
+    // A provider may serve an unlisted model on its Responses API, so answer in the shape the request asked for.
+    if (new URL(request.url).pathname.endsWith('/responses')) {
+      return Response.json({ id: 'resp_fixture', object: 'response', created_at: 1, status: 'completed', model: 'fixture-upstream',
+        output: [{ type: 'message', id: 'msg_fixture', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'hosted', annotations: [] }] }],
+        usage: { input_tokens: 3, output_tokens: 2, total_tokens: 5 } });
+    }
     return Response.json({ id: 'chatcmpl_fixture', object: 'chat.completion', created: 1, model: 'fixture-upstream',
       choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: 'hosted' } }],
       usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 } });

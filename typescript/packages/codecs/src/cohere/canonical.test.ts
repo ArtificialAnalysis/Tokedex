@@ -152,7 +152,18 @@ describe('Cohere v2 Chat request', () => {
     });
   });
 
-
+  it('replays every reasoning text as tool_plan to a model without a thinking mode, and still refuses another provider\'s signed state', () => {
+    const encodeToPlan = (input: readonly InputItem[]) =>
+      (encodeCohereRequest({ model: MODEL, input, tools: [WEATHER_TOOL] }, egress(), { reasoningAsToolPlan: true }) as { messages: unknown[] }).messages[1];
+    assert.deepEqual(encodeToPlan(TOOL_TURN), {
+      role: 'assistant',
+      tool_plan: 'The user wants weather.\n\nI will call get_weather for Paris.',
+      tool_calls: [{ id: 'call_fixture_1', type: 'function', function: { name: 'get_weather', arguments: '{"city":"Paris"}' } }],
+    });
+    const signed: InputItem = { type: 'reasoning', assistantMessageId: 'a1', summary: [],
+      content: [{ type: 'reasoning_text', text: 'Signed.' }], providerState: [{ type: 'anthropic.thinking', signature: 'fixture-signature' }] };
+    assert.throws(() => encodeToPlan([TOOL_TURN[0]!, signed, TOOL_TURN[3]!, TOOL_TURN[4]!]), FidelityError);
+  });
 
   it('takes only safety_mode and priority as native options, checked, and never over a canonical field', () => {
     const body = encode({ input: 'Hi', providerOptions: { other: { cohere: { safety_mode: 'STRICT', priority: 2 } } } });
@@ -182,7 +193,44 @@ describe('Cohere v2 Chat request', () => {
     }
   });
 
+  it('drops what a Messages caller sends for Anthropic alone at best effort with Cohere\'s report codes, and refuses it under strict', () => {
+    const marker = { type: 'prompt_cache_breakpoint' as const };
+    const plain = { input: [{ type: 'message' as const, role: 'user' as const, content: [{ type: 'input_text' as const, text: 'Hi' }] }], tools: [WEATHER_TOOL] };
+    const marked = {
+      input: [{ type: 'message' as const, role: 'user' as const, content: [{ type: 'input_text' as const, text: 'Hi', promptCacheBreakpoint: marker }] }],
+      tools: [{ ...WEATHER_TOOL, promptCacheBreakpoint: marker }],
+    };
+    const drops = [
+      ['public_beta_omitted', '$.providerOptions.anthropic.betas', { ...plain, providerOptions: { anthropic: { betas: ['fixture-beta'] } } }],
+      ['cache_control_omitted', '$.promptCacheBreakpoint', marked],
+      ['request_metadata_omitted', '$.metadata', { ...plain, metadata: { user_id: 'fixture-user' } }],
+      ['context_management_noop', '$.contextManagement', { ...plain, contextManagement: [{ type: 'clear_thinking_20251015' }] }],
+    ] as const;
+    for (const [name, path, request] of drops) {
+      const asked = request as unknown as Omit<CanonicalResponseRequest, 'model'>;
+      const report = analyzeCohereRequest({ model: MODEL, ...asked }, COHERE_PROFILE, 'best_effort');
+      assert.equal(report.fidelity, 'lossy_transform', name);
+      assert.deepEqual(report.degradations?.map((loss) => [loss.code, loss.path, loss.action]), [[`provider.degradation.cohere.${name}`, path, 'omit']]);
+      assert.deepEqual(encode(asked, 'best_effort'), encode(plain as unknown as Omit<CanonicalResponseRequest, 'model'>), name);
+      assert.deepEqual(refusedPaths(asked), [path], name);
+    }
+    // Any other Anthropic option is refused at best effort too.
+    assert.deepEqual(refusedPaths({ input: 'Hi', providerOptions: { anthropic: { betas: ['fixture-beta'], speed: 'fast' } } } as unknown as Omit<CanonicalResponseRequest, 'model'>, 'best_effort'), ['$.providerOptions.anthropic']);
+  });
 
+  it('drops a prompt-cache hint at best effort with Cohere\'s report code, and refuses it under strict', () => {
+    const hinted = { input: 'Hi', promptCache: { key: 'fixture-session' } } as const;
+    const strict = analyzeCohereRequest({ model: MODEL, ...hinted }, COHERE_PROFILE, 'strict');
+    assert.equal(strict.fidelity, 'unsupported');
+    assert.deepEqual(strict.issues.map(({ code, path }) => ({ code, path })), [{ code: 'provider.degradation.cohere.prompt_cache_hint_omitted', path: '$.promptCache' }]);
+    assert.throws(() => encode(hinted), FidelityError);
+    const best = analyzeCohereRequest({ model: MODEL, ...hinted }, COHERE_PROFILE, 'best_effort');
+    assert.equal(best.fidelity, 'lossy_transform');
+    assert.deepEqual(best.degradations.map(({ code, path, action }) => ({ code, path, action })), [{ code: 'provider.degradation.cohere.prompt_cache_hint_omitted', path: '$.promptCache', action: 'omit' }]);
+    assert.deepEqual(encode(hinted, 'best_effort'), encode({ input: 'Hi' }));
+    // A hint whose every member is null asks for nothing.
+    assert.equal(analyzeCohereRequest({ model: MODEL, input: 'Hi', promptCache: { key: null } }, COHERE_PROFILE, 'strict').fidelity, 'native');
+  });
 });
 
 // A buffered Cohere response with thinking, a tool plan, a call and a citation

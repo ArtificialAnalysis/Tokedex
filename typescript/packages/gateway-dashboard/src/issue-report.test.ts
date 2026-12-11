@@ -34,3 +34,8 @@ test('issue report handles unavailable endpoint data and missing commit without 
   const body = new URLSearchParams(issueReportUrl({ release: { environment: 'production' } }).split('?')[1]).get('body');
   assert.ok(body?.includes('Environment: production\r\nCommit: not reported'));
 });
+
+test('issue report names the release a signed-in read reported, before its environment', () => {
+  const body = new URLSearchParams(issueReportUrl({ release: { environment: 'production' } }, undefined, '0.4.1').split('?')[1]).get('body');
+  assert.ok(body?.includes('Version: 0.4.1\r\nEnvironment: production\r\nCommit: not reported'));
+});

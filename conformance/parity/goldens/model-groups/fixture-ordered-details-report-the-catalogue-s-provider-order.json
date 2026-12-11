@@ -25,54 +25,37 @@
           "native_batch": [
             {
               "operation": "chat.completions",
-              "status": "supported",
-              "available": true
+              "status": "unverified",
+              "available": false,
+              "unavailableReason": "unverified"
             }
           ],
-          "context_window": 1048576,
-          "max_input_tokens": 1048576,
+          "context_window": 262144,
+          "max_input_tokens": 262144,
           "provider_ids": [
-            "baseten",
             "coreweave",
             "deepinfra",
-            "novita"
+            "parasail",
+            "siliconflow"
           ],
           "routing": {
             "strategy": "routing.ordered.v1",
             "set_by": "catalogue",
             "order": [
-              "novita",
+              "siliconflow",
+              "parasail",
               "coreweave",
-              "baseten",
               "deepinfra"
             ]
           },
           "providers": [
             {
-              "id": "baseten",
-              "client_dialect_ids": [
-                "anthropic.messages"
-              ],
-              "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731",
-              "context_window": 1048576,
-              "reasoning_efforts": [
-                "none",
-                "minimal",
-                "low",
-                "medium",
-                "high",
-                "xhigh",
-                "max"
-              ],
-              "native_batch": false
-            },
-            {
               "id": "coreweave",
               "client_dialect_ids": [
                 "anthropic.messages"
               ],
-              "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731",
-              "context_window": 262144,
+              "upstream_model_id": "google/gemma-4-26B-A4B-it",
+              "context_window": 262000,
               "reasoning_efforts": [
                 "none",
                 "minimal",
@@ -89,35 +72,33 @@
               "client_dialect_ids": [
                 "anthropic.messages"
               ],
-              "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731",
-              "context_window": 1048576,
+              "upstream_model_id": "google/gemma-4-26B-A4B-it",
+              "context_window": 262144,
               "reasoning_efforts": [
-                "none",
-                "minimal",
                 "low",
                 "medium",
-                "high",
-                "xhigh",
-                "max"
+                "high"
               ],
-              "native_batch": true
+              "native_batch": false
             },
             {
-              "id": "novita",
+              "id": "parasail",
               "client_dialect_ids": [
                 "anthropic.messages"
               ],
-              "upstream_model_id": "deepseek/deepseek-v4-flash-0731",
-              "context_window": 1048576,
-              "reasoning_efforts": [
-                "none",
-                "minimal",
-                "low",
-                "medium",
-                "high",
-                "xhigh",
-                "max"
+              "upstream_model_id": "google/gemma-4-26B-A4B-it",
+              "context_window": 128000,
+              "reasoning_efforts": [],
+              "native_batch": false
+            },
+            {
+              "id": "siliconflow",
+              "client_dialect_ids": [
+                "anthropic.messages"
               ],
+              "upstream_model_id": "google/gemma-4-26B-A4B-it",
+              "context_window": 262000,
+              "reasoning_efforts": [],
               "native_batch": false
             }
           ]
@@ -130,49 +111,32 @@
     "accepted": true,
     "result": {
       "client_dialect_id": "anthropic.messages",
-      "context_window": 1048576,
+      "context_window": 262144,
       "created": 0,
       "id": "fixture/ordered",
-      "max_input_tokens": 1048576,
+      "max_input_tokens": 262144,
       "native_batch": [
         {
-          "available": true,
+          "available": false,
           "operation": "chat.completions",
-          "status": "supported"
+          "status": "unverified",
+          "unavailableReason": "unverified"
         }
       ],
       "object": "model",
       "owned_by": "tokedex",
       "provider_ids": [
-        "baseten",
         "coreweave",
         "deepinfra",
-        "novita"
+        "parasail",
+        "siliconflow"
       ],
       "providers": [
         {
           "client_dialect_ids": [
             "anthropic.messages"
           ],
-          "context_window": 1048576,
-          "id": "baseten",
-          "native_batch": false,
-          "reasoning_efforts": [
-            "none",
-            "minimal",
-            "low",
-            "medium",
-            "high",
-            "xhigh",
-            "max"
-          ],
-          "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731"
-        },
-        {
-          "client_dialect_ids": [
-            "anthropic.messages"
-          ],
-          "context_window": 262144,
+          "context_window": 262000,
           "id": "coreweave",
           "native_batch": false,
           "reasoning_efforts": [
@@ -184,50 +148,48 @@
             "xhigh",
             "max"
           ],
-          "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731"
+          "upstream_model_id": "google/gemma-4-26B-A4B-it"
         },
         {
           "client_dialect_ids": [
             "anthropic.messages"
           ],
-          "context_window": 1048576,
+          "context_window": 262144,
           "id": "deepinfra",
-          "native_batch": true,
-          "reasoning_efforts": [
-            "none",
-            "minimal",
-            "low",
-            "medium",
-            "high",
-            "xhigh",
-            "max"
-          ],
-          "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731"
-        },
-        {
-          "client_dialect_ids": [
-            "anthropic.messages"
-          ],
-          "context_window": 1048576,
-          "id": "novita",
           "native_batch": false,
           "reasoning_efforts": [
-            "none",
-            "minimal",
             "low",
             "medium",
-            "high",
-            "xhigh",
-            "max"
+            "high"
           ],
-          "upstream_model_id": "deepseek/deepseek-v4-flash-0731"
+          "upstream_model_id": "google/gemma-4-26B-A4B-it"
+        },
+        {
+          "client_dialect_ids": [
+            "anthropic.messages"
+          ],
+          "context_window": 128000,
+          "id": "parasail",
+          "native_batch": false,
+          "reasoning_efforts": [],
+          "upstream_model_id": "google/gemma-4-26B-A4B-it"
+        },
+        {
+          "client_dialect_ids": [
+            "anthropic.messages"
+          ],
+          "context_window": 262000,
+          "id": "siliconflow",
+          "native_batch": false,
+          "reasoning_efforts": [],
+          "upstream_model_id": "google/gemma-4-26B-A4B-it"
         }
       ],
       "routing": {
         "order": [
-          "novita",
+          "siliconflow",
+          "parasail",
           "coreweave",
-          "baseten",
           "deepinfra"
         ],
         "set_by": "catalogue",
@@ -235,5 +197,5 @@
       }
     }
   },
-  "caseDigest": "1dcc0d8c26dc4b3d1f80f9cd78895caabc41feb247181cb200dce08b5220cb21"
+  "caseDigest": "1c245ef685aff810d03f47c6830fb023cc77d944008c72089961e7630ca4224a"
 }

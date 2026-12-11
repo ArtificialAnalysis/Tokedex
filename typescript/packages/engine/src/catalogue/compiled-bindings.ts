@@ -29,6 +29,8 @@ export interface TrustedAdapterImplementation {
   assertBinding(identity: CompiledBindingIdentity): void;
   resolveRequestGuard(operation: CompiledOperationContract, capabilityIds: readonly string[]): CompiledRequestGuard;
   resolveChatControlApplicability(operation: CompiledOperationContract): boolean;
+  /** Native Chat carries a caller-scoped prompt cache key. */
+  readonly supportsScopedChatCaching?: true;
   /** Whether this adapter supplies an output limit when the request omits it. */
   hasOutputTokenDefault?(deploymentId: string): boolean;
   /**
@@ -263,6 +265,7 @@ function snapshotImplementation(implementation: TrustedAdapterImplementation): T
     implementationId: implementation.implementationId,
     providerId: implementation.providerId,
     manifests: deepFreeze(structuredClone(implementation.manifests)),
+    ...(implementation.supportsScopedChatCaching === true ? { supportsScopedChatCaching: true as const } : {}),
     assertBinding: captureMethod(implementation, implementation.assertBinding, 'trusted adapter implementation.assertBinding'),
     resolveRequestGuard: captureMethod(implementation, implementation.resolveRequestGuard, 'trusted adapter implementation.resolveRequestGuard'),
     resolveChatControlApplicability: captureMethod(implementation, implementation.resolveChatControlApplicability, 'trusted adapter implementation.resolveChatControlApplicability'),

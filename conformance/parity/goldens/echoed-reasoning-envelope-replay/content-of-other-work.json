@@ -1,0 +1,169 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "echoed-reasoning-envelope-replay/content-of-other-work",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "qwen/qwen3.7-plus",
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "input": [
+            {
+              "type": "message",
+              "role": "system",
+              "content": "<5059 chars>"
+            },
+            {
+              "type": "message",
+              "role": "user",
+              "content": "<2134 chars>"
+            },
+            {
+              "type": "message",
+              "role": "user",
+              "content": "<501 chars>"
+            },
+            {
+              "type": "message",
+              "role": "user",
+              "content": "<user_query>\nCreate a file hello.py that prints gateway-ok, run it with python3, and reply with its output.\n</user_query>"
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_8f0426dcaca1451da208a7a9d58d3495",
+              "summary": [
+                {
+                  "type": "summary_text",
+                  "text": "Simple task: create hello.py printing \"gateway-ok\", run with python3, reply with output."
+                }
+              ],
+              "content": [
+                {
+                  "type": "reasoning_text",
+                  "text": "Other work."
+                }
+              ],
+              "encrypted_content": "tokedex.plain-reasoning.v1:U2ltcGxlIHRhc2s6IGNyZWF0ZSBoZWxsby5weSBwcmludGluZyAiZ2F0ZXdheS1vayIsIHJ1biB3aXRoIHB5dGhvbjMsIHJlcGx5IHdpdGggb3V0cHV0Lg=="
+            },
+            {
+              "type": "function_call",
+              "arguments": "{\"file_path\": \"/work/hello.py\", \"content\": \"print(\\\"gateway-ok\\\")\\n\"}",
+              "call_id": "call_37948b868a3d471aa5789988",
+              "name": "write"
+            },
+            {
+              "type": "function_call",
+              "arguments": "{\"command\": \"python3 /work/hello.py\", \"description\": \"Run hello.py with python3\"}",
+              "call_id": "call_4266f2d8862346e180d552d8",
+              "name": "run_terminal_command"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_37948b868a3d471aa5789988",
+              "output": "The file /work/hello.py has been created."
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_4266f2d8862346e180d552d8",
+              "output": "exit: 0\ngateway-ok\n"
+            }
+          ],
+          "reasoning": {
+            "effort": "medium"
+          },
+          "store": false,
+          "tools": [
+            {
+              "type": "function",
+              "name": "run_terminal_command",
+              "parameters": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "required": [
+                  "command",
+                  "description"
+                ],
+                "properties": {
+                  "command": {
+                    "description": "The bash command to run.",
+                    "type": "string"
+                  },
+                  "block_until_ms": {
+                    "description": "How long to wait for the command, in milliseconds, before moving it to the background. The default is 30000 (30 seconds). The maximum is 36000000. 0 starts the command in the background immediately. The wait includes shell startup.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "uint64",
+                    "minimum": 0
+                  },
+                  "description": {
+                    "description": "One short sentence that says what this command does and why you run it.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "description": "Run a bash command and return its output.\n\n- A command that is still running when block_until_ms ends moves to the background and keeps running. You get a task id.\n- If you cannot continue without the result, set block_until_ms longer than the command takes. Otherwise set it to 0 and do independent work while the command runs. You get a notification when it finishes, in a later tool result or in a new turn after your turn ends. To wait for it sooner, use get_command_or_subagent_output. You do not need `&` with block_until_ms. To react to each line of output while a script runs, use monitor.\n- A background command runs until it exits or until you stop it with kill_command_or_subagent. It is killed after 10 hours. When you stop it, the command gets SIGTERM, sent to its process group, then SIGKILL after about 1 second. Child processes that did not detach with `setsid` or `nohup` are also stopped.\n- If the output is longer than 20000 characters, the middle is cut. The result keeps the start and the end and gives the path of a log file with the full output."
+            },
+            {
+              "type": "function",
+              "name": "write",
+              "parameters": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "required": [
+                  "file_path",
+                  "content"
+                ],
+                "properties": {
+                  "file_path": {
+                    "description": "Absolute path of the file.",
+                    "type": "string"
+                  },
+                  "content": {
+                    "description": "The full content of the file.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "description": "Create a file or replace all of its content.\n\n- If the file exists, this tool replaces it. Read the file with read_file before you replace it.\n- The tool creates missing parent directories."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.input[4].encryptedContent",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.input[4].encryptedContent",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "231ded3df0d46725b488ccb7f82a31c62c42cd6cfe21e9167997dd233f4b6fde"
+}

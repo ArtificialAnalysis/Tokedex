@@ -219,6 +219,22 @@ describe('compiled gateway request id', () => {
     assert.deepEqual(starts.map(({ requestId, trajectoryId }) => trajectoryId === requestId), [true, true, true, true]);
   });
 
+  it('files a refused turn under the session its body names, with the task\'s served turns', async () => {
+    const records: OtelExportRecord[] = [];
+    const app = gateway({ observability: createObservabilityRecorder({ otelDrains: [{ name: 'capture', export: (_payload, call) => { if (call !== undefined) records.push(call); } }] }) });
+    const headers = { ...masterHeaders, 'x-tokedex-tags': 'agent:fixture' };
+    const tools = [{ type: 'function', function: { name: 'fixture_tool', parameters: { type: 'object', properties: {} } } }];
+    const served = await app.request('/v1/chat/completions', post(chat('Hi', { tools }), headers));
+    assert.equal(served.status, 200, await served.clone().text());
+    await served.text();
+    const refused = await app.request('/v1/chat/completions', post(chat('Hi', { tools, model: 'no-such-model' }), headers));
+    assert.equal(refused.status, 404);
+    await settle();
+    const starts = records.map((record): OtelSession => (record.kind === 'gateway_request_outcome' ? record : record.start));
+    assert.deepEqual(starts.map(({ sessionSource }) => sessionSource), ['fingerprint', 'fingerprint']);
+    assert.equal(new Set(starts.map(({ sessionId }) => sessionId)).size, 1, 'one session, refusal included');
+  });
+
 
   it('hands an embedder\'s sinks the id the response returns, with no limits or observability recorder', async () => {
     const events: Array<readonly [string, string]> = [];

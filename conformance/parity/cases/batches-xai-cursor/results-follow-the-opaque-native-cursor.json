@@ -16,29 +16,19 @@
     {
       "operation": "batches.create",
       "body": {
-        "model": "sdk-qualification-fc7e30059dcc64fc3fa80da1d7884863",
-        "operation": "chat.completions",
+        "model": "sdk-qualification-31abcf05be2ae6f01773f81d77bc373d",
+        "operation": "responses",
         "items": [
           {
             "customId": "first",
             "body": {
-              "messages": [
-                {
-                  "role": "user",
-                  "content": "Fixture."
-                }
-              ]
+              "input": "Fixture."
             }
           },
           {
             "customId": "last",
             "body": {
-              "messages": [
-                {
-                  "role": "user",
-                  "content": "Fixture."
-                }
-              ]
+              "input": "Fixture."
             }
           }
         ]
@@ -69,7 +59,7 @@
             "batch_request_id": "first",
             "batch_result": {
               "response": {
-                "chat_get_completion": {
+                "responses": {
                   "id": "fixture-response"
                 }
               }

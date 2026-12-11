@@ -42,9 +42,14 @@ describe('google client: URL + auth', () => {
     );
   });
 
-
-
-
+  test('a compiled GenerateContent host owns its typed provider errors', async () => {
+    const { fetch } = recordingFetch(() => Response.json({ error: { status: 'RESOURCE_EXHAUSTED' } }, { status: 429 }));
+    const provider = createCompiledGoogleClient('google.generate-content.request.v2', {
+      providerId: 'fixture-host', fetch, authorize: staticRequestAuthorizer({ type: 'bearer', header: 'authorization' }, () => 'fixture-token'),
+    }, () => {});
+    await assert.rejects(provider.chat(basicReq, ctx()), (error: unknown) =>
+      error instanceof RouterError && error.data.kind === 'Provider' && error.data.provider === 'fixture-host' && error.data.statusCode === 429);
+  });
 
   test('adapter-owned authentication headers cannot be overridden by static headers', async () => {
     const { fetch: f, calls } = recordingFetch(() => new Response(JSON.stringify(okBody), { status: 200 }));
@@ -524,6 +529,20 @@ describe('google client: error classification', () => {
   });
 
 
+
+  test('RESOURCE_EXHAUSTED 429 takes its wait from RetryInfo when no Retry-After header names one', async () => {
+    const error = {
+      code: 429, status: 'RESOURCE_EXHAUSTED', message: 'quota',
+      details: [
+        { '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [] },
+        { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '24.5s' },
+      ],
+    };
+    const bodyOnly = await classify(429, { error });
+    const withHeader = await classify(429, { error }, { 'Retry-After': '3' });
+    assert.equal(bodyOnly.kind === 'Provider' ? bodyOnly.retryAfterMs : undefined, 24_500);
+    assert.equal(withHeader.kind === 'Provider' ? withHeader.retryAfterMs : undefined, 3_000);
+  });
 
   test('INVALID_ARGUMENT 400 with reason API_KEY_INVALID → BadRequest with the credentialFault marker', async () => {
     const data = await classify(400, {

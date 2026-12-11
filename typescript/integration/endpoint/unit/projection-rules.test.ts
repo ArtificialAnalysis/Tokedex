@@ -27,10 +27,7 @@ import {
   summarizeRun,
 } from "../mock/gate-evidence.ts";
 import { allowed, cellParityClass } from "../mock/parity-classes.ts";
-import {
-  FIDELITY_RULES,
-  type FidelityRule,
-} from "../matrix/expected-error-rules.ts";
+import { type FidelityRule } from "../matrix/expected-error-rules.ts";
 
 // Removed projection rules must not accept old refusal rows on gateway variants.
 const ONE_SHOT =
@@ -509,10 +506,11 @@ test("selected scope rules survive caller mutation and reconstruct persisted ref
   }
 });
 
-// The bundled matrix's curl Chat cells on a route served only on its own
-// provider's native Chat wire, whose encrypted reasoning the removed
-// projection rules refused. A member replay leaves unready (a tenant-templated
-// host's) serves nothing in these runs, so it does not count.
+// The bundled matrix's curl Chat cells on a route served only on the
+// OpenAI-compatible Chat wire, whose encrypted reasoning the removed
+// projection rules refused. OpenAI itself serves no Chat deployment, so any
+// host on that wire stands in. A member replay leaves unready (a
+// tenant-templated host's) serves nothing in these runs, so it does not count.
 async function openAiChatCells() {
   const matrix = await buildMatrix();
   const { compiled } = readCatalogue();
@@ -533,9 +531,8 @@ async function openAiChatCells() {
       return (
         deployments.length > 0 &&
         deployments.every(
-          ({ providerId, providerDialectId }) =>
-            providerDialectId === "openai.chat-completions" &&
-            providerDialectId.startsWith(`${providerId}.`),
+          ({ providerDialectId }) =>
+            providerDialectId === "openai.chat-completions",
         ) &&
         ["non-agent-transcript-replay", "non-agent-one-shot"].every(
           (scenario) =>
@@ -658,24 +655,25 @@ test("every router row names its current runtime and legacy Worker refusals stay
 test("a row recorded before rows named their target is read with its run's target", async () => {
   const root = await mkdtemp(join(tmpdir(), "aa-projection-read-"));
   try {
-    // Stirrup's strict Chat tool-turn refusal at $.reasoning.effort, held
-    // to the Worker alone so the run's target decides the row.
-    const shipped = fixtureValue(
-      FIDELITY_RULES.find(
-        (rule) =>
-          rule.clients.includes("stirrup-agent") &&
-          rule.protocols.includes("chat-completions") &&
-          rule.paths?.includes("$.reasoning.effort") === true,
-      ),
-    );
-    const rules = [
+    // A strict Stirrup Chat tool-turn refusal at $.reasoning.effort, held
+    // to the Worker alone so the run's target decides the row. The rule and
+    // its invented slug are the test's own: dispositions read rows alone.
+    const slug = "fixture-lab/fixture-model";
+    const rules: FidelityRule[] = [
       {
-        ...shipped,
+        clients: ["stirrup-agent"],
+        exactPaths: true,
+        fidelities: ["strict"],
+        paths: ["$.reasoning.effort"],
+        protocols: ["chat-completions"],
+        runtimes: ["compiled"],
+        scenarios: ["agent-tool-turn"],
+        slugs: [slug],
+        status: 422,
         targets: ["worker-compiled"],
         refusalOnlyTargets: ["worker-compiled"],
       },
     ];
-    const slug = fixtureValue(shipped.slugs[0]);
     const TARGETED = cellKey({
       scenario: "agent-tool-turn",
       client: "stirrup-agent",

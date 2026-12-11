@@ -62,6 +62,11 @@ impl HttpTransport for Upstream {
         } else if request.url.ends_with("/converse") {
             json!({"output":{"message":{"role":"assistant","content":[{"text":"hosted"}]}},"stopReason":"end_turn",
                 "usage":{"inputTokens":3,"outputTokens":2,"totalTokens":5},"metrics":{"latencyMs":1}})
+        } else if request.url.ends_with("/responses") {
+            json!({"id":"resp_hosted","object":"response","created_at":1,"model":request.body["model"],"status":"completed",
+                "output":[{"type":"message","id":"msg_hosted","role":"assistant","status":"completed",
+                    "content":[{"type":"output_text","text":"hosted","annotations":[]}]}],
+                "usage":{"input_tokens":3,"output_tokens":2,"total_tokens":5}})
         } else if request.url.ends_with("/invoke") || request.url.ends_with("/messages") {
             json!({"id":"msg_hosted","type":"message","role":"assistant","model":"fixture-upstream","content":[{"type":"text","text":"hosted"}],
                 "stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":3,"output_tokens":2}})
@@ -126,6 +131,7 @@ fn hosting_provider() -> (String, String, String) {
     panic!("no installed provider can host a custom model on Chat Completions");
 }
 
+/// A provider hosting Chat Completions and Messages, but not Responses.
 fn chat() -> tokedex::wire::ChatCompletionsRequest {
     chat_model("team/hosted")
 }
@@ -1411,9 +1417,10 @@ async fn implicit_passthrough_stays_on_the_reviewed_static_key_apis() {
 
 #[tokio::test]
 async fn passthrough_prefers_an_eligible_native_api_and_validates_raw_ids() {
+    let provider = translating_chat_provider();
     let upstream = Arc::new(Upstream::default());
     let router = Router::builder()
-        .providers(["openai"])
+        .providers([&provider])
         .credentials(Arc::new(|name: &str| {
             (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "provider-key".into())
         }))
@@ -1426,18 +1433,11 @@ async fn passthrough_prefers_an_eligible_native_api_and_validates_raw_ids() {
         .create(chat_model(UPSTREAM))
         .await
         .unwrap();
-    let request: tokedex::wire::MessagesRequest = serde_json::from_value(json!({
-        "model": UPSTREAM, "max_tokens": 32, "messages": [{"role": "user", "content": "hi"}]
-    }))
-    .unwrap();
-    let error = router.messages().create(request).await.unwrap_err();
-    assert!(
-        matches!(&error, Error::Routing(refused) if refused.kind == GatewayErrorKind::NotFound)
-    );
-    assert!(
-        error.to_string().contains("no unique reviewed API"),
-        "{error}"
-    );
+    router
+        .responses()
+        .create(tokedex::wire::ResponsesRequest::new(UPSTREAM, "hi"))
+        .await
+        .unwrap();
     for malformed in [
         " model",
         "model\u{85}",
@@ -1457,9 +1457,11 @@ async fn passthrough_prefers_an_eligible_native_api_and_validates_raw_ids() {
         );
     }
     let sent = upstream.sent.lock().unwrap();
-    assert_eq!(sent.len(), 1);
-    assert_eq!(sent[0].provider, "openai");
-    assert!(sent[0].url.ends_with("/chat/completions"));
+    assert_eq!(sent.len(), 2);
+    for request in sent.iter() {
+        assert_eq!(request.provider, provider);
+        assert!(request.url.ends_with("/chat/completions"));
+    }
 }
 
 #[tokio::test]

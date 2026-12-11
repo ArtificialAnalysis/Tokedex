@@ -243,3 +243,21 @@ A new release compares its catalogue against the stored one (as `catalogue previ
 Set `TOKEDEX_CATALOGUE_UPGRADE=review` (or `catalogue.upgrade: review` in the chart) to require approval on every catalogue upgrade.
 
 After an adopted upgrade, the dashboard shows a **The installed catalogue was updated** banner with added, changed and removed model counts. Choose **Review catalogue changes** to inspect per-model changes, price changes, disabled entries and the backup of the replaced catalogue. An organisation Owner or Admin chooses **Acknowledge changes** to dismiss the banner; the new catalogue stays in place. You can view and dismiss the same reports with `catalogue status` and `catalogue acknowledge` in [Gateway commands](/gateway/commands).
+
+## Know when a release is out
+
+Once a day, each gateway replica asks GitHub for the newest Tokedex release. When a newer one is out, the dashboard shows organisation Owners and Admins a banner, and its **Help** section names the release for everyone signed in. `tdx doctor` and `tdx auth status` list it under `notices`, and, where `tdx` keeps saved profiles, its other commands print it on stderr at most once a day. The gateway never upgrades itself.
+
+The check reads the latest release from `api.github.com`, then that release's catalogue file from `raw.githubusercontent.com`, to say whether its catalogue change needs a check first. It sends nothing about your gateway: GitHub sees only the replica's address. A gateway built from source doesn't check. Without access to GitHub, the gateway shows nothing and logs one line a day.
+
+:::when platform=kubernetes
+
+To turn the check off, add `--set updateCheck.enabled=false` to `helm upgrade`, or set `updateCheck.enabled: false` in your values.
+
+:::
+
+:::when platform=docker,npm
+
+To turn the check off, set `TOKEDEX_UPDATE_CHECK=off` in the gateway's environment. With Compose, set it in `.env`, then run `docker compose up -d` so the container is recreated with it.
+
+:::

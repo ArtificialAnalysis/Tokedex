@@ -30,10 +30,12 @@ mod routing;
 mod serving;
 mod snowflake_hosts;
 mod snowflake_keypair;
+mod stop_emulation;
 mod strategy;
 mod tenant_slots;
 mod tool_admission;
 mod tool_custody;
+mod tool_namespace;
 mod vertex_hosts;
 mod workload_identity;
 
@@ -52,9 +54,13 @@ mod reference_tests;
 #[cfg(test)]
 mod refused_stop_tests;
 #[cfg(test)]
+mod responses_member_tests;
+#[cfg(test)]
 mod reviewed_chat_tests;
 #[cfg(test)]
 mod snowflake_engine_tests;
+#[cfg(test)]
+mod tool_effort_tests;
 #[cfg(test)]
 mod vertex_engine_tests;
 

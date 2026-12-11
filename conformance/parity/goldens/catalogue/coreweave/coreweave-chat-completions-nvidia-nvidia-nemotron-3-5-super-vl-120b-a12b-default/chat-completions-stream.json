@@ -27,7 +27,7 @@
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "coreweave-chat-completions--nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B",
           "x-tokedex-provider": "coreweave",
           "x-tokedex-strategy": "routing.single.v1"

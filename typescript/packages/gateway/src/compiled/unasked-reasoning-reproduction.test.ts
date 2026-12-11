@@ -95,7 +95,8 @@ for (const variant of variants) for (const dialect of ['chat', 'messages'] as co
       assert.equal(calls.length, 1, wire);
       assert.equal(calls[0]!.body.stream, stream);
       assert.equal(Object.hasOwn(calls[0]!.body, 'include'), false);
-      assert.equal(Object.hasOwn(calls[0]!.body, 'store'), false);
+      // A Chat or Messages client cannot name a stored response, so nothing is stored.
+      assert.equal(calls[0]!.body.store, false);
       assert.equal(Object.hasOwn(calls[0]!.body, 'reasoning'), false);
       assert.equal(result.status, 200, wire);
       assert.equal(/"error"/.test(wire), false, wire);
@@ -220,21 +221,34 @@ for (const dialect of ['chat', 'messages'] as const) test(`explicit ${dialect} e
     ], usage: { input_tokens: 2, output_tokens: 1, total_tokens: 3 } });
   });
   try {
-    const result = await app.request(dialect === 'chat' ? '/v1/chat/completions' : '/v1/messages', {
-      method: 'POST', headers: { authorization: 'Bearer master', 'content-type': 'application/json' },
+    const post = (policy: Record<string, string>) => app.request(dialect === 'chat' ? '/v1/chat/completions' : '/v1/messages', {
+      method: 'POST', headers: { authorization: 'Bearer master', 'content-type': 'application/json', ...policy },
       body: JSON.stringify({ model, max_tokens: 64, messages: [{ role: 'user', content: 'Hi' }], ...(dialect === 'chat' ? { reasoning_effort: 'high' } : { output_config: { effort: 'high' } }) }),
     });
+    const result = await post({ 'x-tokedex-fidelity-policy': 'strict' });
     const wire = await result.text();
     if (!acceptsEffort) {
       assert.equal(result.status, 422, wire);
       assert.match(wire, /reasoning effort.*not supported/);
       assert.equal(outbound, undefined);
+      // A Group that approves dropping the unbound effort serves it at its best-effort default, without the effort, and reports the loss.
+      const admission = selected.operation.fidelityAdmission;
+      if (admission.defaultMode !== 'best_effort' || !admission.degradationDecisions.some((decision) => decision.degradationId === 'drop-unbound-reasoning-effort')) return;
+      const dropped = await post({});
+      assert.equal(dropped.status, 200, await dropped.text());
+      // Read through a closure: the assertion above narrowed `outbound` to undefined, but the mock has set it since.
+      const sent = ((): Record<string, unknown> | undefined => outbound)();
+      assert.ok(sent !== undefined, 'the best-effort request is dispatched');
+      assert.equal((sent.reasoning as { effort?: unknown } | undefined)?.effort, undefined);
+      const report = JSON.parse(dropped.headers.get('x-tokedex-fidelity-v1') ?? 'null') as { policy: string; degradations: { path: string }[] } | null;
+      assert.equal(report?.policy, 'best_effort');
+      assert.ok(report?.degradations.some((degradation) => degradation.path === '$.reasoning.effort'), JSON.stringify(report));
       return;
     }
     assert.equal(result.status, 200, wire);
     assert.deepEqual(outbound?.reasoning, { effort: 'high' });
     assert.equal(Object.hasOwn(outbound!, 'include'), false);
-    assert.equal(Object.hasOwn(outbound!, 'store'), false);
+    assert.equal(outbound!.store, false);
   } finally { await runtime.close(); }
 });
 

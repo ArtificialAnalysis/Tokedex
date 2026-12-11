@@ -4,8 +4,8 @@
  * from the admitted deployment and operation.
  */
 export const POST_SDK_GATEWAY_CELLS_V2 = Object.freeze([
-  { id: 'openai-chat-buffered', groupId: 'openai-gpt-5-6-luna-chat', deploymentId: 'openai-chat-completions--gpt-5.6-luna--default', model: 'gpt-5.6-luna', publicModelId: 'openai/gpt-5.6-luna', providerDialectId: 'openai.chat-completions', stream: false },
-  { id: 'openai-chat-streamed', groupId: 'openai-gpt-5-6-luna-chat', deploymentId: 'openai-chat-completions--gpt-5.6-luna--default', model: 'gpt-5.6-luna', publicModelId: 'openai/gpt-5.6-luna', providerDialectId: 'openai.chat-completions', stream: true },
+  { id: 'openai-chat-buffered', groupId: 'openai-gpt-5-6-luna-chat', deploymentId: 'openai-responses--gpt-5.6-luna--default', model: 'gpt-5.6-luna', publicModelId: 'openai/gpt-5.6-luna', clientDialectId: 'openai.chat-completions', providerDialectId: 'openai.responses', stream: false },
+  { id: 'openai-chat-streamed', groupId: 'openai-gpt-5-6-luna-chat', deploymentId: 'openai-responses--gpt-5.6-luna--default', model: 'gpt-5.6-luna', publicModelId: 'openai/gpt-5.6-luna', clientDialectId: 'openai.chat-completions', providerDialectId: 'openai.responses', stream: true },
   { id: 'openai-responses-buffered', groupId: 'openai-gpt-5-6-luna-responses', deploymentId: 'openai-responses--gpt-5.6-luna--default', model: 'gpt-5.6-luna', publicModelId: 'openai/gpt-5.6-luna', providerDialectId: 'openai.responses', stream: false },
   { id: 'openai-responses-streamed', groupId: 'openai-gpt-5-6-luna-responses', deploymentId: 'openai-responses--gpt-5.6-luna--default', model: 'gpt-5.6-luna', publicModelId: 'openai/gpt-5.6-luna', providerDialectId: 'openai.responses', stream: true },
   { id: 'anthropic-messages-buffered', groupId: 'anthropic-claude-sonnet-5-messages', deploymentId: 'anthropic-messages--claude-sonnet-5--default', model: 'claude-sonnet-5', publicModelId: 'anthropic/claude-sonnet-5', providerDialectId: 'anthropic.messages', stream: false },
@@ -22,8 +22,8 @@ export type PostSdkGatewayCellV2 = typeof POST_SDK_GATEWAY_CELLS_V2[number];
  * deployment identities, not provider-selected test routes.
  */
 export const POST_SDK_OFFLINE_GATEWAY_EXTENSION_CELLS_V2 = Object.freeze([
-  { id: 'anthropic-messages-to-openai-chat-buffered', groupId: 'anthropic-chat-latest-messages', deploymentId: 'openai-chat-completions--chat-latest--default', model: 'chat-latest', publicModelId: 'openai/gpt-chat-latest', clientDialectId: 'anthropic.messages', providerDialectId: 'openai.chat-completions', stream: false },
-  { id: 'anthropic-messages-to-openai-chat-streamed', groupId: 'anthropic-chat-latest-messages', deploymentId: 'openai-chat-completions--chat-latest--default', model: 'chat-latest', publicModelId: 'openai/gpt-chat-latest', clientDialectId: 'anthropic.messages', providerDialectId: 'openai.chat-completions', stream: true },
+  { id: 'anthropic-messages-to-openai-responses-buffered', groupId: 'anthropic-chat-latest-messages', deploymentId: 'openai-responses--chat-latest--default', model: 'chat-latest', publicModelId: 'openai/gpt-chat-latest', clientDialectId: 'anthropic.messages', providerDialectId: 'openai.responses', stream: false },
+  { id: 'anthropic-messages-to-openai-responses-streamed', groupId: 'anthropic-chat-latest-messages', deploymentId: 'openai-responses--chat-latest--default', model: 'chat-latest', publicModelId: 'openai/gpt-chat-latest', clientDialectId: 'anthropic.messages', providerDialectId: 'openai.responses', stream: true },
   { id: 'openai-chat-to-anthropic-messages-buffered', groupId: 'openai-chat-claude-sonnet-5', deploymentId: 'anthropic-messages--claude-sonnet-5--default', model: 'claude-sonnet-5', publicModelId: 'anthropic/claude-sonnet-5', clientDialectId: 'openai.chat-completions', providerDialectId: 'anthropic.messages', stream: false },
   { id: 'openai-chat-to-anthropic-messages-streamed', groupId: 'openai-chat-claude-sonnet-5', deploymentId: 'anthropic-messages--claude-sonnet-5--default', model: 'claude-sonnet-5', publicModelId: 'anthropic/claude-sonnet-5', clientDialectId: 'openai.chat-completions', providerDialectId: 'anthropic.messages', stream: true },
 ] as const);
@@ -44,9 +44,9 @@ export type PostSdkOfflineGatewayCellV2 = typeof POST_SDK_OFFLINE_GATEWAY_CELLS_
  * manual-thinking substitute.
  */
 export const POST_SDK_RICH_SCENARIOS_V2 = Object.freeze([
-  { id: 'openai-chat-buffered-history', cellId: 'openai-chat-buffered', minCalls: 1, maxCalls: 1, kind: 'history', behaviorContractIds: ['behavior.chat.history.v1'], parameterValues: [] },
-  { id: 'openai-chat-streaming-text', cellId: 'openai-chat-streamed', minCalls: 1, maxCalls: 1, kind: 'stream-text-terminal', behaviorContractIds: ['behavior.openai.chat-completions.streaming.v1'], parameterValues: [] },
-  { id: 'openai-chat-function-continuation-reasoning-none', cellId: 'openai-chat-buffered', minCalls: 2, maxCalls: 2, kind: 'function-continuation', behaviorContractIds: ['behavior.chat.history.v1', 'behavior.openai.chat-completions.function-roundtrip.v1', 'behavior.openai.chat-completions.reasoning.v1'], parameterValues: [{ behaviorContractId: 'behavior.openai.chat-completions.reasoning.v1', parameterId: 'reasoning.effort', value: 'none' }] },
+  { id: 'openai-chat-buffered-history', cellId: 'openai-chat-buffered', minCalls: 1, maxCalls: 1, kind: 'history', behaviorContractIds: ['behavior.responses.history.v1'], parameterValues: [] },
+  { id: 'openai-chat-streaming-text', cellId: 'openai-chat-streamed', minCalls: 1, maxCalls: 1, kind: 'stream-text-terminal', behaviorContractIds: ['behavior.openai.responses.streaming.v1'], parameterValues: [] },
+  { id: 'openai-chat-function-continuation-reasoning-none', cellId: 'openai-chat-buffered', minCalls: 2, maxCalls: 2, kind: 'function-continuation', behaviorContractIds: ['behavior.responses.history.v1', 'behavior.openai.responses.function-roundtrip.v1', 'behavior.openai.responses.reasoning.v1'], parameterValues: [{ behaviorContractId: 'behavior.openai.responses.reasoning.v1', parameterId: 'reasoning.effort', value: 'none' }] },
   { id: 'openai-responses-buffered-reasoning-low', cellId: 'openai-responses-buffered', minCalls: 1, maxCalls: 1, kind: 'reasoning-low', behaviorContractIds: ['behavior.responses.history.v1', 'behavior.openai.responses.reasoning.v1'], parameterValues: [{ behaviorContractId: 'behavior.openai.responses.reasoning.v1', parameterId: 'reasoning.effort', value: 'low' }] },
   { id: 'openai-responses-streaming-reasoning-terminal-low', cellId: 'openai-responses-streamed', minCalls: 1, maxCalls: 1, kind: 'stream-reasoning-terminal-low', behaviorContractIds: ['behavior.openai.responses.streaming.v1', 'behavior.openai.responses.reasoning.v1'], parameterValues: [{ behaviorContractId: 'behavior.openai.responses.reasoning.v1', parameterId: 'reasoning.effort', value: 'low' }] },
   { id: 'openai-responses-function-encrypted-state-three-turn-tool-roundtrip-low', cellId: 'openai-responses-streamed', minCalls: 3, maxCalls: 3, kind: 'function-encrypted-state-three-turn-tool-roundtrip-low', behaviorContractIds: ['behavior.responses.history.v1', 'behavior.openai.responses.function-roundtrip.v1', 'behavior.openai.responses.reasoning.v1', 'behavior.openai.responses.provider-state-continuation.v1'], parameterValues: [{ behaviorContractId: 'behavior.openai.responses.reasoning.v1', parameterId: 'reasoning.effort', value: 'low' }, { behaviorContractId: 'behavior.openai.responses.provider-state-continuation.v1', parameterId: 'continuation.provider-state-kind', value: 'encrypted-reasoning' }] },
@@ -61,7 +61,7 @@ export const POST_SDK_RICH_SCENARIOS_V2 = Object.freeze([
 ] as const);
 
 export function assertPostSdkCohortBoundsV2(): void {
-  if (POST_SDK_GATEWAY_CELLS_V2.length !== 8) throw new Error('post-SDK gateway cohort must retain the sealed four-native-cell measurement set');
+  if (POST_SDK_GATEWAY_CELLS_V2.length !== 8) throw new Error('post-SDK gateway cohort must retain the sealed eight-cell measurement set');
   if (POST_SDK_RICH_SCENARIOS_V2.length !== 14) throw new Error('post-SDK rich cohort must contain fourteen explicit scenarios');
   const minCalls = POST_SDK_RICH_SCENARIOS_V2.reduce((total, scenario) => total + scenario.minCalls, 0);
   const maxCalls = POST_SDK_RICH_SCENARIOS_V2.reduce((total, scenario) => total + scenario.maxCalls, 0);

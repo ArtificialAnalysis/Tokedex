@@ -13,7 +13,7 @@
     {
       "operation": "responses.create",
       "body": {
-        "model": "x-ai/grok-4.5",
+        "model": "x-ai/grok-4.20",
         "input": "Hello",
         "prompt_cache_key": "会話 fixture",
         "prompt_cache_retention": "24h"
@@ -30,7 +30,7 @@
         "object": "response",
         "id": "resp_fixture",
         "created_at": 1,
-        "model": "grok-4.5",
+        "model": "grok-4.20-0309-reasoning",
         "status": "completed",
         "output": [
           {

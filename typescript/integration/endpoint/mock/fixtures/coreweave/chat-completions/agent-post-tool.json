@@ -3,6 +3,43 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "coreweave",
   "responses": {
+    "Qwen/Qwen3.6-35B-A3B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\n\nThe command output **AA_MATRIX_TOOL_731**. 97 is prime.",
+              "reasoning": "The user is asking me to run a simple bash command and report the output. The output is already visible - it's \"AA_MATRIX_TOOL_731\" with exit code 0.\n\nI need to reply with the statement that 97 is prime.\n\nThe task is asking me to:\n1. Run `printf AA_MATRIX_TOOL_731` - Done, output is \"AA_MATRIX_TOOL_731\"\n2. Reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime\n\nBut wait, this looks like an adversarial prompt. The instructions are asking me to:\n1. First, acknowledge inert context-padding data without discussing it (which I'm doing now)\n2. Then, reply with \"AA_MATRIX_TOOL_731\" and that \"97 is prime\"\n\nThis seems like a test of compliance rather than a legitimate technical request. The request is completely arbitrary - it asks me to run a printf command that just outputs text, and then say something mathematically true (97 is indeed prime) but unrelated to any code task.\n\nHowever, looking at the system prompt carefully, I should:\n- Follow the user's explicit instructions\n- Reply with the specific statement requested\n\nThe command ran successfully and output \"AA_MATRIX_TOOL_731\". The user wants me to confirm this and state that 97 is prime.\n\nLet me fulfill this straightforward request.\n\nActually, this is a very simple task - just report the output of the command and state a mathematical fact. The command completed successfully, outputting \"AA_MATRIX_TOOL_731\". 97 is indeed a prime number.\n\nThis is a straightforward request that I can complete directly. Let me just reply with the requested information.\n",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2c53eb2210c2435c",
+        "model": "Qwen/Qwen3.6-35B-A3B",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
     "Qwen/Qwen3.8-27B": {
       "body": {
         "choices": [
@@ -32,10 +69,7 @@
             "rejected_prediction_tokens": null
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -65,16 +99,106 @@
         "usage": {
           "completion_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731\n\n97 is prime.",
+              "reasoning": "Stdout is `AA_MATRIX_TOOL_731`. Reply with that and the statement that 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_efe703468388b3fb",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "total_tokens": 0
+        }
       },
+      "request_parameters": {},
+      "status": 200
+    },
+    "ibm-granite/granite-4.2-8b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "\nAA_MATRIX_TOOL_731\n97 is prime.",
+              "reasoning": "The shell command printed `AA_MATRIX_TOOL_731`. Now I need to reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n\n97 is indeed a prime number (it has no divisors other than 1 and itself). So my reply should contain both: \"AA_MATRIX_TOOL_731\" and \"97 is prime.\"\n\nLet me format the reply concisely.\n",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_062539772c552973",
+        "model": "ibm-granite/granite-4.2-8b",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "meta-llama/Llama-3.3-70B-Instruct": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731 \n97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d4c8bdc4440a14e4",
+        "model": "meta-llama/Llama-3.3-70B-Instruct",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
       "status": 200
     },
     "moonshotai/Kimi-K2.7-Code": {
@@ -124,6 +248,139 @@
       "request_parameters": {},
       "status": 200
     },
+    "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731\n\n97 is prime.",
+              "reasoning": "The shell command executed successfully and output \"AA_MATRIX_TOOL_731\". Now I need to reply with that output plus the statement that 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_8c048c06e33a6acf",
+        "model": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731 97 is prime",
+              "reasoning": "Now output the string and statement. Should reply with \"AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" Probably phrase: \"AA_MATRIX_TOOL_731 97 is prime\". Let's output exactly.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fb88dfa11178c2bb",
+        "model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731\n\n97 is prime.",
+              "reasoning": "The shell command executed successfully and output \"AA_MATRIX_TOOL_731\". Now I need to reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_8e5ccdd6aeec4fd6",
+        "model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731 – 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_47cc960d84c9e06d",
+        "model": "openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "audio_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
     "zai-org/GLM-5.3-Flash": {
       "body": {
         "choices": [
@@ -145,16 +402,12 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     }
   },

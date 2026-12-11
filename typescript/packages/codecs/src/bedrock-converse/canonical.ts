@@ -5,9 +5,11 @@
 // model, with `system` beside alternating `user` and `assistant` messages of
 // typed content blocks. The model id rides the path, so the body has none.
 //
-// v1 carries text, inline images, function tools and reasoning, and refuses
-// the rest under every fidelity policy (degradations: []). That covers
-// structured output, prompt caching, documents, remote images, and the
+// v1 carries text, inline images, function tools and reasoning. Best effort
+// drops a prompt-cache hint or breakpoint, an Anthropic beta, request metadata
+// and a context-management edit, and moves a later instruction into the user
+// turn beside it; each is reported. Everything else is refused under every
+// fidelity policy: structured output, documents, remote images, and the
 // sampling controls Converse has no field for.
 //
 // Reasoning comes back as `reasoningContent` blocks: signed text, or opaque
@@ -21,11 +23,11 @@
 // and a tool result's `status`. They are reviewed wire facts
 // (`ConverseWire`), and without them a request that needs either is refused.
 import {
+  applyProviderDegradations,
   CanonicalStreamAccumulator,
   FidelityError,
   ProviderReplayStateSchema,
   createCanonicalIdGenerator,
-  fidelityReport,
   normalizeProviderUsage,
   type CanonicalResponse,
   type CanonicalResponseRequest,
@@ -46,6 +48,8 @@ import {
   type Termination,
   type Usage,
 } from '@tokedex/core/ir';
+import { foreignAnthropicBetaDegradation, foreignAnthropicBetaIssue, hasForeignAnthropicBetas, hasOtherAnthropicOptions } from '../shared/foreign-anthropic-beta.js';
+import { foreignCacheBreakpointDegradation, foreignCacheBreakpointIssue, hasForeignCacheBreakpoints } from '../shared/foreign-cache-breakpoint.js';
 import { finite as number, object, string } from '../shared/wire.js';
 import { responseStatus } from '../shared/termination.js';
 
@@ -63,30 +67,35 @@ export interface ConverseWire {
 }
 
 const PROVIDER = 'amazon-bedrock';
+const TARGET = 'Converse';
+
+const PROMPT_CACHE_HINT_OMITTED = 'provider.degradation.bedrock.prompt_cache_hint_omitted';
+const PUBLIC_BETA_OMITTED = 'provider.degradation.bedrock.public_beta_omitted';
+const CACHE_CONTROL_OMITTED = 'provider.degradation.bedrock.cache_control_omitted';
+const REQUEST_METADATA_OMITTED = 'provider.degradation.bedrock.request_metadata_omitted';
+const CONTEXT_MANAGEMENT_NOOP = 'provider.degradation.bedrock.context_management_noop';
+const INSTRUCTION_HOISTED = 'provider.degradation.bedrock.non_leading_instruction_hoisted';
 
 // ── Request ─────────────────────────────────────────────────────────────
 
 // Canonical request fields Converse has no carrier for. Each is refused when
 // set, except for the values that ask for nothing.
 const UNCARRIED: readonly (keyof CanonicalResponseRequest)[] = [
-  'background', 'conversation', 'previousResponseId', 'prompt', 'store', 'truncation', 'contextManagement',
-  'metadata', 'serviceTier', 'promptCache', 'modalities', 'audio', 'bestOf', 'echo', 'suffix', 'maxToolCalls',
+  'background', 'conversation', 'previousResponseId', 'prompt', 'store', 'truncation', 'serviceTier', 'modalities', 'audio', 'bestOf', 'echo', 'suffix', 'maxToolCalls',
   'logitBias', 'user', 'seed', 'frequencyPenalty', 'presencePenalty', 'topK', 'logprobs',
 ];
 // Fields the encoder reads, or that ask the router for nothing.
 const HANDLED = new Set<string>([
   'model', 'input', 'instructions', 'stream', 'streamOptions', 'tools', 'toolChoice', 'parallelToolCalls', 'temperature',
-  'topP', 'maxOutputTokens', 'text', 'reasoning', 'include', 'candidateCount', 'stop', 'providerOptions', 'fidelity', 'extensions',
+  'topP', 'maxOutputTokens', 'text', 'reasoning', 'promptCache', 'metadata', 'contextManagement', 'include', 'candidateCount', 'stop', 'providerOptions', 'fidelity', 'extensions',
 ]);
 const REASONS: Partial<Record<keyof CanonicalResponseRequest, string>> = {
-  promptCache: 'Converse prompt caching (cachePoint) is not carried in v1.',
   seed: 'Converse has no seed.',
   frequencyPenalty: 'Converse has no frequency penalty.',
   presencePenalty: 'Converse has no presence penalty.',
   topK: 'Converse has no portable top-k; it is a model-specific field.',
   logprobs: 'Converse returns no token logprobs.',
   logitBias: 'Converse has no logit bias.',
-  metadata: 'Converse request metadata is not carried in v1.',
   serviceTier: 'Converse service tiers are not carried in v1.',
 };
 const NEUTRAL: Partial<Record<keyof CanonicalResponseRequest, unknown>> = { store: false, truncation: 'disabled' };
@@ -116,7 +125,6 @@ function textOf(parts: readonly { readonly text: string }[]): string {
 }
 
 function image(part: Extract<InputContentPart, { type: 'input_image' }>, path: string, issues: Issues): Record<string, unknown> | undefined {
-  if (part.promptCacheBreakpoint !== undefined) issues.add(`${path}.promptCacheBreakpoint`, 'prompt cache breakpoint', 'Converse prompt caching (cachePoint) is not carried in v1.');
   if (part.detail != null && part.detail !== 'auto') issues.add(`${path}.detail`, 'image detail', 'Converse has no image detail level.');
   if (part.source.type !== 'base64') {
     issues.add(`${path}.source`, `${part.source.type} image source`, 'Converse takes inline image bytes only in v1.');
@@ -134,10 +142,7 @@ function userBlocks(content: string | readonly InputContentPart[], path: string,
   if (typeof content === 'string') return [{ text: content }];
   return content.flatMap((part, index) => {
     const at = `${path}[${index}]`;
-    if (part.type === 'input_text') {
-      if (part.promptCacheBreakpoint !== undefined) issues.add(`${at}.promptCacheBreakpoint`, 'prompt cache breakpoint', 'Converse prompt caching (cachePoint) is not carried in v1.');
-      return [{ text: part.text }];
-    }
+    if (part.type === 'input_text') return [{ text: part.text }];
     if (part.type === 'input_image' && images) {
       const block = image(part, at, issues);
       return block === undefined ? [] : [block];
@@ -171,7 +176,7 @@ function reasoningBlock(item: Extract<InputItem, { type: 'reasoning' }>, path: s
 }
 
 function toolResult(item: Extract<InputItem, { type: 'function_call_output' }>, path: string, issues: Issues, wire: ConverseWire): Record<string, unknown> {
-  for (const field of ['name', 'namespace', 'caller', 'promptCacheBreakpoint'] as const) {
+  for (const field of ['name', 'namespace', 'caller'] as const) {
     if (item[field] !== undefined) issues.add(`${path}.${field}`, `tool result ${field}`, 'Converse tool results carry an id, content and status only.');
   }
   if (item.isError === true && wire.toolResultStatus !== true) {
@@ -197,6 +202,10 @@ function hasSigned(item: InputItem): boolean {
   return item.type === 'reasoning' && (item.providerState?.[0]?.type === 'bedrock.reasoning' || item.providerState?.[0]?.type === 'bedrock.redacted_reasoning');
 }
 
+function asksForSomething(control: object | null | undefined): boolean {
+  return Object.values(control ?? {}).some((value) => value != null);
+}
+
 interface Built { readonly body: Record<string, unknown>; readonly features: Set<ProviderRequestFeature> }
 
 function build(request: CanonicalResponseRequest, wire: ConverseWire, issues: Issues): Built {
@@ -209,13 +218,40 @@ function build(request: CanonicalResponseRequest, wire: ConverseWire, issues: Is
       if (neutral === undefined || value !== neutral) issues.add(`$.${key}`, key, own(REASONS, key) ?? `Converse has no carrier for ${key}.`);
     } else if (!HANDLED.has(key)) issues.add(`$.${key}`, key, `Converse has no carrier for ${key}.`);
   }
-  if (request.extensions !== undefined && Object.keys(request.extensions).length > 0) issues.add('$.extensions', 'request extensions', 'Converse has no carrier for wire extensions.');
-  for (const key of Object.keys(request.providerOptions ?? {})) issues.add(`$.providerOptions.${key}`, `${key} provider options`, 'Converse v1 takes no native provider options.');
+  // Codex labels its requests with `client_metadata`, which asks the model nothing.
+  const carried = Object.entries(request.extensions ?? {}).some(([dialect, fields]) =>
+    dialect !== 'openai.responses' || Object.keys(fields).some((field) => field !== 'client_metadata'));
+  if (carried) issues.add('$.extensions', 'request extensions', 'Converse has no carrier for wire extensions.');
+  for (const key of Object.keys(request.providerOptions ?? {})) {
+    if (key === 'anthropic' && !hasOtherAnthropicOptions(request)) continue;
+    issues.add(`$.providerOptions.${key}`, `${key} provider options`, 'Converse v1 takes no native provider options.');
+  }
   if (request.streamOptions?.includeUsage === false) issues.add('$.streamOptions.includeUsage', 'usage left out of the stream', 'Converse always ends a stream with its usage.');
   if (request.streamOptions?.includeObfuscation === true) issues.add('$.streamOptions.includeObfuscation', 'stream obfuscation', 'Converse has no stream obfuscation.');
   if (request.candidateCount != null && request.candidateCount !== 1) issues.add('$.candidateCount', 'several candidates', 'Converse returns one candidate.');
   if (request.parallelToolCalls === false) issues.add('$.parallelToolCalls', 'serial tool calls', 'Converse has no control over parallel tool calls.');
-  if (request.reasoning != null) {
+  // A hint or a reasoning control whose every member is null asks for nothing.
+  if (asksForSomething(request.promptCache)) {
+    features.add('prompt_cache.transport_hint');
+    issues.add('$.promptCache', 'promptCache', 'Converse prompt caching (cachePoint) is not carried in v1.', PROMPT_CACHE_HINT_OMITTED);
+  }
+  if (hasForeignAnthropicBetas(request)) {
+    features.add('request.anthropic_beta');
+    issues.list.push(foreignAnthropicBetaIssue(PUBLIC_BETA_OMITTED, TARGET));
+  }
+  if (hasForeignCacheBreakpoints(request)) {
+    features.add('prompt_cache.breakpoint');
+    issues.list.push(foreignCacheBreakpointIssue(CACHE_CONTROL_OMITTED, TARGET));
+  }
+  if (request.metadata != null) {
+    features.add('request.metadata');
+    issues.add('$.metadata', 'metadata', 'Converse request metadata is not carried in v1.', REQUEST_METADATA_OMITTED);
+  }
+  if (request.contextManagement != null) {
+    features.add('request.context_management');
+    issues.add('$.contextManagement', 'contextManagement', 'Converse has no context-management edits.', CONTEXT_MANAGEMENT_NOOP);
+  }
+  if (asksForSomething(request.reasoning)) {
     issues.add('$.reasoning', 'reasoning control', 'Converse has no portable reasoning control; each model takes its own fields.', 'provider.fidelity.bedrock.reasoning_control');
   }
   const include = request.include ?? [];
@@ -230,7 +266,16 @@ function build(request: CanonicalResponseRequest, wire: ConverseWire, issues: Is
   const messages: Message[] = [];
   let conversationStarted = false;
   let toolHistory = false;
+  // Instructions met inside the conversation. Each becomes text in the user
+  // turn beside it: the next one, after its tool results, or the one an
+  // assistant turn is about to follow.
+  const laterInstructions: Record<string, unknown>[] = [];
+  let hoisted = false;
+  const placeInstructions = (at: string): void => {
+    for (const block of laterInstructions.splice(0)) push('user', block, at);
+  };
   const push = (role: Role, block: Record<string, unknown>, at: string, turn?: string, signed = false): void => {
+    if (role === 'assistant' && messages.at(-1)?.role === 'user') placeInstructions(at);
     const last = messages.at(-1);
     if (last !== undefined && last.role === role) {
       // A signed turn keeps its boundaries: two assistant turns are merged
@@ -245,11 +290,13 @@ function build(request: CanonicalResponseRequest, wire: ConverseWire, issues: Is
     messages.push({ role, content: [block], turn, signed });
   };
   const systemText = (content: string | readonly InputContentPart[], at: string): void => {
-    if (conversationStarted) {
-      issues.add(at, 'system message inside the conversation', 'Converse takes system content before the conversation only.');
+    const blocks = userBlocks(content, `${at}.content`, issues, false);
+    if (!conversationStarted) {
+      system.push(...blocks);
       return;
     }
-    system.push(...userBlocks(content, `${at}.content`, issues, false));
+    hoisted = true;
+    laterInstructions.push(...blocks.filter((block) => String(block['text']).trim() !== ''));
   };
 
   const instructions = request.instructions;
@@ -274,6 +321,7 @@ function build(request: CanonicalResponseRequest, wire: ConverseWire, issues: Is
       if (item.role === 'system' || item.role === 'developer') { systemText(item.content, at); return; }
       conversationStarted = true;
       if (item.role === 'user') {
+        placeInstructions(at);
         for (const block of userBlocks(item.content, `${at}.content`, issues)) push('user', block, at);
         return;
       }
@@ -282,7 +330,10 @@ function build(request: CanonicalResponseRequest, wire: ConverseWire, issues: Is
       parts.forEach((part, partIndex) => {
         if (part.type === 'output_text' && part.providerState !== undefined) {
           issues.add(`${at}.content[${partIndex}].providerState`, `${part.providerState[0]?.type ?? 'unknown'} text replay state`, 'Converse text blocks carry no replay state, and another provider\'s cannot be dropped silently.', 'provider.fidelity.bedrock.foreign_reasoning_replay');
-        } else if (part.type === 'output_text' && part.annotations.length === 0 && part.logprobs === undefined) push('assistant', { text: part.text }, at, turn);
+        } else if (part.type === 'output_text' && part.annotations.length === 0 && part.logprobs === undefined) {
+          // Converse refuses blank text, which an agent sends beside a tool call.
+          if (part.text.trim() !== '') push('assistant', { text: part.text }, at, turn);
+        }
         else issues.add(`${at}.content[${partIndex}]`, `assistant ${part.type} content`, 'Converse replays assistant text without annotations.');
       });
       return;
@@ -306,6 +357,14 @@ function build(request: CanonicalResponseRequest, wire: ConverseWire, issues: Is
     }
     issues.add(at, `${item.type} item`, 'Converse v1 carries messages, reasoning, function calls and their results.');
   });
+  // A trailing assistant turn is a prefill, which a user turn would end, so
+  // an instruction after it goes with the system text.
+  if (messages.at(-1)?.role === 'user') placeInstructions('$.input');
+  system.push(...laterInstructions);
+  if (hoisted) {
+    features.add('responses.non_leading_instruction');
+    issues.add('$.input', 'non-leading system or developer instruction', 'Converse takes system content before the conversation only, so a later instruction is sent as text in the adjacent user turn.', INSTRUCTION_HOISTED);
+  }
 
   const body: Record<string, unknown> = {
     messages: messages.map(({ role, content }) => ({ role, content })),
@@ -331,7 +390,7 @@ function build(request: CanonicalResponseRequest, wire: ConverseWire, issues: Is
       return [];
     }
     if (tool.strict === true) issues.add(`${at}.strict`, 'strict tool schema', 'Converse strict tool schemas are not carried in v1.');
-    for (const field of ['outputSchema', 'allowedCallers', 'deferLoading', 'promptCacheBreakpoint'] as const) {
+    for (const field of ['outputSchema', 'allowedCallers', 'deferLoading'] as const) {
       if (tool[field] != null) issues.add(`${at}.${field}`, `tool ${field}`, 'Converse tool specs carry a name, description and input schema only.');
     }
     if (tool.extensions !== undefined && Object.keys(tool.extensions).length > 0) issues.add(`${at}.extensions`, 'tool extensions', 'Converse has no carrier for wire extensions.');
@@ -373,14 +432,15 @@ export function analyzeConverseRequest(
   const issues = new Issues();
   const { features } = build(request, wire, issues);
   const providerProfileId = profile.id;
-  return { ...fidelityReport(issues.list.map((issue) => ({ ...issue, providerProfileId })), policy), features };
+  return { ...applyProviderDegradations(profile, features, issues.list.map((issue) => ({ ...issue, providerProfileId })), policy), features };
 }
 
 /** The Converse body for a request; the model id and stream choice ride the path. */
 export function encodeConverseRequest(request: CanonicalResponseRequest, context: ProviderEgressContext, wire: ConverseWire = {}): ConverseBody {
   const issues = new Issues();
-  const { body } = build(request, wire, issues);
-  if (issues.list.length > 0) throw new FidelityError(issues.list);
+  const { body, features } = build(request, wire, issues);
+  const report = applyProviderDegradations(context.profile, features, issues.list, context.fidelity.policy);
+  if (report.fidelity === 'unsupported') throw new FidelityError(report.issues);
   return body;
 }
 
@@ -751,5 +811,50 @@ export const BEDROCK_CONVERSE_PROFILE: ProviderProfile = {
   capabilities: { text: 'native', multimodal: 'native', reasoning: 'lossless_transform', function_tools: 'native', structured_output: 'unsupported', streaming: 'native' },
   usage: { inputTokens: 'cache_exclusive', outputTokens: 'infer_from_total', streaming: 'cumulative' },
   functionInputSchema: { presence: 'optional', nullability: 'non_null', topLevel: 'object' },
-  degradations: [],
+  degradations: [{
+    code: PROMPT_CACHE_HINT_OMITTED,
+    when: { all: ['prompt_cache.transport_hint'] },
+    path: '$.promptCache',
+    feature: 'prompt cache transport hint',
+    action: 'omit',
+    semantic: 'advisory',
+    source: 'prompt_cache.transport_hint',
+    target: 'provider_default',
+    reason: 'Converse takes no prompt-cache hint, so the hint is dropped and the request is sent without it.',
+  },
+  foreignAnthropicBetaDegradation(PUBLIC_BETA_OMITTED, TARGET),
+  foreignCacheBreakpointDegradation(CACHE_CONTROL_OMITTED, TARGET),
+  {
+    code: REQUEST_METADATA_OMITTED,
+    when: { all: ['request.metadata'] },
+    path: '$.metadata',
+    feature: 'request metadata',
+    action: 'omit',
+    semantic: 'advisory',
+    source: 'request.metadata',
+    target: 'provider_default',
+    reason: 'Converse request metadata is not carried, so the label is dropped rather than forwarded.',
+  },
+  {
+    code: CONTEXT_MANAGEMENT_NOOP,
+    when: { all: ['request.context_management'] },
+    path: '$.contextManagement',
+    feature: 'context management edits',
+    action: 'omit',
+    semantic: 'operational',
+    source: 'request.context_management',
+    target: 'provider_default',
+    reason: 'Cross-dialect history carries no Anthropic thinking blocks, so a clear-thinking edit has nothing to clear.',
+  },
+  {
+    code: INSTRUCTION_HOISTED,
+    when: { all: ['responses.non_leading_instruction'] },
+    path: '$.input',
+    feature: 'non-leading system or developer instruction',
+    action: 'approximate',
+    semantic: 'operational',
+    source: 'responses.non_leading_instruction',
+    target: 'bedrock.user_turn',
+    reason: 'Converse takes system content before the conversation only, so a later instruction is sent as text in the adjacent user turn.',
+  }],
 };

@@ -158,108 +158,16 @@ function harness(approveDrop = true, thinking = 'private thought', signature?: s
 const user = { role: 'user', content: 'initial visible input' };
 const followup = { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'call-weather', content: 'sunny' }, { type: 'text', text: 'current visible input' }] };
 
-test('reviewed native MiniMax public Messages Group admits its own signed thinking and preserves foreign omission', async (context) => {
-  const contents = structuredClone(productionCatalogue());
-  const base = { ...contents, registries: { ...contents.registries } };
-  const members = new Set(base.compiled.deployments.filter((entry) => entry.trustedImplementationId === 'minimax.messages').map((entry) => entry.deploymentId));
-  const selected = base.compiled.deploymentGroups.find((entry) => entry.groupId === 'minimax-minimax-m3-messages')!;
-  assert.ok(selected);
-  assert.equal(selected.clientDialectId, 'anthropic.messages');
-  assert.ok(selected.deploymentIds.every((id) => members.has(id)));
-  const deployment = base.compiled.deployments.find((entry) => entry.deploymentId === selected.deploymentIds[0])!;
-  assert.equal(deployment.providerApiId, 'minimax-messages');
-  assert.equal(deployment.trustedImplementationId, 'minimax.messages');
-  const origin = deployment.trustedImplementationId.split('.')[0] as Origin;
-  assert.equal(selected.operation.continuationDomainId, 'minimax.messages.conversation');
-  base.registries.behaviorContract = declareFixtureUpstreams(base.catalogue, base.registries.behaviorContract);
-  const input = compileFixtureProviderConfiguration({ catalogue: base.catalogue, tenantConfiguration: base.tenantConfiguration,
-    adapterRegistry: base.registries.adapter, behaviorContractRegistry: base.registries.behaviorContract,
-    projectionContractRegistry: base.registries.projectionContract, routingStrategyRegistry: base.registries.routingStrategy,
-    modelGroupStrategyRegistry: base.registries.modelGroupStrategy!, modelMetadata: base.modelMetadata });
-  const group = input.deploymentGroups.find((entry) => entry.groupId === selected.groupId)!;
-  console.log(`Public Group ${group.groupId}; model ${group.publicModelId}; API ${deployment.providerApiId}; implementation ${deployment.trustedImplementationId}; domain ${group.operation.continuationDomainId}`);
-  const calls: Block[] = [];
-  let authorizations = 0;
-  const signature = 'invented-mini-A7\\opaque-λ-19';
-  const thinking = 'invented private MiniMax thought';
-  const built = createCompiledGatewayApp({ tenantId: input.tenantId, bindings: [compiledAnthropicMessagesBinding()], authEnv: ENV,
-    auth: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier('master', ENV) } },
-    compiled: { input, composition: { ...testCatalogueRegistries(base, input.deployments), validator: { validate: validateFixtureCompiled } },
-      ports: { continuationStore: createInMemoryContinuationLeaseStore(),
-        authentication: testStaticAuthentication(() => () => { authorizations += 1; return 'fixture-key'; }),
-        fetchImpl: async (url, init) => {
-          assert.ok(String(url).startsWith(`${deployment.providerApiOrigin}/`));
-          const body = JSON.parse(String(init?.body)) as Block;
-          assert.equal(body.model, deployment.upstreamModelId);
-          calls.push(body);
-          return body.stream === true
-            ? new Response(sourceSse(origin, thinking, signature, deployment.upstreamModelId), { headers: { 'content-type': 'text/event-stream' } })
-            : Response.json({ id: 'msg-native', type: 'message', role: 'assistant', model: deployment.upstreamModelId,
-              content: nativeBlocks(origin, thinking, signature), stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 3, output_tokens: 4 } });
-        } } } });
-  const send = (messages: Block[], policy: 'strict' | 'best_effort', stream: boolean) => built.app.request('/v1/messages', {
-    method: 'POST', headers: { authorization: 'Bearer master', 'content-type': 'application/json', 'x-tokedex-fidelity-policy': policy },
-    body: JSON.stringify({ model: group.publicModelId, max_tokens: 100, stream, messages }),
-  });
-  const foreign = await publicBlocks(await harness().send('anthropic', [user], 'strict'));
-  for (const stream of [false, true]) for (const withTools of [false, true]) {
-    const source = await publicBlocks(await send([user], 'strict', stream));
-    const blocks = withTools ? source : source.filter((block) => block.type !== 'tool_use');
-    const current = withTools ? followup : { role: 'user', content: 'current visible input' };
-    const statuses: number[] = [];
-    for (const policy of ['strict', 'best_effort'] as const) {
-      for (const control of [blocks.filter((block) => block.type !== 'thinking'), blocks.map((block) => {
-        if (block.type !== 'thinking') return block;
-        const { signature: _signature, ...unsigned } = block;
-        return unsigned;
-      })]) await publicBlocks(await send([user, { role: 'assistant', content: control }, current], policy, stream));
-      const count = calls.length;
-      const authCount = authorizations;
-      const own = await send([user, { role: 'assistant', content: blocks }, current], policy, stream);
-      statuses.push(own.status);
-      console.log(`Own echo ${policy}; stream=${stream}; tools=${withTools}; status=${own.status}; dispatch=${calls.length - count}; authorization=${authorizations - authCount}`);
-      if (own.status !== 200) {
-        assert.equal(calls.length, count);
-        assert.equal(authorizations, authCount);
-        console.log(`Public refusal: ${await own.text()}`);
-        continue;
-      }
-      await publicBlocks(own);
-      assert.equal(calls.length, count + 1);
-      assert.equal(authorizations, authCount + 1);
-      const report = own.headers.get('x-tokedex-fidelity-v1');
-      assert.ok(report === null || (JSON.parse(report) as { degradations: unknown[] }).degradations.length === 0);
-      assert.deepEqual(calls.at(-1)?.messages, [user, { role: 'assistant', content: blocks.map((block) => block.type === 'thinking' ? { ...block, signature } : block) }, current]);
-      const foreignBlocks = [foreign[0]!, ...blocks.filter((block) => block.type !== 'thinking')];
-      const beforeForeign = calls.length;
-      const beforeAuth = authorizations;
-      const switched = await send([user, { role: 'assistant', content: foreignBlocks }, current], policy, stream);
-      if (policy === 'strict') {
-        assert.equal(switched.status, 422, await switched.text());
-        assert.equal(calls.length, beforeForeign);
-        assert.equal(authorizations, beforeAuth);
-      } else {
-        await publicBlocks(switched);
-        assert.equal(calls.length, beforeForeign + 1);
-        assert.equal(authorizations, beforeAuth + 1);
-        const loss = JSON.parse(switched.headers.get('x-tokedex-fidelity-v1')!) as { degradations: Block[] };
-        assert.deepEqual(loss.degradations.map(({ code, path, action }) => ({ code, path, action })), [{ code: DROP.resultContract.reportCode, path: '$.input', action: 'omit' }]);
-        assert.deepEqual(calls.at(-1)?.messages, [user, { role: 'assistant', content: foreignBlocks.slice(1) }, current]);
-      }
-    }
-    assert.deepEqual(statuses, [200, 200]);
-  }
-  assert.ok(group.capabilities.includes('reasoning.signed-state'));
-  assert.ok(group.capabilities.includes('continuation.signed-tool-state'));
-  const compiledDeployment = input.deployments.find((entry) => entry.deploymentId === deployment.deploymentId)!;
-  for (const operation of [group.operation, compiledDeployment.operations[0]!]) {
-    assert.equal(operation.continuationDomainId, 'minimax.messages.conversation');
-    assert.deepEqual(operation.effectiveBehaviorBindings.find((binding) => binding.behaviorContractId === 'behavior.anthropic.messages.adaptive-signed-reasoning-state.v1')?.parameterBindings,
-      [{ parameterId: 'continuation.signed-state-kind', parameterDomainId: 'domain.anthropic.signed-tool-state.v1' }]);
-  }
-  assert.deepEqual(base.registries.behaviorContract.parameterDomains.find((domain) => domain.parameterDomainId === 'domain.anthropic.signed-tool-state.v1')?.domain,
-    { kind: 'enum', values: ['thinking-signature'] });
-  assert.deepEqual(group.operation.fidelityAdmission, selected.operation.fidelityAdmission);
+test('MiniMax M3 projects public Messages to Chat without signed-state replay', () => {
+  const { compiled } = productionCatalogue();
+  const group = compiled.deploymentGroups.find((entry) => entry.groupId === 'minimax-minimax-m3-messages')!;
+  assert.equal(group.clientDialectId, 'anthropic.messages');
+  const members = compiled.deployments.filter((entry) => group.deploymentIds.includes(entry.deploymentId));
+  assert.ok(members.some((member) => member.providerApiId === 'minimax-chat-completions'));
+  assert.equal(group.operation.operationId, 'chat.completions');
+  assert.ok(group.capabilities.includes('tools.function-roundtrip'));
+  assert.ok(!group.capabilities.includes('reasoning.signed-state'));
+  assert.ok(!group.capabilities.includes('continuation.signed-tool-state'));
 });
 
 test('public Messages opt-in permission preserves strict defaults and existing best-effort defaults', async () => {

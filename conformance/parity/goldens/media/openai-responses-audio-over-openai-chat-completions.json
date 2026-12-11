@@ -31,29 +31,132 @@
         }
       },
       "response": {
-        "status": 422,
+        "status": 200,
         "headers": {
-          "content-type": "application/json"
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "x-tokedex-provider": "deepinfra",
+          "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
-          "error": {
-            "code": "unsupported",
-            "message": "fixture-chat does not accept audio input",
-            "type": "invalid_request_error"
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1,
+          "model": "fixture-chat",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "deepinfra:openai-chat",
+            "fidelity": "native",
+            "degradations": []
           }
         }
       }
     }
   ],
-  "upstream": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
+      "body": {
+        "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "input_audio",
+                "input_audio": {
+                  "data": "AA==",
+                  "format": "wav"
+                }
+              }
+            ]
+          }
+        ],
+        "max_completion_tokens": 64,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
   "outcome": {
-    "accepted": false,
-    "status": 422,
-    "error": {
-      "code": "unsupported",
-      "message": "fixture-chat does not accept audio input",
-      "type": "invalid_request_error"
+    "accepted": true,
+    "result": {
+      "created_at": 1,
+      "id": "$identity-0",
+      "model": "fixture-chat",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "policy": "best_effort",
+        "providerProfileId": "deepinfra:openai-chat"
+      }
     }
   },
-  "caseDigest": "6b246ad8481e0a2e6cf9791e6d660e99d9c8bbe4eb5e220ab38bd384006447f2"
+  "caseDigest": "bdd30ac7340a01f9d55ed6701ca0cce11c33a52cb27abe5697463ffe04084700"
 }

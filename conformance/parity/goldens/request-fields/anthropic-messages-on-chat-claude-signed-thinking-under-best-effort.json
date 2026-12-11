@@ -44,11 +44,11 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-chat-completions--chat-latest--default",
+          "x-tokedex-deployment": "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.foreign_reasoning_state_dropped\",\"path\":\"$.input\",\"feature\":\"foreign signed reasoning item\",\"action\":\"omit\",\"source\":\"reasoning.signed-state\",\"target\":\"provider_history_without_reasoning\",\"reason\":\"The item carries another provider's signed reasoning state, which this target cannot read or replay.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"openai:chat_completions\"}",
-          "x-tokedex-model": "chat-latest",
-          "x-tokedex-provider": "openai",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.foreign_reasoning_state_dropped\",\"path\":\"$.input\",\"feature\":\"foreign signed reasoning item\",\"action\":\"omit\",\"source\":\"reasoning.signed-state\",\"target\":\"provider_history_without_reasoning\",\"reason\":\"The item carries another provider's signed reasoning state, which this target cannot read or replay.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"deepinfra:openai-chat\"}",
+          "x-tokedex-model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "x-tokedex-provider": "deepinfra",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
@@ -75,9 +75,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.openai.com/v1/chat/completions",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
       "body": {
-        "model": "chat-latest",
+        "model": "XiaomiMiMo/MiMo-V2.6-Flash",
         "messages": [
           {
             "role": "user",
@@ -125,5 +125,5 @@
       }
     }
   },
-  "caseDigest": "6b1193881b7e7f6014d3ad29fbbe3f19b405cec97aa2577f727bd972c7d322df"
+  "caseDigest": "a654f24f991af5ccd1f59ff39b8c9ae27f022d84ac1b4427b80f58d1f4a1bae8"
 }

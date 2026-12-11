@@ -1,6 +1,7 @@
 import { validateCompiledAuthority as validateCompiledProviderConfiguration } from '@tokedex/provider-runtime-assets/compiled-authority';
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { MESSAGES_HOSTS } from "@tokedex/provider-configuration/messages-hosts";
 import {
   contentDigest,
 } from "@tokedex/provider-configuration";
@@ -26,28 +27,28 @@ import {
 const compiled = validateCompiledProviderConfiguration(
   COMPILED_PROVIDER_CONFIGURATION,
 );
-// Any native OpenAI Chat Group that binds chat history on one sealed deployment.
-const chat = compiled.deploymentGroups.flatMap((group) => {
-  if (!group.enabled || !group.discovery.listed || group.operation.clientDialectId !== "openai.chat-completions") return [];
-  if (!group.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === "behavior.chat.history.v1")) return [];
+// Any native OpenAI Responses Group that binds history on one sealed deployment.
+const native = compiled.deploymentGroups.flatMap((group) => {
+  if (!group.enabled || !group.discovery.listed || group.operation.clientDialectId !== "openai.responses") return [];
+  if (!group.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === "behavior.responses.history.v1")) return [];
   try {
     const selected = selectPostSdkGroupDeploymentV2(compiled, group.groupId);
     const operation = selected.deployment.operations[0]!;
-    return selected.deployment.providerId === "openai" && operation.providerDialectId === "openai.chat-completions" ? [{ ...selected, operation }] : [];
+    return selected.deployment.providerId === "openai" && operation.providerDialectId === "openai.responses" ? [{ ...selected, operation }] : [];
   } catch {
     return [];
   }
 })[0];
-assert.ok(chat, "the shipped authority needs a native OpenAI Chat Group with chat history");
+assert.ok(native, "the shipped authority needs a native OpenAI Responses Group with history");
 const base = {
   compiled,
   reviewId: "review.post-sdk.current-config.test",
   implementationClosureDigest: contentDigest("post-sdk-manifest-test.v1", {
     closure: "trusted-runtime-adapter",
   }),
-  caseId: "post-sdk.current-config.openai-chat.v2",
-  groupId: chat.group.groupId,
-  behaviorContractIds: ["behavior.chat.history.v1"],
+  caseId: "post-sdk.current-config.openai-responses.v2",
+  groupId: native.group.groupId,
+  behaviorContractIds: ["behavior.responses.history.v1"],
 } as const;
 
 const externalGatewayImplementationSources =
@@ -69,13 +70,13 @@ test("current-config post-SDK manifest seals the in-artifact SDK predicate", () 
 
   assert.equal(
     authority.executorContractId,
-    `executor.post-sdk.current-config.in-artifact-sdk.${chat.group.groupId}.v2`,
+    `executor.post-sdk.current-config.in-artifact-sdk.${native.group.groupId}.v2`,
   );
   assert.deepEqual(authority.evidencePredicateIds, [
     "evidence.post-sdk.final-sdk-fetch.v2",
   ]);
-  assert.equal(authority.scenario.route.deploymentId, chat.deployment.deploymentId);
-  assert.equal(authority.scenario.route.operationId, chat.operation.operationId);
+  assert.equal(authority.scenario.route.deploymentId, native.deployment.deploymentId);
+  assert.equal(authority.scenario.route.operationId, native.operation.operationId);
 });
 
 test("external proxy cannot select an arbitrary closure", () => {
@@ -100,15 +101,15 @@ test("external proxy cannot select an arbitrary closure", () => {
 });
 
 test("external proxy derives its native target and secret-free auth shape from compiled authority", () => {
-  const { deployment, operation } = chat;
+  const { deployment, operation } = native;
   assert.deepEqual(
     nativeRequestPredicateFromCompiledV2({ deployment, operation }),
     {
       method: "POST",
-      url: "https://api.openai.com/v1/chat/completions",
+      url: "https://api.openai.com/v1/responses",
       model: deployment.upstreamModelId,
-      providerDialectId: "openai.chat-completions",
-      nativeOperationId: "openai.chat-completions.create",
+      providerDialectId: "openai.responses",
+      nativeOperationId: "openai.responses.create",
       authProfileId: "openai.bearer",
       authorizationHeader: "authorization",
       authorizationScheme: "Bearer",
@@ -123,6 +124,18 @@ test("external proxy derives its native target and secret-free auth shape from c
         deployment,
         operation: { ...operation, authProfileId: "forged.profile" },
       }),
+    /auth profile/u,
+  );
+});
+
+test("a Messages host row that names its own bearer profile is held to it, not to the Anthropic api-key profile", () => {
+  const host = MESSAGES_HOSTS.find((candidate) => candidate.authProfileId?.endsWith(".bearer") === true)!;
+  const deployment = { ...native.deployment, providerId: host.providerId };
+  const operation = { ...native.operation, providerDialectId: "anthropic.messages", nativeOperationId: "anthropic.messages.create", authProfileId: host.authProfileId! };
+  const predicate = nativeRequestPredicateFromCompiledV2({ deployment, operation });
+  assert.deepEqual([predicate.authProfileId, predicate.authorizationHeader, predicate.authorizationScheme], [host.authProfileId, "authorization", "Bearer"]);
+  assert.throws(
+    () => nativeRequestPredicateFromCompiledV2({ deployment, operation: { ...operation, authProfileId: "anthropic.api-key" } }),
     /auth profile/u,
   );
 });

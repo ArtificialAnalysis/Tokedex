@@ -41,6 +41,17 @@ impl HttpTransport for Replay {
         ))
     }
 }
+/// A Chat route that drops an unbound reasoning effort as a reviewed loss.
+fn drops_effort(operation: &Value) -> bool {
+    operation["fidelityAdmission"]["degradationDecisions"]
+        .as_array()
+        .is_some_and(|rules| {
+            rules.iter().any(|rule| {
+                rule["degradationId"] == "drop-unbound-reasoning-effort"
+                    && rule["clientDialectId"] == "openai.chat-completions"
+            })
+        })
+}
 fn cell() -> (Value, String, String) {
     let c = Catalogue::bundled().unwrap();
     let g = c.compiled()["deploymentGroups"]
@@ -51,13 +62,11 @@ fn cell() -> (Value, String, String) {
             g["enabled"] == true
                 && g["addressable"] != false
                 && g["clientDialectId"] == "openai.chat-completions"
-                && g["operation"]["fidelityAdmission"]["degradationDecisions"]
+                && g["operation"]["providerDialectId"] == "openai.chat-completions"
+                && g["operation"]["fidelityAdmission"]["requestModes"]
                     .as_array()
-                    .is_some_and(|rules| {
-                        rules.iter().any(|rule| {
-                            rule["degradationId"] == "pin-reasoning-effort-none-with-tools"
-                        })
-                    })
+                    .is_some_and(|modes| modes.contains(&json!("best_effort")))
+                && drops_effort(&g["operation"])
         })
         .unwrap();
     let deployment = g["deploymentIds"]
@@ -65,17 +74,7 @@ fn cell() -> (Value, String, String) {
         .unwrap()
         .iter()
         .filter_map(|id| c.deployment(id.as_str().unwrap()))
-        .find(|d| {
-            d["operations"].as_array().unwrap().iter().any(|o| {
-                o["fidelityAdmission"]["degradationDecisions"]
-                    .as_array()
-                    .is_some_and(|rules| {
-                        rules.iter().any(|rule| {
-                            rule["degradationId"] == "pin-reasoning-effort-none-with-tools"
-                        })
-                    })
-            })
-        })
+        .find(|d| d["operations"].as_array().unwrap().iter().any(drops_effort))
         .unwrap();
     let mut authority = c.compiled().clone();
     let group = authority["deploymentGroups"]
@@ -96,27 +95,31 @@ fn cell() -> (Value, String, String) {
             .into(),
     )
 }
-fn request(model: &str, tools: bool) -> ChatRequest {
-    serde_json::from_value(json!({"model":model,"maxOutputTokens":128,"messages":[{"role":"user","content":"ready?"}],"tools":if tools{json!([{"name":"lookup","description":"Look up a key.","strictCompatible":true,"parameters":{"type":"object","properties":{},"required":[],"additionalProperties":false}}])}else{json!([])}})).unwrap()
+fn request(model: &str, lossy: bool) -> ChatRequest {
+    let mut request = json!({"model":model,"maxOutputTokens":128,"messages":[{"role":"user","content":"ready?"}]});
+    if lossy {
+        request["reasoning"] = json!({"effort":"high"});
+    }
+    serde_json::from_value(request).unwrap()
 }
 async fn call(
     router: &Router,
     model: &str,
-    tools: bool,
+    lossy: bool,
     options: RequestOptions,
     stream: bool,
 ) -> Result<(), tokedex_engine::EngineError> {
     if stream {
         let mut events = router
             .with_options(options)
-            .chat_stream(request(model, tools));
+            .chat_stream(request(model, lossy));
         while let Some(event) = events.next().await {
             event?;
         }
     } else {
         router
             .with_options(options)
-            .chat_create(request(model, tools))
+            .chat_create(request(model, lossy))
             .await?;
     }
     Ok(())
@@ -196,8 +199,8 @@ async fn compiled_callback_awaits_and_rejects_changed_losses_or_retryable_veto()
                 })),
                 ..Default::default()
             };
-            let tools = mode != "weaken";
-            let result = call(&router, &model, tools, options, stream).await;
+            let lossy = mode != "weaken";
+            let result = call(&router, &model, lossy, options, stream).await;
             let accepted = matches!(mode, "void" | "restated" | "mutate");
             assert_eq!(result.is_ok(), accepted, "{mode}/{stream}: {result:?}");
             assert_eq!(admissions.load(Ordering::SeqCst), 1);

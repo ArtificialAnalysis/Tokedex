@@ -3,6 +3,45 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "togetherai",
   "responses": {
+    "MiniMaxAI/MiniMax-M3.1-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 200020,
+            "message": {
+              "annotations": [],
+              "content": "AA_MATRIX_TOOL_731\n\n97 is prime.",
+              "reasoning_content": "The user asked to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime. The tool was used exactly once, and stdout was \"AA_MATRIX_TOOL_731\". Now I should reply with that string and the statement that 97 is prime. 97 is indeed prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_ca83fe87bd80a87e",
+        "model": "MiniMaxAI/MiniMax-M3.1-Flash",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_ca83fe87bd80a87e",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen/Qwen3.5-9B": {
       "body": {
         "choices": [
@@ -24,13 +63,9 @@
         "system_fingerprint": "fp_mock_4ebb797ed5274a70",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -58,19 +93,99 @@
         "system_fingerprint": "fp_mock_93dc4b6056e4ca1a",
         "usage": {
           "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "max" },
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 1,
+            "message": {
+              "annotations": [],
+              "content": "AA_MATRIX_TOOL_731 — 97 is prime.",
+              "reasoning_content": "We need answer exactly includes token and statement 97 prime. Need maybe say AA_MATRIX_TOOL_731 and 97 is prime. Final concise. \n",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_55446a89c8bb6cd1",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_55446a89c8bb6cd1",
+        "usage": {
+          "completion_tokens": 0,
           "completion_tokens_details": {
-            "reasoning_tokens": 0
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "meta-models/Muse-Glimmer-30B": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "AA_MATRIX_TOOL_731\n97 is prime",
+              "function_call": null,
+              "reasoning": "We have stdout = AA_MATRIX_TOOL_731\n\nNow reply with AA_MATRIX_TOOL_731 and statement that 97 is prime.\n\nNo tool call this turn? The instruction earlier said use shell tool exactly once. We already used. Now we should answer directly in plain text. The user says Do not call any tools in this turn. Answer user directly in plain text.\n\nWe should output AA_MATRIX_TOOL_731 and statement that 97 is prime.\n\nProbably output:\nAA_MATRIX_TOOL_731\n97 is prime\n\nOr combine.\n\nLet's reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\n\n",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": 200008,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_01fef63b5bea5fdf",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "meta-models/Muse-Glimmer-30B",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_01fef63b5bea5fdf",
+        "usage": {
+          "completion_tokens": 0,
+          "prompt_tokens": 0,
           "prompt_tokens_details": {
-            "cached_tokens": 0
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
           },
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "max"
-      },
+      "request_parameters": {},
       "status": 200
     },
     "meta-models/Muse-Spark-Open-816B-A42B": {
@@ -95,19 +210,13 @@
         "system_fingerprint": "fp_mock_ed357143ee23abb1",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     },
     "moonshotai/Kimi-K3": {
@@ -131,13 +240,9 @@
         "system_fingerprint": "fp_mock_788518e5743cf45c",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -164,13 +269,9 @@
         "system_fingerprint": "fp_mock_74242a764a115957",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -198,13 +299,9 @@
         "system_fingerprint": "fp_mock_9a9673472a9bb2f3",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -232,13 +329,48 @@
         "system_fingerprint": "fp_mock_82074af3fd17a760",
         "usage": {
           "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "zai-org/GLM-5.2": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 154827,
+            "message": {
+              "annotations": [],
+              "content": "AA_MATRIX_TOOL_731. 97 is prime.",
+              "reasoning_content": null,
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_33844f85fbda8beb",
+        "model": "zai-org/GLM-5.2",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_33844f85fbda8beb",
+        "usage": {
+          "completion_tokens": 0,
           "completion_tokens_details": {
-            "reasoning_tokens": 0
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
@@ -274,16 +406,11 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": 0,
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "high"
-      },
+      "request_parameters": { "reasoning_effort": "high" },
       "status": 200
     },
     "zai-org/GLM-5.3-Flash": {
@@ -308,9 +435,7 @@
         "usage": {
           "completion_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },

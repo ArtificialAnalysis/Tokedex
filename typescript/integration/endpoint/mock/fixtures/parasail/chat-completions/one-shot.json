@@ -51,6 +51,87 @@
       "request_parameters": {},
       "status": 200
     },
+    "MiniMaxAI/MiniMax-M3.1-Flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 200020,
+            "message": {
+              "content": "The identifier in the message is AA_MATRIX_ONE_SHOT_419.",
+              "reasoning_content": "The user is asking which identifier appears in the message: \"AA_MATRIX_ONE_SHOT_419?\" Hmm, the question is a bit odd. It seems to ask to identify the identifier in the message. The identifier is AA_MATRIX_ONE_SHOT_419. But \"which identifier appears in this message\" — perhaps the answer is the identifier itself. The question says \"Do not call tools\" and \"Answer in one short sentence.\"\n\nLikely the intended answer: The identifier AA_MATRIX_ONE_SHOT_419 appears... but that would be circular. Perhaps the answer is \"AA_MATRIX_ONE_SHOT_419\" — the identifier that appears is that string. I'll answer: The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fbe8db547ae64ced",
+        "metadata": { "weight_version": "default" },
+        "model": "MiniMaxAI/MiniMax-M3.1-Flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen/Qwen3-Coder-Next": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "audio": null,
+              "content": "The identifier appearing in the message is AA_MATRIX_ONE_SHOT_419.",
+              "function_call": null,
+              "reasoning": null,
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_b2bb400216ced03f",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "Qwen/Qwen3-Coder-Next",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": null,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "Qwen/Qwen3.5-397B-A17B": {
       "body": {
         "choices": [
@@ -86,9 +167,7 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -136,9 +215,103 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
           },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "google/gemma-4-26B-A4B-it": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": "The identifier in the message is AA_MATRIX_ONE_SHOT_419.",
+              "function_call": null,
+              "reasoning": null,
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": 106,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_d8b2bf69c8c16387",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "google/gemma-4-26B-A4B-it",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "google/gemma-4-31B-it": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "audio": null,
+              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+              "function_call": null,
+              "reasoning": null,
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": 106,
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_4689f543613a0139",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "google/gemma-4-31B-it",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -187,9 +360,7 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -237,9 +408,7 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -431,9 +600,7 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -481,9 +648,7 @@
         "system_fingerprint": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,

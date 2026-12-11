@@ -467,3 +467,37 @@ export interface FeaturesDto {
   };
   readonly workspaces: WorkspacesFeaturesDto;
 }
+
+/** `GET /control/v1/release`: which Tokedex release and catalogue this replica runs, for any signed-in principal. */
+export interface ReleaseDto {
+  readonly object: 'release';
+  /** `X.Y.Z` from the image build or an exact release tag of the checkout; `source` for any other build. */
+  readonly version: string;
+  /** As `/version` gives them. */
+  readonly environment: string;
+  readonly commit: string | null;
+  /** Null when this gateway runs without an installed catalogue. */
+  readonly catalogue: {
+    /** The catalogue this replica serves: the digest its stored catalogue document carries. */
+    readonly revision: string;
+    /** This release's own catalogue: the `target` of its `supported-predecessors.v1.json`. */
+    readonly releaseRevision: string;
+    readonly isReleaseCatalogue: boolean;
+  } | null;
+  /** The daily check for a newer Tokedex release. */
+  readonly update: UpdateDto;
+}
+
+export type UpdateState = 'available' | 'current' | 'unknown' | 'off' | 'source';
+
+export interface UpdateDto {
+  /** `off` when `TOKEDEX_UPDATE_CHECK` turns it off; `source` for a build that is not a release; `unknown` until a check succeeds. */
+  readonly state: UpdateState;
+  /** The newest stable release, without the `v`; null until a check succeeds. */
+  readonly latest: string | null;
+  /** Its release notes. */
+  readonly url: string | null;
+  readonly checkedAt: number | null;
+  /** While `available`: `known` when the new release upgrades the catalogue this gateway serves, else `check` (run `catalogue check` first). */
+  readonly catalogue: 'known' | 'check' | null;
+}

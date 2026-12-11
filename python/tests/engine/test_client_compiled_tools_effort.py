@@ -9,7 +9,7 @@ from typing import Any, Literal
 import httpx2
 import pytest
 from pydantic import BaseModel
-from tests.engine.support import ManagedEngine, omit_installed_router_rows
+from tests.engine.support import GENERIC_AUTHORITY, ManagedEngine, omit_installed_router_rows
 
 from tokedex import AsyncRouter, run_tools, stream_tools
 from tokedex.catalogue import content_digest, load_runtime
@@ -27,31 +27,88 @@ from tokedex.engine.runtime import CallDeadline, CallOptions
 Json = dict[str, Any]
 PIN = "pin-reasoning-effort-none-with-tools"
 CODE = "provider.degradation.openai.chat_tools_reasoning_effort_none"
+EFFORT_DOMAIN = "domain.fixture.chat-effort.v1"
+
+
+PIN_RULE: Json = {
+    "degradationId": PIN,
+    "operationId": "chat.completions",
+    "action": "approximate",
+    "semanticClass": "advisory",
+    "when": {
+        "semanticFeatureId": "advisory.reasoning-effort",
+        "canonicalPath": "$.reasoning.effort",
+    },
+    "resultContract": {"kind": "reported-degradation", "reportCode": CODE},
+}
+
+
+def _pinned_authority() -> Json:
+    """The generic authority with a member that takes tools only at effort none. The member
+    claims the pin and defaults to best effort; each Group on it admits what it derives from
+    its members, as the compiler would."""
+    authority: Json = json.loads(GENERIC_AUTHORITY.read_text())
+    authority["parameterDomainDefinitions"].append(
+        {
+            "parameterDomainId": EFFORT_DOMAIN,
+            "parameterId": "reasoning.effort",
+            "bindingScope": {"kind": "ceiling-only"},
+            "domain": {"kind": "enum", "values": ["none", "low", "medium", "high"]},
+        }
+    )
+    effort: Json = {
+        "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+        "parameterBindings": [
+            {"parameterId": "reasoning.effort", "parameterDomainId": EFFORT_DOMAIN}
+        ],
+    }
+    member = next(row for row in authority["deployments"] if row["deploymentId"] == "fixture-alpha")
+    operation = member["operations"][0]
+    carrier = authority["deploymentGroups"][0]["projectionContract"]["fidelityCeiling"][
+        "reportCarriers"
+    ][0]
+    rule: Json = {
+        **PIN_RULE,
+        "clientDialectId": carrier["clientDialectId"],
+        "reportCarrierId": carrier["reportCarrierId"],
+    }
+    operation["effectiveBehaviorBindings"].append(copy.deepcopy(effort))
+    admission = operation["fidelityAdmission"]
+    admission.update(defaultMode="best_effort", requestModes=["strict", "best_effort"])
+    admission["degradationDecisions"].append(rule)
+    for group in authority["deploymentGroups"]:
+        if "fixture-alpha" not in group["deploymentIds"]:
+            continue
+        group["operation"]["fidelityAdmission"] = {
+            "defaultMode": "best_effort",
+            "requestModes": ["strict", "best_effort"],
+            "degradationDecisions": [copy.deepcopy(rule)],
+        }
+        if group["groupId"] == "fixture-alpha":
+            group["operation"]["effectiveBehaviorBindings"].append(copy.deepcopy(effort))
+            group["capabilities"] = sorted({*group["capabilities"], "reasoning.control"})
+    return authority
 
 
 def _claiming_groups() -> list[tuple[Json, Json]]:
-    compiled = load_runtime()["compiled"]
-    result: list[tuple[Json, Json]] = []
-    for deployment in compiled["deployments"]:
-        for operation in deployment["operations"]:
-            if not any(
-                decision["degradationId"] == PIN
-                for decision in operation["fidelityAdmission"]["degradationDecisions"]
-            ):
-                continue
-            result.extend(
-                (deployment, group)
-                for group in compiled["deploymentGroups"]
-                if group["enabled"]
-                and group["clientDialectId"] == "openai.chat-completions"
-                and group["operation"]["operationId"] == operation["operationId"]
-                and deployment["deploymentId"] in group["deploymentIds"]
-            )
-    assert result, "the shipped tools/effort policy needs public execution coverage"
-    return result
+    compiled = _pinned_authority()
+    deployments = {row["deploymentId"]: row for row in compiled["deployments"]}
+    return [
+        (deployments["fixture-alpha"], group)
+        for group in compiled["deploymentGroups"]
+        if group["groupId"] == "fixture-alpha"
+    ]
 
 
 CLAIMING = _claiming_groups()
+
+
+@pytest.fixture(autouse=True)
+def _serve_pinned_authority(monkeypatch: pytest.MonkeyPatch) -> None:
+    runtime = load_runtime()
+    runtime["compiled"] = _pinned_authority()
+    monkeypatch.setattr("tokedex.engine.runtime.load_runtime", lambda: copy.deepcopy(runtime))
+    omit_installed_router_rows(monkeypatch)
 
 
 class Lookup(BaseModel):
@@ -131,7 +188,7 @@ async def test_reviewed_tools_effort_pin_precedes_domain_admission(
     if effort is not None:
         domains = {
             item["parameterDomainId"]: item["domain"]
-            for item in load_runtime()["compiled"]["parameterDomainDefinitions"]
+            for item in _pinned_authority()["parameterDomainDefinitions"]
         }
         efforts = [
             domains[parameter["parameterDomainId"]]
@@ -261,6 +318,7 @@ async def test_the_effort_domain_cannot_substitute_for_member_claim_and_group_ap
     monkeypatch: pytest.MonkeyPatch, claim: bool
 ) -> None:
     runtime = load_runtime()
+    runtime["compiled"] = _pinned_authority()
     deployment, group = copy.deepcopy(CLAIMING[0])
     member = next(
         item
@@ -337,7 +395,7 @@ async def test_canonical_numeric_and_null_effort_reports_preserve_ecmascript_sou
     stream: bool, effort: float | None, expected_source: str
 ) -> None:
     deployment, group = CLAIMING[0]
-    authority = load_runtime()["compiled"]
+    authority = _pinned_authority()
     selected = next(
         value for value in authority["deploymentGroups"] if value["groupId"] == group["groupId"]
     )

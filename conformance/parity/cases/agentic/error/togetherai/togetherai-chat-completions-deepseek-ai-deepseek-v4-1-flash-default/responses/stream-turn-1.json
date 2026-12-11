@@ -5,6 +5,8 @@
   "authority": "agentic-deepinfra-deepseek-v4-1-flash-responses",
   "credentials": {
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
     "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {

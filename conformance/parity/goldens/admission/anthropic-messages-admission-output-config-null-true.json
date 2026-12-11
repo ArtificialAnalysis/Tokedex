@@ -49,5 +49,5 @@
       "message": "invalid request body: $.output_config: expected an object"
     }
   },
-  "caseDigest": "787babc528fe2e59b1c970b70ab660eef07033c28fba84e2efe15fd21ade1c88"
+  "caseDigest": "c0fb1b29289a554f0ebe4077032b4667a63145368d6d9fdb0354467b9414f5f0"
 }

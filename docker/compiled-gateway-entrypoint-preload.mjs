@@ -31,19 +31,31 @@ globalThis.fetch = async (input, init) => {
       usageMetadata: { promptTokenCount: 2, candidatesTokenCount: 1, totalTokenCount: 3 },
     });
   }
-  if (url === cases['openai.responses'].url && request.method === 'POST' && body.model === cases['openai.responses'].upstreamModelId && request.headers.get('authorization') === 'Bearer synthetic-openai-key') {
-    if (body.input !== undefined) {
-      return json({
-        id: 'resp_entrypoint', object: 'response', created_at: 1, model: body.model, status: 'completed',
-        output: [{ type: 'message', id: 'msg_entrypoint', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'entrypoint responses', annotations: [] }] }],
-        usage: { input_tokens: 2, output_tokens: 1, total_tokens: 3 },
-      });
+  // The Chat smoke may reach OpenAI through Responses too, so either case can arrive here.
+  const responses = ['openai.responses', 'openai.chat-completions'].map((protocol) => cases[protocol])
+    .find((selected) => selected.providerDialectId === 'openai.responses' && url === selected.url && body.model === selected.upstreamModelId);
+  if (responses !== undefined && request.method === 'POST' && request.headers.get('authorization') === 'Bearer synthetic-openai-key') {
+    const message = (status, text) => ({ type: 'message', id: 'msg_entrypoint', role: 'assistant', status, content: text === undefined ? [] : [{ type: 'output_text', text, annotations: [] }] });
+    const response = (status, output, usage) => ({ id: 'resp_entrypoint', object: 'response', created_at: 1, model: body.model, status, output, usage });
+    if (body.stream === true) {
+      const part = { type: 'output_text', text: 'entrypoint responses', annotations: [] };
+      const at = { output_index: 0, item_id: 'msg_entrypoint', content_index: 0 };
+      const events = [
+        { type: 'response.created', response: response('in_progress', [], null) },
+        { type: 'response.output_item.added', output_index: 0, item: message('in_progress') },
+        { ...at, type: 'response.content_part.added', part: { ...part, text: '' } },
+        { ...at, type: 'response.output_text.delta', delta: part.text, logprobs: [] },
+        { ...at, type: 'response.output_text.done', text: part.text, logprobs: [] },
+        { ...at, type: 'response.content_part.done', part },
+        { type: 'response.output_item.done', output_index: 0, item: message('completed', part.text) },
+        { type: 'response.completed', response: response('completed', [message('completed', part.text)], { input_tokens: 2, output_tokens: 1, total_tokens: 3 }) },
+      ];
+      return new Response(
+        events.map((event, index) => `event: ${event.type}\ndata: ${JSON.stringify({ response_id: 'resp_entrypoint', ...event, sequence_number: index })}\n\n`).join(''),
+        { status: 200, headers: { 'content-type': 'text/event-stream' } },
+      );
     }
-    return json({
-      id: 'resp_entrypoint', object: 'response', created_at: 1, model: body.model, status: 'completed',
-      output: [{ type: 'message', id: 'msg_entrypoint', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'entrypoint responses', annotations: [] }] }],
-      usage: { input_tokens: 2, output_tokens: 1, total_tokens: 3 },
-    });
+    return json(response('completed', [message('completed', 'entrypoint responses')], { input_tokens: 2, output_tokens: 1, total_tokens: 3 }));
   }
   if (url === cases['openai.chat-completions'].url && request.method === 'POST' && body.model === cases['openai.chat-completions'].upstreamModelId && request.headers.get('authorization') === 'Bearer synthetic-openai-key') {
     if (body.stream === true) {

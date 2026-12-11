@@ -42,7 +42,7 @@ test('artifact representatives retain native transports and distinct tool-state 
   assert.deepEqual(new Set(text.map(transport)), new Set(createPostSdkOfflinePublicTextStreamInventoryV2(compiled).filter(oneHost).map(transport)));
   const transcript = (cell: (typeof rich)[number]) => {
     const deployment = compiled.deployments.find((entry) => entry.deploymentId === cell.deploymentId)!;
-    return JSON.stringify([cell.clientDialectId, deployment.adapterManifestRef, deployment.native, cell.behaviorContractIds, cell.parameterValues]);
+    return JSON.stringify([cell.clientDialectId, deployment.adapterManifestRef, deployment.native, cell.behaviorContractIds, cell.parameterValues, cell.chatConventionIds]);
   };
   assert.deepEqual(new Set(rich.map(transcript)), new Set(createPostSdkOfflinePublicRichInventoryV2(compiled).filter(oneHost).map(transcript)));
 });

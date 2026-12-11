@@ -55,5 +55,5 @@
       "message": "invalid request body: $.systemInstruction.role: expected a string"
     }
   },
-  "caseDigest": "6af4e379ff55ffec3d389ba1dbb098e98c97b96f0b2fef1af1c56d6f1329d8e9"
+  "caseDigest": "e319918f7a8649c30126ac6ec382c82b1f23a37fbc085e4bdd3578e5b96fa7dc"
 }

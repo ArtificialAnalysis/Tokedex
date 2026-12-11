@@ -690,6 +690,22 @@ for (const [authority, file, environment] of [
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('a release identity inventory enforces the same rules without the managed deployment', () => {
+  const root = mkdtempSync(join(tmpdir(), 'cli-release-identities-'));
+  try {
+    const file = join(root, 'identities.json');
+    mkdirSync(join(root, 'docs-website/src/lib'), { recursive: true });
+    writeFileSync(join(root, 'docs-website/src/lib/nav-data.mjs'), "export const CANONICAL_URL = 'https://docs.example.org';");
+    writeFileSync(file, JSON.stringify({ terms: ['retired-service'], zones: ['example.test'], hosts: ['api.example.test'] }));
+    const policy = managedReleasePolicy(root, undefined, file);
+    for (const value of ['retired-service', 'api.example.test', 'other.example.test']) {
+      assert.throws(() => assertReleaseText(value, 'fixture', policy), /Managed deployment identity/u);
+    }
+    writeFileSync(file, JSON.stringify({ terms: ['retired-service'], zones: ['example.test'], hosts: [] }));
+    assert.throws(() => managedReleasePolicy(root, undefined, file));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 for (const file of ['wrangler.jsonc', 'wrangler.tail.jsonc']) for (const environment of [false, true]) {
   test(`release binding authority accepts local-only bindings without IDs in ${file} environment=${environment}`, () => {
     const root = mkdtempSync(join(tmpdir(), 'cli-local-bindings-'));

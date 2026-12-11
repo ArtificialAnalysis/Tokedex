@@ -12,7 +12,7 @@ const MASTER_KEY = 'smoke-script-test-master';
 const INFERENCE_KEY = 'tokedex_ik_smoke-script-test-inference';
 const DIGEST = `sha256:${'a'.repeat(64)}`;
 const GROUPS = [
-  { groupId: 'openai-gpt-5-6-luna-chat', clientDialectId: 'openai.chat-completions', publicModelId: 'openai/gpt-5.6-luna', deploymentId: 'openai-chat-completions--gpt-5.6-luna--default' },
+  { groupId: 'openai-gpt-5-6-luna-chat', clientDialectId: 'openai.chat-completions', publicModelId: 'openai/gpt-5.6-luna', deploymentId: 'openai-responses--gpt-5.6-luna--default' },
   { groupId: 'anthropic-claude-sonnet-5-messages', clientDialectId: 'anthropic.messages', publicModelId: 'anthropic/claude-sonnet-5', deploymentId: 'anthropic-messages--claude-sonnet-5--default' },
 ];
 

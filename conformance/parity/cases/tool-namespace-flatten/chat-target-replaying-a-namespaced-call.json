@@ -1,0 +1,127 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "tool-namespace-flatten/chat-target-replaying-a-namespaced-call",
+  "source": "a Responses tool namespace reaches a Chat target as prefixed function tools at best effort, reported, is refused under strict, and reaches native Responses unchanged > Chat target replaying a namespaced call",
+  "authority": "differential-tool-namespace-flatten",
+  "credentials": {
+    "AGNES_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "agnes-ai/agnes-2.5-pro",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Look the key up."
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_fixture",
+            "namespace": "fixture_tools",
+            "name": "lookup",
+            "arguments": "{\"key\":\"value\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_fixture",
+            "output": "found"
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 64,
+        "tools": [
+          {
+            "type": "namespace",
+            "name": "fixture_tools",
+            "description": "Fixture tools",
+            "tools": [
+              {
+                "type": "function",
+                "name": "lookup",
+                "description": "Look a key up",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              },
+              {
+                "type": "function",
+                "name": "search",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "agnes-2.5-pro",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

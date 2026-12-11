@@ -1,16 +1,26 @@
-import { precomputeCompiledGroups } from '@tokedex/engine/internal/build-validated-groups';
+import { precomputeCompiledGroups, precomputeInstalledRouters, restoreBuildValidatedCompiledGroups, type InstalledRouterAuthority } from '@tokedex/engine/internal/build-validated-groups';
 import type { CatalogueRuntime } from '@tokedex/provider-configuration/catalogue-file';
-import { createRuntimeComposition } from './runtime-composition.js';
+import { createBuildValidatedRuntimeComposition, createRuntimeComposition } from './runtime-composition.js';
 import { sealBuildValidatedAuthority, type BuildValidatedAuthority } from './build-validated-authority.js';
 import { packWorkerArtifact, restoreWorkerArtifact, type PackedWorkerArtifact } from './worker-artifact-data.js';
 
-/** The caller first validates every sealed section and deterministic compiler output. */
-export function buildValidatedWorkerArtifact(runtime: CatalogueRuntime) {
-  return packWorkerArtifact({
+/**
+ * The caller first validates every sealed section and deterministic compiler output, and the
+ * router authority's digests and links. With routers, their admission is precomputed over the
+ * Group index exactly as the Worker restores it, so its first request ranks nothing.
+ */
+export function buildValidatedWorkerArtifact(runtime: CatalogueRuntime, routers?: InstalledRouterAuthority & { readonly contentDigest: string }) {
+  const data = {
     runtime: { compiled: runtime.compiled, registries: runtime.registries,
       ...(runtime.modelMetadata === undefined ? {} : { modelMetadata: runtime.modelMetadata }) },
     groups: precomputeCompiledGroups(runtime.compiled, createRuntimeComposition(runtime)),
-  });
+  };
+  const packed = packWorkerArtifact(data);
+  if (routers === undefined) return packed;
+  const shipped = restoreWorkerArtifact(JSON.parse(JSON.stringify(packed)) as PackedWorkerArtifact);
+  const base = restoreBuildValidatedCompiledGroups(shipped.runtime.compiled, shipped.groups, createBuildValidatedRuntimeComposition(shipped.runtime));
+  return packWorkerArtifact({ ...data,
+    routers: precomputeInstalledRouters(base, routers.facts.revisionInputs.catalogueRevision, routers, routers.contentDigest) });
 }
 
 /**

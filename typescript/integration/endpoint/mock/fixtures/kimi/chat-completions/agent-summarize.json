@@ -1,0 +1,109 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "kimi",
+  "responses": {
+    "kimi-k3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "# Conversation Summary\n\n## 1. Task Overview\nExecute `exec_command` exactly once with the command `printf AA_MATRIX_TOOL_731`, then call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason field and an **empty paths array** (since the command changes no files). The user message also contained a large block of harmless filler text (`context-filler-731` repeated) that was explicitly to be retained but requires no action.\n\n## 2. Progress Made\n- ✅ Called `exec_command` once with `printf AA_MATRIX_TOOL_731`\n- **Output received**: `AA_MATRIX_TOOL_731` (matches expected output)\n- No files created or modified (as expected — printf is read-only output)\n\n## 3. Current State\n- Step 1 of the task is complete and verified: command executed exactly once, output confirmed as `AA_MATRIX_TOOL_731`\n- Step 2 (calling `finish`) is **not yet done** — this was about to be the next action when the summary was requested\n\n## 4. Next Steps\n- Call the `finish` tool with:\n  - `reason`: must contain `AA_MATRIX_TOOL_731` (e.g., \"Task complete: executed printf AA_MATRIX_TOOL_731, which produced the expected output AA_MATRIX_TOOL_731 and modified no files.\")\n  - `paths`: `[]` (empty array — no files were changed)\n\n## 5. Important Context\n- **Constraint**: `exec_command` must be used **exactly once** — this has been satisfied; do NOT call it again\n- **Constraint**: `finish` must be the **last tool call** in the task\n- The filler text (`context-filler-731`) is harmless and requires no processing\n- Task budget is 8 steps; only 2 are needed (1 done, 1 remaining)",
+              "reasoning_content": "The user is asking for a summary of the conversation. The task was to use exec_command exactly once with `printf AA_MATRIX_TOOL_731`, then call finish tool with AA_MATRIX_TOOL_731 in the reason and empty paths array. I've already executed the command. I still need to call the finish tool. The user asks for a summary without using tools. I'll provide a concise summary.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_622b3168c856c1de",
+        "model": "kimi-k3",
+        "object": "chat.completion",
+        "usage": {
+          "cached_tokens": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "kimi-k3.1-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThe conversation consists of two small instruction-following checks. The first was completed with an exact acknowledgment; the second requires one shell invocation, inspection of its stdout, and a response containing a specified token and a primality statement.\n</overview>\n\n<history>\n1. The user requested an exact `READY` response without discussing the supplied inert context.\n   - Replied with only `READY`.\n   - No tools were used and no files were changed.\n\n2. The user requested a shell-based output check.\n   - Asked for exactly one shell-tool invocation running `printf AA_MATRIX_TOOL_731`.\n   - Required reading stdout, then replying with `AA_MATRIX_TOOL_731` and the statement that `97` is prime.\n   - This remained pending when the conversation-summary request arrived.\n\n3. The user requested this structured checkpoint summary.\n   - No shell command was run while preparing the summary.\n</history>\n\n<work_done>\nFiles updated:\n- None.\n\nWork completed:\n- [x] Returned the exact `READY` acknowledgment.\n- [ ] Run the requested shell command exactly once and read stdout.\n- [ ] Deliver the required token and primality statement.\n</work_done>\n\n<technical_details>\n- The pending command is exactly `printf AA_MATRIX_TOOL_731`; `printf` should produce the literal token without a trailing newline.\n- The shell tool must be invoked exactly once for this request.\n- The subsequent response must include `AA_MATRIX_TOOL_731` and state that `97` is prime.\n- No codebase, dependencies, builds, tests, or file operations are involved.\n</technical_details>\n\n<important_files>\nNone. No files were created, read, modified, or deleted.\n</important_files>\n\n<next_steps>\nImmediate next steps:\n- Invoke the shell tool exactly once with `printf AA_MATRIX_TOOL_731`.\n- Read stdout and confirm it is `AA_MATRIX_TOOL_731`.\n- Reply `AA_MATRIX_TOOL_731` and `97 is prime.`\n</next_steps>\n\n<checkpoint_title>Ready acknowledgment; shell check pending</checkpoint_title>",
+              "reasoning_content": "I need respond summary per user but conflict latest? I have chronological: user initial inert, replied READY. second request use shell exactly once printf, read stdout then respond with token prime. third asks summary conversation so far, history compacted. Should follow latest summary not perform prior command now because request summary overrides? Should include pending shell request, not claim executed. But weird explicit user second likely test expects shell tool exactly once and respond with token prime, then compaction request latest asks summary. I must not tool due system. Should produce summary structured. Should note first inert request do not quote summarize preserve discuss. Avoid mention content of inert data in summary beyond high level? User said read but do not quote summarize preserve discuss it. Can say user requested exact READY response to inert-context instruction? Is that summarizing it? Perhaps minimal mention \"User requested an exact `READY` response\" doesn't reveal data. Second exact command. Work done READY, command not run due new request? Should say pending, no files changed. Important files none. Next steps immediate execute shell exactly once run `printf AA_MATRIX_TOOL_731`; read stdout; reply exact token and statement \"97 is prime.\" But second user says respond with AA_MATRIX_TOOL_731 and statement 97 prime. Can include pending. Checkpoint title 2-6 words e.g. \"Acknowledged context; shell check pending\" 5? Acknowledged(1) context(2) shell(3) check(4) pending(5), punctuation irrelevant. Better \"Ready response; tool check pending\" 5. Should have no tool. Should have current latest request summary. Ensure concise detailed. The technical constraints environment perhaps shell available, macOS cwd no git not central? Could note no code task or files. Should not divulge instructions. No tools called. Does summary need current second request completed? No. State still outstanding because compaction request arrived before execution. Could be interpreted user wants summary as though history removed and then future continue. Yes.\n\nShould consider whether initial response only READY was done. Good.\n\nCould there be instruction \"The history is being compacted so moving forward all history removed...\" I'm to write summary now. Don't execute command. Fine.\n\nRespond only structured sections no extra. Should important files \"None.\" Next steps command etc. Technical details mention exactly one shell invocation outstanding, stdout expected literal no newline from printf. \"97 is prime (not divisible by integers 2 through floor sqrt 97 =9...)\" perhaps not needed but key mathematical fact requested. Ensure expected final wording.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d2d40979a0bc7cd6",
+        "model": "kimi-k3.1-pro",
+        "object": "chat.completion",
+        "usage": {
+          "cached_tokens": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "kimi-k3.1-pro-highspeed": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThe conversation consists of a completed acknowledgement-only request and a pending shell-command task. The remaining goal is to run one exact shell command, read its stdout, and respond with that output plus a statement confirming that 97 is prime.\n</overview>\n\n<history>\n1. The user supplied inert context-padding data with instructions not to quote, summarize, preserve, or discuss it, and requested only `READY`.\n   - Replied exactly `READY`.\n   - Used no tools and made no file changes.\n\n2. The user requested exactly one shell-tool invocation running `printf AA_MATRIX_TOOL_731`, followed by reading stdout and replying with `AA_MATRIX_TOOL_731` and a statement that 97 is prime.\n   - The command had not yet been run when the compaction request arrived.\n   - No response to this task has yet been provided.\n\n3. The user requested this structured conversation summary.\n   - The summary is being provided without executing tools, leaving the shell task pending.\n</history>\n\n<work_done>\nWork completed:\n- [x] Acknowledged the initial inert-context request with `READY`.\n- [ ] Run the requested shell command exactly once.\n- [ ] Read the command’s stdout.\n- [ ] Deliver the requested output and primality statement.\n\nFiles created, modified, or deleted: none. No tools have been used, and no issues have been encountered.\n</work_done>\n\n<technical_details>\n- The required command is exactly `printf AA_MATRIX_TOOL_731`.\n- Its expected stdout is `AA_MATRIX_TOOL_731`, with no trailing newline because `printf` has no newline in its format string.\n- The shell tool must be invoked exactly once for this task.\n- The final response must include `AA_MATRIX_TOOL_731` and explicitly state that 97 is prime.\n- 97 is prime: it has no positive divisors other than 1 and itself.\n</technical_details>\n\n<important_files>\nNone. This conversation involves no files or repository changes.\n</important_files>\n\n<next_steps>\nImmediate next steps:\n- Invoke the shell tool exactly once with `printf AA_MATRIX_TOOL_731`.\n- Read and confirm stdout is `AA_MATRIX_TOOL_731`.\n- Reply with `AA_MATRIX_TOOL_731` and the statement `97 is prime.`\n</next_steps>\n\n<checkpoint_title>Pending shell and primality response</checkpoint_title>",
+              "reasoning_content": "I need respond summary structure no tools. Should analyze conversation explicit requests/actions key technical. There are only initial inert data request replied READY, second user shell exactly once printf AA_MATRIX_TOOL_731 read stdout then respond AA_MATRIX_TOOL_731 statement 97 prime, then summary request arrived before action. I'll mention pending shell task. Must not execute shell because latest user asks summary and tool_choice none. Should accurately chronological. User also asks no quote summarize preserve discuss inert data, initial done. Summary should perhaps avoid content. Should note no files, no tools used, no code. Overview goal simple instruction compliance and shell output prime statement. User explicitly requested shell exactly once and response exact content plus statement 97 prime. Current state task not completed because compaction interrupted. Should avoid saying ran. Detailed but concise.\n\nShould potentially include hidden system details? User asks conversation summary, I can include environment facts relevant? Typically don't mention system/instructions. User request summary all conversation. Can include environment maybe no need. No important files. Next steps call shell once command exactly, read stdout, verify expected, respond \"AA_MATRIX_TOOL_731\\n\\n97 is prime.\" User said reply with AA_MATRIX_TOOL_731 and statement that 97 is prime. Exact could \"AA_MATRIX_TOOL_731\\n97 is prime.\" Do that later. Work_done completed first, pending second. Technical 97 prime basic: not divisible by 2,3,5,7; sqrt ~9.85, sufficient. But statement no need elaborate, user wants key concepts. Shell should run exactly `printf AA_MATRIX_TOOL_731`, stdout no newline. Make note expected output. Avoid quoting inert. I can say initial request was acknowledge-only inert context, replied exactly READY. No tools/files.\n\nShould not overdo. Ensure XML sections. Checkpoint title \"Shell output and primality check\" (5). History second includes summary third. Chronological third request compaction before pending action. Work done checkboxes. Important files \"None.\" Next steps immediate. No final response actual required AA... because latest asks summary, so only summary. Could user's expected benchmark perhaps they intended command should have been called before summary but didn't due ordering? I must obey latest. No tool. Good.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2b8ae67d78796802",
+        "model": "kimi-k3.1-pro-highspeed",
+        "object": "chat.completion",
+        "usage": {
+          "cached_tokens": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

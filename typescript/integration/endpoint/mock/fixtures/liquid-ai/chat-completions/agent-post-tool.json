@@ -38,6 +38,42 @@
       },
       "request_parameters": {},
       "status": 200
+    },
+    "lfm3-vl-2b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731  \n97 is prime",
+              "reasoning_content": "The printf command executed successfully and produced \"AA_MATRIX_TOOL_731\" as output. Now I need to read this stdout content and reply with the result along with the statement that 97 is prime.\n\nThe task says: \"Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n\nSo my response should be something like:\n\"AA_MATRIX_TOOL_731\n97 is a prime number\"\n\nWait - I need to check if 97 is actually prime. Let me verify: 97 is not divisible by 2 (it's odd), not divisible by 3 (9+7=16, not divisible by 3), not divisible by 5 (doesn't end in 0 or 5). sqrt(97) ≈ 9.8, so we only need to check primes up to 9: 2, 3, 5, 7. 97/2 = 48.5, 97/3 = 32.33, 97/5 = 19.4, 97/7 = 13.86. None of these divide evenly. So yes, 97 is prime.\n\nThe output from printf was \"AA_MATRIX_TOOL_731\\n<shellId: 1 completed with exit code 0>\"\n\nBut the user wants me to \"Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n\nI think the expected output format would simply be:\nAA_MATRIX_TOOL_731\n97 is prime\n\nLet me provide that as my final answer.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_74a26d1939a78a61",
+        "model": "lfm3-vl-2b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

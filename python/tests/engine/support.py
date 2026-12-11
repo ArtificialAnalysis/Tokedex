@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,7 @@ from pytest import MonkeyPatch
 
 from tokedex.catalogue import load_provider_facts, load_runtime
 from tokedex.catalogue.resolved_routers import Json
+from tokedex.codecs.canonical import RESPONSES
 from tokedex.engine.runtime import CompiledEngine
 
 
@@ -74,6 +76,31 @@ def grant_degradation(authority: Json, group: Json, rule: Json, *, replace: bool
 
 
 GENERIC_AUTHORITY = Path(__file__).parents[3] / "conformance/sdk-runtime/generic-authority.v1.json"
+
+
+def on_responses(operation: Json) -> Json:
+    """The same operation on Responses, binding the Responses controls."""
+    moved = copy.deepcopy(operation)
+    moved.update(
+        operationId="responses",
+        providerDialectId=RESPONSES,
+        nativeOperationId="openai.responses.create",
+        requestContractId="openai.responses.request.v1",
+        responseContractId="openai.responses.response.v1",
+        streamContractId="openai.responses.stream.v1",
+        replayContractId="openai.responses.replay.v1",
+        errorContractId="openai.responses.error.v1",
+    )
+    for decision in [
+        *moved["fidelityAdmission"]["degradationDecisions"],
+        *moved.get("reviewedDegradationApprovals", []),
+    ]:
+        decision["operationId"] = "responses"
+    for binding in moved["effectiveBehaviorBindings"]:
+        binding["behaviorContractId"] = re.sub(
+            r"^chat\.(tools|output)\.", r"responses.\1.", binding["behaviorContractId"]
+        )
+    return moved
 
 
 def install_invented_providers(

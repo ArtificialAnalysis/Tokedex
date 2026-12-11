@@ -25,79 +25,60 @@
           "native_batch": [
             {
               "operation": "chat.completions",
-              "status": "supported",
-              "available": true
+              "status": "unverified",
+              "available": false,
+              "unavailableReason": "unverified"
             }
           ],
-          "context_window": 1048576,
-          "max_input_tokens": 1048576,
+          "context_window": 262144,
+          "max_input_tokens": 262144,
           "provider_ids": [
-            "coreweave",
             "deepinfra",
-            "novita"
+            "parasail",
+            "siliconflow"
           ],
           "routing": {
             "strategy": "routing.ordered.v1",
             "set_by": "catalogue",
             "order": [
               "deepinfra",
-              "coreweave",
-              "novita"
+              "parasail",
+              "siliconflow"
             ]
           },
           "providers": [
-            {
-              "id": "coreweave",
-              "client_dialect_ids": [
-                "anthropic.messages"
-              ],
-              "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731",
-              "context_window": 262144,
-              "reasoning_efforts": [
-                "none",
-                "minimal",
-                "low",
-                "medium",
-                "high",
-                "xhigh",
-                "max"
-              ],
-              "native_batch": false
-            },
             {
               "id": "deepinfra",
               "client_dialect_ids": [
                 "anthropic.messages"
               ],
-              "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731",
-              "context_window": 1048576,
+              "upstream_model_id": "google/gemma-4-26B-A4B-it",
+              "context_window": 262144,
               "reasoning_efforts": [
-                "none",
-                "minimal",
                 "low",
                 "medium",
-                "high",
-                "xhigh",
-                "max"
+                "high"
               ],
-              "native_batch": true
+              "native_batch": false
             },
             {
-              "id": "novita",
+              "id": "parasail",
               "client_dialect_ids": [
                 "anthropic.messages"
               ],
-              "upstream_model_id": "deepseek/deepseek-v4-flash-0731",
-              "context_window": 1048576,
-              "reasoning_efforts": [
-                "none",
-                "minimal",
-                "low",
-                "medium",
-                "high",
-                "xhigh",
-                "max"
+              "upstream_model_id": "google/gemma-4-26B-A4B-it",
+              "context_window": 128000,
+              "reasoning_efforts": [],
+              "native_batch": false
+            },
+            {
+              "id": "siliconflow",
+              "client_dialect_ids": [
+                "anthropic.messages"
               ],
+              "upstream_model_id": "google/gemma-4-26B-A4B-it",
+              "context_window": 262000,
+              "reasoning_efforts": [],
               "native_batch": false
             }
           ]
@@ -110,23 +91,24 @@
     "accepted": true,
     "result": {
       "client_dialect_id": "anthropic.messages",
-      "context_window": 1048576,
+      "context_window": 262144,
       "created": 0,
       "id": "fixture/pinnable",
-      "max_input_tokens": 1048576,
+      "max_input_tokens": 262144,
       "native_batch": [
         {
-          "available": true,
+          "available": false,
           "operation": "chat.completions",
-          "status": "supported"
+          "status": "unverified",
+          "unavailableReason": "unverified"
         }
       ],
       "object": "model",
       "owned_by": "tokedex",
       "provider_ids": [
-        "coreweave",
         "deepinfra",
-        "novita"
+        "parasail",
+        "siliconflow"
       ],
       "providers": [
         {
@@ -134,66 +116,46 @@
             "anthropic.messages"
           ],
           "context_window": 262144,
-          "id": "coreweave",
-          "native_batch": false,
-          "reasoning_efforts": [
-            "none",
-            "minimal",
-            "low",
-            "medium",
-            "high",
-            "xhigh",
-            "max"
-          ],
-          "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731"
-        },
-        {
-          "client_dialect_ids": [
-            "anthropic.messages"
-          ],
-          "context_window": 1048576,
           "id": "deepinfra",
-          "native_batch": true,
+          "native_batch": false,
           "reasoning_efforts": [
-            "none",
-            "minimal",
             "low",
             "medium",
-            "high",
-            "xhigh",
-            "max"
+            "high"
           ],
-          "upstream_model_id": "deepseek-ai/DeepSeek-V4-Flash-0731"
+          "upstream_model_id": "google/gemma-4-26B-A4B-it"
         },
         {
           "client_dialect_ids": [
             "anthropic.messages"
           ],
-          "context_window": 1048576,
-          "id": "novita",
+          "context_window": 128000,
+          "id": "parasail",
           "native_batch": false,
-          "reasoning_efforts": [
-            "none",
-            "minimal",
-            "low",
-            "medium",
-            "high",
-            "xhigh",
-            "max"
+          "reasoning_efforts": [],
+          "upstream_model_id": "google/gemma-4-26B-A4B-it"
+        },
+        {
+          "client_dialect_ids": [
+            "anthropic.messages"
           ],
-          "upstream_model_id": "deepseek/deepseek-v4-flash-0731"
+          "context_window": 262000,
+          "id": "siliconflow",
+          "native_batch": false,
+          "reasoning_efforts": [],
+          "upstream_model_id": "google/gemma-4-26B-A4B-it"
         }
       ],
       "routing": {
         "order": [
           "deepinfra",
-          "coreweave",
-          "novita"
+          "parasail",
+          "siliconflow"
         ],
         "set_by": "catalogue",
         "strategy": "routing.ordered.v1"
       }
     }
   },
-  "caseDigest": "0f236a9cae2d71d08be79c619a0daf3fbc64bc6ba363c5210c11ed622b4c9ef9"
+  "caseDigest": "714f52f3f008e7af20349ca2c8951c51db2e6fbe765e83fbfb321e1ad356be56"
 }

@@ -8,7 +8,8 @@
         "path": "/v1/responses",
         "headers": {
           "content-type": "application/json",
-          "authorization": "Bearer $api-key"
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
         },
         "body": {
           "model": "fixture-chat",
@@ -41,5 +42,5 @@
       "type": "invalid_request_error"
     }
   },
-  "caseDigest": "83cae0382296918b597ee86634f4d3b39c53262a024008f7080ce8d692a9e5d6"
+  "caseDigest": "9e1f5e3f8f1dca1cdd113bef7dcbebb369af70077c99ca92bae4a446dd185b91"
 }

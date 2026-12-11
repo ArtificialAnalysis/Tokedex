@@ -308,6 +308,7 @@ def rank(
     prepare: Callable[[Json, Json], Json],
     order: Callable[[Mapping[str, Placement], list[Json]], list[Json]],
     native_default: str | None = None,
+    ready_ids: Callable[[Json], list[str]] | None = None,
 ) -> list[Json]:
     members = {member["modelId"]: member for member in model_group["models"]}
     variants = {model["modelId"]: model["variants"] for model in metadata["models"]}
@@ -394,6 +395,48 @@ def rank(
         )
 
     ranked = at(basis_of)
+    if (
+        aware
+        and ready_ids is not None
+        and request is not None
+        and requested.kind == "best"
+        and (request.get("reasoning") or Json()).get("summary") is None
+        and not any(ready_ids(group) for group in ranked)
+    ):
+        # A score measured with reasoning off is usable only on deployments that
+        # accept the switch. An available member in any other slot keeps precedence.
+        off = at(lambda _: Basis("disabled"))
+        if off:
+            ready = {group["groupId"]: ready_ids(group) for group in groups}
+            if not any(
+                ready[group["groupId"]]
+                for effort in (None, *EFFORTS)
+                for group in at(lambda _, effort=effort: Basis("effort", effort))
+            ):
+                candidates: list[Json] = []
+                for group in off:
+                    if (
+                        native_default
+                        and group["operation"]["providerDialectId"] == "anthropic.messages"
+                    ):
+                        continue
+                    ids: list[str] = []
+                    for key in ready[group["groupId"]]:
+                        member = {**group, "_effortDeploymentIds": [key]}
+                        if "none" in accepted_efforts(member, deployments, domains):
+                            ids.append(key)
+                    if ids:
+                        candidates.append(
+                            {
+                                **group,
+                                "deploymentIds": ids,
+                                "_rankedEffort": "none",
+                                "_rankedEffortNote": False,
+                            }
+                        )
+                if candidates:
+                    ranked = candidates
+
     slot_servable = any(
         not _effort_refusal(preparation[group["groupId"]])
         if isinstance(preparation.get(group["groupId"]), Exception)

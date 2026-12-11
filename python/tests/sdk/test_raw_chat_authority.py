@@ -271,10 +271,17 @@ async def test_direct_canonical_calls_refuse_conversation_overrides_before_dispa
     assert sent == []
 
 
-async def test_raw_chat_model_uses_the_authority_of_the_model_sent_on_the_wire() -> None:
+async def test_raw_chat_model_uses_the_authority_of_the_model_sent_on_the_wire(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tests.engine.support import GENERIC_AUTHORITY
+
     from tokedex.catalogue import load_runtime
 
-    compiled = load_runtime()["compiled"]
+    # An invented OpenAI Chat deployment that reads images is the reviewed model.
+    runtime = load_runtime()
+    runtime["compiled"] = compiled = json.loads(GENERIC_AUTHORITY.read_text())
+    monkeypatch.setattr("tokedex.providers.request_analysis.load_runtime", lambda: runtime)
     behavior = {
         entry["behaviorContractId"]: entry["capabilityId"]
         for entry in compiled["behaviorContractDefinitions"]

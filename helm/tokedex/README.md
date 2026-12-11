@@ -56,6 +56,13 @@ Keep the following keys stable across upgrades and pod replacements.
 | `TOKEDEX_VERIFIER_ROOT` | PostgreSQL is enabled | 64 hex characters |
 | `TOKEDEX_PASSWORD_PEPPER` | PostgreSQL is enabled | 64 lowercase hex characters or a versioned pepper ring |
 
+The chart sets `TOKEDEX_MASTER_KEY_SAVE=off`. The chart's default image, 0.1.1,
+does not read `TOKEDEX_MASTER_KEY_SAVE`: it saves the Secret's key as
+`master-key` on the volume at the first start. A gateway image that reads the
+setting keeps no copy of the master key on the volume; with one, check the
+volume and its backups for a `master-key` file and delete it. Set
+`secrets.saveMasterKey: true` to save a copy on the volume.
+
 Generate each shared key independently. In embedded mode the gateway keeps its
 generated auth material on the gateway volume. Keep provider credentials and
 SMTP or KMS secrets in separate Kubernetes Secrets and reference them in
@@ -244,6 +251,7 @@ Secrets, and any managed data before removing a namespace or replacing storage.
 See [backup and restore](../../docs-website/content/gateway/backup-restore.md)
 for the state that must be recovered together.
 
-The chart sets `PRODUCTION=true` so the gateway startup banner shows the master-key
-location without printing the key. Local containers print the key only when both
-`CI` and `PRODUCTION` are unset or empty.
+The chart sets `PRODUCTION=true`, so the gateway startup banner never prints the
+master key. With `secrets.saveMasterKey: true` it names the saved file instead.
+Local containers print the key only when both `CI` and `PRODUCTION` are unset or
+empty.

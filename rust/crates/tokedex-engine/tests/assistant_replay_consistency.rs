@@ -51,7 +51,7 @@ impl HttpTransport for Recorded {
 }
 
 fn fixture() -> (Value, String) {
-    fixture_for("minimax.messages", "anthropic.messages")
+    fixture_for("anthropic.direct", "anthropic.messages")
 }
 
 fn fixture_for(implementation: &str, dialect: &str) -> (Value, String) {
@@ -330,7 +330,7 @@ fn assistant() -> Value {
     json!({"role":"assistant","content":"history","reasoning":"native thought","reasoningSignature":SIGNATURE,
     "toolCalls":[{"id":"call-fixture","name":"lookup","arguments":{"key":"original","nested":{"left":1,"right":2}}}],
     "replay":{"schemaVersion":1,"assistantMessageId":"turn-fixture","items":[
-        {"type":"reasoning","id":"reasoning-fixture","idSource":"router","assistantMessageId":"turn-fixture","status":"completed","content":[{"type":"reasoning_text","text":"native thought"}],"summary":[],"providerState":[{"type":"minimax.thinking","signature":SIGNATURE}]},
+        {"type":"reasoning","id":"reasoning-fixture","idSource":"router","assistantMessageId":"turn-fixture","status":"completed","content":[{"type":"reasoning_text","text":"native thought"}],"summary":[],"providerState":[{"type":"anthropic.thinking","signature":SIGNATURE}]},
         {"type":"message","id":"message-fixture","idSource":"router","assistantMessageId":"turn-fixture","role":"assistant","status":"completed","content":[{"type":"output_text","text":"history","annotations":[]}]},
         {"type":"function_call","id":"function-fixture","idSource":"router","assistantMessageId":"turn-fixture","status":"completed","callId":"call-fixture","callIdSource":"provider","name":"lookup","arguments":"{\"key\":\"original\",\"nested\":{\"left\":1,\"right\":2}}"}
     ]}})

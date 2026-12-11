@@ -405,3 +405,31 @@ test('the Chat projection replays an unsigned reasoning echo only for a Group wh
   assert.throws(() => prepare('xai.responses.conversation', { unsignedReasoningEcho: true }), /\$\.messages|represent/u, 'an echo the input does not carry stays refused');
   assert.throws(() => prepare('xai.responses.conversation', { unrepresentableAssistantFields: true }), /\$\.messages|represent/u, 'other assistant state stays refused');
 });
+
+test('on a target that takes unsigned reasoning back, the Chat projection omits an echo it cannot replay where the contract reviews the omission', () => {
+  const snapshot = structuredClone(PROJECTION_CONTRACT_REGISTRY_SNAPSHOT);
+  const contract = snapshot.contracts.find((candidate) => candidate.projectionContractId === 'gateway.openai-chat.v5')!;
+  contract.requestInputOmissions = ['chat.unsigned-reasoning-echo'];
+  const { contentDigest: _digest, revision: _revision, ...body } = snapshot;
+  const registry = buildProjectionRegistry(sealArtifact('projection-contract-registry-snapshot.v1', body), () => {});
+  const implementation = registry.get(contract.trustedImplementationId, contract.trustedImplementationVersion);
+  assert.ok(implementation);
+  const { group: selected } = selectGroup(testCatalogue(), traits.onClientDialect('openai.chat-completions'), traits.onProviderApi('anthropic-messages'));
+  const group = { ...selected, projectionContract: contract, operation: { ...selected.operation, continuationDomainId: 'xai.responses.conversation' } };
+  const prepare = (assistant: Record<string, unknown>) => {
+    const chat = { model: group.publicModelId, messages: [{ role: 'user', content: 'Read it.' }, { role: 'assistant', content: 'Page 1.', ...assistant }, { role: 'user', content: 'Again?' }] };
+    const request = { ...withChatPublicIngress(decodeChatSdkRequest(decodeRequest(chat).request), chat), fidelity: 'strict' as const };
+    return implementation.prepareCanonicalRequest({ tenantId: 'production', group: group as never, request, declaredDegradations: [] });
+  };
+  // Copilot echoes the text it was sent as reasoning_text and names the field it came in.
+  const omitted = prepare({ reasoning_text: 'I will read page 1.', reasoning_wire_field: 'reasoning_content' });
+  assert.ok('degradations' in omitted);
+  assert.deepEqual(omitted.projectionOmissions?.map(({ code, path, action }) => ({ code, path, action })), [
+    { code: 'provider.degradation.chat.reasoning_echo_omitted', path: '$.messages', action: 'omit' },
+  ]);
+  assert.ok(Array.isArray(omitted.request.input) && omitted.request.input.every((item) => item.type !== 'reasoning'));
+  const replayed = prepare({ reasoning_content: 'I will read page 1.' });
+  assert.ok(!('degradations' in replayed), 'a reasoning_content echo is replayed, not omitted');
+  assert.ok(Array.isArray(replayed.input));
+  assert.deepEqual(replayed.input.filter((item) => item.type === 'reasoning').map((item) => item.content), [[{ type: 'reasoning_text', text: 'I will read page 1.' }]]);
+});

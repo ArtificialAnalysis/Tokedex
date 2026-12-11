@@ -20,7 +20,7 @@ const CAPABILITY_REFUSALS: Readonly<Record<string, string>> = Object.freeze({
   'reasoning.signed-state': 'the conversation history carries signed reasoning this model cannot take, such as thinking another model produced; remove those reasoning blocks from the history',
   'reasoning.redacted-state': 'the conversation history carries redacted reasoning this model cannot take, such as reasoning another model produced; remove it from the history',
   'continuation.signed-tool-state': 'the conversation history carries signed tool-call state this model cannot take, such as state another model produced; remove it from the history',
-  'continuation.provider-state': 'the conversation history carries provider state this model cannot take, such as encrypted reasoning another model produced; remove it from the history',
+  'continuation.provider-state': 'the conversation history carries provider state this model cannot take, such as encrypted reasoning from another model or from a route that cannot replay it; remove it from the history',
   'reasoning.per-message-effort': 'a per-message reasoning effort is not supported by this model; omit it',
   'reasoning.include-thoughts': 'returning the model\'s thoughts is not supported by this model; omit the request for them',
   'reasoning.control': 'reasoning controls are not supported by this model; omit them',

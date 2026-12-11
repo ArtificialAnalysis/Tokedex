@@ -33,6 +33,12 @@ export interface SessionVia {
   readonly csrfToken: string;
   /** Epoch ms of the last sign-in or step-up; drives the step-up window. */
   readonly authenticatedAt: number;
+  /**
+   * The provider login that last proved it, as `<provider>.<auth_time>`, when
+   * one with an `auth_time` did. `authenticatedAt` is capped at now, so a
+   * provider whose clock runs ahead gives one login many stamps; this names it.
+   */
+  readonly login?: string;
   readonly credentialBinding: SessionCredentialBinding;
 }
 

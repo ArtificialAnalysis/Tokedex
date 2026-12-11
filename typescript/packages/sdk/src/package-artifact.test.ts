@@ -117,7 +117,15 @@ const packedSdkRichCells = Object.freeze(
     ...new Map(
       createPostSdkOfflinePublicRichInventoryV2(
         COMPILED_PROVIDER_CONFIGURATION,
-      ).map((cell) => [sdkRichIdentity(cell), cell]),
+      )
+        // The installed SDK calls each route as a Chat or Responses client, so
+        // the Anthropic client places cache breakpoints even on a Messages route.
+        .map((cell) => cell.clientDialectId === "anthropic.messages"
+          && COMPILED_PROVIDER_CONFIGURATION.deployments.find((deployment) => deployment.deploymentId === cell.deploymentId)?.trustedImplementationId === "anthropic.direct"
+          ? { ...cell, clientDialectId: "openai.chat-completions" as const }
+          : cell)
+        // The scenario calls each provider's client directly, so no route binds a Chat convention.
+        .map((cell) => [sdkRichIdentity(cell), { ...cell, chatConventionIds: [] }]),
     ).values(),
   ],
 );
@@ -404,6 +412,10 @@ const richProviders = {
     credential: ['authorization', 'Bearer synthetic-fireworks-key'],
     create: (_cell, fetch) => openAiCompatible({ name: 'fireworks', baseUrl: 'https://api.fireworks.ai/inference', apiKey: 'synthetic-fireworks-key', capabilities: ['toolCalling'], fetch }),
   },
+  'reka-ai.openai-compatible': {
+    credential: ['authorization', 'Bearer synthetic-reka-key'],
+    create: (_cell, fetch) => openAiCompatible({ name: 'reka-ai', baseUrl: 'https://api.reka.ai', pathPrefix: '/v1', apiKey: 'synthetic-reka-key', capabilities: ['toolCalling'], fetch }),
+  },
   'deepinfra.openai-compatible': {
     credential: ['authorization', 'Bearer synthetic-deepinfra-key'],
     create: (_cell, fetch) => openAiCompatible({ name: 'deepinfra', baseUrl: 'https://api.deepinfra.com', pathPrefix: '/v1/openai', apiKey: 'synthetic-deepinfra-key', capabilities: ['toolCalling'], fetch }),
@@ -468,6 +480,11 @@ const richProviders = {
   'minimax.messages': {
     credential: ['x-api-key', 'synthetic-minimax-key'],
     create: (_cell, fetch) => anthropic({ apiKey: 'synthetic-minimax-key', baseUrl: 'https://api.minimax.io/anthropic', maxOutputTokens: 524_288, fetch }),
+  },
+  'zai.messages': {
+    credential: ['authorization', 'Bearer synthetic-zai-key'],
+    // The compiled Messages host client places cache breakpoints itself, so this provider does too.
+    create: (_cell, fetch) => anthropic({ baseUrl: 'https://api.z.ai/api/anthropic', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-zai-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 128_000, fetch }),
   },
   'digitalocean.openai-compatible': {
     credential: ['authorization', 'Bearer synthetic-digitalocean-key'],
@@ -795,24 +812,28 @@ async function completedChat(stream) {
   return { response: terminal, text: text.join('') };
 }
 
+function richToolChoice(cell, firstTurn) {
+  return cell.requiresExplicitToolChoice ? { toolChoice: firstTurn ? { type: 'function', name: 'get_weather' } : 'none' } : {};
+}
+
 async function runChatRichReplay(cell, stream) {
   const harness = richHarness(cell, stream, true);
   const method = stream ? 'Chat projection stream' : 'Chat projection create';
   const chat = chatProjection(harness.router);
   const firstResult = stream
-    ? await richCall(harness, cell, method, () => completedChat(chat.stream({ messages: [{ role: 'user', content: richWeather }], tools: [richChatTool] })))
-    : { response: await richCall(harness, cell, method, () => chat.create({ messages: [{ role: 'user', content: richWeather }], tools: [richChatTool] })) };
+    ? await richCall(harness, cell, method, () => completedChat(chat.stream({ messages: [{ role: 'user', content: richWeather }], tools: [richChatTool], ...richToolChoice(cell, true) })))
+    : { response: await richCall(harness, cell, method, () => chat.create({ messages: [{ role: 'user', content: richWeather }], tools: [richChatTool], ...richToolChoice(cell, true) })) };
   const first = firstResult.response;
   const { call, replayFacts } = assertChatFunction(cell, first);
   harness.mergeReplayFacts(replayFacts);
   assert.ok(first.assistant?.replay, 'installed Chat first turn returns an appendable assistant carrier');
-  const secondInput = { messages: [{ role: 'user', content: richWeather }, first.assistant, { role: 'tool', toolCallId: call.id, content: richResult }], tools: [richChatTool] };
+  const secondInput = { messages: [{ role: 'user', content: richWeather }, first.assistant, { role: 'tool', toolCallId: call.id, content: richResult }], tools: [richChatTool], ...richToolChoice(cell, false) };
   const secondResult = stream ? await richCall(harness, cell, method, () => completedChat(chat.stream(secondInput))) : { response: await richCall(harness, cell, method, () => chat.create(secondInput)) };
   const second = secondResult.response;
   assert.equal(stream ? secondResult.text : second.text, 'Paris is 22C.');
   harness.mergeReplayFacts(assertChatMessage(cell, second, 'Paris is 22C.', 2));
   assert.ok(second.assistant?.replay, 'installed Chat second turn returns its appendable assistant carrier');
-  const thirdInput = { messages: [{ role: 'user', content: richWeather }, first.assistant, { role: 'tool', toolCallId: call.id, content: richResult }, second.assistant, { role: 'user', content: 'Summarize it' }], tools: [richChatTool] };
+  const thirdInput = { messages: [{ role: 'user', content: richWeather }, first.assistant, { role: 'tool', toolCallId: call.id, content: richResult }, second.assistant, { role: 'user', content: 'Summarize it' }], tools: [richChatTool], ...richToolChoice(cell, false) };
   const thirdResult = stream ? await richCall(harness, cell, method, () => completedChat(chat.stream(thirdInput))) : { response: await richCall(harness, cell, method, () => chat.create(thirdInput)) };
   const third = thirdResult.response;
   assert.equal(stream ? thirdResult.text : third.text, (cell.providerDialectId === 'openai.responses' ? 'Preparing the summary. ' : '') + 'Summary: Paris is 22C.');
@@ -832,22 +853,22 @@ async function runResponsesRichReplay(cell, stream) {
     return responses[0];
   };
   const first = stream
-    ? await richCall(harness, cell, method, () => completedResponses(responseEvents(harness.router, { model: cell.upstreamModelId, input: richWeather, tools: [richResponsesTool] })))
-    : await richCall(harness, cell, method, () => create({ model: cell.upstreamModelId, input: richWeather, tools: [richResponsesTool] }));
+    ? await richCall(harness, cell, method, () => completedResponses(responseEvents(harness.router, { model: cell.upstreamModelId, input: richWeather, tools: [richResponsesTool], ...richToolChoice(cell, true) })))
+    : await richCall(harness, cell, method, () => create({ model: cell.upstreamModelId, input: richWeather, tools: [richResponsesTool], ...richToolChoice(cell, true) }));
   const firstFacts = assertResponseOutput(cell, first, 1);
   harness.mergeReplayFacts(firstFacts);
   const firstCall = first.output[0];
   assert.ok(firstCall?.type === 'function_call');
   const secondInput = [{ type: 'message', role: 'user', content: richWeather }, ...first.output, { type: 'function_call_output', callId: firstCall.callId, output: richResult }];
   const second = stream
-    ? await richCall(harness, cell, method, () => completedResponses(responseEvents(harness.router, { model: cell.upstreamModelId, input: secondInput, tools: [richResponsesTool] })))
-    : await richCall(harness, cell, method, () => create({ model: cell.upstreamModelId, input: secondInput, tools: [richResponsesTool] }));
+    ? await richCall(harness, cell, method, () => completedResponses(responseEvents(harness.router, { model: cell.upstreamModelId, input: secondInput, tools: [richResponsesTool], ...richToolChoice(cell, false) })))
+    : await richCall(harness, cell, method, () => create({ model: cell.upstreamModelId, input: secondInput, tools: [richResponsesTool], ...richToolChoice(cell, false) }));
   const secondFacts = assertResponseOutput(cell, second, 2);
   harness.mergeReplayFacts(secondFacts);
   const thirdInput = [...secondInput, ...second.output, { type: 'message', role: 'user', content: 'Summarize it' }];
   const third = stream
-    ? await richCall(harness, cell, method, () => completedResponses(responseEvents(harness.router, { model: cell.upstreamModelId, input: thirdInput, tools: [richResponsesTool] })))
-    : await richCall(harness, cell, method, () => create({ model: cell.upstreamModelId, input: thirdInput, tools: [richResponsesTool] }));
+    ? await richCall(harness, cell, method, () => completedResponses(responseEvents(harness.router, { model: cell.upstreamModelId, input: thirdInput, tools: [richResponsesTool], ...richToolChoice(cell, false) })))
+    : await richCall(harness, cell, method, () => create({ model: cell.upstreamModelId, input: thirdInput, tools: [richResponsesTool], ...richToolChoice(cell, false) }));
   assertResponseOutput(cell, third, 3);
   harness.assertComplete();
   completedRichMethodRuns += 1;

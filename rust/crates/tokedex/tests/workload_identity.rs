@@ -82,6 +82,16 @@ impl HttpTransport for Provider {
                     .to_string(),
                 )
             }
+        } else if request.body.get("input").is_some() {
+            self.upstream.lock().unwrap().push(request);
+            HttpResponse::bytes(
+                200,
+                json!({"id":"resp_fixture","object":"response","created_at":1,"model":"fixture-upstream","status":"completed",
+                    "output":[{"type":"message","id":"msg_fixture","role":"assistant","status":"completed",
+                        "content":[{"type":"output_text","text":"hosted","annotations":[]}]}],
+                    "usage":{"input_tokens":3,"output_tokens":2,"total_tokens":5}})
+                .to_string(),
+            )
         } else {
             self.upstream.lock().unwrap().push(request);
             HttpResponse::bytes(

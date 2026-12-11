@@ -248,6 +248,7 @@ Every command prints `{"schemaVersion": "tokedex.cli.v1", "command": …, "data"
 - **SDK.** The SDK sample above prints `hello` twice.
 - **Gateway.** Repeat the request with `curl -si` and look for the `x-tokedex-provider` and `x-tokedex-model` response headers, which name the provider and model that served the request. The request also appears in the dashboard under **Observability**.
 - **CLI.** `tdx doctor` checks the connection and the credential, and exits with 1 if either fails.
+- **Upgrades.** When a newer Tokedex release is out, `tdx doctor` and `tdx auth status` list it under `notices`, and, where tdx keeps saved profiles, other commands print it once a day as a `tdx:` line on stderr. Pass the message and its link on to the person in one sentence. Do not upgrade the gateway for them.
 
 ## What works per language
 

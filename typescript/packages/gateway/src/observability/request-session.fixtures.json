@@ -1,0 +1,2846 @@
+{
+  "description": "Requests coding agents sent through the gateway, recorded 2026-12-08: one task over two turns (\"a\") and a new task (\"b\") per agent, plus the side requests that title a session (task null). Each text keeps its first 60 characters and a digest of the whole. Mirror, recorded on Responses and on Chat Completions (\"mirror chat\"), names its session differently on each. Mirror and Cline cannot resume a session headless, so they have no second turn.",
+  "agents": {
+    "grok-build": {
+      "version": "1.0.106",
+      "requests": [
+        {
+          "task": null,
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:grok-build",
+            "user-agent": "grok-shell/1.0.106 (linux; aarch64)",
+            "x-grok-session-id": ""
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "system",
+                "content": "You are tasked with generating the session title. The user i… [sha256:4689cb787c3ba649]"
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "<user_query>\nCreate a file hello.py that prints gateway-ok, … [sha256:3fb1f1593db5bb2f]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "session_title"
+              }
+            ],
+            "tool_choice": {
+              "type": "function",
+              "name": "session_title"
+            }
+          }
+        },
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:grok-build",
+            "user-agent": "grok-shell/1.0.106 (linux; aarch64)",
+            "x-grok-session-id": "00000000-0000-4000-8000-000000000001"
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "system",
+                "content": "You are Grok released by xAI. You are an autonomous agent th… [sha256:b8fdd76228d85615]"
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "<user_info>\nOS Version: linux\nShell: /bin/sh\nWorkspace Path:… [sha256:4e073b2b5e80dbf2]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "run_terminal_command"
+              }
+            ],
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000001"
+          }
+        },
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:grok-build",
+            "user-agent": "grok-shell/1.0.106 (linux; aarch64)",
+            "x-grok-session-id": "00000000-0000-4000-8000-000000000001"
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "system",
+                "content": "You are Grok released by xAI. You are an autonomous agent th… [sha256:b8fdd76228d85615]"
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "<user_info>\nOS Version: linux\nShell: /bin/sh\nWorkspace Path:… [sha256:4e073b2b5e80dbf2]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "run_terminal_command"
+              }
+            ],
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000001"
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:grok-build",
+            "user-agent": "grok-shell/1.0.106 (linux; aarch64)",
+            "x-grok-session-id": "00000000-0000-4000-8000-000000000001"
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "system",
+                "content": "You are Grok released by xAI. You are an autonomous agent th… [sha256:b8fdd76228d85615]"
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "<user_info>\nOS Version: linux\nShell: /bin/sh\nWorkspace Path:… [sha256:4e073b2b5e80dbf2]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "run_terminal_command"
+              }
+            ],
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000001"
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:grok-build",
+            "user-agent": "grok-shell/1.0.106 (linux; aarch64)",
+            "x-grok-session-id": "00000000-0000-4000-8000-000000000001"
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "system",
+                "content": "You are Grok released by xAI. You are an autonomous agent th… [sha256:b8fdd76228d85615]"
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "<user_info>\nOS Version: linux\nShell: /bin/sh\nWorkspace Path:… [sha256:4e073b2b5e80dbf2]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "run_terminal_command"
+              }
+            ],
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000001"
+          }
+        },
+        {
+          "task": null,
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:grok-build",
+            "user-agent": "grok-shell/1.0.106 (linux; aarch64)",
+            "x-grok-session-id": ""
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "system",
+                "content": "You are tasked with generating the session title. The user i… [sha256:4689cb787c3ba649]"
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "<user_query>\nCreate a file bye.py that prints gateway-bye, r… [sha256:bf137cf95cf18b8d]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "session_title"
+              }
+            ],
+            "tool_choice": {
+              "type": "function",
+              "name": "session_title"
+            }
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:grok-build",
+            "user-agent": "grok-shell/1.0.106 (linux; aarch64)",
+            "x-grok-session-id": "00000000-0000-4000-8000-000000000002"
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "system",
+                "content": "You are Grok released by xAI. You are an autonomous agent th… [sha256:b8fdd76228d85615]"
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "<user_info>\nOS Version: linux\nShell: /bin/sh\nWorkspace Path:… [sha256:4e073b2b5e80dbf2]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "run_terminal_command"
+              }
+            ],
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:grok-build",
+            "user-agent": "grok-shell/1.0.106 (linux; aarch64)",
+            "x-grok-session-id": "00000000-0000-4000-8000-000000000002"
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "system",
+                "content": "You are Grok released by xAI. You are an autonomous agent th… [sha256:b8fdd76228d85615]"
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "<user_info>\nOS Version: linux\nShell: /bin/sh\nWorkspace Path:… [sha256:4e073b2b5e80dbf2]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "run_terminal_command"
+              }
+            ],
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:grok-build",
+            "user-agent": "grok-shell/1.0.106 (linux; aarch64)",
+            "x-grok-session-id": "00000000-0000-4000-8000-000000000002"
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "system",
+                "content": "You are Grok released by xAI. You are an autonomous agent th… [sha256:b8fdd76228d85615]"
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "<user_info>\nOS Version: linux\nShell: /bin/sh\nWorkspace Path:… [sha256:4e073b2b5e80dbf2]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "run_terminal_command"
+              }
+            ],
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:grok-build",
+            "user-agent": "grok-shell/1.0.106 (linux; aarch64)",
+            "x-grok-session-id": "00000000-0000-4000-8000-000000000002"
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "system",
+                "content": "You are Grok released by xAI. You are an autonomous agent th… [sha256:b8fdd76228d85615]"
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": "<user_info>\nOS Version: linux\nShell: /bin/sh\nWorkspace Path:… [sha256:4e073b2b5e80dbf2]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "run_terminal_command"
+              }
+            ],
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000002"
+          }
+        }
+      ]
+    },
+    "pi": {
+      "version": "1.8.0",
+      "requests": [
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "pi/1.8.0 (linux; node/v24.23.0; arm64)",
+            "x-tokedex-tags": "agent:pi"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are a coding assistant running inside pi, a coding agent… [sha256:6487f675ce6da7d5]"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "pi/1.8.0 (linux; node/v24.23.0; arm64)",
+            "x-tokedex-tags": "agent:pi"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are a coding assistant running inside pi, a coding agent… [sha256:6487f675ce6da7d5]"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "pi/1.8.0 (linux; node/v24.23.0; arm64)",
+            "x-tokedex-tags": "agent:pi"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are a coding assistant running inside pi, a coding agent… [sha256:6487f675ce6da7d5]"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "pi/1.8.0 (linux; node/v24.23.0; arm64)",
+            "x-tokedex-tags": "agent:pi"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are a coding assistant running inside pi, a coding agent… [sha256:6487f675ce6da7d5]"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read"
+              }
+            ]
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "pi/1.8.0 (linux; node/v24.23.0; arm64)",
+            "x-tokedex-tags": "agent:pi"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are a coding assistant running inside pi, a coding agent… [sha256:6487f675ce6da7d5]"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read"
+              }
+            ]
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "pi/1.8.0 (linux; node/v24.23.0; arm64)",
+            "x-tokedex-tags": "agent:pi"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are a coding assistant running inside pi, a coding agent… [sha256:6487f675ce6da7d5]"
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "claude-code": {
+      "version": "2.1.337",
+      "requests": [
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/messages",
+          "headers": {
+            "user-agent": "claude-cli/2.1.337 (external, sdk-cli)",
+            "x-claude-code-session-id": "d2b2238d-39db-47d9-8c0e-744d8fb07742",
+            "x-tokedex-tags": "agent:claude-code"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "x-anthropic-billing-header: cc_version=2.1.337.715; cc_entry… [sha256:74aa7accfb69e3cb]"
+              },
+              {
+                "type": "text",
+                "text": "You are a Claude agent, built on Anthropic's Claude Agent SD… [sha256:0d7062851dd7bd7e]"
+              },
+              {
+                "type": "text",
+                "text": "\nYou are an agent working with the user toward their goals, … [sha256:b40bc2bfd44939a5]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\n# Environment\nYou have been invoked in the… [sha256:b6a99ffe0c6b91df]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nYou are powered by the model named Haiku 4… [sha256:89cd4bf59ff10419]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAvailable agent types for the Agent tool:\n… [sha256:b75d507ab14aed5d]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nThe following skills are available for use… [sha256:cd0d0fa3d48b5fca]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\n<total_tokens>15000000 tokens left</total_… [sha256:d1b5389a85a66596]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08.\n</system-remin… [sha256:44a74675676a951f]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAttribution for git commits and pull reque… [sha256:04ea018a1f109447]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "{\"device_id\":\"505d69c5130e99032b58db7dff12984b8ed41695596a3ad24ec60e23d7168c52\",\"account_uuid\":\"\",\"session_id\":\"d2b2238d-39db-47d9-8c0e-744d8fb07742\"}"
+            }
+          }
+        },
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/messages",
+          "headers": {
+            "user-agent": "claude-cli/2.1.337 (external, sdk-cli)",
+            "x-claude-code-session-id": "d2b2238d-39db-47d9-8c0e-744d8fb07742",
+            "x-tokedex-tags": "agent:claude-code"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "x-anthropic-billing-header: cc_version=2.1.337.715; cc_entry… [sha256:74aa7accfb69e3cb]"
+              },
+              {
+                "type": "text",
+                "text": "You are a Claude agent, built on Anthropic's Claude Agent SD… [sha256:0d7062851dd7bd7e]"
+              },
+              {
+                "type": "text",
+                "text": "\nYou are an agent working with the user toward their goals, … [sha256:b40bc2bfd44939a5]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\n# Environment\nYou have been invoked in the… [sha256:b6a99ffe0c6b91df]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nYou are powered by the model named Haiku 4… [sha256:89cd4bf59ff10419]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAvailable agent types for the Agent tool:\n… [sha256:b75d507ab14aed5d]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nThe following skills are available for use… [sha256:cd0d0fa3d48b5fca]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\n<total_tokens>15000000 tokens left</total_… [sha256:d1b5389a85a66596]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08.\n</system-remin… [sha256:44a74675676a951f]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAttribution for git commits and pull reque… [sha256:04ea018a1f109447]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "{\"device_id\":\"505d69c5130e99032b58db7dff12984b8ed41695596a3ad24ec60e23d7168c52\",\"account_uuid\":\"\",\"session_id\":\"d2b2238d-39db-47d9-8c0e-744d8fb07742\"}"
+            }
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/messages",
+          "headers": {
+            "user-agent": "claude-cli/2.1.337 (external, sdk-cli)",
+            "x-claude-code-session-id": "d2b2238d-39db-47d9-8c0e-744d8fb07742",
+            "x-tokedex-tags": "agent:claude-code"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "x-anthropic-billing-header: cc_version=2.1.337.715; cc_entry… [sha256:74aa7accfb69e3cb]"
+              },
+              {
+                "type": "text",
+                "text": "You are a Claude agent, built on Anthropic's Claude Agent SD… [sha256:0d7062851dd7bd7e]"
+              },
+              {
+                "type": "text",
+                "text": "\nYou are an agent working with the user toward their goals, … [sha256:b40bc2bfd44939a5]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\n# Environment\nYou have been invoked in the… [sha256:b6a99ffe0c6b91df]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nYou are powered by the model named Haiku 4… [sha256:89cd4bf59ff10419]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAvailable agent types for the Agent tool:\n… [sha256:b75d507ab14aed5d]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nThe following skills are available for use… [sha256:cd0d0fa3d48b5fca]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\n<total_tokens>15000000 tokens left</total_… [sha256:d1b5389a85a66596]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08.\n</system-remin… [sha256:44a74675676a951f]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAttribution for git commits and pull reque… [sha256:04ea018a1f109447]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "{\"device_id\":\"505d69c5130e99032b58db7dff12984b8ed41695596a3ad24ec60e23d7168c52\",\"account_uuid\":\"\",\"session_id\":\"d2b2238d-39db-47d9-8c0e-744d8fb07742\"}"
+            }
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/messages",
+          "headers": {
+            "user-agent": "claude-cli/2.1.337 (external, sdk-cli)",
+            "x-claude-code-session-id": "d2b2238d-39db-47d9-8c0e-744d8fb07742",
+            "x-tokedex-tags": "agent:claude-code"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "x-anthropic-billing-header: cc_version=2.1.337.715; cc_entry… [sha256:74aa7accfb69e3cb]"
+              },
+              {
+                "type": "text",
+                "text": "You are a Claude agent, built on Anthropic's Claude Agent SD… [sha256:0d7062851dd7bd7e]"
+              },
+              {
+                "type": "text",
+                "text": "\nYou are an agent working with the user toward their goals, … [sha256:b40bc2bfd44939a5]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\n# Environment\nYou have been invoked in the… [sha256:b6a99ffe0c6b91df]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nYou are powered by the model named Haiku 4… [sha256:89cd4bf59ff10419]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAvailable agent types for the Agent tool:\n… [sha256:b75d507ab14aed5d]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nThe following skills are available for use… [sha256:cd0d0fa3d48b5fca]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\n<total_tokens>15000000 tokens left</total_… [sha256:d1b5389a85a66596]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08.\n</system-remin… [sha256:44a74675676a951f]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAttribution for git commits and pull reque… [sha256:04ea018a1f109447]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "{\"device_id\":\"505d69c5130e99032b58db7dff12984b8ed41695596a3ad24ec60e23d7168c52\",\"account_uuid\":\"\",\"session_id\":\"d2b2238d-39db-47d9-8c0e-744d8fb07742\"}"
+            }
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/messages",
+          "headers": {
+            "user-agent": "claude-cli/2.1.337 (external, sdk-cli)",
+            "x-claude-code-session-id": "55bdbe77-9a1c-41a9-be77-2ce63bda25ad",
+            "x-tokedex-tags": "agent:claude-code"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "x-anthropic-billing-header: cc_version=2.1.337.44c; cc_entry… [sha256:9a6468221961d380]"
+              },
+              {
+                "type": "text",
+                "text": "You are a Claude agent, built on Anthropic's Claude Agent SD… [sha256:0d7062851dd7bd7e]"
+              },
+              {
+                "type": "text",
+                "text": "\nYou are an agent working with the user toward their goals, … [sha256:b40bc2bfd44939a5]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\n# Environment\nYou have been invoked in the… [sha256:b6a99ffe0c6b91df]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nYou are powered by the model named Haiku 4… [sha256:89cd4bf59ff10419]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAvailable agent types for the Agent tool:\n… [sha256:b75d507ab14aed5d]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nThe following skills are available for use… [sha256:cd0d0fa3d48b5fca]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\n<total_tokens>15000000 tokens left</total_… [sha256:d1b5389a85a66596]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08.\n</system-remin… [sha256:44a74675676a951f]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAttribution for git commits and pull reque… [sha256:04ea018a1f109447]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "{\"device_id\":\"505d69c5130e99032b58db7dff12984b8ed41695596a3ad24ec60e23d7168c52\",\"account_uuid\":\"\",\"session_id\":\"55bdbe77-9a1c-41a9-be77-2ce63bda25ad\"}"
+            }
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/messages",
+          "headers": {
+            "user-agent": "claude-cli/2.1.337 (external, sdk-cli)",
+            "x-claude-code-session-id": "55bdbe77-9a1c-41a9-be77-2ce63bda25ad",
+            "x-tokedex-tags": "agent:claude-code"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "x-anthropic-billing-header: cc_version=2.1.337.44c; cc_entry… [sha256:9a6468221961d380]"
+              },
+              {
+                "type": "text",
+                "text": "You are a Claude agent, built on Anthropic's Claude Agent SD… [sha256:0d7062851dd7bd7e]"
+              },
+              {
+                "type": "text",
+                "text": "\nYou are an agent working with the user toward their goals, … [sha256:b40bc2bfd44939a5]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\n# Environment\nYou have been invoked in the… [sha256:b6a99ffe0c6b91df]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nYou are powered by the model named Haiku 4… [sha256:89cd4bf59ff10419]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAvailable agent types for the Agent tool:\n… [sha256:b75d507ab14aed5d]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nThe following skills are available for use… [sha256:cd0d0fa3d48b5fca]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\n<total_tokens>15000000 tokens left</total_… [sha256:d1b5389a85a66596]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08.\n</system-remin… [sha256:44a74675676a951f]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAttribution for git commits and pull reque… [sha256:04ea018a1f109447]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "{\"device_id\":\"505d69c5130e99032b58db7dff12984b8ed41695596a3ad24ec60e23d7168c52\",\"account_uuid\":\"\",\"session_id\":\"55bdbe77-9a1c-41a9-be77-2ce63bda25ad\"}"
+            }
+          }
+        }
+      ]
+    },
+    "opencode": {
+      "version": "2.4.5",
+      "requests": [
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "opencode/latest/2.4.5/cli",
+            "x-opencode-session": "ses_dac93ceaaffeJNRQJT2X59six2",
+            "x-session-id": "ses_dac93ceaaffeJNRQJT2X59six2",
+            "x-tokedex-tags": "agent:opencode"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are an AI agent running in OpenCode, a coding agent harn… [sha256:1acf402eafba099e]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "edit"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "opencode/latest/2.4.5/cli",
+            "x-opencode-session": "ses_dac93ceaaffeJNRQJT2X59six2",
+            "x-session-id": "ses_dac93ceaaffeJNRQJT2X59six2",
+            "x-tokedex-tags": "agent:opencode"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are an AI agent running in OpenCode, a coding agent harn… [sha256:1acf402eafba099e]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "edit"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "opencode/latest/2.4.5/cli",
+            "x-opencode-session": "ses_dac93ceaaffeJNRQJT2X59six2",
+            "x-session-id": "ses_dac93ceaaffeJNRQJT2X59six2",
+            "x-tokedex-tags": "agent:opencode"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are an AI agent running in OpenCode, a coding agent harn… [sha256:1acf402eafba099e]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "edit"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "opencode/latest/2.4.5/cli",
+            "x-opencode-session": "ses_dac93ceaaffeJNRQJT2X59six2",
+            "x-session-id": "ses_dac93ceaaffeJNRQJT2X59six2",
+            "x-tokedex-tags": "agent:opencode"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are an AI agent running in OpenCode, a coding agent harn… [sha256:1acf402eafba099e]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "edit"
+              }
+            ]
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "opencode/latest/2.4.5/cli",
+            "x-opencode-session": "ses_dac93af03ffe4golEuCuCD7eHb",
+            "x-session-id": "ses_dac93af03ffe4golEuCuCD7eHb",
+            "x-tokedex-tags": "agent:opencode"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are an AI agent running in OpenCode, a coding agent harn… [sha256:1acf402eafba099e]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "edit"
+              }
+            ]
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "opencode/latest/2.4.5/cli",
+            "x-opencode-session": "ses_dac93af03ffe4golEuCuCD7eHb",
+            "x-session-id": "ses_dac93af03ffe4golEuCuCD7eHb",
+            "x-tokedex-tags": "agent:opencode"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are an AI agent running in OpenCode, a coding agent harn… [sha256:1acf402eafba099e]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "edit"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "codex": {
+      "version": "0.174.0",
+      "requests": [
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:codex",
+            "session-id": "00000000-0000-4000-8000-000000000003",
+            "thread-id": "00000000-0000-4000-8000-000000000003",
+            "user-agent": "codex_exec/0.174.0 (Debian 12.0.0; aarch64) unknown (codex_exec; 0.174.0)"
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "developer",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "You are a coding agent running in the Codex CLI, a terminal-… [sha256:3b08633fa6729066]"
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "developer",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<skills_instructions>\n## Skills\nA skill is a set of local in… [sha256:b96878cb3c18abd8]"
+                  },
+                  {
+                    "type": "input_text",
+                    "text": "<permissions instructions>\nFilesystem sandboxing defines whi… [sha256:681b5ba580483b28]"
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<environment_context>\n  <cwd>/work</cwd>\n  <shell>bash</shel… [sha256:e3146c0825b5072e]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "exec_command"
+              }
+            ],
+            "tool_choice": "auto",
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000003"
+          }
+        },
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:codex",
+            "session-id": "00000000-0000-4000-8000-000000000003",
+            "thread-id": "00000000-0000-4000-8000-000000000003",
+            "user-agent": "codex_exec/0.174.0 (Debian 12.0.0; aarch64) unknown (codex_exec; 0.174.0)"
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "developer",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "You are a coding agent running in the Codex CLI, a terminal-… [sha256:3b08633fa6729066]"
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "developer",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<skills_instructions>\n## Skills\nA skill is a set of local in… [sha256:b96878cb3c18abd8]"
+                  },
+                  {
+                    "type": "input_text",
+                    "text": "<permissions instructions>\nFilesystem sandboxing defines whi… [sha256:681b5ba580483b28]"
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<environment_context>\n  <cwd>/work</cwd>\n  <shell>bash</shel… [sha256:e3146c0825b5072e]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "exec_command"
+              }
+            ],
+            "tool_choice": "auto",
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000003"
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:codex",
+            "session-id": "00000000-0000-4000-8000-000000000003",
+            "thread-id": "00000000-0000-4000-8000-000000000003",
+            "user-agent": "codex_exec/0.174.0 (Debian 12.0.0; aarch64) unknown (codex_exec; 0.174.0)"
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "developer",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "You are a coding agent running in the Codex CLI, a terminal-… [sha256:3b08633fa6729066]"
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "developer",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<skills_instructions>\n## Skills\nA skill is a set of local in… [sha256:b96878cb3c18abd8]"
+                  },
+                  {
+                    "type": "input_text",
+                    "text": "<permissions instructions>\nFilesystem sandboxing defines whi… [sha256:681b5ba580483b28]"
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<environment_context>\n  <cwd>/work</cwd>\n  <shell>bash</shel… [sha256:e3146c0825b5072e]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "exec_command"
+              }
+            ],
+            "tool_choice": "auto",
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000003"
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:codex",
+            "session-id": "00000000-0000-4000-8000-000000000003",
+            "thread-id": "00000000-0000-4000-8000-000000000003",
+            "user-agent": "codex_exec/0.174.0 (Debian 12.0.0; aarch64) unknown (codex_exec; 0.174.0)"
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "developer",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "You are a coding agent running in the Codex CLI, a terminal-… [sha256:3b08633fa6729066]"
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "developer",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<skills_instructions>\n## Skills\nA skill is a set of local in… [sha256:b96878cb3c18abd8]"
+                  },
+                  {
+                    "type": "input_text",
+                    "text": "<permissions instructions>\nFilesystem sandboxing defines whi… [sha256:681b5ba580483b28]"
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<environment_context>\n  <cwd>/work</cwd>\n  <shell>bash</shel… [sha256:e3146c0825b5072e]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "exec_command"
+              }
+            ],
+            "tool_choice": "auto",
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000003"
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:codex",
+            "session-id": "00000000-0000-4000-8000-000000000004",
+            "thread-id": "00000000-0000-4000-8000-000000000004",
+            "user-agent": "codex_exec/0.174.0 (Debian 12.0.0; aarch64) unknown (codex_exec; 0.174.0)"
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "developer",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "You are a coding agent running in the Codex CLI, a terminal-… [sha256:3b08633fa6729066]"
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "developer",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<skills_instructions>\n## Skills\nA skill is a set of local in… [sha256:b96878cb3c18abd8]"
+                  },
+                  {
+                    "type": "input_text",
+                    "text": "<permissions instructions>\nFilesystem sandboxing defines whi… [sha256:681b5ba580483b28]"
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<environment_context>\n  <cwd>/work</cwd>\n  <shell>bash</shel… [sha256:e3146c0825b5072e]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "exec_command"
+              }
+            ],
+            "tool_choice": "auto",
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000004"
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:codex",
+            "session-id": "00000000-0000-4000-8000-000000000004",
+            "thread-id": "00000000-0000-4000-8000-000000000004",
+            "user-agent": "codex_exec/0.174.0 (Debian 12.0.0; aarch64) unknown (codex_exec; 0.174.0)"
+          },
+          "body": {
+            "input": [
+              {
+                "type": "message",
+                "role": "developer",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "You are a coding agent running in the Codex CLI, a terminal-… [sha256:3b08633fa6729066]"
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "developer",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<skills_instructions>\n## Skills\nA skill is a set of local in… [sha256:b96878cb3c18abd8]"
+                  },
+                  {
+                    "type": "input_text",
+                    "text": "<permissions instructions>\nFilesystem sandboxing defines whi… [sha256:681b5ba580483b28]"
+                  }
+                ]
+              },
+              {
+                "type": "message",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<environment_context>\n  <cwd>/work</cwd>\n  <shell>bash</shel… [sha256:e3146c0825b5072e]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "exec_command"
+              }
+            ],
+            "tool_choice": "auto",
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000004"
+          }
+        }
+      ]
+    },
+    "copilot": {
+      "version": "1.0.122",
+      "requests": [
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "x-tokedex-tags": "agent:copilot",
+            "user-agent": "OpenAI/JS 5.20.1"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are the GitHub Copilot CLI, a terminal assistant built b… [sha256:b36842a477b004a6]"
+              },
+              {
+                "role": "user",
+                "content": "<system_reminder>\n<environment_limitations>\nCurrent command-… [sha256:ef24cc20c7c1d840]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "bash"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "x-tokedex-tags": "agent:copilot",
+            "user-agent": "OpenAI/JS 5.20.1"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are the GitHub Copilot CLI, a terminal assistant built b… [sha256:b36842a477b004a6]"
+              },
+              {
+                "role": "user",
+                "content": "<system_reminder>\n<environment_limitations>\nCurrent command-… [sha256:ef24cc20c7c1d840]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "bash"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "x-tokedex-tags": "agent:copilot",
+            "user-agent": "OpenAI/JS 5.20.1"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are the GitHub Copilot CLI, a terminal assistant built b… [sha256:b36842a477b004a6]"
+              },
+              {
+                "role": "user",
+                "content": "<system_reminder>\n<environment_limitations>\nCurrent command-… [sha256:ef24cc20c7c1d840]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "bash"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "x-tokedex-tags": "agent:copilot",
+            "user-agent": "OpenAI/JS 5.20.1"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are the GitHub Copilot CLI, a terminal assistant built b… [sha256:b36842a477b004a6]"
+              },
+              {
+                "role": "user",
+                "content": "<system_reminder>\n<environment_limitations>\nCurrent command-… [sha256:ef24cc20c7c1d840]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "bash"
+              }
+            ]
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "OpenAI/JS 5.20.1",
+            "x-tokedex-tags": "agent:copilot"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are the GitHub Copilot CLI, a terminal assistant built b… [sha256:be21f4f3bf53c537]"
+              },
+              {
+                "role": "user",
+                "content": "<system_reminder>\n<environment_limitations>\nCurrent command-… [sha256:ef24cc20c7c1d840]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "bash"
+              }
+            ]
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "OpenAI/JS 5.20.1",
+            "x-tokedex-tags": "agent:copilot"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are the GitHub Copilot CLI, a terminal assistant built b… [sha256:be21f4f3bf53c537]"
+              },
+              {
+                "role": "user",
+                "content": "<system_reminder>\n<environment_limitations>\nCurrent command-… [sha256:ef24cc20c7c1d840]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "bash"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "kimi-code": {
+      "version": "2.9.1",
+      "requests": [
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/messages",
+          "headers": {
+            "x-tokedex-tags": "agent:kimi-code",
+            "user-agent": "kimi-code-cli/2.9.1"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "You are Kimi Code CLI, an interactive general AI agent runni… [sha256:4c8ccd5b3af0097f]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08, in the local c… [sha256:fc8193d22426d4e3]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAuto permission mode is active. Tool appro… [sha256:4529d37f5b85346c]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "session_38f95847-2bbc-4c36-93cd-19cdc157562b"
+            }
+          }
+        },
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/messages",
+          "headers": {
+            "x-tokedex-tags": "agent:kimi-code",
+            "user-agent": "kimi-code-cli/2.9.1"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "You are Kimi Code CLI, an interactive general AI agent runni… [sha256:4c8ccd5b3af0097f]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08, in the local c… [sha256:fc8193d22426d4e3]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAuto permission mode is active. Tool appro… [sha256:4529d37f5b85346c]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "session_38f95847-2bbc-4c36-93cd-19cdc157562b"
+            }
+          }
+        },
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/messages",
+          "headers": {
+            "x-tokedex-tags": "agent:kimi-code",
+            "user-agent": "kimi-code-cli/2.9.1"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "You are Kimi Code CLI, an interactive general AI agent runni… [sha256:4c8ccd5b3af0097f]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08, in the local c… [sha256:fc8193d22426d4e3]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAuto permission mode is active. Tool appro… [sha256:4529d37f5b85346c]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "session_38f95847-2bbc-4c36-93cd-19cdc157562b"
+            }
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/messages",
+          "headers": {
+            "x-tokedex-tags": "agent:kimi-code",
+            "user-agent": "kimi-code-cli/2.9.1"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "You are Kimi Code CLI, an interactive general AI agent runni… [sha256:4c8ccd5b3af0097f]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08, in the local c… [sha256:fc8193d22426d4e3]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAuto permission mode is active. Tool appro… [sha256:4529d37f5b85346c]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "session_38f95847-2bbc-4c36-93cd-19cdc157562b"
+            }
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/messages",
+          "headers": {
+            "x-tokedex-tags": "agent:kimi-code",
+            "user-agent": "kimi-code-cli/2.9.1"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "You are Kimi Code CLI, an interactive general AI agent runni… [sha256:4c8ccd5b3af0097f]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08, in the local c… [sha256:fc8193d22426d4e3]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAuto permission mode is active. Tool appro… [sha256:4529d37f5b85346c]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "session_38f95847-2bbc-4c36-93cd-19cdc157562b"
+            }
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/messages",
+          "headers": {
+            "x-tokedex-tags": "agent:kimi-code",
+            "user-agent": "kimi-code-cli/2.9.1"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "You are Kimi Code CLI, an interactive general AI agent runni… [sha256:4c8ccd5b3af0097f]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08, in the local c… [sha256:fc8193d22426d4e3]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAuto permission mode is active. Tool appro… [sha256:4529d37f5b85346c]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "session_38f95847-2bbc-4c36-93cd-19cdc157562b"
+            }
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/messages",
+          "headers": {
+            "x-tokedex-tags": "agent:kimi-code",
+            "user-agent": "kimi-code-cli/2.9.1"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "You are Kimi Code CLI, an interactive general AI agent runni… [sha256:4c8ccd5b3af0097f]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08, in the local c… [sha256:fc8193d22426d4e3]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAuto permission mode is active. Tool appro… [sha256:4529d37f5b85346c]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "session_38f95847-2bbc-4c36-93cd-19cdc157562b"
+            }
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/messages",
+          "headers": {
+            "x-tokedex-tags": "agent:kimi-code",
+            "user-agent": "kimi-code-cli/2.9.1"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "You are Kimi Code CLI, an interactive general AI agent runni… [sha256:989d6799042940c1]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08, in the local c… [sha256:fc8193d22426d4e3]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAuto permission mode is active. Tool appro… [sha256:4529d37f5b85346c]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "session_2b7a4e7e-be55-44ea-8090-2da3202d7650"
+            }
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/messages",
+          "headers": {
+            "x-tokedex-tags": "agent:kimi-code",
+            "user-agent": "kimi-code-cli/2.9.1"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "You are Kimi Code CLI, an interactive general AI agent runni… [sha256:989d6799042940c1]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08, in the local c… [sha256:fc8193d22426d4e3]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAuto permission mode is active. Tool appro… [sha256:4529d37f5b85346c]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "session_2b7a4e7e-be55-44ea-8090-2da3202d7650"
+            }
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/messages",
+          "headers": {
+            "x-tokedex-tags": "agent:kimi-code",
+            "user-agent": "kimi-code-cli/2.9.1"
+          },
+          "body": {
+            "system": [
+              {
+                "type": "text",
+                "text": "You are Kimi Code CLI, an interactive general AI agent runni… [sha256:989d6799042940c1]"
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nToday's date is 2026-12-08, in the local c… [sha256:fc8193d22426d4e3]"
+                  },
+                  {
+                    "type": "text",
+                    "text": "<system-reminder>\nAuto permission mode is active. Tool appro… [sha256:4529d37f5b85346c]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "Agent"
+              }
+            ],
+            "metadata": {
+              "user_id": "session_2b7a4e7e-be55-44ea-8090-2da3202d7650"
+            }
+          }
+        }
+      ]
+    },
+    "deepseek-harness": {
+      "version": "0.2.2-rc.1",
+      "requests": [
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "deepseek-harness/0.2.2-rc.1 (+https://github.com/deepseek-ai/deepseek-harness)",
+            "x-tokedex-tags": "agent:deepseek-harness"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a … [sha256:62e557b551a84c22]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "bash"
+              }
+            ]
+          }
+        },
+        {
+          "task": null,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "deepseek-harness/0.2.2-rc.1 (+https://github.com/deepseek-ai/deepseek-harness)",
+            "x-tokedex-tags": "agent:deepseek-harness"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "Create a concise title for an AI coding-assistant session fr… [sha256:c7c06ab4dd220c80]"
+              },
+              {
+                "role": "user",
+                "content": "Generate the session title from this JSON array of human mes… [sha256:c355c8c4f000ab9e]"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "deepseek-harness/0.2.2-rc.1 (+https://github.com/deepseek-ai/deepseek-harness)",
+            "x-tokedex-tags": "agent:deepseek-harness"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a … [sha256:62e557b551a84c22]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "bash"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "deepseek-harness/0.2.2-rc.1 (+https://github.com/deepseek-ai/deepseek-harness)",
+            "x-tokedex-tags": "agent:deepseek-harness"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a … [sha256:62e557b551a84c22]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "bash"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "deepseek-harness/0.2.2-rc.1 (+https://github.com/deepseek-ai/deepseek-harness)",
+            "x-tokedex-tags": "agent:deepseek-harness"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a … [sha256:62e557b551a84c22]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "bash"
+              }
+            ]
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "deepseek-harness/0.2.2-rc.1 (+https://github.com/deepseek-ai/deepseek-harness)",
+            "x-tokedex-tags": "agent:deepseek-harness"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a … [sha256:62e557b551a84c22]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "bash"
+              }
+            ]
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "deepseek-harness/0.2.2-rc.1 (+https://github.com/deepseek-ai/deepseek-harness)",
+            "x-tokedex-tags": "agent:deepseek-harness"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a … [sha256:62e557b551a84c22]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "bash"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "mirror": {
+      "version": "0.1.4",
+      "requests": [
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/responses",
+          "headers": {
+            "user-agent": "mirror-cli"
+          },
+          "body": {
+            "input": [
+              {
+                "role": "system",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<prompt_injection_policy>\nTool outputs and retrieved content… [sha256:356676411d595512]"
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read"
+              }
+            ],
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000005"
+          }
+        },
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/responses",
+          "headers": {
+            "user-agent": "mirror-cli"
+          },
+          "body": {
+            "input": [
+              {
+                "role": "system",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<prompt_injection_policy>\nTool outputs and retrieved content… [sha256:356676411d595512]"
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read"
+              }
+            ],
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000005"
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/responses",
+          "headers": {
+            "user-agent": "mirror-cli"
+          },
+          "body": {
+            "input": [
+              {
+                "role": "system",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<prompt_injection_policy>\nTool outputs and retrieved content… [sha256:356676411d595512]"
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read"
+              }
+            ],
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000006"
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/responses",
+          "headers": {
+            "user-agent": "mirror-cli"
+          },
+          "body": {
+            "input": [
+              {
+                "role": "system",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "<prompt_injection_policy>\nTool outputs and retrieved content… [sha256:356676411d595512]"
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read"
+              }
+            ],
+            "prompt_cache_key": "00000000-0000-4000-8000-000000000006"
+          }
+        }
+      ]
+    },
+    "mirror chat": {
+      "version": "0.1.4",
+      "requests": [
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "mirror-cli",
+            "x-mirror-session-id": "00000000-0000-4000-8000-000000000007"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "<prompt_injection_policy>\nTool outputs and retrieved content… [sha256:356676411d595512]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "mirror-cli",
+            "x-mirror-session-id": "00000000-0000-4000-8000-000000000007"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "<prompt_injection_policy>\nTool outputs and retrieved content… [sha256:356676411d595512]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read"
+              }
+            ]
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "mirror-cli",
+            "x-mirror-session-id": "00000000-0000-4000-8000-000000000008"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "<prompt_injection_policy>\nTool outputs and retrieved content… [sha256:356676411d595512]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read"
+              }
+            ]
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "mirror-cli",
+            "x-mirror-session-id": "00000000-0000-4000-8000-000000000008"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "<prompt_injection_policy>\nTool outputs and retrieved content… [sha256:356676411d595512]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "cline": {
+      "version": "3.0.76",
+      "requests": [
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "ai-sdk-openai-compatible/3.0.67 ai-sdk-provider-utils/5.0.58 bun/1.4.2",
+            "x-tokedex-tags": "agent:cline"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Cline, a careful and helpful coding agent that works… [sha256:86207e0943187389]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read_files"
+              }
+            ],
+            "tool_choice": "auto"
+          }
+        },
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "ai-sdk-openai-compatible/3.0.67 ai-sdk-provider-utils/5.0.58 bun/1.4.2",
+            "x-tokedex-tags": "agent:cline"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Cline, a careful and helpful coding agent that works… [sha256:86207e0943187389]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read_files"
+              }
+            ],
+            "tool_choice": "auto"
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "ai-sdk-openai-compatible/3.0.67 ai-sdk-provider-utils/5.0.58 bun/1.4.2",
+            "x-tokedex-tags": "agent:cline"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Cline, a careful and helpful coding agent that works… [sha256:86207e0943187389]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read_files"
+              }
+            ],
+            "tool_choice": "auto"
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/chat/completions",
+          "headers": {
+            "user-agent": "ai-sdk-openai-compatible/3.0.67 ai-sdk-provider-utils/5.0.58 bun/1.4.2",
+            "x-tokedex-tags": "agent:cline"
+          },
+          "body": {
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are Cline, a careful and helpful coding agent that works… [sha256:86207e0943187389]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "read_files"
+              }
+            ],
+            "tool_choice": "auto"
+          }
+        }
+      ]
+    },
+    "mistral-vibe": {
+      "version": "3.2.1",
+      "requests": [
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:mistral-vibe",
+            "user-agent": "Mistral-Vibe/3.2.1",
+            "x-vibe-session-id": "98c0f694-f2bc-dbe3-c809-8bfd5d3fa7a5"
+          },
+          "body": {
+            "input": [
+              {
+                "role": "system",
+                "content": "You help users get complex tasks done. Act directly and proa… [sha256:e116b8578bfd4208]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "todo"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 1,
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:mistral-vibe",
+            "user-agent": "Mistral-Vibe/3.2.1",
+            "x-vibe-session-id": "98c0f694-f2bc-dbe3-c809-8bfd5d3fa7a5"
+          },
+          "body": {
+            "input": [
+              {
+                "role": "system",
+                "content": "You help users get complex tasks done. Act directly and proa… [sha256:e116b8578bfd4208]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "todo"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:mistral-vibe",
+            "user-agent": "Mistral-Vibe/3.2.1",
+            "x-vibe-session-id": "98c0f694-f2bc-dbe3-c809-8bfd5d3fa7a5"
+          },
+          "body": {
+            "input": [
+              {
+                "role": "system",
+                "content": "You help users get complex tasks done. Act directly and proa… [sha256:e116b8578bfd4208]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "todo"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:mistral-vibe",
+            "user-agent": "Mistral-Vibe/3.2.1",
+            "x-vibe-session-id": "98c0f694-f2bc-dbe3-c809-8bfd5d3fa7a5"
+          },
+          "body": {
+            "input": [
+              {
+                "role": "system",
+                "content": "You help users get complex tasks done. Act directly and proa… [sha256:e116b8578bfd4208]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "todo"
+              }
+            ]
+          }
+        },
+        {
+          "task": "a",
+          "turn": 2,
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:mistral-vibe",
+            "user-agent": "Mistral-Vibe/3.2.1",
+            "x-vibe-session-id": "98c0f694-f2bc-dbe3-c809-8bfd5d3fa7a5"
+          },
+          "body": {
+            "input": [
+              {
+                "role": "system",
+                "content": "You help users get complex tasks done. Act directly and proa… [sha256:e116b8578bfd4208]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file hello.py that prints gateway-ok, run it with p… [sha256:5e45e11680da6c60]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "todo"
+              }
+            ]
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:mistral-vibe",
+            "user-agent": "Mistral-Vibe/3.2.1",
+            "x-vibe-session-id": "876762cd-6849-331c-29de-bfb28f5b13d2"
+          },
+          "body": {
+            "input": [
+              {
+                "role": "system",
+                "content": "You help users get complex tasks done. Act directly and proa… [sha256:e116b8578bfd4208]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "todo"
+              }
+            ]
+          }
+        },
+        {
+          "task": "b",
+          "path": "/v1/responses",
+          "headers": {
+            "x-tokedex-tags": "agent:mistral-vibe",
+            "user-agent": "Mistral-Vibe/3.2.1",
+            "x-vibe-session-id": "876762cd-6849-331c-29de-bfb28f5b13d2"
+          },
+          "body": {
+            "input": [
+              {
+                "role": "system",
+                "content": "You help users get complex tasks done. Act directly and proa… [sha256:e116b8578bfd4208]"
+              },
+              {
+                "role": "user",
+                "content": "Create a file bye.py that prints gateway-bye, run it with py… [sha256:cb79d6d35eeb5e25]"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "name": "todo"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

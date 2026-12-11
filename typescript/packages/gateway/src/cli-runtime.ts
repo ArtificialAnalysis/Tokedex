@@ -32,16 +32,19 @@ import { createCredentialCustody, type StagedCredential } from './control-plane/
 import { setSealedKey } from './control-plane/operations.js';
 import { createInstalledCompiledGatewayAuthority } from './compiled/installed-authority.js';
 import { initializeAdminState } from './compiled/admin-lifecycle.js';
-import { announceQuickstart, copyToClipboard, loadQuickstartEnv } from './cli-quickstart.js';
+import { announceQuickstart, announceUnsavedMasterKey, copyToClipboard, loadQuickstartEnv } from './cli-quickstart.js';
 import { formatCatalogueRecovery, formatReady, formatRequestLine, formatStartupDetails, formatWarning, resolveTerminalStyle } from './cli-terminal.js';
-import { persistGatewayMasterKey, prepareGatewayMasterKey, prepareGatewayStateKeys, resolveGatewayStateDirectory, updateSavedGatewayMasterKey } from './control-plane/master-key-initialization.js';
+import { persistGatewayMasterKey, pinKeylessVerifierRoot, prepareGatewayMasterKey, prepareGatewayStateKeys, reportUnsavedMasterKeyFile, resolveGatewayStateDirectory, updateSavedGatewayMasterKey } from './control-plane/master-key-initialization.js';
 
 const DEFAULT_PORT = 4000;
 
 export async function runStoreMode(quickstart: boolean): Promise<void> {
   if (quickstart) loadQuickstartEnv();
   const stateDirectory = resolveGatewayStateDirectory(process.env);
+  reportUnsavedMasterKeyFile(process.env, stateDirectory);
   if (quickstart) prepareGatewayStateKeys(process.env, stateDirectory);
+  // Before catalogue recovery or the stores can create a verifier root.
+  pinKeylessVerifierRoot(process.env);
   // RESOLVED BEFORE ANYTHING ELSE HAPPENS, and deliberately before the wizard:
   // a misconfigured custody tier is a startup failure, and finding it out after
   // an operator has typed a provider key into the init wizard is finding it out
@@ -198,19 +201,19 @@ export async function runStoreMode(quickstart: boolean): Promise<void> {
     console.log(formatReady(style, {
       base,
       dashboard: parsePublicUrl(process.env[PUBLIC_URL_ENV])?.origin ?? `http://${browserHost}:${server.port}`,
-      ...(preparedKey === undefined ? {} : { masterKey: { value: preparedKey.masterKey, location: preparedKey.location, copied: copyToClipboard(preparedKey.masterKey) } }),
+      ...(preparedKey?.location === undefined ? {} : { masterKey: { value: preparedKey.masterKey, location: preparedKey.location, copied: copyToClipboard(preparedKey.masterKey) } }),
     }));
     return;
   }
-  if (quickstartKey === undefined) console.log(formatStandaloneBanner(server.host, server.port, process.env[PUBLIC_URL_ENV]));
+  if (preparedKey === undefined) console.log(formatStandaloneBanner(server.host, server.port, process.env[PUBLIC_URL_ENV]));
   console.log(formatKekCustodyLine(custody));
   console.log(`  ${server.spendAlerts}`);
   console.log(`State backends (${backends.mode}):`);
   for (const line of backends.describe()) console.log(`  ${line}`);
 
-  if (preparedKey !== undefined) {
+  if (preparedKey?.location !== undefined) {
     announceQuickstart(`http://${server.host}:${server.port}`, preparedKey.masterKey, { keyLocation: preparedKey.location });
-  }
+  } else if (preparedKey !== undefined) announceUnsavedMasterKey(`http://${server.host}:${server.port}`);
 }
 
 

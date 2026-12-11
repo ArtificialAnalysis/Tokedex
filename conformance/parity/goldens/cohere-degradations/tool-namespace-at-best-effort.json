@@ -1,0 +1,239 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "cohere-degradations/tool-namespace-at-best-effort",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "cohere/command-a",
+          "input": "Reply ready.",
+          "store": false,
+          "max_output_tokens": 64,
+          "tools": [
+            {
+              "type": "namespace",
+              "name": "fixture_tools",
+              "description": "Fixture tools",
+              "tools": [
+                {
+                  "type": "function",
+                  "name": "lookup",
+                  "description": "Look a key up",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key"
+                    ]
+                  }
+                },
+                {
+                  "type": "function",
+                  "name": "search",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "cohere-chat--command-a-03-2025--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.cohere.tool_namespace_flattened\",\"path\":\"$.tools\",\"feature\":\"tool namespace\",\"action\":\"approximate\",\"source\":\"tool namespace\",\"target\":\"name_prefixed_function_tools\",\"reason\":\"The target declares no tool namespace, so each nested tool keeps its identity in a prefixed name.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"cohere-chat-default\"}",
+          "x-tokedex-model": "command-a-03-2025",
+          "x-tokedex-provider": "cohere",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "model": "cohere/command-a",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "cohere-chat-default",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.cohere.tool_namespace_flattened",
+                "path": "$.tools",
+                "feature": "tool namespace",
+                "action": "approximate",
+                "source": "tool namespace",
+                "target": "name_prefixed_function_tools",
+                "reason": "The target declares no tool namespace, so each nested tool keeps its identity in a prefixed name."
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.cohere.com/v2/chat",
+      "body": {
+        "model": "command-a-03-2025",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ],
+        "max_tokens": 64,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "fixture_tools__lookup",
+              "description": "Look a key up",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "fixture_tools__search",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "cohere/command-a",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [
+          {
+            "action": "approximate",
+            "code": "provider.degradation.cohere.tool_namespace_flattened",
+            "feature": "tool namespace",
+            "path": "$.tools",
+            "reason": "The target declares no tool namespace, so each nested tool keeps its identity in a prefixed name.",
+            "source": "tool namespace",
+            "target": "name_prefixed_function_tools"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "policy": "best_effort",
+        "providerProfileId": "cohere-chat-default"
+      }
+    }
+  },
+  "caseDigest": "f243961690e98a113a7674e213ba2ff98273b2341ba7b095d042d04ea64da6fa"
+}

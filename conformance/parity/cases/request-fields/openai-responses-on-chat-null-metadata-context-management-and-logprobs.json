@@ -5,6 +5,7 @@
   "authority": "native",
   "credentials": {
     "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "GEMINI_API_KEY": "obvious-offline-fixture-key",
     "OPENAI_API_KEY": "obvious-offline-fixture-key"
   },
@@ -28,7 +29,7 @@
       "json": {
         "id": "upstream-fixture",
         "created": 1,
-        "model": "chat-latest",
+        "model": "XiaomiMiMo/MiMo-V2.6-Flash",
         "object": "chat.completion",
         "choices": [
           {

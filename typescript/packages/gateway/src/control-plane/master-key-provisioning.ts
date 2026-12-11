@@ -44,6 +44,22 @@ export type Env = Readonly<Record<string, string | undefined>>;
  */
 export const MASTER_KEY_ENV = 'TOKEDEX_MASTER_KEY';
 
+export const MASTER_KEY_SAVE_ENV = 'TOKEDEX_MASTER_KEY_SAVE';
+
+const SAVE_ON = new Set(['1', 'true', 'yes', 'on']);
+const SAVE_OFF = new Set(['0', 'false', 'no', 'off']);
+
+/**
+ * Whether the gateway keeps its master key in the state directory's `master-key` file: on unless set to off, spelled
+ * as `TOKEDEX_UPDATE_CHECK` is. A value it cannot read refuses, because guessing could write a key to disk.
+ */
+export function masterKeySaveEnabled(env: Env): boolean {
+  const raw = env[MASTER_KEY_SAVE_ENV]?.trim().toLowerCase();
+  if (raw === undefined || raw === '' || SAVE_ON.has(raw)) return true;
+  if (SAVE_OFF.has(raw)) return false;
+  throw new GatewayError('Configuration', `${MASTER_KEY_SAVE_ENV} must be on or off (or 1, true, yes; 0, false, no).`);
+}
+
 /**
  * Bounded, because an unbounded loop against a paste that will never match is
  * just a hang with extra steps. Three is enough for a fumbled paste and few
@@ -134,6 +150,13 @@ export function canShowMasterKey(streams: MasterKeyIoStreams): boolean {
  */
 export function resolveBootstrapMasterKey(env: Env, opts: MasterKeyProvisioningOptions): MasterKeyProvisioning {
   const supplied = nonEmpty(env[MASTER_KEY_ENV]);
+
+  // With saving off the key lives only where the operator keeps it, so nothing here generates or shows one: the
+  // operator supplies it, and having chosen it, needs no re-entry.
+  if (!masterKeySaveEnabled(env)) {
+    if (supplied === undefined) throw new GatewayError('Configuration', unsavedRefusal(opts.purpose));
+    return { masterKey: supplied, source: 'env', requiresConfirmation: false };
+  }
 
   if (!opts.interactive) {
     if (supplied === undefined) {
@@ -233,6 +256,15 @@ function nonInteractiveRefusal(purpose: ProvisioningPurpose): string {
     `one-way verifier, so the gateway can never show it to you later. Generate one (e.g. ` +
     `\`openssl rand -hex 32\`), save it in a password manager or secret store, and pass it as ` +
     `${MASTER_KEY_ENV}. Or run the gateway once on a terminal to be walked through setup.`
+  );
+}
+
+function unsavedRefusal(purpose: ProvisioningPurpose): string {
+  const nothing = purpose === 'rotate' ? 'Nothing was changed: the current master key remains in force. ' : '';
+  return (
+    `${MASTER_KEY_SAVE_ENV} is off, so ${purpose === 'rotate' ? '`master-key rotate`' : 'setup'} requires ${MASTER_KEY_ENV}, because ` +
+    `the gateway neither generates nor shows a master key it does not save. ${nothing}Generate one (e.g. ` +
+    `\`openssl rand -hex 32\`), save it in a password manager or secret store, and pass it as ${MASTER_KEY_ENV}.`
   );
 }
 

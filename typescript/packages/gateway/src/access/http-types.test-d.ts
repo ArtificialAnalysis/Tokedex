@@ -22,6 +22,7 @@ export type PilotRoutes = Assert<Equal<HttpRoute,
   | 'POST /auth/v1/logout'
   | 'GET /control/status'
   | 'GET /control/v1/features'
+  | 'GET /control/v1/release'
   | 'GET /control/v1/inference-keys'
   | 'GET /control/v1/inference-keys/:keyId'
   | 'POST /control/v1/inference-keys'
@@ -35,6 +36,7 @@ export type PilotRoutes = Assert<Equal<HttpRoute,
 >>;
 export type PilotStatus = Assert<Equal<HttpResponseStatus<HttpRoute>, 200 | 201 | 204>>;
 export type PilotFormat = Assert<Equal<HttpResponseFormat<HttpRoute>, 'json' | 'body'>>;
+export type ReleaseBody = Assert<Equal<HttpResponseBody<'GET /control/v1/release'>['object'], 'release'>>;
 export type NoGetBody = Assert<Equal<HttpRequestBody<'GET /auth/v1/session'>, never>>;
 
 export type KeyParams = Assert<Equal<HttpRequestParams<'GET /control/v1/inference-keys/:keyId'>, { keyId: string }>>;

@@ -2,7 +2,7 @@ import {
   contentDigest,
   type CompiledDeployment,
 } from "@tokedex/provider-configuration";
-import { trustedChatPathPrefix } from "@tokedex/provider-runtime-assets/trusted-composition";
+import { resolveAuthProfile, trustedChatPathPrefix } from "@tokedex/provider-runtime-assets/trusted-composition";
 import { implementationClosureDigest } from "../framework/implementation-closure.js";
 import { placeholderSlotResolver, resolveTenantEndpoint, type SlotReference } from '@tokedex/provider-configuration/tenant-slots';
 import { MESSAGES_HOSTS } from '@tokedex/provider-configuration/messages-hosts';
@@ -91,12 +91,23 @@ export function nativeRequestPredicateFromCompiledV2(input: {
     `${resolveTenantEndpoint(input.deployment.providerApiOrigin, input.deployment.slots, input.deployment.slotResolverRefs, input.resolveSlot ?? placeholderSlotResolver(input.deployment.slots, input.deployment.slotResolverRefs)).origin.replace(/\/+$/u, "")}${path}`,
   ).toString();
   // Each Provider names its own profile for the installed header grammar,
-  // except a reviewed Messages host, which keeps the Anthropic profile.
+  // except a reviewed Messages host, which keeps the Anthropic profile unless
+  // its row names its own, and then sends that profile's header.
   const messagesHost =
-    input.operation.nativeOperationId === "anthropic.messages.create" &&
-    MESSAGES_HOSTS.some((host) => host.providerId === input.deployment.providerId);
-  const expectedProfile = messagesHost
-    ? "anthropic.api-key"
+    input.operation.nativeOperationId === "anthropic.messages.create"
+      ? MESSAGES_HOSTS.find((host) => host.providerId === input.deployment.providerId)
+      : undefined;
+  const hostProfile =
+    messagesHost?.authProfileId === undefined
+      ? undefined
+      : resolveAuthProfile({ authProfileId: messagesHost.authProfileId });
+  if (hostProfile !== undefined && hostProfile.type !== "bearer" && hostProfile.type !== "api-key")
+    throw new Error("external gateway executor has no installed header grammar for this Messages host profile");
+  const header = hostProfile?.header ?? wire.header;
+  const scheme =
+    hostProfile === undefined ? wire.scheme : hostProfile.type === "bearer" ? ("Bearer" as const) : ("api-key" as const);
+  const expectedProfile = messagesHost !== undefined
+    ? messagesHost.authProfileId ?? "anthropic.api-key"
     : `${input.deployment.providerId}.${wire.scheme === "Bearer" ? "bearer" : "api-key"}`;
   // An operation that carries its own reviewed profile definition (a templated
   // host's static key) is held to that definition matching the wire's grammar.
@@ -104,8 +115,8 @@ export function nativeRequestPredicateFromCompiledV2(input: {
   const admitted =
     explicit === undefined
       ? input.operation.authProfileId === expectedProfile
-      : explicit.type === (wire.scheme === "Bearer" ? "bearer" : "api-key") &&
-        explicit.header === wire.header;
+      : explicit.type === (scheme === "Bearer" ? "bearer" : "api-key") &&
+        explicit.header === header;
   if (!admitted)
     throw new Error(
       "compiled operation auth profile does not match its installed native wire contract",
@@ -117,8 +128,8 @@ export function nativeRequestPredicateFromCompiledV2(input: {
     providerDialectId: input.operation.providerDialectId,
     nativeOperationId: input.operation.nativeOperationId,
     authProfileId: input.operation.authProfileId,
-    authorizationHeader: wire.header,
-    authorizationScheme: wire.scheme,
+    authorizationHeader: header,
+    authorizationScheme: scheme,
     modelLocation: wire.modelLocation,
     stream,
     streamLocation: wire.streamLocation,

@@ -9,7 +9,7 @@
         "headers": {
           "content-type": "application/json",
           "authorization": "Bearer $api-key",
-          "x-tokedex-provider": "coreweave, baseten"
+          "x-tokedex-provider": "parasail, coreweave"
         },
         "body": {
           "model": "fixture/pinnable",
@@ -26,10 +26,10 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "coreweave-chat-completions--deepseek-ai/DeepSeek-V4-Flash-0731--default",
+          "x-tokedex-deployment": "parasail-chat-completions--google/gemma-4-26B-A4B-it--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-model": "deepseek-ai/DeepSeek-V4-Flash-0731",
-          "x-tokedex-provider": "coreweave",
+          "x-tokedex-model": "google/gemma-4-26B-A4B-it",
+          "x-tokedex-provider": "parasail",
           "x-tokedex-strategy": "routing.ordered.v1"
         },
         "body": {
@@ -56,16 +56,16 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://inference.baseten.co/v1/chat/completions",
+      "url": "https://api.inference.wandb.ai/v1/chat/completions",
       "body": {
-        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "model": "google/gemma-4-26B-A4B-it",
         "messages": [
           {
             "role": "user",
             "content": "Ready?"
           }
         ],
-        "max_tokens": 64,
+        "max_completion_tokens": 64,
         "stream": false
       },
       "headers": {
@@ -78,16 +78,16 @@
     },
     {
       "method": "POST",
-      "url": "https://api.inference.wandb.ai/v1/chat/completions",
+      "url": "https://api.parasail.io/v1/chat/completions",
       "body": {
-        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "model": "google/gemma-4-26B-A4B-it",
         "messages": [
           {
             "role": "user",
             "content": "Ready?"
           }
         ],
-        "max_completion_tokens": 64,
+        "max_tokens": 64,
         "stream": false
       },
       "headers": {
@@ -120,5 +120,5 @@
       }
     }
   },
-  "caseDigest": "0969e45a08583e2c242649d77f74655ff010a6dbf3dfc3d6db0d0478cd1c1676"
+  "caseDigest": "59f706cef149f92680699ada585b98d84932b087cc919d2e9dc968b7797b207d"
 }

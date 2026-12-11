@@ -914,10 +914,6 @@ class _MessagesRequest(CanonicalResponseRequest):
                 or self._public_body.get("fallback_credit_token") is not None
             ):
                 refuse("$.fallbacks", "provider-managed fallback requires native Messages")
-            if self._betas:
-                refuse(
-                    "$.headers.anthropic-beta", "cross-dialect target has no beta header carrier"
-                )
             if self._public_body.keys() & {
                 "top_k",
                 "service_tier",
@@ -992,6 +988,11 @@ class _MessagesRequest(CanonicalResponseRequest):
             content(message["content"])
         for tool in body.get("tools", []):
             _only(tool, {"name", "input_schema", "description", "strict"}, "$.tools")
+
+    def requested_betas(self) -> tuple[list[str], list[str]]:
+        thinking: Json = self._public_body.get("thinking") or {}
+        updates = thinking.get("display") == "updates"
+        return list(self._betas), ["$.thinking.display"] if updates else []
 
     def betas(self) -> list[str]:
         betas = list(self._betas)
@@ -1081,6 +1082,13 @@ def admit_native_messages(
         value.admit(deployment, capabilities or set())
         return True
     return False
+
+
+def requested_messages_betas(value: Any) -> tuple[list[str], list[str]]:
+    """The betas a Messages caller sent, with the paths of the controls only a beta carries."""
+    if not isinstance(value, _MessagesRequest):
+        return [], []
+    return value.requested_betas()
 
 
 def native_messages_betas(value: Any) -> list[str]:
@@ -1443,13 +1451,12 @@ def messages_request(
         kind = thinking["type"]
         if kind != "enabled" and "budget_tokens" in thinking:
             raise ValueError("thinking.budget_tokens must be omitted unless enabled")
+        if kind in {"disabled", "enabled"} and effort is not None:
+            # Output effort governs text and tools whether or not the model thinks.
+            result["providerOptions"] = {"anthropic": {"outputConfig": {"effort": effort}}}
         if kind == "disabled":
             reasoning = {"effort": "none"}
-            if effort is not None:
-                result["providerOptions"] = {"anthropic": {"outputConfig": {"effort": effort}}}
         elif kind == "enabled":
-            if effort is not None:
-                raise ValueError("output_config.effort cannot combine with manual thinking budget")
             reasoning = {"mode": "manual", "budgetTokens": thinking["budget_tokens"]}
         elif kind == "adaptive":
             reasoning["mode"] = "adaptive"
@@ -1574,6 +1581,18 @@ def chat_completions_request(body: Json) -> Json:
     for message in body["messages"]:
         if message["role"] != "assistant":
             continue
+        # A function-call index from the stream is redundant only at the same position.
+        if any(
+            "index" in call
+            and (
+                call.get("type") != "function"
+                or isinstance(call["index"], bool)
+                or call["index"] != position
+            )
+            for position, call in enumerate(message.get("tool_calls") or [])
+        ):
+            ingress = {"unrepresentableAssistantFields": True}
+            break
         extra = set(message) - admitted
         if not extra:
             continue
@@ -1604,6 +1623,9 @@ def chat_completions_request(body: Json) -> Json:
             item["type"] = "custom_tool_call_output"
     for original, tool in zip(normalized.get("tools") or [], result.get("tools") or []):
         if original.get("type") == "function":
+            strict = original["function"].get("strict")
+            if isinstance(strict, bool):
+                tool["strict"] = strict
             if "parameters" not in original["function"]:
                 tool.pop("parameters", None)
             elif original["function"]["parameters"] is None:
@@ -1757,7 +1779,8 @@ def _message_blocks(output: list[Json]) -> list[Json]:
         state = next(iter(item.get("providerState", [])), None)
         if kind == "message":
             for part in item["content"]:
-                if part["type"] != "output_text" or part.get("logprobs"):
+                # A Messages request cannot ask for logprobs, so any sent go unanswered.
+                if part["type"] != "output_text":
                     refuse("$.output.content", "non-native Messages assistant content")
                 citations: list[Json] = []
                 for annotation in part.get("annotations", []):

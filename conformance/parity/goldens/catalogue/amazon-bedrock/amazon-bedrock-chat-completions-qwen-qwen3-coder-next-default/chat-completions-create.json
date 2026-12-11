@@ -25,7 +25,7 @@
         "headers": {
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "amazon-bedrock-chat-completions--qwen.qwen3-coder-next--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-model": "qwen.qwen3-coder-next",
           "x-tokedex-provider": "amazon-bedrock",
           "x-tokedex-strategy": "routing.single.v1"

@@ -55,5 +55,5 @@
       "message": "request cannot be represented by this deployment without losing required state: $.input[0].content[0].source; an uploaded file ID can be read only by the provider that issued it, through the account that uploaded it, and this request cannot reach that account on a wire that carries the file; send the file inline or by URL, or address a model served there"
     }
   },
-  "caseDigest": "376e38d113313c745d6d30706ca1a8bade29dc3f7d6715c289464224d2b3600b"
+  "caseDigest": "8582b3e80d265cc121e73ef6408a34eba74c25179ac94da2f05ff5892ba5710e"
 }

@@ -4,7 +4,10 @@
 //! follows its rules:
 //! - `thinking` content blocks are a reasoning item's `content`, and
 //!   `tool_plan` its `summary`. Both replay on the assistant turn they came
-//!   from and stay apart; a caller's own summary replays as `tool_plan`.
+//!   from and stay apart; a caller's own summary replays as `tool_plan`. A
+//!   model without a thinking mode refuses `thinking` in its history, and a
+//!   public wire hands both carriers back as plain reasoning text, so a
+//!   deployment that binds no reasoning replays every one as `tool_plan`.
 //! - Thinking is set by a token budget only: `reasoning.budgetTokens` is sent
 //!   as `thinking.token_budget`, and effort `none` turns thinking off. A named
 //!   effort level has no carrier and is refused under every fidelity policy.
@@ -14,24 +17,44 @@
 //!   and streamed, and are never replayed.
 //! - Only `providerOptions.other.cohere` is read, and only its checked native
 //!   fields; every other provider's options are refused.
+//! - Cohere takes no prompt-cache hint or breakpoint, Anthropic beta, request
+//!   metadata or context-management edit: best effort drops each, reported, and
+//!   strict refuses it.
 use serde_json::{Map, Value, json};
 use tokedex_core::errors::{FidelityError, FidelityPhase, RouterError};
 use tokedex_core::ir::RawProviderUsageSnapshot;
 use tokedex_core::ir::{
-    Fidelity, FidelityIssue, canonical_item_id_kind, create_canonical_id, normalize_provider_usage,
+    Fidelity, FidelityIssue, FidelityPolicy, FidelityReport, apply_provider_degradations,
+    canonical_item_id_kind, create_canonical_id, normalize_provider_usage,
 };
 
 pub const COHERE: &str = "cohere.chat";
 pub const COHERE_CHAT_EXTENSION: &str = "cohere.chat";
+/// The contract a deployment of a Cohere reasoning model binds.
+pub const REASONING_CONTRACT: &str = "behavior.cohere.chat.reasoning.v1";
 pub const PROVIDER: &str = "cohere";
 pub const EFFORT_CODE: &str = "provider.fidelity.cohere.reasoning_effort";
 pub const REPLAYED_CITATIONS_CODE: &str = "provider.cohere.replayed_citations_omitted";
+pub const PROMPT_CACHE_HINT_OMITTED: &str = "provider.degradation.cohere.prompt_cache_hint_omitted";
+pub const PUBLIC_BETA_OMITTED: &str = "provider.degradation.cohere.public_beta_omitted";
+pub const CACHE_CONTROL_OMITTED: &str = "provider.degradation.cohere.cache_control_omitted";
+pub const REQUEST_METADATA_OMITTED: &str = "provider.degradation.cohere.request_metadata_omitted";
+pub const CONTEXT_MANAGEMENT_NOOP: &str = "provider.degradation.cohere.context_management_noop";
+const PROMPT_CACHE_FEATURE: &str = "prompt_cache.transport_hint";
+const PUBLIC_BETA_FEATURE: &str = "request.anthropic_beta";
+const CACHE_CONTROL_FEATURE: &str = "prompt_cache.breakpoint";
+const REQUEST_METADATA_FEATURE: &str = "request.metadata";
+const CONTEXT_MANAGEMENT_FEATURE: &str = "request.context_management";
 const EFFORT_REASON: &str = "Cohere sets thinking by a token budget only, so a reasoning effort level is refused under every fidelity policy: set reasoning.budgetTokens, or effort \"none\" to turn thinking off.";
 const STOP_SEQUENCE_LIMIT: usize = 5;
 const TOP_K_MAX: i64 = 500;
 
 /// The request fields this codec reads; any other field that is set is refused.
+/// The first three are never sent: `analyze` reports them to be dropped.
 const READ: &[&str] = &[
+    "promptCache",
+    "metadata",
+    "contextManagement",
     "model",
     "input",
     "instructions",
@@ -66,8 +89,116 @@ pub fn profile() -> Value {
         },
         "usage": {"inputTokens": "cache_inclusive", "outputTokens": "infer_from_total", "streaming": "cumulative"},
         "functionInputSchema": {"presence": "optional", "nullability": "non_null", "topLevel": "general_json_schema"},
-        "degradations": []
+        "degradations": [{
+            "code": PROMPT_CACHE_HINT_OMITTED,
+            "when": {"all": [PROMPT_CACHE_FEATURE]},
+            "path": "$.promptCache",
+            "feature": "prompt cache transport hint",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": PROMPT_CACHE_FEATURE,
+            "target": "provider_default",
+            "reason": "Cohere's Chat API takes no prompt-cache hint, so the hint is dropped and the request is sent without it."
+        }, {
+            "code": PUBLIC_BETA_OMITTED,
+            "when": {"all": [PUBLIC_BETA_FEATURE]},
+            "path": "$.providerOptions.anthropic.betas",
+            "feature": "Anthropic beta header",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": PUBLIC_BETA_FEATURE,
+            "target": "provider_default",
+            "reason": "Cohere's Chat API has no carrier for any anthropic-beta value, so every requested value is dropped."
+        }, {
+            "code": CACHE_CONTROL_OMITTED,
+            "when": {"all": [CACHE_CONTROL_FEATURE]},
+            "path": "$.promptCacheBreakpoint",
+            "feature": "prompt-cache breakpoint",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": CACHE_CONTROL_FEATURE,
+            "target": "provider_default",
+            "reason": "Cohere's Chat API has no carrier for a caller-placed prompt-cache breakpoint, so every breakpoint is dropped and the provider caches as it would without one."
+        }, {
+            "code": REQUEST_METADATA_OMITTED,
+            "when": {"all": [REQUEST_METADATA_FEATURE]},
+            "path": "$.metadata",
+            "feature": "request metadata",
+            "action": "omit",
+            "semantic": "advisory",
+            "source": REQUEST_METADATA_FEATURE,
+            "target": "provider_default",
+            "reason": "Cohere's Chat API has no request-metadata carrier, so the label is dropped rather than forwarded."
+        }, {
+            "code": CONTEXT_MANAGEMENT_NOOP,
+            "when": {"all": [CONTEXT_MANAGEMENT_FEATURE]},
+            "path": "$.contextManagement",
+            "feature": "context management edits",
+            "action": "omit",
+            "semantic": "operational",
+            "source": CONTEXT_MANAGEMENT_FEATURE,
+            "target": "provider_default",
+            "reason": "Cross-dialect history carries no Anthropic thinking blocks, so a clear-thinking edit has nothing to clear."
+        }]
     })
+}
+
+/// A hint whose every member is null asks for nothing, so nothing is dropped.
+fn prompt_cache_hinted(request: &Value) -> bool {
+    obj(&request["promptCache"])
+        .values()
+        .any(|value| !value.is_null())
+}
+
+/// What the request carries that Cohere never sends: each drop's feature, with
+/// the issue strict refuses it by.
+fn omissions(request: &Value) -> Vec<(&'static str, FidelityIssue)> {
+    let betas = &request["providerOptions"]["anthropic"]["betas"];
+    [
+        (
+            prompt_cache_hinted(request),
+            PROMPT_CACHE_FEATURE,
+            PROMPT_CACHE_HINT_OMITTED,
+            "$.promptCache",
+            "promptCache",
+        ),
+        (
+            !arr(betas).is_empty(),
+            PUBLIC_BETA_FEATURE,
+            PUBLIC_BETA_OMITTED,
+            "$.providerOptions.anthropic.betas",
+            "Anthropic beta header",
+        ),
+        (
+            crate::foreign_cache::present(request, true),
+            CACHE_CONTROL_FEATURE,
+            CACHE_CONTROL_OMITTED,
+            "$.promptCacheBreakpoint",
+            "prompt-cache breakpoint",
+        ),
+        (
+            !request["metadata"].is_null(),
+            REQUEST_METADATA_FEATURE,
+            REQUEST_METADATA_OMITTED,
+            "$.metadata",
+            "metadata",
+        ),
+        (
+            !request["contextManagement"].is_null(),
+            CONTEXT_MANAGEMENT_FEATURE,
+            CONTEXT_MANAGEMENT_NOOP,
+            "$.contextManagement",
+            "contextManagement",
+        ),
+    ]
+    .into_iter()
+    .filter(|(present, ..)| *present)
+    .map(|(_, feature, code, path, label)| {
+        let mut dropped = issue(path, label, None);
+        dropped.code = Some(code.into());
+        (feature, dropped)
+    })
+    .collect()
 }
 
 fn issue(path: &str, feature: &str, reason: Option<&str>) -> FidelityIssue {
@@ -200,7 +331,14 @@ pub fn analyze(request: &Value) -> Vec<FidelityIssue> {
     }
     issues.extend(replay_issues(request));
     let options = obj(&request["providerOptions"]);
-    for key in options.keys().filter(|key| *key != "other") {
+    // Anthropic betas alone are dropped, among the omissions.
+    let betas_only = options
+        .get("anthropic")
+        .is_some_and(|value| obj(value).keys().all(|key| key == "betas"));
+    for key in options
+        .keys()
+        .filter(|key| *key != "other" && !(*key == "anthropic" && betas_only))
+    {
         issues.push(issue(
             &format!("$.providerOptions.{key}"),
             &format!("{key} provider options on Cohere"),
@@ -376,7 +514,21 @@ pub fn analyze(request: &Value) -> Vec<FidelityIssue> {
     {
         issues.extend(error.issues);
     }
+    issues.extend(omissions(request).into_iter().map(|(_, issue)| issue));
     issues
+}
+
+/// `analyze` under `policy`: best effort turns each loss the profile reviews
+/// into a reported degradation, and strict keeps it a refusal.
+pub fn analyze_report(
+    request: &Value,
+    policy: FidelityPolicy,
+) -> Result<FidelityReport, RouterError> {
+    let features = omissions(request)
+        .into_iter()
+        .map(|(feature, _)| feature.to_owned())
+        .collect();
+    apply_provider_degradations(&profile(), &features, analyze(request), policy)
 }
 
 fn text_blocks(content: &Value, path: &str, images: bool) -> Result<Value, RouterError> {
@@ -450,6 +602,37 @@ impl Assistant {
         }
         message
     }
+}
+
+/// Reasoning text moved to the summary, which Cohere takes as `tool_plan`. Text
+/// with replay state stays, to be refused.
+pub fn with_reasoning_as_tool_plan(request: &Value) -> Value {
+    let mut moved = request.clone();
+    for field in ["input", "instructions"] {
+        for item in moved
+            .get_mut(field)
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            let content = arr(&item["content"]);
+            if item["type"] != "reasoning"
+                || content.is_empty()
+                || content.iter().any(|part| !part["providerState"].is_null())
+            {
+                continue;
+            }
+            let text: String = content
+                .iter()
+                .filter_map(|part| part["text"].as_str())
+                .collect();
+            let mut summary = vec![json!({"type": "summary_text", "text": text})];
+            summary.extend(arr(&item["summary"]).iter().cloned());
+            item["content"] = json!([]);
+            item["summary"] = json!(summary);
+        }
+    }
+    moved
 }
 
 fn messages(request: &Value) -> Result<Vec<Value>, RouterError> {
@@ -622,10 +805,17 @@ fn messages(request: &Value) -> Result<Vec<Value>, RouterError> {
     Ok(out)
 }
 
-/// The body a request is sent as: every refusal `analyze` finds is raised here
-/// too, so a request reaching execution without admission is still refused.
+/// The body a request is sent as: every refusal `analyze_report` finds under
+/// the request's own policy is raised here too, so a request reaching
+/// execution without admission is still refused.
 pub fn prepare(request: &Value) -> Result<Value, RouterError> {
-    let refused: Vec<_> = analyze(request)
+    let policy = if request["fidelity"] == "best_effort" {
+        FidelityPolicy::BestEffort
+    } else {
+        FidelityPolicy::Strict
+    };
+    let refused: Vec<_> = analyze_report(request, policy)?
+        .issues
         .into_iter()
         .filter(|issue| issue.fidelity == Fidelity::Unsupported)
         .collect();
@@ -720,7 +910,9 @@ pub fn encode(request: &Value, stream: bool) -> Result<Value, RouterError> {
         }
         body[key] = value.clone();
     }
-    body["stream"] = json!(stream);
+    if stream {
+        body["stream"] = json!(true);
+    }
     Ok(body)
 }
 
@@ -1074,10 +1266,21 @@ impl CohereStream {
     fn open(&mut self, kind: &'static str, index: Option<u64>, out: &mut Vec<Value>) {
         self.close(out);
         let output_index = self.output.len();
-        let item = if kind == "text" {
-            json!({"type": "message", "id": id("message"), "role": "assistant", "content": [], "idSource": "router", "assistantMessageId": self.assistant_id, "status": "in_progress"})
+        let empty = if kind == "text" {
+            json!({"type": "output_text", "text": "", "annotations": []})
         } else {
-            json!({"type": "reasoning", "id": id("reasoning"), "content": [], "summary": [], "idSource": "router", "assistantMessageId": self.assistant_id, "status": "in_progress"})
+            json!({"type": "reasoning_text", "text": ""})
+        };
+        // A text or thinking item opens holding its empty part, as TypeScript's decoder emits it.
+        let content = if kind == "plan" {
+            json!([])
+        } else {
+            json!([empty.clone()])
+        };
+        let item = if kind == "text" {
+            json!({"type": "message", "id": id("message"), "role": "assistant", "content": content, "idSource": "router", "assistantMessageId": self.assistant_id, "status": "in_progress"})
+        } else {
+            json!({"type": "reasoning", "id": id("reasoning"), "content": content, "summary": [], "idSource": "router", "assistantMessageId": self.assistant_id, "status": "in_progress"})
         };
         let item_id = item["id"].clone();
         self.output.push(item.clone());
@@ -1094,11 +1297,6 @@ impl CohereStream {
         let event = if kind == "plan" {
             json!({"type": "response.reasoning_summary_part.added", "itemId": item_id, "outputIndex": output_index, "summaryIndex": 0, "part": {"type": "summary_text", "text": ""}})
         } else {
-            let empty = if kind == "text" {
-                json!({"type": "output_text", "text": "", "annotations": []})
-            } else {
-                json!({"type": "reasoning_text", "text": ""})
-            };
             json!({"type": "response.content_part.added", "itemId": item_id, "outputIndex": output_index, "contentIndex": 0, "part": empty})
         };
         let event = self.event(event);

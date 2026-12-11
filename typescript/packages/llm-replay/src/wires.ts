@@ -337,6 +337,23 @@ function messagesWire(provider: string, credential: string, upstreamBase: string
   });
 }
 
+// A Messages host that takes its key as a bearer token (Z.ai) rather than
+// Anthropic's `x-api-key`; the version and beta headers pass as above.
+function bearerMessagesWire(provider: string, credential: string, upstreamBase: string, path: string, credentialPattern: RegExp): ProviderWireEntry {
+  const messages = messagesWire(provider, credential, upstreamBase, path, credentialPattern);
+  return Object.freeze({
+    ...messages,
+    authHeaders: (apiKey: string, inbound: IncomingHttpHeaders) => {
+      const { "x-api-key": _key, ...versioned } = messages.authHeaders(apiKey, inbound);
+      return { authorization: `Bearer ${apiKey}`, ...versioned };
+    },
+    credentialLike: (headers: IncomingHttpHeaders) =>
+      credentialPattern.test(headerText(headers.authorization)),
+    placeholderPresented: (headers: IncomingHttpHeaders) =>
+      headers.authorization === `Bearer ${LOCAL_PLACEHOLDER}`,
+  });
+}
+
 const GOOGLE_PATH_PATTERN =
   /^\/v1beta\/models\/([^:/]+):(generateContent|streamGenerateContent)$/u;
 
@@ -378,6 +395,8 @@ const PROVIDER_WIRES: readonly ProviderWireEntry[] = Object.freeze([
   bearerJsonWire("stepfun", "STEPFUN_API_KEY", "https://api.stepfun.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("xiaomi", "XIAOMI_API_KEY", "https://api.xiaomimimo.com", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("zai", "ZAI_API_KEY", "https://api.z.ai", "/api/paas/v4/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
+  // And on the Anthropic Messages wire, under /api/anthropic, with the same key as a bearer.
+  bearerMessagesWire("zai", "ZAI_API_KEY", "https://api.z.ai", "/api/anthropic/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   bearerJsonWire("coreweave", "COREWEAVE_API_KEY", "https://api.inference.wandb.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("kimi", "MOONSHOT_API_KEY", "https://api.moonshot.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("baseten", "BASETEN_API_KEY", "https://inference.baseten.co", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),

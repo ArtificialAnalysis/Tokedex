@@ -63,6 +63,25 @@ def test_integral_responses_and_messages_controls_have_integer_wire_spelling() -
     assert type(snapshot["thinking"]["budget_tokens"]) is int
 
 
+def test_messages_carries_output_effort_beside_a_manual_budget_as_an_anthropic_option() -> None:
+    from tokedex.codecs.public import messages_request
+    from tokedex.core.ir import request_dict
+
+    decoded = request_dict(
+        messages_request(
+            {
+                "model": "fixture",
+                "messages": [{"role": "user", "content": "hi"}],
+                "max_tokens": 64000,
+                "thinking": {"type": "enabled", "budget_tokens": 63999},
+                "output_config": {"effort": "medium"},
+            }
+        )
+    )
+    assert decoded["reasoning"] == {"mode": "manual", "budgetTokens": 63999}
+    assert decoded["providerOptions"]["anthropic"]["outputConfig"] == {"effort": "medium"}
+
+
 @pytest.mark.parametrize(
     "protocol", ["openai.responses", "anthropic.messages", "openai.chat-completions"]
 )

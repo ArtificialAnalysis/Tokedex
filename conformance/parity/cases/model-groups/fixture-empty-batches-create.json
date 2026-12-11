@@ -5,14 +5,12 @@
   "authority": "differential-model-groups",
   "credentials": {
     "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
-    "AZURE_API_KEY": "obvious-offline-fixture-key",
-    "AZURE_RESOURCE_NAME": "fixture-tenant",
-    "BASETEN_API_KEY": "obvious-offline-fixture-key",
     "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
-    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
     "OPENAI_API_KEY": "obvious-offline-fixture-key",
-    "XAI_API_KEY": "obvious-offline-fixture-key"
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR",

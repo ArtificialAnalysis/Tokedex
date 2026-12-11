@@ -35,9 +35,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.openai.com/v1/chat/completions",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
       "body": {
-        "model": "chat-latest",
+        "model": "XiaomiMiMo/MiMo-V2.6-Flash",
         "messages": [
           {
             "role": "user",
@@ -65,5 +65,5 @@
       "type": "invalid_request_error"
     }
   },
-  "caseDigest": "fbcc16c92de4996e453299c649004a00ed4161aa35459662b0d54f650d1d36bf"
+  "caseDigest": "863e34508b6298ebf8c251cb0cbd7765f57121fda8df400223082694b70760a5"
 }

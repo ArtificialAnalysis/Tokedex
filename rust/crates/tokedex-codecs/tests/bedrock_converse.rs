@@ -145,14 +145,12 @@ fn refuses_every_control_converse_has_no_carrier_for_at_both_fidelities_with_a_r
         (json!({"presencePenalty": 0.5}), "$.presencePenalty"),
         (json!({"logprobs": {"topLogprobs": 2}}), "$.logprobs"),
         (json!({"logitBias": {"a": 1}}), "$.logitBias"),
-        (json!({"metadata": {"k": "v"}}), "$.metadata"),
         (json!({"store": true}), "$.store"),
         (json!({"reasoning": {"effort": "low"}}), "$.reasoning"),
         (
             json!({"text": {"format": {"type": "json_object"}}}),
             "$.text.format",
         ),
-        (json!({"promptCache": {"key": "k"}}), "$.promptCache"),
         (json!({"candidateCount": 2}), "$.candidateCount"),
         (json!({"parallelToolCalls": false}), "$.parallelToolCalls"),
         (
@@ -177,6 +175,233 @@ fn refuses_every_control_converse_has_no_carrier_for_at_both_fidelities_with_a_r
         ConverseWire::default(),
     );
     assert_eq!(report.fidelity, Fidelity::Native);
+}
+
+#[test]
+fn drops_a_prompt_cache_hint_at_best_effort_and_refuses_it_under_strict() {
+    let hinted = request(json!("hi"), json!({"promptCache": {"key": "k"}}));
+    let code = "provider.degradation.bedrock.prompt_cache_hint_omitted";
+    let (strict, _) = analyze(&hinted, FidelityPolicy::Strict, ConverseWire::default());
+    assert_eq!(strict.fidelity, Fidelity::Unsupported);
+    assert_eq!(strict.issues.len(), 1);
+    assert_eq!(strict.issues[0].code.as_deref(), Some(code));
+    assert_eq!(strict.issues[0].path, "$.promptCache");
+    let (dropped, _) = analyze(&hinted, FidelityPolicy::BestEffort, ConverseWire::default());
+    assert!(dropped.issues.is_empty());
+    assert_eq!(dropped.degradations.len(), 1);
+    assert_eq!(dropped.degradations[0].code, code);
+    assert_eq!(dropped.degradations[0].path, "$.promptCache");
+    assert_eq!(
+        body(&hinted, ConverseWire::default()),
+        body(&request(json!("hi"), json!({})), ConverseWire::default())
+    );
+}
+
+#[test]
+fn drops_what_a_messages_caller_sends_for_anthropic_alone_at_best_effort_and_refuses_it_under_strict()
+ {
+    let mark = |mut value: Value, marked: bool| {
+        if marked {
+            value["promptCacheBreakpoint"] = json!({"type": "prompt_cache_breakpoint"});
+        }
+        value
+    };
+    let history = |marked: bool| {
+        request(
+            json!([
+                {"type": "message", "role": "system", "content": [mark(json!({"type": "input_text", "text": "Be brief."}), marked)]},
+                {"type": "message", "role": "user", "content": [
+                    mark(json!({"type": "input_text", "text": "go"}), marked),
+                    mark(json!({"type": "input_image", "source": {"type": "base64", "mediaType": "image/png", "data": "iVBORw0K"}}), marked)
+                ]},
+                {"type": "function_call", "assistantMessageId": "am_1", "callId": "c1", "callIdSource": "provider", "name": "lookup", "arguments": "{}"},
+                mark(json!({"type": "function_call_output", "callId": "c1", "output": [mark(json!({"type": "input_text", "text": "ok"}), marked)]}), marked)
+            ]),
+            json!({"tools": [mark(tool(), marked)]}),
+        )
+    };
+    let bare = || request(json!("hi"), json!({}));
+    for (sent, bare, name, path) in [
+        (
+            request(
+                json!("hi"),
+                json!({"providerOptions": {"anthropic": {"betas": ["fixture-beta"]}}}),
+            ),
+            bare(),
+            "public_beta_omitted",
+            "$.providerOptions.anthropic.betas",
+        ),
+        (
+            history(true),
+            history(false),
+            "cache_control_omitted",
+            "$.promptCacheBreakpoint",
+        ),
+        (
+            request(json!("hi"), json!({"metadata": {"user_id": "fixture"}})),
+            bare(),
+            "request_metadata_omitted",
+            "$.metadata",
+        ),
+        (
+            request(
+                json!("hi"),
+                json!({"contextManagement": [{"type": "clear_thinking_20251015"}]}),
+            ),
+            bare(),
+            "context_management_noop",
+            "$.contextManagement",
+        ),
+    ] {
+        let code = format!("provider.degradation.bedrock.{name}");
+        let (strict, _) = analyze(&sent, FidelityPolicy::Strict, ConverseWire::default());
+        assert_eq!(strict.fidelity, Fidelity::Unsupported, "{name}");
+        assert_eq!(strict.issues.len(), 1, "{name}: {:?}", strict.issues);
+        assert_eq!(
+            (strict.issues[0].code.as_deref(), &*strict.issues[0].path),
+            (Some(&*code), path)
+        );
+        let (dropped, _) = analyze(&sent, FidelityPolicy::BestEffort, ConverseWire::default());
+        assert!(dropped.issues.is_empty(), "{name}: {:?}", dropped.issues);
+        assert_eq!(dropped.degradations.len(), 1, "{name}");
+        assert_eq!(
+            (
+                &*dropped.degradations[0].code,
+                &*dropped.degradations[0].path
+            ),
+            (&*code, path)
+        );
+        assert_eq!(
+            body(&sent, ConverseWire::default()),
+            body(&bare, ConverseWire::default()),
+            "{name}"
+        );
+    }
+    refused(
+        &request(
+            json!("hi"),
+            json!({"providerOptions": {"anthropic": {"container": "fixture"}}}),
+        ),
+        "$.providerOptions.anthropic",
+    );
+}
+
+#[test]
+fn sends_an_instruction_inside_the_conversation_as_text_in_the_user_turn_beside_it() {
+    let user = |text: &str| json!({"type": "message", "role": "user", "content": text});
+    let system = |text: &str| json!({"type": "message", "role": "system", "content": text});
+    let assistant = || json!({"type": "message", "role": "assistant", "assistantMessageId": "am_1", "content": "ok"});
+    let call = || json!({"type": "function_call", "assistantMessageId": "am_c", "callId": "c1", "callIdSource": "provider", "name": "lookup", "arguments": "{}"});
+    let result = || json!({"type": "function_call_output", "callId": "c1", "output": "found"});
+    let turn = |role: &str, texts: &[&str]| {
+        let content: Vec<_> = texts.iter().map(|text| json!({"text": text})).collect();
+        json!({"role": role, "content": content})
+    };
+    let after_call = || {
+        json!([
+            turn("user", &["a"]),
+            {"role": "assistant", "content": [{"toolUse": {"toolUseId": "c1", "name": "lookup", "input": {}}}]},
+            {"role": "user", "content": [{"toolResult": {"toolUseId": "c1", "content": [{"text": "found"}]}}, {"text": "Later."}]}
+        ])
+    };
+    let code = "provider.degradation.bedrock.non_leading_instruction_hoisted";
+    for (input, leading, messages) in [
+        // After the user's last message, as Claude Code sends one.
+        (
+            json!([user("a"), system("Later.")]),
+            Value::Null,
+            json!([turn("user", &["a", "Later."])]),
+        ),
+        (
+            json!([user("a"), system("Later."), assistant(), user("b")]),
+            Value::Null,
+            json!([
+                turn("user", &["a", "Later."]),
+                turn("assistant", &["ok"]),
+                turn("user", &["b"])
+            ]),
+        ),
+        (
+            json!([user("a"), assistant(), system("Later."), user("b")]),
+            Value::Null,
+            json!([
+                turn("user", &["a"]),
+                turn("assistant", &["ok"]),
+                turn("user", &["Later.", "b"])
+            ]),
+        ),
+        // Tool results come first in their turn.
+        (
+            json!([user("a"), call(), system("Later."), result()]),
+            Value::Null,
+            after_call(),
+        ),
+        (
+            json!([user("a"), call(), result(), system("Later.")]),
+            Value::Null,
+            after_call(),
+        ),
+        // A trailing assistant turn is a prefill, which a user turn would end.
+        (
+            json!([user("a"), assistant(), system("Later.")]),
+            json!([{"text": "Later."}]),
+            json!([turn("user", &["a"]), turn("assistant", &["ok"])]),
+        ),
+        // Blank text is not sent: Converse refuses it.
+        (
+            json!([user("a"), system(" ")]),
+            Value::Null,
+            json!([turn("user", &["a"])]),
+        ),
+    ] {
+        let sent = request(input, json!({"tools": [tool()]}));
+        let (strict, _) = analyze(&sent, FidelityPolicy::Strict, ConverseWire::default());
+        assert_eq!(strict.fidelity, Fidelity::Unsupported);
+        assert_eq!(strict.issues.len(), 1, "{:?}", strict.issues);
+        assert_eq!(
+            (strict.issues[0].code.as_deref(), &*strict.issues[0].path),
+            (Some(code), "$.input")
+        );
+        let (dropped, _) = analyze(&sent, FidelityPolicy::BestEffort, ConverseWire::default());
+        assert_eq!(dropped.degradations.len(), 1);
+        assert_eq!(dropped.degradations[0].code, code);
+        let sent = body(&sent, ConverseWire::default());
+        assert_eq!((&sent["system"], &sent["messages"]), (&leading, &messages));
+    }
+}
+
+#[test]
+fn sends_no_blank_assistant_text_which_converse_refuses() {
+    let history = |text: Option<&str>| {
+        let mut items = vec![json!({"type": "message", "role": "user", "content": "a"})];
+        items.extend(text.map(|text| json!({"type": "message", "role": "assistant", "assistantMessageId": "am_1", "content": text})));
+        items.push(json!({"type": "function_call", "assistantMessageId": "am_1", "callId": "c1", "callIdSource": "provider", "name": "lookup", "arguments": "{}"}));
+        items.push(json!({"type": "function_call_output", "callId": "c1", "output": "found"}));
+        body(
+            &request(json!(items), json!({"tools": [tool()]})),
+            ConverseWire::default(),
+        )
+    };
+    for text in ["", " \n"] {
+        assert_eq!(history(Some(text)), history(None));
+    }
+    assert_ne!(history(Some("Looking.")), history(None));
+}
+
+#[test]
+fn treats_a_control_with_no_member_set_as_asking_for_nothing() {
+    for extra in [
+        json!({"reasoning": {}}),
+        json!({"reasoning": {"effort": null}}),
+        json!({"promptCache": {"key": null}}),
+    ] {
+        let (report, _) = analyze(
+            &request(json!("hi"), extra),
+            FidelityPolicy::Strict,
+            ConverseWire::default(),
+        );
+        assert_eq!(report.fidelity, Fidelity::Native);
+    }
 }
 
 #[test]

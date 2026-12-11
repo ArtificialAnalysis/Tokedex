@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { MESSAGES_HOST_IMPLEMENTATION_IDS } from '../messages-hosts.js';
 import type { NativeBlockRegistration } from './registry.js';
 
 const WireSupportSchema = z.enum(['accepted', 'absent']);
@@ -49,11 +50,7 @@ function messagesNative<const AdapterId extends string>(adapterId: AdapterId) {
 }
 
 export const anthropicMessagesNative = messagesNative('anthropic.messages');
-// MiniMax serves the Anthropic Messages wire under its own adapter.
-export const minimaxMessagesNative = messagesNative('minimax.messages');
 export const azureMessagesNative = messagesNative('azure.messages');
-// xAI serves grok on the Anthropic Messages wire under its own adapter.
-export const xaiMessagesNative = messagesNative('xai.messages');
 // Claude on Google Vertex AI: the Messages wire inside a path-addressed envelope.
 export const vertexMessagesNative = messagesNative('vertex.messages');
 // Claude on Amazon Bedrock InvokeModel: the same envelope, signed, with an event-stream body.
@@ -64,7 +61,9 @@ export const operatorMessagesNative = {
   ...messagesNative('operator.messages'),
   approximationRules: [],
 };
-export const messagesWireNatives = [anthropicMessagesNative, minimaxMessagesNative, azureMessagesNative, xaiMessagesNative, vertexMessagesNative, bedrockMessagesNative, operatorMessagesNative] as const;
+// Each host serving its own models on the Messages wire, under its own adapter.
+const hostMessagesNatives = MESSAGES_HOST_IMPLEMENTATION_IDS.map((implementationId) => messagesNative(implementationId));
+export const messagesWireNatives = [anthropicMessagesNative, ...hostMessagesNatives, azureMessagesNative, vertexMessagesNative, bedrockMessagesNative, operatorMessagesNative] as const;
 
 /** Reads a native block from any Messages adapter: unregistered, invalid, or its reviewed wire. */
 export function readMessagesWire(native: unknown): { readonly kind: 'unregistered' } | { readonly kind: 'invalid' } | { readonly kind: 'wire'; readonly wire: MessagesWire } {

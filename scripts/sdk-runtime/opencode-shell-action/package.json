@@ -1,0 +1,6 @@
+{
+  "name": "tokedex-shell-action",
+  "private": true,
+  "type": "module",
+  "exports": "./index.js"
+}

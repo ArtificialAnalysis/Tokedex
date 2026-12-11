@@ -12,7 +12,7 @@
           "x-tokedex-fidelity-policy": "best_effort"
         },
         "body": {
-          "model": "nvidia/nemotron-3.5-lightning",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
           "input": "Hello",
           "prompt_cache_key": null
         }
@@ -21,10 +21,10 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b--default",
+          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1017--default",
           "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.prompt_cache_hint_omitted\",\"path\":\"$.promptCache\",\"feature\":\"prompt cache transport hint\",\"action\":\"omit\",\"source\":\"prompt_cache.transport_hint\",\"target\":\"provider_default\",\"reason\":\"This host takes no prompt-cache hint in the Chat Completions body, so the hint is dropped and the host caches by its own default.\",\"providerProfileId\":\"fireworks:openai-chat\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"fireworks:openai-chat\"}",
-          "x-tokedex-model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+          "x-tokedex-model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
           "x-tokedex-provider": "fireworks",
           "x-tokedex-strategy": "routing.single.v1"
         },
@@ -32,7 +32,7 @@
           "id": "$identity-0",
           "object": "response",
           "created_at": 1,
-          "model": "nvidia/nemotron-3.5-lightning",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
           "status": "completed",
           "output": [
             {
@@ -87,7 +87,7 @@
       "method": "POST",
       "url": "https://api.fireworks.ai/inference/v1/chat/completions",
       "body": {
-        "model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
         "messages": [
           {
             "role": "user",
@@ -110,7 +110,7 @@
     "result": {
       "created_at": 1,
       "id": "$identity-0",
-      "model": "nvidia/nemotron-3.5-lightning",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
       "object": "response",
       "output": [
         {
@@ -159,5 +159,5 @@
       }
     }
   },
-  "caseDigest": "2356488a7ea3a9596a2ee8cf1a6f6ad3624c7d50bc694dc3604c4a1fca9329ae"
+  "caseDigest": "2bb4e0a49dfaeda8a6bf33d7b9141242b7cfa7e95c392c6a30530e85ebcba9d1"
 }

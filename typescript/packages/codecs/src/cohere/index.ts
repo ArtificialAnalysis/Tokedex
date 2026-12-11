@@ -4,10 +4,12 @@
 export {
   COHERE_CHAT_EXTENSION,
   COHERE_PROFILE,
+  COHERE_REASONING_CONTRACT,
   analyzeCohereRequest,
   createCohereStreamDecoder,
   decodeCohereResponse,
   encodeCohereRequest,
   type CohereChatBody,
+  type CohereRequestConventions,
   type CohereStreamDecoder,
 } from './canonical.js';

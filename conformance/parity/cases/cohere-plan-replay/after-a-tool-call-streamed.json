@@ -1,0 +1,89 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "cohere-plan-replay/after-a-tool-call-streamed",
+  "source": "a Messages caller replays a Cohere tool plan as thinking, which a Cohere model without a thinking mode gets back as a plan > after a tool call streamed",
+  "authority": "differential-cohere-plan-replay",
+  "credentials": {
+    "COHERE_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.stream",
+      "body": {
+        "model": "cohere/command-a",
+        "max_tokens": 1024,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look a key up",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Look the key up."
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "I will look the key up.",
+                "signature": ""
+              },
+              {
+                "type": "tool_use",
+                "id": "call_lookup",
+                "name": "lookup",
+                "input": {
+                  "key": "value"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "call_lookup",
+                "content": "found"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "event: message-start\ndata: {\"type\":\"message-start\",\"id\":\"cohere_fixture\",\"delta\":{\"message\":{\"role\":\"assistant\"}}}\n\nevent: content-start\ndata: {\"type\":\"content-start\",\"index\":0,\"delta\":{\"message\":{\"content\":{\"type\":\"text\",\"text\":\"\"}}}}\n\nevent: content-delta\ndata: {\"type\":\"content-delta\",\"index\":0,\"delta\":{\"message\":{\"content\":{\"text\":\"ready λ\"}}}}\n\nevent: content-end\ndata: {\"type\":\"content-end\",\"index\":0}\n\nevent: message-end\ndata: {\"type\":\"message-end\",\"delta\":{\"finish_reason\":\"COMPLETE\",\"usage\":{\"tokens\":{\"input_tokens\":3,\"output_tokens\":2}}}}\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

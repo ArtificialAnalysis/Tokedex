@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "vitest";
 import {
+  createInvocationSecretRegistry,
   fidelityDecision,
   fidelityReport,
   CanonicalValidationError,
@@ -14,11 +15,13 @@ import {
 import {
   analyzeOpenAiChatRequest,
   createOpenAiChatStreamDecoder,
+  chatReasoningReplay,
   decodeOpenAiChatResponse,
   encodeOpenAiChatRequest,
   OPENAI_CHAT_PROFILE,
   type OpenAiChatHostConventions,
 } from "./provider-canonical.js";
+import { decodeCanonicalResponsesRequest } from "../responses/public-canonical.js";
 
 // Chat Completions shapes that OpenAI-compatible hosts send and OpenAI does
 // not: reasoning under `reasoning` or `reasoning_content`, and an explicit
@@ -116,6 +119,247 @@ describe("OpenAI-compatible host reasoning carriers", () => {
   });
 });
 
+describe("OpenCode's replayed reasoning", () => {
+  // OpenCode sends the router's plain reasoning envelope back with its text as the summary.
+  const text = "Simple task. Create hello.py, run it.";
+  const envelope = `tokedex.plain-reasoning.v1:${Buffer.from(text, "utf8").toString("base64")}`;
+  const item = (summary: string, content: readonly string[] = []): InputItem => ({
+    type: "reasoning", id: "rs_1", assistantMessageId: "a1", encryptedContent: envelope,
+    content: content.map((part) => ({ type: "reasoning_text" as const, text: part })),
+    summary: [{ type: "summary_text", text: summary }],
+  });
+
+  it("replays a summary that repeats the router's own envelope, and nothing else", () => {
+    assert.deepEqual(chatReasoningReplay(item(text), true), { text });
+    assert.equal(chatReasoningReplay(item("Something else."), true), undefined);
+    assert.equal(chatReasoningReplay(item(text), false), undefined);
+  });
+
+  // Grok Build sends it back with its text as both the summary and the content.
+  it("replays a summary and content that both repeat the router's own envelope", () => {
+    assert.deepEqual(chatReasoningReplay(item(text, [text]), true), { text });
+    assert.equal(chatReasoningReplay(item(text, ["Something else."]), true), "mismatch");
+    assert.equal(chatReasoningReplay(item("Something else.", [text]), true), undefined);
+  });
+});
+
+describe("Kimi Code's replayed reasoning", () => {
+  // Kimi Code's second turn: it sends back a reasoning item whose only summary part is empty.
+  // The bare codec has no Group admission for its prompt cache key, which hosts drop as a degradation.
+  const { prompt_cache_key: _cacheKey, ...recorded } = JSON.parse(readFileSync(new URL("../../../../../conformance/fixtures/kimi_code_chat_second_turn_request.json", import.meta.url), "utf8")) as {
+    readonly input: readonly Record<string, unknown>[];
+    readonly prompt_cache_key?: string;
+  };
+  const reasoningIndex = recorded.input.findIndex((item) => item["type"] === "reasoning");
+  const encode = (body: unknown) => {
+    const sensitiveValues = createInvocationSecretRegistry(() => "kimi-code-replay-test");
+    try {
+      const { value } = decodeCanonicalResponsesRequest(body, {
+        request: { dialect: "openai.responses", clientProfile: "openai-sdk", endpoint: "/v1/responses", transport: "sse", fidelityPolicy: "strict", apiVersion: "2026-08-01" },
+        sensitiveValues,
+      });
+      return encodeOpenAiChatRequest(
+        value.request,
+        providerEgressContext(OPENAI_CHAT_PROFILE, "https://host.test/v1/chat/completions", undefined, fidelityDecision(OPENAI_CHAT_PROFILE, fidelityReport())),
+        HOST,
+      ) as { messages: Record<string, unknown>[] };
+    } finally {
+      sensitiveValues.dispose();
+    }
+  };
+  const withSummary = (text: string) => ({
+    ...recorded,
+    input: recorded.input.map((item, index) => index === reasoningIndex ? { ...item, summary: [{ type: "summary_text", text }] } : item),
+  });
+
+  it("replays an empty summary as nothing and keeps the tool turn", () => {
+    assert.deepEqual(recorded.input[reasoningIndex], { type: "reasoning", summary: [{ type: "summary_text", text: "" }] });
+    const { messages } = encode(recorded);
+    assert.deepEqual(messages.map((message) => message.role), ["developer", "user", "assistant", "tool"]);
+    assert.deepEqual((messages[2]!["tool_calls"] as { function: { name: string } }[]).map((call) => call.function.name), ["Write"]);
+    assert.equal(messages[2]!["reasoning_content"], "");
+    assert.match(String(messages[3]!["content"]), /^Wrote 20 bytes to \/work\/hello\.py<system>/u);
+  });
+
+  it("still refuses a summary that says something", () => {
+    assert.throws(() => encode(withSummary("Writing the file.")), /reasoning summary\/encrypted content/u);
+  });
+});
+
+describe("Chat message names", () => {
+  const encode = (input: readonly InputItem[], conventions?: OpenAiChatHostConventions) => (encodeOpenAiChatRequest(
+    { model: "host-model", instructions: "Be brief.", input },
+    providerEgressContext(OPENAI_CHAT_PROFILE, "https://host.test/v1/chat/completions", undefined, fidelityDecision(OPENAI_CHAT_PROFILE, fidelityReport())),
+    conventions,
+  ) as { messages: Record<string, unknown>[] }).messages;
+  const named: InputItem[] = [
+    { type: "message", role: "developer", name: "lead", content: "Use the tools." },
+    { type: "message", role: "user", name: "ana", content: "Hi" },
+    { type: "message", role: "assistant", assistantMessageId: "a1", name: "helper", content: [{ type: "output_text", text: "Hel", annotations: [] }] },
+    { type: "message", role: "assistant", assistantMessageId: "a1", name: "helper", content: [{ type: "output_text", text: "lo", annotations: [] }] },
+  ];
+
+  it("sends each message's name, on instructions sent as system too", () => {
+    for (const instructionsRole of [undefined, "system"] as const) {
+      const role = instructionsRole ?? "developer";
+      assert.deepEqual(encode(named, instructionsRole === undefined ? undefined : { instructionsRole }), [
+        { role, content: "Be brief." },
+        { role, content: "Use the tools.", name: "lead" },
+        { role: "user", content: "Hi", name: "ana" },
+        { role: "assistant", content: "Hello", name: "helper" },
+      ]);
+    }
+  });
+
+  it("refuses two names in one assistant group", () => {
+    assert.throws(() => encode([...named.slice(0, 3), { ...named[3]!, name: "other" } as InputItem]), (error: unknown) =>
+      JSON.stringify((error as { issues?: unknown }).issues).includes("conflicting assistant names in one group"));
+  });
+});
+
+// Some hosts' chat templates refuse a system message anywhere but first:
+// Claude Code sends one mid-conversation, and Codex several after its
+// instructions.
+describe("Chat system message placement", () => {
+  const LEADING: OpenAiChatHostConventions = { systemMessages: "leading-only" };
+  const encode = (request: Omit<CanonicalResponseRequest, "model">, conventions?: OpenAiChatHostConventions) => (encodeOpenAiChatRequest(
+    { model: "host-model", ...request },
+    providerEgressContext(OPENAI_CHAT_PROFILE, "https://host.test/v1/chat/completions", undefined, fidelityDecision(OPENAI_CHAT_PROFILE, fidelityReport(), "best_effort")),
+    conventions,
+  ) as { messages: Record<string, unknown>[] }).messages;
+  const user = (content: Extract<InputItem, { type: "message"; role: "user" | "system" | "developer" }>["content"]): InputItem => ({ type: "message", role: "user", content });
+  const system = (content: string): InputItem => ({ type: "message", role: "system", content });
+  const developer = (content: string): InputItem => ({ type: "message", role: "developer", content });
+  const assistant = (text: string, id = "a1"): InputItem => ({ type: "message", role: "assistant", assistantMessageId: id, content: [{ type: "output_text", text, annotations: [] }] });
+  const call: InputItem = { type: "function_call", assistantMessageId: "a1", callId: "call_1", callIdSource: "provider", name: "lookup", arguments: "{}" };
+  const toolCall = { id: "call_1", type: "function", function: { name: "lookup", arguments: "{}" } };
+
+  it("joins the leading instructions into one system message, and changes nothing on other hosts", () => {
+    const request = { instructions: "Be brief.", input: [developer("Use the tools."), developer("Sandbox: read-only."), user("Hi")] };
+    assert.deepEqual(encode(request, LEADING), [
+      { role: "system", content: "Be brief.\n\nUse the tools.\n\nSandbox: read-only." },
+      { role: "user", content: "Hi" },
+    ]);
+    assert.deepEqual(encode(request), [
+      { role: "developer", content: "Be brief." },
+      { role: "developer", content: "Use the tools." },
+      { role: "developer", content: "Sandbox: read-only." },
+      { role: "user", content: "Hi" },
+    ]);
+  });
+
+  it("joins two or more leading instructions on a merge-leading host and leaves later ones in place", () => {
+    const MERGE: OpenAiChatHostConventions = { systemMessages: "merge-leading" };
+    assert.deepEqual(encode({ instructions: "Be brief.", input: [developer("Use the tools."), user("Hi"), assistant("Hello"), system("Today is Tuesday."), user("What day is it?")] }, MERGE), [
+      { role: "system", content: "Be brief.\n\nUse the tools." },
+      { role: "user", content: "Hi" },
+      { role: "assistant", content: "Hello" },
+      { role: "system", content: "Today is Tuesday." },
+      { role: "user", content: "What day is it?" },
+    ]);
+    assert.deepEqual(encode({ instructions: "Be brief.", input: [user("Hi")] }, MERGE), [
+      { role: "developer", content: "Be brief." },
+      { role: "user", content: "Hi" },
+    ]);
+  });
+
+  it("sends joined text-only instructions as one string", () => {
+    const parts = (...texts: string[]): InputItem => ({ type: "message", role: "system", content: texts.map((text) => ({ type: "input_text" as const, text })) });
+    assert.deepEqual(encode({ input: [parts("Be brief.", "Use the tools."), developer("Sandbox: read-only."), user("Hi")] }, LEADING), [
+      { role: "system", content: "Be brief.\n\nUse the tools.\n\nSandbox: read-only." },
+      { role: "user", content: "Hi" },
+    ]);
+  });
+
+  it("restates the tool-call format at the end of the leading instruction of a request with tools", () => {
+    const FORMAT: OpenAiChatHostConventions = { ...LEADING, toolCallFormatInstruction: true };
+    const sentence = "To call a function, respond with only the function call(s) in the format [func_name1(...), …] and no other text. After you get the results, call more functions or answer the user.";
+    const tools = [{ type: "function" as const, name: "Write", parameters: { type: "object" } }];
+    assert.deepEqual(encode({ instructions: "Be brief.", input: [user("Hi")], tools }, FORMAT), [
+      { role: "system", content: `Be brief.\n\n${sentence}` },
+      { role: "user", content: "Hi" },
+    ]);
+    assert.deepEqual(encode({ input: [user("Hi")], tools }, FORMAT), [
+      { role: "system", content: sentence },
+      { role: "user", content: "Hi" },
+    ]);
+    const unchanged = [{ role: "system", content: "Be brief." }, { role: "user", content: "Hi" }];
+    assert.deepEqual(encode({ instructions: "Be brief.", input: [user("Hi")] }, FORMAT), unchanged);
+    assert.deepEqual(encode({ instructions: "Be brief.", input: [user("Hi")], tools, toolChoice: "none" }, FORMAT), unchanged);
+    assert.deepEqual(encode({ instructions: "Be brief.", input: [user("Hi")], tools }, LEADING), unchanged);
+  });
+
+  it("sends a later instruction as text at the start of the next user turn", () => {
+    assert.deepEqual(encode({ instructions: "You are a coding agent.", input: [user("Hi"), assistant("Hello"), system("Today is Tuesday."), user("What day is it?")] }, LEADING), [
+      { role: "system", content: "You are a coding agent." },
+      { role: "user", content: "Hi" },
+      { role: "assistant", content: "Hello" },
+      { role: "user", content: "Today is Tuesday.\n\nWhat day is it?" },
+    ]);
+  });
+
+  it("joins parts when any of the contents has parts", () => {
+    const image = { type: "input_image", source: { type: "url", url: "https://host.test/a.png" } } as const;
+    assert.deepEqual(encode({ input: [user("Hi"), assistant("Hello"), system("Look closely."), user([{ type: "input_text", text: "What is this?" }, image])] }, LEADING).at(-1), {
+      role: "user",
+      content: [{ type: "text", text: "Look closely." }, { type: "text", text: "What is this?" }, { type: "image_url", image_url: { url: "https://host.test/a.png" } }],
+    });
+  });
+
+  it("keeps tool results first and puts the instruction after them", () => {
+    assert.deepEqual(encode({ input: [user("Hi"), call, system("Mind the sandbox."), { type: "function_call_output", callId: "call_1", output: "found" }, user("Next")] }, LEADING), [
+      { role: "user", content: "Hi" },
+      { role: "assistant", content: null, tool_calls: [toolCall] },
+      { role: "tool", tool_call_id: "call_1", content: "found" },
+      { role: "user", content: "Mind the sandbox.\n\nNext" },
+    ]);
+    const image = { type: "input_image", source: { type: "url", url: "https://host.test/a.png" } } as const;
+    const attached = encode({ input: [user("Hi"), call, { type: "function_call_output", callId: "call_1", output: [image] }, system("Mind the sandbox."), user("Next")] }, LEADING).at(-1);
+    assert.deepEqual((attached?.["content"] as unknown[]).at(-1), { type: "text", text: "Mind the sandbox.\n\nNext" });
+  });
+
+  it("ends the turn before an assistant turn with the instruction, in a user message after tool results", () => {
+    assert.deepEqual(encode({ input: [user("Hi"), system("Answer in French."), assistant("Bonjour")] }, LEADING), [
+      { role: "user", content: "Hi\n\nAnswer in French." },
+      { role: "assistant", content: "Bonjour" },
+    ]);
+    assert.deepEqual(encode({ input: [user("Hi"), call, { type: "function_call_output", callId: "call_1", output: "found" }, system("Summarise."), assistant("Done.", "a2")] }, LEADING).slice(2), [
+      { role: "tool", tool_call_id: "call_1", content: "found" },
+      { role: "user", content: "Summarise." },
+      { role: "assistant", content: "Done." },
+    ]);
+  });
+
+  it("sends an instruction after the last assistant turn in the leading system message", () => {
+    assert.deepEqual(encode({ instructions: "Be brief.", input: [user("Hi"), assistant("Hel"), system("Finish the word.")] }, LEADING), [
+      { role: "system", content: "Be brief.\n\nFinish the word." },
+      { role: "user", content: "Hi" },
+      { role: "assistant", content: "Hel" },
+    ]);
+    assert.deepEqual(encode({ input: [user("Hi"), assistant("Hel"), system("Finish the word.")] }, LEADING)[0], { role: "system", content: "Finish the word." });
+  });
+
+  it("drops a blank later instruction and refuses a named one", () => {
+    assert.deepEqual(encode({ input: [user("Hi"), assistant("Hello"), system("  "), user("Bye")] }, LEADING).at(-1), { role: "user", content: "Bye" });
+    assert.throws(() => encode({ input: [{ type: "message", role: "system", name: "lead", content: "Be brief." }, user("Hi")] }, LEADING), (error: unknown) =>
+      JSON.stringify((error as { issues?: unknown }).issues).includes("named system message"));
+  });
+
+  it("reports a later instruction as a degradation that best effort admits", () => {
+    const request: CanonicalResponseRequest = { model: "host-model", instructions: "Be brief.", input: [user("Hi"), assistant("Hello"), system("Today is Tuesday."), user("Bye")] };
+    const code = "provider.degradation.openai.non_leading_instruction_hoisted";
+    const strict = analyzeOpenAiChatRequest(request, OPENAI_CHAT_PROFILE, "strict", LEADING);
+    assert.equal(strict.fidelity, "unsupported");
+    assert.ok(strict.issues.some((issue) => issue.code === code && issue.path === "$.input"));
+    const best = analyzeOpenAiChatRequest(request, OPENAI_CHAT_PROFILE, "best_effort", LEADING);
+    assert.equal(best.fidelity, "lossy_transform");
+    assert.deepEqual(best.degradations.map((entry) => [entry.code, entry.path, entry.action]), [[code, "$.input", "approximate"]]);
+    assert.equal(analyzeOpenAiChatRequest(request, OPENAI_CHAT_PROFILE, "strict").fidelity, "native");
+    const leading: CanonicalResponseRequest = { model: "host-model", instructions: "Be brief.", input: [developer("Use the tools."), user("Hi")] };
+    assert.equal(analyzeOpenAiChatRequest(leading, OPENAI_CHAT_PROFILE, "strict", LEADING).fidelity, "native");
+  });
+});
+
 describe("OpenAI-compatible host assistant content", () => {
   const call: InputItem = { type: "function_call", assistantMessageId: "a1", callId: "call_1", callIdSource: "provider", name: "lookup", arguments: "{}" };
 
@@ -127,6 +371,30 @@ describe("OpenAI-compatible host assistant content", () => {
   it("replays an explicit empty text part as \"\" and an absent one as null for a host adapter", () => {
     assert.equal(encodedAssistant(empty, HOST)?.["content"], "");
     assert.equal(encodedAssistant([call], HOST)?.["content"], null);
+  });
+
+  it("sends empty content for a tool-only turn when the host requires a string", () => {
+    const bound = { toolMessageText: true } as const;
+    const ordinary = encodedAssistant([call]);
+    assert.equal(ordinary?.["content"], null);
+    assert.deepEqual(encodedAssistant([call], bound), { ...ordinary, content: "" });
+    const text: InputItem = { type: "message", role: "assistant", assistantMessageId: "a1", content: [{ type: "output_text", text: "Looking.", annotations: [] }] };
+    assert.equal(encodedAssistant([text, call], bound)?.["content"], "Looking.");
+  });
+
+  it("joins bare text parts for tool requests on the bound host", () => {
+    const input: InputItem[] = [{ type: "message", role: "user", content: [{ type: "input_text", text: "First." }, { type: "input_text", text: "Second." }] }];
+    const tools: CanonicalResponseRequest["tools"] = [{ type: "function", name: "lookup", parameters: { type: "object" } }];
+    const content = (request: CanonicalResponseRequest, conventions?: OpenAiChatHostConventions) => {
+      const context = providerEgressContext(OPENAI_CHAT_PROFILE, "https://host.test/v1/chat/completions", undefined, fidelityDecision(OPENAI_CHAT_PROFILE, fidelityReport()));
+      const body = encodeOpenAiChatRequest(request, context, conventions) as { messages: Record<string, unknown>[] };
+      return body.messages[0]?.["content"];
+    };
+    const bound = { toolMessageText: true } as const;
+    const parts = [{ type: "text", text: "First." }, { type: "text", text: "Second." }];
+    assert.deepEqual(content({ model: "host-model", input, tools }), parts);
+    assert.deepEqual(content({ model: "host-model", input }, bound), parts);
+    assert.equal(content({ model: "host-model", input, tools }, bound), "First.\n\nSecond.");
   });
 
   it("keeps the lenient default for every other caller: both replay as null", () => {
@@ -635,7 +903,7 @@ describe("Mistral Chat convention", () => {
   it("replays no thinking chunk for empty reasoning", () => {
     const messages = encode({ input: [
       { type: "message", role: "user", content: "Hi" },
-      { type: "reasoning", assistantMessageId: "a1", content: [{ type: "reasoning_text", text: "" }], summary: [] },
+      { type: "reasoning", assistantMessageId: "a1", content: [{ type: "reasoning_text", text: " \n" }], summary: [] },
       { type: "message", role: "assistant", assistantMessageId: "a1", content: [{ type: "output_text", text: "Hello.", annotations: [] }] },
       { type: "reasoning", assistantMessageId: "a2", content: [], summary: [] },
       { type: "function_call", assistantMessageId: "a2", callId: "call_1", callIdSource: "provider", name: "lookup", arguments: "{}" },
@@ -704,5 +972,50 @@ describe("String-only message content host", () => {
     assert.equal(analysis.fidelity, "unsupported");
     const refused = analysis.issues.filter(({ fidelity }) => fidelity === "unsupported");
     assert.deepEqual(refused.map(({ path, reason }) => [path, reason]), [["$.input[2].output[0]", "this host takes message content as a string only"]]);
+  });
+});
+
+describe("Kimi tool call ids", () => {
+  // Kimi Code sends the model's own `functions.Write:0` back as `functions_Write_0`;
+  // the model copies that form, and the host's Kimi tool parser drops the call.
+  const context = providerEgressContext(OPENAI_CHAT_PROFILE, "https://host.test/v1/chat/completions", undefined, fidelityDecision(OPENAI_CHAT_PROFILE, fidelityReport()));
+  const request: CanonicalResponseRequest = {
+    model: "host-model",
+    instructions: [
+      { type: "message", role: "developer", content: "Be brief." },
+      { type: "function_call", assistantMessageId: "a0", callId: "seed_call", callIdSource: "provider", name: "Read", arguments: "{}" },
+      { type: "function_call_output", callId: "seed_call", output: "seeded" },
+    ],
+    input: [
+      { type: "message", role: "user", content: "Write it, then run it." },
+      { type: "function_call", assistantMessageId: "a1", callId: "functions_Write_0", callIdSource: "provider", name: "Write", arguments: "{}" },
+      { type: "function_call", assistantMessageId: "a1", callId: "functions_Bash_1", callIdSource: "provider", name: "Bash", arguments: "{}" },
+      { type: "function_call_output", callId: "functions_Bash_1", output: "ran" },
+      { type: "function_call_output", callId: "functions_Write_0", output: "written" },
+      { type: "function_call_output", callId: "toolu_unmatched", output: "late" },
+      { type: "function_call", assistantMessageId: "a2", callId: "toolu_01", callIdSource: "provider", name: "Bash", arguments: "{}" },
+      { type: "function_call_output", callId: "toolu_01", output: "done" },
+    ],
+  };
+  const ids = (conventions?: OpenAiChatHostConventions) => (encodeOpenAiChatRequest(request, context, conventions) as { messages: Record<string, unknown>[] }).messages
+    .flatMap((message) => message.role === "tool" ? [`tool ${String(message.tool_call_id)}`]
+      : Array.isArray(message.tool_calls) ? (message.tool_calls as { id: string }[]).map((call) => `call ${call.id}`) : []);
+
+  it("renames each replayed call by position, and its results with it", () => {
+    assert.deepEqual(ids({ ...HOST, kimiToolCallIds: true }), [
+      "call functions.Read:0", "tool functions.Read:0",
+      "call functions.Write:1", "call functions.Bash:2", "tool functions.Bash:2", "tool functions.Write:1",
+      "tool toolu_unmatched",
+      "call functions.Bash:3", "tool functions.Bash:3",
+    ]);
+  });
+
+  it("leaves every id as sent on a host without the convention", () => {
+    assert.deepEqual(ids(HOST), [
+      "call seed_call", "tool seed_call",
+      "call functions_Write_0", "call functions_Bash_1", "tool functions_Bash_1", "tool functions_Write_0",
+      "tool toolu_unmatched",
+      "call toolu_01", "tool toolu_01",
+    ]);
   });
 });

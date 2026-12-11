@@ -5,6 +5,7 @@
   "authority": "native",
   "credentials": {
     "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "GEMINI_API_KEY": "obvious-offline-fixture-key",
     "OPENAI_API_KEY": "obvious-offline-fixture-key"
   },
@@ -42,7 +43,7 @@
   ],
   "upstream": [
     {
-      "text": "data: {\"id\":\"upstream-fixture\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"chat-latest\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"tool_calls\":[{\"index\":0,\"id\":\"call_fixture\",\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\":\\\"value\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"upstream-fixture\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"chat-latest\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"chat-latest\",\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\ndata: [DONE]\n\n"
+      "text": "data: {\"id\":\"upstream-fixture\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"XiaomiMiMo/MiMo-V2.6-Flash\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"tool_calls\":[{\"index\":0,\"id\":\"call_fixture\",\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{\\\"key\\\":\\\"value\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"upstream-fixture\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"XiaomiMiMo/MiMo-V2.6-Flash\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"XiaomiMiMo/MiMo-V2.6-Flash\",\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\ndata: [DONE]\n\n"
     }
   ],
   "expect": {

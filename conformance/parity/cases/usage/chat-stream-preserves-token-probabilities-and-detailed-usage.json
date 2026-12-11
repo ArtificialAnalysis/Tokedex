@@ -5,6 +5,7 @@
   "authority": "native",
   "credentials": {
     "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "GEMINI_API_KEY": "obvious-offline-fixture-key",
     "OPENAI_API_KEY": "obvious-offline-fixture-key"
   },
@@ -31,7 +32,7 @@
   ],
   "upstream": [
     {
-      "text": "data: {\"id\":\"upstream-fixture\",\"object\":\"chat.completion.chunk\",\"model\":\"chat-latest\",\"created\":1,\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"abc\"},\"finish_reason\":null,\"logprobs\":{\"content\":[{\"token\":\"abc\",\"bytes\":[97,98,99],\"logprob\":-0.2,\"top_logprobs\":[]}]}}]}\n\ndata: {\"id\":\"upstream-fixture\",\"object\":\"chat.completion.chunk\",\"model\":\"chat-latest\",\"created\":1,\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"object\":\"chat.completion.chunk\",\"model\":\"chat-latest\",\"created\":1,\"choices\":[],\"usage\":{\"prompt_tokens\":13,\"completion_tokens\":12,\"total_tokens\":25,\"prompt_tokens_details\":{\"cached_tokens\":4,\"cache_write_tokens\":2},\"completion_tokens_details\":{\"reasoning_tokens\":8}}}\n\ndata: [DONE]\n\n"
+      "text": "data: {\"id\":\"upstream-fixture\",\"object\":\"chat.completion.chunk\",\"model\":\"XiaomiMiMo/MiMo-V2.6-Flash\",\"created\":1,\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"abc\"},\"finish_reason\":null,\"logprobs\":{\"content\":[{\"token\":\"abc\",\"bytes\":[97,98,99],\"logprob\":-0.2,\"top_logprobs\":[]}]}}]}\n\ndata: {\"id\":\"upstream-fixture\",\"object\":\"chat.completion.chunk\",\"model\":\"XiaomiMiMo/MiMo-V2.6-Flash\",\"created\":1,\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"id\":\"upstream-fixture\",\"object\":\"chat.completion.chunk\",\"model\":\"XiaomiMiMo/MiMo-V2.6-Flash\",\"created\":1,\"choices\":[],\"usage\":{\"prompt_tokens\":13,\"completion_tokens\":12,\"total_tokens\":25,\"prompt_tokens_details\":{\"cached_tokens\":4,\"cache_write_tokens\":2},\"completion_tokens_details\":{\"reasoning_tokens\":8}}}\n\ndata: [DONE]\n\n"
     }
   ],
   "expect": {

@@ -163,13 +163,24 @@ impl CompiledEngine {
             if let Some(route) = &unlisted {
                 return route.initial(!continuing);
             }
-            self.targets_for_dialect(
+            let ready = |deployment: &Value| {
+                self.credential_ready(deployment)
+                    && options.providers.as_deref().is_none_or(|pin| {
+                        pin.iter().any(|provider| {
+                            deployment["providerId"].as_str() == Some(provider.as_str())
+                        })
+                    })
+            };
+            self.select_targets(
                 &model,
                 chat,
                 Some(request),
                 continuing.then_some(None),
                 client_dialect,
                 options.messages_request.as_ref().map(|_| "high"),
+                false,
+                (native_preservation.is_none() || self.model_group(&model).is_none())
+                    .then_some(&ready),
             )
         };
         let mut targets = generation_targets(&request, has_continuation)?;
@@ -571,8 +582,8 @@ impl CompiledEngine {
                 Err(error) => return Err(error),
             }
         }
-        let fits_context =
-            previous.is_none() && lease_lookup.keys.is_empty() && native_preservation.is_none();
+        // As in TypeScript, only a resolved lease pins; unleased tool results are fitted.
+        let fits_context = previous.is_none() && leases.is_empty() && native_preservation.is_none();
         let (targets, unready) = select_ready(
             prepared,
             &reported,

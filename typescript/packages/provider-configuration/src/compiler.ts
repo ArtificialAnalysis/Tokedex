@@ -10,10 +10,11 @@ import {
   canonicalJson,
   type JsonValue,
 } from './canonical-json.js';
+import { addressedGroupRoutes } from './address-routes.js';
 import { referencedGroupIds } from './group-references.js';
 import { projectModelGroupDialects } from './model-group-projection.js';
 export { modelGroupAttemptBudgetMaximum } from './model-group-projection.js';
-import { exactChatControlFeatures, isParameterDomainSubset as domainSubset, isParameterDomainCovered } from './behavior-coverage.js';
+import { admitsDefaultReasoningSummary, exactChatControlFeatures, isParameterDomainSubset as domainSubset, isParameterDomainCovered } from './behavior-coverage.js';
 import { provedOnce, rootsKey } from './proof-cache.js';
 import { evaluateStrategyTree, strategyTreeFactSources, strategyTreeMemberFacts } from './strategy-evaluation.js';
 import { AA_REASONING_EFFORTS, evaluateEffortRankings } from './effort-ranking.js';
@@ -167,38 +168,47 @@ function routingStrategyKey(reference: { readonly routingStrategyId: string; rea
   return `${reference.routingStrategyId}@${reference.routingStrategyVersion}`;
 }
 
+const CLASSIFIED_CONTROL_OPERATIONS = ['chat.completions', 'responses'] as const;
+
 const DEGRADABLE_SEMANTIC_FEATURES: Readonly<Record<string, {
   readonly canonicalPath: string;
   readonly semanticClass: 'advisory' | 'operational';
   readonly reportCode?: string;
-  // A control some upstreams refuse with an error may also be left out, on
-  // Chat Completions only, under its own report code.
+  /** The operations that may forward the control unhonoured; Chat Completions unless named. */
+  readonly forwardOperationIds?: readonly string[];
+  // A control an upstream refuses or has no field for may also be left out, under its own report code.
   readonly omitReportCode?: string;
+  /** The operations that may leave the control out; Chat Completions unless named. */
+  readonly omitOperationIds?: readonly string[];
 }>> = {
   'operational.named-tool-choice': {
     canonicalPath: '$.toolChoice', semanticClass: 'operational',
-    reportCode: 'provider.degradation.tools.named_choice_unhonoured',
+    reportCode: 'provider.degradation.tools.named_choice_unhonoured', forwardOperationIds: CLASSIFIED_CONTROL_OPERATIONS,
   },
   'operational.required-tool-choice': {
     canonicalPath: '$.toolChoice', semanticClass: 'operational',
-    reportCode: 'provider.degradation.tools.required_choice_unhonoured',
+    reportCode: 'provider.degradation.tools.required_choice_unhonoured', forwardOperationIds: CLASSIFIED_CONTROL_OPERATIONS,
   },
   'operational.parallel-tool-calls-false': {
     canonicalPath: '$.parallelToolCalls', semanticClass: 'operational',
-    reportCode: 'provider.degradation.tools.parallel_false_unhonoured',
+    reportCode: 'provider.degradation.tools.parallel_false_unhonoured', forwardOperationIds: CLASSIFIED_CONTROL_OPERATIONS,
   },
   'operational.json-object-format': {
     canonicalPath: '$.text.format.type', semanticClass: 'operational',
-    reportCode: 'provider.degradation.output.json_object_unhonoured',
+    reportCode: 'provider.degradation.output.json_object_unhonoured', forwardOperationIds: CLASSIFIED_CONTROL_OPERATIONS,
   },
   'operational.json-schema-format': {
     canonicalPath: '$.text.format.type', semanticClass: 'operational',
-    reportCode: 'provider.degradation.output.json_schema_unhonoured',
+    reportCode: 'provider.degradation.output.json_schema_unhonoured', forwardOperationIds: CLASSIFIED_CONTROL_OPERATIONS,
   },
   'operational.stop-sequences': {
     canonicalPath: '$.stop', semanticClass: 'operational',
     reportCode: 'provider.degradation.output.stop_sequences_unhonoured',
     omitReportCode: 'provider.degradation.output.stop_sequences_omitted',
+  },
+  'operational.seed': {
+    canonicalPath: '$.seed', semanticClass: 'operational',
+    omitReportCode: 'provider.degradation.request.seed_omitted', omitOperationIds: ['chat.completions', 'responses'],
   },
   'advisory.provider-hint': {
     canonicalPath: '$.request.advisoryHint',
@@ -315,11 +325,11 @@ function assertDegradationRuleValid(
     throw new Error(`Degradation ${rule.degradationId} semantic class conflicts with its feature authority`);
   }
   const omitted = authority.omitReportCode !== undefined && rule.action === 'omit'
-    && rule.operationId === 'chat.completions' && rule.resultContract.reportCode === authority.omitReportCode;
-  if (!omitted && (authority.reportCode === undefined ? rule.action === 'forward_unhonoured' : (
-    rule.action !== 'forward_unhonoured' || rule.operationId !== 'chat.completions'
-    || rule.resultContract.reportCode !== authority.reportCode
-  ))) {
+    && (authority.omitOperationIds ?? ['chat.completions']).includes(rule.operationId) && rule.resultContract.reportCode === authority.omitReportCode;
+  const forwarded = authority.reportCode !== undefined && rule.action === 'forward_unhonoured'
+    && (authority.forwardOperationIds ?? ['chat.completions']).includes(rule.operationId) && rule.resultContract.reportCode === authority.reportCode;
+  // A feature with a closed report code admits only its closed rules.
+  if (!omitted && !forwarded && (authority.reportCode !== undefined || authority.omitReportCode !== undefined || rule.action === 'forward_unhonoured')) {
     throw new Error(`Degradation ${rule.degradationId} exceeds closed unchanged-forward authority`);
   }
 }
@@ -639,18 +649,22 @@ function assertSameGroupOperation(
 }
 
 
-// The only public lanes reviewed for a provider dialect whose signed replay
-// state other lanes can't carry. Bedrock Converse signs its reasoning; the
-// Chat and Messages projections have no carrier or disclosure for that state,
-// so a Group there would drop the signature unreported and the follow-up
-// would lose it, and no other lane is reviewed for it at all.
-const SIGNED_STATE_LANES: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  'bedrock.converse': ['openai.responses'],
+// The public lanes reviewed for a provider dialect that can sign its
+// reasoning. Bedrock Converse does, and a Group that replays signed state is
+// reviewed on Responses alone. A Group that admits none has nothing to lose,
+// so it may serve Chat and Messages too. No other lane is reviewed.
+const SIGNING_DIALECT_LANES: Readonly<Record<string, { readonly signed: readonly string[]; readonly unsigned: readonly string[] }>> = Object.freeze({
+  'bedrock.converse': {
+    signed: ['openai.responses'],
+    unsigned: ['anthropic.messages', 'openai.chat-completions', 'openai.responses'],
+  },
 });
 
-function assertLaneCarriesSignedState(label: string, clientDialectId: string, providerDialectId: string): void {
-  const lanes = Object.hasOwn(SIGNED_STATE_LANES, providerDialectId) ? SIGNED_STATE_LANES[providerDialectId]! : undefined;
-  if (lanes !== undefined && !lanes.includes(clientDialectId)) {
+function assertLaneCarriesSignedState(label: string, clientDialectId: string, providerDialectId: string, capabilities: readonly string[]): void {
+  const lanes = Object.hasOwn(SIGNING_DIALECT_LANES, providerDialectId) ? SIGNING_DIALECT_LANES[providerDialectId]! : undefined;
+  if (lanes === undefined) return;
+  const signed = capabilities.some((id) => SIGNED_REPLAY_CAPABILITIES.includes(id));
+  if (!(signed ? lanes.signed : lanes.unsigned).includes(clientDialectId)) {
     throw new Error(`${label} serves ${providerDialectId} on ${clientDialectId}, which can't carry Bedrock signed reasoning state yet: no reviewed projection carries or discloses it there, so a signed follow-up would lose its reasoning. Serve this provider dialect on an openai.responses Group.`);
   }
 }
@@ -839,6 +853,17 @@ export function deriveGroupOperationFidelity(
   };
 }
 
+function assertDefaultSummaryAdmitted(
+  label: string,
+  summary: string | undefined,
+  operations: readonly Pick<CompiledOperationContract, 'effectiveBehaviorBindings'>[],
+  registry: BehaviorRegistryIndex,
+): void {
+  if (summary === undefined) return;
+  const admitted = operations.some((operation) => admitsDefaultReasoningSummary(operation.effectiveBehaviorBindings, summary, (id) => registry.domains.get(id)?.domain));
+  if (!admitted) throw new Error(`${label} default reasoning summary ${summary} is admitted by no member`);
+}
+
 function compileDeploymentGroups(
   groups: TenantConfiguration['deploymentGroups'],
   deployments: readonly CompiledDeployment[],
@@ -918,7 +943,8 @@ function compileDeploymentGroups(
     const { operations: selected, first: firstOperation } = groupMemberOperations(
       group.groupId, members, targetOperationId, `Public exposure Group ${group.groupId}`,
     );
-    assertLaneCarriesSignedState(`Public exposure Group ${group.groupId}`, projection.clientDialectId, firstOperation.providerDialectId);
+    assertLaneCarriesSignedState(`Public exposure Group ${group.groupId}`, projection.clientDialectId, firstOperation.providerDialectId,
+      group.behaviorSelections.flatMap((binding) => behaviorRegistry.contracts.get(binding.behaviorContractId)?.capabilityId ?? []));
     // A projection owns the public protocol; a selected deployment operation
     // owns the native provider protocol.  They intentionally need not be the
     // same operation: the canonical engine is the reviewed bridge between
@@ -931,6 +957,7 @@ function compileDeploymentGroups(
     const { fidelityAdmission, ...approvals } = deriveGroupOperationFidelity(selected, projection, exactControlFeatures(effectiveBehaviorBindings, behaviorRegistry));
     assertGroupBehaviorCoverage(effectiveBehaviorBindings, selected.map((operation) => operation.effectiveBehaviorBindings),
       targetOperationId, behaviorRegistry, `Public exposure Group ${group.groupId}`);
+    assertDefaultSummaryAdmitted(`Public exposure Group ${group.groupId}`, group.defaultReasoningSummary, selected, behaviorRegistry);
     const memberCapacity = members.reduce((sum, member) => sum + member.limits.maxNativeAttempts, 0);
     const totalNativeAttemptCeiling = deploymentGroupNativeAttemptCeiling(group);
     const allowedMaximum = Math.min(memberCapacity, routingStrategy.maximumNativeAttempts);
@@ -958,6 +985,7 @@ function compileDeploymentGroups(
         ...(group.routing.maxRequestNativeAttempts === undefined
           ? {}
           : { maxRequestNativeAttempts: group.routing.maxRequestNativeAttempts }),
+        ...(group.routing.whenUnavailableGroupId === undefined ? {} : { whenUnavailableGroupId: group.routing.whenUnavailableGroupId }),
         ...(group.routing.capabilityRoutes === undefined ? {} : { capabilityRoutes: group.routing.capabilityRoutes }),
       },
       deploymentIds: group.deploymentIds,
@@ -967,6 +995,7 @@ function compileDeploymentGroups(
       operation: {
         operationId: firstOperation.operationId,
         ...(group.defaultReasoningEffort === undefined ? {} : { defaultReasoningEffort: group.defaultReasoningEffort }),
+        ...(group.defaultReasoningSummary === undefined ? {} : { defaultReasoningSummary: group.defaultReasoningSummary }),
       clientDialectId: projection.clientDialectId,
       // The selected operation remains the independent provider target; the
       // projection wire tuple is retained separately on projectionContract.
@@ -1006,7 +1035,7 @@ function compileDeploymentGroups(
       ) throw new Error(`Public exposure Group ${group.groupId} has a cross-protocol or continuation-incompatible fallback`);
     }
   }
-  assertCapabilityRoutes(compiled, byId, 'Public exposure Group');
+  assertAddressRoutes(compiled, byId, 'Public exposure Group');
   const visiting = new Set<string>();
   const visited = new Set<string>();
   const visit = (groupId: string): void => {
@@ -1160,32 +1189,35 @@ function addressable(group: { readonly addressable?: false | undefined }): boole
  * interface, reached only through the route, which routes no further.
  * Only an addressed Group follows one; a ModelGroup candidate does not.
  */
-function assertCapabilityRoutes(groups: readonly CompiledDeploymentGroup[], byId: ReadonlyMap<string, CompiledDeploymentGroup>, label: string): void {
+function assertAddressRoutes(groups: readonly CompiledDeploymentGroup[], byId: ReadonlyMap<string, CompiledDeploymentGroup>, label: string): void {
   for (const group of groups) {
     const routes = group.routing.capabilityRoutes ?? [];
     indexUnique(routes, (route) => route.capabilityId, `capability route in ${label} ${group.groupId}`);
-    if (routes.length > 0 && !addressable(group)) throw new Error(`${label} ${group.groupId} has no address to route from`);
+    if ((routes.length > 0 || group.routing.whenUnavailableGroupId !== undefined) && !addressable(group)) throw new Error(`${label} ${group.groupId} has no address to route from`);
     // Callers that carry their own history leave no stored turn that would
     // tie a later request, with or without the input, to either Group.
     if (routes.length > 0 && group.projectionContract.continuationPolicyId !== 'canonical-history') {
       throw new Error(`${label} ${group.groupId} routes requests whose history the router keeps`);
     }
-    for (const { capabilityId, groupId } of routes) {
+    for (const { groupId, reason } of addressedGroupRoutes(group.routing)) {
       const target = byId.get(groupId);
-      if (target === undefined) throw new Error(`${label} ${group.groupId} routes ${capabilityId} to unknown Group ${groupId}`);
-      if (!target.enabled) throw new Error(`${label} ${group.groupId} routes ${capabilityId} to disabled Group ${groupId}`);
-      if (addressable(target) || (target.routing.capabilityRoutes?.length ?? 0) > 0) {
-        throw new Error(`${label} ${group.groupId} routes ${capabilityId} to Group ${groupId}, which must be reached only through the route`);
+      if (target === undefined) throw new Error(`${label} ${group.groupId} routes ${reason} to unknown Group ${groupId}`);
+      if (!target.enabled) throw new Error(`${label} ${group.groupId} routes ${reason} to disabled Group ${groupId}`);
+      if (addressable(target) || addressedGroupRoutes(target.routing).length > 0) {
+        throw new Error(`${label} ${group.groupId} routes ${reason} to Group ${groupId}, which must be reached only through the route`);
       }
-      if (group.capabilities.includes(capabilityId) || !target.capabilities.includes(capabilityId)) {
-        throw new Error(`${label} ${group.groupId} routes ${capabilityId}, which its own members must lack and Group ${groupId}'s must have`);
+      if (reason === 'unavailable provider' && target.operation.continuationPolicyId !== group.operation.continuationPolicyId) {
+        throw new Error(`${label} ${group.groupId} routes to Group ${groupId} with a different continuation policy`);
+      }
+      if (reason !== 'unavailable provider' && (group.capabilities.includes(reason) || !target.capabilities.includes(reason))) {
+        throw new Error(`${label} ${group.groupId} routes ${reason}, which its own members must lack and Group ${groupId}'s must have`);
       }
       if (
         target.clientDialectId !== group.clientDialectId
         || target.publicModelId !== group.publicModelId
         || target.canonicalModelId !== group.canonicalModelId
         || !exactJson(target.projectionContract, group.projectionContract)
-      ) throw new Error(`${label} ${group.groupId} routes ${capabilityId} to Group ${groupId}, which is not the same model on the same interface`);
+      ) throw new Error(`${label} ${group.groupId} routes ${reason} to Group ${groupId}, which is not the same model on the same interface`);
     }
   }
 }
@@ -1510,6 +1542,8 @@ function compileProviderConfigurationInFull(input: {
         ...(route.hostDefaultReasoningEffort === undefined ? {} : { hostDefaultReasoningEffort: route.hostDefaultReasoningEffort }),
         ...(route.thinkingBudgetLevels === undefined ? {} : { thinkingBudgetLevels: route.thinkingBudgetLevels }),
         ...(route.stopSequencesRefused === undefined ? {} : { stopSequencesRefused: route.stopSequencesRefused }),
+        ...(route.maxToolDefinitions === undefined ? {} : { maxToolDefinitions: route.maxToolDefinitions }),
+        ...(route.requiresExplicitToolChoice ? { requiresExplicitToolChoice: true as const } : {}),
         authProfileId: manifestOperation.authProfileId,
         ...(timing === undefined ? {} : { streamCancellation: { stopBoundMs: timing.stopBoundMs,
           ...(timing.relayLagBoundMs === undefined ? {} : { relayLagBoundMs: timing.relayLagBoundMs }) } }),
@@ -1836,8 +1870,8 @@ function validateCompiledProviderConfigurationInFull(input: unknown, authority: 
       group.groupId, members, group.operation.operationId, `Compiled Deployment Group ${group.groupId}`,
     );
     const stored = group.operation;
-    assertLaneCarriesSignedState(`Compiled Deployment Group ${group.groupId}`, group.clientDialectId, firstOperation.providerDialectId);
-    assertLaneCarriesSignedState(`Compiled Deployment Group ${group.groupId}`, stored.clientDialectId, stored.providerDialectId);
+    assertLaneCarriesSignedState(`Compiled Deployment Group ${group.groupId}`, group.clientDialectId, firstOperation.providerDialectId, group.capabilities);
+    assertLaneCarriesSignedState(`Compiled Deployment Group ${group.groupId}`, stored.clientDialectId, stored.providerDialectId, group.capabilities);
     const projection = compiledProjections.get(projectionContractKey(group.projectionContract));
     if (projection === undefined || !exactJson(projection, group.projectionContract) || group.clientDialectId !== projection.clientDialectId) {
       throw new Error(`Compiled Deployment Group ${group.groupId} references an unsealed projection contract`);
@@ -1889,6 +1923,7 @@ function validateCompiledProviderConfigurationInFull(input: unknown, authority: 
     if (!exactJson(shared.bindings, stored.effectiveBehaviorBindings)) throw new Error('Compiled Group selects unavailable provider-managed fallback');
     assertGroupBehaviorCoverage(stored.effectiveBehaviorBindings, selected.map((operation) => operation.effectiveBehaviorBindings),
       stored.operationId, behaviorRegistry, `Compiled Deployment Group ${group.groupId}`);
+    assertDefaultSummaryAdmitted(`Compiled Deployment Group ${group.groupId}`, stored.defaultReasoningSummary, selected, behaviorRegistry);
     const projectionIntersection = narrowBehaviorBindings(
       stored.effectiveBehaviorBindings,
       targetProjectionCeiling,
@@ -1952,7 +1987,7 @@ function validateCompiledProviderConfigurationInFull(input: unknown, authority: 
       ) throw new Error(`Compiled Deployment Group ${group.groupId} has a cross-protocol or continuation-incompatible fallback`);
     }
   }
-  assertCapabilityRoutes(compiled.deploymentGroups, groupsById, 'Compiled Deployment Group');
+  assertAddressRoutes(compiled.deploymentGroups, groupsById, 'Compiled Deployment Group');
   const visitingGroups = new Set<string>();
   const visitedGroups = new Set<string>();
   const visitGroup = (groupId: string): void => {

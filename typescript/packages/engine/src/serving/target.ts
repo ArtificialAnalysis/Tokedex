@@ -6,7 +6,7 @@ import { operatorRoute } from '../catalogue/operator-route.js';
 
 /** The Group or ModelGroup a request is routed to, with the ModelGroup's candidate Groups. */
 export type CompiledRouteTarget =
-  | { readonly kind: 'group'; readonly group: CompiledGroupRoute }
+  | { readonly kind: 'group'; readonly group: CompiledGroupRoute; readonly alternate?: CompiledGroupRoute }
   | { readonly kind: 'model-group'; readonly modelGroup: CompiledModelGroupRoute; readonly candidates: readonly CompiledGroupRoute[] };
 
 /** A public model on one client dialect of one tenant. */
@@ -63,7 +63,10 @@ export function routeTarget(
   if (modelGroup === undefined) {
     if (operation === undefined && plan.unavailableRouter?.(address) !== undefined) throw new PublicError('router_unavailable');
     const group = routeableGroup(plan, address, operation);
-    return group === undefined ? undefined : { kind: 'group', group };
+    if (group === undefined) return undefined;
+    if (group.whenUnavailableGroupId === undefined) return { kind: 'group', group };
+    const alternate = plan.admittedGroups.find((entry) => entry.groupId === group.whenUnavailableGroupId && entry.gatewayStatus === 'routeable');
+    return alternate === undefined ? undefined : { kind: 'group', group, alternate };
   }
   if (modelGroup.gatewayStatus !== 'routeable' || (operation !== undefined && !operatorRoute(modelGroup))) return undefined;
   // A member another engine owns is served through that engine's Group.

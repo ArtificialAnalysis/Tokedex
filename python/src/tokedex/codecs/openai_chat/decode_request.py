@@ -81,6 +81,7 @@ CANONICAL_KEYS: frozenset[str] = frozenset(
         "tool_choice",
         "response_format",
         "reasoning_effort",
+        "prompt_cache_key",
         # recognised cross-dialect field, INERT on chat (a Responses-dialect concept)
         "target_provider",
     }
@@ -136,6 +137,11 @@ def decode_request(body: Any) -> OpenAiChatDecoded:
     reasoning_effort = body.get("reasoning_effort")
 
     request_dict: dict[str, Any] = {"model": model, "messages": messages}
+    cache_key = body.get("prompt_cache_key")
+    if cache_key is not None:
+        if not isinstance(cache_key, str):
+            _bad('"prompt_cache_key" must be a string')
+        request_dict["provider_options"] = {"openai": {"prompt_cache_key": cache_key}}
     for key in _NUMBER_CONTROLS:
         if _is_number(value := body.get(key)):
             request_dict[key] = value

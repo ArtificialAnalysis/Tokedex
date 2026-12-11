@@ -290,6 +290,22 @@ CASES: list[ErrorCase] = [
         "expected": "RateLimit",
     },
     {
+        "id": "google-retry-info-without-header",
+        "provider": "google",
+        "status": 429,
+        "error": {
+            "status": "RESOURCE_EXHAUSTED",
+            "message": "quota",
+            "details": [
+                {"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": []},
+                {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "24.5s"},
+            ],
+        },
+        "headers": {},
+        "retry_after_ms": 24500,
+        "expected": "RateLimit",
+    },
+    {
         "id": "openai-context-raw-body",
         "provider": "openai",
         "status": 400,

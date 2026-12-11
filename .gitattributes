@@ -55,7 +55,11 @@ conformance/schemas/ts-compiled/** linguist-generated=true
 conformance/fixtures/codex_first_request.json linguist-generated=true
 conformance/fixtures/claude_code_adaptive_request.json linguist-generated=true
 conformance/fixtures/codex_0152_summary_none_request.json linguist-generated=true
+conformance/fixtures/grok_build_gemini_second_turn_request.json linguist-generated=true
+conformance/fixtures/grok_build_router_second_turn_request.json linguist-generated=true
+conformance/fixtures/kimi_code_chat_second_turn_request.json linguist-generated=true
 typescript/packages/gateway/src/compiled/xai-responses-wire.fixtures.ts linguist-generated=true
+typescript/packages/gateway/src/observability/request-session.fixtures.json linguist-generated=true
 typescript/packages/gateway/src/app.anthropic-thinking-lanes.golden.json linguist-generated=true
 # Authored protocol examples and classifier cases, not raw captures or exporter outputs.
 conformance/fixtures/cli_protocol_turns.json linguist-generated=false

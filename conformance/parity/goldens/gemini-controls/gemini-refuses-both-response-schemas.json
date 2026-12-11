@@ -74,5 +74,5 @@
       "message": "invalid request body: $.generationConfig: responseSchema and responseJsonSchema are mutually exclusive"
     }
   },
-  "caseDigest": "3ea773d23972dd717b4f6cea12d1d96c7fd2e9f0b107d577b544c38cb14f9800"
+  "caseDigest": "9c9624418c475b73d294e03acb44639efb6f4ab879569a66d216125ad07db87f"
 }

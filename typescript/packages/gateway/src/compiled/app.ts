@@ -365,6 +365,7 @@ function servingDisclosure(input: unknown, outputCeilingFloor?: number, effectiv
       onwardGroupIds: Object.freeze([
         ...(group.routing?.fallbackRules ?? []).flatMap((rule) => rule.fallbackGroupIds ?? []),
         ...(group.routing?.capabilityRoutes ?? []).map((route) => route.groupId),
+        ...(group.routing?.whenUnavailableGroupId === undefined ? [] : [group.routing.whenUnavailableGroupId]),
       ]),
     })])),
     served: disclosureIndex(input, effective),
@@ -928,7 +929,7 @@ function namesModel(principal: AccessAuthResult, publicModelId: string): boolean
  * whether one may serve is the Engine's to judge per request.
  */
 function routeDeploymentIds(route: CompiledRouteTarget): readonly string[] {
-  return route.kind === 'group' ? route.group.deploymentIds : route.candidates.filter((candidate) => candidate.enabled).flatMap((candidate) => candidate.deploymentIds);
+  return route.kind === 'group' ? [...route.group.deploymentIds, ...(route.alternate?.deploymentIds ?? [])] : route.candidates.filter((candidate) => candidate.enabled).flatMap((candidate) => candidate.deploymentIds);
 }
 
 /**
@@ -2016,6 +2017,8 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
       let principal: AccessAuthResult | undefined;
       let authenticatedAuthorization: string | undefined;
       let clientRequestedModel: string | undefined;
+      // The body as read, once there is one: a refusal joins the session it names too.
+      let originalRequest: unknown;
       const recordGatewayOutcome = async (endpoint: ObservabilityBase['endpoint'], error: CompiledPublicError, cause?: unknown): Promise<void> => {
         if (outcomeRecorded || inputs.observability === undefined || !inputs.observabilityEnabled) return;
         outcomeRecorded = true;
@@ -2029,6 +2032,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
             inputs.observabilityEnabled,
             authenticatedAuthorization,
             access === undefined ? undefined : { kind: 'access', key: attributedKeyOf(principal) ?? refusedKeyOf(cause) },
+            originalRequest,
           );
           // Only a caller that authenticated names the trace its refusal joins,
           // or opts it out. A request sent without a trajectory is filed under
@@ -2111,7 +2115,6 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
         }
         const auditEndpoint = inputs.audit === undefined ? undefined : auditEndpointFor(binding);
         enforceBodyLimit(context.req.header('content-length'), inputs.maxRequestBytes);
-        let originalRequest: unknown;
         let requestBytes: Uint8Array | undefined;
         const requestedFidelity = strictFidelityPolicyFromHeader(context.req.header(FIDELITY_POLICY_HEADER));
         const requestedProviders = providerPinFromHeader(context.req.header(PROVIDER_PIN_HEADER));
@@ -2228,7 +2231,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
         // Disabled and stale admission reject before provider credentials.
         // The Group that serves this request, which a capability route may
         // make another than the address's.
-        const resolved = engine.resolve(address, request);
+        const resolved = engine.resolve(address, request, { ...(credentialScope === undefined ? {} : { credentialScope }), ...excludedProvidersOf(authenticated, routed, requestedProviders) });
         // A ModelGroup admits fidelity per candidate, in the Engine, so its
         // echo is the policy of the member that counted or served.
         const fidelityPolicy = resolved instanceof CompiledPublicGroup ? admittedFidelityPolicy(resolved, request.fidelity) : undefined;
@@ -2257,7 +2260,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
             return dispatched === undefined ? undefined : { provider: dispatched.provider, providerApiId: dispatched.providerApiId, model: dispatched.model, deploymentId };
           };
           const recorded = recorder === undefined ? undefined : {
-            ...await observabilityContextForRequest(context.req, inputs.auth, inputs.authEnv, observabilityEndpoint(binding), inputs.traceByDefault, inputs.observabilityEnabled, authorization, access === undefined ? undefined : { kind: 'access', key: attributedKeyOf(authenticated) }),
+            ...await observabilityContextForRequest(context.req, inputs.auth, inputs.authEnv, observabilityEndpoint(binding), inputs.traceByDefault, inputs.observabilityEnabled, authorization, access === undefined ? undefined : { kind: 'access', key: attributedKeyOf(authenticated) }, originalRequest),
             agentName: address.publicModelId,
             providerKeyAttempts: () => providerKeyObserved ? attemptSnapshot() : [],
             pricing: {

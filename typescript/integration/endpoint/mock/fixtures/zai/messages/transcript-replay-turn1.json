@@ -1,0 +1,41 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "zai",
+  "responses": {
+    "glm-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:c67a894ebd896ada0",
+            "thinking": "The user is giving me context that the project codename is \"violet-731\" for later in the conversation. They want a brief acknowledgment.\n\nThis is a simple request. The user is just establishing context for the conversation. I should acknowledge briefly as requested.\n\nThere's nothing problematic here — it's just a project codename. I don't need to be suspicious of codenames; companies use them all the time. A brief acknowledgment is appropriate.\n\nThe instruction says \"Acknowledge briefly\" — so I should keep it very short. Something like \"Noted — violet-731 it is. What would you like to work on?\"\n\nI shouldn't over-explain or add unnecessary caveats. Just acknowledge and maybe invite the next step.",
+            "type": "thinking"
+          },
+          {
+            "text": "Noted — violet-731 it is. What would you like to work on?",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_c67a894ebd896ada",
+        "model": "glm-5.4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "server_tool_use": {
+            "web_search_requests": 0
+          },
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

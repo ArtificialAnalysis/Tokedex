@@ -50,6 +50,7 @@ services:
         condition: service_healthy
     environment:
       - TOKEDEX_MASTER_KEY
+      - TOKEDEX_MASTER_KEY_SAVE
       - TOKEDEX_FINGERPRINT_KEY
       - TOKEDEX_VERIFIER_ROOT
       - TOKEDEX_STATE_DIR=/home/node/.tokedex
@@ -60,6 +61,7 @@ services:
       - TOKEDEX_CATALOGUE_UPGRADE=${TOKEDEX_CATALOGUE_UPGRADE:-auto}
       - TOKEDEX_CATALOGUE_ACKNOWLEDGE
       - TOKEDEX_CATALOGUE_RECOVERY_SIGNIN
+      - TOKEDEX_UPDATE_CHECK
       - TOKEDEX_REDIS_URL=redis://redis:6379
       - TOKEDEX_OBSERVABILITY_TEXT_CAPTURE=0
       # User management: the URL browsers open the dashboard at (unset answers

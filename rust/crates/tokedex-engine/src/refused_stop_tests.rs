@@ -1,11 +1,11 @@
 //! A member whose route refuses stop sequences never receives them, whatever
-//! its own fidelity policy. A strict member is a private fixture: installed
-//! deployments pin their operations, so this replaces only this test's Arc.
+//! its own fidelity policy. The refusing, strict member is a private fixture:
+//! installed deployments pin their operations, so this replaces only this test's Arc.
 use crate::config::{CallOptions, EngineOptions};
 use crate::engine::CompiledEngine;
 use crate::error::EngineError;
 use async_trait::async_trait;
-use serde_json::{Value, json};
+use serde_json::json;
 use std::sync::{Arc, Mutex};
 use tokedex_core::errors::RouterError;
 use tokedex_core::ir::FidelityPolicy;
@@ -32,9 +32,7 @@ impl HttpTransport for Replay {
 
 const MODEL: &str = "fixture-refused-stop";
 
-/// An installed Chat Group cut to one member whose route refuses stop
-/// sequences, with that member's own fidelity policy made strict, so it holds
-/// no reviewed omission.
+/// An installed Chat Group cut to one strict member whose route refuses stop sequences.
 fn strict_refusing_member(replay: Arc<Replay>) -> CompiledEngine {
     let mut engine = CompiledEngine::new(EngineOptions {
         credentials: Some(Arc::new(|name: &str| {
@@ -46,32 +44,18 @@ fn strict_refusing_member(replay: Arc<Replay>) -> CompiledEngine {
     .unwrap();
     let catalogue = &engine.inner.catalogue;
     let mut authority = catalogue.compiled().clone();
-    let refuses = |id: &Value, group: &Value| {
-        catalogue.deployment(id.as_str().unwrap()).unwrap()["operations"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|operation| {
-                operation["operationId"] == group["operation"]["operationId"]
-                    && operation["stopSequencesRefused"] == true
-            })
-    };
     let (index, member) = authority["deploymentGroups"]
         .as_array()
         .unwrap()
         .iter()
         .enumerate()
         .find_map(|(index, group)| {
-            if group["enabled"] != true || group["clientDialectId"] != "openai.chat-completions" {
-                return None;
-            }
-            let id = group["deploymentIds"]
-                .as_array()?
-                .iter()
-                .find(|id| refuses(id, group))?;
-            Some((index, id.clone()))
+            (group["enabled"] == true
+                && group["clientDialectId"] == "openai.chat-completions"
+                && group["operation"]["providerDialectId"] == "openai.chat-completions")
+                .then(|| (index, group["deploymentIds"][0].clone()))
         })
-        .expect("an installed Chat Group with a member whose route refuses stop sequences");
+        .expect("an installed Chat Group on Chat Completions");
     let operation_id = authority["deploymentGroups"][index]["operation"]["operationId"].clone();
     let operation = authority["deployments"]
         .as_array_mut()
@@ -84,6 +68,7 @@ fn strict_refusing_member(replay: Arc<Replay>) -> CompiledEngine {
         .iter_mut()
         .find(|operation| operation["operationId"] == operation_id)
         .unwrap();
+    operation["stopSequencesRefused"] = json!(true);
     operation["fidelityAdmission"] =
         json!({"defaultMode":"strict","requestModes":["strict"],"degradationDecisions":[]});
     let row = &mut authority["deploymentGroups"][index];

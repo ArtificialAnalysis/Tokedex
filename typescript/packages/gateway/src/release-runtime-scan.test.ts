@@ -157,14 +157,26 @@ describe('release scan: the BUILT runtime, not the source tree', () => {
     let credentialReads = 0;
     let upstreamCalls = 0;
     let failUpstream = false;
-    const fakeFetch: typeof fetch = async () => {
+    const fakeFetch: typeof fetch = async (input) => {
       upstreamCalls += 1;
       if (failUpstream) {
         return new Response(JSON.stringify({ error: { message: 'private upstream failure prose' } }), {
           status: 503, headers: { 'content-type': 'application/json' },
         });
       }
-      return new Response(JSON.stringify(openAiContractFixtures.base.basicNativeResponse), {
+      // A Chat Group may target its model's Responses deployment, so answer in the shape the bundle asked for.
+      const url = input instanceof Request ? input.url : String(input);
+      const body = new URL(url).pathname.endsWith('/responses')
+        ? {
+          id: 'resp_contract_1', object: 'response', status: 'completed', model: 'upstream-model',
+          output: [{
+            type: 'message', id: 'msg_contract_1', role: 'assistant', status: 'completed',
+            content: [{ type: 'output_text', text: 'Hello!', annotations: [] }],
+          }],
+          usage: { input_tokens: 4, output_tokens: 1, total_tokens: 5 },
+        }
+        : openAiContractFixtures.base.basicNativeResponse;
+      return new Response(JSON.stringify(body), {
         status: 200, headers: { 'content-type': 'application/json' },
       });
     };

@@ -346,6 +346,7 @@ impl CompiledEngine {
                 groups,
                 None,
                 (None, None),
+                None,
                 |g, r| self.prepare_group_ranking_request(g, r, false),
             )?;
             return Ok(ranked.into_iter().map(|entry| entry.group).collect());
@@ -536,9 +537,22 @@ impl CompiledEngine {
     }
     /// The providers a model's address on one API can reach now, through its fallbacks.
     pub fn ready_provider_ids(&self, model: &str, dialect: &str) -> Vec<String> {
-        let Ok(roots) = self.root_groups(model, false, Some(dialect)) else {
+        let Ok(mut roots) = self.root_groups(model, false, Some(dialect)) else {
             return Vec::new();
         };
+        if self.model_group(model).is_none() {
+            let others: Vec<_> = roots
+                .iter()
+                .filter_map(|group| {
+                    let id = group["routing"].get("whenUnavailableGroupId")?;
+                    self.enabled_capability_group(group, id)
+                        .ok()
+                        .flatten()
+                        .cloned()
+                })
+                .collect();
+            roots.extend(others);
+        }
         let targets = roots
             .iter()
             .flat_map(|group| {
@@ -752,9 +766,16 @@ impl CompiledEngine {
                 g["enabled"] == true
                     && g["addressable"] != false
                     && g["discovery"]["listed"] == true
-                    && self.group_ready(g)
             })
         {
+            let g = self
+                .alternate_transport(g, None, None)
+                .ok()
+                .flatten()
+                .unwrap_or(g);
+            if !self.group_ready(g) {
+                continue;
+            }
             let window = g["deploymentIds"]
                 .as_array()
                 .into_iter()

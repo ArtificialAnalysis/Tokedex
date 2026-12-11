@@ -1,0 +1,108 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "emulated-stop/messages-strict-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "amazon/ergo-1.0",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Answer inside <block></block>."
+            }
+          ],
+          "max_tokens": 64,
+          "stop_sequences": [
+            "</block>"
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "global.amazon.ergo-1.0",
+          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "amazon/ergo-1.0",
+          "content": [
+            {
+              "type": "text",
+              "text": "ready "
+            }
+          ],
+          "stop_reason": "stop_sequence",
+          "stop_sequence": "</block>",
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/responses",
+      "body": {
+        "model": "global.amazon.ergo-1.0",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Answer inside <block></block>."
+          }
+        ],
+        "store": false,
+        "max_output_tokens": 64,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type",
+        "x-amz-date"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "ready ",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "amazon/ergo-1.0",
+      "role": "assistant",
+      "stop_reason": "stop_sequence",
+      "stop_sequence": "</block>",
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "f242b7cb7ca876694528e8a09b09a2fe766e02144b9107a9f28fb0082954383b"
+}

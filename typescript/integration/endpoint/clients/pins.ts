@@ -4,8 +4,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { EndpointIntegrationError } from "../errors.ts";
+import { headlessAgentBins } from "./headless-agent-bins.ts";
 import { clientVersions } from "./versions.ts";
-import type { ClientPins } from "./types.ts";
+import type { ClientPin, ClientPins } from "./types.ts";
 
 const PINS_PATH = join(dirname(fileURLToPath(import.meta.url)), "pins.json");
 const ENFORCE_VARIABLE = "AA_ROUTER_INTEGRATION_ENFORCE_CLIENT_PINS";
@@ -28,6 +29,7 @@ function clientBinaries(environment = process.env) {
     codexBin: environment.AA_ROUTER_CODEX_BIN ?? "codex",
     claudeBin: environment.AA_ROUTER_CLAUDE_BIN ?? "claude",
     copilotBin: environment.AA_ROUTER_COPILOT_BIN ?? "copilot",
+    headlessAgentBins: headlessAgentBins(environment),
   };
 }
 
@@ -36,7 +38,10 @@ function clientBinaries(environment = process.env) {
  * `versions` is the clientVersions() shape: { codex, claude, copilot, ... }
  * holding the first line of `--version` output that carries a number.
  */
-function assertClientPins(versions: Record<string, unknown>, pins: ClientPins) {
+function assertClientPins(
+  versions: Record<string, unknown>,
+  pins: Readonly<Record<string, Pick<ClientPin, "package" | "version">>>,
+) {
   const drift = [];
   for (const [client, reported] of Object.entries(versions)) {
     const pin = pins[client];

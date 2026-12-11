@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "declared-tool-limit/two-functions-on-the-limited-member-at-best-effort",
+  "source": "Chat routes the complete tool list to a member that accepts its size > two functions on the limited member at best_effort",
+  "authority": "differential-declared-tool-limit",
+  "credentials": {
+    "AZURE_API_KEY": "obvious-tool-limit-fixture",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "COREWEAVE_API_KEY": "obvious-tool-limit-fixture"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "meta-llama/llama-3.3-70b-instruct",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call lookup."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup_again",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-provider": "azure",
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort",
+      "providers": [
+        "azure"
+      ]
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

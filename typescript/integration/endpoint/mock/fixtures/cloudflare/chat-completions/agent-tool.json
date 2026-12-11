@@ -1,0 +1,60 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "cloudflare",
+  "responses": {
+    "@cf/openai/gpt-oss-120b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "annotations": null,
+              "audio": null,
+              "content": null,
+              "function_call": null,
+              "reasoning": "The user wants us to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Then read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\n\nWe need to use the shell tool exactly once. The command is `printf AA_MATRIX_TOOL_731`. That will output \"AA_MATRIX_TOOL_731\". Then we need to read stdout. Then reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime.\n\nThus we need to call the function. Use the tool. Then produce final answer.\n\nWe must ensure we only call the tool once. So we call functions.shell with command: \"printf AA_MATRIX_TOOL_731\". Then we get output. Then we respond.\n\nWe need to be careful about quoting. The command is `printf AA_MATRIX_TOOL_731`. That prints the string without newline. So output will be \"AA_MATRIX_TOOL_731\". Then we respond with that and \"97 is prime.\" The user wants \"AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" So we can output something like:\n\nAA_MATRIX_TOOL_731\n97 is prime.\n\nOr combine: \"AA_MATRIX_TOOL_731 97 is prime.\" The user says \"reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" So we can produce a sentence: \"AA_MATRIX_TOOL_731. 97 is prime.\" Or separate lines.\n\nWe'll do separate lines.\n\nNow call the tool.",
+              "reasoning_content": "The user wants us to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Then read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\n\nWe need to use the shell tool exactly once. The command is `printf AA_MATRIX_TOOL_731`. That will output \"AA_MATRIX_TOOL_731\". Then we need to read stdout. Then reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime.\n\nThus we need to call the function. Use the tool. Then produce final answer.\n\nWe must ensure we only call the tool once. So we call functions.shell with command: \"printf AA_MATRIX_TOOL_731\". Then we get output. Then we respond.\n\nWe need to be careful about quoting. The command is `printf AA_MATRIX_TOOL_731`. That prints the string without newline. So output will be \"AA_MATRIX_TOOL_731\". Then we respond with that and \"97 is prime.\" The user wants \"AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" So we can output something like:\n\nAA_MATRIX_TOOL_731\n97 is prime.\n\nOr combine: \"AA_MATRIX_TOOL_731 97 is prime.\" The user says \"reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" So we can produce a sentence: \"AA_MATRIX_TOOL_731. 97 is prime.\" Or separate lines.\n\nWe'll do separate lines.\n\nNow call the tool.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "shell"
+                  },
+                  "id": "call_mock_02aea7f3adcee887_0_0",
+                  "type": "function"
+                }
+              ]
+            },
+            "routed_experts": null,
+            "stop_reason": 200012,
+            "token_ids": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_02aea7f3adcee887",
+        "model": "@cf/openai/gpt-oss-120b",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "neurons": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

@@ -61,6 +61,7 @@ export const ENVIRONMENT = [
   { name: 'TOKEDEX_DATABASE_URL', description: 'Shared Postgres connection string; unset uses embedded files. Cannot be combined with --store' },
   { name: 'TOKEDEX_REDIS_URL', description: 'Shared Redis URL for a multi-replica deployment' },
   { name: 'TOKEDEX_MASTER_KEY', description: 'Replacement key for `master-key rotate`; never displayed. Other commands read it only to mask it from output; none reads it during --dry-run' },
+  { name: 'TOKEDEX_MASTER_KEY_SAVE', description: '`on` (default; also `1`, `true`, `yes`) or `off` (also `0`, `false`, `no`); with `off`, `master-key rotate` requires TOKEDEX_MASTER_KEY, never shows a key and leaves the saved master-key file alone' },
   { name: 'TOKEDEX_CONTROL_JOURNAL_MODE', description: 'Audit journal mode; the default refuses writes while a running gateway owns the store' },
   { name: 'TOKEDEX_KEK_CUSTODY', description: 'Provider credential encryption custody setting, resolved as the gateway does' },
   { name: 'TOKEDEX_CATALOGUE_UPGRADE', description: '`auto` or `review`: whether start-up adopts a catalogue upgrade that passes review; `catalogue check` uses the same setting' },
@@ -110,7 +111,7 @@ export const ADMIN_COMMANDS: AdminNamespace = group('', 'Administer this machine
     [flag('check', 'Check the schema without applying migrations')]),
   group('master-key', 'Manage the master key', [
     verb('master-key rotate', 'Rotate the master key with confirmation',
-      'Replace the master key of an existing store. Reads the new key from TOKEDEX_MASTER_KEY, or, when both stdin and stdout are terminals, generates one, shows it once and confirms it by hidden re-entry (never from argv, a file or piped stdin). Refuses without a terminal and without TOKEDEX_MASTER_KEY. Refuses --json when both ends are terminals so a key never reaches JSON. Never prints a key in output. A running gateway keeps the old key until restarted.',
+      'Replace the master key of an existing store. Reads the new key from TOKEDEX_MASTER_KEY, or, when both stdin and stdout are terminals, generates one, shows it once and confirms it by hidden re-entry (never from argv, a file or piped stdin). Refuses without a terminal and without TOKEDEX_MASTER_KEY, and without TOKEDEX_MASTER_KEY whenever TOKEDEX_MASTER_KEY_SAVE is off. Refuses --json when both ends are terminals so a key never reaches JSON. Never prints a key in output. Updates an existing saved master-key file in the state directory unless TOKEDEX_MASTER_KEY_SAVE is off. A running gateway keeps the old key until restarted.',
       [field('rotation', 'rotation-outcome', 'whether rotated, whether shown on the terminal, and `restartRequired`'), field('message', 'string', 'rotation notice; never the key')]),
   ]),
   group('catalogue', 'Manage the installed catalogue', [

@@ -561,6 +561,39 @@ test('a member with no role in a workspace opens the Playground from the sidebar
   assert.deepEqual(mints, [], 'no playground key is made: there is no workspace to make it in');
 });
 
+/** The gateway's release read as it is once its daily check finds a newer release; the test gateway never asks GitHub. */
+async function newerRelease(page) {
+  await page.route('**/control/v1/release', async (route) => {
+    const reply = await route.fetch();
+    const body = await reply.json();
+    await route.fulfill({ response: reply, json: { ...body, version: '0.4.1', update: {
+      state: 'available', latest: '0.5.0', url: 'https://github.com/ArtificialAnalysis/Tokedex/releases/tag/v0.5.0', checkedAt: Date.now(), catalogue: 'check',
+    } } });
+  });
+}
+
+test('a newer Tokedex release is shown to an organisation Admin until they dismiss it, and never to a member', async ({ t }) => {
+  const admin = await openPage(t, browser, base);
+  await newerRelease(admin);
+  await signInWithPassword(admin, base, ORG_ADMIN.email, ORG_ADMIN.password);
+  const banner = admin.getByRole('status').filter({ hasText: 'Tokedex 0.5.0 is available.' });
+  await banner.waitFor();
+  assert.equal(await banner.innerText(), 'Tokedex 0.5.0 is available. This gateway runs 0.4.1. Its catalogue change needs a check before you upgrade. Release notes · How to upgrade\nDismiss');
+  assert.equal(await banner.getByRole('link', { name: 'Release notes', exact: true }).getAttribute('href'), 'https://github.com/ArtificialAnalysis/Tokedex/releases/tag/v0.5.0');
+  await shot(admin, 'roles-update-banner');
+  await banner.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  await admin.reload();
+  await admin.locator('.sb-release').filter({ hasText: '0.5.0 available' }).waitFor({ state: 'attached' });
+  assert.equal(await admin.getByText('Tokedex 0.5.0 is available.').count(), 0, 'dismissed for this release');
+
+  const member = await openPage(t, browser, base);
+  await newerRelease(member);
+  await signInWithPassword(member, base, MEMBER.email, MEMBER.password);
+  // Help names the newer release to everyone signed in; the banner is for those who can upgrade.
+  await member.locator('.sb-release').filter({ hasText: '0.5.0 available' }).waitFor({ state: 'attached' });
+  assert.equal(await member.getByText('Tokedex 0.5.0 is available.').count(), 0, 'a member cannot upgrade the gateway');
+});
+
 /** Text matched literally inside a regular expression. */
 const literally = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

@@ -1199,7 +1199,8 @@ function providerModel(model: RouterProviderModel): SdkCustomModel {
   return hostedModel(model, template);
 }
 
-function passthroughModels(model: string, providers: readonly string[], order: readonly string[] | undefined,
+/** Resolve an unlisted upstream model against the provider pin, preferred order and client API. */
+export function passthroughModels(model: string, providers: readonly string[], order: readonly string[] | undefined,
   clientApi: OperatorProtocol, authority: CompiledProviderConfiguration): {
     readonly models: readonly SdkCustomModel[];
     readonly providers: readonly string[];

@@ -106,6 +106,7 @@
           }
         ],
         "store": false,
+        "reasoning": {},
         "include": [
           "reasoning.encrypted_content"
         ],

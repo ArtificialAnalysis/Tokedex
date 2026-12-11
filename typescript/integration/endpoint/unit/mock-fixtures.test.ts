@@ -560,6 +560,31 @@ test("only the reviewed model-limitation coordinate keeps a summarize answer cal
   );
 });
 
+test("a plain compaction seed rejects a reply that starts another tool turn", () => {
+  const message = { role: "assistant", content: "READY" };
+  const tool_calls = [
+    {
+      id: "fixture-call",
+      type: "function",
+      function: { name: "bash", arguments: '{"command":"printf READY"}' },
+    },
+  ];
+  const reply = (value: object) =>
+    ({ choices: [{ message: value }] }) as FixtureBody;
+  assert.equal(
+    rowServesKey("agent-seed", "chat-completions", reply(message)),
+    true,
+  );
+  assert.equal(
+    rowServesKey(
+      "agent-seed",
+      "chat-completions",
+      reply({ ...message, tool_calls }),
+    ),
+    false,
+  );
+});
+
 test("the reviewed Chat summary limitation requires forwarded none, the declared Bash call and no text", () => {
   const coordinate = CHAT_SUMMARY_TOOL_CHOICE_LIMITATION;
   const tool = {

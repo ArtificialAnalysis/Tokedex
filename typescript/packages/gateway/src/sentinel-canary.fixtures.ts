@@ -54,9 +54,12 @@ import { SUPER_ROLE } from './access/workspaces/index.js';
 const CLI_ENTRY = fileURLToPath(new URL('./cli.ts', import.meta.url));
 export const COMPILED_EGRESS_PRELOAD = fileURLToPath(new URL('./sentinel-canary-egress.fixtures.ts', import.meta.url));
 
+// The OpenAI wires the mock upstream answers: a Chat Group may be served through its model's Responses deployment.
+const MOCK_UPSTREAM_DIALECTS: ReadonlySet<string> = new Set(['openai.chat-completions', 'openai.responses']);
+
 /**
- * Two models the child gateway serves on Chat Completions, whose every deployment speaks the
- * OpenAI Chat wire at the origin the egress preload redirects, under one upstream id per Group.
+ * Two models the child gateway serves on Chat Completions, whose every deployment speaks an
+ * OpenAI wire the mock upstream answers at the origin the egress preload redirects, under one upstream id per Group.
  * Public selectors and mock wire ids are separate, derived from the shipped authority the child CLI runs.
  */
 export function canaryModels(installed: InstalledCompiledGatewayAuthority = createInstalledCompiledGatewayAuthority()): { readonly model: string; readonly failing: string; readonly wireModel: string; readonly failingWireModel: string } {
@@ -67,7 +70,7 @@ export function canaryModels(installed: InstalledCompiledGatewayAuthority = crea
       const deployment = deployments.get(id);
       return deployment !== undefined && deployment.providerApiOrigin === CANARY_PROVIDER_ORIGIN
         && deployment.upstreamModelId === deployments.get(group.deploymentIds[0]!)?.upstreamModelId
-        && deployment.operations.every((operation) => operation.providerDialectId === 'openai.chat-completions');
+        && deployment.operations.every((operation) => MOCK_UPSTREAM_DIALECTS.has(operation.providerDialectId));
     })).map((group) => group.publicModelId))].sort();
   if (matches.length < 2) throw new Error(`the catalogue has ${matches.length} models the canary's mock upstream can serve; it needs two`);
   const upstream = (model: string) => deployments.get(compiled.deploymentGroups.find((group) => group.publicModelId === model && servesOwnId(group, 'openai.chat-completions'))!.deploymentIds[0]!)!.upstreamModelId;
@@ -248,8 +251,8 @@ export interface MockUpstream {
 /** Model name whose route points at the failing upstream path. */
 
 /**
- * A local stand-in for the provider API. `/v1/chat/completions` returns a
- * minimal OpenAI-shaped completion so the data-plane path runs end to end (and
+ * A local stand-in for the provider API. `/v1/chat/completions` and `/v1/responses`
+ * return a minimal OpenAI-shaped completion so the data-plane path runs end to end (and
  * writes an observability row); `/fail/v1/chat/completions` rejects the way a
  * provider rejects a bad key — including the presented key in its error body,
  * which is what real providers do and exactly the string that must not survive
@@ -294,14 +297,27 @@ export async function startMockUpstream(): Promise<MockUpstream> {
       }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(
-        JSON.stringify({
-          id: 'chatcmpl-canary',
-          object: 'chat.completion',
-          created: 0,
-          model: 'gpt-4o-mini',
-          choices: [{ index: 0, message: { role: 'assistant', content: 'canary ok' }, finish_reason: 'stop' }],
-          usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 },
-        })
+        JSON.stringify(new URL(req.url ?? '/', 'http://127.0.0.1').pathname.endsWith('/responses')
+          ? {
+            id: 'resp_canary',
+            object: 'response',
+            created_at: 0,
+            status: 'completed',
+            model,
+            output: [{
+              type: 'message', id: 'msg_canary', role: 'assistant', status: 'completed',
+              content: [{ type: 'output_text', text: 'canary ok', annotations: [] }],
+            }],
+            usage: { input_tokens: 3, output_tokens: 2, total_tokens: 5 },
+          }
+          : {
+            id: 'chatcmpl-canary',
+            object: 'chat.completion',
+            created: 0,
+            model: 'gpt-4o-mini',
+            choices: [{ index: 0, message: { role: 'assistant', content: 'canary ok' }, finish_reason: 'stop' }],
+            usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 },
+          })
       );
     });
   });

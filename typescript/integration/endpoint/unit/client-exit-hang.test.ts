@@ -2,14 +2,17 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { test } from "vitest";
 
-import { copilotTerminalFailure } from "../clients/copilot.ts";
+import {
+  copilotAnnouncedExit,
+  copilotTerminalFailure,
+} from "../clients/copilot.ts";
 import { AgentCliSmokeError, runProcess } from "../clients/process.ts";
 import {
   FIDELITY_RULES,
   expectedPublicReason,
 } from "../matrix/expected-errors.ts";
 import { boundedFailureReason, errorDetails } from "../report/classify.ts";
-import { CLIENT_EXIT_HANG } from "../report/run-kind.ts";
+import { CLIENT_EXIT_HANG, CLIENT_EXIT_LINGER } from "../report/run-kind.ts";
 import { openRequestBudget } from "../run/request-budget.ts";
 import {
   clientExitHangRefusal,
@@ -31,6 +34,19 @@ const GATEWAY_REFUSAL = JSON.stringify({
   type: "invalid_request_error",
   code: "unsupported",
 });
+
+// Copilot's last line: the exit code it is about to exit with.
+function resultEvent(exitCode: number) {
+  return JSON.stringify({ type: "result", sessionId: "s", exitCode });
+}
+
+// A client that announces its exit, then keeps running instead of exiting.
+function lingeringClient(lines: string[]) {
+  return `
+process.stdout.write(${JSON.stringify(lines.map((line) => `${line}\n`).join(""))});
+setInterval(() => {}, 1000);
+`;
+}
 
 function stalledClient(exitAfterEvent: boolean) {
   return `
@@ -130,6 +146,81 @@ test("a client that exits after its terminal failure event fails as before", asy
   assert.ok(error instanceof AgentCliSmokeError);
   assert.equal(error.exitHang, false);
   assert.match(error.message, /failed \(exit 1\)/u);
+});
+
+test("Copilot's result line announces the exit code it is about to exit with", () => {
+  assert.equal(copilotAnnouncedExit(resultEvent(1)), 1);
+  assert.equal(copilotAnnouncedExit(resultEvent(0)), 0);
+  for (const line of [
+    '{"type":"result"}',
+    '{"type":"result","exitCode":"1"}',
+    SESSION_ERROR,
+    "result",
+    "",
+  ]) {
+    assert.equal(copilotAnnouncedExit(line), undefined, line);
+  }
+});
+
+test("a client that announced its failed exit and lingers fails as that exit, marked as lingering", async () => {
+  const lines = [SESSION_ERROR, resultEvent(1)];
+  const error = await runProcess(
+    process.execPath,
+    ["-e", lingeringClient(lines)],
+    {
+      terminalFailureEvent: copilotTerminalFailure,
+      announcedExit: copilotAnnouncedExit,
+      exitGraceMs: 200,
+      processTimeoutMs: 60_000,
+      shutdownTimeoutMs: 1_000,
+    },
+  ).then(
+    () => assert.fail("the lingering client resolved"),
+    (caught: unknown) => caught,
+  );
+  assert.ok(error instanceof AgentCliSmokeError);
+  const output = lines.map((line) => `${line}\n`).join("");
+  // The same failure a client exiting 1 by itself reports.
+  assert.equal(error.message, `${process.execPath} failed (exit 1): ${output}`);
+  assert.equal(error.output, output);
+  assert.equal(error.exitHang, false);
+  assert.equal(error.lingered, true);
+  assert.equal(error.diagnosticTail, undefined);
+});
+
+test("a client that announced success and lingers succeeds with its output", async () => {
+  const lines = ['{"type":"assistant.message"}', resultEvent(0)];
+  const result = await runProcess(
+    process.execPath,
+    ["-e", lingeringClient(lines)],
+    {
+      announcedExit: copilotAnnouncedExit,
+      exitGraceMs: 200,
+      processTimeoutMs: 60_000,
+      shutdownTimeoutMs: 1_000,
+    },
+  );
+  assert.deepEqual(result, {
+    output: lines.map((line) => `${line}\n`).join(""),
+  });
+});
+
+test("a lingering client's failing row is its announced exit's row, marked as lingering", () => {
+  const caught = new AgentCliSmokeError("copilot failed (exit 1): out", "out", {
+    lingered: true,
+  });
+  const row = failureRowAfterExitHang({
+    caught,
+    budget: recordedBudget(),
+    failureRow: (failure: unknown) => ({
+      reason: failure instanceof Error ? failure.message : "?",
+    }),
+    expected: () => true,
+  });
+  assert.deepEqual(row, {
+    reason: "copilot failed (exit 1): out",
+    client_exit: CLIENT_EXIT_LINGER,
+  });
 });
 
 test("a plain timeout keeps its message and carries the output tail as diagnostic evidence only", async () => {

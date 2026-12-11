@@ -73,6 +73,7 @@ const IntegerRangeParameterDomainSchema = z.strictObject({
 });
 
 export const ReasoningEffortSchema = z.enum(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
+export const ReasoningSummarySchema = z.enum(['auto', 'concise', 'detailed']);
 
 /**
  * A route that takes named thinking levels but no token budget, with the
@@ -92,6 +93,8 @@ export const EndpointRouteFactSchema = z.strictObject({
   thinkingBudgetLevels: ThinkingBudgetLevelsSchema.optional(),
   /** The upstream answers an error to stop sequences on this route. */
   stopSequencesRefused: z.literal(true).optional(),
+  maxToolDefinitions: z.number().int().positive().optional(),
+  requiresExplicitToolChoice: z.literal(true).optional(),
   behaviorBindings: BehaviorContractBindingsSchema,
   degradationIds: z.array(RegistryIdSchema),
 });
@@ -655,6 +658,8 @@ const GroupRoutingSchema = z.strictObject({
   })),
   maxRequestNativeAttempts: z.number().int().positive().max(16).optional(),
   capabilityRoutes: z.array(CapabilityRouteSchema).min(1).optional(),
+  /** Same public address on another transport, selected before dispatch if the primary has no ready provider. */
+  whenUnavailableGroupId: RegistryIdSchema.optional(),
 });
 
 // This is reviewed authoring authority, not a projection of an upstream model
@@ -679,6 +684,8 @@ export const DeploymentGroupSchema = z.strictObject({
   operationId: RegistryIdSchema,
   // Explicit public omission semantics, independent of member ordering and domains.
   defaultReasoningEffort: ReasoningEffortSchema.optional(),
+  // Sent to each member whose domain admits it when the caller states no summary.
+  defaultReasoningSummary: ReasoningSummarySchema.optional(),
   behaviorSelections: BehaviorContractBindingsSchema,
   routing: GroupRoutingSchema,
 });
@@ -845,6 +852,7 @@ export const DegradationRuleSchema = z.strictObject({
       'operational.json-object-format',
       'operational.json-schema-format',
       'operational.stop-sequences',
+      'operational.seed',
       'operational.document-citations',
     ]),
     canonicalPath: z.string().min(1).max(512),
@@ -935,6 +943,8 @@ export const CompiledOperationContractSchema = z.strictObject({
   hostDefaultReasoningEffort: ReasoningEffortSchema.optional(),
   thinkingBudgetLevels: ThinkingBudgetLevelsSchema.optional(),
   stopSequencesRefused: z.literal(true).optional(),
+  maxToolDefinitions: z.number().int().positive().optional(),
+  requiresExplicitToolChoice: z.literal(true).optional(),
   authProfileId: RegistryIdSchema,
   authProfile: AuthProfileDefinitionSchema.optional(),
   streamCancellation: StreamCancellationTimingSchema.optional(),
@@ -986,6 +996,7 @@ export const CompiledGroupOperationSchema = z.strictObject({
   providerDialectId: RegistryIdSchema,
   nativeOperationId: RegistryIdSchema,
   defaultReasoningEffort: ReasoningEffortSchema.optional(),
+  defaultReasoningSummary: ReasoningSummarySchema.optional(),
   ...compiledOperationWireFields,
 });
 
@@ -1006,7 +1017,8 @@ export const CompiledDeploymentGroupSchema = z.strictObject({
       fallbackGroupIds: z.array(RegistryIdSchema).min(1),
     })),
     maxRequestNativeAttempts: z.number().int().positive().max(16).optional(),
-    capabilityRoutes: z.array(CapabilityRouteSchema).min(1).optional(),
+    capabilityRoutes: GroupRoutingSchema.shape.capabilityRoutes,
+    whenUnavailableGroupId: GroupRoutingSchema.shape.whenUnavailableGroupId,
   }),
   deploymentIds: z.array(OpaqueIdSchema).min(1),
   canonicalModelId: OpaqueIdSchema,

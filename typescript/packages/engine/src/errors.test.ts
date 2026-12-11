@@ -147,6 +147,14 @@ describe('providerRequestRejection operator faults', () => {
 });
 
 describe('refusedRequestFields', () => {
+  it('names the fields an unavailable continuation target could not encode', () => {
+    assert.deepEqual(refusedRequestFields(new FidelityError([{
+      code: 'router.continuation.affinity_unavailable', path: '$.input[3]', relatedPaths: ['$.input[4].encryptedContent'],
+      feature: 'provider continuation affinity', fidelity: 'unsupported',
+    }], 'request')), ['$.input[3]', '$.input[4].encryptedContent']);
+    assert.deepEqual(refusedRequestFields(new FidelityError([{ path: '$.input[3]', relatedPaths: ['$.other'], feature: 'f', fidelity: 'unsupported' }], 'request')), ['$.input[3]']);
+  });
+
   it('names distinct request paths, bounded', () => {
     assert.deepEqual(refusedRequestFields(new FidelityError([
       { path: '$.logprobs', feature: 'logprobs', fidelity: 'unsupported' },

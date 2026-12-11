@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 
-import { GENERATION_DIALECTS, pickOpenAiTemplate, pickSpanningResponsesGroup, servedOnEveryDialect, takesProviderStateContinuation, takesResponsesReasoning } from './selection.js';
+import { GENERATION_DIALECTS, pickChatTemplate, pickOpenAiTemplate, pickSpanningResponsesGroup, servedOnEveryDialect, takesProviderStateContinuation, takesResponsesReasoning } from './selection.js';
 
 const deployment = (deploymentId: string) => ({ deploymentId, enabled: true });
 const group = (clientDialectId: string, deploymentIds: readonly string[]) => ({ clientDialectId, deploymentIds });
@@ -64,6 +64,28 @@ describe('takesResponsesReasoning', () => {
 
   it('refuses a member with no operation for the Group at all, rather than throwing', () => {
     assert.equal(takesResponsesReasoning(responsesGroup, { deploymentId: 'synthetic--empty', enabled: true, operations: [] }), false);
+  });
+});
+
+describe('pickChatTemplate', () => {
+  const chat = 'openai.chat-completions';
+  const host = (deploymentId: string, bindings: number) => ({ deploymentId, providerId: 'synthetic-host', enabled: true,
+    operations: [{ providerDialectId: chat, effectiveBehaviorBindings: Array.from({ length: bindings }, (_, index) => ({ behaviorContractId: `synthetic.${index}` })) }] });
+  const everywhere = (deploymentId: string) => GENERATION_DIALECTS.map((dialect) => group(dialect, [deploymentId]));
+
+  it('takes the deployment served on every dialect that binds the most, whatever its provider', () => {
+    const narrow = host('synthetic--a-chat-only', 9);
+    const fewer = host('synthetic--b-fewer', 2);
+    const most = host('synthetic--c-most', 5);
+    const compiled = { deployments: [narrow, fewer, most], deploymentGroups: [group(chat, [narrow.deploymentId]), ...everywhere(fewer.deploymentId), ...everywhere(most.deploymentId)] };
+    assert.equal(pickChatTemplate(compiled)?.deploymentId, most.deploymentId);
+  });
+
+  it('breaks a tie by deployment id, not catalogue order', () => {
+    const later = host('synthetic--b', 3);
+    const earlier = host('synthetic--a', 3);
+    const compiled = { deployments: [later, earlier], deploymentGroups: [...everywhere(later.deploymentId), ...everywhere(earlier.deploymentId)] };
+    assert.equal(pickChatTemplate(compiled)?.deploymentId, earlier.deploymentId);
   });
 });
 

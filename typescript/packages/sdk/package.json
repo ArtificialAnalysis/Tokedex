@@ -1,7 +1,7 @@
 {
   "name": "tokedex",
   "version": "0.0.1",
-  "description": "TypeScript SDK for Tokedex.",
+  "description": "TypeScript SDK for Tokedex, the open-source LLM router. Call models across providers directly or through a Tokedex gateway.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",

@@ -326,7 +326,8 @@ impl CanonicalClient {
                 .entry("stream_options")
                 .or_insert_with(|| json!({"include_usage":true}));
         }
-        if body.get("contents").is_none() {
+        // Cohere's encoder, like TypeScript's, names stream only when streaming.
+        if body.get("contents").is_none() && (stream || self.provider != "cohere") {
             body["stream"] = json!(stream);
         }
         let mut headers = self.headers.clone();
@@ -1619,6 +1620,24 @@ pub fn analyze_canonical_request(
 }
 
 /// Evaluate the features that apply to this request and its actual wire path.
+/// Whether `provider` refuses a value of this request metadata. Bedrock serves the
+/// Responses wire, but answers 400 to a value outside this grammar, such as the JSON
+/// Claude Code sends as its user id.
+pub fn carries_refused_metadata(metadata: &Value, provider: &str) -> bool {
+    provider == "amazon-bedrock"
+        && metadata.as_object().is_some_and(|labels| {
+            labels.values().any(|label| {
+                let label = label.as_str().unwrap_or_default();
+                label.chars().count() > 256
+                    || !label.chars().all(|character| {
+                        character.is_ascii_alphanumeric()
+                            || character.is_whitespace()
+                            || ":_@$#=/+,.-".contains(character)
+                    })
+            })
+        })
+}
+
 pub fn analyze_canonical_request_features(
     profile: &Value,
     request: &CanonicalResponseRequest,
@@ -1633,6 +1652,15 @@ pub fn analyze_canonical_request_features(
             .is_some_and(|edits| edits.iter().any(|edit| edit["type"] != "compaction"))
     {
         features.remove("request.context_management");
+    }
+    // Responses carries metadata natively; only a value Bedrock refuses is dropped.
+    if profile["dialect"] == "openai.responses"
+        && !carries_refused_metadata(
+            &serde_json::to_value(&request.metadata).unwrap_or(Value::Null),
+            profile["provider"].as_str().unwrap_or_default(),
+        )
+    {
+        features.remove("request.metadata");
     }
     let policy = request.fidelity.unwrap_or_default();
     let mut issues = crate::ir::evaluate_provider_constraints(profile, &features)?.issues;

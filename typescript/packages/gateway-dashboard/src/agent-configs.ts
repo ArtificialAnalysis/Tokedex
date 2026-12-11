@@ -281,35 +281,74 @@ export function agentSetupPresentation(setup: AgentSetup, token: string | null):
 
 /** These clients can use Responses when Chat cannot retain the model's reasoning. */
 export function codingAgentApis(id: CodingAgentId): readonly ClientApi[] {
-  if (id === 'kimi-code') return ['responses', 'messages'];
+  // Kimi Code's Responses adapter replays an empty reasoning summary; its Messages adapter keeps the thinking.
+  if (id === 'kimi-code') return ['messages', 'responses', 'chat'];
+  if (id === 'copilot') return ['chat', 'messages'];
   if (id === 'grok-build' || id === 'mirror') return ['responses', 'chat'];
-  return id === 'pi' || id === 'opencode' || id === 'deepseek-harness' ? ['chat', 'responses'] : [CODING_AGENT_APIS[id]];
+  return id === 'pi' || id === 'opencode' || id === 'deepseek-harness' || id === 'cline' ? ['chat', 'responses'] : [CODING_AGENT_APIS[id]];
+}
+
+// Providers count the requested output against the context window, so an output cap leaves
+// half the window for the prompt. `fallback` is what the agent sends when it is given no cap.
+function outputCap(profile: CatalogueClientProfile | undefined, fallback?: number): number | undefined {
+  const max = profile?.maxOutputTokens ?? fallback;
+  const context = profile?.contextWindowTokens;
+  return max === undefined || context === undefined ? profile?.maxOutputTokens : Math.min(max, Math.floor(context / 2));
 }
 
 function agentFidelityMode(id: CodingAgentId, profile?: CatalogueClientProfile): 'strict' | 'best_effort' {
   return (id === 'codex' || id === 'claude-code') && profile?.fidelityModes.includes('best_effort') ? 'best_effort' : 'strict';
 }
 
+// A model router supplies its ranked effort when the client leaves it unset.
+// Explicit thinking also requests a summary on these clients’ Responses adapters.
+function usesRankedEffort(id: CodingAgentId, row: CatalogueModelRow | undefined, api: ClientApi): boolean {
+  if (id === 'copilot') return api === 'messages' && row?.kind === 'model-group' && !row.clientDialects.includes(CLIENT_DIALECTS.chat);
+  const profile = row?.clientProfiles?.[CLIENT_DIALECTS.responses];
+  if (api !== 'responses' || row?.kind !== 'model-group' || row.clientDialects.includes(CLIENT_DIALECTS.chat) || !profile) return false;
+  if (id === 'cline') return profile.providerDialectIds.length > 0 && profile.providerDialectIds.every((dialect) => dialect === CLIENT_DIALECTS.chat);
+  return id === 'deepseek-harness' && thinkingEffort(profile.reasoningEfforts) !== undefined
+    && profile.providerDialectIds.some((dialect) => dialect !== CLIENT_DIALECTS.responses);
+}
+
 function compatibleAgentApi(id: CodingAgentId, row: CatalogueModelRow | undefined, api: ClientApi): boolean {
   const profile = row?.clientProfiles?.[CLIENT_DIALECTS[api]];
-  // Without an explicit thinking effort Copilot CLI sends frequency_penalty and
-  // presence_penalty, which the gateway's Chat ingress does not support.
-  if (id === 'copilot' && row !== undefined && thinkingEffort(profile?.reasoningEfforts ?? []) === undefined) return false;
+  if (id === 'copilot' && api === 'messages') return usesRankedEffort(id, row, api);
+  if (id === 'cline' && api === 'responses') return usesRankedEffort(id, row, api);
+  // Kimi Chat always sends a cache key. Use its native reasoning replay on default-only
+  // routers whose serving members all accept that key.
+  if (id === 'kimi-code' && api === 'chat') return row?.kind === 'model-group' && profile?.supportsScopedChatCaching === true
+    && profile.reasoningEfforts.length === 0 && row.clientProfiles?.[CLIENT_DIALECTS.messages]?.reasoningEfforts.length === 0;
   if (profile === undefined) return row === undefined || (id !== 'codex' && row.clientDialects.includes(CLIENT_DIALECTS[api]));
-  // Codex declares function-tool namespaces in its first Responses request.
-  if (id === 'codex' && !profile.toolNamespaceModes?.includes(agentFidelityMode(id, profile))) return false;
+  if (id === 'codex') {
+    // Codex asks for automatic selection even when it only exposes its shell.
+    if (profile.requiresExplicitToolChoice) return false;
+    // The single-function setup disables Codex's subagent namespace.
+    if (profile.maxToolDefinitions !== 1 && !profile.toolNamespaceModes?.includes(agentFidelityMode(id, profile))) return false;
+  }
+  // With thinking off, Kimi sends an explicit disabled request on Messages. A router
+  // without a ranked effort only accepts the default, which Kimi leaves unset on Responses.
+  if (id === 'kimi-code' && api === 'messages' && row?.kind === 'model-group' && profile.reasoningEfforts.length === 0) return false;
+  if (usesRankedEffort(id, row, api)) return true;
   if (thinkingEffort(profile.reasoningEfforts) !== undefined && thinkingEffort(agentThinkingEfforts(id, profile.reasoningEfforts)) === undefined) return false;
   const providers = profile.providerDialectIds;
-  // Chat and Messages cannot express store:false; a translated Responses provider would
-  // receive an omitted store field, whose upstream default stores the response.
-  if (api !== 'responses' && providers.includes(CLIENT_DIALECTS.responses)) return false;
   // These Pi-based Responses adapters add an automatic reasoning summary; translated
   // routes do not offer that control. Their Chat setup can retain effort without it.
   if ((id === 'pi' || id === 'deepseek-harness') && api === 'responses' && thinkingEffort(profile.reasoningEfforts) !== undefined
     && providers.some((dialect) => dialect !== CLIENT_DIALECTS.responses)) return false;
-  if ((id === 'copilot' || id === 'cline') && thinkingEffort(profile.reasoningEfforts) === undefined
+  if (id === 'cline' && thinkingEffort(profile.reasoningEfforts) === undefined
     && thinkingEffort(row?.clientProfiles?.[CLIENT_DIALECTS.responses]?.reasoningEfforts ?? []) !== undefined) return false;
-  if (id === 'kimi-code') return providers.length === 1 && providers[0] === CLIENT_DIALECTS[api];
+  return true;
+}
+
+// Kimi Code, Grok Build and Mirror run on a translated route, but prefer the API their providers speak.
+function nativeAgentApi(id: CodingAgentId, profile: CatalogueClientProfile | undefined, api: ClientApi): boolean {
+  const providers = profile?.providerDialectIds ?? [];
+  if (id === 'kimi-code') {
+    // With thinking enabled, Kimi's Responses adapter also requests an automatic reasoning summary.
+    if (api === 'responses' && thinkingEffort(profile?.reasoningEfforts ?? []) !== undefined && !profile?.reasoningSummaries?.includes('auto')) return false;
+    return providers.length === 1 && providers[0] === CLIENT_DIALECTS[api];
+  }
   if (id === 'grok-build' || id === 'mirror') return providers.length > 0 && providers.every((dialect) => api === 'chat' ? dialect === CLIENT_DIALECTS.chat : dialect !== CLIENT_DIALECTS.chat);
   return true;
 }
@@ -454,22 +493,31 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
   const model = models[selectedApi] ?? MODEL_PLACEHOLDER;
   const row = catalogue?.find((candidate) => candidate.id === model);
   const profiles = row?.clientProfiles;
-  const compatibleApis = codingAgentApis(id).filter((candidate) => compatibleAgentApi(id, row, candidate));
+  const servedApis = codingAgentApis(id).filter((candidate) => compatibleAgentApi(id, row, candidate));
+  const nativeApis = servedApis.filter((candidate) => row?.clientDialects.includes(CLIENT_DIALECTS[candidate]) && nativeAgentApi(id, profiles?.[CLIENT_DIALECTS[candidate]], candidate));
+  const compatibleApis = nativeApis.length > 0 ? nativeApis : servedApis;
   const api = compatibleApis.find((candidate) => thinkingEffort(agentThinkingEfforts(id, profiles?.[CLIENT_DIALECTS[candidate]]?.reasoningEfforts ?? [])) !== undefined)
     ?? compatibleApis.find((candidate) => row?.clientDialects.includes(CLIENT_DIALECTS[candidate])) ?? selectedApi;
   const profile = profiles?.[CLIENT_DIALECTS[api]];
-  const efforts = agentThinkingEfforts(id, profile?.reasoningEfforts ?? []);
+  const singleTool = profile?.maxToolDefinitions === 1;
+  const rankedEffort = usesRankedEffort(id, row, api);
+  const efforts = rankedEffort ? [] : agentThinkingEfforts(id, profile?.reasoningEfforts ?? []);
   const effort = thinkingEffort(efforts);
   const label = CODING_AGENT_LABELS[id];
   const tag = agentTag(id);
   const fidelity = agentFidelityMode(id, profile);
   const headers = { [TAGS_HEADER]: tag, ...(fidelity === 'strict' ? {} : { 'x-tokedex-fidelity-policy': fidelity }) };
-  const thinking = effort === undefined
+  const thinking = rankedEffort ? 'The model router selects its ranked reasoning effort for each request.' : effort === undefined
     ? 'This route does not advertise a supported thinking effort. Choose another model or agent to set an explicit effort.'
     : row?.kind === 'custom'
       ? `Thinking starts at ${effort}. The gateway can send ${efforts.join(', ')}. The provider model may reject some levels.`
       : `Thinking starts at ${effort}. Supported efforts: ${efforts.join(', ')}.`;
-  const setup = (tagged: boolean, methods: readonly SetupMethod[], note: string | null = null): AgentSetup => ({ id, label, api, tagged, methods, note });
+  const choiceNote = id !== 'codex' && profile?.requiresExplicitToolChoice
+    ? 'This route requires an explicit tool choice. Configure the client to require a tool or name one when it needs a tool, and to disable tool selection when it should answer.'
+    : null;
+  const setup = (tagged: boolean, methods: readonly SetupMethod[], note: string | null = null): AgentSetup => ({
+    id, label, api, tagged, methods, note: [note, choiceNote].filter(Boolean).join(' ') || null,
+  });
   const promptWhere = `Paste into ${label}, or any coding agent on this computer: it sets ${label} up for you`;
   // A read catalogue, even an empty one, that offers this key no model the agent runs gets a refusal,
   // never a config naming a placeholder. Without a catalogue the setup names one to fill in.
@@ -477,10 +525,10 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
     return setup(false, [plain('settings', 'Choose another model or agent', 'text', agentNoAuthorizedModel(id))]);
   }
   if (row !== undefined && !codingAgentSupportsModel(id, row)) {
-    const reason = id === 'copilot' && effort === undefined
-      ? 'Copilot CLI requires an explicit thinking effort to omit unsupported frequency_penalty and presence_penalty fields. This model does not advertise a supported effort on Chat Completions.'
+    const reason = id === 'codex' && profile?.requiresExplicitToolChoice
+      ? 'Codex requests automatic tool selection. This route requires the client to name or require a tool.'
       : id === 'codex' ? 'Codex requires support for tool namespaces and compatible thinking settings on OpenAI Responses.'
-        : `${label} has no supported setup that preserves this model’s thinking and stateless requests through the gateway.`;
+      : `${label} has no supported setup that preserves this model’s thinking and stateless requests through the gateway.`;
     return setup(false, [plain('settings', 'Choose another model or agent', 'text', `${reason} Choose another listed model, or use Pi or OpenCode for ${model}.`)]);
   }
   switch (id) {
@@ -503,7 +551,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
         // cached reads, and other models drop them at best effort and cache on their own.
         // Omitting this lets Claude send its default effort even when thinking is disabled.
         CLAUDE_CODE_EFFORT_LEVEL: effort ?? 'auto',
-        ...(profile?.maxOutputTokens === undefined ? {} : { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(profile.maxOutputTokens) }),
+        ...(outputCap(profile) === undefined ? {} : { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(outputCap(profile)) }),
       });
       // Saved env settings override shell exports. Supply the complete connection
       // at CLI precedence, expanding the gateway token's JSON-safe alphabet only.
@@ -530,12 +578,12 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
             language: 'json',
             snippet: json({ env: env(`<the value of ${KEY_VARIABLE}>`), alwaysThinkingEnabled }),
           }],
-          finish: `For a selected CLI setup, tell me to restart Claude Code. In the new session, /status shows ${base} as the base URL. Ask it to run a command that prints gateway-ok, then confirm its request appears in the gateway's Observability with the selected model and agent:claude-code tag. The models check only verifies the key. For the desktop app, follow the desktop setup above. ${thinking}`,
+          finish: `For a selected CLI setup, tell me to restart Claude Code${singleTool ? ' with `claude --tools Bash`' : ''}. In the new session, /status shows ${base} as the base URL. Ask it to run a command that prints gateway-ok, then confirm its request appears in the gateway's Observability with the selected model and agent:claude-code tag. The models check only verifies the key. For the desktop app, follow the desktop setup above. ${thinking}`,
         })),
         keyed('command', 'Run in your terminal. These settings override saved connection settings for this session.', 'shell', token, shellQuote, ENV_KEY, (authToken) =>
           [
             `export ANTHROPIC_AUTH_TOKEN=${authToken}`,
-            `claude --settings ${commandSettings}`,
+            `claude --settings ${commandSettings}${singleTool ? ' --tools Bash' : ''}`,
           ].join('\n'),
         ),
         keyed('config', 'Merge into ~/.claude/settings.json, keeping other settings. These are request controls for local Code sessions.', 'json', token, (value) => value, KEY_PLACEHOLDER, (authToken) => json({ env: env(authToken), alwaysThinkingEnabled })),
@@ -560,6 +608,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
         ? 'Remove model_reasoning_effort and plan_mode_reasoning_effort from your existing config and any active profile before using this route. It accepts requests without an effort setting.'
         : `Replace existing model_reasoning_effort and plan_mode_reasoning_effort values in your config and any active profile with ${effort}.`;
       const defaultInstructionsSetup = 'Remove any model_catalog_json and model_instructions_file overrides from the config and active profile used for this connection so Codex loads its bundled instructions.';
+      const managedShell = 'This route accepts one function. Use a dedicated Codex installation where the administrator sets unified_exec = false under [features] in requirements.toml. This machine-wide policy makes exec_command run to completion without advertising write_stdin. When merging config.toml, append the shell guidance to any existing developer_instructions for this connection.';
       const providerSetup = 'Replace the complete [model_providers.tokedex] section, including child tables. With env_key, remove any existing auth, aws or experimental_bearer_token settings from that provider.';
       const contextWindow = profile?.contextWindowTokens;
       const modelSettings = [
@@ -571,6 +620,16 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
         ]),
         `model_reasoning_summary = ${JSON.stringify(reasoningSummary)}`,
         'web_search = "disabled"',
+        // Codex lists its sub-agents behind a tool search on the OpenAI models it knows, and not all of them run one.
+        ...(singleTool || (profile !== undefined && model.startsWith('openai/') && profile.toolSearch !== true) ? ['features.multi_agent = false'] : []),
+        ...(singleTool ? [
+          'features.goals = false',
+          'features.view_image = false',
+          'features.image_generation = false',
+          'tools.experimental_request_user_input.enabled = false',
+          'tools.update_plan.enabled = false',
+          `developer_instructions = ${JSON.stringify('For an ordinary shell command in the current directory, call exec_command with exactly one JSON property named cmd. Its value is the shell command. Example: {"cmd":"pwd"}. Leave all optional properties out, including workdir, shell and sandbox_permissions. When the command succeeds, use its stdout to answer. Do not run it again.')}`,
+        ] : []),
       ];
       const providerSettings = [
         'name = "Tokedex"',
@@ -603,7 +662,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
             docs: ['https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway?gateway-auth=api-key', 'https://developers.openai.com/codex/config-reference/'],
           },
           steps: [{
-            text: `Merge this into ~/.codex/config.toml, creating it if needed. Set the top-level values before any table heading, and replace matching values in any active profile. ${defaultInstructionsSetup} ${providerSetup} ${effortSetup} Codex reads the key from ${KEY_VARIABLE} itself, so never write the key into the file.`,
+            text: `${singleTool ? managedShell + ' ' : ''}Merge this into ~/.codex/config.toml, creating it if needed. Set the top-level values before any table heading, and replace matching values in any active profile. ${defaultInstructionsSetup} ${providerSetup} ${effortSetup} Codex reads the key from ${KEY_VARIABLE} itself, so never write the key into the file.`,
             language: 'toml',
             snippet: toml,
           }],
@@ -622,22 +681,36 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
           ],
           troubleshooting: [...troubleshooting, 'If a model is absent from the app’s picker, use the model set in config.toml.'],
         },
-      ]);
+      ], singleTool ? managedShell : null);
     }
     case 'copilot':
+      if (api === 'messages') {
+        // Copilot CLI accepts an Anthropic origin and appends /v1/messages. Its default output budget is 8192.
+        const cap = Math.min(8192, outputCap(profile, 8192) ?? 8192);
+        return setup(true, [keyed('command', 'Run in your terminal with Copilot CLI 1.0.122 or later. The router selects the thinking effort.', 'shell', token, shellQuote, ENV_KEY, (key) => [
+          'env COPILOT_PROVIDER_TYPE=anthropic',
+          `COPILOT_PROVIDER_BASE_URL=${shellQuote(base)}`,
+          `COPILOT_PROVIDER_API_KEY=${key}`,
+          'COPILOT_PROVIDER_BEARER_TOKEN=',
+          `COPILOT_MODEL=${shellQuote(model)}`,
+          `COPILOT_PROVIDER_HEADERS=${shellQuote(`${TAGS_HEADER}: ${tag}`)}`,
+          `COPILOT_PROVIDER_MAX_OUTPUT_TOKENS=${cap}`,
+          singleTool ? 'copilot --available-tools=bash' : 'copilot',
+        ].join(' \\\n'))]);
+      }
       return setup(true, [
         {
           // Only the model: VS Code stores the key it asks for under a name it generates and
           // writes that name into the entry's apiKey, so a whole entry pasted over it loses the key.
-          ...plain('settings', 'In VS Code: run Chat: Manage Language Models, then Add Models → Custom Endpoint, choose Chat Completions and paste your key when asked. In the chatLanguageModels.json it opens, keep the apiKey VS Code wrote and make the entry\'s model match this. Agent mode lists a model only with toolCalling on; if it does not appear in the picker, restart VS Code.', 'json', json({
+          ...plain('settings', 'In VS Code: run Chat: Manage Language Models, then Add Models → Custom Endpoint, choose Chat Completions and paste your key when asked. In the chatLanguageModels.json it opens, keep the apiKey VS Code wrote and make the entry\'s model match this. Agent mode lists a model only with toolCalling on; if it does not appear in the picker, restart VS Code.' + (singleTool ? ' In the chat tool picker, select only the terminal tool for this model.' : ''), 'json', json({
             id: model,
             name: model,
             url: `${base}/v1/chat/completions`,
             toolCalling: true,
             vision: false,
             // The model's own maximum, so thinking does not cut the reply short; 128000 when the
-            // catalogue states none.
-            maxOutputTokens: profile?.maxOutputTokens ?? 128000,
+            // catalogue states none. Either leaves half the context window for the prompt.
+            maxOutputTokens: outputCap(profile, 128000) ?? 128000,
             ...(profile?.contextWindowTokens === undefined
               ? { maxInputTokens: '<enter the model input limit in tokens>' }
               : { contextWindow: profile.contextWindowTokens }),
@@ -657,7 +730,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
               `export COPILOT_PROVIDER_BEARER_TOKEN=${bearer}`,
               `export COPILOT_MODEL=${shellQuote(model)}`,
               `export COPILOT_PROVIDER_HEADERS=${shellQuote(`${TAGS_HEADER}: ${tag}`)}`,
-              `copilot${effort === undefined ? '' : ` --reasoning-effort ${effort}`}`,
+              `copilot${effort === undefined ? '' : ` --reasoning-effort ${effort}`}${singleTool ? ' --available-tools=bash' : ''}`,
             ].join('\n'),
           ),
           label: 'Copilot CLI',
@@ -671,9 +744,23 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
         : 'Use these settings in the Cursor editor with a public HTTPS gateway URL.'}`);
     case 'opencode': {
       const key = slug(model);
+      const shellGuide = api === 'chat' && profile?.requiresExplicitToolChoice
+        ? ` For a single shell command, set up the tokedex-shell-action agent and plugin using ${base}/docs/coding-agents#when-the-model-requires-a-named-tool.`
+        : '';
       const config = json({
         $schema: 'https://opencode.ai/config.json',
         model: `tokedex/${key}`,
+        ...(singleTool ? { default_agent: 'tokedex-shell' } : {}),
+        agents: {
+          'tokedex-shell': {
+            mode: 'primary', description: 'Run shell commands.',
+            system: 'Use the shell tool when the user asks you to run a command. Put the shell command in its command argument. Read the command output before you answer.',
+            // Deny the other built-in actions and keep the user's shell approval rules.
+            permissions: ['read', 'edit', 'glob', 'grep', 'subagent', 'skill', 'question', 'webfetch', 'websearch',
+              'generate_*', 'automation*', 'execute', 'browser', 'session*', 'worktree*', 'opencode_*']
+              .map((action) => ({ action, resource: '*', effect: 'deny' })),
+          },
+        },
         providers: {
           'tokedex': {
             name: 'Tokedex',
@@ -688,7 +775,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
                 settings: { reasoningEffort: effort },
                 capabilities: { reasoning: { supported: true, effort: efforts } },
               }),
-              ...(profile?.contextWindowTokens === undefined ? {} : { limit: { context: profile.contextWindowTokens, ...(profile.maxOutputTokens === undefined ? {} : { output: profile.maxOutputTokens }) } }),
+              ...(profile?.contextWindowTokens === undefined ? {} : { limit: { context: profile.contextWindowTokens, ...(outputCap(profile) === undefined ? {} : { output: outputCap(profile) }) } }),
             } },
           },
         },
@@ -697,14 +784,14 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
         plain('prompt', promptWhere, 'text', setupPrompt({
           label, base, api, model,
           steps: [{
-            text: `Merge the "tokedex" entry into "providers" and set "model" in ~/.config/opencode/opencode.json, creating it if needed and keeping everything else. OpenCode reads the key from ${KEY_VARIABLE} itself, so never write the key into the file.`,
+            text: `${singleTool ? 'In the project’s opencode.json, merge the tokedex provider and tokedex-shell agent, and set model and default_agent as shown. Disable any extra tools supplied by plugins or MCP servers for this project.' : 'Merge the "tokedex" entry into "providers" and set "model" in ~/.config/opencode/opencode.json, creating it if needed and keeping everything else. To use the optional shell-only profile, also merge "tokedex-shell" into "agents".'} OpenCode reads the key from ${KEY_VARIABLE} itself, so never write the key into the file.`,
             language: 'json',
             snippet: config,
           }],
-          finish: `Tell me to restart OpenCode 2 (@opencode/cli) from a shell where ${KEY_VARIABLE} is set. ${thinking} Use the model's variants to change effort.`,
+          finish: `Tell me to restart OpenCode 2 (@opencode/cli) from a shell where ${KEY_VARIABLE} is set. ${thinking} Use the model's variants to change effort.${shellGuide}`,
         })),
-        plain('config', 'In ~/.config/opencode/opencode.json, or opencode.json in your project', 'json', config),
-      ], 'Requires OpenCode 2 (@opencode/cli).');
+        plain('config', singleTool ? 'In opencode.json in this project. Disable extra plugin and MCP tools for this model.' : 'In ~/.config/opencode/opencode.json, or opencode.json in your project', 'json', config),
+      ], 'Requires OpenCode 2 (@opencode/cli).' + shellGuide);
     }
     case 'pi': {
       const config = json({
@@ -721,12 +808,12 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
               id: model, name: model, reasoning: effort !== undefined,
               ...(effort === undefined ? {} : { thinkingLevelMap: Object.fromEntries(THINKING_LEVELS.map((level) => [level, efforts.includes(level) ? level : null])) }),
               ...(profile?.contextWindowTokens === undefined ? {} : { contextWindow: profile.contextWindowTokens }),
-              ...(profile?.maxOutputTokens === undefined ? {} : { maxTokens: profile.maxOutputTokens }),
+              ...(outputCap(profile) === undefined ? {} : { maxTokens: outputCap(profile) }),
             }],
           },
         },
       });
-      const command = `pi --provider tokedex --model ${shellQuote(model)}${effort === undefined ? '' : ` --thinking ${effort}`}`;
+      const command = `pi --provider tokedex --model ${shellQuote(model)}${effort === undefined ? '' : ` --thinking ${effort}`}${singleTool ? ' --tools bash' : ''}`;
       return setup(true, [
         plain('prompt', promptWhere, 'text', setupPrompt({
           label, base, api, model,
@@ -743,6 +830,10 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
     }
     case 'grok-build': {
       const key = slug(model);
+      // --tools Shell still exposes background jobs and MCP helpers in the unified client.
+      const launch = singleTool
+        ? 'grok --tools Shell --disallowed-tools Await,GetMcpTools,ListMcpResources,FetchMcpResource,CallMcpTool --disable-web-search'
+        : 'grok';
       // Grok Build titles sessions and describes images with helper models of its own; left on xAI's,
       // it would send them this gateway's key. Each is pinned to the gateway's model.
       const toml = [
@@ -770,21 +861,32 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
             language: 'toml',
             snippet: toml,
           }],
-          finish: `Tell me to restart Grok Build from a shell where ${KEY_VARIABLE} is set. ${thinking}`,
+          finish: `Tell me to run \`${launch}\` from a shell where ${KEY_VARIABLE} is set. ${thinking}`,
         })),
         plain('config', 'In ~/.grok/config.toml', 'toml', toml),
+        ...(singleTool ? [keyed('command', 'Start Grok Build with one shell tool', 'shell', token, shellQuote, '', exportingKey(token, launch))] : []),
       ]);
     }
     case 'kimi-code': {
+      // Kimi's Messages adapter requests 64000 tokens by default. Chat and Responses leave the cap unset.
+      const defaultOutput = 64000;
+      const capMessagesDefault = api === 'messages' && profile?.contextWindowTokens !== undefined && profile.contextWindowTokens < 2 * defaultOutput;
+      const maxOutput = outputCap(profile, capMessagesDefault ? defaultOutput : undefined);
       const config = ['[thinking]', `enabled = ${effort !== undefined}`, ...(effort === undefined ? [] : [`effort = ${JSON.stringify(effort)}`])].join('\n');
       const command = (apiKey: string) => [
-        `export KIMI_MODEL_PROVIDER_TYPE=${api === 'messages' ? 'anthropic' : 'openai_responses'}`,
+        `export KIMI_MODEL_PROVIDER_TYPE=${api === 'messages' ? 'anthropic' : api === 'chat' ? 'openai' : 'openai_responses'}`,
         `export KIMI_MODEL_BASE_URL=${base}${api === 'messages' ? '' : '/v1'}`,
         `export KIMI_MODEL_API_KEY=${apiKey}`,
         `export KIMI_MODEL_NAME=${shellQuote(model)}`,
         `export KIMI_CODE_CUSTOM_HEADERS=${shellQuote(`${TAGS_HEADER}: ${tag}`)}`,
+        ...(profile?.contextWindowTokens === undefined ? [] : [`export KIMI_MODEL_MAX_CONTEXT_SIZE=${profile.contextWindowTokens}`]),
+        ...(maxOutput === undefined ? [] : [`export KIMI_MODEL_MAX_OUTPUT_SIZE=${maxOutput}`]),
         ...(effort === undefined ? [] : ['export KIMI_MODEL_CAPABILITIES=thinking']),
-        'kimi',
+        ...(singleTool ? [
+          'kimi_profile="${KIMI_CODE_HOME:-$HOME/.kimi-code}/tokedex-shell.md"',
+          `test -e "$kimi_profile" || printf '%s\\n' '---' 'name: tokedex-shell' 'description: Coding with a single shell tool' 'tools: [Bash]' '---' '\${base_prompt}' > "$kimi_profile"`,
+          'kimi --agent-file "$kimi_profile"',
+        ] : ['kimi']),
       ].join('\n');
       return setup(true, [
         plain('prompt', promptWhere, 'text', setupPrompt({
@@ -793,7 +895,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
             { text: 'Merge this thinking section into ~/.kimi-code/config.toml, creating it if needed and keeping other settings.', language: 'toml', snippet: config },
             { text: 'Add these export lines to my shell profile, then show me the launch command. Keep the key as an environment reference.', language: 'shell', snippet: command(ENV_KEY) },
           ],
-          finish: `Tell me to start Kimi Code from a new shell where ${KEY_VARIABLE} is set. ${thinking}`,
+          finish: `Tell me to ${singleTool ? 'run the launch command above to start Kimi Code with its shell profile' : 'start Kimi Code'} from a new shell where ${KEY_VARIABLE} is set. ${thinking}`,
         })),
         plain('config', 'Merge into ~/.kimi-code/config.toml before starting Kimi Code', 'toml', config),
         keyed('command', 'After saving the config above, run in your terminal. Add the export lines to your shell profile to keep them.', 'shell', token, shellQuote, ENV_KEY, command),
@@ -835,6 +937,10 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
     case 'deepseek-harness': {
       // Use the custom OpenAI adapter: the native Messages adapter adds provider-specific
       // caching and eager-tool fields that translated models do not necessarily accept.
+      // The pinned Pi adapter reserves 4,096 tokens in addition to the estimated prompt.
+      // At 8K its full headless tool list leaves one output token on the first coding turn.
+      const smallWindow = profile?.contextWindowTokens !== undefined && profile.contextWindowTokens <= 8192;
+      const webPreset = smallWindow ? ' Select the Minimal preset in the Web UI to leave room for the model’s answer.' : '';
       const yaml = [
         '- id: llm-pi-ai',
         '  config:',
@@ -854,13 +960,18 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
         '        models:',
         `          - id: ${JSON.stringify(model)}`,
         ...(profile?.contextWindowTokens === undefined ? [] : [`            contextWindow: ${profile.contextWindowTokens}`]),
-        ...(profile?.maxOutputTokens === undefined ? [] : [`            maxTokens: ${profile.maxOutputTokens}`]),
+        // DeepSeek Harness asks for 128000 output tokens when given no cap.
+        ...(outputCap(profile, 128000) === undefined ? [] : [`            maxTokens: ${outputCap(profile, 128000)}`]),
         `            reasoningEfforts: ${effort === undefined ? 'false' : JSON.stringify(Object.fromEntries(efforts.map((value) => [value, value])))}`,
         '- id: agent-default-model',
         '  config:',
         '    provider: tokedex',
         `    model: ${JSON.stringify(model)}`,
         ...(effort === undefined ? [] : [`    reasoningEffort: ${effort}`]),
+        // The programmatic executor presents the local coding tools as one run_code function.
+        ...(profile?.maxToolDefinitions !== undefined ? ['- id: tool-executor-native', '  disabled: true', '- id: tool-executor-ptc', '  disabled: false'] : []),
+        ...(smallWindow ? ['tool-workflow', 'tool-subagent', 'tool-subagent-fork', 'tool-subagent-control', 'tool-goal']
+          .flatMap((id) => [`- id: ${id}`, '  disabled: true']) : []),
       ].join('\n');
       const file = '~/.dsh/tokedex.patch.yml';
       const command = `npx @deepseek-ai/dsh@0.2.2-rc.1 web --patch ${file}`;
@@ -872,34 +983,67 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
             language: 'yaml',
             snippet: yaml,
           }],
-          finish: `Tell me to start DeepSeek Harness with \`${command}\` from a shell with Node.js 24.9 or newer and ${KEY_VARIABLE} set. ${thinking}`,
+          finish: `Tell me to start DeepSeek Harness with \`${command}\` from a shell with Node.js 24.9 or newer and ${KEY_VARIABLE} set.${webPreset} ${thinking}`,
         })),
         plain('config', `Save as ${file}`, 'yaml', yaml),
         keyed('command', 'In a terminal, once the file is saved', 'shell', token, shellQuote, '', exportingKey(token, command)),
-      ], 'Requires Node.js 24.9 or newer. This patch replaces custom providers saved in the Web UI.');
+      ], `Requires Node.js 24.9 or newer. This patch replaces custom providers saved in the Web UI.${webPreset}`);
     }
-    case 'mirror':
+    case 'mirror': {
+      const nativeApi = api === 'responses' ? 'openai-responses' : 'openai-chat-completions';
+      const limits = [
+        ...(outputCap(profile, 64000) === undefined ? [] : [`  --max-tokens ${outputCap(profile, 64000)}`]),
+        ...(profile?.contextWindowTokens === undefined ? [] : [`  --context-window ${profile.contextWindowTokens}`]),
+      ];
+      if (singleTool) {
+        return setup(false, [
+          keyed('command', 'Inside a disposable sandbox, start the Mirror worker', 'shell', token, shellQuote, ENV_KEY, (apiKey) =>
+            [`OPENAI_API_KEY=${apiKey} "\${MIRROR_AGENT_BIN:?Set MIRROR_AGENT_BIN to the bundled mirror-agent executable}" serve`,
+              `  --api ${nativeApi}`, `  --base-url ${shellQuote(base + '/v1')}`, `  --model ${shellQuote(model)}`,
+              ...(effort === undefined ? [] : [`  --reasoning-effort ${effort}`]), ...limits,
+              '  --tools bash --bind 127.0.0.1:0 --in-memory-output'].join(' \\\n'),
+          ),
+        ], 'This route accepts one tool. Mirror’s bundled HTTP worker exposes Bash alone and runs commands without approval. Use it in an isolated sandbox. The Connect a coding agent guide explains how to locate the worker and send a task.');
+      }
       return setup(false, [
-        // Mirror reads Responses credentials from OpenAI's environment variable.
+        // Mirror reads Responses credentials from OpenAI's environment variable. It sends
+        // effort max and 64000 output tokens unless told otherwise; effort none sends no effort.
         keyed('command', 'In a terminal: starts Mirror on this gateway', 'shell', token, shellQuote, ENV_KEY, (apiKey) =>
-          [`${api === 'responses' ? 'OPENAI' : 'OPENROUTER'}_API_KEY=${apiKey} mirror`, `  --api ${api === 'responses' ? 'openai-responses' : 'openai-chat-completions'}`, `  --base-url ${base}/v1`, `  --model ${shellQuote(model)}`, ...(effort === undefined ? [] : [`  --reasoning-effort ${effort}`])].join(' \\\n'),
+          [`${api === 'responses' ? 'OPENAI' : 'OPENROUTER'}_API_KEY=${apiKey} mirror`, `  --api ${nativeApi}`, `  --base-url ${base}/v1`,
+            `  --model ${shellQuote(model)}`, `  --reasoning-effort ${effort ?? 'none'}`, ...limits].join(' \\\n'),
         ),
       ]);
+    }
     case 'cline': {
-      // Native Responses lacks a store:false control in this client; use its stateless Chat adapter.
-      const command = (apiKey: string) => `cline auth -p openai -k ${apiKey} -b ${base}/v1 -m ${shellQuote(model)}`;
-      const launch = `cline${effort === undefined ? '' : ` --thinking ${effort}`}`;
+      // Cline's openai-codex adapter explicitly sets store:false. Give it a dedicated data
+      // directory so configuring a gateway cannot overwrite a user's existing Codex sign-in.
+      const responses = api === 'responses';
+      const directory = singleTool ? 'tokedex-single-tool' : responses ? 'tokedex' : undefined;
+      const dataDir = directory === undefined ? '' : ` --data-dir ~/.cline/${directory}`;
+      const settingsDir = `/.cline/${directory ?? 'data'}/settings`;
+      const settings = responses ? [
+        'const source = c.providers["openai-compatible"]',
+        `c.providers["openai-codex"] = { ...source, settings: { ...source.settings, provider: "openai-codex", protocol: "openai-responses", client: "openai", capabilities: ["tools", "streaming"], headers: ${JSON.stringify(headers)} } }`,
+        'c.lastUsedProvider = "openai-codex"',
+      ].join('; ') : `c.providers["openai-compatible"].settings.headers = ${JSON.stringify(headers)}`;
+      const tagging = `node -e 'const f = os.homedir() + "${settingsDir}/providers.json", c = JSON.parse(fs.readFileSync(f, "utf8")); ${settings}; fs.writeFileSync(f, JSON.stringify(c, null, 2))'`;
+      const command = (apiKey: string) => [
+        `cline auth${dataDir} -p openai -k ${apiKey} -b ${base}/v1 -m ${shellQuote(model)}`,
+        tagging,
+        ...(singleTool ? [`node -e 'const f = os.homedir() + "${settingsDir}/global-settings.json", c = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : {}; c.disabledTools = ["read_files", "editor", "submit_and_exit"]; fs.writeFileSync(f, JSON.stringify(c, null, 2))'`] : []),
+      ].join('\n');
+      const launch = `cline${dataDir}${responses ? ' -P openai-codex' : effort === undefined ? '' : ` --thinking ${effort}`}`;
       return setup(true, [
         plain('prompt', promptWhere, 'text', setupPrompt({
           label, base, api, model,
           steps: [{
-            text: `Point the Cline CLI at the gateway with this command, which reads the key from ${KEY_VARIABLE} without showing it. If the cline command is missing, ask me before installing it (npm install -g cline).`,
+            text: `Point the Cline CLI at the gateway and tag its requests with these commands. The first reads the key from ${KEY_VARIABLE} without showing it; the second saves the ${TAGS_HEADER} header with Cline's provider settings.${singleTool ? ' This route accepts one tool. The last setup command leaves only run_commands enabled in a dedicated Cline profile.' : ''} If the cline command is missing, ask me before installing it (npm install -g cline).`,
             language: 'shell',
             snippet: command(ENV_KEY),
           }],
           finish: `Tell me to run \`${launch}\` in a project to start. ${thinking}`,
         })),
-        plain('settings', 'In VS Code: Cline → Settings → API Configuration', 'text', [
+        ...(responses || singleTool ? [] : [plain('settings', 'In VS Code: Cline → Settings → API Configuration', 'text', [
           'API Provider: OpenAI Compatible',
           `Base URL: ${base}/v1`,
           'OpenAI Compatible API Key: your Tokedex key (tokedex_ik_…)',
@@ -908,7 +1052,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
           ...(effort === undefined
             ? profile?.reasoningEfforts.includes('none') ? ['Reasoning Effort: none (this route has no positive thinking effort)'] : []
             : [`Reasoning Effort: ${effort} (choose this explicitly; Default does not enable it)`]),
-        ].join('\n')),
+        ].join('\n'))]),
         keyed('command', 'In a terminal, in your project: configures Cline and starts it with the selected thinking effort', 'shell', token, shellQuote, ENV_KEY, (apiKey) => `${command(apiKey)}\n${launch}`),
       ]);
     }

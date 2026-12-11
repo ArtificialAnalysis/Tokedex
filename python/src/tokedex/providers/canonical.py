@@ -18,6 +18,7 @@ from tokedex.catalogue import load_provider_facts
 from tokedex.codecs.bedrock_converse import CONVERSE
 from tokedex.codecs.bedrock_converse import KNOWN_EVENTS as CONVERSE_EVENTS
 from tokedex.codecs.canonical import (
+    CHAT,
     GOOGLE,
     MESSAGES,
     RESPONSES,
@@ -35,6 +36,7 @@ from tokedex.codecs.custom_tools import xai_custom_tool_names
 from tokedex.codecs.shared.errors import (
     classify_protocol_http_status,
     google_credential_fault,
+    google_retry_delay_ms,
     google_signed_state_rejected,
     known_anthropic_error_type,
     known_google_status,
@@ -161,6 +163,7 @@ def scope_prompt_cache(
     scope: str | None,
     *,
     header: str | None = None,
+    chat_body_key: bool = False,
 ) -> dict[str, str]:
     cache: Json = request.get("promptCache") or Json()
     # Every Responses host but xAI (whose codec maps the canonical key) takes the final
@@ -169,9 +172,13 @@ def scope_prompt_cache(
         dialect == "openai.responses" and provider != "xai"
     )
     key = body.get("prompt_cache_key") if openai_body else cache.get("key")
+    if chat_body_key:
+        key = body.get("prompt_cache_key", key)
     if key is None:
         return {}
-    scoped_body = openai_body or (provider == "xai" and dialect == "openai.responses")
+    scoped_body = (
+        openai_body or chat_body_key or (provider == "xai" and dialect == "openai.responses")
+    )
     if header is None and not scoped_body:
         return {}
     if scope is None or not isinstance(key, str):
@@ -519,6 +526,8 @@ async def stream_events(
                     )
             try:
                 for event in decoder.feed(value, record.event):
+                    if decoder.dialect == CHAT and _failed_turn_event(event):
+                        raise _failed_turn_error(decoder.provider, decoder.model)
                     event = scrubbed_event(event, secrets)
                     if ctx.cancel.aborted:
                         raise NetworkError(
@@ -533,10 +542,40 @@ async def stream_events(
             except (ValueError, KeyError, IndexError, CanonicalValidationError) as error:
                 raise invalid_response(decoder.provider, decoder.model, error) from error
     try:
-        for event in decoder.finish():
-            yield scrubbed_event(event, secrets)
+        finished = list(decoder.finish())
     except (ValueError, CanonicalValidationError) as error:
         raise invalid_response(decoder.provider, decoder.model, error) from error
+    for event in finished:
+        if decoder.dialect == CHAT and _failed_turn_event(event):
+            raise _failed_turn_error(decoder.provider, decoder.model)
+        yield scrubbed_event(event, secrets)
+
+
+# A host that documents a failed-turn finish reason (Mistral's `error`) failed upstream, so a
+# Group may retry or fall back.
+def _failed_turn(response: CanonicalResponse) -> bool:
+    return response.status == "failed" and (response.termination or {}).get("reason") == "error"
+
+
+def _failed_turn_event(event: object) -> bool:
+    if (
+        not isinstance(event, ModelStreamEvent)
+        or getattr(event.event, "type", None) != "response.failed"
+    ):
+        return False
+    response = getattr(event.event, "response", None)
+    return isinstance(response, CanonicalResponse) and _failed_turn(response)
+
+
+def _failed_turn_error(provider: str, model: str) -> ServerError:
+    return ServerError(
+        ProviderErrorData(
+            subkind="ServerError",
+            provider=provider,
+            model=model,
+            message=f"{provider}: upstream ended the turn with an error",
+        )
+    )
 
 
 # The upstream's own text on a decoded response or stream event besides model output: a failed
@@ -706,6 +745,8 @@ def http_error(
     retry = protocol_retry_after_ms(
         dialect, response.headers.get("retry-after"), response.headers.get("retry-after-ms")
     )
+    if retry is None and dialect == GOOGLE and is_object(error):
+        retry = google_retry_delay_ms(error.get("details"))
     data = ProviderErrorData.model_validate(
         {
             "subkind": subkind,
@@ -1162,6 +1203,8 @@ class CanonicalClient:
                     )
             except (ValueError, KeyError, IndexError, CanonicalValidationError) as error:
                 raise invalid_response(self.name, request.model, error) from error
+            if self.dialect == CHAT and any(_failed_turn(item) for item in decoded.responses):
+                raise _failed_turn_error(self.name, request.model)
             decoded = scrubbed_invocation(decoded, secrets)
             if self._keep_raw or self._metadata_namespace:
                 for response_value in decoded.responses:

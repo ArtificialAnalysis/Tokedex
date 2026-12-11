@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "bedrock-degradations/refused-metadata-under-strict",
+  "source": "a caller on a Bedrock model has what Bedrock cannot take dropped or rewritten, each reported, and refused under strict > refused metadata under strict",
+  "authority": "differential-bedrock-degradations",
+  "credentials": {
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "amazon/ergo-1.0",
+        "max_tokens": 64,
+        "metadata": {
+          "user_id": "{\"device_id\":\"fixture\"}"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "issuePath": "$.metadata"
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

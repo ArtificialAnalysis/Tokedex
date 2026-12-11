@@ -240,20 +240,10 @@ test("heterogeneous Copilot ModelGroups distinguish first-Group losses from all-
   for (const target of ["gateway", "worker"] as const) {
     const rules = admissionRules(scope.cells, scope, target);
     const expected = [
-      [
-        "approximate-first",
-        "agent-tool-turn",
-        "strict",
-        "tool-requires-best-effort",
-      ],
+      ["approximate-first", "agent-tool-turn", "strict", undefined],
       ["approximate-first", "agent-tool-turn", "best_effort", undefined],
       ["native-first", "agent-tool-turn", "strict", undefined],
-      [
-        "unbound-first",
-        "agent-tool-turn",
-        "strict",
-        "reasoning-effort-unadmitted",
-      ],
+      ["unbound-first", "agent-tool-turn", "strict", undefined],
       ["unbound-first", "agent-tool-turn", "best_effort", undefined],
       ["limited-first", "agent-tool-turn", "strict", undefined],
       ["limited-first", "agent-native-compaction", "strict", undefined],
@@ -508,6 +498,7 @@ import {
   buildMatrix,
   buildReasoningToolCells,
   cellKey,
+  CODING_AGENT_FIX_CELLS,
   FIDELITIES,
   GEMINI_4_CELLS,
   GEMINI_4_SLUGS,
@@ -515,6 +506,7 @@ import {
   hostDirectMatrixSlugs,
   hostDirectPublicIds,
   hostDirectSlugs,
+  MATRIX_SLUGS,
 } from "../matrix/cells.ts";
 import {
   OPENAI_COMPATIBLE_HOSTS,
@@ -525,7 +517,11 @@ import { MESSAGES_HOSTS } from "@tokedex/provider-configuration/messages-hosts";
 import { servesCalls } from "../../../packages/gateway/src/compiled/served-groups.fixtures.ts";
 import { readCatalogue } from "../config/catalogue.ts";
 import { TEST_CATALOGUE_PATH } from "../config/paths.ts";
-import { PROTOCOLS, SCENARIOS } from "../matrix/dimensions.ts";
+import {
+  HEADLESS_AGENT_CLIENTS,
+  PROTOCOLS,
+  SCENARIOS,
+} from "../matrix/dimensions.ts";
 import { staticLimitation } from "../matrix/static-limitations.ts";
 import {
   admissionRules,
@@ -1131,18 +1127,29 @@ test("representative routes retain client, fidelity and continuation boundaries"
     // A direct host's slug whose Responses Group runs over other members than
     // its Chat Group is a Responses route of its own, with Responses cells this
     // reconstruction from Chat, Messages and the reasoning-tool cells does not
-    // describe, so it takes the general expectation below, as x-ai/grok-4.7
-    // always has. Said as the route it is rather than as a list of model ids:
-    // batch 4 gives kimi-k2.6, grok-4.20, grok-4.3, grok-4.5 and both Llamas
-    // one each, and the next batch will give more.
+    // describe, so it takes the general expectation below. Said as the route
+    // it is rather than as a list of model ids: batch 4 gives kimi-k2.6 and
+    // both Llamas one each, and the next batch will give more. A curated
+    // matrix slug (x-ai/grok-4.7) is never a direct host's slug in the matrix,
+    // whatever its routes, so it takes the general expectation too.
     const chatRoute = route(slug, "openai.chat-completions");
     const responsesRoute = route(slug, "openai.responses");
     if (
       directSlugs.has(slug) &&
+      !MATRIX_SLUGS.includes(slug) &&
       chatRoute !== "none" &&
       (responsesRoute === "none" || responsesRoute === chatRoute)
     ) {
-      const directCells = cells.filter((cell) => cell.slug === slug);
+      // A headless agent's Chat turn is a row of its own, checked with the
+      // curated rows, as are the coding-agent fix cells.
+      const directCells = cells.filter(
+        (cell) =>
+          cell.slug === slug &&
+          !(HEADLESS_AGENT_CLIENTS as readonly string[]).includes(
+            cell.client,
+          ) &&
+          !CODING_AGENT_FIX_CELLS.includes(cell.id),
+      );
       const directIds = [];
       for (const [scenario, client] of [
         ["non-agent-one-shot", "curl"],
@@ -1227,6 +1234,14 @@ test("representative routes retain client, fidelity and continuation boundaries"
     "stirrup-agent": ["responses", "chat-completions"],
     stirrup: ["responses", "chat-completions"],
     curl: allProtocols,
+    opencode: ["responses", "chat-completions"],
+    pi: ["responses", "chat-completions"],
+    "grok-build": ["responses", "chat-completions"],
+    "kimi-code": ["responses", "messages"],
+    "mistral-vibe": ["responses"],
+    "deepseek-harness": ["responses", "chat-completions"],
+    mirror: ["responses", "chat-completions"],
+    cline: ["chat-completions"],
   };
   const coordinates = SCENARIOS.flatMap((scenario) =>
     scenario.clients.flatMap((client) =>
@@ -1350,6 +1365,23 @@ test("representative routes retain client, fidelity and continuation boundaries"
       both,
     ],
     ["agent-tool-turn", "copilot-cli", ["responses"], compatible, both],
+    // Each headless agent: one strict tool turn per API its dashboard setup
+    // speaks, Chat on a model whose providers speak Chat.
+    ...HEADLESS_AGENT_CLIENTS.flatMap((client): Row[] =>
+      nativeProtocols[client]!.map((protocol) => [
+        "agent-tool-turn",
+        client,
+        [protocol],
+        [
+          protocol === "messages"
+            ? "anthropic/claude-haiku-5.5"
+            : protocol === "chat-completions"
+              ? "deepseek/deepseek-v4-flash"
+              : "openai/gpt-6-luna",
+        ],
+        ["strict"],
+      ]),
+    ),
     ...buildReasoningToolCells(catalogue, [
       ...routes,
       ...Object.values(hostDirectMatrixSlugs()).flat(),
@@ -1499,10 +1531,13 @@ test("representative routes retain client, fidelity and continuation boundaries"
   );
   assert.ok(directGroups.length > 0);
   assert.ok(directGroups.length < servedDirect.length);
+  // The headless agents run only their curated routes above.
+  const headless = new Set<string>(HEADLESS_AGENT_CLIENTS);
   for (const group of directGroups)
     for (const coordinate of coordinates)
       if (
         dialectOf[coordinate.protocol] === group.clientDialectId &&
+        !headless.has(coordinate.client) &&
         !refused.includes(Object.values(coordinate).join("::"))
       )
         for (const fidelity of both)
@@ -1515,6 +1550,7 @@ test("representative routes retain client, fidelity and continuation boundaries"
           );
   // The custom-tool witness cells are the only cells their slugs carry.
   for (const id of GEMINI_4_CELLS) expected.add(id);
+  for (const id of CODING_AGENT_FIX_CELLS) expected.add(id);
   assert.deepEqual(cells.map((cell) => cell.id).sort(), [...expected].sort());
   // Completeness and execution disposition are separate contracts: a present
   // cell must not silently become runnable (or refused) when the matrix grows.

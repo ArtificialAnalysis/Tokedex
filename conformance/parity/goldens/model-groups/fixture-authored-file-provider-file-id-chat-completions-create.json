@@ -31,14 +31,14 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-chat-completions--chat-latest--default",
-          "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "chat-latest",
+          "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "gpt-5.3-codex",
           "x-tokedex-provider": "openai",
           "x-tokedex-strategy": "fixture-policy-authored-file"
         },
         "body": {
-          "id": "upstream-fixture",
+          "id": "resp_fixture",
           "object": "chat.completion",
           "created": 1767225600,
           "model": "fixture/authored-file",
@@ -65,22 +65,22 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.openai.com/v1/chat/completions",
+      "url": "https://api.openai.com/v1/responses",
       "body": {
-        "model": "chat-latest",
-        "messages": [
+        "model": "gpt-5.3-codex",
+        "input": [
           {
+            "type": "message",
             "role": "user",
             "content": [
               {
-                "type": "file",
-                "file": {
-                  "file_id": "file-fixture"
-                }
+                "type": "input_file",
+                "file_id": "file-fixture"
               }
             ]
           }
         ],
+        "store": false,
         "stream": false
       },
       "headers": {
@@ -107,7 +107,7 @@
         }
       ],
       "created": "$clock",
-      "id": "upstream-fixture",
+      "id": "resp_fixture",
       "model": "fixture/authored-file",
       "object": "chat.completion",
       "usage": {
@@ -117,5 +117,5 @@
       }
     }
   },
-  "caseDigest": "2e98e013759198c7b9e781cd8dcf57b1c7a430bc945fd72db601efaa25a06006"
+  "caseDigest": "86d843213203b7a2ccb6a28c9bfff76c787954ae47e190afa9248754bf4525c3"
 }

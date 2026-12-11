@@ -65,6 +65,31 @@ test("ordinary and phased Copilot compaction retain the same output-token budget
       (cell) =>
         cell.client === "copilot-cli" && cell.scenario === "agent-tool-turn",
     )!;
+    const live = clientEnvironment(
+      {
+        ...context,
+        modelSettings: {
+          efforts: [],
+          adaptiveThinking: false,
+          reasoningSummary: "none",
+          subAgents: false,
+        },
+      },
+      tool,
+      "/unused",
+    );
+    assert.equal(live.CLAUDE_CODE_MAX_CONTEXT_TOKENS, undefined);
+    assert.equal(live.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, undefined);
+    assert.equal(
+      clientEnvironment(context, compaction, "/unused")
+        .CLAUDE_AUTOCOMPACT_PCT_OVERRIDE,
+      "1",
+    );
+    assert.equal(
+      clientEnvironment(context, compaction, "/unused")
+        .CLAUDE_CODE_MAX_CONTEXT_TOKENS,
+      "16000",
+    );
     assert.equal(
       clientEnvironment(context, tool, "/unused")
         .COPILOT_PROVIDER_MAX_OUTPUT_TOKENS,

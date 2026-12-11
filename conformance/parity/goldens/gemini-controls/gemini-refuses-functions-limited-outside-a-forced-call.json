@@ -72,5 +72,5 @@
       "message": "invalid request body: $.toolConfig.functionCallingConfig: unsupported mode/allowedFunctionNames combination"
     }
   },
-  "caseDigest": "ba6cb92b5d677de21ec4fcf19849be4a68e52c69215578fb62d58cc7976b7bfb"
+  "caseDigest": "406774aa65cc9e902f540e5303ba909b713303eaeb20a63fd41ff345c06f76c3"
 }

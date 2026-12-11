@@ -283,49 +283,44 @@ function responseReply(
   ]);
 }
 
-function chatReply(model: string, call: number, tools: boolean): Response {
-  return Response.json({
-    id: `chat-${call}`,
-    object: "chat.completion",
-    created: 1,
+// The Chat Group is translated onto Responses: the upstream answers in Responses.
+function translatedChatReply(model: string, call: number, stream: boolean, tools: boolean): Response {
+  const message = {
+    type: "message",
+    id: "msg-1",
+    role: "assistant",
+    status: "completed",
+    content: [{ type: "output_text", text: "alpha", annotations: [] }],
+  };
+  const functionCall = {
+    type: "function_call",
+    id: "fc-1",
+    call_id: "call_weather",
+    name: "get_weather",
+    arguments: '{"city":"Paris"}',
+    status: "completed",
+  };
+  const response = {
+    id: `resp-${call}`,
+    object: "response",
+    created_at: 1,
     model,
-    choices: [
-      {
-        index: 0,
-        message:
-          tools && call === 1
-            ? {
-                role: "assistant",
-                content: null,
-                tool_calls: [
-                  {
-                    id: "call_weather",
-                    type: "function",
-                    function: {
-                      name: "get_weather",
-                      arguments: '{"city":"Paris"}',
-                    },
-                  },
-                ],
-              }
-            : { role: "assistant", content: "alpha" },
-        finish_reason: tools && call === 1 ? "tool_calls" : "stop",
-      },
-    ],
-    usage: { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3 },
-  });
-}
-
-function chatStream(model: string): Response {
-  return new Response(
-    [
-      `data: ${JSON.stringify({ id: "chat-stream", object: "chat.completion.chunk", created: 1, model, choices: [{ index: 0, delta: { content: "alpha" }, finish_reason: null }] })}\n\n`,
-      `data: ${JSON.stringify({ id: "chat-stream", object: "chat.completion.chunk", created: 1, model, choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}\n\n`,
-      `data: ${JSON.stringify({ id: "chat-stream", object: "chat.completion.chunk", created: 1, model, choices: [], usage: { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3 } })}\n\n`,
-      "data: [DONE]\n\n",
-    ].join(""),
-    { headers: { "content-type": "text/event-stream" } },
-  );
+    status: "completed",
+    output: [tools && call === 1 ? functionCall : message],
+    usage: { input_tokens: 2, output_tokens: 1, total_tokens: 3 },
+  };
+  if (!stream) return Response.json(response);
+  const part = { type: "output_text", text: "", annotations: [] };
+  return responseStream([
+    { type: "response.created", sequence_number: 0, response: { ...response, status: "in_progress", output: [] } },
+    { type: "response.output_item.added", sequence_number: 1, output_index: 0, item: { ...message, status: "in_progress", content: [] } },
+    { type: "response.content_part.added", sequence_number: 2, output_index: 0, item_id: message.id, content_index: 0, part },
+    { type: "response.output_text.delta", sequence_number: 3, output_index: 0, item_id: message.id, content_index: 0, delta: "alpha", logprobs: [] },
+    { type: "response.output_text.done", sequence_number: 4, output_index: 0, item_id: message.id, content_index: 0, text: "alpha", logprobs: [] },
+    { type: "response.content_part.done", sequence_number: 5, output_index: 0, item_id: message.id, content_index: 0, part: message.content[0] },
+    { type: "response.output_item.done", sequence_number: 6, output_index: 0, item: message },
+    { type: "response.completed", sequence_number: 7, response },
+  ]);
 }
 
 function anthropicReply(
@@ -481,8 +476,13 @@ function fakeNativeResponse(input: {
       scenario.kind.includes("reasoning"),
       scenario.cellId === "google-generate-content-streamed",
     );
-  if (scenario.cellId === "openai-chat-streamed")
-    return chatStream(deployment.upstreamModelId);
+  if (scenario.cellId.startsWith("openai-chat"))
+    return translatedChatReply(
+      deployment.upstreamModelId,
+      call,
+      scenario.cellId === "openai-chat-streamed",
+      isTool(scenario),
+    );
   if (
     scenario.cellId === "anthropic-messages-streamed" &&
     (scenario.kind === "stream-text-terminal" ||
@@ -506,9 +506,7 @@ function fakeNativeResponse(input: {
       stop_sequence: null,
       usage: { input_tokens: 0, output_tokens: 1 },
     });
-  return deployment.operations[0]?.providerDialectId === "anthropic.messages"
-    ? anthropicReply(deployment.upstreamModelId, call, isTool(scenario))
-    : chatReply(deployment.upstreamModelId, call, isTool(scenario));
+  return anthropicReply(deployment.upstreamModelId, call, isTool(scenario));
 }
 
 function caseBinding(
@@ -626,7 +624,7 @@ test(
       caseBinding(fixture, index, undefined, undefined, async request => {
         const scenario = POST_SDK_RICH_SCENARIOS_V2[index]!;
         const native = await request.clone().json() as Record<string, unknown>;
-        const key = scenario.cellId.startsWith('google-') ? 'generationConfig' : scenario.cellId.startsWith('anthropic') ? 'max_tokens' : scenario.cellId.startsWith('openai-responses') ? 'max_output_tokens' : 'max_completion_tokens';
+        const key = scenario.cellId.startsWith('google-') ? 'generationConfig' : scenario.cellId.startsWith('anthropic') ? 'max_tokens' : 'max_output_tokens';
         const limit = key === 'generationConfig' ? (native[key] as Record<string, unknown>).maxOutputTokens : native[key];
         assert.ok(typeof limit === 'number' && Number.isInteger(limit) && limit > 0 && limit <= 4096);
         captured.push({ caseId: scenario.id, url: request.url, body: native });

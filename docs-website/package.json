@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@10.34.9",
-  "description": "Documentation website for Tokedex — the multi-provider token router.",
+  "description": "Documentation for Tokedex, the open-source router and token management gateway from Artificial Analysis.",
   "engines": {
     "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
   },

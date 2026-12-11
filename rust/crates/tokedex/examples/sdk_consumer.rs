@@ -591,6 +591,7 @@ async fn execute(
                 max_output_tokens: call["input"]["maxOutputTokens"]
                     .as_u64()
                     .and_then(|n| u32::try_from(n).ok()),
+                seed: call["input"]["seed"].as_i64(),
                 ..Default::default()
             };
             let mut request = tokedex::RunRequest::new(model, prompt).options(run);

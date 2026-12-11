@@ -1,0 +1,156 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "bedrock-degradations/kimi-code-with-no-policy",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "amazon/nova-2-lite",
+          "max_tokens": 64,
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Look a key up",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              },
+              "cache_control": {
+                "type": "ephemeral"
+              }
+            }
+          ],
+          "thinking": {
+            "type": "disabled"
+          },
+          "metadata": {
+            "user_id": "fixture-user"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply ready."
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "amazon-bedrock-converse--global.amazon.nova-2-lite-v1:0--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.bedrock.reasoning_effort_omitted\",\"path\":\"$.reasoning.effort\",\"feature\":\"reasoning off switch\",\"action\":\"provider_default\",\"source\":\"reasoning.effort\",\"target\":\"provider_default\",\"reason\":\"This Group selects no reviewed way to ask this target for no reasoning, so the target decides for itself.\"},{\"code\":\"provider.degradation.bedrock.cache_control_omitted\",\"path\":\"$.promptCacheBreakpoint\",\"feature\":\"Anthropic prompt-cache breakpoint\",\"action\":\"omit\",\"source\":\"anthropic.messages.cache_control\",\"target\":\"provider_default\",\"reason\":\"The target dialect has no per-block cache breakpoint, so the caller-chosen boundaries are not forwarded.\"},{\"code\":\"provider.degradation.bedrock.request_metadata_omitted\",\"path\":\"$.metadata\",\"feature\":\"request metadata\",\"action\":\"omit\",\"source\":\"request.metadata\",\"target\":\"provider_default\",\"reason\":\"Converse request metadata is not carried, so the label is dropped rather than forwarded.\",\"providerProfileId\":\"amazon-bedrock-converse-default\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"amazon-bedrock-converse-default\"}",
+          "x-tokedex-model": "global.amazon.nova-2-lite-v1:0",
+          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "amazon/nova-2-lite",
+          "content": [
+            {
+              "type": "text",
+              "text": "ready λ"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/model/global.amazon.nova-2-lite-v1%3A0/converse",
+      "body": {
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "text": "Reply ready."
+              }
+            ]
+          }
+        ],
+        "inferenceConfig": {
+          "maxTokens": 64
+        },
+        "toolConfig": {
+          "tools": [
+            {
+              "toolSpec": {
+                "name": "lookup",
+                "description": "Look a key up",
+                "inputSchema": {
+                  "json": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type",
+        "x-amz-date"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "ready λ",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "amazon/nova-2-lite",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "b103962ac0aa81a24a851b355f25f7b645432795283fc3f420d457ca4f673b1b"
+}

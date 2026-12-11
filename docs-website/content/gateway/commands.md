@@ -112,6 +112,7 @@ Write `node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js` w
 | `TOKEDEX_DATABASE_URL` | Shared Postgres connection string; unset uses embedded files. Cannot be combined with `--store`. |
 | `TOKEDEX_REDIS_URL` | Shared Redis URL for a multi-replica deployment. |
 | `TOKEDEX_MASTER_KEY` | Replacement key for `master-key rotate`; never displayed. Other commands read it only to mask it from output; none reads it during `--dry-run`. |
+| `TOKEDEX_MASTER_KEY_SAVE` | `on` (default; also `1`, `true`, `yes`) or `off` (also `0`, `false`, `no`); with `off`, `master-key rotate` requires `TOKEDEX_MASTER_KEY`, never shows a key and leaves the saved master-key file alone. |
 | `TOKEDEX_CONTROL_JOURNAL_MODE` | Audit journal mode; the default refuses writes while a running gateway owns the store. |
 | `TOKEDEX_KEK_CUSTODY` | Provider credential encryption custody setting, resolved as the gateway does. |
 | `TOKEDEX_CATALOGUE_UPGRADE` | `auto` or `review`: whether start-up adopts a catalogue upgrade that passes review; `catalogue check` uses the same setting. |
@@ -142,7 +143,7 @@ Manage the master key.
 
 ### tokedex-gateway master-key rotate
 
-Replace the master key of an existing store. Reads the new key from `TOKEDEX_MASTER_KEY`, or, when both stdin and stdout are terminals, generates one, shows it once and confirms it by hidden re-entry (never from argv, a file or piped stdin). Refuses without a terminal and without `TOKEDEX_MASTER_KEY`. Refuses `--json` when both ends are terminals so a key never reaches JSON. Never prints a key in output. A running gateway keeps the old key until restarted.
+Replace the master key of an existing store. Reads the new key from `TOKEDEX_MASTER_KEY`, or, when both stdin and stdout are terminals, generates one, shows it once and confirms it by hidden re-entry (never from argv, a file or piped stdin). Refuses without a terminal and without `TOKEDEX_MASTER_KEY`, and without `TOKEDEX_MASTER_KEY` whenever `TOKEDEX_MASTER_KEY_SAVE` is off. Refuses `--json` when both ends are terminals so a key never reaches JSON. Never prints a key in output. Updates an existing saved master-key file in the state directory unless `TOKEDEX_MASTER_KEY_SAVE` is off. A running gateway keeps the old key until restarted.
 
 ```bash
 tokedex-gateway master-key rotate [flags]

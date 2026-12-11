@@ -47,7 +47,7 @@ pnpm -C packages/gateway-dashboard exec playwright test --project <suite>
 - CI runs both the Vitest project and the Playwright suites.
 
 Two more suites run with their own setup:
-- `pnpm -C packages/gateway-dashboard test:clients` drives the real Codex and Claude Code clients (`CODEX_BIN` and `CLAUDE_BIN`, which must exist) against a loopback provider. CI runs it with the pinned clients.
+- `pnpm -C packages/gateway-dashboard test:clients` runs the setup the Home panel generates for each coding agent through its real client, one tool turn per API against a loopback provider, and one for a model with no thinking effort: Codex and Claude Code (`CODEX_BIN` and `CLAUDE_BIN`, which must exist), and every other agent with a headless mode at the version `test/agent-clients.pins.json` names, found on `PATH`. Cursor has none, so it is not run. `node scripts/install-agent-clients.mjs --bin-dir <dir>` installs every pinned client; it writes outside the checkout, so run it locally only in a throwaway container. CI installs them and runs the suite on every pull request that changes the setups or the suite.
 - `TOKEDEX_TEST_GATEWAY_IMAGE=<image> corepack pnpm --filter @tokedex/gateway-dashboard test:operations` exercises the backup and restore recipes against a built gateway image, as CI does. Set `TOKEDEX_TEST_MANUAL=1` as well to select the NGINX HTTPS recipe, which needs Docker with Linux host networking.
 
 ## Screenshots and Pull Requests

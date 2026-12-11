@@ -2495,11 +2495,11 @@ async def test_compiled_cache_header_is_scoped_by_owner_model_and_public_key() -
         if row["trustedImplementationId"] == "fireworks.openai-compatible" and row["enabled"]
     }
     models = {
-        deployments[group["deploymentIds"][0]]["upstreamModelId"]: group["publicModelId"]
+        deployments[identifier]["upstreamModelId"]: group["publicModelId"]
         for group in compiled["deploymentGroups"]
-        if group["clientDialectId"] == "openai.responses"
-        and len(group["deploymentIds"]) == 1
-        and group["deploymentIds"][0] in deployments
+        if group["enabled"] and group["clientDialectId"] == "openai.responses"
+        for identifier in group["deploymentIds"]
+        if identifier in deployments
     }
     first, second = list(models.values())[:2]
     sent: list[httpx2.Request] = []

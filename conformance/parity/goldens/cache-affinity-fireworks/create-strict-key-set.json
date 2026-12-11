@@ -12,7 +12,7 @@
           "x-tokedex-fidelity-policy": "strict"
         },
         "body": {
-          "model": "nvidia/nemotron-3.5-lightning",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
           "input": "Hello",
           "prompt_cache_key": "会話 fixture"
         }
@@ -21,9 +21,9 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b--default",
+          "x-tokedex-deployment": "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1017--default",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+          "x-tokedex-model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
           "x-tokedex-provider": "fireworks",
           "x-tokedex-strategy": "routing.single.v1"
         },
@@ -31,7 +31,7 @@
           "id": "$identity-0",
           "object": "response",
           "created_at": 1,
-          "model": "nvidia/nemotron-3.5-lightning",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
           "status": "completed",
           "output": [
             {
@@ -69,7 +69,7 @@
       "method": "POST",
       "url": "https://api.fireworks.ai/inference/v1/chat/completions",
       "body": {
-        "model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
         "messages": [
           {
             "role": "user",
@@ -80,7 +80,7 @@
       },
       "headers": {
         "content-type": "application/json",
-        "x-session-affinity": "3c8b83906d9137351b21d742716606492c9327929e047d5b6e3318b083bbb94e"
+        "x-session-affinity": "83a595d06970b3a80fabfacbfd594d25931b99c245d461bc6dc31fbff66aecc6"
       },
       "headerNames": [
         "authorization",
@@ -94,7 +94,7 @@
     "result": {
       "created_at": 1,
       "id": "$identity-0",
-      "model": "nvidia/nemotron-3.5-lightning",
+      "model": "deepseek/deepseek-v4.1-flash-1017",
       "object": "response",
       "output": [
         {
@@ -126,5 +126,5 @@
       }
     }
   },
-  "caseDigest": "ac819b0ff80ebc962f0de983302c4f46e7cec032bc42c2ff8e270bca267bb38a"
+  "caseDigest": "77468f703a773e62158352495d1ec9465d1293c1f9eaeddb0eb18ec7daa12345"
 }

@@ -34,7 +34,7 @@ export const FIXTURE_PROVIDER_KEY = 'obvious-offline-fixture-key';
 
 /** Only clocks absent from the recorded answers can be host-minted. */
 export function generatedClocks(dialect: string, fixtures: readonly UpstreamExchange[]): string[] {
-  if (!['openai.responses', 'openai.chat-completions', 'anthropic.messages', 'google.generate-content'].includes(dialect)) return [];
+  if (!['openai.responses', 'openai.chat-completions', 'anthropic.messages', 'google.generate-content', 'cohere.chat', 'bedrock.converse'].includes(dialect)) return [];
   const fields = new Set(['created_at', 'completed_at']);
   const inspect = (payload: any): void => {
     if (payload === null || typeof payload !== 'object') return;

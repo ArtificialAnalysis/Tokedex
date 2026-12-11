@@ -107,25 +107,6 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
         refusalOnlyTargets: [target],
       }),
   ),
-  // Stirrup's strict Chat turns on gpt-6-luna: the legacy gateway never runs
-  // them (it posts OpenAI as Chat Completions) and the legacy Worker refuses
-  // them, so both compiled lanes hold them to their own refusal:
-  // gpt-5.6-luna takes Chat tools only with effort none.
-  // Compiled refusals: endpoint-2026-09-28T07-28-15-208Z-3c4c0a0b and
-  // endpoint-2026-09-28T07-35-52-484Z-8e667a87; legacy Worker refusals:
-  // endpoint-2026-09-28T07-17-16-281Z-d73e58c2 and its reversed run.
-  Object.freeze({
-    clients: Object.freeze(["stirrup-agent"]),
-    exactPaths: true,
-    fidelities: Object.freeze(["strict"]),
-    paths: Object.freeze(["$.reasoning.effort"]),
-    protocols: Object.freeze(["chat-completions"]),
-    refusalOnlyTargets: Object.freeze(["gateway-compiled", "worker-compiled"]),
-    runtimes: Object.freeze(["compiled"]),
-    scenarios: AGENT_SCENARIOS,
-    slugs: Object.freeze(["openai/gpt-6-luna"]),
-    status: 422,
-  }),
   // Claude Code sends adaptive thinking on every turn. The Messages Groups
   // over OpenAI and Google models have no carrier for a reasoning mode, so
   // strict refuses it before dispatch, naming $.reasoning.mode; legacy
@@ -321,28 +302,6 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
     slugs: Object.freeze(["x-ai/grok-4.7"]),
     status: 422,
   }),
-  // Copilot's strict Chat turns on gpt-6-luna are refused before dispatch at
-  // exactly $.reasoning.effort, as Stirrup's are above. main c6112800's own
-  // gpt-6-luna Group refused both cells the same way, with the same fixtures
-  // and client: offline replays endpoint-2026-11-23T09-31-55-997Z-a9c8cb2c
-  // (gateway, main) against endpoint-2026-11-23T09-26-52-911Z-d7550e4c
-  // (gateway, this branch), and endpoint-2026-11-23T09-36-05-230Z-88db0a05
-  // (Worker, main) against endpoint-2026-11-23T09-34-45-973Z-f6caafbb
-  // (Worker, this branch).
-  Object.freeze({
-    clients: Object.freeze(["copilot-cli"]),
-    exactPaths: true,
-    fidelities: Object.freeze(["strict"]),
-    paths: Object.freeze(["$.reasoning.effort"]),
-    protocols: Object.freeze(["chat-completions"]),
-    refusalOnlyTargets: Object.freeze(["gateway-compiled", "worker-compiled"]),
-    runtimes: Object.freeze(["compiled"]),
-    scenarios: AGENT_SCENARIOS,
-    slugs: Object.freeze(["openai/gpt-6-luna"]),
-    status: 422,
-    targets: Object.freeze(["gateway-compiled", "worker-compiled"]),
-    unservedOnly: true,
-  }),
   // Copilot's compaction turn names a reasoning effort, and Sarvam's
   // sarvam-105b, Liquid's lfm3-1.7b and Celeris's celeris-1 bind none, so
   // strict refuses it at admission, before dispatch, naming
@@ -395,13 +354,68 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
     // served, no 4xx anywhere, and the row classifies
     // client_compaction_unavailable, in gateway
     // endpoint-2026-12-02T07-19-28-590Z-25459012 and worker
-    // endpoint-2026-12-02T07-19-33-398Z-fede51e8.
+    // endpoint-2026-12-02T07-19-33-398Z-fede51e8. So is
+    // meta-llama/llama-3.3-70b-instruct's, every turn served by Parasail, in
+    // endpoint-2026-12-09T13-20-05-613Z-4cefc0d4 (gateway-compiled).
     slugs: Object.freeze([
       "openai/gpt-6-luna",
       "google/gemini-3.8-flash",
       "x-ai/grok-4.5",
+      "meta-llama/llama-3.3-70b-instruct",
     ]),
   }),
+  // meta-llama/llama-3.3-70b-instruct's Messages and Responses Groups, over
+  // Parasail's and CoreWeave's Chat hosts, bind no reasoning control, so strict refuses each
+  // client's own reasoning setting by name before dispatch: Claude Code's
+  // effort, stated on every turn (its compaction run passes --effort low),
+  // and Codex's summary. Best effort drops both. Claude Code's strict tool
+  // turn was refused naming $.reasoning.effort, and every request of the
+  // best-effort compaction cells reported the effort (Claude Code) or the
+  // summary (Codex) dropped, in endpoint-2026-12-09T08-02-07-620Z-31c880b9
+  // (gateway-compiled). Codex's strict refusal is the one
+  // moonshotai/kimi-k2.6's Groups, which make the same drops, give below.
+  // Copilot states a thinking budget on Messages, refused the same way, in
+  // endpoint-2026-12-09T13-19-44-304Z-a0e2afd2 (gateway-compiled).
+  // meta-llama/llama-4-maverick's Groups, over Parasail alone, do the same.
+  ...[
+    {
+      clients: ["claude-cli"],
+      protocols: ["messages"],
+      publicReason: "reasoning-effort-unadmitted",
+      path: "$.reasoning.effort",
+    },
+    {
+      clients: ["copilot-cli"],
+      protocols: ["messages"],
+      publicReason: "reasoning-control-unadmitted",
+      path: "$.reasoning.budgetTokens",
+    },
+    {
+      clients: ["codex-cli"],
+      protocols: ["responses"],
+      publicReason: "reasoning-control-unadmitted",
+      path: "$.reasoning.summary",
+    },
+  ].map(({ clients, protocols, publicReason, path }): Readonly<FidelityRule> =>
+    Object.freeze({
+      clients: Object.freeze(clients),
+      fidelities: Object.freeze(["strict"]),
+      protocols: Object.freeze(protocols),
+      publicReason,
+      reasonFragments: Object.freeze([path, "is not supported by this model"]),
+      refusalOnlyTargets: Object.freeze([
+        "gateway-compiled",
+        "worker-compiled",
+      ]),
+      runtimes: Object.freeze(["compiled"]),
+      scenarios: AGENT_SCENARIOS,
+      slugs: Object.freeze([
+        "meta-llama/llama-3.3-70b-instruct",
+        "meta-llama/llama-4-maverick",
+      ]),
+      status: 422,
+    }),
+  ),
   // ---------------------------------------------------------------- batch 4
   // The models batch 4 admitted bind less than the agent scenarios ask for,
   // and the compiled gateways refuse them at admission. Every rule below was
@@ -413,74 +427,8 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
   // endpoint-2026-12-02T07-19-33-398Z-fede51e8. These are literal rules where
   // the derived ladder in mock/scope.ts would be better; see the cleanup note.
   //
-  // Claude Code's Messages turns and Codex's Responses turns on the three
-  // Groups that bind no tool roundtrip (meta-llama/llama-3.3-70b-instruct on
-  // Messages, x-ai/grok-4.20 and x-ai/grok-4.3 on either wire): an agent turn
-  // declares tools, the Group admits none, and public admission names the
-  // missing function-tool capability.
-  ...[
-    { clients: ["claude-cli"], protocols: ["messages"] },
-    { clients: ["codex-cli"], protocols: ["responses"] },
-  ].map(({ clients, protocols }): Readonly<FidelityRule> =>
-    Object.freeze({
-      clients: Object.freeze(clients),
-      protocols: Object.freeze(protocols),
-      publicReason: "unsupported",
-      reasonFragments: Object.freeze([
-        "function tools and tool calls are not supported by this model",
-      ]),
-      refusalOnlyTargets: Object.freeze([
-        "gateway-compiled",
-        "worker-compiled",
-      ]),
-      runtimes: Object.freeze(["compiled"]),
-      scenarios: AGENT_SCENARIOS,
-      slugs: Object.freeze([
-        "meta-llama/llama-3.3-70b-instruct",
-        "x-ai/grok-4.20",
-        "x-ai/grok-4.3",
-      ]),
-      status: 422,
-    }),
-  ),
-  // Copilot's compaction loop on llama-3.3-70b-instruct's Chat Group and
-  // grok-4.5's Responses Group. Its tool turn is refused by the derived ladder
-  // instead, naming the tool, so only the compaction scenario is here. The
-  // Chat Group refuses the loop's function tools; on Responses the summarize
-  // turn echoes the reasoning state xAI answered with, which the Group cannot
-  // take.
-  ...[
-    {
-      protocols: ["chat-completions"],
-      slugs: ["meta-llama/llama-3.3-70b-instruct"],
-      reason: "function tools and tool calls are not supported by this model",
-    },
-    {
-      protocols: ["responses"],
-      slugs: ["x-ai/grok-4.5"],
-      reason: "provider state this model cannot take",
-    },
-  ].map(({ protocols, slugs, reason }): Readonly<FidelityRule> =>
-    Object.freeze({
-      clients: Object.freeze(["copilot-cli"]),
-      protocols: Object.freeze(protocols),
-      publicReason: "unsupported",
-      reasonFragments: Object.freeze([reason]),
-      refusalOnlyTargets: Object.freeze([
-        "gateway-compiled",
-        "worker-compiled",
-      ]),
-      runtimes: Object.freeze(["compiled"]),
-      scenarios: Object.freeze(["agent-native-compaction"]),
-      slugs: Object.freeze(slugs),
-      status: 422,
-    }),
-  ),
-  // moonshotai/kimi-k2.6's Groups bind no reasoning control, so each client's
-  // own reasoning setting is refused by name on the wire it sends it: Claude
-  // Code's effort on Messages, Codex's summary on Responses, Copilot's effort
-  // on Chat. Only the tool turn is here; the compaction cells of those three
-  // coordinates are not refusals.
+  // Kimi's Messages and Responses Groups refuse these clients' controls on
+  // the tool turn. Its Chat Group serves Copilot through an effort-bound member.
   ...[
     {
       clients: ["claude-cli"],
@@ -493,12 +441,6 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
       protocols: ["responses"],
       fidelities: ["strict"],
       path: "$.reasoning.summary",
-    },
-    {
-      clients: ["copilot-cli"],
-      protocols: ["chat-completions"],
-      fidelities: ["best_effort"],
-      path: "$.reasoning.effort",
     },
   ].map(({ clients, protocols, fidelities, path }): Readonly<FidelityRule> =>
     Object.freeze({
@@ -536,21 +478,32 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
   // Responses Group binds tools.function-roundtrip and no custom roundtrip at
   // all, not even reshaped at best effort as grok-4.7 does, so the tool
   // itself is unadmitted at either fidelity and the refusal names it.
-  Object.freeze({
-    clients: Object.freeze(["copilot-cli"]),
-    fidelities: Object.freeze(["best_effort", "strict"]),
-    protocols: Object.freeze(["responses"]),
-    publicReason: "unadmitted-tool",
-    reasonFragments: Object.freeze([
-      "custom",
-      "is not supported by this model",
-    ]),
-    refusalOnlyTargets: Object.freeze(["gateway-compiled", "worker-compiled"]),
-    runtimes: Object.freeze(["compiled"]),
-    scenarios: Object.freeze(["agent-tool-turn"]),
-    slugs: Object.freeze(["x-ai/grok-4.5"]),
-    status: 422,
-  }),
+  // meta-llama/llama-3.3-70b-instruct's Responses Group takes one only
+  // reshaped, through CoreWeave, so strict alone refuses it, as in
+  // endpoint-2026-12-09T13-19-45-164Z-8f725920 (gateway-compiled).
+  ...[
+    { fidelities: ["best_effort", "strict"], slug: "x-ai/grok-4.5" },
+    { fidelities: ["strict"], slug: "meta-llama/llama-3.3-70b-instruct" },
+  ].map(({ fidelities, slug }): Readonly<FidelityRule> =>
+    Object.freeze({
+      clients: Object.freeze(["copilot-cli"]),
+      fidelities: Object.freeze(fidelities),
+      protocols: Object.freeze(["responses"]),
+      publicReason: "unadmitted-tool",
+      reasonFragments: Object.freeze([
+        "custom",
+        "is not supported by this model",
+      ]),
+      refusalOnlyTargets: Object.freeze([
+        "gateway-compiled",
+        "worker-compiled",
+      ]),
+      runtimes: Object.freeze(["compiled"]),
+      scenarios: Object.freeze(["agent-tool-turn"]),
+      slugs: Object.freeze([slug]),
+      status: 422,
+    }),
+  ),
   // Mistral Small 4 often, not always, answers Stirrup's compaction summarize
   // turn, which offers no tools, with only a call to `finish`, a tool from an
   // earlier turn's list: it did on 3 of 4 live summarize turns, and answered

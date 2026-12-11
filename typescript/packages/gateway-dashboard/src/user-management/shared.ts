@@ -67,6 +67,8 @@ import type {
   PrincipalKind,
   PrincipalSummary,
   ProfileView,
+  ReleaseUpdateView,
+  ReleaseView,
   ResetInspectView,
   ResetLinkView,
   RevealedTokenView,
@@ -386,6 +388,7 @@ function keyBase(type: KeyType): string {
 export const controlRequests = {
   me: (): RequestSpec => get(`${V1}/me`),
   features: (): RequestSpec => get(`${V1}/features`),
+  release: (): RequestSpec => get(`${V1}/release`),
   permissions: (): RequestSpec => get(`${V1}/permissions`),
   catalogueModels: (): RequestSpec => get(`${V1}/catalogue/models`),
   catalogueProviders: (): RequestSpec => get(`${V1}/catalogue/providers`),
@@ -681,7 +684,7 @@ const SIGN_IN_COPY: { readonly [code in SignInErrorCode | SignInReplyCode]: stri
   invite_revoked: 'This invite was withdrawn or already used. Ask for a new one.',
   email_taken: 'An account already uses this email address. Sign in with it instead, or ask for an invite to another address.',
   reauth_identity_mismatch: ({ provider }) => `The account you used at ${provider} is not the one linked to you. Sign in there as yourself, then confirm it's you again.`,
-  reauth_auth_time_missing: ({ provider }) => `${provider} did not say when you last signed in, so this gateway cannot confirm it's you. Ask an administrator to set ${provider} up to say so.`,
+  reauth_auth_time_missing: ({ provider }) => `${provider} did not say when you last signed in, or gave a time ahead of this gateway's clock, so this gateway cannot confirm it's you. Ask an administrator to set ${provider} up to say so, and to check both clocks.`,
   reauth_auth_time_stale: ({ provider }) => `${provider} says you last signed in there too long ago. Sign out of ${provider}, sign in there again, then confirm it's you again.`,
   insecure_transport: 'Passwords are only accepted over https. Open this gateway at its https address.',
   personal_token_not_accepted: 'A personal access token is for scripts. Sign in as yourself instead.',
@@ -1098,6 +1101,10 @@ export function parseCatalogueModels(json: unknown): readonly CatalogueModelView
             reasoningModes: strings(profile['reasoningModes']),
             ...(profile['reasoningSummaries'] === undefined ? {} : { reasoningSummaries: strings(profile['reasoningSummaries']) }),
             ...(profile['toolNamespaceModes'] === undefined ? {} : { toolNamespaceModes: fidelityModes(profile['toolNamespaceModes']) }),
+            ...(profile['supportsScopedChatCaching'] === true ? { supportsScopedChatCaching: true as const } : {}),
+            ...(typeof profile['maxToolDefinitions'] === 'number' && Number.isSafeInteger(profile['maxToolDefinitions']) && profile['maxToolDefinitions'] > 0 ? { maxToolDefinitions: profile['maxToolDefinitions'] } : {}),
+            ...(profile['requiresExplicitToolChoice'] === true ? { requiresExplicitToolChoice: true as const } : {}),
+            ...(profile['toolSearch'] === true ? { toolSearch: true as const } : {}),
             fidelityModes: fidelityModes(profile['fidelityModes']),
             ...(typeof profile['contextWindowTokens'] === 'number' && profile['contextWindowTokens'] > 0 ? { contextWindowTokens: profile['contextWindowTokens'] } : {}),
             ...(typeof profile['maxOutputTokens'] === 'number' && profile['maxOutputTokens'] > 0 ? { maxOutputTokens: profile['maxOutputTokens'] } : {}),
@@ -1351,6 +1358,30 @@ export function parseUserList(json: unknown): UserListView {
 
 export function parseIdentityList(json: unknown): readonly UserIdentityView[] {
   return list(expectObject(json, 'identity list')['data']).map(parseIdentity);
+}
+
+export function parseRelease(json: unknown): ReleaseView {
+  const o = expectObject(json, '/control/v1/release');
+  if (o['object'] !== 'release' || typeof o['version'] !== 'string') throw new UserManagementShapeError('/control/v1/release');
+  const catalogue = o['catalogue'];
+  return {
+    version: o['version'],
+    catalogueRevision: isObject(catalogue) ? strOrNull(catalogue['revision']) : null,
+    isReleaseCatalogue: !isObject(catalogue) || catalogue['isReleaseCatalogue'] !== false,
+    update: parseReleaseUpdate(o['update']),
+  };
+}
+
+const RELEASE_PAGE = 'https://github.com/ArtificialAnalysis/Tokedex/releases/tag/v';
+
+/** Anything but a whole, named newer release reads as not known, so the page never shows a link it was not meant to. */
+function parseReleaseUpdate(value: unknown): ReleaseUpdateView {
+  const unknown = { state: 'unknown', latest: null, url: null, catalogue: null } as const;
+  if (!isObject(value) || typeof value['state'] !== 'string') return unknown;
+  if (value['state'] !== 'available') return { ...unknown, state: value['state'] };
+  const latest = value['latest'];
+  if (typeof latest !== 'string' || !/^\d+\.\d+\.\d+$/u.test(latest) || value['url'] !== `${RELEASE_PAGE}${latest}`) return unknown;
+  return { state: 'available', latest, url: `${RELEASE_PAGE}${latest}`, catalogue: value['catalogue'] === 'known' ? 'known' : 'check' };
 }
 
 export function parseProfile(json: unknown): ProfileView {

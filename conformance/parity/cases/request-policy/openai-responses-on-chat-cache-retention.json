@@ -5,6 +5,7 @@
   "authority": "native",
   "credentials": {
     "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "GEMINI_API_KEY": "obvious-offline-fixture-key",
     "OPENAI_API_KEY": "obvious-offline-fixture-key"
   },
@@ -18,6 +19,9 @@
         "model": "fixture-chat",
         "input": "Hello",
         "prompt_cache_retention": "24h"
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
       }
     }
   ],

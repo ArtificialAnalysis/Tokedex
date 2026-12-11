@@ -3,6 +3,7 @@ import type { ParsedCommand } from './parser.js';
 import { bearerConnection, getJson, invalidResponse } from './http.js';
 import type { BearerConnection } from './connection.js';
 import { maskedOutput } from './masked-output.js';
+import { seenNotices } from './update-notice.js';
 
 type Me = HttpResponseBody<'GET /control/v1/me'>;
 
@@ -43,5 +44,5 @@ export async function inspectBearer(connection: BearerConnection): Promise<Recor
 }
 
 export async function authStatus(parsed: ParsedCommand, env: Readonly<Record<string, string | undefined>>): Promise<Record<string, unknown>> {
-  return inspectBearer(bearerConnection(parsed, env));
+  return { ...await inspectBearer(bearerConnection(parsed, env)), notices: seenNotices() };
 }

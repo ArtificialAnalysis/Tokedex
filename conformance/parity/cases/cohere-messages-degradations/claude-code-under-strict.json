@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "cohere-messages-degradations/claude-code-under-strict",
+  "source": "a Messages caller on Cohere has what it sends for Anthropic alone dropped by default, each reported, and refused under strict > Claude Code under strict",
+  "authority": "differential-cohere-messages-degradations",
+  "credentials": {
+    "COHERE_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "cohere/command-a",
+        "max_tokens": 1024,
+        "tools": [
+          {
+            "name": "lookup",
+            "description": "Look a key up",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          }
+        ],
+        "metadata": {
+          "user_id": "fixture-user"
+        },
+        "system": [
+          {
+            "type": "text",
+            "text": "You are a coding agent."
+          },
+          {
+            "type": "text",
+            "text": "Work in the repository.",
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "First"
+              },
+              {
+                "type": "text",
+                "text": "Reply ready.",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            ]
+          },
+          {
+            "role": "system",
+            "content": "Keep it brief."
+          }
+        ]
+      },
+      "headers": {
+        "anthropic-beta": "claude-code-20250219,interleaved-thinking-2025-05-14,effort-2025-11-24",
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

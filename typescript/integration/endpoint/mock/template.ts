@@ -10,7 +10,12 @@ import {
   codeModeExecCall,
   codeModeExecDeclared,
 } from "../clients/codex-code-mode.ts";
-import { COPILOT_SHELL_TOOL } from "../config/client-tools.ts";
+import {
+  COPILOT_SHELL_TOOL,
+  FINISH_TOOLS,
+  finishCallArguments,
+  finishCallText,
+} from "../config/client-tools.ts";
 import { codexSeed } from "../config/compaction.ts";
 import { TOOL_MARKER } from "../config/markers.ts";
 import { CODEX_PADDING_FILE } from "../scenarios/prompts.ts";
@@ -74,12 +79,15 @@ function retargetedCommand(fixture: { provider: string; key: string }) {
 
 /**
  * Argument shapes per known tool name, taken from recorded live traffic:
- * codex and Stirrup advertise exec_command ({cmd}), Copilot its shell tool
- * and claude Bash ({command, description}).
+ * codex and Stirrup advertise exec_command ({cmd}), claude Bash ({command,
+ * description}), and Copilot, Pi, Mistral Vibe, DeepSeek Harness and Mirror
+ * a `bash` tool ({command}, with a description where its schema declares
+ * one). OpenCode's is `shell`, Grok Build's `Shell` and
+ * Cline's `run_commands`, which takes a list.
  */
 const TOOL_CALL_ARGUMENTS = new Map<
   string,
-  (shell: ShellCommand) => Record<string, string | number>
+  (shell: ShellCommand) => Record<string, unknown>
 >([
   ["Bash", ({ command, description }) => ({ command, description })],
   [
@@ -95,7 +103,53 @@ const TOOL_CALL_ARGUMENTS = new Map<
         : { max_output_tokens: maxOutputTokens }),
     }),
   ],
+  ["shell", ({ command }) => ({ command })],
+  ["Shell", ({ command }) => ({ command })],
+  [
+    "run_terminal_command",
+    ({ command, description }) => ({ command, description }),
+  ],
+  ["run_commands", ({ command }) => ({ commands: [command] })],
 ]);
+
+/** The argument names a request's declaration of a tool lists, if any. */
+function declaredProperties(wire: string, requestBody: unknown, name: string) {
+  if (!isRecord(requestBody)) return undefined;
+  for (const tool of asArray(requestBody.tools)) {
+    if (!isRecord(tool)) continue;
+    const declaration =
+      wire === "chat-completions" && isRecord(tool.function)
+        ? tool.function
+        : tool;
+    if (declaration.name !== name) continue;
+    const schema =
+      wire === "messages" ? declaration.input_schema : declaration.parameters;
+    return isRecord(schema) && isRecord(schema.properties)
+      ? new Set(Object.keys(schema.properties))
+      : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * A known tool's arguments, keeping only those its declaration lists: the
+ * same tool name takes a description in one client's schema and not in
+ * another's.
+ */
+function shellArguments(
+  wire: string,
+  requestBody: unknown,
+  name: string,
+  shell: ShellCommand,
+) {
+  const args = TOOL_CALL_ARGUMENTS.get(name)?.(shell) ?? {};
+  const declared = declaredProperties(wire, requestBody, name);
+  return declared === undefined
+    ? args
+    : Object.fromEntries(
+        Object.entries(args).filter(([key]) => declared.has(key)),
+      );
+}
 
 /**
  * Serve a Responses call in the shape the request can take. Pinned Codex
@@ -164,15 +218,42 @@ function retargetToolCall(
   const name =
     names.find(
       (candidate) =>
-        TOOL_CALL_ARGUMENTS.has(candidate) && candidate !== "finish",
-    ) ?? names.find((candidate) => candidate !== "finish");
+        TOOL_CALL_ARGUMENTS.has(candidate) && !FINISH_TOOLS.has(candidate),
+    ) ?? names.find((candidate) => !FINISH_TOOLS.has(candidate));
   if (name === undefined) return;
   rewriteToolCall(
     wire,
     body,
     name,
-    TOOL_CALL_ARGUMENTS.get(name)?.(shell) ?? {},
+    shellArguments(wire, requestBody, name, shell),
   );
+}
+
+/**
+ * A recorded finish call names the recording client's finish tool. Rewrite
+ * it to the finish tool the request declares, keeping its answer.
+ */
+function retargetFinishCall(
+  wire: string,
+  body: Parameters<typeof rewriteToolCall>[1],
+  requestBody: unknown,
+) {
+  const name = advertisedToolNames(wire, requestBody).find((candidate) =>
+    FINISH_TOOLS.has(candidate),
+  );
+  const [call] = toolCalls(wire, body);
+  if (name === undefined || call === undefined || call.name === name) return;
+  let args = call.args;
+  if (typeof args === "string") {
+    try {
+      args = JSON.parse(args);
+    } catch {
+      return;
+    }
+  }
+  const text = finishCallText(String(call.name), args);
+  if (text === undefined) return;
+  rewriteToolCall(wire, body, name, finishCallArguments(name, text));
 }
 
 /**
@@ -210,6 +291,10 @@ function serveFixture(options: Parameters<typeof serveFixtureCore>[0]) {
   const served = serveFixtureCore({
     ...options,
     retarget: (fixture, body, requestBody) => {
+      if (fixture.key === "agent-finish") {
+        retargetFinishCall(fixture.wire, body, requestBody);
+        return;
+      }
       const shell = retargetedCommand(fixture);
       if (shell === undefined) return;
       retargetToolCall(fixture.wire, body, requestBody, shell);

@@ -42,6 +42,29 @@ function servedModel(clientDialectId: string, providerId: string, providerDialec
   return undefined;
 }
 
+const capabilityOf = new Map(COMPILED_PROVIDER_CONFIGURATION.behaviorContractDefinitions.map((definition) => [definition.behaviorContractId, definition.capabilityId]));
+
+/**
+ * A member of a catalogue Group on `clientDialectId` that itself reads files
+ * and images over `providerDialectId`, on environment credentials. The Group
+ * may span hosts that read neither, so only that member's key is supplied.
+ */
+function servedThrough(clientDialectId: string, providerDialectId: string, capabilities: readonly string[] = ['input.file', 'input.image']): (Served & { readonly providerId: string }) | undefined {
+  for (const group of COMPILED_PROVIDER_CONFIGURATION.deploymentGroups) {
+    if (!group.enabled || group.clientDialectId !== clientDialectId || !capabilities.every((capability) => group.capabilities.includes(capability))
+      || group.routing.fallbackRules.length > 0 || group.routing.capabilityRoutes !== undefined) continue;
+    for (const deployment of group.deploymentIds.map((id) => deployments.get(id))) {
+      if (deployment === undefined || deployment.credentialResolverRef.kind !== 'environment' || Object.keys(deployment.slotResolverRefs ?? {}).length > 0) continue;
+      const operation = deployment.operations.find((candidate) => candidate.operationId === group.operation.operationId && candidate.providerDialectId === providerDialectId);
+      const reads = new Set(operation?.effectiveBehaviorBindings.map((binding) => capabilityOf.get(binding.behaviorContractId)));
+      if (operation !== undefined && capabilities.every((capability) => reads.has(capability))) {
+        return { model: group.publicModelId, credentials: [deployment.credentialResolverRef.reference], providerId: deployment.providerId };
+      }
+    }
+  }
+  return undefined;
+}
+
 function upstream(reply: (sent: Sent) => Response): { readonly fetch: typeof fetch; readonly sent: Sent[] } {
   const sent: Sent[] = [];
   const fetchStub = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -61,7 +84,7 @@ const credentialsFor = (served: Served) => Object.fromEntries(served.credentials
 const lacking = (what: string) => `no catalogue model ${what}`;
 
 describe('EngineClient provider file references', () => {
-  const openAiChat = servedModel('openai.chat-completions', 'openai', 'openai.chat-completions');
+  const chat = servedThrough('openai.chat-completions', 'openai.chat-completions');
   const openAiResponses = servedModel('openai.responses', 'openai', 'openai.responses');
   const anthropicMessages = servedModel('openai.responses', 'anthropic', 'anthropic.messages');
 
@@ -100,19 +123,21 @@ describe('EngineClient provider file references', () => {
     ]);
   });
 
-  it.skipIf(openAiChat === undefined || anthropicMessages === undefined ? lacking('served by OpenAI Chat or Anthropic Messages alone') : false)('refuses a file reference an addressed model cannot read, with no upstream call', async () => {
+  it.skipIf(chat === undefined || anthropicMessages === undefined ? lacking('reading files on a Chat host, or served by Anthropic Messages alone') : false)('refuses a file reference an addressed model cannot read, with no upstream call', async () => {
     const server = upstream(() => Response.json(CHAT_COMPLETION));
-    const router = createEngineClient({ fetch: server.fetch, credentials: { ...credentialsFor(openAiChat!), ...credentialsFor(anthropicMessages!) } });
-    await assert.rejects(router.chat({ model: openAiChat!.model, messages: [{ role: 'user', content: [
+    // Admission refuses the route before any encoder sees the reference.
+    const unreadable = (error: unknown) => error instanceof FidelityError && error.issues.some((issue) => issue.code === 'router.file_reference.incompatible_route');
+    const router = createEngineClient({ fetch: server.fetch, credentials: { ...credentialsFor(chat!), ...credentialsFor(anthropicMessages!) } });
+    await assert.rejects(router.chat({ model: chat!.model, messages: [{ role: 'user', content: [
       { type: 'text', text: 'Summarize it.' }, { type: 'file', source: { type: 'file_id', fileId: 'file_document', provider: 'anthropic' } },
-    ] }] }), FidelityError);
+    ] }] }), unreadable);
     await assert.rejects(router.respond({ model: anthropicMessages!.model, maxOutputTokens: 64, input: [{ type: 'message', role: 'user', content: [
       { type: 'input_file', source: { type: 'file_id', fileId: 'file-fixture', provider: 'openai' } },
-    ] }] }), FidelityError);
-    // OpenAI's Chat wire has no carrier for an image by file ID.
-    await assert.rejects(router.chat({ model: openAiChat!.model, messages: [{ role: 'user', content: [
-      { type: 'image', source: { type: 'file_id', fileId: 'file-fixture', provider: 'openai' } },
-    ] }] }), FidelityError);
+    ] }] }), unreadable);
+    // A Chat host's wire has no carrier for an image by file ID, even one its own provider holds.
+    await assert.rejects(router.chat({ model: chat!.model, messages: [{ role: 'user', content: [
+      { type: 'image', source: { type: 'file_id', fileId: 'file-fixture', provider: chat!.providerId } },
+    ] }] }), unreadable);
     assert.equal(server.sent.length, 0);
   });
 });

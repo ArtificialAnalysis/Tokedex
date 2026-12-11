@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -6,6 +6,8 @@ import {
   STIRRUP_DRIVER,
   INTEGRATION_ROOT,
 } from "../config/paths.ts";
+import { HEADLESS_AGENT_CLIENTS } from "../matrix/dimensions.ts";
+import { headlessAgentBin } from "./headless-agent-bins.ts";
 import { runProcess, smokeEnvironment } from "./process.ts";
 import type { ClientTools } from "./types.ts";
 async function commandVersion(
@@ -62,6 +64,16 @@ async function clientVersions(
         STIRRUP_DRIVER,
         "--version",
       ]);
+    for (const client of HEADLESS_AGENT_CLIENTS) {
+      if (!includes(client)) continue;
+      const home = join(versionHome, client);
+      await mkdir(home, { recursive: true });
+      versions[client] = await commandVersion(
+        headlessAgentBin(client, context),
+        ["--version"],
+        { ...smokeEnvironment(), HOME: home },
+      );
+    }
     if (includes("curl"))
       versions.curl = await commandVersion("curl", ["--version"]);
     return versions;

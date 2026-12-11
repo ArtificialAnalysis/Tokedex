@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "messages-output-effort/manual-budget-with-effort-create",
+  "source": "Messages output effort beside a manual thinking budget reaches only a same-protocol Group inside its effort domain > manual budget with effort create",
+  "authority": "differential-messages-output-effort",
+  "credentials": {
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "VERTEX_SERVICE_ACCOUNT_JSON": "obvious-offline-fixture-key",
+    "VERTEX_PROJECT": "fixture-tenant"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "anthropic/claude-opus-4.5",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          }
+        ],
+        "max_tokens": 8192,
+        "thinking": {
+          "type": "enabled",
+          "budget_tokens": 4096
+        },
+        "output_config": {
+          "effort": "medium"
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-opus-4-5-20251101",
+        "content": [
+          {
+            "type": "text",
+            "text": "ready λ"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "thinking": {
+        "type": "enabled",
+        "budget_tokens": 4096
+      },
+      "output_config": {
+        "effort": "medium"
+      }
+    }
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

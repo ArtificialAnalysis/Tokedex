@@ -1,14 +1,14 @@
 {
   "schemaVersion": "sdk-provider-facts.v1",
   "revisionInputs": {
-    "runtimeDigest": "sha256:539680b593799d2438b5642a99840ff0c9e2abe1a7f2ab0fda13f61a8fee4deb",
-    "catalogueRevision": "sha256:ccc91eeb333d2b0e53ddaaa667f0a5a0baa0213c835cbcd108d64df4ce502f57",
-    "resolvedRoutersDigest": "sha256:2b050dc5c1fb036e78487f9e6ce40a274580278f59ac7d02233aec8e64ef28f3",
-    "reviewedSupplementDigest": "sha256:65b8a24c5367d59514339dea829d7698c9146f8d1091885270ea6ba52357aa86",
-    "compatibleHostsDigest": "sha256:1b19ce4d146e5df8b6f175ace7545042ed4bc5fd5cdece2dba88265f58499199",
-    "staticAuthProfilesDigest": "sha256:94e524e43fb5e097aa360347dc657a9bed1117e9b5b554bc22dc2f18d6bcc76c",
+    "runtimeDigest": "sha256:7719c87a90c174830dceec7c8d198d98866c199c97f35fd497ed86db409c0482",
+    "catalogueRevision": "sha256:29b7c1b4cc00125002a1ac4e666c402ff0273619d58f351767b277af12ff6592",
+    "resolvedRoutersDigest": "sha256:8f36e791cc9e1cb99bbed94eba81314c36e75b116930232335b3c7f45aeef71c",
+    "reviewedSupplementDigest": "sha256:286e0e05a7be8dde9cd91bd4b00bd78538bd983df5f0ea80d1d71dd18debb024",
+    "compatibleHostsDigest": "sha256:f1b13ca1503275ac539028910ed995c5a97469ce1d5df633c5147bad3a3fd006",
+    "staticAuthProfilesDigest": "sha256:8b6b697595b42da713f58f215f0257db86dfc9b1c9d4cffae0b2d5f0d0d65209",
     "reservedCredentialsDigest": "sha256:81e1758e7c8ff5a76d766058d9141b818180c41f696d8c07cdcd19df521e4f5e",
-    "protocolProfilesDigest": "sha256:659434268f8da32f1c4409663e934e9a87db803473ffca753373e7455060a1ad",
+    "protocolProfilesDigest": "sha256:0ce541946f98c5bf662f1aff39124031a148e2afe280186fa2a39ae0ff6b6db8",
     "anthropicThinkingDigest": "sha256:b77ff13619a0a31a1cf27c2f4c8561500f3cdea6f91bde5745e213115d20ff4f",
     "toolFamiliesSourceDigest": "sha256:8784c55d66ac8d2cf22743d1b5433c12b7ecc03d55785bc5a4b0c65a8ef9a6ba"
   },
@@ -414,9 +414,11 @@
       "pathPrefix": "/v1/openai",
       "credential": "DEEPINFRA_API_KEY",
       "reasoningReplayField": "reasoning_content",
+      "promptCacheKeyBody": true,
       "mediaInput": {
         "audio": "input-audio"
-      }
+      },
+      "systemMessages": "merge-leading"
     },
     {
       "providerId": "novita",
@@ -425,6 +427,7 @@
       "origin": "https://api.novita.ai",
       "pathPrefix": "/openai/v1",
       "credential": "NOVITA_API_KEY",
+      "instructionsRole": "system",
       "reasoningReplayField": "reasoning_content",
       "separateReasoningField": "separate_reasoning",
       "maxTokensField": "max_tokens"
@@ -491,6 +494,7 @@
       "origin": "https://api.inference.wandb.ai",
       "pathPrefix": "/v1",
       "credential": "COREWEAVE_API_KEY",
+      "instructionsRole": "system",
       "reasoningReplayField": "reasoning_content"
     },
     {
@@ -500,6 +504,7 @@
       "origin": "https://api.moonshot.ai",
       "pathPrefix": "/v1",
       "credential": "MOONSHOT_API_KEY",
+      "instructionsRole": "system",
       "reasoningReplayField": "reasoning_content",
       "namedToolChoiceAsRequired": true
     },
@@ -526,6 +531,8 @@
       "origin": "https://api.together.ai",
       "pathPrefix": "/v1",
       "credential": "TOGETHERAI_API_KEY",
+      "promptCacheKeyBody": true,
+      "instructionsRole": "system",
       "reasoningReplayField": "reasoning_content"
     },
     {
@@ -544,6 +551,7 @@
       "origin": "https://inference.do-ai.run",
       "pathPrefix": "/v1",
       "credential": "DIGITALOCEAN_API_KEY",
+      "promptCacheKeyBody": true,
       "reasoningReplayField": "reasoning_content"
     },
     {
@@ -553,6 +561,7 @@
       "origin": "https://api.tokenfactory.nebius.com",
       "pathPrefix": "/v1",
       "credential": "NEBIUS_API_KEY",
+      "instructionsRole": "system",
       "reasoningReplayField": "reasoning_content"
     },
     {
@@ -562,6 +571,8 @@
       "origin": "https://api.siliconflow.com",
       "pathPrefix": "/v1",
       "credential": "SILICONFLOW_API_KEY",
+      "instructionsRole": "system",
+      "systemMessages": "merge-leading",
       "reasoningReplayField": "reasoning_content",
       "maxTokensField": "max_tokens"
     },
@@ -623,6 +634,7 @@
       "origin": "https://api.parasail.io",
       "pathPrefix": "/v1",
       "credential": "PARASAIL_API_KEY",
+      "instructionsRole": "system",
       "reasoningReplayField": "reasoning_content",
       "maxTokensField": "max_tokens"
     },
@@ -661,6 +673,7 @@
       "origin": "https://dashscope-intl.aliyuncs.com",
       "pathPrefix": "/compatible-mode/v1",
       "credential": "DASHSCOPE_API_KEY",
+      "instructionsRole": "system",
       "reasoningReplayField": "reasoning_content",
       "requiredToolChoiceRequiresReasoningOff": true,
       "maxTokensDoesNotBoundReasoning": true
@@ -736,6 +749,7 @@
       "origin": "https://tinker.thinkingmachines.dev",
       "pathPrefix": "/services/tinker-prod/oai/api/v1",
       "credential": "TINKER_API_KEY",
+      "instructionsRole": "system",
       "reasoningReplayField": "reasoning_content"
     },
     {
@@ -856,6 +870,7 @@
       "origin": "https://api.sarvam.ai",
       "pathPrefix": "/v1",
       "credential": "SARVAM_API_KEY",
+      "instructionsRole": "system",
       "reasoningReplayField": "reasoning_content",
       "maxTokensField": "max_tokens",
       "stringMessageContent": true
@@ -867,6 +882,7 @@
       "origin": "https://api.upstage.ai",
       "pathPrefix": "/v1",
       "credential": "UPSTAGE_API_KEY",
+      "instructionsRole": "system",
       "reasoningReplayField": "reasoning",
       "maxTokensField": "max_tokens"
     },
@@ -957,6 +973,7 @@
         "sessionTokenReference": "AWS_BEDROCK_SESSION_TOKEN",
         "bearerTokenReference": "AWS_BEDROCK_API_KEY"
       },
+      "instructionsRole": "system",
       "reasoningReplayField": "reasoning",
       "slots": {
         "region": {
@@ -1048,13 +1065,6 @@
       "sessionTokenReference": "AWS_BEDROCK_SESSION_TOKEN",
       "bearerTokenReference": "AWS_BEDROCK_API_KEY"
     },
-    "amazon-bedrock-runtime.chat-completions.aws-sigv4": {
-      "type": "aws-sigv4",
-      "service": "bedrock",
-      "accessKeyIdReference": "AWS_BEDROCK_ACCESS_KEY_ID",
-      "sessionTokenReference": "AWS_BEDROCK_SESSION_TOKEN",
-      "bearerTokenReference": "AWS_BEDROCK_API_KEY"
-    },
     "amazon-bedrock-runtime.responses.aws-sigv4": {
       "type": "aws-sigv4",
       "service": "bedrock",
@@ -1135,10 +1145,6 @@
       "header": "authorization"
     },
     "hyperbolic.bearer": {
-      "type": "bearer",
-      "header": "authorization"
-    },
-    "inco.bearer": {
       "type": "bearer",
       "header": "authorization"
     },
@@ -1418,6 +1424,21 @@
           "source": "document.citations",
           "target": "uncited_answer",
           "reason": "Chat Completions cannot return a citation into a document, so the document is sent without asking for them and the answer carries none."
+        },
+        {
+          "code": "provider.degradation.openai.non_leading_instruction_hoisted",
+          "when": {
+            "all": [
+              "responses.non_leading_instruction"
+            ]
+          },
+          "path": "$.input",
+          "feature": "non-leading system or developer instruction",
+          "action": "approximate",
+          "semantic": "operational",
+          "source": "responses.non_leading_instruction",
+          "target": "openai.user_turn",
+          "reason": "A host whose chat template takes system messages only at the start gets a later instruction as text in the adjacent user turn."
         }
       ]
     },
@@ -1514,6 +1535,21 @@
           "source": "request.context_management",
           "target": "provider_default",
           "reason": "Cross-dialect history carries no Anthropic thinking blocks, so a clear-thinking edit has nothing to clear."
+        },
+        {
+          "code": "provider.degradation.openai.request_metadata_omitted",
+          "when": {
+            "all": [
+              "request.metadata"
+            ]
+          },
+          "path": "$.metadata",
+          "feature": "request metadata",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "request.metadata",
+          "target": "provider_default",
+          "reason": "This host refuses the metadata value, so the label is dropped rather than forwarded."
         },
         {
           "code": "provider.degradation.openai.reasoning_display_noop",
@@ -2175,6 +2211,21 @@
           "reason": "Cross-dialect history carries no Anthropic thinking blocks, so a clear-thinking edit has nothing to clear."
         },
         {
+          "code": "provider.degradation.openai.request_metadata_omitted",
+          "when": {
+            "all": [
+              "request.metadata"
+            ]
+          },
+          "path": "$.metadata",
+          "feature": "request metadata",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "request.metadata",
+          "target": "provider_default",
+          "reason": "This host refuses the metadata value, so the label is dropped rather than forwarded."
+        },
+        {
           "code": "provider.degradation.openai.reasoning_display_noop",
           "when": {
             "all": [
@@ -2621,13 +2672,6 @@
     },
     {
       "providerId": "amazon-bedrock",
-      "trustedImplementationId": "amazon-bedrock-runtime.chat-completions",
-      "origin": "https://bedrock-runtime.{region}.amazonaws.com/openai",
-      "providerTenantId": "amazon-bedrock-default",
-      "credential": "AWS_BEDROCK_SECRET_ACCESS_KEY"
-    },
-    {
-      "providerId": "amazon-bedrock",
       "trustedImplementationId": "amazon-bedrock-runtime.responses",
       "origin": "https://bedrock-runtime.{region}.amazonaws.com/openai",
       "providerTenantId": "amazon-bedrock-default",
@@ -2816,13 +2860,6 @@
       "credential": "HYPERBOLIC_API_KEY"
     },
     {
-      "providerId": "inco",
-      "trustedImplementationId": "inco.openai-compatible",
-      "origin": "https://api.inco.ai",
-      "providerTenantId": "inco-default",
-      "credential": "INCO_API_KEY"
-    },
-    {
       "providerId": "kimi",
       "trustedImplementationId": "kimi.openai-compatible",
       "origin": "https://api.moonshot.ai",
@@ -2849,13 +2886,6 @@
       "origin": "https://api.meta.ai",
       "providerTenantId": "meta-default",
       "credential": "META_API_KEY"
-    },
-    {
-      "providerId": "minimax",
-      "trustedImplementationId": "minimax.messages",
-      "origin": "https://api.minimax.io/anthropic",
-      "providerTenantId": "minimax-default",
-      "credential": "MINIMAX_API_KEY"
     },
     {
       "providerId": "minimax",
@@ -2999,13 +3029,6 @@
     },
     {
       "providerId": "xai",
-      "trustedImplementationId": "xai.openai-compatible",
-      "origin": "https://api.x.ai",
-      "providerTenantId": "xai-default",
-      "credential": "XAI_API_KEY"
-    },
-    {
-      "providerId": "xai",
       "trustedImplementationId": "xai.responses",
       "origin": "https://api.x.ai",
       "providerTenantId": "xai-default",
@@ -3017,6 +3040,13 @@
       "origin": "https://api.xiaomimimo.com",
       "providerTenantId": "xiaomi-default",
       "credential": "XIAOMI_API_KEY"
+    },
+    {
+      "providerId": "zai",
+      "trustedImplementationId": "zai.messages",
+      "origin": "https://api.z.ai/api/anthropic",
+      "providerTenantId": "zai-default",
+      "credential": "ZAI_API_KEY"
     },
     {
       "providerId": "zai",
@@ -3276,6 +3306,6 @@
       "credential": "ZAI_API_KEY"
     }
   ],
-  "revision": "sha256:229ef710c922d7ea179fef8de72e0008770578850b0204e8303c6133d7305dc4",
-  "contentDigest": "sha256:b3d53301ad4a50028e46c2de94820e615d792650ade928fb0fe6a6fb281e8a56"
+  "revision": "sha256:290a955ca7ec032fa8370ac1295c90974173c2b79785d65b44487394a5888e71",
+  "contentDigest": "sha256:259aee7d53a37eaa2d564b4f9bce2a76f71df701c462bc00390f79ffd051eed2"
 }

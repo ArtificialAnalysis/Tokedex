@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import {
   isCompactionScenario,
   PHASED_COMPACTION_SCENARIO,
@@ -5,6 +7,7 @@ import {
 import { isRecord } from "./types.ts";
 import { randomUUID } from "node:crypto";
 
+import { TOOL_MARKER } from "../config/markers.ts";
 import { COPILOT_SHELL_TOOL } from "../config/client-tools.ts";
 import {
   COMPACTION_OUTPUT_LIMIT_BYTES,
@@ -31,13 +34,22 @@ import {
   copilotCompactionContract,
 } from "../scenarios/copilot-compaction.ts";
 import { assertCompactedToolCustody } from "../scenarios/tool-custody.ts";
-import { clientEnvironment } from "./environment.ts";
-import { runProcess } from "./process.ts";
+import {
+  clientEnvironment,
+  evidenceReading,
+  setupHeader,
+} from "./environment.ts";
+import { AgentCliSmokeError, runProcess } from "./process.ts";
 import type { MatrixCell, ExecutionContext } from "./types.ts";
 function copilotProtocolEnvironment(
   cell: MatrixCell,
   context: ExecutionContext,
 ) {
+  if (context.modelSettings !== undefined)
+    return {
+      COPILOT_PROVIDER_BASE_URL: `${context.baseUrl}/v1`,
+      COPILOT_MODEL: cell.slug,
+    };
   if (cell.protocol === "messages")
     return {
       COPILOT_PROVIDER_BASE_URL: context.baseUrl,
@@ -99,6 +111,23 @@ function copilotTerminalFailure(line: string): boolean {
   }
 }
 
+/**
+ * The exit code Copilot's `result` event announces. It is the last line
+ * Copilot prints, before it shuts down and exits with that code.
+ */
+function copilotAnnouncedExit(line: string): number | undefined {
+  try {
+    const event: unknown = JSON.parse(line);
+    return isRecord(event) &&
+      event.type === "result" &&
+      Number.isSafeInteger(event.exitCode)
+      ? (event.exitCode as number)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function executeCopilot(
   cell: MatrixCell,
   context: ExecutionContext,
@@ -110,9 +139,54 @@ async function executeCopilot(
     throw new MatrixError("phased compaction requires verified mocked replay");
   }
   const compaction = isCompactionScenario(cell.scenario);
+  // A chat model can miss the shell turn among the stock tools. On retry,
+  // offer only the shell and verify a value absent from the prompt.
+  const shellProfile =
+    context.retryShellReadback === true &&
+    !compaction &&
+    cell.protocol === "chat-completions";
+  if (shellProfile) {
+    const directory = join(home, "copilot");
+    await mkdir(directory, { recursive: true, mode: 0o700 });
+    await writeFile(
+      join(directory, "providers.json"),
+      JSON.stringify({
+        providers: [
+          {
+            name: "tokedex",
+            type: "openai",
+            baseUrl: `${context.baseUrl}/v1`,
+            wireApi: "completions",
+            apiKey: context.apiKey,
+            headers: Object.fromEntries([setupHeader(cell, context)]),
+          },
+        ],
+        models: [
+          {
+            provider: "tokedex",
+            id: "shell",
+            wireModel: cell.slug,
+            maxContextWindowTokens: context.contextWindow,
+            capabilities: { supports: { toolCalls: true } },
+            systemMessage: {
+              mode: "customize",
+              sections: {
+                tool_instructions: {
+                  action: "replace",
+                  content:
+                    'When a command needs to run, send a structured call to the available tool. The template uses [function_name(argument="value")]. Wait for the tool result before reporting success.',
+                },
+              },
+            },
+          },
+        ],
+      }),
+      { mode: 0o600 },
+    );
+  }
   const commonArgs = copilotArguments({
     workspace,
-    reasoningEffort: context.reasoningEffort,
+    reasoningEffort: context.reasoningEffort ?? context.modelSettings?.effort,
     compaction,
   });
   // Each invocation's own events, so each must end on its own result.
@@ -125,13 +199,14 @@ async function executeCopilot(
         cwd: workspace,
         env: {
           ...clientEnvironment(runContext, cell, home),
-          ...copilotProtocolEnvironment(cell, context),
+          ...(shellProfile ? {} : copilotProtocolEnvironment(cell, context)),
         },
         processTimeoutMs: compaction
           ? COMPACTION_TIMEOUT_MS
           : PROCESS_TIMEOUT_MS,
         maxOutputBytes: compaction ? COMPACTION_OUTPUT_LIMIT_BYTES : undefined,
         terminalFailureEvent: copilotTerminalFailure,
+        announcedExit: copilotAnnouncedExit,
         secrets: [context.apiKey],
         signal: context.signal,
       },
@@ -141,6 +216,7 @@ async function executeCopilot(
     });
   };
   let events;
+  let receipt: string | undefined;
   let contractAssertions = {};
   if (compaction) {
     const sessionId = randomUUID();
@@ -209,11 +285,58 @@ async function executeCopilot(
       events = [...seedEvents, ...jsonEvents(resumed.output)];
     }
   } else {
-    const result = await run(toolPrompt(), []);
+    let prompt = toolPrompt();
+    const args: string[] = [];
+    const readbackSession = shellProfile ? randomUUID() : undefined;
+    if (readbackSession !== undefined) {
+      receipt = `${TOOL_MARKER}_${randomUUID().slice(0, 8)}`;
+      await writeFile(join(workspace, "result.txt"), `${receipt}\n`, {
+        mode: 0o600,
+      });
+      prompt =
+        'Read result.txt using [bash(command="cat result.txt", description="Read the result")]. After the shell returns, reply with exactly its output.';
+      args.push(
+        `--session-id=${readbackSession}`,
+        "--model",
+        "tokedex/shell",
+        `--available-tools=${COPILOT_SHELL_TOOL}`,
+        "--allow-tool=shell(cat result.txt)",
+      );
+    }
+    const result = await run(prompt, args).catch((error: unknown) => {
+      // Copilot can reject its own stock tool menu before sending even one
+      // request. Keep the advertised context limit and run the same shell turn.
+      if (
+        shellProfile ||
+        !(error instanceof AgentCliSmokeError) ||
+        !jsonEvents(error.output ?? "").some(
+          (event) =>
+            isRecord(event) &&
+            event.type === "model.compaction_static_context_blocked",
+        )
+      )
+        throw error;
+      return run(prompt, [...args, `--available-tools=${COPILOT_SHELL_TOOL}`]);
+    });
     events = jsonEvents(result.output);
+    if (receipt !== undefined && readbackSession !== undefined) {
+      const proof = copilotAgentEvidence(events, "live", receipt);
+      if (proof.toolObserved && !proof.finalAnswerObserved) {
+        const answer = await run(
+          "Report the entire identifier printed by the shell in the previous turn. Then write: 97 is prime.",
+          [
+            "--model",
+            "tokedex/shell",
+            `--resume=${readbackSession}`,
+            "--available-tools=bash",
+          ],
+        );
+        events.push(...jsonEvents(answer.output));
+      }
+    }
   }
   const { compactionObserved, finalAnswerObserved, toolObserved } =
-    copilotAgentEvidence(events);
+    copilotAgentEvidence(events, evidenceReading(context), receipt);
   const providerUsageObserved = hasProviderUsage(events);
   if (!toolObserved || !finalAnswerObserved)
     throw new MatrixError("Copilot did not complete the required tool turn", {
@@ -252,4 +375,9 @@ async function executeCopilot(
   };
 }
 
-export { copilotArguments, copilotTerminalFailure, executeCopilot };
+export {
+  copilotAnnouncedExit,
+  copilotArguments,
+  copilotTerminalFailure,
+  executeCopilot,
+};

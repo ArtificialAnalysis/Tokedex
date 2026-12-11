@@ -100,7 +100,8 @@ function toolFixture(cell, streamed) {
 
 function assertRunIdentity(output, command) {
   if (!output.ok || !command.operation.startsWith('tools.')) return;
-  const identities = command.fixtures.map((fixture) => fixture.json ?? (fixture.text ?? '').split('\n').filter((line) => line.startsWith('data: {')).map((line) => JSON.parse(line.slice(6)))[0]);
+  // A Responses stream names its response inside its first event; a Chat chunk names it at the top.
+  const identities = command.fixtures.map((fixture) => fixture.json ?? (fixture.text ?? '').split('\n').filter((line) => line.startsWith('data: {')).map((line) => JSON.parse(line.slice(6))).map((event) => event.response ?? event)[0]);
   const check = (response, index) => {
     assert.equal(response.id, identities[index].id, 'run keeps the terminal upstream response ID');
     assert.equal(response.model, identities[index].model, 'run keeps the actual upstream model');
@@ -322,15 +323,15 @@ function manualThinkingScenarios({ authority, cells, credentials }) {
 }
 
 function assistantReplayScenarios({ authority, cells, credentials }) {
-  const cell = cells.find((candidate) => candidate.providerId === 'minimax' && candidate.dialect === 'anthropic.messages');
-  assert.ok(cell, 'the replay custody contract needs an installed MiniMax Messages route');
+  const cell = cells.find((candidate) => candidate.providerId === 'anthropic' && candidate.dialect === 'anthropic.messages' && authority.deploymentGroups.some((group) => group.publicModelId === candidate.alias && group.capabilities.includes('reasoning.signed-state')));
+  assert.ok(cell, 'the replay custody contract needs a native Messages route with signed thinking');
   const assistantMessageId = 'fixture-replay-turn';
-  const signature = 'tokedex.minimax-thinking.v1:opaque-λ-signature';
+  const signature = 'opaque-λ-signature';
   const calls = [
     { id: 'call-first', name: 'lookup', arguments: { key: 'first', nested: { left: 1, right: 2 } } },
     { id: 'call-second', name: 'lookup', arguments: { key: 'second' } },
   ];
-  const reasoning = { type: 'reasoning', id: 'reasoning-fixture', idSource: 'router', assistantMessageId, status: 'completed', content: [{ type: 'reasoning_text', text: 'native thought' }], summary: [], providerState: [{ type: 'minimax.thinking', signature }] };
+  const reasoning = { type: 'reasoning', id: 'reasoning-fixture', idSource: 'router', assistantMessageId, status: 'completed', content: [{ type: 'reasoning_text', text: 'native thought' }], summary: [], providerState: [{ type: 'anthropic.thinking', signature }] };
   const message = { type: 'message', id: 'message-fixture', idSource: 'router', assistantMessageId, role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'history', annotations: [] }] };
   const whole = {
     role: 'assistant', content: 'history', reasoning: 'native thought', reasoningSignature: signature, toolCalls: calls,
@@ -385,7 +386,9 @@ function assistantReplayScenarios({ authority, cells, credentials }) {
       },
     };
   }));
-  const refusalCell = cells.find((candidate) => candidate.providerId === 'openai' && candidate.dialect === 'openai.chat-completions');
+  // OpenAI-compatible hosts share the OpenAI Chat codec; a host with a closed request schema carries no refusal.
+  const openHosts = new Set(facts.openAiCompatibleHosts.filter((host) => host.requestFields === undefined).map((host) => host.providerId));
+  const refusalCell = cells.find((candidate) => openHosts.has(candidate.providerId) && candidate.dialect === 'openai.chat-completions');
   assert.ok(refusalCell, 'refusal replay needs an installed native Chat route');
   for (const operation of ['chat.create', 'chat.stream']) cases.push({
     name: `assistant-replay/refusal-content/${operation}`, contract: 'chat.authoritative-assistant-replay', dialect: refusalCell.dialect,
@@ -778,16 +781,24 @@ function scenarios({ authority, cells, credentials }) {
     },
   });
 
-  const pinned = target(authority, cells, (group) => group.operation.fidelityAdmission.degradationDecisions.some((rule) => rule.degradationId === 'pin-reasoning-effort-none-with-tools') && group.operation.fidelityAdmission.requestModes.includes('best_effort')).cell;
+  // An installed best-effort Chat Group over Responses, on one slot-free member, that drops a seed its wire cannot carry.
+  const seeded = authority.deploymentGroups.find((group) => group.enabled && group.clientDialectId === 'openai.chat-completions'
+    && group.operation.providerDialectId === 'openai.responses' && group.deploymentIds.length === 1
+    && group.operation.fidelityAdmission.defaultMode === 'best_effort'
+    && group.operation.fidelityAdmission.degradationDecisions.some((rule) => rule.degradationId === 'drop-unsupported-seed')
+    && cells.some((cell) => cell.deploymentId === group.deploymentIds[0] && cell.dialect === 'openai.responses' && cell.slots === undefined));
+  assert.ok(seeded, 'installed authority lacks a best-effort Chat Group over Responses that drops a seed');
+  const seedCell = cells.find((cell) => cell.deploymentId === seeded.deploymentIds[0] && cell.dialect === 'openai.responses');
+  const seededInput = { model: seeded.publicModelId, prompt: 'Reply ready.', maxOutputTokens: 128, seed: 7 };
   for (const operation of ['tools.run', 'tools.stream']) for (const mode of ['accept', 'mutate', 'restated', 'erase-losses', 'raise-strict']) cases.push({
     name: `lossy-admission/${operation}/${mode}`,
-    contract: 'helpers.admission-decision-integrity',
+    contract: 'helpers.admission-decision-integrity', dialect: seedCell.dialect,
     command: { authority, credentials, operation, fidelity: 'best_effort', admission: { mode },
-      input: { model: pinned.alias, prompt: 'Reply ready.', maxOutputTokens: 128 }, fixtures: [nativeFixture(pinned, operation === 'tools.stream')],
+      input: seededInput, fixtures: [nativeFixture(seedCell, operation === 'tools.stream')],
     },
     check(output) {
       assert.equal(output.admissions.length, 1);
-      assert.ok(output.admissions[0].decision.degradations.length > 0, 'fixture exercises a real reviewed loss');
+      assert.ok(output.admissions[0].decision.degradations.some((degradation) => degradation.path === '$.seed'), 'fixture exercises the reviewed seed loss');
       if (['erase-losses', 'raise-strict'].includes(mode)) {
         assert.equal(output.requests.length, 0, 'changed facts and strict promotion with losses are refused');
         assert.ok(failure(output));
@@ -795,8 +806,18 @@ function scenarios({ authority, cells, credentials }) {
       } else {
         assert.equal(output.ok, true, JSON.stringify(output.error));
         assert.equal(output.requests.length, 1);
+        assert.equal(output.requests[0].body.seed, undefined, 'the dropped seed never reaches the provider');
         assert.deepEqual(finalResponse(output, operation).fidelity.degradations, output.admissions[0].decision.degradations, 'callback mutation never clears retained losses');
       }
+    },
+  });
+  for (const operation of ['tools.run', 'tools.stream']) cases.push({
+    name: `lossy-admission/${operation}/strict`,
+    contract: 'helpers.admission-decision-integrity', dialect: seedCell.dialect,
+    command: { authority, credentials, operation, fidelity: 'strict', input: seededInput, fixtures: [nativeFixture(seedCell, operation === 'tools.stream')] },
+    check(output) {
+      assert.equal(output.requests.length, 0, 'a strict caller is refused the seed loss before dispatch');
+      assert.equal(failure(output)?.kind, 'FidelityError');
     },
   });
 
@@ -965,11 +986,13 @@ function scenarios({ authority, cells, credentials }) {
     },
   });
 
+  // A provider's own rows run on each dialect it serves natively; a compatible row on the OpenAI-compatible Chat wire.
+  const nativeDialects = (provider) => [...new Set(cells.filter((cell) => cell.providerId === provider).map((cell) => cell.dialect))].sort();
   for (const row of protocolHttpErrors) {
-    const dialects = row.provider === 'openai' ? ['openai.chat-completions', 'openai.responses']
-      : [row.provider === 'anthropic' ? 'anthropic.messages' : row.provider === 'google' ? 'google.generate-content' : 'openai.chat-completions'];
+    const compatible = row.provider.startsWith('compatible-');
+    const dialects = compatible ? ['openai.chat-completions'] : nativeDialects(row.provider);
+    assert.ok(dialects.length > 0, 'the installed authority must provide the protocol under test');
     for (const dialect of dialects) {
-      const compatible = row.provider.startsWith('compatible-');
       const selected = cells.find((cell) => cell.dialect === dialect && (compatible || cell.providerId === row.provider));
       assert.ok(selected, 'the installed authority must provide the protocol under test');
       for (const operation of ['responses.create', 'responses.stream']) cases.push({

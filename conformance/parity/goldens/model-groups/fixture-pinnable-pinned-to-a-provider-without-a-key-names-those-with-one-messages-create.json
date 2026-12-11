@@ -9,7 +9,7 @@
         "headers": {
           "content-type": "application/json",
           "authorization": "Bearer $api-key",
-          "x-tokedex-provider": "baseten"
+          "x-tokedex-provider": "coreweave"
         },
         "body": {
           "model": "fixture/pinnable",
@@ -32,11 +32,11 @@
           "error": {
             "code": "provider_not_served",
             "type": "invalid_request_error",
-            "message": "baseten is not configured here: no ready provider key. Providers that can serve it here: coreweave, deepinfra, novita.",
+            "message": "coreweave is not configured here: no ready provider key. Providers that can serve it here: deepinfra, parasail, siliconflow.",
             "providers": [
-              "coreweave",
               "deepinfra",
-              "novita"
+              "parasail",
+              "siliconflow"
             ]
           }
         }
@@ -50,13 +50,13 @@
     "error": {
       "code": "provider_not_served",
       "type": "invalid_request_error",
-      "message": "baseten is not configured here: no ready provider key. Providers that can serve it here: coreweave, deepinfra, novita.",
+      "message": "coreweave is not configured here: no ready provider key. Providers that can serve it here: deepinfra, parasail, siliconflow.",
       "providers": [
-        "coreweave",
         "deepinfra",
-        "novita"
+        "parasail",
+        "siliconflow"
       ]
     }
   },
-  "caseDigest": "34ddb43464f90b8efece9d4e8762ea983b44d1a8eac8651ce667353f96212fbd"
+  "caseDigest": "26b03b2112550ea53bc19fde6b7d6723cc9937dee66ef30d4cd302fc846612aa"
 }

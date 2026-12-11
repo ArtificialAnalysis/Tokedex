@@ -9,7 +9,7 @@ import type { Context } from 'hono';
 import type { ControlAuthSucceededMethod } from '@tokedex/gateway-dashboard/control-events';
 import type { UserRecord } from '../contract/index.js';
 import type { IdentityContext } from './context.js';
-import type { IssuedSession, SessionSubject } from './sessions.js';
+import type { IssuedSession, SessionStamp, SessionSubject } from './sessions.js';
 
 export interface CompletedSignIn {
   readonly issued: IssuedSession;
@@ -36,9 +36,12 @@ export async function issueJournaledSession(
   c: Context,
   subject: SessionSubject,
   method: ControlAuthSucceededMethod,
-  options: { readonly providerId?: string; readonly authenticatedAt?: number } = {},
+  options: { readonly providerId?: string } & SessionStamp = {},
 ): Promise<IssuedSession> {
-  const issued = await ctx.sessions.issue(c, subject, method, options.authenticatedAt === undefined ? {} : { authenticatedAt: options.authenticatedAt });
+  const issued = await ctx.sessions.issue(c, subject, method, {
+    ...(options.authenticatedAt === undefined ? {} : { authenticatedAt: options.authenticatedAt }),
+    ...(options.login === undefined ? {} : { login: options.login }),
+  });
   try {
     await ctx.signedIn(issued.principal, method, options.providerId);
   } catch (error) {
@@ -53,7 +56,7 @@ export async function completeSignIn(
   c: Context,
   user: Pick<UserRecord, 'id' | 'authEpoch'>,
   method: ControlAuthSucceededMethod,
-  options: { readonly providerId?: string; readonly authoritativeSso?: boolean; readonly identity?: string; readonly authenticatedAt?: number } = {},
+  options: { readonly providerId?: string; readonly authoritativeSso?: boolean; readonly identity?: string } & SessionStamp = {},
 ): Promise<CompletedSignIn> {
   const userId = user.id;
   const issued = await issueJournaledSession(ctx, c, { kind: 'user', userId, authEpoch: user.authEpoch }, method, options);

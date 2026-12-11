@@ -68,17 +68,30 @@ test('built Node CLI drives the current sealed OpenAI SDK to one offline final f
     nativeStream: true,
     rawFetch: async (requestInput, init) => {
       const request = requestInput instanceof Request ? requestInput : new Request(requestInput, init);
-      assert.equal(request.url, 'https://api.openai.com/v1/chat/completions');
+      assert.equal(request.url, 'https://api.openai.com/v1/responses');
       assert.equal(request.headers.get('authorization'), null, 'synthetic child credential must not reach parent transport');
       assert.equal((await request.clone().json() as { model?: unknown }).model, 'gpt-5.6-luna');
+      const part = { type: 'output_text', text: 'built CLI', annotations: [] };
+      const item = { type: 'message', id: 'msg-built-cli', role: 'assistant', status: 'completed', content: [part] };
+      const response = { id: 'resp-built-cli', object: 'response', created_at: 1, model: 'gpt-5.6-luna', status: 'completed', output: [item], usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } };
+      const at = { output_index: 0, item_id: item.id, content_index: 0 };
+      let sequence = 0;
+      const frames = (events: readonly Record<string, unknown>[]) => new TextEncoder().encode(events.map((event) => `event: ${String(event['type'])}\ndata: ${JSON.stringify({ ...event, sequence_number: sequence++ })}\n\n`).join(''));
       return new Response(new ReadableStream<Uint8Array>({
       start(controller) {
-        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({
-          id: 'chatcmpl-built-cli', object: 'chat.completion.chunk', created: 1, model: 'gpt-5.6-luna',
-          choices: [{ index: 0, delta: { role: 'assistant', content: 'built CLI' }, finish_reason: null }],
-        })}\n\n`));
+        controller.enqueue(frames([
+          { type: 'response.created', response: { ...response, status: 'in_progress', output: [] } },
+          { type: 'response.output_item.added', output_index: 0, item: { ...item, status: 'in_progress', content: [] } },
+          { type: 'response.content_part.added', ...at, part: { ...part, text: '' } },
+          { type: 'response.output_text.delta', ...at, delta: 'built CLI', logprobs: [] },
+        ]));
         finishProviderStream = () => {
-          controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
+          controller.enqueue(frames([
+            { type: 'response.output_text.done', ...at, text: 'built CLI', logprobs: [] },
+            { type: 'response.content_part.done', ...at, part },
+            { type: 'response.output_item.done', output_index: 0, item },
+            { type: 'response.completed', response },
+          ]));
           controller.close();
         };
       },

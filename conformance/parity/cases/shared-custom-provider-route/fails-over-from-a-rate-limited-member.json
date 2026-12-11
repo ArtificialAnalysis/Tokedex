@@ -6,11 +6,12 @@
   "reference": "typescript",
   "credentials": {
     "AGNES_API_KEY": "obvious-offline-fixture-key",
-    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
-    "MINIMAX_API_KEY": "obvious-offline-fixture-key",
-    "NOVITA_API_KEY": "obvious-offline-fixture-key",
-    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
-    "SAMBANOVA_API_KEY": "obvious-offline-fixture-key"
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1",
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR",
@@ -27,7 +28,7 @@
       },
       {
         "model": "fixture-shared-hosted",
-        "provider": "minimax",
+        "provider": "anthropic",
         "protocol": "anthropic.messages",
         "upstreamModel": "fixture-shared-messages",
         "messages": {

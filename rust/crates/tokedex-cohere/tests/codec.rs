@@ -1,7 +1,7 @@
 //! Offline Cohere codec rules, on invented requests and responses.
 use serde_json::{Value, json};
 use tokedex_cohere::codec;
-use tokedex_core::ir::Fidelity;
+use tokedex_core::ir::{Fidelity, FidelityDegradationAction, FidelityPolicy};
 
 const MODEL: &str = "invented-cohere-model";
 
@@ -366,4 +366,124 @@ fn refuses_a_second_message_start() {
 fn store_false_is_sent_as_nothing_and_a_request_to_store_is_refused() {
     assert!(refused(json!({"store": false})).is_empty());
     assert_eq!(refused(json!({"store": true})).len(), 1);
+}
+
+// TypeScript: "drops what a Messages caller sends for Anthropic alone at best
+// effort with Cohere's report codes, and refuses it under strict" in
+// packages/codecs/src/cohere/canonical.test.ts.
+#[test]
+fn drops_what_a_messages_caller_sends_for_anthropic_alone_at_best_effort() {
+    let message = |part: serde_json::Value| json!({"input": [{"type": "message", "role": "user", "content": [part]}]});
+    let plain = request(message(json!({"type": "input_text", "text": "Hi"})));
+    let with = |field: &str, value: serde_json::Value| {
+        let mut asked = plain.clone();
+        asked[field] = value;
+        asked
+    };
+    for (name, path, asked) in [
+        (
+            "public_beta_omitted",
+            "$.providerOptions.anthropic.betas",
+            with(
+                "providerOptions",
+                json!({"anthropic": {"betas": ["fixture-beta"]}}),
+            ),
+        ),
+        (
+            "cache_control_omitted",
+            "$.promptCacheBreakpoint",
+            request(message(json!({
+                "type": "input_text", "text": "Hi",
+                "promptCacheBreakpoint": {"type": "prompt_cache_breakpoint"}
+            }))),
+        ),
+        (
+            "request_metadata_omitted",
+            "$.metadata",
+            with("metadata", json!({"user_id": "fixture-user"})),
+        ),
+        (
+            "context_management_noop",
+            "$.contextManagement",
+            with(
+                "contextManagement",
+                json!([{"type": "clear_thinking_20251015"}]),
+            ),
+        ),
+    ] {
+        let code = format!("provider.degradation.cohere.{name}");
+        let strict = codec::analyze_report(&asked, FidelityPolicy::Strict).expect("analyzes");
+        assert_eq!(
+            strict
+                .issues
+                .iter()
+                .map(|issue| (issue.code.as_deref(), issue.path.as_str()))
+                .collect::<Vec<_>>(),
+            [(Some(code.as_str()), path)]
+        );
+        assert!(codec::prepare(&asked).is_err(), "{name}");
+        let best = codec::analyze_report(&asked, FidelityPolicy::BestEffort).expect("analyzes");
+        assert_eq!(
+            best.degradations
+                .iter()
+                .map(|loss| (loss.code.as_str(), loss.path.as_str()))
+                .collect::<Vec<_>>(),
+            [(code.as_str(), path)]
+        );
+        let mut relaxed = asked.clone();
+        relaxed["fidelity"] = json!("best_effort");
+        assert_eq!(
+            codec::prepare(&relaxed).expect("prepares"),
+            codec::prepare(&plain).expect("prepares"),
+            "{name}"
+        );
+    }
+    // Any other Anthropic option is refused at best effort too.
+    let other = with(
+        "providerOptions",
+        json!({"anthropic": {"betas": ["fixture-beta"], "speed": "fast"}}),
+    );
+    let report = codec::analyze_report(&other, FidelityPolicy::BestEffort).expect("analyzes");
+    assert!(
+        report
+            .issues
+            .iter()
+            .any(|issue| issue.path == "$.providerOptions.anthropic")
+    );
+}
+
+// TypeScript: "drops a prompt-cache hint at best effort with Cohere's report code, and
+// refuses it under strict" in packages/codecs/src/cohere/canonical.test.ts.
+#[test]
+fn drops_a_prompt_cache_hint_at_best_effort_and_refuses_it_under_strict() {
+    let code = "provider.degradation.cohere.prompt_cache_hint_omitted";
+    let hinted = request(json!({"promptCache": {"key": "fixture-session"}}));
+    let strict = codec::analyze_report(&hinted, FidelityPolicy::Strict).expect("analyzes");
+    assert_eq!(strict.fidelity, Fidelity::Unsupported);
+    assert_eq!(
+        strict
+            .issues
+            .iter()
+            .map(|issue| (issue.code.as_deref(), issue.path.as_str()))
+            .collect::<Vec<_>>(),
+        [(Some(code), "$.promptCache")]
+    );
+    assert!(codec::prepare(&hinted).is_err());
+    let best = codec::analyze_report(&hinted, FidelityPolicy::BestEffort).expect("analyzes");
+    assert_eq!(best.fidelity, Fidelity::LossyTransform);
+    assert_eq!(
+        best.degradations
+            .iter()
+            .map(|loss| (loss.code.as_str(), loss.path.as_str(), loss.action))
+            .collect::<Vec<_>>(),
+        [(code, "$.promptCache", FidelityDegradationAction::Omit)]
+    );
+    let mut relaxed = hinted.clone();
+    relaxed["fidelity"] = json!("best_effort");
+    assert_eq!(
+        codec::prepare(&relaxed).expect("prepares"),
+        codec::prepare(&request(json!({}))).expect("prepares")
+    );
+    // A hint whose every member is null asks for nothing.
+    assert!(refused(json!({"promptCache": {"key": null}})).is_empty());
 }

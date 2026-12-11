@@ -46,6 +46,20 @@ test("MiniMax's Messages wire is its own host's, with Anthropic's header forward
   assert.equal(entry.credentialLike({ "x-api-key": "fixture-credential-shaped-value-0123456789" }), true);
 });
 
+test("Z.ai's Messages wire sends the key as a bearer only, and guards a bearer-shaped credential", () => {
+  assert.equal(provider("/api/anthropic/v1/messages", "api.z.ai"), "zai");
+  assert.equal(provider("/v1/messages", "api.z.ai"), undefined, "Z.ai is served under /api/anthropic");
+  const entry = matchProviderWire(new URL("/api/anthropic/v1/messages", "http://localhost"), "api.z.ai")!.entry;
+  assert.equal(entry.credential, "ZAI_API_KEY");
+  assert.equal(entry.wire, "messages");
+  assert.deepEqual(entry.authHeaders("fixture-zai-key", { "anthropic-version": "2023-06-01", "x-api-key": "dropped", authorization: "Bearer dropped" }),
+    { authorization: "Bearer fixture-zai-key", "anthropic-version": "2023-06-01" });
+  assert.equal(entry.placeholderPresented({ authorization: "Bearer local-provider-stub" }), true);
+  assert.equal(entry.placeholderPresented({ "x-api-key": "local-provider-stub" }), false);
+  assert.equal(entry.credentialLike({ authorization: "Bearer local-provider-stub" }), false);
+  assert.equal(entry.credentialLike({ authorization: "Bearer fixture-credential-shaped-value-0123456789" }), true);
+});
+
 test("the Foundry Messages recorder seed requires a resolved runtime wire and preserves x-api-key", () => {
   const entry = PROVIDER_WIRES.find((wire) => wire.provider === "azure")!;
   assert.equal(entry.wire, "messages");

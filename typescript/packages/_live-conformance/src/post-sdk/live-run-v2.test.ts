@@ -433,14 +433,22 @@ function richSyntheticResponse(input: {
     return sse([{ type: "response.created", sequence_number: 0, response: { ...response, status: "in_progress", output: [] } }, ...output, { type: "response.completed", sequence_number: responseTool ? 6 : 4, response }]);
   }
   if (scenario.cellId.startsWith("openai-chat")) {
-    if (scenario.cellId.endsWith("streamed")) {
-      return sse([
-        { id: "chat-stream", object: "chat.completion.chunk", created: 1, model, choices: [{ index: 0, delta: { content: "alpha" }, finish_reason: null }] },
-        { id: "chat-stream", object: "chat.completion.chunk", created: 1, model, choices: [{ index: 0, delta: {}, finish_reason: "stop" }] },
-        { id: "chat-stream", object: "chat.completion.chunk", created: 1, model, choices: [], usage: { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3 } },
-      ]);
-    }
-    return Response.json({ id: `chat-${call}`, object: "chat.completion", created: 1, model, choices: [{ index: 0, message: tool && call === 1 ? { role: "assistant", content: null, tool_calls: [{ id: "call_weather", type: "function", function: { name: "get_weather", arguments: '{"city":"Paris"}' } }] } : { role: "assistant", content: "alpha" }, finish_reason: tool && call === 1 ? "tool_calls" : "stop" }], usage: { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3 } });
+    // The Chat Group is translated onto Responses: the upstream answers in Responses.
+    const functionCall = { type: "function_call", id: "fc-1", call_id: "call_weather", name: "get_weather", arguments: '{"city":"Paris"}', status: "completed" };
+    const message = { type: "message", id: "msg-1", role: "assistant", status: "completed", content: [{ type: "output_text", text: "alpha", annotations: [] }] };
+    const response = { id: `resp-${call}`, object: "response", created_at: 1, model, status: "completed", output: [tool && call === 1 ? functionCall : message], usage: { input_tokens: 2, output_tokens: 1, total_tokens: 3 } };
+    if (!scenario.cellId.endsWith("streamed")) return Response.json(response);
+    const part = { type: "output_text", text: "", annotations: [] };
+    return sse([
+      { type: "response.created", sequence_number: 0, response: { ...response, status: "in_progress", output: [] } },
+      { type: "response.output_item.added", sequence_number: 1, output_index: 0, item: { ...message, status: "in_progress", content: [] } },
+      { type: "response.content_part.added", sequence_number: 2, output_index: 0, item_id: "msg-1", content_index: 0, part },
+      { type: "response.output_text.delta", sequence_number: 3, output_index: 0, item_id: "msg-1", content_index: 0, delta: "alpha", logprobs: [] },
+      { type: "response.output_text.done", sequence_number: 4, output_index: 0, item_id: "msg-1", content_index: 0, text: "alpha", logprobs: [] },
+      { type: "response.content_part.done", sequence_number: 5, output_index: 0, item_id: "msg-1", content_index: 0, part: message.content[0] },
+      { type: "response.output_item.done", sequence_number: 6, output_index: 0, item: message },
+      { type: "response.completed", sequence_number: 7, response },
+    ]);
   }
   if (scenario.cellId.startsWith("anthropic")) {
     const adaptive = scenario.kind === "adaptive-signed-tool-continuation";
@@ -904,7 +912,7 @@ test("actual live runner composes the 30-case cohort through isolated credential
           await assertGatewayCellNativeOutputCapV2(cell, request);
           assert.equal(credentialReads.length, 20 + gatewayStarts);
           const response = nativeResponseForGatewayCellV2(cell);
-          assertPublicGatewayResponseV2(cell, await response.clone().text());
+          assertPublicGatewayResponseV2({ providerDialectId: cell.providerDialectId, stream: cell.stream }, await response.clone().text());
           return response;
         },
         gatewayExecution: ({ runtime, cell }) => ({
@@ -928,9 +936,9 @@ test("actual live runner composes the 30-case cohort through isolated credential
               {
                 method: "POST",
                 headers,
-                // Stands in for the gateway's upstream request, which names the native model.
+                // Stands in for the gateway's upstream request, in the provider's dialect and naming the native model.
                 body: JSON.stringify({
-                  ...JSON.parse(publicRequestForGatewayCellV2(cell, 'synthetic-gateway-key').body),
+                  ...JSON.parse(publicRequestForGatewayCellV2({ model: cell.model, publicModelId: cell.publicModelId, providerDialectId: cell.providerDialectId, stream: cell.stream }, 'synthetic-gateway-key').body),
                   ...(input.nativeRequestPredicate.modelLocation === 'body' ? { model: input.nativeRequestPredicate.model } : {}),
                 }),
                 signal: input.signal,
@@ -946,7 +954,7 @@ test("actual live runner composes the 30-case cohort through isolated credential
     const evidence = validateFinalEvidenceV2(JSON.parse(await readFile(evidencePath, "utf8")));
     assert.equal(evidence.accounting.calls.length, 36);
     assert.equal(evidence.accounting.total.pricedCalls + evidence.accounting.total.unpricedCalls, 36);
-    assert.equal(new Set(evidence.orderedCases.map(c => c.scenario.route.providerDialectId)).size, 4);
+    assert.equal(new Set(evidence.orderedCases.map(c => c.scenario.route.providerDialectId)).size, 3);
     assert.deepEqual(
       [evidence.reservedCalls, evidence.attemptedCalls, evidence.settledCalls],
       [36, 36, 36],

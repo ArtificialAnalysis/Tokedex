@@ -11,6 +11,10 @@ import { executeClaude } from "./claude.ts";
 import { executeCodex } from "./codex.ts";
 import { executeCopilot } from "./copilot.ts";
 import { executeCurlScenario } from "./curl.ts";
+import {
+  executeHeadlessAgent,
+  isHeadlessAgentClient,
+} from "./headless-agents.ts";
 import { executeStirrup } from "./stirrup.ts";
 import type { MatrixCell, ExecutionContext } from "./types.ts";
 async function executeCell(cell: MatrixCell, context: ExecutionContext) {
@@ -33,6 +37,14 @@ async function executeCell(cell: MatrixCell, context: ExecutionContext) {
       return await executeCopilot(cell, context, home, workspace);
     if (cell.client === "stirrup-agent" || cell.client === "stirrup")
       return await executeStirrup(cell, context, home, workspace);
+    if (isHeadlessAgentClient(cell.client))
+      return await executeHeadlessAgent(
+        cell.client,
+        cell,
+        context,
+        home,
+        workspace,
+      );
     throw new MatrixError(`no executor for ${cell.client}`);
   } finally {
     await rm(home, EPHEMERAL_REMOVE_OPTIONS);

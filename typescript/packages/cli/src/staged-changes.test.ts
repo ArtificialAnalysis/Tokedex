@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage } from 'node:http';
-import { describe, it } from 'vitest';
+import { describe, it, vi } from 'vitest';
 import { run } from './main.js';
 
 const bearer = 'tokedex_mk_synthetic-staged-change-bearer';
@@ -9,6 +9,7 @@ const STAGE = '/control/v1/staged-changes';
 
 interface Received { readonly method: string; readonly path: string; readonly body: unknown }
 interface Reply { readonly status: number; readonly body: unknown }
+type Read = Reply | (() => Reply);
 
 async function readBody(request: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
@@ -23,7 +24,7 @@ const WORKSPACE = '/control/v1/workspaces/ws_synthetic';
  * A gateway that answers a stage with `staged`, each read of the change with the next of `reads` (the last repeats), a
  * read of the workspace with `workspace`, and any other request with `other`.
  */
-async function gateway(reads: readonly Reply[], staged: Reply | ((origin: string) => Reply) = (origin) => ({ status: 201, body: {
+async function gateway(reads: readonly Read[], staged: Reply | ((origin: string) => Reply) = (origin) => ({ status: 201, body: {
   object: 'staged_change', id: STAGED_ID, userCode: 'WDJB-MJHT', approvalUrl: `${origin}/approve`, expiresAt: '2099-01-01T00:00:00.000Z', expiresIn: 600,
 } }), workspace: Reply = { status: 200, body: { object: 'workspace', idpBindings: [] } }, other: Reply = { status: 404, body: { error: { code: 'not_found' } } }) {
   const received: Received[] = [];
@@ -39,7 +40,10 @@ async function gateway(reads: readonly Reply[], staged: Reply | ((origin: string
         response.end(JSON.stringify(value));
       };
       if (request.method === 'POST' && path === STAGE) return send(typeof staged === 'function' ? staged(origin) : staged);
-      if (path === `${STAGE}/${STAGED_ID}`) return send(reads[Math.min(read++, reads.length - 1)]!);
+      if (path === `${STAGE}/${STAGED_ID}`) {
+        const next = reads[Math.min(read++, reads.length - 1)]!;
+        return send(typeof next === 'function' ? next() : next);
+      }
       if (request.method === 'GET' && path === WORKSPACE) return send(workspace);
       return send(other);
     })();
@@ -135,6 +139,21 @@ describe.concurrent('staged identity-provider binding changes', () => {
     } finally { await g.close(); }
   });
 
+  it('stops reading a lasting unknown outcome after about 30 seconds, not for the whole wait', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const later = (): Reply => { vi.setSystemTime(Date.now() + 31_000); return state('unknown'); };
+    const g = await gateway([state('unknown'), later, state('applied')]);
+    try {
+      const result = await invoke(['staged-changes', 'wait', '--id', STAGED_ID, '--json'], g.env);
+      assert.equal(result.code, 7, result.stderr);
+      assert.equal(errorOf(result).code, 'STAGED_CHANGE_UNKNOWN');
+      assert.equal(g.received.length, 2, 'no read after the 30 seconds');
+    } finally {
+      vi.useRealTimers();
+      await g.close();
+    }
+  });
+
   it('claims no outcome when staged-changes wait finds no change, and reads one gone during the stage\'s own wait, past an outage, as expired', async () => {
     const g = await gateway([{ status: 404, body: { error: { code: 'not_found' } } }]);
     try {
@@ -167,6 +186,7 @@ describe.concurrent('staged identity-provider binding changes', () => {
   it('keeps a group\'s budget on an add without --budget, and removes it only with --no-budget', async () => {
     const budget = { window: 'month', limit: '50.00' };
     const g = await gateway([state('applied')], undefined, { status: 200, body: { object: 'workspace', idpBindings: [
+      { providerId: 'idp_other', group: 'engineering', role: 'viewer', budget: { window: 'day', limit: '5.00' } },
       { providerId: 'idp_synthetic', group: 'engineering', role: 'admin', budget },
     ] } });
     try {
@@ -174,8 +194,18 @@ describe.concurrent('staged identity-provider binding changes', () => {
       dataOf(await invoke(lower, g.env));
       dataOf(await invoke([...lower, '--no-budget'], g.env));
       const stages = g.received.filter((request) => request.method === 'POST').map((request) => ((request.body as { edits: { add: unknown[] }[] }).edits[0]!.add[0]));
-      assert.deepEqual(stages, [{ providerId: 'idp_synthetic', group: 'engineering', role: 'viewer', budget }, { providerId: 'idp_synthetic', group: 'engineering', role: 'viewer' }]);
+      assert.deepEqual(stages, [{ providerId: 'idp_synthetic', group: 'engineering', role: 'viewer', budget }, { providerId: 'idp_synthetic', group: 'engineering', role: 'viewer' }], 'the budget of the same group under the same provider');
       assert.equal(g.received.filter((request) => request.path === WORKSPACE).length, 1, '--no-budget reads nothing');
+    } finally { await g.close(); }
+  });
+
+  it('stages nothing when the workspace reply holds no bindings to keep a budget from', async () => {
+    const g = await gateway([state('applied')], undefined, { status: 200, body: { object: 'workspace' } });
+    try {
+      const result = await invoke(add, g.env);
+      assert.equal(result.code, 2, result.stderr);
+      assert.match(errorOf(result).fix, /--budget/u);
+      assert.deepEqual(g.received.filter((request) => request.method === 'POST'), []);
     } finally { await g.close(); }
   });
 

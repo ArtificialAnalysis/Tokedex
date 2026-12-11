@@ -41,7 +41,7 @@ export const CONTROL_ERROR_CODES = {
   audit_disabled: { status: 403, description: 'Auditing is off, so the versioned control API is read-only.' },
   session_required: { status: 403, description: 'The route is session-only and was called with a bearer credential.' },
   reauthentication_required: { status: 403, description: 'The action needs a sign-in within the step-up window.' },
-  reauth_auth_time_missing: { status: 403, description: 'Re-authentication came back without the auth_time that would prove the sign-in recent.' },
+  reauth_auth_time_missing: { status: 403, description: 'Re-authentication came back without the auth_time that would prove the sign-in recent, or with one more than 120 s ahead of the gateway\'s clock.' },
   reauth_auth_time_stale: { status: 403, description: 'Re-authentication came back with an auth_time older than a fresh sign-in allows.' },
   reauth_identity_mismatch: { status: 403, description: 'Re-authentication used an identity not linked to the signed-in user.' },
   personal_token_requires_own_session: { status: 403, description: 'A personal access token can only be minted from its owner\'s own session.' },

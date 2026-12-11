@@ -5,6 +5,7 @@
   "authority": "native",
   "credentials": {
     "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "GEMINI_API_KEY": "obvious-offline-fixture-key",
     "OPENAI_API_KEY": "obvious-offline-fixture-key"
   },
@@ -24,7 +25,7 @@
   ],
   "upstream": [
     {
-      "text": "{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1e0,\"model\":\"gpt-5.3-codex\",\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"ready λ\",\"annotations\":[]}]}],\"usage\":{\"input_tokens\":3.0,\"output_tokens\":2,\"total_tokens\":5},\"completed_at\":2.0}",
+      "text": "{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1e0,\"model\":\"chat-latest\",\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"ready λ\",\"annotations\":[]}]}],\"usage\":{\"input_tokens\":3.0,\"output_tokens\":2,\"total_tokens\":5},\"completed_at\":2.0}",
       "headers": {
         "content-type": "application/json"
       }

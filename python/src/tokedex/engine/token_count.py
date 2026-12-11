@@ -9,30 +9,42 @@ from typing import Any, cast
 from tokedex.core._internal.json import is_array, is_object
 
 
-def _plain_messages(value: Any) -> bool:
-    def without_state(item: dict[str, Any]) -> bool:
-        return "providerState" not in item and "extensions" not in item
+def _without_state(node: dict[str, Any]) -> bool:
+    return "providerState" not in node and "extensions" not in node
 
-    def plain_message(item: Any) -> bool:
-        if not is_object(item) or item.get("type") != "message" or not without_state(item):
-            return False
-        content = item.get("content")
+
+def _text_parts(parts: Any, types: tuple[str, ...]) -> bool:
+    return is_array(parts) and all(
+        is_object(part) and part.get("type") in types and _without_state(part) for part in parts
+    )
+
+
+def _text(content: Any) -> bool:
+    return isinstance(content, str) or _text_parts(content, ("input_text", "output_text"))
+
+
+def _text_item(item: Any) -> bool:
+    # Messages, function calls and their text results, and reasoning without
+    # encrypted or replay state; the estimator skips opaque state and not media.
+    if not is_object(item) or not _without_state(item):
+        return False
+    kind = item.get("type")
+    if kind == "message":
+        return _text(item.get("content"))
+    if kind == "function_call_output":
+        return _text(item.get("output"))
+    if kind == "reasoning":
         return (
-            isinstance(content, str)
-            or is_array(content)
-            and all(
-                is_object(part)
-                and part.get("type") in ("input_text", "output_text")
-                and without_state(part)
-                for part in content
-            )
+            item.get("encryptedContent") is None
+            and _text_parts(item.get("content"), ("reasoning_text",))
+            and _text_parts(item.get("summary"), ("summary_text",))
         )
+    return kind == "function_call"
 
+
+def _plain_text(value: Any) -> bool:
     return (
-        value is None
-        or isinstance(value, str)
-        or is_array(value)
-        and all(map(plain_message, value))
+        value is None or isinstance(value, str) or is_array(value) and all(map(_text_item, value))
     )
 
 
@@ -43,7 +55,8 @@ def prefer_context_fits(
 ) -> None:
     """Keep only the eligible members a self-contained text request fits, in order.
 
-    A request that fits none, or whose size cannot be estimated, keeps every member.
+    Tool-call history counts as text. A request that fits none, or whose size
+    cannot be estimated, keeps every member.
     """
     windows = {member["limits"].get("contextWindowTokens") for member in members}
     if len(windows - {None}) < 2:
@@ -60,8 +73,8 @@ def prefer_context_fits(
         )
         or "providerOptions" in request
         or "extensions" in request
-        or not _plain_messages(request.get("input"))
-        or not _plain_messages(request.get("instructions"))
+        or not _plain_text(request.get("input"))
+        or not _plain_text(request.get("instructions"))
         or any(
             tool.get("type") != "function" or "extensions" in tool
             for tool in request.get("tools") or ()

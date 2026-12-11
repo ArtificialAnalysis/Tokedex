@@ -25,7 +25,7 @@
         "headers": {
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "nebius-chat-completions--nvidia/Nemotron-3-Ultra-550b-a55b--default",
-          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-model": "nvidia/Nemotron-3-Ultra-550b-a55b",
           "x-tokedex-provider": "nebius",
           "x-tokedex-strategy": "routing.single.v1"

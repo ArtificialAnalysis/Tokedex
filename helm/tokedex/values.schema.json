@@ -30,7 +30,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "existingSecret": { "$ref": "#/definitions/optionalName" }
+        "existingSecret": { "$ref": "#/definitions/optionalName" },
+        "saveMasterKey": { "type": "boolean" }
       }
     },
     "persistence": {
@@ -80,6 +81,13 @@
       "properties": {
         "environment": { "type": "string", "pattern": "^$|^[a-z][a-z0-9-]{0,31}$" },
         "commitSha": { "type": "string", "pattern": "^$|^[0-9a-f]{40}$" }
+      }
+    },
+    "updateCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" }
       }
     },
     "publicUrl": {

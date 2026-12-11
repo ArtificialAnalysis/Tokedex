@@ -40,10 +40,10 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
+          "x-tokedex-deployment": "openai-responses--chat-latest--default",
           "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"lossless_transform\",\"issues\":[{\"code\":\"provider.openai.document_context_inlined\",\"path\":\"$.input[0].content[0].extensions.anthropic.messages.context\",\"feature\":\"document context\",\"fidelity\":\"lossless_transform\",\"reason\":\"The Responses API has no document context field, so one document's context is sent as text just before the document.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"openai:responses\"}",
-          "x-tokedex-model": "gpt-5.3-codex",
+          "x-tokedex-model": "chat-latest",
           "x-tokedex-provider": "openai",
           "x-tokedex-strategy": "routing.single.v1"
         },
@@ -73,7 +73,7 @@
       "method": "POST",
       "url": "https://api.openai.com/v1/responses",
       "body": {
-        "model": "gpt-5.3-codex",
+        "model": "chat-latest",
         "input": [
           {
             "type": "message",
@@ -95,6 +95,7 @@
             ]
           }
         ],
+        "store": false,
         "max_output_tokens": 128,
         "stream": false
       },
@@ -128,5 +129,5 @@
       }
     }
   },
-  "caseDigest": "655463e224c9c7dac3de41baf86c44cd547f1b46116bf572dafcd2e5c441d199"
+  "caseDigest": "bff9e9284ab3a9da3d2968cd49634953447eebbc8e9aa053586c9729b9d36eb2"
 }

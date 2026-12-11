@@ -43,6 +43,10 @@ describe('continuation root and receipt', () => {
     assert.deepEqual(continuationRoot({ kind: 'group', group: direct }), {
       tenantId: 'tenant', configurationRevision: 'sha256:revision', configurationContentDigest: 'sha256:content', publicModelId: 'model', groups: [direct],
     });
+    const alternate = group({ groupId: 'other-transport' });
+    const named = continuationRoot({ kind: 'group', group: direct, alternate });
+    assert.equal(receiptRootGroup(named, receipt({ root: { groupId: alternate.groupId } })), alternate);
+    assert.equal(receiptRootGroup(named, receipt({ root: { groupId: 'unrelated-group' } })), undefined);
     const candidates = [group({ groupId: 'first' }), group({ groupId: 'second' })];
     const routed = continuationRoot({ kind: 'model-group', modelGroup, candidates });
     assert.equal(routed.modelGroupId, 'routed-group');

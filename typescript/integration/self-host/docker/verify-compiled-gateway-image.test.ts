@@ -63,12 +63,27 @@ test('smoke selection follows replaced public/native IDs and origins, not model 
     publicModelId: 'public-openai.chat-completions',
     upstreamModelId: 'native-openai-chat-completions',
     url: 'https://replacement.invalid/v1/chat/completions',
+    providerDialectId: 'openai.chat-completions',
   });
   assert.deepEqual(cases['google.generate-content'], {
     publicModelId: 'public-google.generate-content',
     upstreamModelId: 'native-google-generate-content',
     url: 'https://replacement.invalid/v1beta/models/native-google-generate-content:generateContent',
+    providerDialectId: 'google.generate-content',
   });
+});
+
+test('the Chat smoke reaches OpenAI through Responses when no OpenAI Chat Completions route is served', () => {
+  const input = configuration();
+  const native = new Set(input.deployments.filter((deployment) => deployment.providerApiId === 'openai-chat-completions').map((deployment) => deployment.deploymentId));
+  input.deploymentGroups = input.deploymentGroups.filter((group) => !group.deploymentIds.some((id) => native.has(id)));
+  const selected = selectSmokeCases(input)['openai.chat-completions']!;
+  const group = input.deploymentGroups.find((entry) => entry.clientDialectId === 'openai.chat-completions' && entry.publicModelId === selected.publicModelId)!;
+  const deployment = input.deployments.find((entry) => entry.deploymentId === group.deploymentIds[0])!;
+  assert.equal(group.operation.providerDialectId, 'openai.responses');
+  assert.equal(deployment.providerApiId, 'openai-responses');
+  assert.equal(selected.providerDialectId, 'openai.responses');
+  assert.equal(selected.url, `${deployment.providerApiOrigin}/v1/responses`);
 });
 
 test('the Chat smoke picks a Group the offline preload answers even when other hosts sort first', () => {
@@ -105,7 +120,7 @@ for (const reason of ['disabled-group', 'unlisted', 'disabled-deployment', 'miss
       }
     }
     // Disabling a shared deployment can also remove another required dialect.
-    assert.throws(() => selectSmokeCases(input), /lacks eligible native .* smoke coverage/);
+    assert.throws(() => selectSmokeCases(input), /lacks eligible .* smoke coverage/);
   });
 }
 
@@ -122,15 +137,32 @@ test('preload accepts only the selected native target and preserves duplicate re
   try {
     const cases = selectSmokeCases(configuration());
     cases['openai.chat-completions'] = {
-      publicModelId: 'public-alias', upstreamModelId: 'replacement-native', url: 'https://replacement.invalid/v1/chat/completions',
+      publicModelId: 'public-alias', upstreamModelId: 'replacement-native', url: 'https://replacement.invalid/v1/chat/completions', providerDialectId: 'openai.chat-completions',
     };
     cases['google.generate-content'] = {
-      publicModelId: 'google-alias', upstreamModelId: 'google-native', url: 'https://replacement.invalid/v1beta/models/google-native:generateContent',
+      publicModelId: 'google-alias', upstreamModelId: 'google-native', url: 'https://replacement.invalid/v1beta/models/google-native:generateContent', providerDialectId: 'google.generate-content',
     };
     writeFileSync(join(dir, 'smoke-cases.json'), JSON.stringify(cases));
     copyFileSync(new URL('../../../../docker/compiled-gateway-entrypoint-preload.mjs', import.meta.url), join(dir, 'preload.mjs'));
     execFileSync(process.execPath, ['--import', join(dir, 'preload.mjs'), '--input-type=module', '-'], {
       input: await bundleInContainerModuleV2(new URL('../../../../docker/in-container/preload-proof.ts', import.meta.url), {}),
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preload answers a Chat smoke routed through Responses, buffered and streamed', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'catalogue-smoke-test-'));
+  try {
+    const cases = selectSmokeCases(configuration());
+    cases['openai.chat-completions'] = {
+      publicModelId: 'public-alias', upstreamModelId: 'chat-through-responses', url: 'https://replacement.invalid/v1/responses', providerDialectId: 'openai.responses',
+    };
+    writeFileSync(join(dir, 'smoke-cases.json'), JSON.stringify(cases));
+    copyFileSync(new URL('../../../../docker/compiled-gateway-entrypoint-preload.mjs', import.meta.url), join(dir, 'preload.mjs'));
+    execFileSync(process.execPath, ['--import', join(dir, 'preload.mjs'), '--input-type=module', '-'], {
+      input: await bundleInContainerModuleV2(new URL('../../../../docker/in-container/preload-responses-proof.ts', import.meta.url), {}),
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });

@@ -28,6 +28,20 @@ const PDF = 'data:application/pdf;base64,JVBERi0xLjcKJSVFT0Y=';
 // One attempt per Group and no follow-up retries: the strategy of the Groups a cross-group fallback walks.
 const SINGLE_STRATEGY = { routingStrategyId: 'routing.single.v1', routingStrategyVersion: '1.0.0' };
 
+/**
+ * No installed Group routes a capability, so a case authors one from a
+ * file-reading tenant Group: a copy that reads no files and routes them to an
+ * unaddressed copy that does, both at one invented address.
+ */
+function fileRouted(group: any, contracts: readonly any[], name: string): [any, any] {
+  const files = new Set(contracts.filter((contract: any) => contract.capabilityId === 'input.file').map((contract: any) => contract.behaviorContractId));
+  const publicModelId = `fixture/${name}`;
+  const reader = { ...group, groupId: `fixture-${name}-files`, publicModelId, addressable: false, discovery: { listed: false } };
+  return [{ ...group, groupId: `fixture-${name}`, publicModelId,
+    behaviorSelections: group.behaviorSelections.filter((selection: any) => !files.has(selection.behaviorContractId)),
+    routing: { ...group.routing, capabilityRoutes: [{ capabilityId: 'input.file', groupId: reader.groupId }] } }, reader];
+}
+
 function unseal({ revision: _revision, contentDigest: _digest, ...fields }: any): any {
   return fields;
 }
@@ -104,6 +118,24 @@ function routingCases(): RoutingCases {
     cases.push({ name, ...call, accepted, calls: expected.length, checkGateway: attempts(expected, check), ...more });
   };
 
+  const namedSource = select(responses, (group) => group.routing.whenUnavailableGroupId !== undefined);
+  const alternate = compiled.deploymentGroups.find((group: any) => group.groupId === namedSource.routing.whenUnavailableGroupId);
+  const [otherHost] = hosts(alternate);
+  retained.add(namedSource.groupId);
+  // Provider isolation and an explicit provider pin must both select this transport before dispatch.
+  const otherCredentials = { [otherHost.credentialResolverRef.reference]: FIXTURE_PROVIDER_KEY };
+  scenario('a named model uses its alternate transport when only that credential is available', {
+    ...respond(namedSource.publicModelId), fixtures: [success(alternate)],
+  }, true, [otherHost], undefined, { credentials: otherCredentials });
+  scenario('a named model follows the provider pin to its alternate transport', {
+    ...respond(namedSource.publicModelId), providers: [otherHost.providerId], nativeHeaders: { 'x-tokedex-provider': otherHost.providerId },
+    fixtures: [success(alternate)],
+  }, true, [otherHost]);
+  scenario('stored responses stay on the alternate transport of a named model', {
+    steps: [respond(namedSource.publicModelId, { store: true }), respond(namedSource.publicModelId, { previous_response_id: '$previous' })],
+    fixtures: [success(alternate), success(alternate)],
+  }, true, [otherHost, otherHost], undefined, { credentials: otherCredentials });
+
   const multi = select(responses, (g, ds) => g.operation.providerDialectId === chat && ds.length >= 3
     && g.routingStrategy.routingStrategyId === 'routing.ordered.v1' && new Set(ds.map((d) => d.providerId)).size === ds.length);
   // Cross-group fallback is not combined with follow-up retries, so the siblings use a strategy without them.
@@ -155,10 +187,11 @@ function routingCases(): RoutingCases {
     fixtures: [success(multi), success(multi, 1)],
   }, false, [hosts(multi)[0]], (run) => assert.match(outcomeText(run), new RegExp(`provider_not_served[\\s\\S]*${hosts(multi)[0].providerId}`, 'u')), { errorStatus: 422 });
 
-  const hidden = select(chat, (g) => g.routing.capabilityRoutes?.some((r: any) => r.capabilityId === 'input.file') && !g.capabilities.includes('input.file'));
-  const pdf = select(chat, (g) => g.canonicalModelId !== hidden.canonicalModelId && g.capabilities.includes('input.file')
-    && !g.routing.capabilityRoutes?.length && g.operation.providerDialectId === chat && hosts(g)[0].trustedImplementationId === 'openai.direct'
-    && sameProjection(g, hidden));
+  const pdf = select(chat, (g, ds) => ds.length === 1 && g.capabilities.includes('input.file') && ds[0].trustedImplementationId === 'openai.direct');
+  const reads = select(chat, (g, ds) => ds.length === 1 && g.canonicalModelId !== pdf.canonicalModelId && g.capabilities.includes('input.file') && sameProjection(g, pdf));
+  const routed = fileRouted(tenant.deploymentGroups.find((g: any) => g.groupId === reads.groupId), registries.behaviorContract.behaviorContracts, 'file-route');
+  tenant.deploymentGroups.push(...routed);
+  const hidden = { ...reads, ...routed[0] };
   const fileModel = modelGroup('document', [hidden, pdf]);
   scenario('ModelGroup members use only their own file bindings', { ...chatCall(fileModel, { messages: [{ role: 'user',
     content: [{ type: 'file', file: { filename: 'fixture.pdf', file_data: PDF } }] }] }), fixtures: [success(pdf)] }, true, [hosts(pdf)[0]]);
@@ -313,7 +346,7 @@ function policyCases(): PolicyCases {
   const deployments = new Map<string, any>(compiled.deployments.map((row: any) => [row.deploymentId, row]));
   const metrics = new Map<string, any>(modelMetadata.models.map((row: any) => [row.modelId, row.variants]));
   const prices = new Map<string, any>(modelMetadata.endpoints.map((row: any) => [row.endpointId, row.prices]));
-  const groups = compiled.deploymentGroups.filter((group: any) => group.enabled && group.clientDialectId === POLICY_DIALECT);
+  const groups = compiled.deploymentGroups.filter((group: any) => group.enabled && group.addressable !== false && group.clientDialectId === POLICY_DIALECT);
   const hosts = (group: any): any[] => group.deploymentIds.map((id: string) => deployments.get(id)).filter((row: any) => row.enabled);
   const member = (group: any, extra: any = {}): any => ({ modelId: group.canonicalModelId,
     deploymentGroups: [{ clientDialectId: group.clientDialectId, groupId: group.groupId }], ...extra });
@@ -321,6 +354,7 @@ function policyCases(): PolicyCases {
   const modelGroups: any[] = [];
   const cases: any[] = [];
   const batchCases: any[] = [];
+  const tenant = structuredClone(unseal(source.tenantConfiguration));
   function add(name: string, members: any[], { facts = {}, pipeline = [], providers, fallback = [] }: any = {}): string {
     const strategy = `fixture-policy-${name}`;
     const model = `fixture/${name}`;
@@ -386,15 +420,16 @@ function policyCases(): PolicyCases {
   });
   cases.push({ model: priceModel, expected: hosts(above), fixtures: [success(hosts(above)[0], above)] });
 
-  const chatGroups = compiled.deploymentGroups.filter((group: any) => group.enabled && group.clientDialectId === 'openai.chat-completions'
-    && group.operation.providerDialectId === group.clientDialectId && hosts(group).length === 1);
-  const helper = chatGroups.find((group: any) => !group.capabilities.includes('input.file')
-    && group.routing.capabilityRoutes?.some((route: any) => route.capabilityId === 'input.file'));
+  const chatGroups = compiled.deploymentGroups.filter((group: any) => group.enabled && group.addressable !== false && group.clientDialectId === 'openai.chat-completions'
+    && hosts(group).length === 1 && group.capabilities.includes('input.file'));
+  const capable = chatGroups.find((group: any) => hosts(group)[0].trustedImplementationId === 'openai.direct');
   // A ModelGroup's candidates on one client dialect must share a projection contract.
-  const capable = chatGroups.find((group: any) => group.capabilities.includes('input.file') && hosts(group)[0].trustedImplementationId === 'openai.direct' && group.canonicalModelId !== helper?.canonicalModelId
-    && group.projectionContract.projectionContractId === helper?.projectionContract.projectionContractId
-    && group.projectionContract.projectionContractVersion === helper?.projectionContract.projectionContractVersion);
-  assert.ok(helper && capable, 'Chat groups with indirect and direct file support');
+  const projectionOf = (group: any): string => JSON.stringify(tenant.deploymentGroups.find((entry: any) => entry.groupId === group.groupId).projectionContractRef);
+  const reads = chatGroups.find((group: any) => group.canonicalModelId !== capable?.canonicalModelId && projectionOf(group) === projectionOf(capable));
+  assert.ok(reads && capable, 'two Chat Groups that read files');
+  const routed = fileRouted(tenant.deploymentGroups.find((group: any) => group.groupId === reads.groupId), registries.behaviorContract.behaviorContracts, 'file-helper');
+  tenant.deploymentGroups.push(...routed);
+  const helper = { ...reads, ...routed[0] };
   const pdfModel = add('authored-file', [member(helper), member(capable)]);
   for (const file of [{ filename: 'fixture.pdf', file_data: PDF }, { file_id: 'file-fixture' }]) {
     cases.push({ model: pdfModel, scenario: 'file_id' in file ? 'provider file ID' : 'inline PDF', operation: 'chat.completions.create',
@@ -454,10 +489,11 @@ function policyCases(): PolicyCases {
   batchCases.push({ model: batch, expected: [next.host], fixtures: [{ json: { id: 'fixture-policy-job', processing_status: 'in_progress' } }], batch: true });
   batchCases.push({ model: empty, expected: [], fixtures: [], refusal: /batch_provider_error/u, batch: true });
 
-  const tenant = structuredClone(unseal(source.tenantConfiguration));
   // The first fallback has its own rule. A different downstream failure must
   // stop the walk, while the same class may return to the root's next sibling.
-  const sourceGroup = tenant.deploymentGroups.find((group: any) => group.groupId === multi.groupId);
+  const primaryGroup = tenant.deploymentGroups.find((group: any) => group.groupId === multi.groupId);
+  const { whenUnavailableGroupId: _availability, capabilityRoutes: _inputs, ...routing } = primaryGroup.routing;
+  const sourceGroup = { ...primaryGroup, routing };
   const fallbackIds = ['root', 'first', 'sibling', 'nested'].map((part) => `fixture-walk-${part}`);
   const fallbackModel = 'fixture/fallback-root';
   const helperGroups = fallbackIds.map((id, index) => ({ ...sourceGroup, groupId: id,

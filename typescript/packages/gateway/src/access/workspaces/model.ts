@@ -311,13 +311,22 @@ export function storedBinding(binding: IdpBinding): Record<string, AccessJson> {
   };
 }
 
-/** A binding as responses and policy files show it: money in USD. */
+/** A budget's exact amount, with at least two decimals: "50.00", "50.009". */
+function exactMoneyText(nanoUsd: number): string {
+  return formatUsdAmount(nanoUsd, 9).replace(/(\.\d\d\d*?)0+$/u, '$1');
+}
+
+/**
+ * A binding as responses and policy files show it: money in USD, exactly, so
+ * a client that keeps a binding's budget keeps it to the nano-dollar and no
+ * change to it hides below a cent.
+ */
 export function bindingView(binding: IdpBinding): Record<string, AccessJson> {
   return {
     providerId: binding.providerId,
     group: binding.group,
     role: binding.role,
-    ...(binding.budget === undefined ? {} : { budget: { window: binding.budget.window, limit: moneyText(binding.budget.limitNanoUsd) } }),
+    ...(binding.budget === undefined ? {} : { budget: { window: binding.budget.window, limit: exactMoneyText(binding.budget.limitNanoUsd) } }),
   };
 }
 

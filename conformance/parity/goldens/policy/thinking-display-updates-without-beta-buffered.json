@@ -51,5 +51,5 @@
       "message": "invalid request body: $.thinking.display: \"updates\" requires anthropic-beta: thinking-display-updates-2026-08-18"
     }
   },
-  "caseDigest": "bc6fb2cc4e7fa435b90a84c5bfc35b487593e9e4d7f0781017a3e70f6556e746"
+  "caseDigest": "73d7c8d2f28af5f4b615a5831c161cee2322452fa8dbc1db740ac91b9615b3e2"
 }

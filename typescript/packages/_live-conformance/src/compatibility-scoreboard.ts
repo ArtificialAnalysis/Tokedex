@@ -75,12 +75,12 @@ export interface GatewayArtifactRunnerCell {
 // independently of the candidate configuration being validated.
 const GATEWAY_ARTIFACT_RUNNER_CELLS: Readonly<Record<string, GatewayArtifactRunnerCell>> = Object.freeze(Object.fromEntries(Object.entries({
   'openai-chat-buffered': {
-    clientDialectId: 'openai.chat-completions', providerId: 'openai', modelId: 'gpt-5.6-luna', deploymentId: 'openai-chat-completions--gpt-5.6-luna--default',
+    clientDialectId: 'openai.chat-completions', providerId: 'openai', modelId: 'gpt-5.6-luna', deploymentId: 'openai-responses--gpt-5.6-luna--default',
     groupId: 'openai-gpt-5-6-luna-chat', projectionContractId: 'gateway.openai-chat.v5', projectionContractVersion: '5.0.0',
     evidence: { dialect: 'openai.chat-completions', providerFamily: 'openai', feature: 'text' },
   },
   'openai-chat-streamed': {
-    clientDialectId: 'openai.chat-completions', providerId: 'openai', modelId: 'gpt-5.6-luna', deploymentId: 'openai-chat-completions--gpt-5.6-luna--default',
+    clientDialectId: 'openai.chat-completions', providerId: 'openai', modelId: 'gpt-5.6-luna', deploymentId: 'openai-responses--gpt-5.6-luna--default',
     groupId: 'openai-gpt-5-6-luna-chat', projectionContractId: 'gateway.openai-chat.v5', projectionContractVersion: '5.0.0',
     evidence: { dialect: 'openai.chat-completions', providerFamily: 'openai', feature: 'stream' },
   },
@@ -115,13 +115,13 @@ const GATEWAY_ARTIFACT_RUNNER_CELLS: Readonly<Record<string, GatewayArtifactRunn
     clientDialectId: 'google.generate-content', providerId: 'google', modelId: 'gemini-3.5-flash-lite', deploymentId: 'google-generate-content--gemini-3.5-flash-lite--default',
     groupId: 'google-gemini-3-5-flash-lite-generate-content', projectionContractId: 'gateway.google-generate-content.v3', projectionContractVersion: '3.0.0',
   },
-  'anthropic-messages-to-openai-chat-buffered': {
-    clientDialectId: 'anthropic.messages', providerId: 'openai', modelId: 'chat-latest', deploymentId: 'openai-chat-completions--chat-latest--default',
+  'anthropic-messages-to-openai-responses-buffered': {
+    clientDialectId: 'anthropic.messages', providerId: 'openai', modelId: 'chat-latest', deploymentId: 'openai-responses--chat-latest--default',
     groupId: 'anthropic-chat-latest-messages', projectionContractId: 'gateway.anthropic-messages.v4', projectionContractVersion: '4.0.0',
     evidence: { dialect: 'anthropic.messages', providerFamily: 'openai', feature: 'text' },
   },
-  'anthropic-messages-to-openai-chat-streamed': {
-    clientDialectId: 'anthropic.messages', providerId: 'openai', modelId: 'chat-latest', deploymentId: 'openai-chat-completions--chat-latest--default',
+  'anthropic-messages-to-openai-responses-streamed': {
+    clientDialectId: 'anthropic.messages', providerId: 'openai', modelId: 'chat-latest', deploymentId: 'openai-responses--chat-latest--default',
     groupId: 'anthropic-chat-latest-messages', projectionContractId: 'gateway.anthropic-messages.v4', projectionContractVersion: '4.0.0',
     evidence: { dialect: 'anthropic.messages', providerFamily: 'openai', feature: 'stream' },
   },

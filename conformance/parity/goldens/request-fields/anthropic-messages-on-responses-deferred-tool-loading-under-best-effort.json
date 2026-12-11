@@ -41,10 +41,10 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
+          "x-tokedex-deployment": "openai-responses--chat-latest--default",
           "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.tool_deferral_omitted\",\"path\":\"$.publicDialect.anthropicToolDeferral\",\"relatedPaths\":[\"$.tools[1].defer_loading\"],\"feature\":\"Anthropic deferred tool loading\",\"action\":\"omit\",\"source\":\"anthropic.messages.tools.defer_loading\",\"target\":\"provider_default\",\"reason\":\"The target dialect cannot defer a tool, so every declared tool is loaded with the request.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"openai:responses\"}",
-          "x-tokedex-model": "gpt-5.3-codex",
+          "x-tokedex-model": "chat-latest",
           "x-tokedex-provider": "openai",
           "x-tokedex-strategy": "routing.single.v1"
         },
@@ -74,7 +74,7 @@
       "method": "POST",
       "url": "https://api.openai.com/v1/responses",
       "body": {
-        "model": "gpt-5.3-codex",
+        "model": "chat-latest",
         "input": [
           {
             "type": "message",
@@ -98,6 +98,7 @@
             }
           }
         ],
+        "store": false,
         "max_output_tokens": 128,
         "stream": false
       },
@@ -131,5 +132,5 @@
       }
     }
   },
-  "caseDigest": "7dfff562405ad0e46e88311d5f4e266c4e6b04b37c3dd953ff06a98d75228018"
+  "caseDigest": "0f3784057b45db1fe51aa3513c2dba75b4cf6994da2fc636545e817f9faf9694"
 }

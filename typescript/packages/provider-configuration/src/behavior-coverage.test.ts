@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { assertClassifiedChatControlBindings, CLASSIFIED_CHAT_CONTROLS, isParameterDomainCovered } from './behavior-coverage.js';
+import { assertClassifiedChatControlBindings, CLASSIFIED_CHAT_CONTROLS, CLASSIFIED_RESPONSES_CONTROLS, isParameterDomainCovered } from './behavior-coverage.js';
 import type { BehaviorContractDefinition, ParameterDomainDefinition } from './schemas.js';
 import { compileFallbackFixture, testFallbackFixture, twoMemberFallbackFixture, FALLBACK_GROUP_ID } from './provider-managed-fallback.fixtures.js';
 import { declareFixtureUpstreams, fixtureCapabilityAuthority, validateFixtureCompiled as validateCompiledProviderConfiguration } from './compiled-validation.fixtures.js';
@@ -10,8 +10,8 @@ import { createUpstreamCapabilityAuthority } from './upstream-capabilities.js';
 const range = (minimum: number, maximum: number, step = 1): ParameterDomainDefinition['domain'] => ({ kind: 'integer-range', minimum, maximum, step });
 const values = (...entries: (string | number | boolean)[]): ParameterDomainDefinition['domain'] => ({ kind: 'enum', values: entries });
 
-function controlFixture(index = 0) {
-  const definition: BehaviorContractDefinition = structuredClone({ ...CLASSIFIED_CHAT_CONTROLS[index]!,
+function controlFixture(index = 0, controls: typeof CLASSIFIED_CHAT_CONTROLS | typeof CLASSIFIED_RESPONSES_CONTROLS = CLASSIFIED_CHAT_CONTROLS) {
+  const definition: BehaviorContractDefinition = structuredClone({ ...controls[index]!,
     area: index < 3 ? 'tools' : 'structured-output', phase: 'request',
     parameterRequirements: [{ parameterId: 'control.honoring', required: true }], requiredBehaviorContractIds: [],
   });
@@ -123,6 +123,17 @@ test('classified Chat controls reject malformed trusted definitions, bindings an
   assert.throws(() => assertClassifiedChatControlBindings(fixture.bindings, { ...fixture.authority, getBehaviorContract: () => undefined }, 'serving-singleton', 'chat.completions'));
   assert.throws(() => assertClassifiedChatControlBindings(fixture.bindings, { ...fixture.authority, getParameterDomain: () => undefined }, 'serving-singleton', 'chat.completions'));
   assert.throws(() => assertClassifiedChatControlBindings(fixture.bindings, fixture.authority, 'serving-singleton', 'other'));
+});
+
+test('classified Responses controls bind on the Responses operation only, and Chat controls never do', () => {
+  for (const index of CLASSIFIED_RESPONSES_CONTROLS.keys()) {
+    const fixture = controlFixture(index, CLASSIFIED_RESPONSES_CONTROLS);
+    assert.equal(fixture.definition.capabilityId, CLASSIFIED_CHAT_CONTROLS[index]!.capabilityId);
+    assert.doesNotThrow(() => assertClassifiedChatControlBindings(fixture.bindings, fixture.authority, 'serving-singleton', 'responses'));
+    assert.throws(() => assertClassifiedChatControlBindings(fixture.bindings, fixture.authority, 'serving-singleton', 'chat.completions'), /classified Chat control witness/);
+    const chat = controlFixture(index);
+    assert.throws(() => assertClassifiedChatControlBindings(chat.bindings, chat.authority, 'serving-singleton', 'responses'), /classified Chat control witness/);
+  }
 });
 
 test('classified validation checks whole-binding duplicates only when relevant and rejects conflicting witnesses', () => {

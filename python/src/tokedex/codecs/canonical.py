@@ -6,6 +6,7 @@ import base64
 import copy
 import html
 import json
+import math
 import re
 import time
 import uuid
@@ -83,6 +84,7 @@ CHAT_WIRE_CONVENTIONS = (
     "objectCallArguments",
     "requestFields",
     "namedToolChoiceAsRequired",
+    "systemMessages",
 )
 OMITTED_STREAM_OPTIONS = "this host is sent no stream_options"
 STRING_CONTENT_REASON = "this host takes message content as a string only"
@@ -112,10 +114,153 @@ def _host_content(encoded: str | list[Json], path: str, host: Json) -> str | lis
     return "".join(str(part["text"]) for part in encoded)
 
 
+def _text_parts(content: str | list[Json]) -> list[Json]:
+    return [{"type": "text", "text": content}] if isinstance(content, str) else list(content)
+
+
+def _joined_content(contents: list[Any]) -> str | list[Json]:
+    """Message contents as one: strings joined by a blank line, otherwise their parts in order."""
+    if all(isinstance(content, str) for content in contents):
+        return "\n\n".join(contents)
+    return [part for content in contents for part in _text_parts(content)]
+
+
+def _plain_text(content: str | list[Json]) -> str | list[Json]:
+    """Content whose parts are all bare text as one string, the parts joined by a blank line."""
+    if isinstance(content, str) or not all(
+        set(part) == {"type", "text"} and part["type"] == "text" for part in content
+    ):
+        return content
+    return "\n\n".join(part["text"] for part in content)
+
+
+def _without_blank_text(content: str | list[Json]) -> str | list[Json] | None:
+    if isinstance(content, str):
+        return None if not content.strip() else content
+    parts = [
+        part
+        for part in content
+        if not (
+            part.get("type") == "text"
+            and isinstance(part.get("text"), str)
+            and not part["text"].strip()
+        )
+    ]
+    return parts or None
+
+
 def _own_chat_wire(row: Json) -> bool:
     return row.get("reasoningReplayField") == "thinking-chunk" or any(
         key in row for key in CHAT_WIRE_CONVENTIONS
     )
+
+
+KIMI_TOOL_CALL_IDS = "behavior.chat.kimi-tool-call-ids.v1"
+TOOL_CALL_FORMAT_INSTRUCTION = "behavior.chat.tool-call-format-instruction.v1"
+UNFENCED_TOOL_CALLS = "behavior.chat.unfenced-tool-calls.v1"
+TOOL_MESSAGE_TEXT = "behavior.chat.tool-message-text.v1"
+JSON_TOOL_CALL_FORMAT_INSTRUCTION = "behavior.chat.json-tool-call-format-instruction.v1"
+SINGLE_CALL_TURNS = "behavior.chat.single-call-turns.v1"
+LEADING_SYSTEM_MESSAGE = "behavior.chat.leading-system-message.v1"
+# Llama 4's chat template keeps only a one-line call-format note under a caller's own system prompt.
+TOOL_CALL_FORMAT_SENTENCE = (
+    "To call a function, respond with only the function call(s) in the format "
+    "[func_name1(...), …] and no other text. After you get the results, call more functions "
+    "or answer the user."
+)
+
+UNFENCED_TOOL_CALL_INSTRUCTION = (
+    "When using a function, emit the bare tool-call syntax. Markdown code fences, backticks, "
+    "explanations, and an example tool call prevent execution. Output only the call, then wait "
+    "for the tool result."
+)
+
+
+# Llama 3.3 reads its tools in the first user turn, and the host drops a call in another form.
+JSON_TOOL_CALL_FORMAT_SENTENCE = (
+    'To call a function, respond with only the function call in the format {"name": function '
+    'name, "parameters": dictionary of argument name and its value} and no other text. After '
+    "you get the results, call more functions or answer the user."
+)
+
+
+def bound_chat_conventions(deployment: Json) -> Json:
+    """The Chat wire conventions a deployment's operation binds, over its host's own."""
+    bound = {
+        binding["behaviorContractId"]
+        for binding in deployment["operation"].get("effectiveBehaviorBindings", [])
+    }
+    conventions: Json = {}
+    if "behavior.chat.omit-blank-tool-reasoning.v1" in bound:
+        conventions["omitBlankToolReasoning"] = True
+    if "behavior.chat.explicit-function-strict-default.v1" in bound:
+        conventions["explicitFunctionStrictDefault"] = True
+    if KIMI_TOOL_CALL_IDS in bound:
+        conventions["kimiToolCallIds"] = True
+    if TOOL_CALL_FORMAT_INSTRUCTION in bound:
+        conventions["toolCallFormatInstruction"] = True
+    if TOOL_MESSAGE_TEXT in bound:
+        conventions["toolMessageText"] = True
+    if UNFENCED_TOOL_CALLS in bound:
+        conventions["unfencedToolCalls"] = True
+    if JSON_TOOL_CALL_FORMAT_INSTRUCTION in bound:
+        conventions["jsonToolCallFormatInstruction"] = True
+    if "behavior.chat.disable-thinking-switch.v1" in bound:
+        conventions["disableThinkingSwitch"] = True
+    if SINGLE_CALL_TURNS in bound:
+        conventions["singleCallTurns"] = True
+    if LEADING_SYSTEM_MESSAGE in bound:
+        conventions["systemMessages"] = "leading-only"
+    return conventions
+
+
+def _kimi_tool_call_ids(positioned: list[tuple[Json, str]]) -> list[tuple[Json, str]]:
+    """Each replayed call under Kimi's own id, `functions.<name>:<n>` with `n` counting calls
+    from 0 in history order, and its results under the same id. A result with no earlier
+    call keeps its id. The model copies the id form it sees in the history, and the host's
+    tool parser drops a call in any other form."""
+    renamed: dict[str, str] = {}
+    calls = 0
+    result: list[tuple[Json, str]] = []
+    for item, path in positioned:
+        kind = item["type"]
+        if kind in {"function_call", "custom_tool_call"}:
+            call_id = f"functions.{item['name']}:{calls}"
+            calls += 1
+            renamed[item["callId"]] = call_id
+            item = {**item, "callId": call_id}
+        elif kind in {"function_call_output", "custom_tool_call_output"} and (
+            item["callId"] in renamed
+        ):
+            item = {**item, "callId": renamed[item["callId"]]}
+        result.append((item, path))
+    return result
+
+
+def _single_call_turns(messages: list[Json]) -> list[Json]:
+    """Each turn of several calls as one assistant message a call, followed by that call's
+    results, for a model whose chat template takes one tool call in an assistant message."""
+    turns: list[Json] = []
+    index = 0
+    while index < len(messages):
+        message = messages[index]
+        index += 1
+        calls: list[Json] = message.get("tool_calls") or []
+        if len(calls) < 2:
+            turns.append(message)
+            continue
+        results: list[Json] = []
+        while index < len(messages) and messages[index]["role"] == "tool":
+            results.append(messages[index])
+            index += 1
+        for position, call in enumerate(calls):
+            turns.append(
+                {**message, "tool_calls": [call]}
+                if position == 0
+                else {"role": "assistant", "content": None, "tool_calls": [call]}
+            )
+            turns.extend(result for result in results if result["tool_call_id"] == call["id"])
+    return turns
 
 
 def chat_wire_host(facts: Json, provider: str) -> Json | None:
@@ -277,12 +422,16 @@ def encrypted_reasoning_requested(request: Json) -> bool:
     return request.get("include") == ["reasoning.encrypted_content"]
 
 
+def has_summary_text(item: Json) -> bool:
+    """Whether a reasoning item's summary says anything: Kimi Code replays an empty one."""
+    summary: list[Json] = item.get("summary") or []
+    return any(part.get("text") != "" for part in summary)
+
+
 def chat_reasoning_replay(item: Json, include_requested: bool) -> Json | Literal["mismatch"] | None:
     """Replay only visible text or an exactly echoed canonical plain-text envelope."""
-    if (
-        item.get("type") != "reasoning"
-        or item.get("summary")
-        or any("providerState" in part for part in item.get("content", []))
+    if item.get("type") != "reasoning" or any(
+        "providerState" in part for part in item.get("content", [])
     ):
         return None
     states = item.get("providerState")
@@ -294,9 +443,12 @@ def chat_reasoning_replay(item: Json, include_requested: bool) -> Json | Literal
     ):
         return None
     visible = "".join(part["text"] for part in item["content"])
+    # OpenCode echoes the envelope's text as its summary, Grok Build as summary and content.
+    summary_parts: list[Json] = item.get("summary") or []
+    summary = "".join(part["text"] for part in summary_parts) if has_summary_text(item) else None
     encrypted = item.get("encryptedContent")
     if encrypted is None:
-        return {"text": visible} if item["content"] else None
+        return {"text": visible} if summary is None and item["content"] else None
     prefix = "tokedex.plain-reasoning.v1:"
     if not include_requested or not isinstance(encrypted, str) or not encrypted.startswith(prefix):
         return None
@@ -305,6 +457,8 @@ def chat_reasoning_replay(item: Json, include_requested: bool) -> Json | Literal
     except (ValueError, UnicodeError):
         return None
     if prefix + base64.b64encode(text.encode("utf-8")).decode("ascii") != encrypted:
+        return None
+    if summary is not None and summary != text:
         return None
     return "mismatch" if item["content"] and visible != text else {"text": text}
 
@@ -943,8 +1097,10 @@ def to_chat(response: CanonicalResponse, model: str | None = None) -> ChatRespon
                 refuse_output(
                     f"{path}.content[{part_index}].annotations", "annotations have no Chat carrier"
                 )
-            if part.get("logprobs") and not is_object(
-                part.get("extensions", {}).get("openai.chat", {}).get("logprobs")
+            if (
+                part.get("logprobs")
+                and not is_object(part.get("extensions", {}).get("openai.chat", {}).get("logprobs"))
+                and chat_logprobs_from_tokens(part["logprobs"]) is None
             ):
                 refuse_output(
                     f"{path}.content[{part_index}].logprobs", "logprobs have no Chat carrier"
@@ -982,16 +1138,25 @@ def to_chat(response: CanonicalResponse, model: str | None = None) -> ChatRespon
         if part["type"] == "refusal"
     )
     signature = _chat_reasoning_signature(reasoning_items)
+    text_parts = [
+        part
+        for item in response.output
+        if item["type"] == "message"
+        for part in array_value(item.get("content"))
+        if part["type"] == "output_text"
+    ]
     logprobs = next(
         (
             part.get("extensions", {}).get("openai.chat", {}).get("logprobs")
-            for item in response.output
-            if item["type"] == "message"
-            for part in array_value(item.get("content"))
+            for part in text_parts
             if is_object(part.get("extensions", {}).get("openai.chat", {}).get("logprobs"))
         ),
         None,
     )
+    tokens = [token for part in text_parts for token in array_value(part.get("logprobs"))]
+    if logprobs is None and tokens:
+        # Another API's tokens: Chat's one choice carries every text part's tokens in order.
+        logprobs = chat_logprobs_from_tokens(tokens)
     assistant: Json = {
         "role": "assistant",
         "content": text,
@@ -1252,6 +1417,11 @@ def encode_request(
         if refused:
             raise FidelityError(refused, "request")
         model = deployment.get("wireModelId", deployment["upstreamModelId"])
+        if not any(
+            binding["behaviorContractId"] == cohere.REASONING_CONTRACT
+            for binding in deployment["operation"].get("effectiveBehaviorBindings", [])
+        ):
+            request = cohere.with_reasoning_as_tool_plan(request)
         return cohere.encode({**request, "model": model}, stream=stream)
     if (
         dialect == MESSAGES
@@ -1327,14 +1497,18 @@ def encode_request(
         selected = {key: value for key, value in selected.items() if key != "betas"}
         output = object_value(selected.get("outputConfig"))
         wire = object_value(object_value(deployment.get("native")).get("messagesWire"))
+        thinking_type = object_value(body.get("thinking")).get("type")
         if (
             output.keys() == {"effort"}
             and output["effort"] in ("low", "medium", "high", "xhigh", "max")
-            and body.get("thinking") == {"type": "disabled"}
+            and (
+                body.get("thinking") == {"type": "disabled"}
+                and wire.get("disabledThinking", "accepted") == "accepted"
+                or thinking_type == "enabled"
+            )
             and wire.get("outputEffort", "accepted") == "accepted"
-            and wire.get("disabledThinking", "accepted") == "accepted"
         ):
-            # The native Messages decoder keeps output effort separate when thinking is disabled.
+            # Native Messages keeps output effort beside thinking off or a manual budget.
             body.setdefault("output_config", {})["effort"] = output["effort"]
             selected.pop("outputConfig")
     elif dialect == RESPONSES:
@@ -1479,6 +1653,18 @@ def _responses_tool(tool: Json, depth: int = 0) -> Json:
     }
 
 
+# Bedrock serves the Responses wire, but answers 400 to a metadata value outside this
+# grammar, such as the JSON Claude Code sends as its user id.
+_BEDROCK_METADATA_VALUE = re.compile(r"[a-zA-Z0-9\s:_@$#=/+,.-]{0,256}")
+
+
+def carries_refused_metadata(request: Json, provider: str) -> bool:
+    metadata: Json = request.get("metadata") or Json()
+    return provider == "amazon-bedrock" and any(
+        _BEDROCK_METADATA_VALUE.fullmatch(value) is None for value in metadata.values()
+    )
+
+
 def _responses_request(
     request: Json,
     provider: str = "openai",
@@ -1540,6 +1726,9 @@ def _responses_request(
         )
         if marker:
             features.add("responses.context_compaction_marker")
+        refused_metadata = carries_refused_metadata(request, provider)
+        if refused_metadata:
+            features.add("request.metadata")
         issues.extend(
             FidelityIssue.model_validate(
                 {
@@ -1557,8 +1746,10 @@ def _responses_request(
         failures = [issue for issue in report["issues"] if issue.fidelity == "unsupported"]
         if failures:
             raise FidelityError(failures, "request")
-        if foreign_context or marker:
+        if foreign_context or marker or refused_metadata:
             request = copy.deepcopy(request)
+            if refused_metadata:
+                request.pop("metadata", None)
             if foreign_context:
                 request.pop("contextManagement", None)
             if marker:
@@ -1911,6 +2102,7 @@ def _chat_request(request: Json, deployment: Json, facts: Json, *, chat_host: Js
             Json(),
         )
     )
+    host = {**host, **bound_chat_conventions(deployment)}
     if host.get("requestFields") is not None:
         _refuse_closed_schema_request(request, host, deployment["providerId"], control_issues)
     thinking_chunk_replay = host.get("reasoningReplayField") == "thinking-chunk"
@@ -1970,6 +2162,12 @@ def _chat_request(request: Json, deployment: Json, facts: Json, *, chat_host: Js
     messages: list[Json] = body["messages"]
     pending: list[tuple[str, ToolAttachmentNoun, list[Json]]] = []
     assistant_group: str | None = None
+    # A host whose chat template takes system messages only at the start gets one leading
+    # system message. A later instruction waits for the next user turn; an assistant turn
+    # first ends the turn before it, after any tool results.
+    leading_only = host.get("systemMessages") == "leading-only"
+    started = False
+    hoisted: list[str | list[Json]] = []
 
     def flush_attachments(following: list[Json] | None = None) -> None:
         if not pending:
@@ -1988,16 +2186,83 @@ def _chat_request(request: Json, deployment: Json, facts: Json, *, chat_host: Js
         messages.append({"role": "user", "content": [*relocated, *(following or [])]})
         pending.clear()
 
-    for item, path in positioned_items(request):
+    def place_before_assistant() -> None:
+        if not hoisted:
+            return
+        if pending:
+            flush_attachments(_text_parts(_joined_content(hoisted)))
+        elif messages and messages[-1]["role"] == "user":
+            messages[-1]["content"] = _joined_content([messages[-1]["content"], *hoisted])
+        elif messages and messages[-1]["role"] == "tool":
+            messages.append({"role": "user", "content": _joined_content(hoisted)})
+        else:
+            return
+        hoisted.clear()
+
+    def message_content(item: Json, path: str) -> str | list[Json]:
+        content = item["content"]
+        encoded = _host_content(
+            content
+            if isinstance(content, str)
+            else [_chat_part(part, host) for _, part in _with_document_context(content)],
+            path + ".content",
+            host,
+        )
+        if host.get("requestFields") is not None:
+            if item.get("name") is not None:
+                _refuse_closed_schema(host, path + ".name", "message name")
+            # A closed schema's system message (Mistral's) takes text chunks only.
+            if (
+                item["role"] != "user"
+                and isinstance(encoded, list)
+                and any(chunk.get("type") != "text" for chunk in encoded)
+            ):
+                _refuse_closed_schema(host, path + ".content", "non-text system content")
+        return encoded
+
+    positioned = positioned_items(request)
+    if host.get("kimiToolCallIds") is True:
+        positioned = _kimi_tool_call_ids(positioned)
+    for item, path in positioned:
         kind = item["type"]
+        instruction = kind == "message" and item["role"] in {"system", "developer"}
+        if leading_only:
+            if instruction and item.get("name") is not None:
+                refuse(path + ".name", "named system message")
+            if instruction and started:
+                hoist = _without_blank_text(message_content(item, path))
+                if hoist is not None:
+                    hoisted.append(hoist)
+                continue
+            started = started or (
+                not instruction
+                and not (kind == "context_compaction" and "encryptedContent" not in item)
+            )
+            if (
+                not instruction
+                and not (kind == "message" and item["role"] == "user")
+                and kind not in {"function_call_output", "custom_tool_call_output"}
+            ):
+                place_before_assistant()
         if kind != "function_call_output" and pending:
             if kind == "message" and item["role"] == "user":
                 content = item["content"]
                 flush_attachments(
-                    [{"type": "text", "text": content}]
-                    if isinstance(content, str)
-                    else [_chat_part(part, host) for _, part in _with_document_context(content)]
+                    _text_parts(
+                        _joined_content(
+                            [
+                                *hoisted,
+                                content
+                                if isinstance(content, str)
+                                else [
+                                    _chat_part(part, host)
+                                    for _, part in _with_document_context(content)
+                                ],
+                            ]
+                        )
+                    )
                 )
+                hoisted.clear()
                 assistant_group = None
                 continue
             flush_attachments()
@@ -2025,29 +2290,23 @@ def _chat_request(request: Json, deployment: Json, facts: Json, *, chat_host: Js
                             refuse(
                                 "$.input.content", "assistant content has no Chat representation"
                             )
+                if item.get("name") is not None:
+                    if target.get("name") not in (None, item["name"]):
+                        refuse(path + ".name", "conflicting assistant names in one group")
+                    target["name"] = item["name"]
                 assistant_group = group
             else:
-                encoded = _host_content(
-                    content
-                    if isinstance(content, str)
-                    else [_chat_part(part, host) for _, part in _with_document_context(content)],
-                    path + ".content",
-                    host,
-                )
+                encoded = message_content(item, path)
                 role = item["role"]
-                if host.get("requestFields") is not None:
-                    if item.get("name") is not None:
-                        _refuse_closed_schema(host, path + ".name", "message name")
-                    # A closed schema's system message (Mistral's) takes text chunks only.
-                    if (
-                        role != "user"
-                        and isinstance(encoded, list)
-                        and any(chunk.get("type") != "text" for chunk in encoded)
-                    ):
-                        _refuse_closed_schema(host, path + ".content", "non-text system content")
+                if role == "user" and hoisted:
+                    encoded = _joined_content([*hoisted, encoded])
+                    hoisted.clear()
                 if role == "developer":
                     role = host.get("instructionsRole", "developer")
-                messages.append({"role": role, "content": encoded})
+                message: Json = {"role": role, "content": encoded}
+                if item.get("name") is not None:
+                    message["name"] = item["name"]
+                messages.append(message)
                 assistant_group = None
         elif kind == "function_call":
             # A closed schema's tool call (Mistral's) has no field for a Gemini thought signature.
@@ -2133,7 +2392,9 @@ def _chat_request(request: Json, deployment: Json, facts: Json, *, chat_host: Js
             if replay == "mismatch":
                 path += ".encryptedContent"
                 feature = "reasoning encrypted content mismatch"
-            elif replay is None and (item["summary"] or item.get("encryptedContent") is not None):
+            elif replay is None and (
+                has_summary_text(item) or item.get("encryptedContent") is not None
+            ):
                 feature = "reasoning summary/encrypted content"
             elif replay is None and (
                 "providerState" in item or any("providerState" in part for part in item["content"])
@@ -2145,8 +2406,8 @@ def _chat_request(request: Json, deployment: Json, facts: Json, *, chat_host: Js
                     [*control_issues, FidelityIssue(path=path, feature=feature)], "request"
                 )
             text = replay["text"] if isinstance(replay, dict) else text_parts(item["content"])
-            # An empty thinking chunk replays nothing.
-            if thinking_chunk_replay and not text:
+            # An empty or blank thinking chunk replays nothing: Mirror echoes a lone space.
+            if thinking_chunk_replay and not text.strip(" \t\n\r"):
                 continue
             if not messages or messages[-1]["role"] != "assistant" or assistant_group != group:
                 messages.append({"role": "assistant", "content": None})
@@ -2167,7 +2428,74 @@ def _chat_request(request: Json, deployment: Json, facts: Json, *, chat_host: Js
                 ],
                 "request",
             )
+    place_before_assistant()
     flush_attachments()
+    # A merge-leading host reads each leading instruction as its own system turn.
+    leading = next(
+        (
+            index
+            for index, message in enumerate(messages)
+            if message["role"] not in {"system", "developer"} or message.get("name") is not None
+        ),
+        len(messages),
+    )
+    if leading_only or (host.get("systemMessages") == "merge-leading" and leading > 1):
+        contents = [message["content"] for message in messages[:leading]] + hoisted
+        if contents:
+            # Parasail's Llama 4 template reads only a system message's first part.
+            joined = _plain_text(_joined_content(contents))
+            messages[:leading] = [{"role": "system", "content": joined}]
+    if host.get("toolCallFormatInstruction") is True and request.get("tools") and choice != "none":
+        instruction = TOOL_CALL_FORMAT_SENTENCE
+        if host.get("unfencedToolCalls") is True:
+            instruction += "\n\n" + UNFENCED_TOOL_CALL_INSTRUCTION
+        first = messages[0] if messages else None
+        if first is not None and first["role"] in {"system", "developer"}:
+            content = first["content"]
+            first["content"] = (
+                f"{content}\n\n{instruction}"
+                if isinstance(content, str)
+                else [*content, {"type": "text", "text": instruction}]
+            )
+        else:
+            role = "system" if leading_only else host.get("instructionsRole", "developer")
+            messages.insert(0, {"role": role, "content": instruction})
+    if (
+        host.get("jsonToolCallFormatInstruction") is True
+        and request.get("tools")
+        and choice != "none"
+    ):
+        turn = next((message for message in messages if message["role"] == "user"), None)
+        if turn is not None:
+            content = turn["content"]
+            turn["content"] = (
+                f"{JSON_TOOL_CALL_FORMAT_SENTENCE}\n\n{content}"
+                if isinstance(content, str)
+                else [{"type": "text", "text": JSON_TOOL_CALL_FORMAT_SENTENCE}, *content]
+            )
+    if host.get("omitBlankToolReasoning") is True:
+        for message in messages:
+            reasoning = message.get("reasoning_content")
+            if (
+                is_array(message.get("tool_calls"))
+                and isinstance(reasoning, str)
+                and not reasoning.strip(" \t\n\r")
+            ):
+                del message["reasoning_content"]
+    if host.get("singleCallTurns") is True:
+        messages[:] = _single_call_turns(messages)
+    if host.get("toolMessageText") is True:
+        for message in messages:
+            if (
+                message["role"] == "assistant"
+                and message.get("content") is None
+                and is_array(message.get("tool_calls"))
+            ):
+                message["content"] = ""
+            elif request.get("tools"):
+                content = message.get("content")
+                if is_array(content) and len(content) > 1:
+                    message["content"] = _plain_text(content)
     if control_issues:
         raise FidelityError(control_issues, "request")
     if thinking_chunk_replay:
@@ -2198,7 +2526,13 @@ def _chat_request(request: Json, deployment: Json, facts: Json, *, chat_host: Js
         body["user"] = request["user"]
     if request.get("tools") is None:
         body.pop("parallel_tool_calls", None)
+    effort = (request.get("reasoning") or Json()).get("effort")
+    if effort == "none" and host.get("disableThinkingSwitch"):
+        body["enable_thinking"] = False
+    elif effort is not None:
+        body["reasoning_effort"] = effort
     forced = named_choice_as_required(request, host)
+    explicit_function_strict_default = host.get("explicitFunctionStrictDefault") is True
     hosts: list[Json] = facts.get("openAiCompatibleHosts", [])
     host: Json = next(
         (row for row in hosts if row.get("id", row.get("providerId")) == deployment["providerId"]),
@@ -2216,25 +2550,22 @@ def _chat_request(request: Json, deployment: Json, facts: Json, *, chat_host: Js
     output_field = host.get("maxTokensField") or deployment.get("_maxTokensField")
     if output_field and "max_completion_tokens" in body:
         body[output_field] = body.pop("max_completion_tokens")
-    if (request.get("reasoning") or Json()).get("effort") is not None:
-        body["reasoning_effort"] = request["reasoning"]["effort"]
     if request.get("candidateCount") is not None:
         body["n"] = request["candidateCount"]
     if request.get("tools") is not None:
-        body["tools"] = [
-            {
-                "type": "function",
-                "function": {
-                    key: tool[key]
-                    for key in ("name", "description", "parameters", "strict")
-                    if key in tool
-                },
+        wire_tools: list[Json] = []
+        for tool in request["tools"]:
+            if tool["type"] != "function":
+                refuse("$.tools", "Chat Completions accepts only function tools")
+            function: Json = {
+                key: tool[key]
+                for key in ("name", "description", "parameters", "strict")
+                if key in tool
             }
-            for tool in request["tools"]
-            if tool["type"] == "function"
-        ]
-        if len(body["tools"]) != len(request["tools"]):
-            refuse("$.tools", "Chat Completions accepts only function tools")
+            if explicit_function_strict_default and function.get("strict") is None:
+                function["strict"] = False
+            wire_tools.append({"type": "function", "function": function})
+        body["tools"] = wire_tools
     choice = request.get("toolChoice")
     if choice is not None:
         if is_object(choice) and (
@@ -3227,6 +3558,11 @@ def _refuse_google_generation_controls(request: Json, deployment: Json, facts: J
         raise FidelityError(issues, "request")
 
 
+def _summary_repeats_reasoning(item: Json) -> bool:
+    summary = "".join(part.get("text", "") for part in item.get("summary", []))
+    return summary == "".join(part.get("text", "") for part in item.get("content", []))
+
+
 def _google_request(request: Json, deployment: Json, facts: Json, fidelity: str = "strict") -> Json:
     if request.get("user") is not None:
         refuse("$.user", "user")
@@ -3408,7 +3744,12 @@ def _google_request(request: Json, deployment: Json, facts: Json, fidelity: str 
                     ],
                     "request",
                 )
-            if item.get("summary") and not held_anthropic_replay:
+            # A summary that only repeats the item's own reasoning text is dropped.
+            if (
+                item.get("summary")
+                and not held_anthropic_replay
+                and not _summary_repeats_reasoning(item)
+            ):
                 raise FidelityError(
                     [
                         FidelityIssue(
@@ -3616,6 +3957,32 @@ def _google_part(
         return result
     refuse("$.input.content", f"Google cannot carry {kind}")
     raise AssertionError("unreachable")
+
+
+def _chat_token_logprob(token: Json, alternative: bool) -> Json | None:
+    if token.get("extensions") or (alternative and token.get("topLogprobs")):
+        return None
+    top = (
+        []
+        if alternative
+        else [_chat_token_logprob(entry, True) for entry in array_value(token.get("topLogprobs"))]
+    )
+    if any(entry is None for entry in top):
+        return None
+    return {
+        "token": token["token"],
+        "logprob": token["logprob"],
+        "bytes": token.get("bytes"),
+        **({} if alternative else {"top_logprobs": top}),
+    }
+
+
+def chat_logprobs_from_tokens(tokens: Sequence[Json]) -> Json | None:
+    """Canonical tokens as Chat's choice logprobs, or None when Chat has no field for one."""
+    content = [_chat_token_logprob(token, False) for token in tokens]
+    return (
+        None if any(entry is None for entry in content) else {"content": content, "refusal": None}
+    )
 
 
 def _chat_token_logprobs(entries: list[Any]) -> list[Json]:
@@ -4595,6 +4962,7 @@ class NativeStream:
         self.chat_active: int | None = None
         self.chat_updates: list[tuple[int, bool]] = []
         self.chat_tools: dict[int, int] = {}
+        self.chat_call_slots: dict[int, int] = {}
         self.response_functions: dict[tuple[int, str], tuple[str, str]] = {}
         # Set only by a client on a reviewed host, never by its name.
         self.chat_host: Json = (chat_host or Json()) if dialect == CHAT else Json()
@@ -4710,6 +5078,14 @@ class NativeStream:
                         "$.choices[].delta.refusal: Mistral content chunks carry no refusal"
                     )
                 self.refusal_seen = self.refusal_seen or refusal
+                # Some hosts send an empty call list beside each text delta.
+                if delta.get("tool_calls") == []:
+                    delta = {key: part for key, part in delta.items() if key != "tool_calls"}
+                if is_array(delta.get("tool_calls")):
+                    delta = {
+                        **delta,
+                        "tool_calls": [self._chat_call_slot(call) for call in delta["tool_calls"]],
+                    }
                 for key, fragment in delta.items():
                     if key == "content" and lanes is not None:
                         state["message"]["content"] = state["message"].get("content", "") + "".join(
@@ -4923,6 +5299,28 @@ class NativeStream:
                         {"type": "function_call", "id": "item_" + uuid.uuid4().hex}
                     )
                 self.chat_updates.append((self.chat_tools[index], False))
+
+    def _chat_call_slot(self, call: Json) -> Json:
+        """A named delta with a new id at a used index is a new call, as some hosts send."""
+        wire = call.get("index")
+        index = wire if isinstance(wire, int) else 0
+        slot = self.chat_call_slots.get(index, index)
+        calls = self.raw["choices"][0]["message"].get("tool_calls", [])
+        named = bool(object_value(call.get("function")).get("name"))
+        if (
+            named
+            and call.get("id")
+            and slot < len(calls)
+            and calls[slot]["id"] not in ("", call["id"])
+        ):
+            slot = len(calls)
+            self.chat_call_slots[index] = slot
+        elif calls and slot >= len(calls) and not named and not call.get("id"):
+            # vLLM can number a call's last fragment one too high: with neither id nor
+            # name it continues the latest call.
+            slot = len(calls) - 1
+            self.chat_call_slots[index] = slot
+        return call if slot == index else {**call, "index": slot}
 
     def _close_chat_content(self) -> None:
         if self.chat_active is not None:
@@ -5309,10 +5707,49 @@ def _response_annotation(value: Json) -> Json:
     return {"type": "provider_citation", "dialect": RESPONSES, "citation": copy.deepcopy(value)}
 
 
+def _responses_token_logprobs(raw: list[Any], path: str) -> list[Json]:
+    tokens: list[Json] = []
+    for index, entry in enumerate(raw):
+        at = f"{path}[{index}]"
+        if not is_object(entry):
+            raise ValueError(f"{at}: expected object")
+        value: Json = entry
+        raw_bytes = value.get("bytes")
+        if raw_bytes is not None and (
+            not is_array(raw_bytes) or not all(_integral(byte) for byte in raw_bytes)
+        ):
+            raise ValueError(f"{at}.bytes: expected an integer array or null")
+        logprob = value.get("logprob")
+        if (
+            not isinstance(logprob, int | float)
+            or isinstance(logprob, bool)
+            or not math.isfinite(logprob)
+        ):
+            raise ValueError(f"{at}.logprob: expected number")
+        if not isinstance(value.get("token"), str):
+            raise ValueError(f"{at}.token: expected string")
+        token: Json = {"token": value["token"], "logprob": logprob}
+        if "bytes" in value:
+            token["bytes"] = None if raw_bytes is None else [int(byte) for byte in raw_bytes]
+        if is_array(value.get("top_logprobs")):
+            token["topLogprobs"] = _responses_token_logprobs(
+                value["top_logprobs"], f"{at}.top_logprobs"
+            )
+        tokens.append(token)
+    return tokens
+
+
+def _integral(value: Any) -> bool:
+    return type(value) is int or (type(value) is float and value.is_integer())
+
+
 def _decode_responses_part(part: Json, raw_part: Json) -> None:
     if part["type"] == "output_text":
-        # The provider's token alternatives are carried by output_text.delta/done.
+        # OpenAI sends an empty list on every part; only requested tokens are kept.
+        raw_logprobs = raw_part.get("logprobs")
         part.pop("logprobs", None)
+        if is_array(raw_logprobs) and raw_logprobs:
+            part["logprobs"] = _responses_token_logprobs(raw_logprobs, "$.content[].logprobs")
         part["annotations"] = [
             _response_annotation(annotation) for annotation in raw_part.get("annotations", [])
         ]
@@ -5418,6 +5855,7 @@ class ChatStreamProjector:
         self.initial_usage: Usage | None = None
         self.started = False
         self.report_initial_usage = initial_usage
+        self.logprobs_sent: set[tuple[str, int]] = set()
 
     def project(self, event: Json) -> list[ChatDelta]:
         kind = event["type"]
@@ -5457,7 +5895,7 @@ class ChatStreamProjector:
                     signature = state["signature"]
                     self.signatures.add(signature)
                     deltas.append(ChatDelta(reasoning_signature=signature))
-        delta = event_chat_delta(event)
+        delta = event_chat_delta(event, self.logprobs_sent)
         if delta is not None:
             if delta.tool_call_delta is not None:
                 native = delta.tool_call_delta.index
@@ -5478,24 +5916,42 @@ class ChatStreamProjector:
         return deltas
 
 
-def event_chat_delta(event: Json) -> ChatDelta | None:
+def event_chat_delta(event: Json, logprobs_sent: set[tuple[str, int]]) -> ChatDelta | None:
     kind = event["type"]
     if kind in {"response.output_text.delta", "response.output_text.done"}:
+        part = (str(event.get("itemId", "")), int(event.get("contentIndex", 0)))
+        done = kind.endswith(".done")
+        if done and part in logprobs_sent:
+            return None
         raw = (event.get("extensions") or Json()).get("openai.chat", {}).get("logprobs")
-        if event.get("logprobs") and (kind.endswith(".done") or not is_object(raw)):
+        tokens = array_value(event.get("logprobs"))
+        logprobs = (
+            raw
+            if is_object(raw) and not done
+            else chat_logprobs_from_tokens(tokens)
+            if tokens
+            else None
+        )
+        if logprobs is None and tokens:
             raise FidelityError(
                 [
                     FidelityIssue(
                         path="$.stream.logprobs",
                         feature="logprobs",
-                        reason="Responses logprobs have no exact Chat carrier",
+                        reason="These logprobs have no exact Chat carrier",
                     )
                 ]
             )
-        if kind.endswith(".done"):
-            return None
+        if logprobs is not None:
+            logprobs_sent.add(part)
+        if done:
+            # The finished text repeats its deltas' tokens; they go only when no delta sent them.
+            return None if logprobs is None else ChatDelta.model_validate({"logprobs": logprobs})
         return ChatDelta.model_validate(
-            {"text": event.get("delta", ""), **({"logprobs": raw} if is_object(raw) else {})}
+            {
+                "text": event.get("delta", ""),
+                **({"logprobs": logprobs} if logprobs is not None else {}),
+            }
         )
     if kind == "response.refusal.delta":
         return ChatDelta(refusal=event.get("delta", ""))

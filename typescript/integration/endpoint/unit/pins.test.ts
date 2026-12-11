@@ -8,13 +8,30 @@ import {
   pinsEnforced,
   readClientPins,
 } from "../clients/pins.ts";
+import { HEADLESS_AGENT_CLIENTS } from "../matrix/dimensions.ts";
 
-test("the committed pins name an npm package and a version per agent client", async () => {
+test("the committed pins name a package, a version and a binary per agent client", async () => {
   const pins = await readClientPins();
-  assert.deepEqual(Object.keys(pins).sort(), ["claude", "codex", "copilot"]);
+  assert.deepEqual(
+    Object.keys(pins).sort(),
+    ["claude", "codex", "copilot", ...HEADLESS_AGENT_CLIENTS].sort(),
+  );
   for (const pin of Object.values(pins)) {
-    assert.match(pin.package, /^@[a-z0-9-]+\/[a-z0-9-]+$/u);
-    assert.match(pin.version, /^\d+\.\d+\.\d+$/u);
+    assert.match(pin.version, /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$/u);
+    assert.match(pin.bin, /^[a-z][a-z0-9-]*$/u);
+    if (pin.source === "npm")
+      assert.match(pin.package, /^(?:@[a-z0-9-]+\/)?[a-z0-9-]+$/u);
+    else if (pin.source === "pypi") assert.match(pin.package, /^[a-z0-9-]+$/u);
+    else {
+      assert.equal(pin.source, "binary");
+      assert.match(pin.url ?? "", /^https:\/\/.*\{version\}.*\{arch\}/u);
+      assert.deepEqual(Object.keys(pin.sha256 ?? {}).sort(), [
+        "aarch64",
+        "x86_64",
+      ]);
+      for (const digest of Object.values(pin.sha256 ?? {}))
+        assert.match(digest, /^[0-9a-f]{64}$/u);
+    }
   }
 });
 
@@ -65,21 +82,39 @@ test("pin enforcement accepts each pinned client's real version output", async (
 });
 
 test("client binary resolution uses defaults and environment overrides", () => {
+  const headlessDefaults = {
+    opencode: "opencode",
+    pi: "pi",
+    "grok-build": "grok",
+    "kimi-code": "kimi",
+    "mistral-vibe": "vibe",
+    "deepseek-harness": "dsh",
+    mirror: "mirror",
+    cline: "cline",
+  };
   assert.deepEqual(clientBinaries({}), {
     codexBin: "codex",
     claudeBin: "claude",
     copilotBin: "copilot",
+    headlessAgentBins: headlessDefaults,
   });
   assert.deepEqual(
     clientBinaries({
       AA_ROUTER_CODEX_BIN: "/fixture/codex",
       AA_ROUTER_CLAUDE_BIN: "/fixture/claude",
       AA_ROUTER_COPILOT_BIN: "/fixture/copilot",
+      AA_ROUTER_OPENCODE_BIN: "/fixture/opencode",
+      AA_ROUTER_CLINE_BIN: "/fixture/cline",
     }),
     {
       codexBin: "/fixture/codex",
       claudeBin: "/fixture/claude",
       copilotBin: "/fixture/copilot",
+      headlessAgentBins: {
+        ...headlessDefaults,
+        opencode: "/fixture/opencode",
+        cline: "/fixture/cline",
+      },
     },
   );
 });

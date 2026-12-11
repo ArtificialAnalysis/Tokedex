@@ -72,7 +72,10 @@ app.kubernetes.io/component: gateway
 {{- $redis := .Values.redis -}}
 - name: PRODUCTION
   value: "true"
+{{- $saveMasterKey := dig "saveMasterKey" false .Values.secrets }}
 {{ include "tokedex.secretEnv" (dict "env" "TOKEDEX_MASTER_KEY" "name" $root "key" "TOKEDEX_MASTER_KEY") }}
+- name: TOKEDEX_MASTER_KEY_SAVE
+  value: {{ ternary "on" "off" $saveMasterKey | quote }}
 {{ include "tokedex.secretEnv" (dict "env" "TOKEDEX_PASSWORD_PEPPER" "name" $root "key" "TOKEDEX_PASSWORD_PEPPER" "optional" (eq $postgres.mode "disabled")) }}
 {{- range list "AZURE_API_KEY" "AZURE_RESOURCE_NAME" }}
 {{ include "tokedex.secretEnv" (dict "env" . "name" $root "key" . "optional" true) }}
@@ -114,6 +117,10 @@ app.kubernetes.io/component: gateway
 {{- with .Values.releaseIdentity.commitSha }}
 - name: TOKEDEX_COMMIT_SHA
   value: {{ . | quote }}
+{{- end }}
+{{- if not (dig "enabled" true (.Values.updateCheck | default dict)) }}
+- name: TOKEDEX_UPDATE_CHECK
+  value: "off"
 {{- end }}
 {{- $catalogue := .Values.catalogue | default dict }}
 - name: TOKEDEX_CATALOGUE_UPGRADE

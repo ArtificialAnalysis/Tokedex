@@ -297,6 +297,13 @@ test("the scrub replaces a cell's working directory and the recorder's own time 
       }),
     },
   );
+  assert.equal(
+    scrubFixtureStrings(
+      "/private/var/folders/.../T/aa-router-endpoint-cell-...",
+      zone,
+    ),
+    "<cell workspace>",
+  );
   // Another recorder's zone, its city with a space, and zones naming no place.
   assert.equal(
     scrubTimeZone("New York time, America/New_York", "America/New_York"),

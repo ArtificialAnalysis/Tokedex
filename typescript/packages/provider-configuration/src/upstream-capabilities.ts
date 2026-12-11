@@ -105,7 +105,7 @@ function subset(narrow: ParameterDomainDefinition, broad: ParameterDomainDefinit
 }
 
 type CapabilitySubject = Pick<CompiledDeployment, 'deploymentId' | 'modelId' | 'endpointId' | 'providerId' | 'providerApiId' | 'upstreamModelId' | 'adapterManifestRef' | 'trustedImplementationId' | 'native'> & {
-  readonly operations: readonly Pick<CompiledDeployment['operations'][number], 'operationId' | 'nativeOperationId' | 'hostDefaultReasoningEffort' | 'thinkingBudgetLevels' | 'stopSequencesRefused' | 'effectiveBehaviorBindings' | 'reviewedDegradationApprovals'>[];
+  readonly operations: readonly Pick<CompiledDeployment['operations'][number], 'operationId' | 'nativeOperationId' | 'hostDefaultReasoningEffort' | 'thinkingBudgetLevels' | 'stopSequencesRefused' | 'maxToolDefinitions' | 'requiresExplicitToolChoice' | 'effectiveBehaviorBindings' | 'reviewedDegradationApprovals'>[];
 };
 
 /** The upstream transport key also pins the identities used for fallback targets and prices. */
@@ -129,15 +129,18 @@ export function assertUpstreamCapabilities(deployment: CapabilitySubject, author
     } catch {
       fail(`operation ${operation.operationId} classified Chat control witness`);
     }
-    const route = operator ? { operationId: profile.operationId, nativeOperationId: profile.nativeOperationId, behaviorBindings: profile.behaviorBindings }
-      : declaration!.routes.find((candidate) => candidate.operationId === operation.operationId);
+    const declaredRoute = declaration?.routes.find((candidate) => candidate.operationId === operation.operationId);
+    const route = operator ? { operationId: profile.operationId, nativeOperationId: profile.nativeOperationId, behaviorBindings: profile.behaviorBindings } : declaredRoute;
     if (route === undefined || route.operationId !== operation.operationId || route.nativeOperationId !== operation.nativeOperationId) fail(`operation ${operation.operationId}/${operation.nativeOperationId}`);
-    const hostDefault = operator ? undefined : declaration!.routes.find((candidate) => candidate.operationId === operation.operationId)?.hostDefaultReasoningEffort;
+    const hostDefault = declaredRoute?.hostDefaultReasoningEffort;
     if (operation.hostDefaultReasoningEffort !== hostDefault) fail(`operation ${operation.operationId} host default reasoning effort`);
-    const budgetLevels = operator ? undefined : declaration!.routes.find((candidate) => candidate.operationId === operation.operationId)?.thinkingBudgetLevels;
+    const budgetLevels = declaredRoute?.thinkingBudgetLevels;
     if (!same(operation.thinkingBudgetLevels ?? null, budgetLevels ?? null)) fail(`operation ${operation.operationId} thinking budget levels`);
-    const stopRefused = operator ? undefined : declaration!.routes.find((candidate) => candidate.operationId === operation.operationId)?.stopSequencesRefused;
+    const stopRefused = declaredRoute?.stopSequencesRefused;
     if (operation.stopSequencesRefused !== stopRefused) fail(`operation ${operation.operationId} stop sequences refused`);
+    const toolLimit = declaredRoute?.maxToolDefinitions;
+    if (operation.maxToolDefinitions !== toolLimit) fail(`operation ${operation.operationId} maximum tool definitions`);
+    if (operation.requiresExplicitToolChoice !== declaredRoute?.requiresExplicitToolChoice) fail(`operation ${operation.operationId} explicit tool choice`);
     if (!operator) {
       try {
         assertClassifiedChatControlBindings(route!.behaviorBindings, authority, 'serving-singleton', operation.operationId);

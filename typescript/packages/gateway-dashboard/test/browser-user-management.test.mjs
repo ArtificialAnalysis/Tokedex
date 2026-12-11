@@ -621,17 +621,16 @@ test('the quick start connects a provider, makes a ready-to-run command and clos
   await piDrawer.getByRole('button', { name: 'Lost it? Make a new key' }).waitFor();
 });
 
-test('Copilot hides models without a supported thinking effort and explains why', async ({ t }) => {
+test('Copilot offers a model without a thinking effort and leaves its effort out of the command', async ({ t }) => {
   const page = await openPage(t, browser, base);
   const row = (id, reasoningEfforts) => ({
     id, clientDialects: ['openai.chat-completions'], kind: 'group', clientProfiles: {
       'openai.chat-completions': { providerDialectIds: ['openai.chat-completions'], reasoningEfforts, reasoningModes: [], fidelityModes: ['strict'] },
     },
   });
-  const unsupported = row('fixture-copilot-no-effort', []);
-  const supported = { ...row('fixture-copilot-with-effort', ['none', 'medium']), kind: 'custom' };
-  let data = [unsupported, supported];
-  await page.route('**/control/v1/catalogue/models', (route) => route.fulfill({ json: { data } }));
+  const noEffort = row('fixture-copilot-no-effort', []);
+  const withEffort = { ...row('fixture-copilot-with-effort', ['none', 'medium']), kind: 'custom' };
+  await page.route('**/control/v1/catalogue/models', (route) => route.fulfill({ json: { data: [noEffort, withEffort] } }));
   await signInWithKey(page, base, key);
   const created = await page.request.post(`${base}/control/v1/inference-keys`, {
     headers: { authorization: `Bearer ${key}` },
@@ -644,20 +643,16 @@ test('Copilot hides models without a supported thinking effort and explains why'
   await drawer.getByRole('tab', { name: 'Copilot', exact: true }).click();
   const model = drawer.getByLabel('Model', { exact: true });
   await model.waitFor();
-  assert.deepEqual(await model.locator('option').evaluateAll((options) => options.map((option) => option.value)), [supported.id]);
+  assert.deepEqual(await model.locator('option').evaluateAll((options) => options.map((option) => option.value)), [noEffort.id, withEffort.id]);
   await drawer.getByText('Manual instructions', { exact: true }).click();
   await drawer.getByRole('tab', { name: 'CLI', exact: true }).click();
-  const command = await drawer.getByLabel('Copilot command', { exact: true }).textContent();
-  assert.match(command, /export COPILOT_MODEL='fixture-copilot-with-effort'/);
-  assert.match(command, /copilot --reasoning-effort medium$/);
-  await shot(page, 'um-copilot-with-compatible-model');
-  const { clientProfiles: _effortProfile, ...hostedWithoutProfile } = supported;
-  data = [unsupported, hostedWithoutProfile];
-  await page.reload();
-  await drawer.getByRole('tab', { name: 'Copilot', exact: true }).click();
-  await drawer.getByText('Copilot CLI needs a model with a supported thinking effort on Chat Completions and a stateless route. None is available for this key. Choose another agent, such as Pi or OpenCode.', { exact: true }).waitFor();
-  assert.equal(await drawer.getByLabel('Copilot command', { exact: true }).count(), 0);
-  await shot(page, 'um-copilot-no-compatible-model');
+  const command = drawer.getByLabel('Copilot command', { exact: true });
+  for (const [id, launch] of [[withEffort.id, /\ncopilot --reasoning-effort medium$/], [noEffort.id, /\ncopilot$/]]) {
+    await model.selectOption(id);
+    await command.filter({ hasText: `export COPILOT_MODEL='${id}'` }).waitFor();
+    assert.match(await command.textContent(), launch);
+    await shot(page, `um-${id}`);
+  }
 });
 
 // Frontend proof only: the page is shown each grant by rewriting the key's DTO in its responses, so

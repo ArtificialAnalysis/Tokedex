@@ -50,6 +50,7 @@ import {
   type ResponseCoordinate,
   type ProviderReplayState,
   type TextFormat,
+  type TokenLogprob,
   type ToolChoice,
   type ToolDefinition,
   type Usage as CanonicalUsage,
@@ -875,15 +876,16 @@ function finishReason(response: CanonicalResponse, publicWire = false): FinishRe
 }
 
 function responseLogprobs(response: CanonicalResponse): ResponseLogprobs | undefined {
-  for (const item of response.output) {
-    if (item.type !== "message" || item.role !== "assistant" || typeof item.content === "string") continue;
-    for (const part of item.content) {
-      if (part.type !== "output_text") continue;
-      const logprobs = chatLogprobs(part);
-      if (logprobs !== undefined) return logprobs;
-    }
+  const parts = response.output.flatMap((item) => item.type === "message" && item.role === "assistant" && typeof item.content !== "string"
+    ? item.content.filter((part) => part.type === "output_text")
+    : []);
+  for (const part of parts) {
+    const logprobs = chatLogprobs(part);
+    if (logprobs !== undefined) return logprobs;
   }
-  return undefined;
+  // Another API's token logprobs: Chat's one choice carries every text part's tokens in order.
+  const tokens = parts.flatMap((part) => part.logprobs ?? []);
+  return tokens.length === 0 ? undefined : chatLogprobsFromTokens(tokens);
 }
 
 function legacyUsage(
@@ -958,6 +960,26 @@ function hasForeignExtensions(value: {
   return Object.keys(value.extensions ?? {}).some((key) => key !== "openai.chat");
 }
 
+/** One canonical token as a Chat `logprobs.content` entry, or undefined when Chat has no field for part of it. */
+function chatTokenLogprob(token: TokenLogprob, alternative: boolean): Record<string, unknown> | undefined {
+  if (token.extensions !== undefined && Object.keys(token.extensions).length > 0) return undefined;
+  if (alternative && token.topLogprobs !== undefined && token.topLogprobs.length > 0) return undefined;
+  const top = alternative ? [] : (token.topLogprobs ?? []).map((entry) => chatTokenLogprob(entry, true));
+  if (top.some((entry) => entry === undefined)) return undefined;
+  return { token: token.token, logprob: token.logprob, bytes: token.bytes ?? null, ...(alternative ? {} : { top_logprobs: top }) };
+}
+
+/**
+ * Token logprobs from another API (Responses `output_text.logprobs`) as Chat's
+ * `choices[].logprobs`, whose `content` entries have the same shape. A token
+ * whose alternatives have alternatives of their own, or that carries fields of
+ * another dialect, has no Chat carrier.
+ */
+function chatLogprobsFromTokens(tokens: readonly TokenLogprob[]): ResponseLogprobs | undefined {
+  const content = tokens.map((token) => chatTokenLogprob(token, false));
+  return content.some((entry) => entry === undefined) ? undefined : { content, refusal: null };
+}
+
 /** The verbatim OpenAI `choices[].logprobs` object carried by the dialect extension. */
 function chatLogprobs(value: {
   readonly extensions?: Readonly<Record<string, unknown>>;
@@ -1012,9 +1034,10 @@ function contentPartProjectionIssues(
     const issues: FidelityIssue[] = [];
     if (part.annotations.length > 0)
       issues.push(unsupported(`${path}.annotations`, "annotations"));
-    // Token logprobs have an exact Chat carrier only when the verbatim
-    // OpenAI object rode along in the dialect extension.
-    if (part.logprobs !== undefined && part.logprobs.length > 0 && chatLogprobs(part) === undefined)
+    // Token logprobs have an exact Chat carrier when the verbatim OpenAI
+    // object rode along in the dialect extension, or when every token has
+    // Chat's entry shape.
+    if (part.logprobs !== undefined && part.logprobs.length > 0 && chatLogprobs(part) === undefined && chatLogprobsFromTokens(part.logprobs) === undefined)
       issues.push(unsupported(`${path}.logprobs`, "logprobs"));
     return issues;
   }
@@ -1125,7 +1148,12 @@ function itemProjectionIssues(item: OutputItem, path: string, publicWire = false
   return issues;
 }
 
-export function chatProjectionIssues(response: CanonicalResponse, publicWire = false): FidelityIssue[] {
+export function chatProjectionIssues(
+  response: CanonicalResponse,
+  publicWire = false,
+  /** The chunks were already sent in the order they arrived, so text after a tool call and plain reasoning after text kept their place. */
+  streamed = false,
+): FidelityIssue[] {
   const issues: FidelityIssue[] = [];
   if (response.termination?.reason === "pause")
     issues.push(
@@ -1148,7 +1176,8 @@ export function chatProjectionIssues(response: CanonicalResponse, publicWire = f
   response.output.forEach((item, outputIndex) => {
     const path = `$.responses[0].output[${outputIndex}]`;
     if (item.type === "reasoning") {
-      if (lane > 0)
+      const plain = item.summary.length === 0 && item.encryptedContent === undefined && item.providerState === undefined;
+      if (lane > 0 && !(streamed && plain))
         issues.push({
           path,
           feature: "interleaved reasoning",
@@ -1162,7 +1191,7 @@ export function chatProjectionIssues(response: CanonicalResponse, publicWire = f
       return;
     }
     if (item.type === "message" && item.role === "assistant") {
-      if (lane > 1)
+      if (lane > 1 && !streamed)
         issues.push({
           path,
           feature: "message after tool call",
@@ -1431,6 +1460,8 @@ function createChatStreamProjector(replayable: boolean, publicWire: boolean) {
     readonly reasoning: Set<number>;
     readonly reasoningSummary: Set<number>;
     readonly refusal: Set<number>;
+    /** Text parts whose token logprobs have been sent. */
+    readonly logprobs: Set<number>;
     toolArguments: boolean;
     /**
      * Some providers include the complete function arguments on the item
@@ -1460,6 +1491,22 @@ function createChatStreamProjector(replayable: boolean, publicWire: boolean) {
     reason?: string,
   ): never => {
     throw new FidelityError([unsupported(path, feature, reason)]);
+  };
+  // A text part's token logprobs as Chat's, verbatim when they came from
+  // Chat; tokens from another API are mapped entry by entry.
+  const partLogprobs = (
+    state: ChatProjectionState,
+    contentIndex: number,
+    tokens: readonly TokenLogprob[] | undefined,
+    verbatim: ResponseLogprobs | undefined,
+    strict = true,
+  ): ResponseLogprobs | undefined => {
+    const logprobs = verbatim ?? (tokens !== undefined && tokens.length > 0 ? chatLogprobsFromTokens(tokens) : undefined);
+    // An item snapshot's issues are judged with the item.
+    if (strict && logprobs === undefined && tokens !== undefined && tokens.length > 0)
+      return projectionError("$.stream.logprobs", "logprobs", "These logprobs have no exact Chat carrier");
+    if (logprobs !== undefined) state.logprobs.add(contentIndex);
+    return logprobs;
   };
   const stateFor = (itemId: string, outputIndex: number, path: string) => {
     const state = items.get(itemId);
@@ -1529,7 +1576,8 @@ function createChatStreamProjector(replayable: boolean, publicWire: boolean) {
           !state.text.has(index)
         ) {
           state.text.add(index);
-          deltas.push({ text: part.text });
+          const logprobs = partLogprobs(state, index, part.logprobs, chatLogprobs(part), false);
+          deltas.push({ text: part.text, ...(logprobs !== undefined ? { logprobs } : {}) });
         } else if (
           part.type === "refusal" &&
           part.refusal !== "" &&
@@ -1640,6 +1688,7 @@ function createChatStreamProjector(replayable: boolean, publicWire: boolean) {
             reasoning: new Set<number>(),
             reasoningSummary: new Set<number>(),
             refusal: new Set<number>(),
+            logprobs: new Set<number>(),
             toolArguments: false,
             replayEvent: false,
           };
@@ -1711,10 +1760,13 @@ function createChatStreamProjector(replayable: boolean, publicWire: boolean) {
               state.item.role !== "assistant"
             )
               return projectionError(path, "output text for non-message item");
+            const logprobs = event.part.text !== "" && !state.text.has(event.contentIndex)
+              ? partLogprobs(state, event.contentIndex, event.part.logprobs, chatLogprobs(event.part))
+              : undefined;
             deltas =
               event.part.text !== "" && !state.text.has(event.contentIndex)
                 ? (state.text.add(event.contentIndex),
-                  [{ text: event.part.text }])
+                  [{ text: event.part.text, ...(logprobs !== undefined ? { logprobs } : {}) }])
                 : [];
           } else if (event.part.type === "refusal") {
             if (
@@ -1766,13 +1818,7 @@ function createChatStreamProjector(replayable: boolean, publicWire: boolean) {
               "$.stream.delta",
               "missing output text delta",
             );
-          const streamedLogprobs = chatLogprobs(event);
-          if (event.logprobs !== undefined && event.logprobs.length > 0 && streamedLogprobs === undefined)
-            return projectionError(
-              "$.stream.logprobs",
-              "logprobs",
-              "Responses logprobs have no exact Chat carrier",
-            );
+          const streamedLogprobs = partLogprobs(state, event.contentIndex, event.logprobs, chatLogprobs(event));
           state.text.add(event.contentIndex);
           deltas = [{ text: delta, ...(streamedLogprobs !== undefined ? { logprobs: streamedLogprobs } : {}) }];
           break;
@@ -1788,16 +1834,15 @@ function createChatStreamProjector(replayable: boolean, publicWire: boolean) {
           if (text === undefined)
             return projectionError("$.stream.text", "missing output text");
           deltas = [];
+          // The finished text repeats the tokens its deltas carried; they are
+          // sent here only when no delta sent them.
+          const doneLogprobs = state.logprobs.has(event.contentIndex) ? undefined : partLogprobs(state, event.contentIndex, event.logprobs, undefined);
           if (!state.text.has(event.contentIndex) && text !== "") {
             state.text.add(event.contentIndex);
-            deltas.push({ text });
+            deltas.push({ text, ...(doneLogprobs !== undefined ? { logprobs: doneLogprobs } : {}) });
+          } else if (doneLogprobs !== undefined) {
+            deltas.push({ logprobs: doneLogprobs });
           }
-          if (event.logprobs !== undefined && event.logprobs.length > 0)
-            return projectionError(
-              "$.stream.logprobs",
-              "logprobs",
-              "Responses logprobs have no exact Chat carrier",
-            );
           break;
         }
         case "response.refusal.delta": {
@@ -2131,7 +2176,7 @@ function createChatStreamProjector(replayable: boolean, publicWire: boolean) {
         case "response.incomplete":
         case "response.failed":
           if (publicWire) {
-            const issues = chatProjectionIssues(event.response, true);
+            const issues = chatProjectionIssues(event.response, true, true);
             if (issues.length > 0) throw new FidelityError(issues);
             deltas = [];
             for (const state of items.values()) {

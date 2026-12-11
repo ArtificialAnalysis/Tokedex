@@ -1,5 +1,6 @@
 import { compiledClientOptions, type CompiledRequestGuard } from '@tokedex/codecs/internal/compiled-request-guard';
 import { declaredInputModalities, refuseUnsupportedInput, withInputModalityIssues, type InputModality, type InputModalityPolicy } from '@tokedex/codecs/internal/input-admission';
+import { withProviderErrorOwner } from '@tokedex/core/internal/provider-error-owner';
 import { rawEncoding, sentRequest } from '@tokedex/codecs/internal/input-modalities';
 import type { CanonicalRequestContext, ChatDelta, ChatRequest, ChatResponse, FidelityPolicy, RequestContext } from '@tokedex/core';
 import {
@@ -82,11 +83,13 @@ export interface GoogleOptions {
  */
 export function createCompiledGoogleClient(
   requestContract: GeminiRequestContract,
-  opts: Omit<GoogleOptions, 'apiKey'> & { readonly authorize: RequestAuthorizer },
+  opts: Omit<GoogleOptions, 'apiKey'> & { readonly authorize: RequestAuthorizer; readonly providerId?: string },
   requestGuard: CompiledRequestGuard,
 ) {
   if (typeof opts.authorize !== 'function') throw new ConfigurationError({ kind: 'Configuration', subkind: 'InvalidConfig', message: 'Compiled requests require authorization' });
-  return createGoogleClient(compiledClientOptions(opts, ['authorize', 'nativeTransport', 'modelPathSegments', 'baseUrl', 'headers', 'fetch', 'keepRaw', 'metadataNamespace'], requestGuard), assertGeminiRequestContract(requestContract), requestGuard);
+  const client = createGoogleClient(compiledClientOptions(opts, ['authorize', 'nativeTransport', 'modelPathSegments', 'baseUrl', 'headers', 'fetch', 'keepRaw', 'metadataNamespace'], requestGuard), assertGeminiRequestContract(requestContract), requestGuard, opts.providerId);
+  if (opts.providerId === undefined || opts.providerId === GEMINI_PROFILE.provider) return client;
+  return withProviderErrorOwner(client, opts.providerId);
 }
 
 const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
@@ -119,6 +122,7 @@ function createGoogleClient(
   opts: GoogleOptions,
   requestContract: GeminiRequestContract,
   requestGuard?: CompiledRequestGuard,
+  providerId = GEMINI_PROFILE.provider,
 ) {
   const apiKeyOption = opts.apiKey;
   if (typeof apiKeyOption === 'string' && apiKeyOption.trim() === '') {
@@ -138,7 +142,7 @@ function createGoogleClient(
   ]);
   const fetchImpl = opts.fetch ?? globalThis.fetch;
   const keepRaw = opts.keepRaw ?? false;
-  const profile: ProviderProfile = GEMINI_PROFILE;
+  const profile: ProviderProfile = providerId === GEMINI_PROFILE.provider ? GEMINI_PROFILE : { ...GEMINI_PROFILE, provider: providerId };
   // A compiled client's guard already holds its deployment's input authority.
   const declared = declaredInputModalities(opts.inputModalities, 'google()');
   const inputPolicy: InputModalityPolicy | undefined = requestGuard !== undefined ? undefined : {
@@ -312,7 +316,7 @@ function createGoogleClient(
   // The Chat lane runs on the same encoder and decoders. A ChatResponse has no
   // shape for a prompt Gemini blocked before any candidate, so it stays an error.
   const chatLane = {
-    name: 'google',
+    name: providerId,
     profile,
     analyzeRequest: (request: CanonicalResponseRequest, policy?: FidelityPolicy) => analyzeRequest(request, policy, true),
     withDefaults: (request: CanonicalResponseRequest) => mergeCanonicalRequestDefaults(request, opts.defaultArgs),
@@ -330,7 +334,7 @@ function createGoogleClient(
   };
 
   return defineProvider({
-    name: 'google',
+    name: providerId,
     capabilities: GOOGLE_CAPABILITIES,
     profile,
     analyzeRequest: (request: CanonicalResponseRequest, policy?: FidelityPolicy) => analyzeRequest(request, policy),
@@ -510,6 +514,7 @@ async function googleHttpError(res: Response, model: string, secrets: ReadonlyAr
   });
   let parsedMessage = text;
   let status: string | undefined;
+  let retryDelayMs: number | undefined;
   let credentialFault = false;
   try {
     const body: unknown = text === '' ? undefined : JSON.parse(text);
@@ -526,13 +531,14 @@ async function googleHttpError(res: Response, model: string, secrets: ReadonlyAr
       if ('details' in errObj && !isRetainedRedirect(res.status)) {
         credentialFault = hasCredentialReason(errObj.details);
       }
+      if ('details' in errObj) retryDelayMs = googleRetryDelayMs(errObj.details);
     }
   } catch {
     // leave parsedMessage as raw text
   }
 
   const providerType = knownGoogleStatus(status);
-  const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));
+  const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after')) ?? retryDelayMs;
   const subkind = isRetainedRedirect(res.status) ? 'ServerError' : classifyHttpStatus(res.status, parsedMessage, providerType);
   const signedStateRejected = res.status === 400 && status === 'INVALID_ARGUMENT' && FOREIGN_THOUGHT_SIGNATURE.test(parsedMessage);
   const data: ProviderErrorData = {
@@ -553,6 +559,22 @@ async function googleHttpError(res: Response, model: string, secrets: ReadonlyAr
     ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
   };
   return new ProviderError(redactSecretsInProviderError(data, secrets));
+}
+
+const GOOGLE_RETRY_DELAY = /^(\d+)(?:\.(\d{1,9}))?s$/u;
+
+// Google sends a 429's wait in the body's `google.rpc.RetryInfo`, not a Retry-After header.
+function googleRetryDelayMs(details: unknown): number | undefined {
+  if (!Array.isArray(details)) return undefined;
+  for (const detail of details) {
+    if (typeof detail !== 'object' || detail === null || (detail as Record<string, unknown>)['@type'] !== 'type.googleapis.com/google.rpc.RetryInfo') continue;
+    const delay = (detail as Record<string, unknown>)['retryDelay'];
+    const match = typeof delay === 'string' ? GOOGLE_RETRY_DELAY.exec(delay) : null;
+    if (match === null) continue;
+    const nanos = Number((match[2] ?? '').padEnd(9, '0'));
+    return Number(match[1]) * 1000 + Math.floor((nanos + 500_000) / 1_000_000);
+  }
+  return undefined;
 }
 
 // Gemini on Google AI Studio and on Vertex each refuse a thought signature the

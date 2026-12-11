@@ -24,6 +24,7 @@ import {
   assertGatewayDistCurrent,
   gatewayDistIdentity,
 } from "../targets/gateway-build.ts";
+import { replayUnready } from "../targets/compiled-route.ts";
 import { TARGET_CAPABILITIES } from "../targets/capabilities.ts";
 import {
   loopbackProviderFetch,
@@ -358,6 +359,14 @@ test("a fault run fails over through a member whose deployment id contains a sla
       entry.clientDialectId === "openai.chat-completions" &&
       entry.operation.providerDialectId === "openai.chat-completions" &&
       entry.deploymentIds.length >= 2 &&
+      entry.deploymentIds.every((id) =>
+        AUTHORITY.deployments.some(
+          (member) =>
+            member.deploymentId === id &&
+            member.enabled &&
+            !replayUnready(member),
+        ),
+      ) &&
       entry.deploymentIds.some((id) => id.includes("/")),
   );
   assert.ok(group, "the catalogue needs a Chat Group with a slashed member");
@@ -793,8 +802,8 @@ test("the compiled gateway target logs the admission digest the budget proxy com
       ) === true;
     const toolless = (group: (typeof candidates)[number]) =>
       group.capabilities?.includes("tools.function-roundtrip") !== true;
-    assert.ok(candidates.some(pinsTools));
-    assert.ok(candidates.some(refusesRankedEffort));
+    // No shipped Chat Group pins effort none for tools since OpenAI's run
+    // over its Responses members; the expectation still holds one that does.
     const byGroup = <T extends { groupId: string }>(entries: readonly T[]) =>
       [...entries].sort((a, b) => a.groupId.localeCompare(b.groupId));
     for (const [index, policy] of ["strict", "best_effort"].entries()) {

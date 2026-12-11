@@ -59,7 +59,6 @@ import {
   parityException,
   parityExceptionMatched,
   admissionRules,
-  toolRoundtripReplayUnservable,
 } from "../mock/scope.ts";
 import { CHAT_SUMMARY_TOOL_CHOICE_LIMITATION } from "../mock/chat-summary-limitation.ts";
 import { claudeCompactionDiagnostics } from "../clients/claude-session-diagnostics.ts";
@@ -115,7 +114,7 @@ import {
 } from "../report/summary.ts";
 import { writeRunArtifacts } from "../report/artifacts.ts";
 import { integrationRunId } from "../report/run-id.ts";
-import { CLIENT_EXIT_HANG } from "../report/run-kind.ts";
+import { CLIENT_EXIT_HANG, CLIENT_EXIT_LINGER } from "../report/run-kind.ts";
 import { resolveApiKey } from "./credentials.ts";
 import {
   CREDENTIAL_HOSTS_ENV,
@@ -857,47 +856,6 @@ class EndpointIntegrationRun {
     return undefined;
   }
 
-  /**
-   * A cell whose tool round trip only replay-unready members admit. Those
-   * members are stood in for by their Group's others, which never admit the
-   * key and hold no fixture for it, so the mock answers 404 and nothing is
-   * served: a target limitation of the replay, not a cell that failed. A cell
-   * the engine refuses at admission is excluded by the predicate and still
-   * runs, since its refusal is the evidence. mock/scope.ts holds exactly these
-   * cells to the same limitation when it builds their expected families, so
-   * one predicate decides both the row and the family.
-   */
-  async blockedToolRoundtripReplay(
-    cell: MatrixCell,
-    binding: SlugBinding | undefined,
-  ) {
-    // Only a router target has a compiled variant to judge; a provider-native
-    // target replays no Group at all.
-    if (this.target.protocol !== "router") return undefined;
-    const route = this.compiledCellRoute(cell, binding);
-    if (
-      !toolRoundtripReplayUnservable(cell, route, this.target.gatewayVariant)
-    ) {
-      return undefined;
-    }
-    const unready = (route?.deployments ?? [])
-      .filter((deployment) =>
-        deployment.capabilities.includes("tools.function-roundtrip"),
-      )
-      .map((deployment) => deployment.deploymentId)
-      .join(", ");
-    return {
-      blocked: true,
-      row: await this.recordBlocked(
-        cell,
-        "gateway_model_discovery_failure",
-        "compiled_authority",
-        `only replay-unready member(s) admit this cell's tool round trip (${unready}); the members that stand in for them admit no function tools, so no fixture can serve it`,
-        true,
-      ),
-    };
-  }
-
   async execute(cell: MatrixCell) {
     this.register(cell);
     const binding = this.bindings.get(cell.slug);
@@ -907,8 +865,6 @@ class EndpointIntegrationRun {
     if (unsupported !== undefined) return unsupported;
     const compaction = await this.blockedCompaction(cell, binding);
     if (compaction !== undefined) return compaction;
-    const toolReplay = await this.blockedToolRoundtripReplay(cell, binding);
-    if (toolReplay !== undefined) return toolReplay;
     const client = await this.blockedClient(cell);
     if (client !== undefined) return client;
 
@@ -1971,7 +1927,9 @@ function clientExitHangRefusal(
  * A failed cell's row. A client that printed its terminal failure event and
  * was stopped for not exiting keeps its failing row. It is marked as a client
  * exit hang only when the gateway's own recorded refusal is what the cell
- * expects; the client's text is never read.
+ * expects; the client's text is never read. A client that announced its
+ * failed exit before lingering is judged as that exit, and marked only as
+ * having lingered.
  */
 function failureRowAfterExitHang<Row extends object>({
   caught,
@@ -1985,6 +1943,8 @@ function failureRowAfterExitHang<Row extends object>({
   expected: (row: Row) => boolean;
 }): Row | (Row & { client_exit: string }) {
   const row = failureRow(caught);
+  if (caught instanceof AgentCliSmokeError && caught.lingered)
+    return { ...row, client_exit: CLIENT_EXIT_LINGER };
   const refusal = clientExitHangRefusal(caught, budget);
   if (refusal === undefined) return row;
   return expected(failureRow(gatewayRefusalFailure(refusal)))

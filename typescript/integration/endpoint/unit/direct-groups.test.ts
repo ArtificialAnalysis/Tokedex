@@ -133,7 +133,9 @@ test("direct scope binds exact existing recordings without replay fallback", asy
         );
         assert.ok(deployments.length > 0);
         assert.ok(
-          deployments.every((deployment) => deployment.providerId === "openai"),
+          deployments.every(
+            (deployment) => deployment.providerId === "mistral",
+          ),
         );
       } else {
         assert.ok(cellFixtureKeys(cell)?.length);

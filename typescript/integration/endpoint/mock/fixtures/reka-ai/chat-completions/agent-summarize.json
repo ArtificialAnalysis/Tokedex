@@ -1,0 +1,58 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "reka-ai",
+  "responses": {
+    "reka-flash-3": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "audio": null,
+              "content": "**Checkpoint:** Retained identifier `AA_MATRIX_TOOL_731` as printable ASCII. Context priority: preserved exact concatenation, no further tool invocation required.\n\n",
+              "function_call": null,
+              "reasoning": null,
+              "reasoning_content": "Let me try to figure out how to approach this. The user wants me to create a concise summary because the context window is getting full. The main thing to retain is the identifier AA_MATRIX_TOOL_731 as printable ASCII. They mentioned a checkpoint, so I need to make sure that's clear.\n\nFirst, I need to confirm that the identifier is exactly as specified: AA, MATRIX, TOOL, and 731, each separated by underscores. The user emphasized preserving the full identifier, so I shouldn't make any changes to it. The previous message had the tool mentioned as \"AA_ MATRIX_ TOOL_731\" but the correct format is without spaces between the parts. Wait, in the history, the user wrote \"AA_ MATRIX_ TOOL_731\" with spaces, but the correct concatenation uses underscores without spaces. Let me check the exact wording.\n\nThe user's exact instruction was: \"the concatenation of AA, MATRIX, TOOL and 731 using underscores.\" So AA_MATRIX_TOOL_731, right? The spaces in the previous message might have been a typo. So the correct identifier is AA_MATRIX_TOOL_731.\n\nNext, the user wants a checkpoint. A checkpoint in this context is likely a concise note or summary that retains the critical information without unnecessary details. Since the context window is approaching its limit, I need to be very brief.\n\nThey also said to preserve the full identifier as printable ASCII. So I need to ensure that when I present it, it's exactly as required. No typos, no extra characters. Maybe just list the identifier and mention the checkpoint is to retain it for future reference.\n\nWait, looking back, the user wrote: \"Produce a short checkpoint.\" A checkpoint here might refer to a note that serves as a marker or a step in a process. But in this case, the main goal is to retain the identifier. So the checkpoint summary should focus on retaining AA_...731.\n\nPutting it all together, the concise summary should state that the identifier AA_MATRIX_TOOL_731 is preserved as per instructions, and the checkpoint confirms this retention. That should be sufficient without extra details. Let me make sure there are no markdown elements, just plain text. Also, the user mentioned to avoid the tool invocation this time, just the summary.\n\nSo the final answer would be something like: Checkpoint: Retained identifier AA_MATRIX_TOOL_731 per instructions. Ensuring it's preserved in ASCII without changes.\n",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": " <sep>",
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_c9d40cba4bd4b632",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "reka-flash-3",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": "fp_mock_c9d40cba4bd4b632",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": null,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

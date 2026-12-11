@@ -543,7 +543,8 @@ fn decode_native_messages_with_references(
                 &mut mapped,
                 &[("description", "description"), ("strict", "strict")],
             );
-            for key in ["cache_control", "eager_input_streaming", "defer_loading"] {
+            cache(tool, &mut mapped)?;
+            for key in ["eager_input_streaming", "defer_loading"] {
                 if let Some(v) = tool.get(key) {
                     mapped["extensions"][DIALECT][key] = v.clone();
                 }
@@ -601,21 +602,16 @@ fn decode_native_messages_with_references(
         {
             return Err(bad("$.thinking", "unsupported thinking field"));
         }
+        // Output effort governs text and tools whether or not the model thinks.
+        if matches!(thinking["type"].as_str(), Some("disabled" | "enabled"))
+            && let Some(effort) = request["reasoning"].get("effort").cloned()
+        {
+            request["providerOptions"]["anthropic"]["outputConfig"]["effort"] = effort;
+        }
         match thinking["type"].as_str() {
-            Some("disabled") => {
-                if let Some(effort) = request["reasoning"].get("effort").cloned() {
-                    request["providerOptions"]["anthropic"]["outputConfig"]["effort"] = effort;
-                }
-                request["reasoning"] = json!({"effort":"none"});
-            }
+            Some("disabled") => request["reasoning"] = json!({"effort":"none"}),
             Some("adaptive") => request["reasoning"]["mode"] = json!("adaptive"),
             Some("enabled") => {
-                if request["reasoning"].get("effort").is_some() {
-                    return Err(bad(
-                        "$.output_config.effort",
-                        "manual thinking budget cannot combine with effort",
-                    ));
-                }
                 request["reasoning"] =
                     json!({"mode":"manual","budgetTokens":thinking["budget_tokens"]});
             }
@@ -786,11 +782,8 @@ fn blocks(value: &Value) -> Result<Vec<Value>, RouterError> {
                     blocks.push(json!({"type":"text","text":text}));
                 } else {
                     for part in item["content"].as_array().into_iter().flatten() {
-                        if part["type"] != "output_text"
-                            || part
-                                .get("logprobs")
-                                .is_some_and(|value| !value.as_array().is_some_and(Vec::is_empty))
-                        {
+                        // Messages cannot ask for logprobs, so any the provider sent go unanswered.
+                        if part["type"] != "output_text" {
                             return Err(bad("$.output.content", "non-native Messages content"));
                         }
                         let mut block = json!({"type":"text","text":part["text"]});

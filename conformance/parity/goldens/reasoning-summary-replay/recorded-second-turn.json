@@ -1,0 +1,594 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "reasoning-summary-replay/recorded-second-turn",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "google/gemini-3.8-flash",
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "input": [
+            {
+              "type": "message",
+              "role": "system",
+              "content": "<5059 chars>"
+            },
+            {
+              "type": "message",
+              "role": "user",
+              "content": "<2134 chars>"
+            },
+            {
+              "type": "message",
+              "role": "user",
+              "content": "<501 chars>"
+            },
+            {
+              "type": "message",
+              "role": "user",
+              "content": "<user_query>\nCreate a file hello.py that prints gateway-ok, run it with python3, and reply with its output.\n</user_query>"
+            },
+            {
+              "type": "reasoning",
+              "id": "rs_tokedex_9ace3e84e1744a799e420685eaf939c9",
+              "summary": [
+                {
+                  "type": "summary_text",
+                  "text": "Okay, I understand the task. I need to:\n1. Create a file named `hello.py` that prints `gateway-ok`.\n2. Run it using `python3`.\n3. Report the output.\n\nFirst, I'll create the file."
+                }
+              ],
+              "content": [
+                {
+                  "text": "Okay, I understand the task. I need to:\n1. Create a file named `hello.py` that prints `gateway-ok`.\n2. Run it using `python3`.\n3. Report the output.\n\nFirst, I'll create the file.",
+                  "type": "reasoning_text"
+                }
+              ],
+              "encrypted_content": "tokedex.no-replay-state.v1:"
+            },
+            {
+              "type": "function_call",
+              "arguments": "{\"file_path\":\"hello.py\",\"content\":\"print(\\\"gateway-ok\\\")\\n\"}",
+              "call_id": "call_4803549678586108462",
+              "name": "write"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_4803549678586108462",
+              "output": "The file /work/hello.py has been created."
+            }
+          ],
+          "prompt_cache_key": "00000000-0000-4000-8000-000000000001",
+          "reasoning": {
+            "effort": "high"
+          },
+          "store": false,
+          "tools": [
+            {
+              "type": "function",
+              "name": "write",
+              "parameters": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "required": [
+                  "file_path",
+                  "content"
+                ],
+                "properties": {
+                  "file_path": {
+                    "description": "Absolute path of the file.",
+                    "type": "string"
+                  },
+                  "content": {
+                    "description": "The full content of the file.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "description": "Create a file or replace all of its content.\n\n- If the file exists, this tool replaces it. Read the file with read_file before you replace it.\n- The tool creates missing parent directories."
+            }
+          ],
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "text/event-stream; charset=utf-8",
+          "x-tokedex-deployment": "google-generate-content--gemini-3.8-flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.google.prompt_cache_hint_omitted\",\"path\":\"$.promptCache\",\"feature\":\"prompt cache transport hint\",\"action\":\"omit\",\"source\":\"prompt_cache.transport_hint\",\"target\":\"provider_default\",\"reason\":\"Gemini has no exact carrier for the portable prompt-cache transport hint.\",\"providerProfileId\":\"google:ai-studio:gemini\"},{\"code\":\"provider.degradation.google.thought_signature_substituted\",\"path\":\"$.input\",\"feature\":\"replayed function call without its thought signature\",\"action\":\"approximate\",\"source\":\"responses.unsigned_replayed_call\",\"target\":\"google.skip_thought_signature_validator\",\"reason\":\"Gemini admits a replayed call without its thought signature only behind its documented validator placeholder. The router has none to send: a custom tool call's signature is dropped when the call is decoded, and a function call's is no longer held once the conversation before it changed.\",\"providerProfileId\":\"google:ai-studio:gemini\"}],\"fidelity\":\"lossy_transform\",\"issues\":[{\"code\":\"provider.google.reasoning_state_in_thought_signatures\",\"path\":\"$.include\",\"feature\":\"encrypted reasoning request\",\"fidelity\":\"native\",\"reason\":\"Gemini returns no encrypted reasoning item; its reasoning state travels as thought signatures, which the response and the continuation ledger keep. A thought with no state of its own carries the empty no-replay-state marker, so a stateless client can pass it back.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"google:ai-studio:gemini\"}",
+          "x-tokedex-model": "gemini-3.8-flash",
+          "x-tokedex-provider": "google",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "events": [
+          {
+            "event": "response.created",
+            "data": {
+              "type": "response.created",
+              "sequence_number": 0,
+              "x-tokedex-fidelity-v1": {
+                "policy": "best_effort",
+                "providerProfileId": "google:ai-studio:gemini",
+                "fidelity": "lossy_transform",
+                "degradations": [
+                  {
+                    "code": "provider.degradation.google.prompt_cache_hint_omitted",
+                    "path": "$.promptCache",
+                    "feature": "prompt cache transport hint",
+                    "action": "omit",
+                    "source": "prompt_cache.transport_hint",
+                    "target": "provider_default",
+                    "reason": "Gemini has no exact carrier for the portable prompt-cache transport hint.",
+                    "providerProfileId": "google:ai-studio:gemini"
+                  },
+                  {
+                    "code": "provider.degradation.google.thought_signature_substituted",
+                    "path": "$.input",
+                    "feature": "replayed function call without its thought signature",
+                    "action": "approximate",
+                    "source": "responses.unsigned_replayed_call",
+                    "target": "google.skip_thought_signature_validator",
+                    "reason": "Gemini admits a replayed call without its thought signature only behind its documented validator placeholder. The router has none to send: a custom tool call's signature is dropped when the call is decoded, and a function call's is no longer held once the conversation before it changed.",
+                    "providerProfileId": "google:ai-studio:gemini"
+                  }
+                ],
+                "issues": [
+                  {
+                    "code": "provider.google.reasoning_state_in_thought_signatures",
+                    "path": "$.include",
+                    "feature": "encrypted reasoning request",
+                    "fidelity": "native",
+                    "reason": "Gemini returns no encrypted reasoning item; its reasoning state travels as thought signatures, which the response and the continuation ledger keep. A thought with no state of its own carries the empty no-replay-state marker, so a stateless client can pass it back."
+                  }
+                ]
+              },
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "model": "google/gemini-3.8-flash",
+                "status": "in_progress",
+                "output": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.added",
+            "data": {
+              "type": "response.output_item.added",
+              "sequence_number": 1,
+              "output_index": 0,
+              "item": {
+                "type": "message",
+                "id": "$identity-1",
+                "role": "assistant",
+                "status": "in_progress",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.content_part.added",
+            "data": {
+              "type": "response.content_part.added",
+              "sequence_number": 2,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_text.delta",
+            "data": {
+              "type": "response.output_text.delta",
+              "sequence_number": 3,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "ready λ",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.output_text.done",
+            "data": {
+              "type": "response.output_text.done",
+              "sequence_number": 4,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "content_index": 0,
+              "text": "ready λ",
+              "logprobs": []
+            }
+          },
+          {
+            "event": "response.content_part.done",
+            "data": {
+              "type": "response.content_part.done",
+              "sequence_number": 5,
+              "item_id": "$identity-1",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                "type": "output_text",
+                "text": "ready λ",
+                "annotations": []
+              }
+            }
+          },
+          {
+            "event": "response.output_item.done",
+            "data": {
+              "type": "response.output_item.done",
+              "sequence_number": 6,
+              "output_index": 0,
+              "item": {
+                "type": "message",
+                "id": "$identity-1",
+                "role": "assistant",
+                "status": "completed",
+                "content": [
+                  {
+                    "type": "output_text",
+                    "text": "ready λ",
+                    "annotations": []
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "event": "response.completed",
+            "data": {
+              "type": "response.completed",
+              "sequence_number": 7,
+              "response": {
+                "id": "$identity-0",
+                "object": "response",
+                "created_at": 1767225600,
+                "completed_at": 1767225600,
+                "model": "google/gemini-3.8-flash",
+                "status": "completed",
+                "output": [
+                  {
+                    "type": "message",
+                    "id": "$identity-1",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [
+                      {
+                        "type": "output_text",
+                        "text": "ready λ",
+                        "annotations": []
+                      }
+                    ]
+                  }
+                ],
+                "usage": {
+                  "input_tokens": 3,
+                  "output_tokens": 2,
+                  "total_tokens": 5,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 0
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse",
+      "body": {
+        "systemInstruction": {
+          "parts": [
+            {
+              "text": "<5059 chars>"
+            }
+          ]
+        },
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "<2134 chars>"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "<501 chars>"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "<user_query>\nCreate a file hello.py that prints gateway-ok, run it with python3, and reply with its output.\n</user_query>"
+              }
+            ]
+          },
+          {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Okay, I understand the task. I need to:\n1. Create a file named `hello.py` that prints `gateway-ok`.\n2. Run it using `python3`.\n3. Report the output.\n\nFirst, I'll create the file.",
+                "thought": true
+              },
+              {
+                "functionCall": {
+                  "id": "call_4803549678586108462",
+                  "name": "write",
+                  "args": {
+                    "file_path": "hello.py",
+                    "content": "print(\"gateway-ok\")\n"
+                  }
+                },
+                "thoughtSignature": "c2tpcF90aG91Z2h0X3NpZ25hdHVyZV92YWxpZGF0b3I="
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "functionResponse": {
+                  "id": "call_4803549678586108462",
+                  "name": "write",
+                  "response": {
+                    "result": "The file /work/hello.py has been created."
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "thinkingConfig": {
+            "thinkingLevel": "high"
+          }
+        },
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "write",
+                "description": "Create a file or replace all of its content.\n\n- If the file exists, this tool replaces it. Read the file with read_file before you replace it.\n- The tool creates missing parent directories.",
+                "parametersJsonSchema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "required": [
+                    "file_path",
+                    "content"
+                  ],
+                  "properties": {
+                    "file_path": {
+                      "description": "Absolute path of the file.",
+                      "type": "string"
+                    },
+                    "content": {
+                      "description": "The full content of the file.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "content-type",
+        "x-goog-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "response": {
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "model": "google/gemini-3.8-flash",
+          "object": "response",
+          "output": [],
+          "status": "in_progress"
+        },
+        "sequence_number": 0,
+        "type": "response.created",
+        "x-tokedex-fidelity-v1": {
+          "degradations": [
+            {
+              "action": "omit",
+              "code": "provider.degradation.google.prompt_cache_hint_omitted",
+              "feature": "prompt cache transport hint",
+              "path": "$.promptCache",
+              "providerProfileId": "google:ai-studio:gemini",
+              "reason": "Gemini has no exact carrier for the portable prompt-cache transport hint.",
+              "source": "prompt_cache.transport_hint",
+              "target": "provider_default"
+            },
+            {
+              "action": "approximate",
+              "code": "provider.degradation.google.thought_signature_substituted",
+              "feature": "replayed function call without its thought signature",
+              "path": "$.input",
+              "providerProfileId": "google:ai-studio:gemini",
+              "reason": "Gemini admits a replayed call without its thought signature only behind its documented validator placeholder. The router has none to send: a custom tool call's signature is dropped when the call is decoded, and a function call's is no longer held once the conversation before it changed.",
+              "source": "responses.unsigned_replayed_call",
+              "target": "google.skip_thought_signature_validator"
+            }
+          ],
+          "fidelity": "lossy_transform",
+          "issues": [
+            {
+              "code": "provider.google.reasoning_state_in_thought_signatures",
+              "feature": "encrypted reasoning request",
+              "fidelity": "native",
+              "path": "$.include",
+              "reason": "Gemini returns no encrypted reasoning item; its reasoning state travels as thought signatures, which the response and the continuation ledger keep. A thought with no state of its own carries the empty no-replay-state marker, so a stateless client can pass it back."
+            }
+          ],
+          "policy": "best_effort",
+          "providerProfileId": "google:ai-studio:gemini"
+        }
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "in_progress",
+          "type": "message"
+        },
+        "output_index": 0,
+        "sequence_number": 1,
+        "type": "response.output_item.added"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "annotations": [],
+          "text": "",
+          "type": "output_text"
+        },
+        "sequence_number": 2,
+        "type": "response.content_part.added"
+      },
+      {
+        "content_index": 0,
+        "delta": "ready λ",
+        "item_id": "$identity-1",
+        "logprobs": [],
+        "output_index": 0,
+        "sequence_number": 3,
+        "type": "response.output_text.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "logprobs": [],
+        "output_index": 0,
+        "sequence_number": 4,
+        "text": "ready λ",
+        "type": "response.output_text.done"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "part": {
+          "annotations": [],
+          "text": "ready λ",
+          "type": "output_text"
+        },
+        "sequence_number": 5,
+        "type": "response.content_part.done"
+      },
+      {
+        "item": {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        },
+        "output_index": 0,
+        "sequence_number": 6,
+        "type": "response.output_item.done"
+      },
+      {
+        "response": {
+          "completed_at": "$clock",
+          "created_at": "$clock",
+          "id": "$identity-0",
+          "model": "google/gemini-3.8-flash",
+          "object": "response",
+          "output": [
+            {
+              "content": [
+                {
+                  "annotations": [],
+                  "text": "ready λ",
+                  "type": "output_text"
+                }
+              ],
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "type": "message"
+            }
+          ],
+          "status": "completed",
+          "usage": {
+            "input_tokens": 3,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 2,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 5
+          }
+        },
+        "sequence_number": 7,
+        "type": "response.completed"
+      }
+    ]
+  },
+  "caseDigest": "0f656d6e8aeefdac1b990cf618225cc4e8780846463c5d47b14b7a0d9a093ce3"
+}

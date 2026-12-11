@@ -44,7 +44,7 @@ export interface CompiledEngineOptions {
 export interface CompiledEngine {
   readonly mode: 'compiled';
   /** Given the request, the Group that would serve it, which a capability route may change. */
-  resolve(address: CompiledPublicAddress, request?: CanonicalResponseRequest): CompiledPublicTarget;
+  resolve(address: CompiledPublicAddress, request?: CanonicalResponseRequest, scope?: CompiledDiscoveryContext): CompiledPublicTarget;
   /**
    * Read-only: the DeploymentGroup members whose own bindings admit a
    * request, before credential readiness and health. Dispatches nothing.
@@ -102,7 +102,7 @@ export function createEngine(options: CompiledEngineOptions): CompiledEngine {
   const compiled = new CompiledGroupEngine(options.compiled.input, options.compiled.composition, options.compiled.ports, options.compiled.foreignMembers);
   const facade: CompiledEngine = {
     mode: 'compiled',
-    resolve: (address, request) => compiled.resolve(address, request),
+    resolve: (address, request, scope) => compiled.resolve(address, request, scope),
     admittingDeploymentIds: (address, request) => compiled.admittingDeploymentIds(address, request),
     all: (scope) => compiled.all(scope),
     deploymentProfiles: (scope) => compiled.deploymentProfiles(scope),

@@ -43,6 +43,7 @@ NativeChatCompletionRequest = TypedDict(
             Literal["xhigh"],
             Literal["max"],
         ],
+        "prompt_cache_key": Union[None, str],
         "response_format": Union[
             "NativeChatCompletionRequestResponseFormatVariant0",
             "NativeChatCompletionRequestResponseFormatVariant1",

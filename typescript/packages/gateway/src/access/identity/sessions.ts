@@ -140,6 +140,8 @@ interface SessionBody {
   readonly sessionEpoch: number;
   readonly createdAt: number;
   readonly authenticatedAt: number;
+  /** As `SessionVia.login`; null when no provider login with an `auth_time` proved it. */
+  readonly login: string | null;
   readonly lastSeenAt: number;
   readonly client: { readonly agent: string | null; readonly ipPrefix: string | null };
 }
@@ -272,7 +274,7 @@ function parseSessionBody(raw: Readonly<Record<string, AccessJson>>): SessionBod
   const binding = parseBinding(raw['binding']);
   const client = raw['client'];
   if (subject === undefined || binding === undefined || binding.kind !== subject.kind || !isRecord(client)) return undefined;
-  const { verifier, csrf, method, sessionEpoch, createdAt, authenticatedAt, lastSeenAt, keyRevision } = raw;
+  const { verifier, csrf, method, sessionEpoch, createdAt, authenticatedAt, login, lastSeenAt, keyRevision } = raw;
   if (typeof verifier !== 'string' || typeof csrf !== 'string' || csrf === '' || typeof method !== 'string') return undefined;
   if (!isCount(sessionEpoch) || !isCount(createdAt) || !isCount(authenticatedAt) || !isCount(lastSeenAt)) return undefined;
   if (subject.kind === 'management_key' ? !isCount(keyRevision) : keyRevision !== null) return undefined;
@@ -288,6 +290,7 @@ function parseSessionBody(raw: Readonly<Record<string, AccessJson>>): SessionBod
     sessionEpoch,
     createdAt,
     authenticatedAt,
+    login: typeof login === 'string' ? login : null,
     lastSeenAt,
     client: { agent: typeof agent === 'string' ? agent : null, ipPrefix: typeof ipPrefix === 'string' ? ipPrefix : null },
   };
@@ -322,6 +325,12 @@ export interface ResolvedSession {
   readonly view: SessionView;
 }
 
+/** When a new session counts as proven, and the provider login that proved it (as `SessionVia`). */
+export interface SessionStamp {
+  readonly authenticatedAt?: number;
+  readonly login?: string;
+}
+
 export interface IssuedSession extends ResolvedSession {
   readonly csrfToken: string;
   /** The `Set-Cookie` value that carries the token. The token itself is in nothing else. */
@@ -351,7 +360,7 @@ export interface SessionManager {
    * subject whose credential no longer holds (a person whose `authEpoch`
    * moved or who is no longer active) is refused `invalid_credentials`.
    */
-  issue(c: Context, subject: SessionSubject, method: SessionMethod, options?: { readonly authenticatedAt?: number }): Promise<IssuedSession>;
+  issue(c: Context, subject: SessionSubject, method: SessionMethod, options?: SessionStamp): Promise<IssuedSession>;
   /**
    * The request's live session from its cookie alone, never a header; cached
    * per request unless `fresh`, which judges it again (a long-lived stream
@@ -381,9 +390,10 @@ export interface SessionManager {
   inspect(sessionId: string, model?: AccessModel, options?: { readonly settled?: boolean }): Promise<ResolvedSession | undefined>;
   /**
    * Re-authentication without a new session: the same session, its
-   * `authenticatedAt` moved to `at`. False when the session is gone.
+   * `authenticatedAt` moved to `at` and its `login` to `login`. False when the
+   * session is gone.
    */
-  restamp(sessionId: string, at: number): Promise<boolean>;
+  restamp(sessionId: string, at: number, login?: string): Promise<boolean>;
 }
 
 export interface SessionManagerOptions {
@@ -562,7 +572,7 @@ export async function createSessionManager(options: SessionManagerOptions): Prom
   }
 
   function principalOf(id: string, body: SessionBody, model: AccessModel, now: number): ControlPrincipal | undefined {
-    const via: SessionVia = { method: 'session', sessionId: `ses_${id}`, csrfToken: body.csrf, authenticatedAt: body.authenticatedAt, credentialBinding: body.binding };
+    const via: SessionVia = { method: 'session', sessionId: `ses_${id}`, csrfToken: body.csrf, authenticatedAt: body.authenticatedAt, ...(body.login === null ? {} : { login: body.login }), credentialBinding: body.binding };
     const subject = body.subject;
     switch (subject.kind) {
       case 'master':
@@ -687,7 +697,7 @@ export async function createSessionManager(options: SessionManagerOptions): Prom
     for (const record of others.slice(0, Math.max(0, excess))) await remove(record.id, parentId);
   }
 
-  async function issue(c: Context, subject: SessionSubject, method: SessionMethod, issueOptions: { readonly authenticatedAt?: number } = {}): Promise<IssuedSession> {
+  async function issue(c: Context, subject: SessionSubject, method: SessionMethod, issueOptions: SessionStamp = {}): Promise<IssuedSession> {
     const model = service.model();
     const now = clock();
     const binding = bindingFor(subject);
@@ -703,6 +713,7 @@ export async function createSessionManager(options: SessionManagerOptions): Prom
       sessionEpoch: identitySettings(model).sessionEpoch,
       createdAt: now,
       authenticatedAt: issueOptions.authenticatedAt ?? now,
+      login: issueOptions.login ?? null,
       lastSeenAt: now,
       client: {
         agent: agentFamily(c.req.header('user-agent')),
@@ -835,14 +846,14 @@ export async function createSessionManager(options: SessionManagerOptions): Prom
       const principal = principalOf(record.id, body, model, now);
       return principal === undefined ? undefined : { principal, sessionId: `ses_${record.id}`, parentId: parentOf(body.subject), view: viewOf(record.id, body, model) };
     },
-    async restamp(sessionId, at) {
+    async restamp(sessionId, at, login) {
       const id = sessionRecordId(sessionId);
       if (id === undefined) return false;
       for (let attempt = 0; attempt < 4; attempt += 1) {
         const record = await ephemeral.get(SESSION_NAMESPACE, SESSION_KIND, id, iso(clock()));
         const body = record === undefined ? undefined : parseSessionBody(record.body);
         if (record === undefined || body === undefined) return false;
-        const next: EphemeralDraft = { namespace: record.namespace, kind: record.kind, id: record.id, parentId: record.parentId, body: bodyJson({ ...body, authenticatedAt: at }), expiresAt: record.expiresAt };
+        const next: EphemeralDraft = { namespace: record.namespace, kind: record.kind, id: record.id, parentId: record.parentId, body: bodyJson({ ...body, authenticatedAt: at, login: login ?? null }), expiresAt: record.expiresAt };
         if (await ephemeral.compareAndSet(SESSION_NAMESPACE, SESSION_KIND, id, record.version, next)) return true;
       }
       return false;

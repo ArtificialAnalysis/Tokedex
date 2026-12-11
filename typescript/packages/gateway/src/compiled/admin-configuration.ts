@@ -6,6 +6,7 @@ import {
   RegistryIdSchema,
   TenantConfigurationSchema,
   contentDigest,
+  retargetAddressRoutes,
   sealArtifact,
   parseStrategyTreeValue,
   type CompiledModelGroup,
@@ -443,14 +444,13 @@ function deriveAdminClosure(installed: unknown, intent: AdminIntent, roots?: Ins
     const listed = source.enabled && (row.listed ?? source.discovery.listed);
     // One copy per target, however many capabilities route to it.
     const targets = new Map<string, DeploymentGroup>();
-    const capabilityRoutes = source.routing.capabilityRoutes?.map((route) => {
-      const target = edited(route.groupId);
-      if (target.publicModelId === row.address) return route;
-      const groupId = addressRouteGroupId(row.groupId, route.groupId);
+    const routing = retargetAddressRoutes(source.routing, (id) => {
+      const target = edited(id);
+      if (target.publicModelId === row.address) return id;
+      const groupId = addressRouteGroupId(row.groupId, id);
       targets.set(groupId, { ...target, groupId, publicModelId: row.address });
-      return { ...route, groupId };
+      return groupId;
     });
-    const routing = capabilityRoutes === undefined ? source.routing : { ...source.routing, capabilityRoutes };
     return [{ ...source, groupId: row.groupId, publicModelId: row.address, discovery: { ...source.discovery, listed }, routing }, ...targets.values()];
   });
   const detachedMembers = roots !== undefined && tenant.contentDigest === roots.tenantDigest

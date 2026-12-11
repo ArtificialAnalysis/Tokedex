@@ -72,5 +72,5 @@
       "message": "invalid request body: $.messages[1].content[0].caller.tool_id: parameter is not installed on this gateway"
     }
   },
-  "caseDigest": "e2e0894898e4ebc2e1293b3000fab86818425372dc1e201c76b364ca5b1702dc"
+  "caseDigest": "ea4862cd1eebbfef5547a72f4d1d1e5fa9813aa86a06d7211a1cf4fa926e1951"
 }

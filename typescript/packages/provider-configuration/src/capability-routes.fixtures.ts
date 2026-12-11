@@ -10,7 +10,7 @@ export const XAI_FILE_GROUP = 'xai-fixture-xai-chat-chat-file-input';
 export const XAI_FILE_ROUTE = { capabilityId: 'input.file', groupId: XAI_FILE_GROUP } as const;
 
 /**
- * The given Groups with production's xAI file route added: the Chat Group
+ * The given Groups with an xAI file route added: the Chat Group
  * routes a request carrying a file to an unaddressed Chat Group on the
  * model's Responses Deployment.
  */

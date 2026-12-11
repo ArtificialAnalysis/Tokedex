@@ -13,19 +13,26 @@
 // - `tool_plan`, the plan written before calling tools: a reasoning item's
 //   `summary`. A caller's own reasoning summary is replayed as `tool_plan`
 //   too, since that is the only summary carrier Cohere has.
-// Both replay on the assistant turn they came from, and stay apart.
+// Both replay on the assistant turn they came from, and stay apart. A model
+// without a thinking mode refuses `thinking` blocks in its history, and a
+// public wire hands both carriers back as plain reasoning text, so a deployment
+// that binds no reasoning replays every one as `tool_plan`.
 //
 // Thinking is set by a token budget only: `reasoning.budgetTokens` is sent as
 // `thinking.token_budget`, and effort `none` turns thinking off. A named
 // effort level has no Cohere carrier and is refused.
 // Cohere refuses a budget above `max_tokens`, so one above `maxOutputTokens`
 // is refused before sending.
+//
+// Cohere takes no prompt-cache hint or breakpoint, Anthropic beta, request
+// metadata or context-management edit: best effort drops each, reported, and
+// strict refuses it.
 import {
   CanonicalStreamAccumulator,
   FidelityError,
   ProviderUsageAccumulator,
+  applyProviderDegradations,
   createCanonicalIdGenerator,
-  fidelityReport,
   mergeFidelityReports,
   normalizeProviderUsage,
   type CanonicalResponse,
@@ -42,6 +49,7 @@ import {
   type ProviderIngressContext,
   type ProviderProfile,
   type ProviderRequestAnalysis,
+  type ProviderRequestFeature,
   type ReasoningItem,
   type Termination,
   type Usage,
@@ -49,6 +57,8 @@ import {
 import { analyzeOpenAiChatRequest, encodeOpenAiChatRequest, type OpenAiChatHostConventions } from '../openai-chat/provider-canonical.js';
 import { finite as number, object, string } from '../shared/wire.js';
 import { responseStatus } from '../shared/termination.js';
+import { foreignAnthropicBetaDegradation, foreignAnthropicBetaFeature, foreignAnthropicBetaIssue, hasForeignAnthropicBetas, hasOtherAnthropicOptions } from '../shared/foreign-anthropic-beta.js';
+import { foreignCacheBreakpointDegradation, foreignCacheBreakpointFeature, foreignCacheBreakpointIssue, hasForeignCacheBreakpoints, withoutCacheBreakpoints } from '../shared/foreign-cache-breakpoint.js';
 
 export type CohereChatBody = Readonly<Record<string, unknown>>;
 
@@ -56,6 +66,14 @@ export type CohereChatBody = Readonly<Record<string, unknown>>;
 export const COHERE_CHAT_EXTENSION = 'cohere.chat';
 
 const PROVIDER = 'cohere';
+
+const TARGET = 'Cohere\'s Chat API';
+
+const PROMPT_CACHE_HINT_OMITTED = 'provider.degradation.cohere.prompt_cache_hint_omitted';
+const PUBLIC_BETA_OMITTED = 'provider.degradation.cohere.public_beta_omitted';
+const CACHE_CONTROL_OMITTED = 'provider.degradation.cohere.cache_control_omitted';
+const REQUEST_METADATA_OMITTED = 'provider.degradation.cohere.request_metadata_omitted';
+const CONTEXT_MANAGEMENT_NOOP = 'provider.degradation.cohere.context_management_noop';
 
 // The OpenAI Chat conventions Cohere's request matches: `max_tokens`, system
 // instructions, and reasoning replayed as content chunks in order, which this
@@ -94,16 +112,39 @@ function withToolPlanChunks(items: readonly InputItem[]): readonly InputItem[] {
   });
 }
 
-// The request the OpenAI Chat codec sees: reasoning controls and `topK` are
-// Cohere's own here, and tool plans ride as marked reasoning chunks. It sees no
-// provider options, so no raw bag (other.openai included) reaches the body
-// past Cohere's own checks; native Cohere options are placed by the reshape.
+// The request the OpenAI Chat codec sees: reasoning controls, `topK` and what
+// Cohere leaves out are Cohere's own here, and tool plans ride as marked
+// reasoning chunks. It sees no provider options, so no raw bag (other.openai
+// included) reaches the body past Cohere's own checks; native Cohere options
+// are placed by the reshape.
 function chatShaped(request: CanonicalResponseRequest): CanonicalResponseRequest {
-  const { reasoning: _reasoning, topK: _topK, providerOptions: _providerOptions, ...rest } = request;
+  const { reasoning: _reasoning, topK: _topK, providerOptions: _providerOptions, promptCache: _promptCache, metadata: _metadata, contextManagement: _contextManagement, ...unmarked } = request;
+  const rest = hasForeignCacheBreakpoints(request) ? withoutCacheBreakpoints(unmarked) : unmarked;
   return {
     ...rest,
-    input: Array.isArray(request.input) ? withToolPlanChunks(request.input as readonly InputItem[]) : request.input,
-    ...(Array.isArray(request.instructions) ? { instructions: withToolPlanChunks(request.instructions as readonly InputItem[]) } : {}),
+    input: Array.isArray(rest.input) ? withToolPlanChunks(rest.input as readonly InputItem[]) : rest.input,
+    ...(Array.isArray(rest.instructions) ? { instructions: withToolPlanChunks(rest.instructions as readonly InputItem[]) } : {}),
+  };
+}
+
+/** The contract a deployment of a Cohere reasoning model binds. */
+export const COHERE_REASONING_CONTRACT = 'behavior.cohere.chat.reasoning.v1';
+
+export interface CohereRequestConventions {
+  /** The model has no thinking mode, so earlier reasoning replays as `tool_plan`. */
+  readonly reasoningAsToolPlan?: boolean;
+}
+
+// Reasoning text moved to the summary, the `tool_plan` carrier. Text with replay state stays, to be refused.
+function withReasoningAsToolPlan(request: CanonicalResponseRequest): CanonicalResponseRequest {
+  const moved = (items: readonly InputItem[]): readonly InputItem[] => items.map((item) => {
+    if (item.type !== 'reasoning' || item.content.length === 0 || item.content.some((part) => part.providerState !== undefined)) return item;
+    return { ...item, content: [], summary: [{ type: 'summary_text', text: item.content.map((part) => part.text).join('') }, ...item.summary] };
+  });
+  return {
+    ...request,
+    ...(Array.isArray(request.input) ? { input: moved(request.input as readonly InputItem[]) } : {}),
+    ...(Array.isArray(request.instructions) ? { instructions: moved(request.instructions as readonly InputItem[]) } : {}),
   };
 }
 
@@ -121,9 +162,10 @@ function cohereIssues(request: CanonicalResponseRequest): FidelityIssue[] {
   if (reasoningItems(request).some((item) => item.content.map((part) => part.text).join('').startsWith(TOOL_PLAN_MARK) || item.summary.map((part) => part.text).join('\n\n').startsWith(TOOL_PLAN_MARK))) {
     issues.push({ path: '$.input', feature: 'reasoning text beginning with a reserved marker', fidelity: 'unsupported' });
   }
-  // Only Cohere's own bag is read; every other provider's options are refused.
+  // Only Cohere's own bag is read; every other provider's options are refused,
+  // save Anthropic betas, which the analysis drops.
   for (const key of Object.keys(request.providerOptions ?? {})) {
-    if (key !== 'other') issues.push({ path: `$.providerOptions.${key}`, feature: `${key} provider options on Cohere`, fidelity: 'unsupported' });
+    if (key !== 'other' && (key !== 'anthropic' || hasOtherAnthropicOptions(request))) issues.push({ path: `$.providerOptions.${key}`, feature: `${key} provider options on Cohere`, fidelity: 'unsupported' });
   }
   for (const key of Object.keys(request.providerOptions?.other ?? {})) {
     if (key !== PROVIDER) issues.push({ path: `$.providerOptions.other.${key}`, feature: `${key} provider options on Cohere`, fidelity: 'unsupported' });
@@ -173,6 +215,11 @@ function cohereIssues(request: CanonicalResponseRequest): FidelityIssue[] {
   return issues;
 }
 
+// A hint whose every member is null asks for nothing, so nothing is dropped.
+function promptCacheHinted(request: CanonicalResponseRequest): boolean {
+  return Object.values(request.promptCache ?? {}).some((value) => value != null);
+}
+
 export function analyzeCohereRequest(
   request: CanonicalResponseRequest,
   profile: ProviderProfile = COHERE_PROFILE,
@@ -189,18 +236,36 @@ export function analyzeCohereRequest(
       if (error instanceof FidelityError) issues.push(...error.issues); else throw error;
     }
   }
-  return { ...mergeFidelityReports(chat, fidelityReport(issues, policy)), features: chat.features };
+  const features = new Set<ProviderRequestFeature>(chat.features);
+  if (promptCacheHinted(request)) {
+    features.add('prompt_cache.transport_hint');
+    issues.push({ code: PROMPT_CACHE_HINT_OMITTED, path: '$.promptCache', feature: 'promptCache', fidelity: 'unsupported' });
+  }
+  for (const feature of foreignAnthropicBetaFeature(request)) features.add(feature);
+  if (hasForeignAnthropicBetas(request)) issues.push(foreignAnthropicBetaIssue(PUBLIC_BETA_OMITTED, TARGET));
+  const cacheBreakpoints = hasForeignCacheBreakpoints(request);
+  for (const feature of foreignCacheBreakpointFeature(cacheBreakpoints)) features.add(feature);
+  if (cacheBreakpoints) issues.push(foreignCacheBreakpointIssue(CACHE_CONTROL_OMITTED, TARGET));
+  if (request.metadata != null) {
+    features.add('request.metadata');
+    issues.push({ code: REQUEST_METADATA_OMITTED, path: '$.metadata', feature: 'metadata', fidelity: 'unsupported' });
+  }
+  if (request.contextManagement != null) {
+    features.add('request.context_management');
+    issues.push({ code: CONTEXT_MANAGEMENT_NOOP, path: '$.contextManagement', feature: 'contextManagement', fidelity: 'unsupported' });
+  }
+  return { ...mergeFidelityReports(chat, applyProviderDegradations(profile, features, issues, policy)), features };
 }
 
 function chatContext(profile: ProviderProfile, policy: FidelityPolicy): ProviderEgressContext {
   return { profile, fidelity: { policy } } as unknown as ProviderEgressContext;
 }
 
-export function encodeCohereRequest(request: CanonicalResponseRequest, context: ProviderEgressContext): CohereChatBody {
+export function encodeCohereRequest(request: CanonicalResponseRequest, context: ProviderEgressContext, conventions: CohereRequestConventions = {}): CohereChatBody {
   const profile = context.profile;
   const report = analyzeCohereRequest(request, profile, context.fidelity.policy);
   if (report.fidelity === 'unsupported') throw new FidelityError(report.issues);
-  return reshape(request, encodeOpenAiChatRequest(chatShaped(request), context, CHAT_CONVENTIONS), profile);
+  return reshape(request, encodeOpenAiChatRequest(chatShaped(conventions.reasoningAsToolPlan === true ? withReasoningAsToolPlan(request) : request), context, CHAT_CONVENTIONS), profile);
 }
 
 // Each Chat body field Cohere takes, under its Cohere name or reshaped below.
@@ -701,5 +766,41 @@ export const COHERE_PROFILE: ProviderProfile = {
   capabilities: { text: 'native', multimodal: 'native', reasoning: 'lossless_transform', function_tools: 'native', structured_output: 'native', streaming: 'native' },
   usage: { inputTokens: 'cache_inclusive', outputTokens: 'infer_from_total', streaming: 'cumulative' },
   functionInputSchema: { presence: 'optional', nullability: 'non_null', topLevel: 'general_json_schema' },
-  degradations: [],
+  degradations: [
+    {
+      code: PROMPT_CACHE_HINT_OMITTED,
+      when: { all: ['prompt_cache.transport_hint'] },
+      path: '$.promptCache',
+      feature: 'prompt cache transport hint',
+      action: 'omit',
+      semantic: 'advisory',
+      source: 'prompt_cache.transport_hint',
+      target: 'provider_default',
+      reason: 'Cohere\'s Chat API takes no prompt-cache hint, so the hint is dropped and the request is sent without it.',
+    },
+    foreignAnthropicBetaDegradation(PUBLIC_BETA_OMITTED, TARGET),
+    foreignCacheBreakpointDegradation(CACHE_CONTROL_OMITTED, TARGET),
+    {
+      code: REQUEST_METADATA_OMITTED,
+      when: { all: ['request.metadata'] },
+      path: '$.metadata',
+      feature: 'request metadata',
+      action: 'omit',
+      semantic: 'advisory',
+      source: 'request.metadata',
+      target: 'provider_default',
+      reason: 'Cohere\'s Chat API has no request-metadata carrier, so the label is dropped rather than forwarded.',
+    },
+    {
+      code: CONTEXT_MANAGEMENT_NOOP,
+      when: { all: ['request.context_management'] },
+      path: '$.contextManagement',
+      feature: 'context management edits',
+      action: 'omit',
+      semantic: 'operational',
+      source: 'request.context_management',
+      target: 'provider_default',
+      reason: 'Cross-dialect history carries no Anthropic thinking blocks, so a clear-thinking edit has nothing to clear.',
+    },
+  ],
 };

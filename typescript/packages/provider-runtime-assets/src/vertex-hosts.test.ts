@@ -2,7 +2,7 @@ import { validateFixtureCompiled as validateCompiledProviderConfiguration, compi
 import { createUpstreamCapabilityAuthority, CatalogueArtifactSchema, projectUpstreamCapabilities } from '@tokedex/provider-configuration';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { createInMemoryContinuationLeaseStore, createInvocationSecretRegistry, FidelityError, type CanonicalResponseRequest, type IngressRequestContext } from '@tokedex/core/ir';
+import { createInMemoryContinuationLeaseStore, createInvocationSecretRegistry, FidelityError, type CanonicalResponseRequest, type ModelStreamEvent, type IngressRequestContext } from '@tokedex/core/ir';
 import { decodeCanonicalResponsesRequest, encodeCanonicalResponsesResponse } from '@tokedex/codecs/responses';
 import { decodeCompiledAnthropicRequest } from '@tokedex/codecs/anthropic';
 import { decodeCompiledGoogleGenerateContentRequest, encodeCompiledGoogleGenerateContentResponse } from '@tokedex/codecs/google';
@@ -257,8 +257,8 @@ function serve(options: Options) {
     engine: build,
     respond: async (body: CanonicalResponseRequest = request) => build().respond(address, body, owner),
     stream: async () => {
-      const events: { type: string }[] = [];
-      for await (const event of build().stream(address, { ...request, stream: true }, owner) as AsyncIterable<{ event: { type: string } }>) events.push(event.event);
+      const events: ModelStreamEvent['event'][] = [];
+      for await (const event of build().stream(address, { ...request, stream: true }, owner) as AsyncIterable<ModelStreamEvent>) events.push(event.event);
       return events;
     },
   };
@@ -330,6 +330,7 @@ for (const family of ['gemini', 'claude', 'chat'] as const) {
       const served = serve({ family, template });
       const result = await served.respond();
       assert.equal(result.responses[0]?.status, 'completed');
+      assert.equal(result.responses[0]?.provider, FAMILY[family].host.providerId);
       await assertExchange(served.exchanges);
       assert.equal(served.sent.length, 1);
       const [call] = served.sent;
@@ -357,7 +358,9 @@ for (const family of ['gemini', 'claude', 'chat'] as const) {
     test(`${family} on Vertex, ${where}: streamed`, async () => {
       const served = serve({ family, template });
       const events = await served.stream();
-      assert.equal(events.at(-1)?.type, 'response.completed');
+      const terminal = events.at(-1);
+      assert.equal(terminal?.type, 'response.completed');
+      assert.equal(terminal.response.provider, FAMILY[family].host.providerId);
       assert.equal(served.sent[0]?.url, `${origin}${EXPECTED_URL[family].streamed}`);
       assert.equal(served.sent[0]?.headers.get('authorization'), `Bearer ${ACCESS_TOKEN}`);
       if (family === 'chat') assert.equal((JSON.parse(served.sent[0]!.body) as Record<string, unknown>)['stream'], true, 'one path; the body chooses streaming');

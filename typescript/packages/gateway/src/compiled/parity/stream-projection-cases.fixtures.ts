@@ -64,8 +64,7 @@ export function nativeStreamProjectionCases({ cells }: NativeData): any[] {
     prepare(frames);
     const text = frames.map((frame: any) => `${frame.type ? `event: ${frame.type}\n` : ''}data: ${JSON.stringify(frame)}\n\n`).join('')
       + (provider === chat ? 'data: [DONE]\n\n' : '');
-    const rejected = prepare === tokenAlternatives && client === chat;
     return { name: `${name} streamed on ${client}`, cell, operation: `native.${nativeResources[client]}.stream`,
-      input, accepted: !rejected, ...(rejected ? { streamErrorCode: 'unsupported', streamIssuePath: '$.stream.logprobs' } : {}), calls: 1, fixtures: [{ text }] };
+      input, accepted: true, calls: 1, fixtures: [{ text }] };
   }));
 }

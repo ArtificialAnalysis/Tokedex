@@ -1,0 +1,101 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "empty-reasoning-replay/a-summary-that-says-something",
+  "source": "a replayed reasoning item whose only summary is empty reaches a Chat host as nothing, and a summary that says something does not > a summary that says something",
+  "authority": "differential-empty-reasoning-replay",
+  "credentials": {
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "qwen/qwen3.7-plus",
+        "instructions": "You are a coding agent. Use the tools to complete the task.",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Create a file hello.py that prints gateway-ok, run it with python3, and reply with its output."
+              }
+            ]
+          },
+          {
+            "type": "reasoning",
+            "summary": [
+              {
+                "type": "summary_text",
+                "text": "Writing the file."
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "call_id": "call_fixture_write",
+            "name": "Write",
+            "arguments": "{\"path\": \"/work/hello.py\", \"content\": \"print(\\\"gateway-ok\\\")\\n\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_fixture_write",
+            "output": [
+              {
+                "type": "input_text",
+                "text": "Wrote 20 bytes to /work/hello.py"
+              },
+              {
+                "type": "input_text",
+                "text": "<system>The change is applied; there is no need to Read the file back to check it.</system>"
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "name": "Write",
+            "description": "Write a file.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "content"
+              ]
+            }
+          }
+        ],
+        "store": false,
+        "prompt_cache_key": "session_fixture"
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "issuePath": "$.input[1]"
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

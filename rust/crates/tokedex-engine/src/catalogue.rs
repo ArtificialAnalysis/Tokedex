@@ -128,18 +128,34 @@ fn validate_compiled_definition_closure(
     Ok(())
 }
 
-/// The only client lanes reviewed for a provider dialect whose signed replay
-/// state other lanes can't carry. Bedrock Converse signs its reasoning; the
-/// Chat and Messages projections have no carrier or disclosure for that state,
-/// so a Group there would drop the signature unreported, as TypeScript's
-/// compiler refuses too.
+/// The client lanes reviewed for a provider dialect that can sign its
+/// reasoning. Bedrock Converse does, and a Group that replays signed state is
+/// reviewed on Responses alone. One that admits none has nothing to lose, so
+/// it may serve Chat and Messages too, as TypeScript's compiler allows.
 pub(crate) fn signed_state_lane(
     client_dialect: Option<&str>,
     provider_dialect: Option<&str>,
+    capabilities: &Value,
 ) -> bool {
-    match provider_dialect {
-        Some("bedrock.converse") => client_dialect == Some("openai.responses"),
-        _ => true,
+    if provider_dialect != Some("bedrock.converse") {
+        return true;
+    }
+    let signed = capabilities.as_array().is_none_or(|capabilities| {
+        capabilities.iter().any(|capability| {
+            matches!(
+                capability.as_str(),
+                Some(
+                    "reasoning.signed-state"
+                        | "reasoning.redacted-state"
+                        | "continuation.signed-tool-state"
+                )
+            )
+        })
+    });
+    match client_dialect {
+        Some("openai.responses") => true,
+        Some("openai.chat-completions" | "anthropic.messages") => !signed,
+        _ => false,
     }
 }
 
@@ -170,6 +186,7 @@ pub(crate) fn validate_operation_tuple(
     if !signed_state_lane(
         operation["clientDialectId"].as_str(),
         first["providerDialectId"].as_str(),
+        &group["capabilities"],
     ) {
         return Err(config(
             "a Group serves Bedrock Converse on a lane that can't carry its signed reasoning state",
@@ -215,6 +232,20 @@ pub(crate) fn validate_operation_tuple(
         || operation["reviewedDegradationApprovals"] != approvals
     {
         return Err(fail());
+    }
+    if let Some(summary) = operation.get("defaultReasoningSummary") {
+        let summary = summary
+            .as_str()
+            .filter(|summary| ["auto", "concise", "detailed"].contains(summary))
+            .ok_or_else(|| config("a Group's default reasoning summary is not a summary level"))?;
+        if !members
+            .iter()
+            .any(|member| admits_default_summary(catalogue.compiled(), member, summary))
+        {
+            return Err(config(
+                "a Group's default reasoning summary is admitted by no member",
+            ));
+        }
     }
     Ok(())
 }
@@ -376,6 +407,61 @@ pub(crate) fn exact_chat_controls(
                 .any(|capability| *capability == control)
         })
         .collect()
+}
+
+/// The classified controls on Responses, with the Chat controls' capabilities.
+const CLASSIFIED_RESPONSES_CONTROLS: [&str; 5] = [
+    "responses.tools.named-function-choice",
+    "responses.tools.required-choice",
+    "responses.tools.parallel-calls-disabled",
+    "responses.output.json-object",
+    "responses.output.json-schema",
+];
+
+/// A Responses route holds classified controls to its bindings only if it binds one.
+pub(crate) fn holds_classified_controls(operation: &Value) -> bool {
+    operation["providerDialectId"] != "openai.responses"
+        || operation["effectiveBehaviorBindings"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|binding| {
+                CLASSIFIED_RESPONSES_CONTROLS
+                    .iter()
+                    .any(|control| binding["behaviorContractId"] == *control)
+            })
+}
+
+/// Whether a member operation's own Responses summary binding admits a Group's default summary.
+pub(crate) fn admits_default_summary(compiled: &Value, operation: &Value, summary: &str) -> bool {
+    let domains = &compiled["parameterDomainDefinitions"];
+    operation["effectiveBehaviorBindings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|binding| {
+            binding["behaviorContractId"] == "behavior.openai.responses.reasoning-summary.v1"
+        })
+        .flat_map(|binding| {
+            binding["parameterBindings"]
+                .as_array()
+                .into_iter()
+                .flatten()
+        })
+        .filter(|parameter| parameter["parameterId"] == "reasoning.summary")
+        .any(|parameter| {
+            domains
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|domain| domain["parameterDomainId"] == parameter["parameterDomainId"])
+                .is_some_and(|domain| {
+                    domain["domain"]["kind"] == "enum"
+                        && domain["domain"]["values"]
+                            .as_array()
+                            .is_some_and(|values| values.iter().any(|value| value == summary))
+                })
+        })
 }
 
 /// The request features a Group's Chat controls promise to honour exactly.

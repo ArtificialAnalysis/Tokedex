@@ -47,6 +47,33 @@ describe('master-key rotate operation (compiled store)', () => {
     });
   });
 
+  it('with TOKEDEX_MASTER_KEY_SAVE=off, rotates without saving the new key over a leftover saved key', async () => {
+    await withSeededHome(async (_home, storePath) => {
+      const stateDirectory = dirname(storePath);
+      const location = join(stateDirectory, MASTER_KEY_FILE);
+      await writeFile(location, OLD_KEY, { mode: 0o600 });
+      const result = await adminOperations['master-key.rotate']!({}, {
+        env: { ...ENV, TOKEDEX_STATE_DIR: stateDirectory, [MASTER_KEY_ENV]: NEW_KEY, TOKEDEX_MASTER_KEY_SAVE: 'off', TOKEDEX_OBSERVABILITY: 'off' },
+        warn: () => undefined,
+      });
+      assert.equal(result.ok, true, JSON.stringify(result));
+      const after = JSON.parse(await readFile(storePath, 'utf8')) as { config: { server: { masterKeyVerifier: string } } };
+      assert.equal(verifyMasterKey(NEW_KEY, after.config.server.masterKeyVerifier, ENV), true);
+      assert.equal(await readFile(location, 'utf8'), OLD_KEY);
+    });
+  });
+
+  it('with TOKEDEX_MASTER_KEY_SAVE=off and no key, the binary shows the whole rotate refusal', async () => {
+    await withSeededHome(async (home, storePath) => {
+      const before = await readFile(storePath, 'utf8');
+      const result = await runIsolatedCli(home, ['master-key', 'rotate'], { TOKEDEX_MASTER_KEY_SAVE: 'off' });
+      assert.notEqual(result.code, 0, combinedOutput(result));
+      assert.ok(combinedOutput(result).includes('TOKEDEX_MASTER_KEY_SAVE is off, so `master-key rotate` requires TOKEDEX_MASTER_KEY, because the gateway ' +
+        'neither generates nor shows a master key it does not save. Nothing was changed'), combinedOutput(result));
+      assert.equal(await readFile(storePath, 'utf8'), before);
+    });
+  });
+
   it('preserves a quick-start saved key when rotation is refused', async () => {
     await withSeededHome(async (home, storePath) => {
       const location = join(dirname(storePath), MASTER_KEY_FILE);

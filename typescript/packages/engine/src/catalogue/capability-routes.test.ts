@@ -4,26 +4,31 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { FidelityError, createInMemoryContinuationLeaseStore, type CanonicalResponseRequest } from '@tokedex/core/ir';
 
-import { compileTestWithGroups, withXaiFileRoute, XAI_CHAT_GROUP } from '../../../provider-configuration/src/capability-routes.fixtures.js';
+import { compileTestWithGroups, withXaiFileRoute, XAI_CHAT_GROUP, XAI_FILE_GROUP } from '../../../provider-configuration/src/capability-routes.fixtures.js';
 import { testCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
 import { testCatalogueModelMetadata, testCatalogueRegistries } from '../../../provider-runtime-assets/src/trusted-registries.fixtures.js';
 import { CompiledGroupConfiguration, CompiledGroupEngine, CompiledGroupError, CompiledProviderExcludedError, CompiledPublicGroup, type CompiledPublicAddress } from './compiled-groups.js';
 
 // xAI's Chat route reads no files; its Responses route does. With
-// production's file route added, the test catalogue's xAI Chat Group routes a
+// a file route added, the test catalogue's xAI Chat Group routes a
 // request carrying a PDF to an unaddressed Chat Group on the Responses
 // deployment, so a Chat client reads the PDF on the same model.
 const MODEL = 'fixture/fixture-xai-chat';
 const ADDRESS: CompiledPublicAddress = { tenantId: 'production', clientDialectId: 'openai.chat-completions', publicModelId: MODEL };
 const PDF = { type: 'input_file' as const, filename: 'audit.pdf', source: { type: 'base64' as const, mediaType: 'application/pdf', data: 'JVBERi0=' } };
 
-function engine(excludedProviders?: readonly string[]) {
+function engine(excludedProviders?: readonly string[], readiness?: (id: string) => boolean) {
   const state = { dispatched: undefined as string | undefined, abort: new AbortController() };
-  const compiled = new CompiledGroupEngine(validateCompiledProviderConfiguration(compileTestWithGroups()), {
+  const compiled = new CompiledGroupEngine(validateCompiledProviderConfiguration(compileTestWithGroups(readiness === undefined ? withXaiFileRoute : (groups) =>
+    withXaiFileRoute(groups).map((group) => {
+      if (group.groupId !== XAI_CHAT_GROUP) return group;
+      const { capabilityRoutes: _fileRoute, ...routing } = group.routing;
+      return { ...group, routing: { ...routing, whenUnavailableGroupId: XAI_FILE_GROUP } };
+    }))), {
     ...testCatalogueRegistries(testCatalogue()),
     modelMetadata: testCatalogueModelMetadata(testCatalogue()),
     validator: { validate: validateCompiledProviderConfiguration },
-  }, { authentication: testStaticAuthentication(),
+  }, { authentication: { ...testStaticAuthentication(), ...(readiness === undefined ? {} : { isReady: ({ deployment }) => readiness(deployment.deploymentId) }) },
     continuationStore: createInMemoryContinuationLeaseStore(), now: () => 1_000, randomUuid: () => 'capability-route-test',
     fetchImpl: async (input) => { state.dispatched = String(input); state.abort.abort(); throw new Error('offline dispatch boundary'); },
   });
@@ -121,4 +126,16 @@ it('a handle from another configuration cannot reach its capability route', asyn
   await assert.rejects(replaced.respond(stale, ask(PDF), context), /execution requires a Group admitted by this compiled configuration/u);
   await assert.rejects(replaced.countTokens(stale, ask(PDF), context), /execution requires a Group admitted by this compiled configuration/u);
   assert.equal(dispatched, false);
+});
+
+it('uses the ready transport for a named model and lists the model when only its second transport is ready', async () => {
+  const primary = engine(undefined, () => true);
+  assert.deepEqual(await primary.respond(ask()), { served: 'https://api.x.ai/v1/chat/completions' });
+  const second = engine(undefined, (id) => id.startsWith('xai-responses--'));
+  assert.equal(second.compiled.all().find((row) => row.groupId === XAI_CHAT_GROUP)?.available, true);
+  assert.deepEqual(await second.respond(ask()), { served: 'https://api.x.ai/v1/responses' });
+  assert.deepEqual(await second.stream(ask()), { served: 'https://api.x.ai/v1/responses' });
+  const disabled = engine(undefined, () => false);
+  assert.equal(disabled.compiled.all().find((row) => row.groupId === XAI_CHAT_GROUP)?.available, false);
+  assert.ok('refused' in await disabled.respond(ask()));
 });

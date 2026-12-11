@@ -36,7 +36,7 @@ const STATES = ['pending', 'applying', 'applied', 'denied', 'cancelled', 'stale'
 type State = typeof STATES[number];
 const isState = (value: unknown): value is State => (STATES as readonly unknown[]).includes(value);
 const final = (state: State) => state !== 'pending' && state !== 'applying';
-/** `unknown` may still turn `applied` when a late commit lands, so a wait reads it again until its deadline. */
+/** `unknown` may still turn `applied` when a late commit lands, so a wait reads it again, for at most `SETTLE_MS`. */
 const settled = (state: State) => final(state) && state !== 'unknown';
 const TRANSIENT = new Set(['GATEWAY_UNAVAILABLE', 'REQUEST_TIMEOUT', 'TRANSPORT_FAILED']);
 
@@ -177,11 +177,16 @@ function reading(value: unknown, id: string): Reading {
   return { state: value.state, errorCode, reply: value };
 }
 
-/** Polls the change until it settles or the deadline passes. A change the gateway no longer holds reads as expired, and missing. */
+/**
+ * Polls the change until it settles or the deadline passes, and an `unknown`
+ * for `SETTLE_MS` at most. A change the gateway no longer holds reads as
+ * expired, and missing.
+ */
 async function waitFor(connection: BearerConnection, id: string, deadline: number, readFirst = false): Promise<Reading> {
   const path = `${STAGE_ROUTE}/${id}`;
   let last: Reading = { state: 'pending', errorCode: null, reply: null };
-  for (let polls = 0; Date.now() < deadline; polls += 1) {
+  let until = deadline;
+  for (let polls = 0; Date.now() < until; polls += 1) {
     if (polls > 0 || !readFirst) await delay(POLL_MS);
     try {
       last = reading(await requestJson(connection, path, { method: 'GET' }), id);
@@ -191,6 +196,7 @@ async function waitFor(connection: BearerConnection, id: string, deadline: numbe
       throw error;
     }
     if (settled(last.state)) return last;
+    if (last.state === 'unknown') until = Math.min(until, Date.now() + SETTLE_MS);
   }
   return last;
 }

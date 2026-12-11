@@ -466,6 +466,9 @@ async fn native_gateway_headers_preserve_trace_controls_fidelity_and_error_discl
         assert_eq!(request.headers["authorization"], "Bearer fixture-key");
         assert_eq!(request.headers["x-tokedex-project-id"], "example");
         assert_eq!(request.headers["x-opencode-session"], "ses_fixture");
+        assert_eq!(request.headers["x-grok-session-id"], "grok_fixture");
+        assert_eq!(request.headers["x-vibe-session-id"], "vibe_fixture");
+        assert_eq!(request.headers["x-mirror-session-id"], "mirror_fixture");
         assert_eq!(request.headers["x-tokedex-trace"], "false");
         assert_eq!(request.headers["x-tokedex-fidelity-policy"], "strict");
         assert!(!request.headers.contains_key("x-provider-private"));
@@ -499,6 +502,9 @@ async fn native_gateway_headers_preserve_trace_controls_fidelity_and_error_discl
             ("X-Tokedex-Fidelity-Policy".into(), " strict ".into()),
             ("X-Tokedex-Trace".into(), "false".into()),
             ("X-OpenCode-Session".into(), "ses_fixture".into()),
+            ("X-Grok-Session-Id".into(), "grok_fixture".into()),
+            ("X-Vibe-Session-Id".into(), "vibe_fixture".into()),
+            ("X-Mirror-Session-Id".into(), "mirror_fixture".into()),
             ("authorization".into(), "external".into()),
             ("x-provider-private".into(), "value".into()),
         ]);

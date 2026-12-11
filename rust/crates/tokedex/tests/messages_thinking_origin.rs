@@ -70,13 +70,26 @@ impl HttpTransport for Recorded {
     }
 }
 
-fn cases(require_signed_replay: bool) -> Vec<(Value, String)> {
+struct OriginCase {
+    authority: Value,
+    credential: String,
+    own: &'static str,
+    foreign: &'static str,
+    may_drop: bool,
+}
+
+fn cases(require_signed_replay: bool) -> Vec<OriginCase> {
     let catalogue = Catalogue::bundled().unwrap();
     catalogue.compiled()["deployments"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|deployment| deployment["trustedImplementationId"] == "minimax.messages")
+        .filter(|deployment| {
+            matches!(
+                deployment["trustedImplementationId"].as_str(),
+                Some("anthropic.direct" | "minimax.messages")
+            )
+        })
         .filter_map(|deployment| {
             let group = catalogue.compiled()["deploymentGroups"]
                 .as_array()
@@ -98,6 +111,18 @@ fn cases(require_signed_replay: bool) -> Vec<(Value, String)> {
                             ids.len() == 1 && ids[0] == deployment["deploymentId"]
                         })
                 })?;
+            let (own, foreign) = if deployment["trustedImplementationId"] == "minimax.messages" {
+                ("minimax.thinking", "anthropic.thinking")
+            } else {
+                ("anthropic.thinking", "minimax.thinking")
+            };
+            let may_drop = group
+                .pointer("/operation/fidelityAdmission/degradationDecisions")
+                .and_then(Value::as_array)
+                .is_some_and(|rows| {
+                    rows.iter()
+                        .any(|row| row["degradationId"] == "drop-foreign-reasoning-replay")
+                });
             let mut authority = catalogue.compiled().clone();
             authority["deploymentGroups"]
                 .as_array_mut()
@@ -106,13 +131,16 @@ fn cases(require_signed_replay: bool) -> Vec<(Value, String)> {
                 .find(|row| row["groupId"] == group["groupId"])
                 .unwrap()["publicModelId"] = json!("fixture-origin-messages");
             common::narrow_authority(&mut authority, &["fixture-origin-messages"]);
-            Some((
+            Some(OriginCase {
                 authority,
-                deployment["credentialResolverRef"]["reference"]
+                credential: deployment["credentialResolverRef"]["reference"]
                     .as_str()
                     .unwrap()
                     .to_owned(),
-            ))
+                own,
+                foreign,
+                may_drop,
+            })
         })
         .collect()
 }
@@ -138,7 +166,13 @@ async fn compiled_messages_signed_origin_survives_buffered_streamed_and_stored_r
         !cases.is_empty(),
         "installed provider-owned Messages implementations must be exercised"
     );
-    for (authority, credential) in cases {
+    for OriginCase {
+        authority,
+        credential,
+        own,
+        ..
+    } in cases
+    {
         for stream in [false, true] {
             let recorded = Arc::new(Recorded(Mutex::new(vec![])));
             let router = router(authority.clone(), credential.clone(), recorded.clone());
@@ -149,10 +183,7 @@ async fn compiled_messages_signed_origin_survives_buffered_streamed_and_stored_r
                 while let Some(event) = events.next().await {
                     let event = serde_json::to_value(event.unwrap()).unwrap();
                     if event["type"] == "response.provider_replay_state.added" {
-                        assert_eq!(
-                            event["state"],
-                            json!({"type":"minimax.thinking","signature":SIGNATURE})
-                        );
+                        assert_eq!(event["state"], json!({"type":own,"signature":SIGNATURE}));
                     }
                     if event["type"] == "response.completed" {
                         response = Some(event["response"].clone());
@@ -170,7 +201,7 @@ async fn compiled_messages_signed_origin_survives_buffered_streamed_and_stored_r
                 .unwrap();
             assert_eq!(
                 reasoning["providerState"],
-                json!([{"type":"minimax.thinking","signature":SIGNATURE}])
+                json!([{"type":own,"signature":SIGNATURE}])
             );
             let followup = CanonicalResponseRequest::from_value(json!({"model":"fixture-origin-messages","input":"continue","previousResponseId":response["id"],"store":false,"maxOutputTokens":4096})).unwrap();
             router.respond(followup).await.unwrap();
@@ -193,12 +224,18 @@ async fn compiled_messages_signed_origin_survives_buffered_streamed_and_stored_r
 async fn compiled_messages_refuses_foreign_signed_origin_before_dispatch() {
     let cases = cases(false);
     assert!(!cases.is_empty());
-    for (authority, credential) in cases {
+    for OriginCase {
+        authority,
+        credential,
+        foreign,
+        ..
+    } in cases
+    {
         for stream in [false, true] {
             let recorded = Arc::new(Recorded(Mutex::new(vec![])));
             let router = router(authority.clone(), credential.clone(), recorded.clone());
             let request = CanonicalResponseRequest::from_value(json!({"model":"fixture-origin-messages","maxOutputTokens":4096,"fidelity":"strict","input":[
-                {"type":"reasoning","id":"reasoning-fixture","idSource":"router","assistantMessageId":"turn-fixture","status":"completed","content":[{"type":"reasoning_text","text":"foreign thought"}],"summary":[],"providerState":[{"type":"anthropic.thinking","signature":SIGNATURE}]},
+                {"type":"reasoning","id":"reasoning-fixture","idSource":"router","assistantMessageId":"turn-fixture","status":"completed","content":[{"type":"reasoning_text","text":"foreign thought"}],"summary":[],"providerState":[{"type":foreign,"signature":SIGNATURE}]},
                 {"type":"message","role":"user","content":"continue"}
             ]})).unwrap();
             let failed = if stream {
@@ -221,7 +258,14 @@ async fn compiled_messages_refuses_foreign_signed_origin_before_dispatch() {
 async fn compiled_messages_flat_chat_preserves_raw_signature_and_authoritative_replay_origin() {
     let cases = cases(true);
     assert!(!cases.is_empty());
-    for (authority, credential) in cases {
+    for OriginCase {
+        authority,
+        credential,
+        own,
+        foreign: foreign_origin,
+        may_drop,
+    } in cases
+    {
         for stream in [false, true] {
             let recorded = Arc::new(Recorded(Mutex::new(vec![])));
             let router = router(authority.clone(), credential.clone(), recorded.clone());
@@ -258,10 +302,7 @@ async fn compiled_messages_flat_chat_preserves_raw_signature_and_authoritative_r
                 .find(|item| item["type"] == "reasoning")
                 .unwrap()["providerState"][0]
                 .clone();
-            assert_eq!(
-                state,
-                json!({"type":"minimax.thinking","signature":SIGNATURE})
-            );
+            assert_eq!(state, json!({"type":own,"signature":SIGNATURE}));
             let replay: ChatRequest = serde_json::from_value(json!({"model":"fixture-origin-messages","messages":[assistant,{"role":"user","content":"continue"}],"maxOutputTokens":4096})).unwrap();
             router.chat_create(replay).await.unwrap();
             {
@@ -279,7 +320,7 @@ async fn compiled_messages_flat_chat_preserves_raw_signature_and_authoritative_r
             }
             for item in assistant["replay"]["items"].as_array_mut().unwrap() {
                 if item["type"] == "reasoning" {
-                    item["providerState"][0]["type"] = json!("anthropic.thinking");
+                    item["providerState"][0]["type"] = json!(foreign_origin);
                 }
             }
             let foreign: ChatRequest = serde_json::from_value(json!({"model":"fixture-origin-messages","messages":[assistant,{"role":"user","content":"continue"}],"maxOutputTokens":4096})).unwrap();
@@ -297,7 +338,7 @@ async fn compiled_messages_flat_chat_preserves_raw_signature_and_authoritative_r
                 // naming no mode keeps the item as strict does, as a Group without
                 // the omission would: the Group refuses the capability it lacks, or
                 // the codec the state it cannot carry.
-                if policy != Some("best_effort") {
+                if policy != Some("best_effort") || !may_drop {
                     match result.unwrap_err() {
                         Error::Router(error) => {
                             let RouterError::FidelityError(error) = *error else {
@@ -364,7 +405,12 @@ async fn compiled_messages_chat_and_run_stream_attach_opening_usage_to_first_vis
     let cases = cases(false);
     assert!(!cases.is_empty());
     let mut observations = Vec::new();
-    for (authority, credential) in cases {
+    for OriginCase {
+        authority,
+        credential,
+        ..
+    } in cases
+    {
         for run in [false, true] {
             let recorded = Arc::new(Recorded(Mutex::new(vec![])));
             let router = router(authority.clone(), credential.clone(), recorded.clone());

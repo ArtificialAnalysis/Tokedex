@@ -51,6 +51,55 @@ describe("OpenAI Chat public canonical stream projector", () => {
   const result = (output: CanonicalResponse["output"]) => ({ invocation: { id: "invocation" }, coordinates: [{ responseIndex: 0, inputIndex: 0, candidateIndex: 0 }], responses: [completedResponse(output)] });
 
 
+  it("ends a stream whose text follows a tool call, which a buffered answer has no carrier for", () => {
+    const message = { type: "message" as const, id: "message_item", assistantMessageId: "assistant", role: "assistant" as const, status: "completed" as const, content: [{ type: "output_text" as const, text: "Done.", annotations: [] }] };
+    const completed = completedResponse([fn, message]);
+    const projector = createOpenAiChatPublicStreamProjector(meta);
+    const frames = [
+      { type: "response.created" as const, sequenceNumber: 0, responseId, response: inProgressResponse() },
+      { type: "response.output_item.added" as const, sequenceNumber: 1, responseId, outputIndex: 0, item: fn },
+      { type: "response.output_item.done" as const, sequenceNumber: 2, responseId, outputIndex: 0, item: fn },
+      { type: "response.output_item.added" as const, sequenceNumber: 3, responseId, outputIndex: 1, item: { ...message, content: [] } },
+      { type: "response.output_text.delta" as const, sequenceNumber: 4, responseId, outputIndex: 1, contentIndex: 0, itemId: message.id, delta: "Done." },
+      { type: "response.output_item.done" as const, sequenceNumber: 5, responseId, outputIndex: 1, item: message },
+      { type: "response.completed" as const, sequenceNumber: 6, responseId, response: completed },
+    ].flatMap((event) => [...projector.project(wrap(event as CanonicalStreamEvent))]);
+    assert.match(frames.pop() ?? "", /\[DONE\]/u);
+    const deltas = frames.map((frame) => (payload(frame) as { choices: { delta: Record<string, unknown>; finish_reason: string | null }[] }).choices[0]);
+    const called = deltas.findIndex((choice) => choice?.delta["tool_calls"] !== undefined);
+    const said = deltas.findIndex((choice) => choice?.delta["content"] === "Done.");
+    assert.ok(called >= 0 && said > called);
+    assert.ok(deltas.some((choice) => choice?.finish_reason === "tool_calls"));
+    assert.throws(() => encodeOpenAiChatPublicResponse(result([fn, message]), meta), /message after tool call/u);
+  });
+
+  it("ends a stream whose plain reasoning follows its text, and still refuses reasoning a later turn must return in place", () => {
+    const message = { type: "message" as const, id: "message_item", assistantMessageId: "assistant", role: "assistant" as const, status: "completed" as const, content: [{ type: "output_text" as const, text: "Done.", annotations: [] }] };
+    const plain = { type: "reasoning" as const, id: "reasoning_item", assistantMessageId: "assistant", status: "completed" as const, content: [{ type: "reasoning_text" as const, text: "thought" }], summary: [] };
+    const signed = { ...plain, providerState: [{ type: "anthropic.thinking" as const, signature: "signature" }] };
+    const stream = (reasoning: typeof plain) => {
+      const projector = createOpenAiChatPublicStreamProjector(meta);
+      return [
+        { type: "response.created" as const, sequenceNumber: 0, responseId, response: inProgressResponse() },
+        { type: "response.output_item.added" as const, sequenceNumber: 1, responseId, outputIndex: 0, item: { ...message, content: [] } },
+        { type: "response.output_text.delta" as const, sequenceNumber: 2, responseId, outputIndex: 0, contentIndex: 0, itemId: message.id, delta: "Done." },
+        { type: "response.output_item.done" as const, sequenceNumber: 3, responseId, outputIndex: 0, item: message },
+        { type: "response.output_item.added" as const, sequenceNumber: 4, responseId, outputIndex: 1, item: { ...plain, content: [] } },
+        { type: "response.reasoning_text.delta" as const, sequenceNumber: 5, responseId, outputIndex: 1, contentIndex: 0, itemId: plain.id, delta: "thought" },
+        { type: "response.output_item.done" as const, sequenceNumber: 6, responseId, outputIndex: 1, item: plain },
+        { type: "response.completed" as const, sequenceNumber: 7, responseId, response: completedResponse([message, reasoning]) },
+      ].flatMap((event) => [...projector.project(wrap(event as CanonicalStreamEvent))]);
+    };
+    const frames = stream(plain);
+    assert.match(frames.pop() ?? "", /\[DONE\]/u);
+    const deltas = frames.map((frame) => (payload(frame) as { choices: { delta: Record<string, unknown> }[] }).choices[0]?.delta);
+    const said = deltas.findIndex((delta) => delta?.["content"] === "Done.");
+    const thought = deltas.findIndex((delta) => delta?.["reasoning_content"] === "thought");
+    assert.ok(said >= 0 && thought > said);
+    assert.throws(() => stream(signed), /interleaved reasoning/u);
+    assert.throws(() => encodeOpenAiChatPublicResponse(result([message, plain]), meta), /interleaved reasoning/u);
+  });
+
   it("keeps empty deltas visible without suppressing either completion fallback", () => {
     for (const payloadDone of [false, true]) {
       const projector = createOpenAiChatPublicStreamProjector(meta);

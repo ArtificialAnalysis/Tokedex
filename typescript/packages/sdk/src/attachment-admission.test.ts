@@ -473,16 +473,18 @@ async function refusedCollision(run: () => Promise<unknown>, calls: readonly Cal
 }
 
 describe('SDK attachment admission of a raw Chat Completions conversation', () => {
-  const models = reviewedModels(openai({ apiKey: 'k' }), 'openai.chat-completions');
-  const model = firstModel(models, (kinds) => kinds.includes('image') && !kinds.includes('audio') && !kinds.includes('video'));
-  // Authority for both kinds lets each catalogue check pass, so only the carrier can refuse a document in an image part.
-  const both = firstModel(models, (kinds) => hasAll(kinds, ['image', 'file']));
+  // OpenAI's Chat wire need not review a model, so the client declares the kinds a reviewed one would carry:
+  // images and documents, never audio or video, for an invented model the catalogue does not review.
+  const DECLARED: readonly InputModality[] = ['image', 'file'];
+  const model = 'synthetic-chat-model';
+  // Authority for both kinds lets each input check pass, so only the carrier can refuse a document in an image part.
+  const both = model;
   const AUDIO_URL = 'data:audio/wav;base64,UklGRg==';
   const VIDEO_URL = 'data:video/mp4;base64,AAAA';
   const IMAGE_URL = 'data:image/png;base64,iVBORw0KGgo=';
   const imageUrlMessages = (url: string) => [{ role: 'user', content: [{ type: 'text', text: 'describe' }, { type: 'image_url', image_url: { url } }] }];
   const input = (url?: string): ChatInput => ({ messages: chatMessages([]), ...(url === undefined ? {} : { providerOptions: { openai: { messages: imageUrlMessages(url) } } }) });
-  const client = (fetch: typeof globalThis.fetch, defaultArgs?: Record<string, unknown>) => openai({ apiKey: 'k', fetch, ...(defaultArgs === undefined ? {} : { defaultArgs }) });
+  const client = (fetch: typeof globalThis.fetch, defaultArgs?: Record<string, unknown>) => openai({ apiKey: 'k', fetch, inputModalities: DECLARED, ...(defaultArgs === undefined ? {} : { defaultArgs }) });
   // A reviewed OpenAI-compatible host and one of its models the catalogue admits no images for.
   const hostWithoutImages = OPENAI_COMPATIBLE_HOSTS.flatMap((host) => [...REVIEWED_INPUT_MODALITIES.find((wire) => wire.providerId === host.providerId && wire.providerDialectId === 'openai.chat-completions')?.models ?? []]
     .filter(([, kinds]) => !kinds.includes('image'))
@@ -494,10 +496,10 @@ describe('SDK attachment admission of a raw Chat Completions conversation', () =
       for (const fidelity of POLICIES) {
         for (const [kind, url] of [['audio', AUDIO_URL], ['video', VIDEO_URL]] as const) {
           const wire = chatUpstream();
-          await refusedBeforeFetch(() => lane.run(client(wire.fetch), model!, input(url), fidelity), [wire.calls], kind, `${lane.name} ${fidelity} ${kind}`);
+          await refusedBeforeFetch(() => lane.run(client(wire.fetch), model, input(url), fidelity), [wire.calls], kind, `${lane.name} ${fidelity} ${kind}`);
         }
         const wire = chatUpstream();
-        await lane.run(client(wire.fetch), model!, input(IMAGE_URL), fidelity);
+        await lane.run(client(wire.fetch), model, input(IMAGE_URL), fidelity);
         assert.equal(wire.calls.length, 1, `${lane.name} ${fidelity} image`);
         assert.equal(wire.calls[0]!.body['model'], model);
         assert.deepEqual(wire.calls[0]!.body['messages'], imageUrlMessages(IMAGE_URL), `${lane.name} ${fidelity}: the image reaches the wire intact`);
@@ -508,11 +510,11 @@ describe('SDK attachment admission of a raw Chat Completions conversation', () =
   it('judges the conversation a per-call override sends over a client default, as dispatch does', async () => {
     for (const lane of OVERRIDE_LANES) {
       const sent = chatUpstream();
-      await lane.run(client(sent.fetch, { messages: imageUrlMessages(AUDIO_URL) }), model!, input(IMAGE_URL), 'strict');
+      await lane.run(client(sent.fetch, { messages: imageUrlMessages(AUDIO_URL) }), model, input(IMAGE_URL), 'strict');
       assert.equal(sent.calls.length, 1, lane.name);
       assert.deepEqual(sent.calls[0]!.body['messages'], imageUrlMessages(IMAGE_URL), lane.name);
       const refused = chatUpstream();
-      await refusedBeforeFetch(() => lane.run(client(refused.fetch, { messages: imageUrlMessages(AUDIO_URL) }), model!, input(), 'strict'), [refused.calls], 'audio', `${lane.name} default`);
+      await refusedBeforeFetch(() => lane.run(client(refused.fetch, { messages: imageUrlMessages(AUDIO_URL) }), model, input(), 'strict'), [refused.calls], 'audio', `${lane.name} default`);
     }
   });
 
@@ -528,13 +530,13 @@ describe('SDK attachment admission of a raw Chat Completions conversation', () =
       // Chat Completions cannot encode audio, and a document URL is fetched before dispatch.
       const typed: ChatInput = { messages: [{ role: 'user', content: [{ type: 'text', text: 'describe' }, AUDIO.chat, pdfUrl] }] };
       const replaced = chatUpstream();
-      await lane.run(openai({ apiKey: 'k', fetch: replaced.fetch, fetchDocument }), model!, { ...typed, providerOptions: { openai: { messages: textMessages } } }, 'strict');
+      await lane.run(openai({ apiKey: 'k', fetch: replaced.fetch, fetchDocument, inputModalities: DECLARED }), model, { ...typed, providerOptions: { openai: { messages: textMessages } } }, 'strict');
       assert.equal(replaced.calls.length, 1, lane.name);
       assert.deepEqual(replaced.calls[0]!.body['messages'], textMessages, `${lane.name}: only the replacement is sent`);
       assert.deepEqual(documents, [], `${lane.name}: the replaced document is not fetched`);
       // The same document, sent, is fetched.
       const sent = chatUpstream();
-      await lane.run(openai({ apiKey: 'k', fetch: sent.fetch, fetchDocument }), model!, { messages: [{ role: 'user', content: [{ type: 'text', text: 'describe' }, pdfUrl] }] }, 'strict');
+      await lane.run(openai({ apiKey: 'k', fetch: sent.fetch, fetchDocument, inputModalities: DECLARED }), model, { messages: [{ role: 'user', content: [{ type: 'text', text: 'describe' }, pdfUrl] }] }, 'strict');
       assert.equal(sent.calls.length, 1, lane.name);
       assert.deepEqual(documents, ['https://example.invalid/brief.pdf'], lane.name);
     }
@@ -585,10 +587,10 @@ describe('SDK attachment admission of a raw Chat Completions conversation', () =
         for (const fidelity of POLICIES) {
           const label = `${lane.name} ${fidelity}`;
           const refused = chatUpstream();
-          await refusedInImageUrl(() => lane.run(client(refused.fetch), both!, withMessages(pdfInImageUrl), fidelity), refused.calls, label);
+          await refusedInImageUrl(() => lane.run(client(refused.fetch), both, withMessages(pdfInImageUrl), fidelity), refused.calls, label);
           for (const [shape, messages] of [['file', pdfInFile], ['image_url', imageUrlMessages(IMAGE_URL)]] as const) {
             const wire = chatUpstream();
-            await lane.run(client(wire.fetch), both!, withMessages(messages), fidelity);
+            await lane.run(client(wire.fetch), both, withMessages(messages), fidelity);
             assert.equal(wire.calls.length, 1, `${label} ${shape}`);
             assert.equal(wire.calls[0]!.body['model'], both, `${label} ${shape}`);
             assert.deepEqual(wire.calls[0]!.body['messages'], messages, `${label}: the ${shape} part reaches the wire intact`);
@@ -600,13 +602,13 @@ describe('SDK attachment admission of a raw Chat Completions conversation', () =
     it('judges the image_url a per-call override sends over a client default, as dispatch does', async () => {
       for (const lane of OVERRIDE_LANES) {
         const sent = chatUpstream();
-        await lane.run(client(sent.fetch, { messages: pdfInImageUrl }), both!, withMessages(pdfInFile), 'strict');
+        await lane.run(client(sent.fetch, { messages: pdfInImageUrl }), both, withMessages(pdfInFile), 'strict');
         assert.equal(sent.calls.length, 1, lane.name);
         assert.deepEqual(sent.calls[0]!.body['messages'], pdfInFile, lane.name);
         const byDefault = chatUpstream();
-        await refusedInImageUrl(() => lane.run(client(byDefault.fetch, { messages: pdfInImageUrl }), both!, { messages: chatMessages([]) }, 'strict'), byDefault.calls, `${lane.name} default`);
+        await refusedInImageUrl(() => lane.run(client(byDefault.fetch, { messages: pdfInImageUrl }), both, { messages: chatMessages([]) }, 'strict'), byDefault.calls, `${lane.name} default`);
         const perCall = chatUpstream();
-        await refusedInImageUrl(() => lane.run(client(perCall.fetch, { messages: pdfInFile }), both!, withMessages(pdfInImageUrl), 'strict'), perCall.calls, `${lane.name} per call`);
+        await refusedInImageUrl(() => lane.run(client(perCall.fetch, { messages: pdfInFile }), both, withMessages(pdfInImageUrl), 'strict'), perCall.calls, `${lane.name} per call`);
       }
     });
   });
@@ -615,8 +617,8 @@ describe('SDK attachment admission of a raw Chat Completions conversation', () =
     for (const lane of CANONICAL_CHAT_LANES) {
       for (const fidelity of POLICIES) {
         const wire = chatUpstream();
-        const chatCompletions = openai({ apiKey: 'k', fetch: wire.fetch, api: 'chat_completions' });
-        await refusedCollision(() => lane.run(chatCompletions, model!, input(IMAGE_URL), fidelity), wire.calls, `${lane.name} ${fidelity}`);
+        const chatCompletions = openai({ apiKey: 'k', fetch: wire.fetch, api: 'chat_completions', inputModalities: DECLARED });
+        await refusedCollision(() => lane.run(chatCompletions, model, input(IMAGE_URL), fidelity), wire.calls, `${lane.name} ${fidelity}`);
       }
     }
   });

@@ -6,11 +6,12 @@ import { assertGatewayCellNativeOutputCapV2, publicRequestForGatewayCellV2 } fro
 test('native output caps reject absent, conflicting or changed values for each protocol', async () => {
   // Cap validation branches on the native protocol; stream mode adds no cap rule.
   for (const cell of POST_SDK_GATEWAY_CELLS_V2.filter((cell) => !cell.stream)) {
-    const publicRequest = publicRequestForGatewayCellV2(cell, 'synthetic-gateway-key');
+    // A request in the provider's dialect stands in for the gateway's upstream request.
+    const publicRequest = publicRequestForGatewayCellV2({ model: cell.model, providerDialectId: cell.providerDialectId, stream: cell.stream }, 'synthetic-gateway-key');
     const body = JSON.parse(publicRequest.body) as Record<string, unknown>;
     const request = (value: unknown) => new Request(`https://synthetic.invalid${publicRequest.path}`, { method: 'POST', body: JSON.stringify(value) });
     await assertGatewayCellNativeOutputCapV2(cell, request(body));
-    const key = cell.providerDialectId === 'google.generate-content' ? 'generationConfig' : cell.providerDialectId === 'anthropic.messages' ? 'max_tokens' : cell.providerDialectId === 'openai.responses' ? 'max_output_tokens' : 'max_completion_tokens';
+    const key = cell.providerDialectId === 'google.generate-content' ? 'generationConfig' : cell.providerDialectId === 'anthropic.messages' ? 'max_tokens' : 'max_output_tokens';
     for (const value of [undefined, 0, 32, 4097, 1.5, '4096']) {
       const changed = structuredClone(body);
       const holder = key === 'generationConfig' ? changed[key] as Record<string, unknown> : changed;

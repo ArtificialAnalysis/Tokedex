@@ -82,7 +82,7 @@ async fn posts_v2_chat_with_a_bearer_and_decodes() {
     assert!(response["id"].as_str().unwrap().starts_with("resp_"));
     let sent: Value =
         serde_json::from_slice(&server.received_requests().await.unwrap()[0].body).unwrap();
-    assert_eq!(sent["stream"], false);
+    assert!(sent.get("stream").is_none());
     assert!(sent.get("stream_options").is_none());
 }
 

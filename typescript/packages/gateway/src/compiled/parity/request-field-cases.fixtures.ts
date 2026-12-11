@@ -6,7 +6,9 @@ import { nativeFixture, nativeResources } from './upstream.fixtures.js';
 import type { NativeData } from './authority.fixtures.js';
 
 /** Admission and upstream field preservation across independently selected client and provider dialects. */
-export function nativeRequestFieldCases({ cells }: NativeData): any[] {
+export function nativeRequestFieldCases({ authority, cells }: NativeData): any[] {
+  const bestEffort = (upstream: string, client: string): boolean => authority.deploymentGroups
+    .find((group: any) => group.groupId === `fixture-${upstream}-${client}`).operation.fidelityAdmission?.requestModes.includes('best_effort') === true;
   const responses = 'openai.responses', chat = 'openai.chat-completions', messages = 'anthropic.messages';
   const cases: any[] = [
     ...['chat', 'messages', 'google'].flatMap((upstream: any) => [
@@ -50,14 +52,14 @@ export function nativeRequestFieldCases({ cells }: NativeData): any[] {
         { type: 'function_call', call_id: 'call_gemini', name: 'lookup', arguments: '{}', extra_content: { google: { thought_signature: 'U0lHLUZJWFRVUkU=' } } },
         { type: 'function_call_output', call_id: 'call_gemini', output: 'found' }],
     }, policy === 'best_effort', policy]),
-    // A raw Responses client keeps the signature in extra_content. OpenAI's
-    // own Responses Groups serve strict only, so best effort cannot drop it.
+    // A raw Responses client keeps the signature in extra_content: only a
+    // Group that admits best effort may drop it, and then only when asked.
     ...([undefined, 'best_effort'] as const).map((policy) => [responses, 'responses', `Gemini-signed tool call under ${policy ?? 'the default policy'}`, {
       tools: [{ type: 'function', name: 'lookup', parameters: { type: 'object', properties: {} } }],
       input: [{ role: 'user', content: 'Look it up.' },
         { type: 'function_call', call_id: 'call_gemini', name: 'lookup', arguments: '{}', extra_content: { google: { thought_signature: 'U0lHLUZJWFRVUkU=' } } },
         { type: 'function_call_output', call_id: 'call_gemini', output: 'found' }],
-    }, false, policy]),
+    }, policy === 'best_effort' && bestEffort('responses', responses), policy]),
     // A client that switched from Claude echoes its signed thinking: dropping
     // it needs the caller's permission, whatever the Group's default.
     ...([undefined, 'best_effort'] as const).map((policy) => [messages, 'chat', `Claude-signed thinking under ${policy ?? 'the default policy'}`, {

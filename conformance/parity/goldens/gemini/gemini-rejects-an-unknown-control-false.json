@@ -51,5 +51,5 @@
       "message": "invalid request body: $.generationConfig.fixtureUnknown: parameter is not installed on this gateway"
     }
   },
-  "caseDigest": "f988c443580605d579e68c0423ccc360470de521f5befd0e1570ffb2240f875a"
+  "caseDigest": "a0c7b60c95cbab63119fd406ea9d8b762669c1bf8d3b93cccf2bd28903f7085f"
 }

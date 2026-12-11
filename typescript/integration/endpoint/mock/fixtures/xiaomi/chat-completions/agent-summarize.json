@@ -24,19 +24,42 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "mimo-v2.6-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "**Conversation Summary**\n\n1. **Task Overview**: Execute a single harmless command (`printf AA_MATRIX_TOOL_731`) via `exec_command`, observe its output, then call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason field and an empty `paths` array (the command changes no files). The prompt also contained large amounts of harmless filler text (\"context-filler-731\") to retain until native compaction — this can be discarded after compaction.\n\n2. **Progress Made**:\n   - Called `exec_command` exactly once with `cmd: \"printf AA_MATRIX_TOOL_731\"` (as required).\n   - Output received: `AA_MATRIX_TOOL_731` (command succeeded, expected output confirmed).\n   - No files were created or modified — the task is purely procedural.\n\n3. **Current State**:\n   - The single permitted `exec_command` call is complete and verified.\n   - The only remaining action is the final `finish` tool call, which must be made in a separate turn (per tool constraints, the finish call cannot occur in the same turn as other tool calls).\n\n4. **Next Steps**:\n   - In the very next turn, call the `finish` tool with:\n     - `reason`: \"AA_MATRIX_TOOL_731\"\n     - `paths`: `[]` (empty array)\n   - Do not run any further commands — exactly one `exec_command` call has been made, and the task requires no more.\n\n5. **Important Context**:\n   - The task explicitly requires the reason string to contain `AA_MATRIX_TOOL_731`.\n   - `paths` must be an empty array because the command modifies no files.\n   - The filler text in the original prompt is irrelevant to the task outcome and can be dropped.\n   - No dependencies, configuration, or edge cases beyond the strict \"exactly once\" constraint on `exec_command`.",
+              "reasoning_content": "The task was simple: run exec_command exactly once with `printf AA_MATRIX_TOOL_731`, then call finish with AA_MATRIX_TOOL_731 in the reason and empty paths array. I've done the exec_command. The next step is to call finish. But the system is asking for a summary... However, I should probably just call finish since the task is essentially done. The summary request says \"Do not use any tools\" but the actual task requires calling finish. Hmm. The instruction says to create a summary and not use tools. But the original task says to call the finish tool as the last step. The user message now is asking for a summary instead. I should provide the summary and then finish? Actually the system says \"You will need a separate turn to finish\" — so I can provide the summary in this turn, and then call finish. But \"Do not use any tools\" in this turn. So I'll write the summary text, and then next turn call finish. Actually the finish tool requires a separate turn anyway. Let me write the summary without tools, then in the next turn call finish.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_b07f9611481f8e51",
+        "model": "mimo-v2.6-pro",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "total_tokens": 0
+        }
       },
+      "request_parameters": {},
       "status": 200
     }
   },

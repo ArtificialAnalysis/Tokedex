@@ -12,7 +12,7 @@
           "x-tokedex-fidelity-policy": "strict"
         },
         "body": {
-          "model": "nvidia/nemotron-3.5-lightning",
+          "model": "deepseek/deepseek-v4.1-flash-1017",
           "input": "Hello",
           "prompt_cache_key": "会話 fixture",
           "prompt_cache_retention": "24h"
@@ -43,5 +43,5 @@
       "type": "invalid_request_error"
     }
   },
-  "caseDigest": "a0eead1bf6f54421017a629afd51ca1637c9273ee74e86ef93a59b363aef4e40"
+  "caseDigest": "b7be414c2d47b3aa73562b5720f7a47afb2a1a5df6f54d1155c983c7b1fd0ec3"
 }

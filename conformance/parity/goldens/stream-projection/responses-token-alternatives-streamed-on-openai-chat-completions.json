@@ -26,9 +26,9 @@
         "headers": {
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
-          "x-tokedex-deployment": "openai-responses--gpt-5.3-codex--default",
-          "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "gpt-5.3-codex",
+          "x-tokedex-deployment": "openai-responses--chat-latest--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-model": "chat-latest",
           "x-tokedex-provider": "openai",
           "x-tokedex-strategy": "routing.single.v1"
         },
@@ -52,10 +52,87 @@
           },
           {
             "data": {
-              "error": {
-                "code": "unsupported",
-                "message": "response cannot be represented without losing required state",
-                "type": "invalid_request_error"
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture-responses",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {
+                    "content": "yes"
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture-responses",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "logprobs": {
+                    "content": [
+                      {
+                        "token": "yes",
+                        "logprob": -0.1,
+                        "bytes": [
+                          121,
+                          101,
+                          115
+                        ],
+                        "top_logprobs": [
+                          {
+                            "token": "yes",
+                            "logprob": -0.1,
+                            "bytes": [
+                              121,
+                              101,
+                              115
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "refusal": null
+                  },
+                  "finish_reason": null
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture-responses",
+              "choices": [
+                {
+                  "index": 0,
+                  "delta": {},
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "id": "$identity-0",
+              "object": "chat.completion.chunk",
+              "created": 1767225600,
+              "model": "fixture-responses",
+              "choices": [],
+              "usage": {
+                "prompt_tokens": 3,
+                "completion_tokens": 2,
+                "total_tokens": 5
               }
             }
           },
@@ -71,7 +148,7 @@
       "method": "POST",
       "url": "https://api.openai.com/v1/responses",
       "body": {
-        "model": "gpt-5.3-codex",
+        "model": "chat-latest",
         "input": [
           {
             "type": "message",
@@ -79,7 +156,8 @@
             "content": "Reply yes."
           }
         ],
-        "stream": true
+        "stream": true,
+        "store": false
       },
       "headers": {
         "content-type": "application/json"
@@ -91,13 +169,102 @@
     }
   ],
   "outcome": {
-    "accepted": false,
-    "status": 200,
-    "error": {
-      "code": "unsupported",
-      "message": "response cannot be represented without losing required state",
-      "type": "invalid_request_error"
-    }
+    "accepted": true,
+    "result": [
+      {
+        "choices": [
+          {
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture-responses",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {
+              "content": "yes"
+            },
+            "finish_reason": null,
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture-responses",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {},
+            "finish_reason": null,
+            "index": 0,
+            "logprobs": {
+              "content": [
+                {
+                  "bytes": [
+                    121,
+                    101,
+                    115
+                  ],
+                  "logprob": -0.1,
+                  "token": "yes",
+                  "top_logprobs": [
+                    {
+                      "bytes": [
+                        121,
+                        101,
+                        115
+                      ],
+                      "logprob": -0.1,
+                      "token": "yes"
+                    }
+                  ]
+                }
+              ],
+              "refusal": null
+            }
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture-responses",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [
+          {
+            "delta": {},
+            "finish_reason": "stop",
+            "index": 0
+          }
+        ],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture-responses",
+        "object": "chat.completion.chunk"
+      },
+      {
+        "choices": [],
+        "created": "$clock",
+        "id": "$identity-0",
+        "model": "fixture-responses",
+        "object": "chat.completion.chunk",
+        "usage": {
+          "completion_tokens": 2,
+          "prompt_tokens": 3,
+          "total_tokens": 5
+        }
+      }
+    ]
   },
-  "caseDigest": "26c405d1ee6c3d3fefdc16e877e2ac7242303b2f6b3e4619ba281efbc3bd3cf3"
+  "caseDigest": "461522d6ba73d6832b6d93bff6ac035fe885eaae894955b770093ee0aef520d7"
 }

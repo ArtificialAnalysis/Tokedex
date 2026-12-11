@@ -256,6 +256,34 @@ describe('gateway Helm chart', () => {
     rejects(/extraEnv cannot repeat or override TOKEDEX_CATALOGUE_UPGRADE/, BASE, '--set-json', 'extraEnv=[{"name":"TOKEDEX_CATALOGUE_UPGRADE","value":"auto"}]');
   });
 
+  it('keeps the master key off the gateway volume unless secrets.saveMasterKey is set', () => {
+    assert.equal(gatewayEnv(resource(render(), 'Deployment')).get('TOKEDEX_MASTER_KEY_SAVE')?.value, 'off');
+    assert.equal(gatewayEnv(resource(render(['secrets.saveMasterKey=true']), 'Deployment')).get('TOKEDEX_MASTER_KEY_SAVE')?.value, 'on');
+    rejects(/extraEnv cannot repeat or override TOKEDEX_MASTER_KEY_SAVE/, BASE, '--set-json', 'extraEnv=[{"name":"TOKEDEX_MASTER_KEY_SAVE","value":"on"}]');
+  });
+
+  it('requires the Secret\'s master key while the default image is one that ignores TOKEDEX_MASTER_KEY_SAVE', () => {
+    // Gateway 0.1.1 saves any master key it receives and generates and saves one when the Secret has none, so with
+    // that image an optional key would put a generated key on the volume. When the pin moves to an image that reads
+    // TOKEDEX_MASTER_KEY_SAVE, in the same pull request:
+    // - pass "optional" (not $saveMasterKey) for TOKEDEX_MASTER_KEY in templates/_helpers.tpl and assert it here;
+    // - drop the sentences that say the default image, 0.1.1, does not read the setting (values.yaml, README.md,
+    //   docs/hardening.md, deploy.md, backup-restore.md), so they say the volume keeps no copy of the master key;
+    // - say in README.md and deploy.md that the Secret needs the key only on the first start and to rotate it.
+    const values = parseAllDocuments(readFileSync(join(CHART, 'values.yaml'), 'utf8'))[0]!.toJS() as Manifest;
+    assert.equal(values['image'].tag, '0.1.1', 'the default image moved: see this test before changing the pin');
+    for (const save of ['false', 'true']) {
+      const masterKey = gatewayEnv(resource(render([`secrets.saveMasterKey=${save}`]), 'Deployment')).get('TOKEDEX_MASTER_KEY');
+      assert.equal(masterKey?.valueFrom?.['secretKeyRef']?.optional, undefined, `saveMasterKey=${save}`);
+    }
+  });
+
+  it('leaves the update check on by default, turns it off with updateCheck.enabled=false, and keeps it from extraEnv', () => {
+    assert.equal(gatewayEnv(resource(render(), 'Deployment')).has('TOKEDEX_UPDATE_CHECK'), false);
+    assert.equal(gatewayEnv(resource(render(['updateCheck.enabled=false']), 'Deployment')).get('TOKEDEX_UPDATE_CHECK')?.value, 'off');
+    rejects(/extraEnv cannot repeat or override TOKEDEX_UPDATE_CHECK/, BASE, '--set-json', 'extraEnv=[{"name":"TOKEDEX_UPDATE_CHECK","value":"off"}]');
+  });
+
   it('renders with the previous release values, as helm upgrade --reuse-values does', () => {
     // --reuse-values replaces the new chart's values.yaml with the previous chart's, so any
     // value added since must be optional. previous-release-values.yaml is the values.yaml
@@ -267,6 +295,7 @@ describe('gateway Helm chart', () => {
     const env = gatewayEnv(resource(render([], chart), 'Deployment'));
     assert.equal(env.get('TOKEDEX_CATALOGUE_UPGRADE')?.value, 'auto', 'a release without catalogue values must keep the default policy');
     assert.ok(!env.has('TOKEDEX_CATALOGUE_ACKNOWLEDGE'), 'no approval was given');
+    assert.equal(env.get('TOKEDEX_MASTER_KEY_SAVE')?.value, 'off', 'a release without secrets.saveMasterKey must keep the key off the volume');
     const approved = gatewayEnv(resource(render([`catalogue.acknowledge=${DIGEST}`], chart), 'Deployment'));
     assert.equal(approved.get('TOKEDEX_CATALOGUE_ACKNOWLEDGE')?.value, DIGEST, '--reuse-values with --set catalogue.acknowledge must approve');
   });

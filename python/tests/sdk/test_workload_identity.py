@@ -37,7 +37,7 @@ async def chat(router: AsyncRouter) -> str | None:
 
 
 class Provider:
-    """A mock token endpoint and Chat Completions upstream."""
+    """A mock token endpoint and Chat Completions and Responses upstream."""
 
     def __init__(self, exchange_status: int = 200) -> None:
         self.exchange_status = exchange_status

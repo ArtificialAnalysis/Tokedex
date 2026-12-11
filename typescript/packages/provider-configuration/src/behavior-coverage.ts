@@ -1,18 +1,34 @@
 import type { BehaviorContractDefinition, CompiledDeployment, ParameterDomainDefinition } from './schemas.js';
 
+const CLASSIFIED_CONTROLS = [
+  ['tools.named-function-choice', 'tools.named-function-choice', 'tools'],
+  ['tools.required-choice', 'tools.required-choice', 'tools'],
+  ['tools.parallel-calls-disabled', 'tools.parallel-calls-disabled', 'tools'],
+  ['output.json-object', 'output.json-object', 'structured-output'],
+  ['output.json-schema', 'output.json-schema', 'structured-output'],
+] as const;
+
+function classifiedControls<const Prefix extends string, const Operation extends string>(prefix: Prefix, semanticOperationId: Operation) {
+  return Object.freeze(CLASSIFIED_CONTROLS.map(([suffix, capabilityId, area]) => Object.freeze({
+    behaviorContractId: `${prefix}.${suffix}` as `${Prefix}.${typeof suffix}`, capabilityId, area,
+    semanticOperationId, phase: 'request' as const,
+    parameterRequirements: Object.freeze([Object.freeze({ parameterId: 'control.honoring', required: true })]),
+    requiredBehaviorContractIds: Object.freeze([]),
+  })));
+}
+
 /** Generic control semantics, not provider capability declarations or request triggers. */
-export const CLASSIFIED_CHAT_CONTROLS = Object.freeze(([
-  ['chat.tools.named-function-choice', 'tools.named-function-choice', 'tools'],
-  ['chat.tools.required-choice', 'tools.required-choice', 'tools'],
-  ['chat.tools.parallel-calls-disabled', 'tools.parallel-calls-disabled', 'tools'],
-  ['chat.output.json-object', 'output.json-object', 'structured-output'],
-  ['chat.output.json-schema', 'output.json-schema', 'structured-output'],
-] as const).map(([behaviorContractId, capabilityId, area]) => Object.freeze({
-  behaviorContractId, capabilityId, area,
-  semanticOperationId: 'chat.completions' as const, phase: 'request' as const,
-  parameterRequirements: Object.freeze([Object.freeze({ parameterId: 'control.honoring', required: true })]),
-  requiredBehaviorContractIds: Object.freeze([]),
-})));
+export const CLASSIFIED_CHAT_CONTROLS = classifiedControls('chat', 'chat.completions');
+
+/** The same controls on Responses: a Chat or Messages caller's controls, honoured on a Responses route. */
+export const CLASSIFIED_RESPONSES_CONTROLS = classifiedControls('responses', 'responses');
+
+const CLASSIFIED_OPERATION_CONTROLS = [...CLASSIFIED_CHAT_CONTROLS, ...CLASSIFIED_RESPONSES_CONTROLS];
+
+/** Only a Responses route binding a classified control holds callers' controls to their bindings. */
+export function bindsClassifiedResponsesControl(bindings: readonly { readonly behaviorContractId: string }[]): boolean {
+  return bindings.some((binding) => CLASSIFIED_RESPONSES_CONTROLS.some((control) => control.behaviorContractId === binding.behaviorContractId));
+}
 
 type ControlBindings = CompiledDeployment['operations'][number]['effectiveBehaviorBindings'];
 
@@ -53,7 +69,7 @@ export function assertClassifiedChatControlBindings(
   operationId: string,
 ): void {
   const definitions = bindings.map((binding) => authority.getBehaviorContract(binding.behaviorContractId));
-  const relevant = bindings.some((binding, index) => CLASSIFIED_CHAT_CONTROLS.some((control) =>
+  const relevant = bindings.some((binding, index) => CLASSIFIED_OPERATION_CONTROLS.some((control) =>
     control.behaviorContractId === binding.behaviorContractId || control.capabilityId === definitions[index]?.capabilityId)
     || binding.parameterBindings.some((parameter) => parameter.parameterId === 'control.honoring')
     || definitions[index]?.parameterRequirements.some((parameter) => parameter.parameterId === 'control.honoring'));
@@ -62,8 +78,8 @@ export function assertClassifiedChatControlBindings(
   if (new Set(bindings.map((binding) => binding.behaviorContractId)).size !== bindings.length) fail();
   for (const [index, binding] of bindings.entries()) {
     const definition = definitions[index];
-    const control = CLASSIFIED_CHAT_CONTROLS.find((candidate) => candidate.behaviorContractId === binding.behaviorContractId);
-    const classified = control !== undefined || CLASSIFIED_CHAT_CONTROLS.some((candidate) => candidate.capabilityId === definition?.capabilityId)
+    const control = CLASSIFIED_OPERATION_CONTROLS.find((candidate) => candidate.behaviorContractId === binding.behaviorContractId);
+    const classified = control !== undefined || CLASSIFIED_OPERATION_CONTROLS.some((candidate) => candidate.capabilityId === definition?.capabilityId)
       || binding.parameterBindings.some((parameter) => parameter.parameterId === 'control.honoring')
       || definition?.parameterRequirements.some((parameter) => parameter.parameterId === 'control.honoring');
     if (!classified) continue;
@@ -91,6 +107,20 @@ export function inParameterDomain(value: unknown, domain: Domain): boolean {
   return typeof value === 'number' && Number.isInteger(value)
     && value >= domain.minimum && value <= domain.maximum
     && (value - domain.minimum) % domain.step === 0;
+}
+
+const RESPONSES_REASONING_SUMMARY = 'behavior.openai.responses.reasoning-summary.v1';
+
+/** Whether an operation's own Responses summary binding admits a Group's default reasoning summary. */
+export function admitsDefaultReasoningSummary(
+  bindings: readonly { readonly behaviorContractId: string; readonly parameterBindings: readonly { readonly parameterId: string; readonly parameterDomainId: string }[] }[],
+  summary: string,
+  domainOf: (parameterDomainId: string) => Domain | undefined,
+): boolean {
+  return bindings.some((binding) => binding.behaviorContractId === RESPONSES_REASONING_SUMMARY && binding.parameterBindings.some((parameter) => {
+    const domain = domainOf(parameter.parameterDomainId);
+    return parameter.parameterId === 'reasoning.summary' && domain !== undefined && inParameterDomain(summary, domain);
+  }));
 }
 
 export function isParameterDomainSubset(narrower: Domain, broader: Domain): boolean {

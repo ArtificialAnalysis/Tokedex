@@ -149,8 +149,10 @@ function projectionImplementation(contract: ProjectionContract): TrustedProjecti
         });
       }
       if (expected.clientDialectId === 'openai.chat-completions') {
-        const replay = UNSIGNED_REASONING_REPLAY_DOMAINS.has(group.operation.continuationDomainId);
         const omit = contract.requestInputOmissions?.includes('chat.unsigned-reasoning-echo') === true;
+        // Only a reasoning_content echo can be replayed; any other echo falls back to the reviewed omission.
+        const replay = UNSIGNED_REASONING_REPLAY_DOMAINS.has(group.operation.continuationDomainId)
+          && (_chatIngress?.['replayable'] === true || !omit);
         const prepared = canonicalizeCompiledOpenAiChatRequest(request, {
           reasoningEcho: replay ? 'replay' : omit ? 'omit' : 'refuse',
         });

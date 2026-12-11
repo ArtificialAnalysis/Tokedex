@@ -63,6 +63,8 @@ describe('the staged change approval page', () => {
     const budgetOnly = rendered(previewReply([{ ...research, before: [okta('eng', 'developer', month('10.00'))], bindings: [okta('eng', 'developer', month('50.00'))] }], 1));
     assert.match(budgetOnly, /<strong class="mono">eng<\/strong> \(Okta\): Developer; \$10\.00 a month → \$50\.00 a month/u, 'an unchanged role is named once');
     assert.match(page, /Removed \(1\)<\/h3><ul class="approve-rows"><li><strong class="mono">ops<\/strong> \(Okta\): was Developer, no budget/u);
+    const named = rendered(previewReply([{ ...research, before: [], bindings: [okta('grp-7f3a', 'viewer', { pushed: true, groupName: 'Engineering' })] }], 1));
+    assert.match(named, /<li><strong>Engineering<\/strong> \(<span class="mono">grp-7f3a<\/span>\) \(Okta\): Viewer, no budget/u, 'the pushed group name beside its key');
     assert.match(page, /Lab loses its last group/u, 'the batch warning');
     assert.match(page, /This removes the last group in Lab/u, 'the warning in its section');
 

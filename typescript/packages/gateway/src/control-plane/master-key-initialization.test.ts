@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterEach, beforeEach, describe, it } from 'vitest';
+import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { testEnv } from '../test-env.fixtures.js';
-import { MASTER_KEY_FILE, persistGatewayMasterKey, prepareGatewayMasterKey, prepareGatewayStateKeys, readGatewayStateKeys, updateSavedGatewayMasterKey, type StateDirectoryAccess } from './master-key-initialization.js';
+import { MASTER_KEY_FILE, persistGatewayMasterKey, pinKeylessVerifierRoot, prepareGatewayMasterKey, prepareGatewayStateKeys, readGatewayStateKeys, reportUnsavedMasterKeyFile, updateSavedGatewayMasterKey, type StateDirectoryAccess } from './master-key-initialization.js';
 import { isReadOnlyAdminCommand } from '../admin-cli/commands.js';
+import { masterKeySaveEnabled } from './master-key-provisioning.js';
 
 const SAVED_KEY = 'saved-test-master-key-with-enough-characters';
 const SUPPLIED_KEY = 'supplied-test-master-key-with-enough-characters';
@@ -158,6 +159,99 @@ describe('gateway master-key initialization', () => {
     persistGatewayMasterKey(initialized);
     assert.equal(statSync(keyPath()).mtimeMs, before);
     assert.equal(statSync(keyPath()).mode & 0o777, 0o600);
+  });
+
+  describe('with TOKEDEX_MASTER_KEY_SAVE=off', () => {
+    const unsaved = (extra: Record<string, string> = {}) => testEnv({ TOKEDEX_MASTER_KEY_SAVE: 'off', ...extra });
+
+    it('takes the supplied key from the environment and writes no file at first start or restart', () => {
+      const env = unsaved({ TOKEDEX_MASTER_KEY: SUPPLIED_KEY });
+      const warnings: string[] = [];
+      reportUnsavedMasterKeyFile(env, directory, (message) => { warnings.push(message); });
+      const initialized = prepareGatewayMasterKey({ env, stateDirectory: directory });
+      assert.equal(initialized.masterKey, SUPPLIED_KEY);
+      assert.equal(initialized.location, undefined);
+      persistGatewayMasterKey(initialized);
+      const restarted = prepareGatewayMasterKey({ env, stateDirectory: directory, existingStore: existingStore(SUPPLIED_KEY) });
+      persistGatewayMasterKey(restarted);
+      assert.equal(existsSync(keyPath()), false);
+      assert.equal(existsSync(`${keyPath()}.lock`), false);
+      assert.deepEqual(warnings, []);
+    });
+
+    it('restarts an existing store without a key on its verifier root', () => {
+      const env = unsaved();
+      assert.deepEqual(prepareGatewayMasterKey({ env, stateDirectory: directory, existingStore: existingStore() }),
+        { masterKey: undefined, source: 'store', location: undefined, supplied: false });
+      assert.equal(existsSync(keyPath()), false);
+    });
+
+    it('refuses to start without a supplied key and generates none', () => {
+      assert.throws(() => prepareGatewayMasterKey({ env: unsaved(), stateDirectory: directory }),
+        /TOKEDEX_MASTER_KEY_SAVE is off, so set TOKEDEX_MASTER_KEY/u);
+      assert.equal(existsSync(keyPath()), false);
+    });
+
+    it('warns once about a leftover saved key and neither reads nor changes it', () => {
+      // Unreadable, so any read of its contents throws; only its existence can be checked.
+      writeFileSync(keyPath(), SAVED_KEY, { mode: 0o000 });
+      const before = statSync(keyPath());
+      const warnings: string[] = [];
+      reportUnsavedMasterKeyFile(unsaved({ TOKEDEX_MASTER_KEY: SUPPLIED_KEY }), directory, (message) => { warnings.push(message); });
+      const initialized = prepareGatewayMasterKey({ env: unsaved({ TOKEDEX_MASTER_KEY: SUPPLIED_KEY }), stateDirectory: directory });
+      persistGatewayMasterKey(initialized);
+      updateSavedGatewayMasterKey(SUPPLIED_KEY, unsaved(), directory);
+      assert.equal(warnings.length, 1);
+      assert.ok(warnings[0]!.includes(keyPath()));
+      assert.match(warnings[0]!, /can delete that file/u);
+      // Without a supplied key a first start refuses rather than use it.
+      assert.throws(() => prepareGatewayMasterKey({ env: unsaved(), stateDirectory: directory }), /set TOKEDEX_MASTER_KEY/u);
+      assert.equal(statSync(keyPath()).mtimeMs, before.mtimeMs);
+      assert.equal(statSync(keyPath()).mode & 0o777, 0o000);
+      chmodSync(keyPath(), 0o600);
+      assert.equal(readFileSync(keyPath(), 'utf8'), SAVED_KEY);
+    });
+
+    it('loads a shared store\'s verifier root for a keyless start and never creates one, in this process or a fresh one', async () => {
+      const rootFile = join(directory, 'auth', 'verifier-root.key');
+      const keylessEnv = () => {
+        const env: Record<string, string | undefined> = { ...unsaved(), TOKEDEX_DATABASE_URL: 'postgres://database.invalid/test' };
+        delete env['TOKEDEX_VERIFIER_ROOT'];
+        return env;
+      };
+      const refused = (module: { prepareGatewayStateKeys: typeof prepareGatewayStateKeys; pinKeylessVerifierRoot: typeof pinKeylessVerifierRoot;
+        prepareGatewayMasterKey: typeof prepareGatewayMasterKey }) => {
+        const env = keylessEnv();
+        module.prepareGatewayStateKeys(env, directory);
+        assert.equal(env['TOKEDEX_VERIFIER_ROOT'], undefined);
+        assert.throws(() => module.pinKeylessVerifierRoot(env), /the verifier root is missing/u);
+        assert.throws(() => module.prepareGatewayMasterKey({ env, stateDirectory: directory, existingStore: existingStore() }), /the verifier root is missing/u);
+        assert.equal(existsSync(rootFile), false);
+      };
+      refused({ prepareGatewayStateKeys, pinKeylessVerifierRoot, prepareGatewayMasterKey });
+      // A retry, or another replica, starts with none of this process's memory.
+      vi.resetModules();
+      refused(await import('./master-key-initialization.js'));
+      // With the root restored, the same start loads it.
+      mkdirSync(dirname(rootFile), { recursive: true, mode: 0o700 });
+      writeFileSync(rootFile, 'b'.repeat(64), { mode: 0o600 });
+      const env = keylessEnv();
+      prepareGatewayStateKeys(env, directory);
+      assert.equal(env['TOKEDEX_VERIFIER_ROOT'], 'b'.repeat(64));
+      pinKeylessVerifierRoot(env);
+    });
+  });
+
+  it('reads TOKEDEX_MASTER_KEY_SAVE in the spellings TOKEDEX_UPDATE_CHECK takes', () => {
+    for (const value of ['', ' ', '1', 'true', 'yes', 'on', ' ON ', 'True']) assert.equal(masterKeySaveEnabled({ TOKEDEX_MASTER_KEY_SAVE: value }), true, value);
+    assert.equal(masterKeySaveEnabled({}), true);
+    for (const value of ['0', 'false', 'no', 'off', ' OFF ', 'No']) assert.equal(masterKeySaveEnabled({ TOKEDEX_MASTER_KEY_SAVE: value }), false, value);
+  });
+
+  it('refuses a TOKEDEX_MASTER_KEY_SAVE that is not on or off before touching the state directory', () => {
+    const env = testEnv({ TOKEDEX_MASTER_KEY_SAVE: 'maybe', TOKEDEX_MASTER_KEY: SUPPLIED_KEY });
+    assert.throws(() => prepareGatewayMasterKey({ env, stateDirectory: directory }), /TOKEDEX_MASTER_KEY_SAVE must be on or off/u);
+    assert.equal(existsSync(keyPath()), false);
   });
 
   it('leaves legacy rotation without a saved state directory untouched', () => {

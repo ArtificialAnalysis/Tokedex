@@ -466,8 +466,27 @@ fn google_http_error(
             status, text, secrets,
         ))),
         request_id: None,
-        retry_after_ms: parse_retry_after_ms(headers.get("retry-after").map(String::as_str)),
+        retry_after_ms: parse_retry_after_ms(headers.get("retry-after").map(String::as_str))
+            .or_else(|| google_retry_delay_ms(&body["error"]["details"])),
     }
+}
+
+/// Google sends a 429's wait in the body's `google.rpc.RetryInfo`, not a Retry-After header.
+fn google_retry_delay_ms(details: &Value) -> Option<u64> {
+    static DELAY: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"^(\d+)(?:\.(\d{1,9}))?s$").expect("retry delay pattern")
+    });
+    details.as_array()?.iter().find_map(|detail| {
+        if detail["@type"] != "type.googleapis.com/google.rpc.RetryInfo" {
+            return None;
+        }
+        let captures = DELAY.captures(detail["retryDelay"].as_str()?)?;
+        let seconds: u64 = captures[1].parse().ok()?;
+        let nanos: u64 = format!("{:0<9}", captures.get(2).map_or("", |m| m.as_str()))
+            .parse()
+            .ok()?;
+        Some(seconds.checked_mul(1000)? + (nanos + 500_000) / 1_000_000)
+    })
 }
 
 pub(crate) fn native_stream_error(
@@ -643,6 +662,36 @@ fn lift_openai_structured_error(body: &Value) -> (Option<String>, Option<String>
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn google_429_takes_its_wait_from_retry_info_when_no_header_names_one() {
+        let body = json!({"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"quota","details":[
+            {"@type":"type.googleapis.com/google.rpc.QuotaFailure","violations":[]},
+            {"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"24.5s"}
+        ]}});
+        let text = body.to_string();
+        let classify = |headers: &[(&str, &str)]| {
+            let headers = headers
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+                .collect();
+            google_http_error(429, &body, &text, &headers, &[]).retry_after_ms
+        };
+        assert_eq!(classify(&[]), Some(24_500));
+        assert_eq!(classify(&[("retry-after", "3")]), Some(3_000));
+        assert_eq!(
+            google_retry_delay_ms(
+                &json!([{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"56s"}])
+            ),
+            Some(56_000)
+        );
+        assert_eq!(
+            google_retry_delay_ms(
+                &json!([{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"-1s"}])
+            ),
+            None
+        );
+    }
 
     // F2-b: the OpenAI-shaped `error.code` / `error.type` are lifted verbatim
     // into providerCode/providerType — never scraped from the freeform message.

@@ -155,6 +155,9 @@ it('parses the native Responses request once and keeps its original fields', asy
     assert.equal(new URL(request.url).pathname, '/v1/responses');
     assert.equal(request.headers.get('x-tokedex-project'), 'fixture-project');
     assert.equal(request.headers.get('x-opencode-session'), 'ses_fixture');
+    assert.equal(request.headers.get('x-grok-session-id'), 'grok_fixture');
+    assert.equal(request.headers.get('x-vibe-session-id'), 'vibe_fixture');
+    assert.equal(request.headers.get('x-mirror-session-id'), 'mirror_fixture');
     const body = await request.json();
     assert.deepEqual(body, {
       model: 'fixture', input: 'What is the answer?', store: false, text: {verbosity: 'low', format: {
@@ -164,7 +167,7 @@ it('parses the native Responses request once and keeps its original fields', asy
     });
     return Response.json(response);
   }});
-  const parsed = await router.responses.parse({model: 'fixture', input: 'What is the answer?', textFormat, store: false, text: { verbosity: 'low' }}, { headers: {'x-tokedex-project': 'fixture-project', 'X-OpenCode-Session': 'ses_fixture'} });
+  const parsed = await router.responses.parse({model: 'fixture', input: 'What is the answer?', textFormat, store: false, text: { verbosity: 'low' }}, { headers: {'x-tokedex-project': 'fixture-project', 'X-OpenCode-Session': 'ses_fixture', 'X-Grok-Session-Id': 'grok_fixture', 'X-Vibe-Session-Id': 'vibe_fixture', 'X-Mirror-Session-Id': 'mirror_fixture'} });
   assert.equal(calls, 1);
   assert.deepEqual(parsed.outputParsed, {answer: 'yes'});
   assert.deepEqual(JSON.parse(JSON.stringify(parsed)), response);

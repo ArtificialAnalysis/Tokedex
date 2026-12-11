@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { estimateCanonicalInputTokens, extractRouterErrorData } from '@tokedex/core';
-import { createInMemoryContinuationLeaseStore, type CanonicalResponseRequest, type FidelityDecision } from '@tokedex/core/ir';
+import { createInMemoryContinuationLeaseStore, type CanonicalResponseRequest, type FidelityDecision, type InputContentPart, type InputItem } from '@tokedex/core/ir';
 import { sealArtifact } from '@tokedex/provider-configuration';
 import { testCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
 import { selectGroup, traits } from '../../../provider-configuration/src/catalogue-traits.fixtures.js';
@@ -9,11 +9,18 @@ import { testCatalogueRegistries } from '../../../provider-runtime-assets/src/tr
 import { createHealthTracker } from '../router/tracker.js';
 import { selectCompiledFixture } from './compiled-configuration.fixtures.js';
 import { testStaticAuthentication } from './compiled-authentication.fixtures.js';
-import { CompiledGroupEngine, type CompiledServingReceipt } from './compiled-groups.js';
+import { CompiledGroupEngine, type CompiledGroupMember, type CompiledServingReceipt } from './compiled-groups.js';
+import { contextFitMembers } from './context-fit.js';
 import { reviewedValidator } from './compiled-validator.fixtures.js';
 
 const request: CanonicalResponseRequest = { model: 'fixture-fit', input: 'Distinct text input 0123456789. '.repeat(20), instructions: 'Distinct instructions.', maxOutputTokens: 7 };
 const budget = estimateCanonicalInputTokens(request) + 7;
+const toolHistory = (content: string | readonly InputContentPart[], ...more: readonly InputItem[]): CanonicalResponseRequest => ({ ...request, input: [
+  { type: 'message', role: 'user', content }, ...more,
+  { type: 'function_call', callId: 'call_fit', callIdSource: 'provider', name: 'lookup', arguments: '{"key":"fit"}', assistantMessageId: 'msg_fit' },
+  { type: 'function_call_output', callId: 'call_fit', output: 'Distinct tool output.' },
+], tools: [{ type: 'function', name: 'lookup', parameters: { type: 'object', properties: { key: { type: 'string' } } } }] });
+const toolBudget = estimateCanonicalInputTokens(toolHistory(request.input as string)) + 7;
 
 function fixture(windows: readonly (number | undefined)[], config: {
   unavailable?: readonly number[]; incapable?: readonly number[];
@@ -161,4 +168,30 @@ for (const stream of [false, true]) for (const fidelity of ['strict', 'best_effo
       assert.deepEqual(refused.authorized, [refused.members[0]!.deploymentId]);
     } finally { refused.close(); }
   });
+  test(`same-model fit counts tool-call history as text, stream=${stream}, fidelity=${fidelity}, modelGroup=${modelGroup}`, async () => {
+    // Only the second member fits once the output reserve is counted.
+    const probe = fixture([toolBudget - 1, toolBudget], { modelGroup });
+    try {
+      await probe.run(stream, { ...toolHistory(request.input as string), fidelity });
+      assert.deepEqual(probe.authorized, [probe.members[1]!.deploymentId]);
+      assert.equal(probe.calls.length, 1);
+    } finally { probe.close(); }
+  });
 }
+
+test('same-model fit reads text tool-call and reasoning history, never media or replay state', () => {
+  // The second window fits any of these requests; the first fits none of them.
+  const members = [toolBudget - 1, toolBudget + 10_000].map((contextWindowTokens, index) => (
+    { deploymentId: `fixture-${index}`, binding: { deployment: { limits: { contextWindowTokens } } } }) as unknown as CompiledGroupMember);
+  const fitted = (input: CanonicalResponseRequest) => contextFitMembers(input, members).map((member) => member.deploymentId);
+  const question = request.input as string;
+  const reasoning = { type: 'reasoning', assistantMessageId: 'msg_fit', content: [{ type: 'reasoning_text', text: 'Look it up.' }], summary: [{ type: 'summary_text', text: 'Lookup.' }] } as const;
+  assert.deepEqual(fitted(toolHistory(question)), ['fixture-1']);
+  assert.deepEqual(fitted(toolHistory(question, reasoning)), ['fixture-1']);
+  for (const opaque of [
+    toolHistory([{ type: 'input_text', text: question }, { type: 'input_image', source: { type: 'url', url: 'https://fixture.invalid/fit.png' } }]),
+    toolHistory(question, { ...reasoning, encryptedContent: 'opaque' }),
+    toolHistory(question, { ...reasoning, content: [{ ...reasoning.content[0], providerState: [{ type: 'google.thought_signature', signature: 'b3BhcXVl', encoding: 'base64' }] }] }),
+    toolHistory(question, { type: 'function_call_output', callId: 'call_earlier', output: [{ type: 'input_image', source: { type: 'url', url: 'https://fixture.invalid/fit.png' } }] }),
+  ]) assert.deepEqual(fitted(opaque), ['fixture-0', 'fixture-1']);
+});

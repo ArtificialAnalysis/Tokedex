@@ -54,5 +54,5 @@
       "message": "invalid request body: $.generationConfig.responseModalities: this gateway returns text only, so only [\"TEXT\"] is installed"
     }
   },
-  "caseDigest": "88f189e081459ef00253906c73dfcc10d9586004b3dd81a569790394fc102356"
+  "caseDigest": "ec37deccb4d49e4d3d684b263eb6e390866a059f9af39b4a2cfe979772b7fa23"
 }

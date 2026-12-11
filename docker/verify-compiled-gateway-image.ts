@@ -16,11 +16,11 @@ const root = dirname(fileURLToPath(new URL('../package.json', import.meta.url)))
 const RELEASE = { environment: 'image-qa', commit_sha: 'c'.repeat(40) } as const;
 const REFUSED_BOOT_TIMEOUT_MS = 60_000;
 
-// The offline preload (compiled-gateway-entrypoint-preload.mjs) answers each
-// smoked dialect for one provider API, at `${origin}${path}` and with that
-// API's synthetic key below. Select only native Groups it can answer, not
-// cross-dialect Groups or other hosts that happen to expose the same client
-// dialect; the preload still verifies the exact selected target.
+// The offline preload (compiled-gateway-entrypoint-preload.mjs) answers the
+// provider APIs below, at `${origin}${path}` and with that API's synthetic key.
+// Select only Groups whose route reaches one of them, not other hosts that
+// happen to expose the same client dialect; the preload still verifies the
+// exact selected target.
 const SYNTHETIC_PROVIDER_KEYS = {
   OPENAI_API_KEY: 'synthetic-openai-key',
   ANTHROPIC_API_KEY: 'synthetic-anthropic-key',
@@ -28,28 +28,47 @@ const SYNTHETIC_PROVIDER_KEYS = {
 } as const;
 const syntheticKeyEnv = Object.entries(SYNTHETIC_PROVIDER_KEYS).flatMap(([name, value]) => ['--env', `${name}=${value}`]);
 
-const SMOKE_TARGETS = [
-  { protocol: 'anthropic.messages', path: '/v1/messages', capability: 'conversation.history', providerApiId: 'anthropic-messages', credential: 'ANTHROPIC_API_KEY' },
-  { protocol: 'google.generate-content', path: '/v1beta/models/', capability: 'conversation.history', providerApiId: 'google-generate-content', credential: 'GEMINI_API_KEY' },
-  { protocol: 'openai.chat-completions', path: '/v1/chat/completions', capability: 'streaming.lifecycle', providerApiId: 'openai-chat-completions', credential: 'OPENAI_API_KEY' },
-  { protocol: 'openai.responses', path: '/v1/responses', capability: 'continuation.provider-state', providerApiId: 'openai-responses', credential: 'OPENAI_API_KEY' },
-] as const satisfies readonly (Readonly<Record<string, string>> & { readonly credential: keyof typeof SYNTHETIC_PROVIDER_KEYS })[];
+type SmokeRoute = Readonly<{ providerDialectId: string; providerApiId: string; path: string }>;
+type SmokeTarget = Readonly<{
+  protocol: string;
+  capability: string;
+  credential: keyof typeof SYNTHETIC_PROVIDER_KEYS;
+  /** In order of preference; each is a provider API the preload answers. */
+  routes: readonly SmokeRoute[];
+}>;
+
+const SMOKE_TARGETS: readonly SmokeTarget[] = [
+  { protocol: 'anthropic.messages', capability: 'conversation.history', credential: 'ANTHROPIC_API_KEY', routes: [{ providerDialectId: 'anthropic.messages', providerApiId: 'anthropic-messages', path: '/v1/messages' }] },
+  { protocol: 'google.generate-content', capability: 'conversation.history', credential: 'GEMINI_API_KEY', routes: [{ providerDialectId: 'google.generate-content', providerApiId: 'google-generate-content', path: '/v1beta/models/' }] },
+  // OpenAI may serve its Chat Groups through Responses only.
+  { protocol: 'openai.chat-completions', capability: 'streaming.lifecycle', credential: 'OPENAI_API_KEY', routes: [
+    { providerDialectId: 'openai.chat-completions', providerApiId: 'openai-chat-completions', path: '/v1/chat/completions' },
+    { providerDialectId: 'openai.responses', providerApiId: 'openai-responses', path: '/v1/responses' },
+  ] },
+  { protocol: 'openai.responses', capability: 'continuation.provider-state', credential: 'OPENAI_API_KEY', routes: [{ providerDialectId: 'openai.responses', providerApiId: 'openai-responses', path: '/v1/responses' }] },
+];
 
 export function selectSmokeCases(configuration: CompiledProviderConfiguration) {
-  return Object.fromEntries(SMOKE_TARGETS.map(({ protocol, path, capability, providerApiId, credential }) => {
-    const answerable = (deploymentId: string | undefined) => configuration.deployments.some((deployment) =>
+  return Object.fromEntries(SMOKE_TARGETS.map(({ protocol, capability, credential, routes }) => {
+    const answerable = (deploymentId: string | undefined, providerApiId: string) => configuration.deployments.some((deployment) =>
       deployment.deploymentId === deploymentId && deployment.enabled && deployment.providerApiId === providerApiId &&
       deployment.credentialResolverRef.kind === 'environment' && deployment.credentialResolverRef.reference === credential);
-    const group = configuration.deploymentGroups.find((candidate) =>
+    const eligible = (route: SmokeRoute) => configuration.deploymentGroups.find((candidate) =>
       candidate.enabled && candidate.discovery.listed && candidate.clientDialectId === protocol &&
-      candidate.operation.providerDialectId === protocol && candidate.capabilities.includes(capability) &&
-      candidate.deploymentIds.length === 1 && answerable(candidate.deploymentIds[0]));
-    assert.ok(group, `compiled image lacks eligible native ${protocol} smoke coverage (${capability})`);
+      candidate.operation.providerDialectId === route.providerDialectId && candidate.capabilities.includes(capability) &&
+      candidate.deploymentIds.length === 1 && answerable(candidate.deploymentIds[0], route.providerApiId));
+    const found = routes.flatMap((route) => {
+      const group = eligible(route);
+      return group === undefined ? [] : [{ route, group }];
+    })[0];
+    assert.ok(found, `compiled image lacks eligible ${protocol} smoke coverage (${capability})`);
+    const { route, group } = found;
     const deployment = configuration.deployments.find((candidate) => candidate.deploymentId === group.deploymentIds[0])!;
     return [protocol, {
       publicModelId: group.publicModelId,
       upstreamModelId: deployment.upstreamModelId,
-      url: `${deployment.providerApiOrigin}${path}${protocol === 'google.generate-content' ? `${encodeURIComponent(deployment.upstreamModelId)}:generateContent` : ''}`,
+      url: `${deployment.providerApiOrigin}${route.path}${route.providerDialectId === 'google.generate-content' ? `${encodeURIComponent(deployment.upstreamModelId)}:generateContent` : ''}`,
+      providerDialectId: route.providerDialectId,
     }];
   }));
 }

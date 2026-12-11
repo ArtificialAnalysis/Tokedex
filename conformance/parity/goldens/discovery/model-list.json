@@ -28,15 +28,14 @@
               "native_batch": [
                 {
                   "operation": "chat.completions",
-                  "status": "unsupported",
-                  "available": false,
-                  "unavailableReason": "unsupported"
+                  "status": "supported",
+                  "available": true
                 }
               ],
-              "context_window": 400000,
-              "max_input_tokens": 400000,
+              "context_window": 1048576,
+              "max_input_tokens": 1048576,
               "provider_ids": [
-                "openai"
+                "deepinfra"
               ]
             },
             {
@@ -48,15 +47,14 @@
               "native_batch": [
                 {
                   "operation": "chat.completions",
-                  "status": "unsupported",
-                  "available": false,
-                  "unavailableReason": "unsupported"
+                  "status": "supported",
+                  "available": true
                 }
               ],
-              "context_window": 400000,
-              "max_input_tokens": 400000,
+              "context_window": 1048576,
+              "max_input_tokens": 1048576,
               "provider_ids": [
-                "openai"
+                "deepinfra"
               ]
             },
             {
@@ -68,15 +66,14 @@
               "native_batch": [
                 {
                   "operation": "chat.completions",
-                  "status": "unsupported",
-                  "available": false,
-                  "unavailableReason": "unsupported"
+                  "status": "supported",
+                  "available": true
                 }
               ],
-              "context_window": 400000,
-              "max_input_tokens": 400000,
+              "context_window": 1048576,
+              "max_input_tokens": 1048576,
               "provider_ids": [
-                "openai"
+                "deepinfra"
               ]
             },
             {
@@ -342,14 +339,13 @@
               "native_batch": [
                 {
                   "operation": "chat.completions",
-                  "status": "unsupported",
-                  "available": false,
-                  "unavailableReason": "unsupported"
+                  "status": "supported",
+                  "available": true
                 }
               ],
-              "context_window": 400000,
-              "max_context_window": 400000,
-              "auto_compact_token_limit": 220000
+              "context_window": 1048576,
+              "max_context_window": 1048576,
+              "auto_compact_token_limit": 576716
             },
             {
               "slug": "fixture-chat",
@@ -362,14 +358,13 @@
               "native_batch": [
                 {
                   "operation": "chat.completions",
-                  "status": "unsupported",
-                  "available": false,
-                  "unavailableReason": "unsupported"
+                  "status": "supported",
+                  "available": true
                 }
               ],
-              "context_window": 400000,
-              "max_context_window": 400000,
-              "auto_compact_token_limit": 220000
+              "context_window": 1048576,
+              "max_context_window": 1048576,
+              "auto_compact_token_limit": 576716
             },
             {
               "slug": "fixture-chat",
@@ -382,14 +377,13 @@
               "native_batch": [
                 {
                   "operation": "chat.completions",
-                  "status": "unsupported",
-                  "available": false,
-                  "unavailableReason": "unsupported"
+                  "status": "supported",
+                  "available": true
                 }
               ],
-              "context_window": 400000,
-              "max_context_window": 400000,
-              "auto_compact_token_limit": 220000
+              "context_window": 1048576,
+              "max_context_window": 1048576,
+              "auto_compact_token_limit": 576716
             },
             {
               "slug": "fixture-responses",
@@ -652,62 +646,59 @@
     "result": [
       {
         "client_dialect_id": "openai.chat-completions",
-        "context_window": 400000,
+        "context_window": 1048576,
         "created": 0,
         "id": "fixture-chat",
-        "max_input_tokens": 400000,
+        "max_input_tokens": 1048576,
         "native_batch": [
           {
-            "available": false,
+            "available": true,
             "operation": "chat.completions",
-            "status": "unsupported",
-            "unavailableReason": "unsupported"
+            "status": "supported"
           }
         ],
         "object": "model",
         "owned_by": "tokedex",
         "provider_ids": [
-          "openai"
+          "deepinfra"
         ]
       },
       {
         "client_dialect_id": "openai.responses",
-        "context_window": 400000,
+        "context_window": 1048576,
         "created": 0,
         "id": "fixture-chat",
-        "max_input_tokens": 400000,
+        "max_input_tokens": 1048576,
         "native_batch": [
           {
-            "available": false,
+            "available": true,
             "operation": "chat.completions",
-            "status": "unsupported",
-            "unavailableReason": "unsupported"
+            "status": "supported"
           }
         ],
         "object": "model",
         "owned_by": "tokedex",
         "provider_ids": [
-          "openai"
+          "deepinfra"
         ]
       },
       {
         "client_dialect_id": "anthropic.messages",
-        "context_window": 400000,
+        "context_window": 1048576,
         "created": 0,
         "id": "fixture-chat",
-        "max_input_tokens": 400000,
+        "max_input_tokens": 1048576,
         "native_batch": [
           {
-            "available": false,
+            "available": true,
             "operation": "chat.completions",
-            "status": "unsupported",
-            "unavailableReason": "unsupported"
+            "status": "supported"
           }
         ],
         "object": "model",
         "owned_by": "tokedex",
         "provider_ids": [
-          "openai"
+          "deepinfra"
         ]
       },
       {
@@ -962,5 +953,5 @@
       }
     ]
   },
-  "caseDigest": "d373dd040f80532026e2ee3d2c77d123ed9301df0db6b91e32465c694e09f6e6"
+  "caseDigest": "de3730edaa20cb9a4297feb338bb25e726418ae10d669c151a3f687734729c32"
 }

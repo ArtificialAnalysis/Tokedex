@@ -1,8 +1,7 @@
 # Changelog
 
-All notable changes to the Rust port of Tokedex are documented here. Format
-follows [Keep a Changelog](https://keepachangelog.com/); the project predates a
-tagged release, so changes accumulate under **Unreleased**.
+This changelog tracks notable changes to the Tokedex Rust SDK. It follows
+[Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 

@@ -7,7 +7,8 @@ from typing import Any, cast
 import pytest
 
 from tokedex.codecs import cohere
-from tokedex.core.ir import FidelityError
+from tokedex.core.ir import CanonicalResponseRequest, FidelityError
+from tokedex.providers.request_analysis import RequestAnalysis
 
 MODEL = "fixture-reasoner-1"
 WEATHER_TOOL: dict[str, Any] = {
@@ -331,3 +332,106 @@ def test_store_false_is_sent_as_nothing_and_a_request_to_store_is_refused() -> N
         issue["path"]
         for issue in cohere.analyze({"model": "fixture", "input": "Hi", "store": True})
     ] == ["$.store"]
+
+
+@pytest.mark.parametrize(
+    ("name", "path", "asked"),
+    [
+        (
+            "public_beta_omitted",
+            "$.providerOptions.anthropic.betas",
+            {"providerOptions": {"anthropic": {"betas": ["fixture-beta"]}}},
+        ),
+        (
+            "cache_control_omitted",
+            "$.promptCacheBreakpoint",
+            {
+                "input": [
+                    {
+                        "type": "message",
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "input_text",
+                                "text": "Hi",
+                                "promptCacheBreakpoint": {"type": "prompt_cache_breakpoint"},
+                            }
+                        ],
+                    }
+                ]
+            },
+        ),
+        ("request_metadata_omitted", "$.metadata", {"metadata": {"user_id": "fixture-user"}}),
+        (
+            "context_management_noop",
+            "$.contextManagement",
+            {"contextManagement": [{"type": "clear_thinking_20251015"}]},
+        ),
+    ],
+)
+def test_what_a_messages_caller_sends_for_anthropic_alone_is_dropped_at_best_effort(
+    name: str, path: str, asked: dict[str, Any]
+) -> None:
+    # TypeScript: "drops what a Messages caller sends for Anthropic alone at best effort with
+    # Cohere's report codes, and refuses it under strict" in
+    # packages/codecs/src/cohere/canonical.test.ts.
+    plain = [{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Hi"}]}]
+    request = {"input": plain, **asked}
+    assert refused(request) == []
+    assert encode(request) == encode({"input": plain})
+    code = f"provider.degradation.cohere.{name}"
+    strict_report = cohere.analyze_report({"model": MODEL, **request}, "strict")
+    assert [(issue.code, issue.path) for issue in strict_report["issues"]] == [(code, path)]
+    best_report = cohere.analyze_report({"model": MODEL, **request}, "best_effort")
+    assert best_report["issues"] == []
+    assert [(loss.code, loss.path) for loss in best_report["degradations"]] == [(code, path)]
+
+
+def test_another_anthropic_option_is_still_refused() -> None:
+    options = {"anthropic": {"betas": ["fixture-beta"], "speed": "fast"}}
+    assert refused({"input": "Hi", "providerOptions": options}) == ["$.providerOptions.anthropic"]
+
+
+def test_a_prompt_cache_hint_is_dropped_at_best_effort_and_refused_under_strict() -> None:
+    # TypeScript: "drops a prompt-cache hint at best effort with Cohere's report code, and
+    # refuses it under strict" in packages/codecs/src/cohere/canonical.test.ts.
+    code = "provider.degradation.cohere.prompt_cache_hint_omitted"
+    hinted = {"input": "Hi", "promptCache": {"key": "fixture-session"}}
+    # The codec never sends the hint; its report and request analysis each report the
+    # drop through the profile.
+    assert refused(hinted) == []
+    assert encode(hinted) == encode({"input": "Hi"})
+    strict_report = cohere.analyze_report({"model": MODEL, **hinted}, "strict")
+    assert [(issue.code, issue.path) for issue in strict_report["issues"]] == [
+        (code, "$.promptCache")
+    ]
+    best_report = cohere.analyze_report({"model": MODEL, **hinted}, "best_effort")
+    assert best_report["issues"] == []
+    assert [(loss.code, loss.path) for loss in best_report["degradations"]] == [
+        (code, "$.promptCache")
+    ]
+    analysis = RequestAnalysis(name="cohere", dialect=cohere.COHERE)
+    request = CanonicalResponseRequest.model_validate({"model": MODEL, **hinted})
+    strict = analysis.analyze_request(request, "strict")
+    assert strict["decision"] is None
+    assert [(issue["code"], issue["path"]) for issue in strict["issues"]] == [
+        (code, "$.promptCache")
+    ]
+    best = analysis.analyze_request(request, "best_effort")
+    assert best["issues"] == []
+    decision = best["decision"]
+    assert decision["fidelity"] == "lossy_transform"
+    assert [(loss["code"], loss["path"], loss["action"]) for loss in decision["degradations"]] == [
+        (code, "$.promptCache", "omit")
+    ]
+    # A hint whose every member is null asks for nothing.
+    empty = CanonicalResponseRequest.model_validate(
+        {"model": MODEL, "input": "Hi", "promptCache": {"key": None}}
+    )
+    assert analysis.analyze_request(empty, "strict")["issues"] == []
+    assert (
+        cohere.analyze_report(
+            {"model": MODEL, "input": "Hi", "promptCache": {"key": None}}, "strict"
+        )["issues"]
+        == []
+    )

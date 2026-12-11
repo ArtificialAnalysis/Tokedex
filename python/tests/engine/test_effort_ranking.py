@@ -342,6 +342,30 @@ def test_sync_router_uses_the_same_effort_aware_ranking(ranked_runtime: Json) ->
     assert sent[0]["model"] == "fixture-beta"
 
 
+@pytest.mark.parametrize("other_ready", [False, True])
+def test_omitted_effort_uses_none_only_when_it_is_the_only_ready_score(
+    ranked_runtime: Json, other_ready: bool
+) -> None:
+    alpha, _ = ranked_runtime["modelMetadata"]["models"]
+    alpha["variants"] = [variant("high", 10, estimated=True), variant(None, 90, reasoning=False)]
+    if not other_ready:
+        ranked_runtime["compiled"]["deployments"][1]["credentialResolverRef"]["reference"] = (
+            "MISSING_FIXTURE_KEY"
+        )
+    sent: list[Json] = []
+
+    def capture(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return upstream(request)
+
+    with httpx2.Client(transport=httpx2.MockTransport(capture)) as client:
+        with Router(credentials={"OPENAI_API_KEY": "fixture"}, http_client=client) as router:
+            router.responses.create(model="ranked", input="hello")
+    assert [(r["model"], r["reasoning"]["effort"]) for r in sent] == [
+        ("fixture-beta", "low") if other_ready else ("fixture-alpha", "none")
+    ]
+
+
 async def test_unmeasured_effort_refuses_before_dispatch_and_lists_offered_slots(
     ranked_runtime: Json,
 ) -> None:

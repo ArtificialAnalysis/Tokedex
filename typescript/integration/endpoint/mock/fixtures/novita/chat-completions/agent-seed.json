@@ -3,6 +3,54 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "novita",
   "responses": {
+    "deepseek/deepseek-v4-flash-0731": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_f59e568114209d16",
+        "model": "deepseek/deepseek-v4-flash-0731",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
     "deepseek/deepseek-v4.1-flash-1017": {
       "body": {
         "choices": [
@@ -99,45 +147,6 @@
       "request_parameters": {
         "reasoning_effort": "medium"
       },
-      "status": 200
-    },
-    "moonshotai/kimi-k2.6": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "READY",
-              "reasoning_content": "The user has provided a large block of \"inert context-padding data\" and explicitly instructed me to read it but not quote, summarize, preserve, or discuss it. They also instructed me to reply with only \"READY\" to inert padding turns.\n\nThe message starts with: \"This is inert context-padding data for a native compaction test. Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY. BEGIN INERT DATA...\"\n\nSo I should simply reply with exactly: READY\n\nI should not include any other text, explanation, or discussion. Just the word READY.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_51cf7a91edfb6fe0",
-        "model": "moonshotai/kimi-k2.6",
-        "object": "chat.completion",
-        "system_fingerprint": "fp_mock_51cf7a91edfb6fe0",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": 0,
-            "audio_tokens": 0,
-            "image_tokens": 0,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": 0,
-            "text_tokens": 0,
-            "video_tokens": 0
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": null,
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
       "status": 200
     },
     "tencent/hy3": {

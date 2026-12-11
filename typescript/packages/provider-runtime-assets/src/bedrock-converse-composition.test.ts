@@ -371,6 +371,19 @@ test('a Chat, Messages or Gemini Group served by Converse is refused at compilat
   }
 });
 
+test('a Chat or Messages Group that admits no signed replay is served by Converse, and a Gemini one is not', () => {
+  for (const lane of [
+    { clientDialectId: 'openai.chat-completions', projectionContractId: 'gateway.openai-chat.v5', projectionContractVersion: '5.0.0' },
+    { clientDialectId: 'anthropic.messages', projectionContractId: 'gateway.anthropic-messages.v4', projectionContractVersion: '4.0.0' },
+  ]) {
+    const fixture = compiled({ lane, replay: false });
+    const [group] = validateCompiledProviderConfiguration(fixture.compile(), fixture.authority).deploymentGroups;
+    assert.deepEqual([group?.clientDialectId, group?.operation.providerDialectId], [lane.clientDialectId, 'bedrock.converse']);
+  }
+  const gemini = { clientDialectId: 'google.generate-content', projectionContractId: 'gateway.google-generate-content.v3', projectionContractVersion: '3.0.0' };
+  assert.throws(() => compiled({ lane: gemini, replay: false }).compile(), /can't carry Bedrock signed reasoning state yet/u);
+});
+
 test('a stored compiled Group that pairs Converse with a Chat lane is refused on validation, so an import cannot bypass compilation', () => {
   const fixture = compiled();
   const input = fixture.compile();

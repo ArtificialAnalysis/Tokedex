@@ -102,27 +102,44 @@ pub(super) fn prefer_context_fits(
     body: &Value,
     request: &tokedex_core::ir::CanonicalResponseRequest,
 ) {
-    fn plain_messages(value: &Value) -> bool {
-        fn without_state(item: &Value) -> bool {
-            item.get("providerState").is_none() && item.get("extensions").is_none()
-        }
+    fn without_state(node: &Value) -> bool {
+        node.get("providerState").is_none() && node.get("extensions").is_none()
+    }
+    fn text_parts(parts: &Value, types: &[&str]) -> bool {
+        parts.as_array().is_some_and(|parts| {
+            parts.iter().all(|part| {
+                part["type"]
+                    .as_str()
+                    .is_some_and(|kind| types.contains(&kind))
+                    && without_state(part)
+            })
+        })
+    }
+    fn text(content: &Value) -> bool {
+        content.is_string() || text_parts(content, &["input_text", "output_text"])
+    }
+    // Messages, function calls and their text results, and reasoning without
+    // encrypted or replay state; the estimator skips opaque state and not media.
+    fn text_item(item: &Value) -> bool {
+        without_state(item)
+            && match item["type"].as_str() {
+                Some("message") => text(&item["content"]),
+                Some("function_call") => true,
+                Some("function_call_output") => text(&item["output"]),
+                Some("reasoning") => {
+                    item["encryptedContent"].is_null()
+                        && text_parts(&item["content"], &["reasoning_text"])
+                        && text_parts(&item["summary"], &["summary_text"])
+                }
+                _ => false,
+            }
+    }
+    fn plain_text(value: &Value) -> bool {
         value.is_null()
             || value.is_string()
-            || value.as_array().is_some_and(|items| {
-                items.iter().all(|item| {
-                    item["type"] == "message"
-                        && without_state(item)
-                        && (item["content"].is_string()
-                            || item["content"].as_array().is_some_and(|parts| {
-                                parts.iter().all(|part| {
-                                    matches!(
-                                        part["type"].as_str(),
-                                        Some("input_text" | "output_text")
-                                    ) && without_state(part)
-                                })
-                            }))
-                })
-            })
+            || value
+                .as_array()
+                .is_some_and(|items| items.iter().all(text_item))
     }
     if targets.len() < 2
         || [
@@ -135,8 +152,8 @@ pub(super) fn prefer_context_fits(
         .any(|key| !body[key].is_null())
         || body.get("providerOptions").is_some()
         || body.get("extensions").is_some()
-        || !plain_messages(&body["input"])
-        || !plain_messages(&body["instructions"])
+        || !plain_text(&body["input"])
+        || !plain_text(&body["instructions"])
         || body["tools"].as_array().is_some_and(|tools| {
             tools
                 .iter()
@@ -362,6 +379,12 @@ impl CompiledEngine {
             client_dialect,
             native_default,
             false,
+            Some(&|deployment| {
+                pinned
+                    .flatten()
+                    .is_none_or(|id| deployment["deploymentId"] == id)
+                    && self.credential_ready(deployment)
+            }),
         )
     }
 
@@ -370,12 +393,29 @@ impl CompiledEngine {
         model: &str,
         request: &Value,
         dialect: Option<&str>,
+        providers: Option<&[String]>,
     ) -> Result<Vec<Target>, EngineError> {
-        self.select_targets(model, false, Some(request), None, dialect, None, true)
+        let ready = |deployment: &Value| {
+            self.credential_ready(deployment)
+                && providers.is_none_or(|ids| {
+                    ids.iter()
+                        .any(|id| deployment["providerId"].as_str() == Some(id.as_str()))
+                })
+        };
+        self.select_targets(
+            model,
+            false,
+            Some(request),
+            None,
+            dialect,
+            None,
+            true,
+            Some(&ready),
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn select_targets(
+    pub(super) fn select_targets(
         &self,
         model: &str,
         chat: bool,
@@ -384,6 +424,7 @@ impl CompiledEngine {
         client_dialect: Option<&str>,
         native_default: Option<&str>,
         count: bool,
+        ready: Option<&dyn Fn(&Value) -> bool>,
     ) -> Result<Vec<Target>, EngineError> {
         if let Some(custom_group) = self.inner.custom.get(model) {
             let dialects = custom_group.dialects();
@@ -463,6 +504,7 @@ impl CompiledEngine {
                 selected,
                 if count { None } else { request },
                 (pinned, native_default),
+                if count { None } else { ready },
                 |group, request| {
                     self.prepare_group_ranking_request(
                         group,
@@ -494,10 +536,15 @@ impl CompiledEngine {
         let mut targets = Vec::new();
         for ranked in selected {
             let mut group = ranked.group;
-            if model_group.is_none()
-                && let Some(request) = request
-            {
-                self.route_input_capabilities(&mut group, request)?;
+            if model_group.is_none() {
+                if let Some(alternate) =
+                    self.alternate_transport(&group, pinned.flatten(), ready)?
+                {
+                    group = alternate.clone();
+                }
+                if let Some(request) = request {
+                    self.route_input_capabilities(&mut group, request)?;
+                }
             }
             for id in group["deploymentIds"]
                 .as_array()
@@ -825,7 +872,38 @@ impl CompiledEngine {
         Ok(())
     }
 
-    fn enabled_capability_group<'a>(
+    pub(super) fn alternate_transport(
+        &self,
+        source: &Value,
+        pinned: Option<&str>,
+        ready: Option<&dyn Fn(&Value) -> bool>,
+    ) -> Result<Option<&Value>, EngineError> {
+        let Some(id) = source["routing"].get("whenUnavailableGroupId") else {
+            return Ok(None);
+        };
+        let Some(other) = self.enabled_capability_group(source, id)? else {
+            return Ok(None);
+        };
+        let has = |group: &Value| {
+            group["deploymentIds"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .any(|id| {
+                    if let Some(pin) = pinned {
+                        return pin == id;
+                    }
+                    self.catalogue().deployment(id).is_some_and(|d| {
+                        d["enabled"] == true
+                            && ready.map_or_else(|| self.credential_ready(d), |check| check(d))
+                    })
+                })
+        };
+        Ok((!has(source) && has(other)).then_some(other))
+    }
+
+    pub(super) fn enabled_capability_group<'a>(
         &'a self,
         source: &Value,
         group_id: &Value,
@@ -1285,6 +1363,26 @@ fn provider_hosted_shadow<'a>(
         .and_then(|deployment| deployment["modelId"].as_str())
 }
 
+fn passthrough_api<'a, T>(apis: &[(&'a str, T)], client: &str) -> Option<&'a str> {
+    apis.iter()
+        .find(|(dialect, _)| *dialect == client)
+        .or_else(|| (apis.len() == 1).then(|| &apis[0]))
+        .map(|(dialect, _)| *dialect)
+}
+
+#[test]
+fn passthrough_prefers_the_native_api_and_requires_a_unique_translation() {
+    let apis = [("openai.chat-completions", ()), ("anthropic.messages", ())];
+    for (dialect, _) in apis {
+        assert_eq!(passthrough_api(&apis, dialect), Some(dialect));
+    }
+    assert_eq!(passthrough_api(&apis, "openai.responses"), None);
+    assert_eq!(
+        passthrough_api(&apis[..1], "openai.responses"),
+        Some(apis[0].0)
+    );
+}
+
 fn unlisted_protocol(dialect: &str) -> CustomProtocol {
     match dialect {
         "openai.chat-completions" => CustomProtocol::ChatCompletions,
@@ -1376,11 +1474,7 @@ impl CompiledEngine {
                     apis.push((dialect, template));
                 }
             }
-            let preferred = apis
-                .iter()
-                .find(|(dialect, _)| *dialect == client)
-                .or_else(|| (apis.len() == 1).then(|| &apis[0]))
-                .map(|(dialect, _)| *dialect);
+            let preferred = passthrough_api(&apis, client);
             if preferred.is_none() {
                 route.excluded.push(if apis.is_empty() {
                     format!("{provider} has no eligible reviewed API")
@@ -1658,6 +1752,8 @@ fn provider_hosted_target(
         "defaultReasoningEffort",
         "thinkingBudgetLevels",
         "stopSequencesRefused",
+        "maxToolDefinitions",
+        "requiresExplicitToolChoice",
     ] {
         fields.remove(name);
     }

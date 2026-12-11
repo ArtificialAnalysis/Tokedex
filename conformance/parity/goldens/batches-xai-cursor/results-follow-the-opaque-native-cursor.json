@@ -11,29 +11,19 @@
           "authorization": "Bearer $api-key"
         },
         "body": {
-          "model": "sdk-qualification-fc7e30059dcc64fc3fa80da1d7884863",
-          "operation": "chat.completions",
+          "model": "sdk-qualification-31abcf05be2ae6f01773f81d77bc373d",
+          "operation": "responses",
           "items": [
             {
               "customId": "first",
               "body": {
-                "messages": [
-                  {
-                    "role": "user",
-                    "content": "Fixture."
-                  }
-                ]
+                "input": "Fixture."
               }
             },
             {
               "customId": "last",
               "body": {
-                "messages": [
-                  {
-                    "role": "user",
-                    "content": "Fixture."
-                  }
-                ]
+                "input": "Fixture."
               }
             }
           ]
@@ -75,7 +65,7 @@
               "batch_request_id": "first",
               "batch_result": {
                 "response": {
-                  "chat_get_completion": {
+                  "responses": {
                     "id": "fixture-response"
                   }
                 }
@@ -100,7 +90,7 @@
             "name": "file",
             "filename": "requests.jsonl",
             "contentType": "application/jsonl",
-            "text": "{\"custom_id\":\"first\",\"method\":\"POST\",\"url\":\"/v1/chat/completions\",\"body\":{\"messages\":[{\"role\":\"user\",\"content\":\"Fixture.\"}],\"model\":\"grok-4.6\"}}\n{\"custom_id\":\"last\",\"method\":\"POST\",\"url\":\"/v1/chat/completions\",\"body\":{\"messages\":[{\"role\":\"user\",\"content\":\"Fixture.\"}],\"model\":\"grok-4.6\"}}\n"
+            "text": "{\"custom_id\":\"first\",\"method\":\"POST\",\"url\":\"/v1/responses\",\"body\":{\"input\":\"Fixture.\",\"model\":\"grok-4.6\"}}\n{\"custom_id\":\"last\",\"method\":\"POST\",\"url\":\"/v1/responses\",\"body\":{\"input\":\"Fixture.\",\"model\":\"grok-4.6\"}}\n"
           }
         ]
       },
@@ -161,7 +151,7 @@
             "batch_request_id": "first",
             "batch_result": {
               "response": {
-                "chat_get_completion": {
+                "responses": {
                   "id": "fixture-response"
                 }
               }
@@ -176,5 +166,5 @@
       }
     ]
   },
-  "caseDigest": "61695a1adf9646b109b0860d6965bc4ad95cf0966afff15fa16d5fada8c717d9"
+  "caseDigest": "408e7925034f182140f3482d74723dd950dfe0f3b03b848e4ade6b2fae4ec9d1"
 }

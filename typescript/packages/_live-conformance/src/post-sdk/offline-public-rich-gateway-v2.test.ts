@@ -13,7 +13,7 @@ const nativeUrls = {
   'google.generate-content': [`${google}:generateContent`, `${google}:streamGenerateContent?alt=sse`],
 } as const;
 const cell = (clientDialectId: PostSdkOfflinePublicRichCellV2['clientDialectId'], providerDialectId: PostSdkOfflinePublicRichCellV2['providerDialectId'] = 'openai.chat-completions'): PostSdkOfflinePublicRichCellV2 => ({
-  id: 'fixture', groupId: 'fixture', deploymentId: 'fixture', operationId: 'fixture', canonicalModelId: 'canonical', publicModelId: 'public-model', upstreamModelId: 'upstream-model', clientDialectId, providerDialectId, projectionContractId: 'fixture', projectionContractVersion: 'v1', behaviorContractIds: [], parameterValues: [],
+  id: 'fixture', groupId: 'fixture', deploymentId: 'fixture', operationId: 'fixture', canonicalModelId: 'canonical', publicModelId: 'public-model', upstreamModelId: 'upstream-model', clientDialectId, providerDialectId, projectionContractId: 'fixture', projectionContractVersion: 'v1', behaviorContractIds: [], parameterValues: [], chatConventionIds: [],
   nativeUrl: nativeUrls[providerDialectId][0], nativeStreamUrl: nativeUrls[providerDialectId][1],
 });
 const publicToolId = 'weather_call_1';
@@ -28,11 +28,11 @@ function publicWire(protocol: PostSdkOfflinePublicRichCellV2['clientDialectId'],
   const content = turn === 1 ? JSON.parse(messageTool).content : [{ type: 'text', text: answer }]; if (!signed && turn === 1) delete content[0].signature; return JSON.stringify({ id: `msg-${turn}`, type: 'message', role: 'assistant', stop_reason: turn === 1 ? 'tool_use' : 'end_turn', content, usage: { input_tokens: turn, output_tokens: 1 } });
 }
 const nativeTools = [{ type: 'function', function: { name: 'get_weather', parameters: { type: 'object', properties: { city: { type: 'string' } }, required: ['city'] } } }];
-function nativeChat(turn: number): Request {
+function nativeChat(turn: number, toolChoice?: unknown): Request {
   const messages: unknown[] = [{ role: 'user', content: 'Weather in Paris?' }];
   if (turn > 1) messages.push({ role: 'assistant', content: null, tool_calls: [{ id: 'weather_call_1', type: 'function', function: { name: 'get_weather', arguments: '{"city":"Paris"}' } }] }, { role: 'tool', tool_call_id: 'weather_call_1', content: '{"tempC":22}' });
   if (turn === 3) messages.push({ role: 'assistant', content: 'Paris is 22C.' }, { role: 'user', content: 'Summarize it' });
-  return new Request('https://api.openai.com/v1/chat/completions', { method: 'POST', body: JSON.stringify({ model: 'upstream-model', tools: nativeTools, messages }) });
+  return new Request('https://api.openai.com/v1/chat/completions', { method: 'POST', body: JSON.stringify({ model: 'upstream-model', tools: nativeTools, messages, tool_choice: toolChoice }) });
 }
 
 test('rich public builders replay actual tool IDs and opaque public state through all public protocols', async () => {
@@ -57,6 +57,23 @@ test('rich public builders replay actual tool IDs and opaque public state throug
     assert.doesNotMatch(JSON.stringify(two), /U0lHTkVE/);
     assert.match(JSON.stringify(three), /Summarize it/);
     assert.match(JSON.stringify(three), /Paris is 22C/);
+  }
+});
+
+test('a route requiring explicit selection names the weather function, then requests text after the tool result', async () => {
+  for (const [dialect, named, none] of [
+    ['openai.chat-completions', { type: 'function', function: { name: 'get_weather' } }, 'none'],
+    ['anthropic.messages', { type: 'tool', name: 'get_weather' }, { type: 'none' }],
+    ['openai.responses', { type: 'function', name: 'get_weather' }, 'none'],
+  ] as const) {
+    const session = createPublicRichSessionV2({ ...cell(dialect), requiresExplicitToolChoice: true });
+    const first = session.nextRequest(undefined, 'fixture-key');
+    assert.deepEqual(JSON.parse(first.body).tool_choice, named);
+    await session.nativeResponse(nativeChat(1, { type: 'function', function: { name: 'get_weather' } }));
+    const reply = publicWire(dialect, 1);
+    session.assertResponse(reply);
+    assert.deepEqual(JSON.parse(session.nextRequest(reply, 'fixture-key').body).tool_choice, none);
+    await session.nativeResponse(nativeChat(2, 'none'));
   }
 });
 
@@ -101,6 +118,29 @@ test('native assertions require full ordered third-turn history and preserve too
   await session.nativeResponse(new Request('https://api.openai.com/v1/chat/completions', { method: 'POST', body: JSON.stringify(second) }));
   session.assertResponse(publicWire('openai.chat-completions', 2)); session.nextRequest(publicWire('openai.chat-completions', 2), 'fixture-key');
   await assert.rejects(session.nativeResponse(new Request('https://api.openai.com/v1/chat/completions', { method: 'POST', body: JSON.stringify(second) })), /deep-equal/);
+});
+
+test('native assertions expect the messages each bound Chat convention sends', async () => {
+  const tools = [{ type: 'function', function: { name: 'get_weather', parameters: { type: 'object', properties: { city: { type: 'string' } }, required: ['city'] } } }];
+  const history = (callId: string): Record<string, unknown>[] => [{ role: 'user', content: 'Weather in Paris?' }, { role: 'assistant', content: null, tool_calls: [{ id: callId, type: 'function', function: { name: 'get_weather', arguments: '{"city":"Paris"}' } }] }, { role: 'tool', tool_call_id: callId, content: '{"tempC":22}' }];
+  const native = (messages: readonly Record<string, unknown>[]) => new Request('https://api.openai.com/v1/chat/completions', { method: 'POST', body: JSON.stringify({ model: 'upstream-model', tools, messages }) });
+  const plain = history('weather_call_1');
+  const llama = 'To call a function, respond with only the function call(s) in the format [func_name1(...), …] and no other text. After you get the results, call more functions or answer the user.';
+  const json = 'To call a function, respond with only the function call in the format {"name": function name, "parameters": dictionary of argument name and its value} and no other text. After you get the results, call more functions or answer the user.';
+  const cases = [
+    ['behavior.chat.kimi-tool-call-ids.v1', history('functions.get_weather:0')],
+    ['behavior.chat.tool-call-format-instruction.v1', [{ role: 'developer', content: llama }, ...plain]],
+    ['behavior.chat.json-tool-call-format-instruction.v1', [{ role: 'user', content: `${json}\n\nWeather in Paris?` }, ...plain.slice(1)]],
+  ] as const;
+  const systemRole = { ...cell('openai.chat-completions'), chatConventionIds: ['behavior.chat.tool-call-format-instruction.v1'] as const, chatInstructionRole: 'system' as const };
+  await assertPublicRichNativeRequestV2(systemRole, native([{ role: 'system', content: llama }, ...plain]), 2);
+  for (const [id, messages] of cases) {
+    const bound = { ...cell('openai.chat-completions'), chatConventionIds: [id] };
+    const first = messages.slice(0, messages.length - 2);
+    await assertPublicRichNativeRequestV2(bound, native(first), 1);
+    await assertPublicRichNativeRequestV2(bound, native(messages), 2);
+    await assert.rejects(assertPublicRichNativeRequestV2(bound, native(plain), 2), /deep-equal/);
+  }
 });
 
 test('public response assertions require valid terminal envelopes for all three public protocols', async () => {

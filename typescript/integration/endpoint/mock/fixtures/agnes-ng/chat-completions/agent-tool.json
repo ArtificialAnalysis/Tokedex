@@ -1,0 +1,63 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "agnes-ng",
+  "responses": {
+    "agnes-2.5-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": "\n\n",
+              "reasoning_content": "The task is clear:\n1. Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`\n2. Read the output\n3. Call finish with \"AA_MATRIX_TOOL_731\" in the reason and an empty paths array\n\nLet me start with step 1.\n",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "exec_command"
+                  },
+                  "id": "call_mock_a0a54f87f12ca2bb_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            },
+            "provider_specific_fields": {
+              "matched_stop": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_a0a54f87f12ca2bb",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 99,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "agnes-2.5-pro",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "text_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "chat-completions"
+}

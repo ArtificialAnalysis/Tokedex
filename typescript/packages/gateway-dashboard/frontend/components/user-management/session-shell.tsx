@@ -21,6 +21,7 @@ import {
   initials,
   navGroups,
   parseProfile,
+  parseRelease,
   parseReply,
   parseSessionEstablished,
   principalLabel,
@@ -29,7 +30,7 @@ import {
   type AuthFragment,
 } from '../../../src/user-management/shared.js';
 import type { AuthConfigView, PrincipalSummary, SessionEstablished } from '../../../src/user-management/shared-dto.js';
-import { workspaceSwatch } from '../../../src/user-management/workspaces.js';
+import { orgAdminOf, workspaceSwatch } from '../../../src/user-management/workspaces.js';
 import { Frame, type ThemeState } from '../frame.js';
 import { Gateway, controlRefusal, type GatewayContext, type UserManagementSession } from '../gateway.js';
 import { accountDetail } from './account-detail.js';
@@ -52,6 +53,7 @@ import { useWorkspaceScope } from './workspace-scope.js';
 import { ScopeSelector } from './scope-selector.js';
 import { WorkspaceScopeProvider } from './workspaces/data.js';
 import { CatalogueReportBanner } from '../catalogue-report-banner.js';
+import { UPDATE_BANNER_KEY, UpdateBanner } from '../update-banner.js';
 
 const SESSION_MARKER = 'cookie';
 const SOLO_BANNER_KEY = 'tokedex-um-solo-banner-dismissed';
@@ -429,6 +431,13 @@ function SessionFrame({
   // A master-key session among accounts reads whether an Owner is still live: once none is, it is offered a new first account.
   const profile = useCapabilityRead(principal.kind === 'user' || masterWithAccounts ? controlRequests.profile() : null, parseProfile);
   const ownerLapsed = masterWithAccounts && profile.value?.kind === 'master' && !profile.value.accountsExist;
+  // Any signed-in principal may read which release this is; Help shows it, and an issue draft names it.
+  const release = useCapabilityRead(controlRequests.release(), parseRelease);
+  // A newer release is news for the people who can upgrade: org Owners and Admins, and the master key.
+  const newer = release.value?.update.state === 'available' ? release.value.update.latest : null;
+  const [updateDismissed, setUpdateDismissed] = useState(true);
+  useEffect(() => setUpdateDismissed(newer === null || readFlag(UPDATE_BANNER_KEY(newer))), [newer]);
+  const showUpdate = newer !== null && !updateDismissed && orgAdminOf(principal.kind, um.can);
   return (
     <Frame
       theme={theme}
@@ -437,6 +446,7 @@ function SessionFrame({
       scope={<ScopeSelector />}
       pathname={router.pathname}
       badges={unreadText === null ? undefined : { alerts: { text: unreadText, label: badgeLabel(unread, unread.needsPrice.length) } }}
+      release={release.value}
       onSignOut={um.session.signOut}
       status={expired ? 'expired' : signingOut ? 'signing-out' : 'signed-in'}
       account={{
@@ -482,6 +492,17 @@ function SessionFrame({
               Dismiss
             </button>
           </div>
+        </div>
+      )}
+      {showUpdate && release.value != null && (
+        <div className="um-banners">
+          <UpdateBanner
+            release={release.value}
+            onDismiss={() => {
+              writeFlag(UPDATE_BANNER_KEY(newer));
+              setUpdateDismissed(true);
+            }}
+          />
         </div>
       )}
       {(masterWithAccounts || (soloMaster && !soloBannerDismissed)) && (

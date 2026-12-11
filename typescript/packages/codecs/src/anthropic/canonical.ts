@@ -47,6 +47,7 @@ import {
   cappedManualBudget,
   MANUAL_EFFORT_BUDGET_LADDER,
   MANUAL_EFFORT_BUDGET_TOKENS,
+  adaptiveManualBudgetTier,
   ADAPTIVE_DEFAULT_EFFORT,
 } from './thinking-support.js';
 import { messagesWireSupport, type AnthropicMessagesWire } from './messages-wire.js';
@@ -579,7 +580,7 @@ function withAdaptiveManualBudget(request: CanonicalResponseRequest, wire: Anthr
     }]);
   }
   const effort = requested ?? ADAPTIVE_DEFAULT_EFFORT;
-  const tier = MANUAL_EFFORT_BUDGET_TOKENS[effort as keyof typeof MANUAL_EFFORT_BUDGET_TOKENS];
+  const tier = adaptiveManualBudgetTier(String(effort), requested != null && messagesWireSupport(wire, 'outputEffort', '$.reasoning') === 'accepted');
   if (tier === undefined) {
     throw new FidelityError([{
       path: '$.reasoning.effort',

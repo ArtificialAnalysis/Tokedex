@@ -8,7 +8,6 @@ import { placeholderSlotResolver, resolveTenantEndpoint } from '@tokedex/provide
 import { createHealthTracker } from '../router/tracker.js';
 import { CompiledGroupEngine } from './compiled-groups.js';
 import { admitWithReviewedValidator } from './compiled-validator.fixtures.js';
-import { testStaticAuthentication } from './compiled-authentication.fixtures.js';
 
 const REASONING = 'behavior.openai.chat-completions.reasoning.v1';
 // Read while cases are collected, not at import, so every read of the shipped
@@ -53,7 +52,10 @@ function harness(unready: ReadonlySet<string>) {
   const engine = new CompiledGroupEngine(plan.input, plan.createComposition(), {
     health: createHealthTracker(),
     // A member without a ready credential is passed over, so the members ahead of the one under test are made unready.
-    authentication: testStaticAuthentication(() => () => 'test-key', ({ deployment }) => !unready.has(deployment.deploymentId)),
+    authentication: {
+      isReady: ({ deployment }) => !unready.has(deployment.deploymentId),
+      resolve: () => (request) => Promise.resolve(request.headers),
+    },
     slotResolver: { resolve: (identity, reference) => placeholders(identity.deployment)(reference) },
     continuationStore: createInMemoryContinuationLeaseStore(),
     fetchImpl: async (url, init) => {

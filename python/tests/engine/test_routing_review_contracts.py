@@ -14,7 +14,9 @@ from tests.engine.support import ManagedEngine, grant_degradation, omit_installe
 
 from tokedex.catalogue import load_runtime
 from tokedex.core.ir import CanonicalResponse, FidelityError, FidelityPolicy
+from tokedex.engine.errors import GatewayError
 from tokedex.engine.runtime import CallOptions
+from tokedex.engine.token_count import estimate_input_tokens, prefer_context_fits
 
 Json = dict[str, Any]
 
@@ -208,8 +210,9 @@ async def test_compiled_output_capacity_skips_insufficient_members_before_dispat
 @pytest.mark.parametrize("stream", [False, True])
 @pytest.mark.parametrize("policy", ["strict", "best_effort"])
 @pytest.mark.parametrize("approved", [False, True])
-async def test_namespaced_history_requires_approval_and_reports_each_flattened_item(
-    authority: Json, approved: bool, policy: FidelityPolicy, stream: bool
+@pytest.mark.parametrize("declared", [False, True])
+async def test_namespaced_history_is_flattened_only_with_its_declaration_and_reported_once(
+    authority: Json, declared: bool, approved: bool, policy: FidelityPolicy, stream: bool
 ) -> None:
     group = authority["deploymentGroups"][0]
     _without_capability(authority, group, "tools.namespace")
@@ -259,28 +262,42 @@ async def test_namespaced_history_requires_approval_and_reports_each_flattened_i
             },
         ],
     }
-    allowed = approved and policy == "best_effort"
+    if declared:
+        lookup = {"type": "function", "name": "lookup", "parameters": {"type": "object"}}
+        request["tools"] = [
+            {"type": "namespace", "config": {"name": "workspace", "tools": [lookup]}}
+        ]
+    # A same-protocol Group flattens a namespace it reviews, and history only alongside one.
+    allowed = declared and approved and policy == "best_effort"
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
         async with ManagedEngine(
             credentials={"OPENAI_API_KEY": "fixture"}, http_client=client, observer=observed.append
         ) as router:
             if allowed:
                 await _invoke(router, request, policy, stream)
+            elif declared and approved:
+                with pytest.raises(GatewayError) as strict:
+                    await _invoke(router, request, policy, stream)
+                assert getattr(strict.value, "code", None) == "tool-requires-best-effort"
+                assert getattr(strict.value, "path", None) == "$.tools[0]"
             else:
                 with pytest.raises(FidelityError) as caught:
                     await _invoke(router, request, policy, stream)
                 assert caught.value.phase == "request"
+                assert [issue.path for issue in caught.value.issues] == [
+                    "$.tools[0]" if declared else "$.input[0]"
+                ]
     assert len(sent) == (1 if allowed else 0)
     if allowed:
+        assert sent[0]["tools"][0]["name"] == "workspace__lookup"
         assert sent[0]["input"][0]["name"] == "workspace__lookup"
         assert all("namespace" not in item for item in sent[0]["input"])
         completion = next(event for event in observed if event["stage"] == "completion")
         decision = completion["result"]["fidelity"]
         assert decision["fidelity"] == "lossy_transform"
-        assert [loss["path"] for loss in decision["degradations"]] == ["$.input[0]", "$.input[1]"]
-        assert {loss["code"] for loss in decision["degradations"]} == {
-            "provider.degradation.fixture.namespace_flattened"
-        }
+        assert [(loss["path"], loss["code"]) for loss in decision["degradations"]] == [
+            ("$.tools", "provider.degradation.fixture.namespace_flattened")
+        ]
 
 
 @pytest.mark.parametrize("unknown_admits", [True, False])
@@ -313,6 +330,111 @@ async def test_only_an_eligible_unknown_window_suppresses_context_preference(
                 {"model": group["publicModelId"], "input": "😀", "maxOutputTokens": 16}
             )
     assert sent == [alpha["upstreamModelId"] if unknown_admits else beta["upstreamModelId"]]
+
+
+_QUESTION = "Distinct text input 0123456789. " * 20
+_IMAGE: Json = {
+    "type": "input_image",
+    "source": {"type": "url", "url": "https://fixture.invalid/fit.png"},
+}
+_REASONING: Json = {
+    "type": "reasoning",
+    "assistantMessageId": "msg_fit",
+    "content": [{"type": "reasoning_text", "text": "Look it up."}],
+    "summary": [{"type": "summary_text", "text": "Lookup."}],
+}
+
+
+def _tool_history(content: str | list[Json], *more: Json) -> Json:
+    return {
+        "model": "fixture",
+        "maxOutputTokens": 7,
+        "input": [
+            {"type": "message", "role": "user", "content": content},
+            *more,
+            {
+                "type": "function_call",
+                "callId": "call_fit",
+                "callIdSource": "provider",
+                "name": "lookup",
+                "arguments": '{"key":"fit"}',
+                "assistantMessageId": "msg_fit",
+            },
+            {
+                "type": "function_call_output",
+                "callId": "call_fit",
+                "output": "Distinct tool output.",
+            },
+        ],
+        "tools": [
+            {
+                "type": "function",
+                "name": "lookup",
+                "parameters": {"type": "object", "properties": {"key": {"type": "string"}}},
+            }
+        ],
+    }
+
+
+@pytest.mark.parametrize("image", [False, True])
+async def test_context_preference_counts_tool_call_history_as_text_but_not_an_image_beside_it(
+    authority: Json, image: bool
+) -> None:
+    alpha, beta = authority["deployments"]
+    required = estimate_input_tokens(_tool_history(_QUESTION)) + 7
+    # Only beta fits once the output reserve is counted; with an image the size
+    # is unknown, so authored order stands.
+    alpha["limits"]["contextWindowTokens"] = required - 1
+    beta["limits"]["contextWindowTokens"] = required + 10_000
+    group = authority["deploymentGroups"][-1]
+    sent: list[str] = []
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content)["model"])
+        return _upstream(request)
+
+    request = _tool_history(
+        [{"type": "input_text", "text": _QUESTION}, _IMAGE] if image else _QUESTION
+    )
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
+        async with ManagedEngine(
+            credentials={"OPENAI_API_KEY": "fixture"}, http_client=client
+        ) as router:
+            await router.create({**request, "model": group["publicModelId"]})
+    assert sent == [(alpha if image else beta)["upstreamModelId"]]
+
+
+def test_context_preference_reads_text_tool_call_and_reasoning_history_never_media_or_state() -> (
+    None
+):
+    required = estimate_input_tokens(_tool_history(_QUESTION)) + 7
+    # The second window fits any of these requests; the first fits none of them.
+    windows = (required - 1, required + 10_000)
+
+    def fitted(request: Json) -> list[str]:
+        members: list[Json] = [
+            {"deploymentId": f"fixture-{index}", "limits": {"contextWindowTokens": window}}
+            for index, window in enumerate(windows)
+        ]
+        prefer_context_fits(request, members, lambda _member: True)
+        return [member["deploymentId"] for member in members]
+
+    assert fitted(_tool_history(_QUESTION)) == ["fixture-1"]
+    assert fitted(_tool_history(_QUESTION, _REASONING)) == ["fixture-1"]
+    signed = {"type": "google.thought_signature", "signature": "b3BhcXVl", "encoding": "base64"}
+    for opaque in (
+        _tool_history([{"type": "input_text", "text": _QUESTION}, _IMAGE]),
+        _tool_history(_QUESTION, {**_REASONING, "encryptedContent": "opaque"}),
+        _tool_history(
+            _QUESTION,
+            {**_REASONING, "content": [{**_REASONING["content"][0], "providerState": [signed]}]},
+        ),
+        _tool_history(
+            _QUESTION,
+            {"type": "function_call_output", "callId": "call_earlier", "output": [_IMAGE]},
+        ),
+    ):
+        assert fitted(opaque) == ["fixture-0", "fixture-1"]
 
 
 @pytest.mark.parametrize("check_ownership", [False, True])

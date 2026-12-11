@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 
 from tokedex.codecs.openai_chat.decode_request import decode_request
+from tokedex.codecs.public import chat_completions_request
 from tokedex.codecs.shared.errors import WireParseError
 from tokedex.conformance.vectors import (
     vectors_root,
@@ -43,6 +44,16 @@ def test_chat_wire_preserves_fractions_and_serializes_integral_controls_as_integ
     wire = json.loads(decoded.request.model_dump_json(by_alias=True))
     for key in ("seed", "maxOutputTokens", "topLogprobs"):
         assert type(wire[key]) is kind and wire[key] == number
+
+
+def test_decodes_chat_cache_key_as_canonical_affinity() -> None:
+    body = {"model": "fixture", "messages": [_user("hi")]}
+    assert chat_completions_request({**body, "prompt_cache_key": "session"})["promptCache"] == {
+        "key": "session"
+    }
+    assert "promptCache" not in chat_completions_request({**body, "prompt_cache_key": None})
+    with pytest.raises(WireParseError, match="prompt_cache_key"):
+        decode_request({**body, "prompt_cache_key": 4})
 
 
 def test_leaves_seed_unset_when_absent() -> None:

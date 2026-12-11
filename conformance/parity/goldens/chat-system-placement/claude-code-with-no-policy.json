@@ -1,0 +1,140 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "chat-system-placement/claude-code-with-no-policy",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v3.2",
+          "max_tokens": 1024,
+          "system": [
+            {
+              "type": "text",
+              "text": "You are a coding agent."
+            },
+            {
+              "type": "text",
+              "text": "Work in the repository.",
+              "cache_control": {
+                "type": "ephemeral"
+              }
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "First"
+            },
+            {
+              "role": "assistant",
+              "content": "Acknowledged"
+            },
+            {
+              "role": "system",
+              "content": "Keep it brief."
+            },
+            {
+              "role": "user",
+              "content": "Continue"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "amazon-bedrock-chat-completions--deepseek.v3.2--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.cache_control_omitted\",\"path\":\"$.promptCacheBreakpoint\",\"feature\":\"Anthropic prompt-cache breakpoint\",\"action\":\"omit\",\"source\":\"anthropic.messages.cache_control\",\"target\":\"provider_default\",\"reason\":\"The target dialect has no per-block cache breakpoint, so the caller-chosen boundaries are not forwarded.\"},{\"code\":\"provider.degradation.openai.non_leading_instruction_hoisted\",\"path\":\"$.input\",\"feature\":\"non-leading system or developer instruction\",\"action\":\"approximate\",\"source\":\"responses.non_leading_instruction\",\"target\":\"openai.user_turn\",\"reason\":\"A host whose chat template takes system messages only at the start gets a later instruction as text in the adjacent user turn.\",\"providerProfileId\":\"amazon-bedrock:openai-chat\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"amazon-bedrock:openai-chat\"}",
+          "x-tokedex-model": "deepseek.v3.2",
+          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "type": "message",
+          "role": "assistant",
+          "model": "deepseek/deepseek-v3.2",
+          "content": [
+            {
+              "type": "text",
+              "text": "ready λ"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://bedrock-mantle.us-east-1.api.aws/v1/chat/completions",
+      "body": {
+        "model": "deepseek.v3.2",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are a coding agent.\n\nWork in the repository."
+          },
+          {
+            "role": "user",
+            "content": "First"
+          },
+          {
+            "role": "assistant",
+            "content": "Acknowledged"
+          },
+          {
+            "role": "user",
+            "content": "Keep it brief.\n\nContinue"
+          }
+        ],
+        "max_completion_tokens": 1024,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type",
+        "x-amz-date"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "text": "ready λ",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-0",
+      "model": "deepseek/deepseek-v3.2",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "52199382f289fb7f89bfb5cf41f329a7364df9351003092ea076592c8ceb5bf9"
+}

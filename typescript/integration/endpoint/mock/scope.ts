@@ -20,6 +20,7 @@ import {
   thinkingVariantKey,
 } from "@tokedex/llm-replay";
 
+import { FINISH_TOOL_CLIENTS } from "../config/client-tools.ts";
 import { CATALOGUE_PATH, MOCKGEN_ROOT } from "../config/paths.ts";
 import { readCatalogue } from "../config/catalogue.ts";
 import {
@@ -42,8 +43,8 @@ import {
   matchesRule,
   refusalOnly,
   customToolRefusal,
-  customGrammarRefusal,
   effortValueRefusal,
+  explicitToolChoiceRefusal,
   providerStateContinuationRefusal,
   toolRoundtripRefusal,
   unadmittedCustomToolRefusal,
@@ -51,6 +52,7 @@ import {
   chatEffortNoneRefusal,
 } from "../matrix/expected-errors.ts";
 import {
+  COPILOT_REASONING_EFFORT,
   copilotEffortUnadmitted,
   copilotEffortUnbound,
   customToolUnadmitted,
@@ -912,8 +914,9 @@ const CODEX_COMPACTION_FIXTURE_KEYS: readonly string[] = Object.freeze([
 
 /**
  * Stirrup never sends the compaction seed prompt, and it advertises a finish
- * tool, so its turn after a tool result classifies as agent-finish. No other
- * client advertises one, so only Stirrup sends agent-finish.
+ * tool, so its turn after a tool result classifies as agent-finish. Cline
+ * also advertises one (config/client-tools.ts), and runs only the tool turn.
+ * Every other client answers the turn after a tool result in text.
  */
 const STIRRUP_UNSENT_FIXTURE_KEYS: readonly string[] = Object.freeze([
   "agent-seed",
@@ -940,7 +943,7 @@ function cellFixtureKeys(cell: Pick<MatrixCell, "client" | "scenario">) {
     ];
   if (keys === undefined)
     throw new Error(`No fixture keys for ${cell.scenario}`);
-  return cell.client === "stirrup-agent"
+  return FINISH_TOOL_CLIENTS.includes(cell.client)
     ? keys.filter((key) => !STIRRUP_UNSENT_FIXTURE_KEYS.includes(key))
     : keys.filter((key) => key !== "agent-finish");
 }
@@ -951,7 +954,8 @@ function cellFixtureKeys(cell: Pick<MatrixCell, "client" | "scenario">) {
  */
 /**
  * The one member a host-record scope records on a cell's route: the route's
- * only deployment on the scope's host, on its Chat wire. The route may hold
+ * only deployment on the scope's host, on its Chat or Messages wire (Z.ai
+ * serves GLM-5.4 on Messages, its other models on Chat). The route may hold
  * other hosts' members; the scope does not record them.
  */
 function hostRecordMember<
@@ -972,9 +976,9 @@ function hostRecordMember<
     throw new Error(
       `${name} must bind each cell to one ${host} member; ${cellId} has ${own.length === 0 ? "none" : own.length}`,
     );
-  if (compiledWire(own[0]!).wire !== "chat-completions")
+  if (!["chat-completions", "messages"].includes(compiledWire(own[0]!).wire))
     throw new Error(
-      `${name} must bind ${cellId} to ${host === "openai" ? "an" : "a"} ${host} Chat deployment`,
+      `${name} must bind ${cellId} to ${host === "openai" ? "an" : "a"} ${host} Chat or Messages deployment`,
     );
   return own[0]!;
 }
@@ -1071,85 +1075,6 @@ function frontedRoute(
   }
 }
 
-/**
- * The members of a route a mocked replay can actually answer with. An unready
- * member is stood in for by its Group's others ("replaying their Groups
- * through the other members"), so those others are what a replayed request
- * meets, whatever routing would have picked live.
- */
-function replayableRoute(
-  route: CompiledRoute | undefined,
-  ready: ReadonlySet<string>,
-) {
-  return route === undefined
-    ? undefined
-    : {
-        ...route,
-        deployments: route.deployments.filter(
-          (deployment) => !replayUnready(deployment, ready),
-        ),
-      };
-}
-
-/** Whether any member of a route takes a function tool round trip. */
-function toolRoundtripSomewhere(route: CompiledRoute | undefined) {
-  return (route?.deployments ?? []).some((deployment) =>
-    deployment.capabilities.includes("tools.function-roundtrip"),
-  );
-}
-
-/**
- * Whether a replay can answer a cell's tool round trip at all. The members
- * that take it may be replay-unready, in which case the stand-in receives the
- * request and has no fixture for a key its own member never admits: the mock
- * answers 404 and nothing is served, which is a target limitation and not a
- * pass. A cell the engine refuses at admission is excluded: it never reaches a
- * provider, so its refusal is the evidence and it stays executable.
- *
- * Run 46831583932 met this on the one route in the catalogue shaped this way,
- * meta-llama/llama-3.3-70b-instruct on Chat: Azure is the only member taking
- * function tools and is unready for want of a reviewed recorder wire, while
- * Parasail, which stands in for it, carries named-function-choice and
- * required-choice but not tools.function-roundtrip.
- */
-function toolRoundtripReplayUnservable(
-  cell: MatrixCell,
-  route: CompiledRoute | undefined,
-  targetKind: keyof typeof TARGET_CAPABILITIES,
-  ready: ReadonlySet<string> = new Set(),
-) {
-  return (
-    TARGET_CAPABILITIES[targetKind].runtime === "compiled" &&
-    admissionRefusals(cell, route, targetKind).length === 0 &&
-    toolRoundtripUnadmitted(cell, replayableRoute(route, ready)) &&
-    toolRoundtripSomewhere(route)
-  );
-}
-
-/**
- * The refusal a replay gives a cell whose tool round trip only unready
- * members take, when the engine refuses the cell anyway: the stand-in answers
- * the tool round trip's own refusal rather than whatever the full route's
- * first check would have been, so the cell expects that wording. The
- * unservable cells above are blocked instead, so the two never overlap.
- */
-function replayToolRoundtripRules(
-  cells: readonly MatrixCell[],
-  scope: Pick<Scope, "authority" | "bindings">,
-  targetKind: keyof typeof TARGET_CAPABILITIES,
-  ready: ReadonlySet<string>,
-) {
-  if (TARGET_CAPABILITIES[targetKind].runtime !== "compiled") return [];
-  return cells.flatMap((cell) => {
-    const route = cellRoute(scope, cell);
-    return admissionRefusals(cell, route, targetKind).length > 0 &&
-      toolRoundtripUnadmitted(cell, replayableRoute(route, ready)) &&
-      toolRoundtripSomewhere(route)
-      ? [toolRoundtripRefusal(cell, targetKind)]
-      : [];
-  });
-}
-
 /** Whether a cell sends a tool roundtrip no Group on its compiled route admits. */
 function toolRoundtripUnadmitted(
   cell: Pick<MatrixCell, "client" | "scenario">,
@@ -1167,14 +1092,26 @@ function toolRoundtripUnadmitted(
 }
 
 /**
- * The first-Group degradations of a strict cell that sends a custom tool the
- * Group serves only at best effort, as a string function.
+ * The first Group reports its custom-tool loss only if no other candidate
+ * can take the strict tool turn with the stated effort.
  */
 function strictCustomToolDegradations(
   cell: Pick<MatrixCell, "client" | "protocol" | "scenario" | "fidelity">,
   route: CompiledRoute | undefined,
 ) {
-  const degradationIds = route?.deployments[0]?.degradationIds ?? [];
+  const first = route?.deployments[0];
+  // A router can select another Group that represents the custom tool exactly.
+  if (
+    route?.deployments.some(
+      (member) =>
+        member.groupId !== first?.groupId &&
+        member.capabilities.includes("tools.custom-roundtrip") &&
+        !member.degradationIds.includes("custom-tool-as-string-function") &&
+        member.reasoningEffortValues?.includes(COPILOT_REASONING_EFFORT),
+    )
+  )
+    return [];
+  const degradationIds = first?.degradationIds ?? [];
   return cell.fidelity === "strict" &&
     sendsCustomTool(cell) &&
     degradationIds.includes("custom-tool-as-string-function")
@@ -1249,17 +1186,12 @@ function admissionRefusals(
   // rather than resending it, so its second turn echoes whatever state the
   // first answer carried. An xAI Responses answer always carries reasoning
   // state, and a Group that binds no provider-state continuation refuses that
-  // turn at admission: the gateway and the Worker both answered the first turn
-  // 200, natively and with no degradation, and the second 422 `unsupported`,
-  // "request is not supported", for x-ai/grok-4.20, grok-4.3 and grok-4.5.
-  // Only grok-4.7's Group binds it. Held to this provider and this client on
-  // purpose: curl resends the whole transcript and is served on the same
-  // route, and the Responses Groups of kimi-k2.6 and both Llamas bind no
-  // continuation capability either and are served, because their answers carry
-  // no state to echo. The first member answers the first turn, so it decides
-  // whether there is state to echo; the refusal comes in public preparation,
-  // before any member is picked, so later members (Azure behind xAI on Grok
-  // 4.3 and 4.20) change nothing as long as none binds the continuation.
+  // turn at admission, 422 `unsupported`, while the first turn is served.
+  // Held to this provider and this client on purpose: curl resends the whole
+  // transcript, and a Chat host's answers carry no state to echo. The first
+  // member answers the first turn, so it decides whether there is state to
+  // echo; the refusal comes in public preparation, before any member is
+  // picked, so later members change nothing unless one binds the continuation.
   const [first] = route?.deployments ?? [];
   if (
     cell.scenario === "non-agent-transcript-replay" &&
@@ -1275,25 +1207,15 @@ function admissionRefusals(
   ) {
     return [providerStateContinuationRefusal(cell, targetKind)];
   }
-  // This client declares a grammar-backed custom tool. The selected Responses
-  // bridge can send plain strings as functions, but cannot enforce its grammar.
   if (
-    cell.client === "copilot-cli" &&
-    cell.protocol === "responses" &&
-    cell.scenario === "agent-tool-turn" &&
-    cell.fidelity === "best_effort" &&
-    route !== undefined &&
-    route.deployments.length > 0 &&
-    route.deployments.every(
-      (deployment) =>
-        deployment.providerId === "xai" &&
-        deployment.providerDialectId === "openai.responses" &&
-        deployment.capabilities.includes("tools.function-roundtrip") &&
-        deployment.degradationIds.includes("custom-tool-as-string-function"),
-    )
-  ) {
-    return [customGrammarRefusal(cell, targetKind)];
-  }
+    first !== undefined &&
+    cell.protocol === "chat-completions" &&
+    (cell.client === "copilot-cli" || cell.client === "stirrup-agent") &&
+    (cell.scenario === "agent-tool-turn" ||
+      isCompactionScenario(cell.scenario)) &&
+    route!.deployments.every((member) => member.requiresExplicitToolChoice)
+  )
+    return [explicitToolChoiceRefusal(cell, targetKind)];
   const customToolRefused = customToolUnadmitted(cell, route);
   // When every member refuses, public admission reports the first member's
   // error. It checks function tools before Copilot's custom tool.
@@ -1323,10 +1245,24 @@ function admissionRefusals(
   // The engine checks a stated effort only after the tools.
   if (toolRefusals.length > 0) return toolRefusals;
   if (copilotEffortUnbound(cell, route)) {
-    return [unboundEffortRefusal(cell, targetKind)];
+    // Again the first member's error: the custom tool another member takes.
+    const tools = route?.deployments.map(({ capabilities }) =>
+      capabilities.includes("tools.custom-roundtrip"),
+    );
+    return [
+      sendsCustomTool(cell) && tools?.[0] === false && tools.includes(true)
+        ? unadmittedCustomToolRefusal(cell, targetKind)
+        : unboundEffortRefusal(cell, targetKind),
+    ];
   }
   return copilotEffortUnadmitted(cell, route)
-    ? [effortValueRefusal(cell, targetKind)]
+    ? [
+        effortValueRefusal(
+          cell,
+          targetKind,
+          first?.reasoningEffortValues?.length === 0,
+        ),
+      ]
     : [];
 }
 
@@ -2112,30 +2048,13 @@ async function resolveScope(
   const rules = Object.freeze([
     ...selectedRules,
     ...admissionRules(cells, { authority, bindings }, validatedTargetKind),
-    ...replayToolRoundtripRules(
-      cells,
-      { authority, bindings },
-      validatedTargetKind,
-      replayReady,
-    ),
   ]);
   const families = new Map(
     cells.map((cell) => [
       cell.id,
       expectedFamily(
         cell,
-        !compactionUnavailable(cell) &&
-          // The run blocks these as a target limitation whatever the kind of
-          // run (run/run.ts blockedToolRoundtripReplay), so, like the
-          // compaction window above, this holds in a gate run too and one
-          // predicate decides both the row and the family.
-          !toolRoundtripReplayUnservable(
-            cell,
-            cellRoute({ authority, bindings }, cell),
-            validatedTargetKind,
-            replayReady,
-          ) &&
-          (gate || compiledAvailable(cell)),
+        !compactionUnavailable(cell) && (gate || compiledAvailable(cell)),
         runtime,
         parityException(cell.id, validatedTargetKind, selectedExceptions) !==
           undefined,
@@ -2297,10 +2216,26 @@ function hostRecordView(
       !group.publicModelId.startsWith("aa/") &&
       group.publicModelId === cell.slug &&
       group.clientDialectId === clientDialectIdForProtocol(cell.protocol);
-  const members = (cell: MatrixCell) =>
-    authority.deploymentGroups
+  const members = (cell: MatrixCell) => {
+    if (isReasoningToolCell(cell)) {
+      const routeAuthority = authority as CompiledAuthorityDocument;
+      const group = compiledRoute(routeAuthority, cell.slug, cell.protocol);
+      const route =
+        group &&
+        reasoningToolRoute(
+          routeAuthority,
+          group,
+          cell.fidelity,
+          cell.reasoningToolEffort,
+        );
+      return (route?.deployments ?? [])
+        .filter((member) => member.providerId === host)
+        .map((member) => member.deploymentId);
+    }
+    return authority.deploymentGroups
       .filter(publicGroupOf(cell))
       .flatMap((group) => group.deploymentIds.filter(hostDeployment));
+  };
   const admits = (cell: MatrixCell, deploymentId: string) =>
     !carriesKnownControls(cell, reasoningEffort) ||
     cellFixtureKeys(cell).every(
@@ -3105,7 +3040,6 @@ export {
   XAI_RECORD_MODEL,
   exchangeCountWarning,
   exclusionRecord,
-  toolRoundtripReplayUnservable,
   landedExchangeMinimum,
   COMPILED_PINNED_CELLS,
   PARITY_EXCEPTIONS,

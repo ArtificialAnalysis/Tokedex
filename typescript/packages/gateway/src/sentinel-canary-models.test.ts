@@ -52,7 +52,8 @@ describe('canary models', () => {
   });
 
   it('passes over a model not served on the OpenAI Chat wire', () => {
-    withoutFirst((deployment) => ({ ...deployment, operations: deployment.operations.map((operation) => ({ ...operation, providerDialectId: 'openai.responses' })) }));
+    // The mock answers OpenAI Chat and Responses, so the model moves to a wire it does not speak.
+    withoutFirst((deployment) => ({ ...deployment, operations: deployment.operations.map((operation) => ({ ...operation, providerDialectId: 'anthropic.messages' })) }));
   });
 
 });

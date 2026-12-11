@@ -1,3 +1,4 @@
+import { FINISH_TOOLS } from "../config/client-tools.ts";
 import {
   COMPACTION_SEED_MARKER,
   COMPACTION_TOOL_SEED_MARKER,
@@ -96,10 +97,29 @@ function failedToolResult(value: unknown): boolean {
   );
 }
 
-function toolResultObject(text: string): Record<string, unknown> | undefined {
+/**
+ * A list of per-command results, as Cline's run_commands answers: records
+ * that carry no content-part `type`, each read as its own tool result.
+ */
+function resultList(value: unknown): value is Record<string, unknown>[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((entry) => record(entry) && !Object.hasOwn(entry, "type"))
+  );
+}
+
+function toolResultObject(
+  text: string,
+): Record<string, unknown> | Record<string, unknown>[] | undefined {
   try {
     const parsed: unknown = JSON.parse(text);
-    return record(parsed) ? parsed : undefined;
+    // Grok serializes its shell result as a JSON string containing the exit status and stdout.
+    if (typeof parsed === "string") {
+      const command = /^exit: (-?\d+)\r?\n([\s\S]*)$/u.exec(parsed);
+      if (command) return { exit_code: Number(command[1]), stdout: command[2] };
+    }
+    return record(parsed) || resultList(parsed) ? parsed : undefined;
   } catch {
     return undefined;
   }
@@ -117,11 +137,15 @@ function toolResultText(value: unknown, envelope?: unknown): string {
       .map((line) => toolResultObject(line) ?? line);
     if (lines.some(failedToolResult)) return "";
     return lines
-      .map((line) => (record(line) ? toolResultText(line) : line))
+      .map((line) => (typeof line === "string" ? line : toolResultText(line)))
       .join("\n");
   }
   if (record(value))
     return toolResultText(value.output ?? value.stdout ?? value.result);
+  if (resultList(value))
+    return value.some(failedToolResult)
+      ? ""
+      : value.map((entry) => toolResultText(entry)).join("\n");
   return Array.isArray(value) ? toolResultText(contentText(value)) : "";
 }
 
@@ -286,7 +310,8 @@ const TOOL_CALL_KEYS = new Set(["agent-tool", "agent-seed-tool"]);
  * loops split on structure: the same tool-marker prompt is the initial turn
  * until the request carries the tool's output, and the wrap-up turn splits
  * again on the client's protocol - a client that advertises a finish tool
- * (Stirrup) expects a finish call, every other client a text answer.
+ * (Stirrup's finish, Cline's submit_and_exit) expects a finish call, every
+ * other client a text answer.
  */
 function classifyExchange(wire: string, body: unknown) {
   const key = exchangeKey(wire, body);
@@ -338,7 +363,9 @@ function exchangeKey(wire: string, body: unknown) {
       )
     )
       return undefined;
-    return advertisedToolNames(wire, body).includes("finish")
+    return advertisedToolNames(wire, body).some((name) =>
+      FINISH_TOOLS.has(name),
+    )
       ? "agent-finish"
       : "agent-post-tool";
   }

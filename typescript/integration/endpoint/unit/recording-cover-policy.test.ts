@@ -1028,9 +1028,9 @@ test("Copilot-only agent keys are covered only where the Group admits Copilot's 
   const domain = effort.compiled.parameterDomainDefinitions.find(
     (entry) => entry.parameterDomainId === domainId,
   )!.domain as { values: string[] };
-  const withoutCopilot = all.filter(
-    (key) => key !== "agent-post-tool" && key !== "agent-seed",
-  );
+  // The headless agents send agent-post-tool on Chat too; the compaction
+  // seed is Copilot's alone there.
+  const withoutCopilot = all.filter((key) => key !== "agent-seed");
   domain.values = ["none", "max"];
   assert.deepEqual(keysFor(effort, model), withoutCopilot);
   // The tools pin, approximated at the effort path, admits Copilot's effort
@@ -1072,14 +1072,11 @@ test("Copilot-only agent keys are covered only where the Group admits Copilot's 
     if (customGroup.deploymentIds.includes(deployment.deploymentId))
       delete (deployment.limits as { contextWindowTokens?: number })
         .contextWindowTokens;
-  assert.deepEqual(
-    keysFor(custom, model),
-    all.filter(
-      (key) =>
-        !["agent-post-tool", "agent-seed", "agent-summarize"].includes(key),
-    ),
+  const withoutCopilotCompaction = all.filter(
+    (key) => !["agent-seed", "agent-summarize"].includes(key),
   );
+  assert.deepEqual(keysFor(custom, model), withoutCopilotCompaction);
   // The engine refuses it on a strict-only route too.
   admission.requestModes = ["strict"];
-  assert.equal(keysFor(custom, model).includes("agent-post-tool"), false);
+  assert.deepEqual(keysFor(custom, model), withoutCopilotCompaction);
 });

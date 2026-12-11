@@ -734,19 +734,52 @@ fn installed_catalogue_validation_pins_the_row_and_the_responses_lane() {
     ));
     let outside = catalogue.with_compiled(compiled).unwrap();
     assert!(crate::bedrock_converse::assert_converse_bindings(&outside).is_err());
-    assert!(crate::catalogue::signed_state_lane(
-        Some("openai.responses"),
-        Some("bedrock.converse")
-    ));
-    for client in ["openai.chat-completions", "anthropic.messages"] {
+    let lane = |client: &str, provider: &str, capabilities: Value| {
+        crate::catalogue::signed_state_lane(Some(client), Some(provider), &capabilities)
+    };
+    let unsigned = json!(["conversation.history", "tools.function-roundtrip"]);
+    for signed in [
+        "reasoning.signed-state",
+        "reasoning.redacted-state",
+        "continuation.signed-tool-state",
+    ] {
+        assert!(lane(
+            "openai.responses",
+            "bedrock.converse",
+            json!([signed])
+        ));
+        for client in ["openai.chat-completions", "anthropic.messages"] {
+            assert!(
+                !lane(client, "bedrock.converse", json!([signed])),
+                "{client} {signed}"
+            );
+        }
+    }
+    for client in [
+        "openai.responses",
+        "openai.chat-completions",
+        "anthropic.messages",
+    ] {
         assert!(
-            !crate::catalogue::signed_state_lane(Some(client), Some("bedrock.converse")),
+            lane(client, "bedrock.converse", unsigned.clone()),
+            "{client}"
+        );
+        // A Group that says nothing about what it admits is read as signed.
+        assert_eq!(
+            lane(client, "bedrock.converse", Value::Null),
+            client == "openai.responses",
             "{client}"
         );
     }
-    assert!(crate::catalogue::signed_state_lane(
-        Some("anthropic.messages"),
-        Some("anthropic.messages")
+    assert!(!lane(
+        "google.generate-content",
+        "bedrock.converse",
+        unsigned
+    ));
+    assert!(lane(
+        "anthropic.messages",
+        "anthropic.messages",
+        json!(["reasoning.signed-state"])
     ));
 }
 

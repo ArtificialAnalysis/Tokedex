@@ -132,13 +132,21 @@ test('base dependency scopes preserve public dispatch and refuse a substituted d
   assert.notEqual(original.wireModelId, 'caller-mutated', 'scoped caller mutations cannot change source authority');
 });
 
-test('agentic cells run each tool-capable provider once and hand a conversation off only within one continuation domain', async () => {
+test('agentic cells cover each tool-capable provider and explicit-selection Chat deployment and hand off within one continuation domain', async () => {
   const { authority, cells } = await qualificationAuthority();
   const agentic = agenticCells(authority, cells);
   assert.equal(new Set(agentic.map((cell) => cell.key)).size, agentic.length);
   const toolCapable = cells.filter((cell) => cell.behaviorBindings.some((binding) => binding.behaviorContractId.includes('function-roundtrip')));
   const own = agentic.filter((cell) => cell.scenario === 'tool-loop' && cell.pin === undefined);
-  assert.deepEqual(own.map((cell) => cell.providerId).sort(), [...new Set(toolCapable.map((cell) => cell.providerId))].sort());
+  const explicitIds = authority.deployments.filter((deployment) => deployment.enabled && deployment.operations.some((op) =>
+    op.providerDialectId === 'openai.chat-completions' && op.requiresExplicitToolChoice && op.effectiveBehaviorBindings.some((b) => b.behaviorContractId.includes('function-roundtrip')))).map((deployment) => deployment.deploymentId);
+  assert.deepEqual(own.filter((cell) => cell.requiresExplicitToolChoice).map((cell) => cell.deploymentId).sort(), explicitIds.sort());
+  assert.deepEqual(new Set(own.map((cell) => cell.providerId)), new Set(toolCapable.map((cell) => cell.providerId)));
+  for (const [provider, members] of Map.groupBy(toolCapable, (cell) => cell.providerId)) {
+    const loops = own.filter((cell) => cell.providerId === provider);
+    assert.ok(loops.filter((cell) => !cell.requiresExplicitToolChoice).length <= 1);
+    assert.equal(Math.max(...loops.map((cell) => cell.limits?.contextWindowTokens ?? 0)), Math.max(...members.map((cell) => cell.limits?.contextWindowTokens ?? 0)));
+  }
   for (const cell of agentic.filter((candidate) => candidate.scenario === 'handoff')) {
     assert.ok(new Set(cell.hops.map((hop) => hop.providerId)).size >= 2);
     assert.equal(new Set(cell.hops.map((hop) => hop.continuationDomainId)).size, 1);

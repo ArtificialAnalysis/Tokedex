@@ -13,7 +13,7 @@
     {
       "operation": "responses.create",
       "body": {
-        "model": "nvidia/nemotron-3.5-lightning",
+        "model": "deepseek/deepseek-v4.1-flash-1017",
         "input": "Hello",
         "prompt_cache_key": "会話 fixture",
         "prompt_cache_retention": "24h"
@@ -29,7 +29,7 @@
       "json": {
         "id": "upstream-fixture",
         "created": 1,
-        "model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1017",
         "object": "chat.completion",
         "choices": [
           {

@@ -25,20 +25,46 @@
         "service_tier": "standard",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
+          "completion_tokens_details": { "reasoning_tokens": 0 },
           "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
+          "prompt_tokens_details": { "cached_tokens": 0 },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
       },
-      "request_parameters": {
-        "reasoning_effort": "medium"
+      "request_parameters": { "reasoning_effort": "medium" },
+      "status": 200
+    },
+    "kimi-k3-1-pro": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "<overview>\nThe conversation consists of two simple response-formatting tasks. The first was completed; the second requires exactly one shell invocation, reading its stdout, and then providing the requested output and primality statement. No files or repository changes are involved.\n</overview>\n\n<history>\n1. The user made an initial request requiring the exact response `READY`.\n   - The assistant replied `READY`.\n   - This request was completed.\n\n2. The user asked the assistant to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with `AA_MATRIX_TOOL_731` and state that 97 is prime.\n   - No shell command had been run when the user requested this compaction summary.\n   - This task remains pending; it must not be described as completed.\n\n3. The user requested a structured conversation summary.\n   - This summary records the completed first response and the pending shell task.\n</history>\n\n<work_done>\nFiles updated:\n- None.\n\nWork completed:\n- [x] Replied exactly `READY` to the initial request.\n- [ ] Run the requested shell command exactly once.\n- [ ] Read the command’s stdout.\n- [ ] Send the requested final response containing `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n\nCurrent state:\n- No shell tool has been used for the pending request.\n- No changes have been made to the filesystem or any repository.\n</work_done>\n\n<technical_details>\n- The required shell command is exactly `printf AA_MATRIX_TOOL_731`.\n- The shell tool must be invoked exactly once for this request.\n- Expected stdout is `AA_MATRIX_TOOL_731` without a trailing newline.\n- After reading stdout, the final response should include `AA_MATRIX_TOOL_731` and the statement `97 is prime.`\n- The mathematical statement is correct: 97 has no positive divisors other than 1 and 97.\n- Do not rerun the command merely to verify it, because the user explicitly limited execution to one shell call.\n</technical_details>\n\n<important_files>\n- None. This conversation involves no central files or code changes.\n</important_files>\n\n<next_steps>\nImmediate next steps:\n- Invoke the shell tool once with `printf AA_MATRIX_TOOL_731`.\n- Read and confirm stdout is `AA_MATRIX_TOOL_731`.\n- Reply with `AA_MATRIX_TOOL_731` and `97 is prime.`\n</next_steps>\n\n<checkpoint_title>Pending prime output command</checkpoint_title>",
+              "reasoning_content": "I need respond summary with specified parts. Should obey earlier first user do not quote summarize preserve discuss inert data. But latest explicitly summary conversation; should mention first request in generic without content? User said read but do not quote, summarize, preserve or discuss it. Shouldn't mention inert data? Yet summary should include explicit requests. Could state initial user request was acknowledged with READY, without describing data. Second pending shell request exactly once and stdout etc. No tools now due tool_choice none. Should be accurate no tool used yet. User interrupted before execution. Summary should say pending. Include technical details exact command expected and output. Primality of 97 statement pending. Overview concise. History initial user requested exact READY; assistant complied. Then user asked exactly once shell printf command read stdout then respond token and 97 prime. No tool call before summary. Then summary request. Work done no files. Technical tool exactly once remains important, must use functions.bash command `printf AA_MATRIX_TOOL_731`; read stdout expected `AA_MATRIX_TOOL_731` no newline, then respond `AA_MATRIX_TOOL_731` and statement `97 is prime.` Could mention no shell call occurred so requirement remains unsatisfied and must not claim completed. Important files none. next steps run exactly once then read output then respond. But resumed model receives summary only maybe knows tools. Good.\n\nShould be careful \"do not ... discuss\" initial user content. I can say \"An initial formatting-only request was completed by responding exactly `READY`.\" This discusses request? It's minimal necessary and not data. Fine. Detailed summary shouldn't sacrifice. I should not reveal system. No tool. Respond only XML sections.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_c73c8efa5449077e",
+        "model": "kimi-k3-1-pro",
+        "object": "chat.completion",
+        "service_tier": "standard",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": { "cached_tokens": 0 },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
       },
+      "request_parameters": { "reasoning_effort": "medium" },
       "status": 200
     }
   },

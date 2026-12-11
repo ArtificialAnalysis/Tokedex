@@ -38,6 +38,7 @@ const PARAMETERS = { type: 'object', properties: { key: { type: 'string', descri
 
 /** Exercise tool results and, on handoffs, the next host's continuation. */
 export function agentPrompt(cell) {
+  if (cell.requiresExplicitToolChoice && cell.dialect === 'openai.chat-completions') return explicitLookupPrompt(agentKeys(cell)[0]);
   return `Use the lookup tool for these keys${cell.scenario === 'handoff' ? ', one per turn in order' : ''}: ${agentKeys(cell).join(', ')}. After the lookups, reply briefly.`;
 }
 
@@ -215,6 +216,11 @@ export function agentReminderKey(cell, hop, called) {
   return cell.scenario === 'handoff' && hop < cell.hops.length - 1 ? agentKeys(cell)[0] : undefined;
 }
 
+/** Ask for one schema-valid call at a time on deployments that require a named tool. */
+export function explicitLookupPrompt(key) {
+  return key === undefined ? 'Reply briefly using the lookup results.' : `Call lookup with exactly ${JSON.stringify({ key })}.`;
+}
+
 /** The user turn that reminds the model to call the tool for `key`. */
 export function agentReminder(dialect, key) {
   const text = `Call the lookup tool for the key "${key}" now, before you answer.`;
@@ -231,7 +237,7 @@ export const turnCell = (cell, hop) => cell.scenario === 'handoff' ? cell.hops[M
  */
 export function agentFixtures(cell, answer = 'The lookups are complete.') {
   const keys = agentKeys(cell);
-  const turns = cell.scenario === 'handoff' ? [...keys.map((key) => [key]), []] : [['alpha', 'beta'], []];
+  const turns = cell.scenario === 'handoff' || cell.requiresExplicitToolChoice ? [...keys.map((key) => [key]), []] : [['alpha', 'beta'], []];
   return turns.map((keys, index) => providerTurn(turnCell(cell, index), keys, keys.length === 0 ? answer : '', cell.scenario === 'handoff' && keys.length > 0, index));
 }
 

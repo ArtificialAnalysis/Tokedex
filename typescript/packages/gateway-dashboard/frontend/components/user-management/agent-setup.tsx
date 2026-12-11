@@ -195,8 +195,6 @@ export function AgentSetupFor({ agent, token, allowedModels, keyPanel, exportHin
         ? agentNoAuthorizedModel(agent)
         : `${agent === 'codex'
           ? 'Codex needs a model on OpenAI Responses that supports its tool namespaces. None is available for this key.'
-          : agent === 'copilot'
-          ? 'Copilot CLI needs a model with a supported thinking effort on Chat Completions and a stateless route. None is available for this key.'
           : `${setup.label} has no supported setup that preserves thinking and stateless requests for this key’s models.`} Choose another agent, such as Pi or OpenCode.`}</p>
     </div>
   );

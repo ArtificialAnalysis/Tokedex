@@ -61,6 +61,18 @@ const CONTENT_PART_VECTORS = JSON.parse(
   readFileSync(new URL('../../../../../conformance/vectors/openai-chat/content-parts.json', import.meta.url), 'utf8')
 ) as ContentPartVectors;
 
+describe('OpenAI Chat cache affinity', () => {
+  const body = { model: 'fixture', messages: [{ role: 'user', content: 'hello' }] };
+
+  it('decodes the session key into shared prompt-cache handling', () => {
+    const decoded = decodeRequest({ ...body, prompt_cache_key: 'client-session' });
+    assert.equal(decoded.providerParams, undefined);
+    assert.deepEqual(decodeChatSdkRequest(decoded.request).promptCache, { key: 'client-session' });
+    assert.equal(decodeChatSdkRequest(decodeRequest({ ...body, prompt_cache_key: null }).request).promptCache, undefined);
+    assert.throws(() => decodeRequest({ ...body, prompt_cache_key: 4 }), WireParseError);
+  });
+});
+
 // `seed` — decode unit. The openai-chat
 // decoder must route a top-level `seed` into the canonical `request.seed` core
 // field AND EXCLUDE it from the provider_params lane (it joins CANONICAL_KEYS —
@@ -501,6 +513,13 @@ describe('openai-chat decodeRequest: assistant tool_calls (string args preserved
       assert.equal(sdk.tools?.[0]?.type, 'function');
     });
 
+    it("holds a public custom tool's grammar as Responses does, which Chat nests", () => {
+      const decoded = decodeRequest({ model: 'm', messages: [{ role: 'user', content: 'hi' }],
+        tools: [{ type: 'custom', custom: { name: 'patch', format: { type: 'grammar', grammar: { syntax: 'lark', definition: 'start: "x"' } } } }] });
+      const admitted = withChatPublicIngress(decodeChatSdkRequest(decoded.request), decoded.rawRequest);
+      assert.deepEqual(admitted.tools, [{ type: 'custom', name: 'patch', format: { type: 'grammar', syntax: 'lark', definition: 'start: "x"' } }]);
+    });
+
     it('adapts OpenAI custom grammar tools to portable string-input tools', () => {
       const request = decodeRequest({
         model: 'm',
@@ -665,6 +684,16 @@ describe('openai-chat assistant ingress for compiled cross-dialect Groups', () =
     for (const state of [{ ...echo, signature: 'signed' }, { ...echo, reasoning_opaque: 'opaque' }]) {
       assert.throws(() => canonicalizeCompiledOpenAiChatRequest(canonical(state), { reasoningEcho: 'replay' }), /\$\.messages/u, JSON.stringify(state));
     }
+  });
+
+  it('accepts echoed stream indices only when they identify the same function call in history', () => {
+    const call = (index: unknown) => ({ id: 'call_one', type: 'function', index, function: { name: 'lookup', arguments: '{}' } });
+    const history = (last: Record<string, unknown>) => ({ messages: [{ role: 'assistant', tool_calls: [call(0), { ...last, id: 'call_two' }] }] });
+    assert.equal(chatPublicIngress(history(call(1))), undefined);
+    for (const index of [0, 2, '1', null]) {
+      assert.deepEqual(chatPublicIngress(history(call(index))), { unrepresentableAssistantFields: true });
+    }
+    assert.deepEqual(chatPublicIngress(history({ ...call(1), signature: 'state' })), { unrepresentableAssistantFields: true });
   });
 
   it('keeps any other assistant state unrepresentable, echo or not', () => {

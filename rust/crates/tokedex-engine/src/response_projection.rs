@@ -14,19 +14,33 @@ const ECHO: &str = "provider.degradation.chat.reasoning_echo_omitted";
 const CIPHERTEXT: &str = "provider.degradation.response.encrypted_reasoning_omitted";
 const SIGNATURE: &str = "provider.degradation.anthropic.thinking_signature_omitted";
 
+pub(super) fn reviews_echo_omission(group: &Value) -> bool {
+    group["projectionContract"]["requestInputOmissions"]
+        .as_array()
+        .is_some_and(|values| {
+            values
+                .iter()
+                .any(|value| value == "chat.unsigned-reasoning-echo")
+        })
+}
+
+/// The xAI domain replays a replayable echo, and any echo its projection cannot omit.
+pub(super) fn replays_reasoning_echo(group: &Value, replayable: bool) -> bool {
+    group["operation"]["continuationDomainId"] == "xai.responses.conversation"
+        && (replayable || !reviews_echo_omission(group))
+}
+
 pub(super) fn omits_reasoning_echo(group: &Value, request: &Value) -> bool {
+    let ingress = request.pointer("/extensions/tokedex.chat-public");
     group["clientDialectId"] == "openai.chat-completions"
         && group["operation"]["providerDialectId"] != "openai.chat-completions"
-        && group["operation"]["continuationDomainId"] != "xai.responses.conversation"
-        && request.pointer("/extensions/tokedex.chat-public/unsignedReasoningEcho")
+        && ingress.and_then(|ingress| ingress.get("unsignedReasoningEcho"))
             == Some(&Value::Bool(true))
-        && group["projectionContract"]["requestInputOmissions"]
-            .as_array()
-            .is_some_and(|values| {
-                values
-                    .iter()
-                    .any(|value| value == "chat.unsigned-reasoning-echo")
-            })
+        && reviews_echo_omission(group)
+        && !replays_reasoning_echo(
+            group,
+            ingress.and_then(|ingress| ingress.get("replayable")) == Some(&Value::Bool(true)),
+        )
 }
 
 pub(super) struct ResponseProjection {
