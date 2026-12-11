@@ -84,12 +84,25 @@ jobs:
           platforms: linux/${{ matrix.arch }}
           load: true
           tags: tokedex-gateway-release:${{ matrix.arch }}
+          build-args: |
+            TOKEDEX_RELEASE=${{ needs.source.outputs.version }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ needs.source.outputs.version }}
           cache-from: type=gha,scope=gateway-release-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=gateway-release-${{ matrix.arch }}
+      - name: Verify gateway release stamp
+        env:
+          RELEASE_VERSION: ${{ needs.source.outputs.version }}
+        run: |
+          docker run --rm --network none --entrypoint node \
+            "tokedex-gateway-release:$ARCH" --input-type=module -e '
+              import assert from "node:assert/strict";
+              import { readFileSync } from "node:fs";
+              const { version } = JSON.parse(readFileSync("dist/release.json", "utf8"));
+              assert.equal(version, process.argv[1]);
+            ' "$RELEASE_VERSION"
       - name: Verify gateway image
         working-directory: typescript
         run: node --import tsx ../docker/verify-compiled-gateway-image.ts --image "tokedex-gateway-release:$ARCH"
