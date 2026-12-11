@@ -98,6 +98,9 @@ export function reasoningInventory() {
     const selected = installed.deploymentGroups.find(group => group.enabled && group.addressable !== false
       && group.clientDialectId === 'openai.responses' && group.operation.providerDialectId === dialect
       && group.deploymentIds.length === 1 && group.capabilities.includes('conversation.history') && addressable(group)
+      // The Messages cases use Anthropic-owned signed and redacted thinking blocks.
+      && (dialect !== 'anthropic.messages' || (group.operation.continuationDomainId === 'anthropic.messages.conversation'
+        && group.capabilities.includes('reasoning.redacted-state') && group.capabilities.includes('reasoning.signed-state')))
       // The Chat cells replay tool calls, so that route must also admit the function round trip.
       && (dialect !== 'openai.chat-completions' || (group.operation.fidelityAdmission.degradationDecisions.some(rule => rule.degradationId === 'drop-foreign-reasoning-replay')
         && group.capabilities.includes('tools.function-roundtrip'))));

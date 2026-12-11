@@ -1,7 +1,7 @@
 {
   "authoring": {
     "catalogue": {
-      "contentDigest": "sha256:6f7ea792309f459021c60e5c3e9710cc1eecd814027c3bac35a28dd6f21834ec",
+      "contentDigest": "sha256:bd34a4c8273ed576a48d7ee86676b62d67f6c326e7049ef8618e631afea0c1af",
       "endpoints": [
         {
           "contextWindowTokens": 1000000,
@@ -21725,17 +21725,28 @@
         },
         {
           "contextWindowTokens": 1000000,
-          "endpointId": "minimax-chat-completions--MiniMax-M4",
+          "endpointId": "minimax-messages--MiniMax-M4",
           "maxOutputTokens": 262144,
           "modelId": "reviewed-release:minimax-m4",
+          "native": {
+            "adapterId": "minimax.messages",
+            "messagesWire": {
+              "adaptiveThinking": "accepted",
+              "disabledThinking": "refused",
+              "midConversationSystem": "absent",
+              "outputEffort": "accepted",
+              "thinkingBlock": "absent",
+              "toolChoice": "unsupported"
+            }
+          },
           "nativeBatch": {
             "sourceUrls": [
-              "https://platform.minimax.io/docs/api-reference/text-chat-openai",
+              "https://platform.minimax.io/docs/api-reference/text-chat-anthropic",
               "https://platform.minimax.io/docs/llms.txt"
             ],
             "status": "unverified"
           },
-          "providerApiId": "minimax-chat-completions",
+          "providerApiId": "minimax-messages",
           "routes": [
             {
               "behaviorBindings": [
@@ -21744,44 +21755,51 @@
                   "parameterBindings": []
                 },
                 {
-                  "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+                  "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
                   "parameterBindings": []
                 },
                 {
-                  "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+                  "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
                   "parameterBindings": []
                 },
                 {
-                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
                   "parameterBindings": [
                     {
-                      "parameterDomainId": "domain.minimax.minimax-m4.chat.reasoning-effort.v1",
+                      "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                      "parameterId": "continuation.signed-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-effort.v1",
                       "parameterId": "reasoning.effort"
+                    },
+                    {
+                      "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-mode.v1",
+                      "parameterId": "reasoning.mode"
                     }
                   ]
                 }
               ],
               "degradationIds": [
-                "drop-anthropic-no-op-beta",
-                "drop-cross-dialect-cache-control",
-                "drop-anthropic-tool-deferral",
-                "drop-request-metadata",
-                "noop-context-management",
-                "default-adaptive-reasoning",
-                "drop-unbound-reasoning-effort",
-                "drop-unbound-reasoning-budget",
-                "noop-omitted-reasoning-display",
-                "drop-unbound-reasoning-display",
                 "drop-reasoning-summary",
-                "drop-document-citations",
-                "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
+                "hoist-non-leading-instruction",
                 "drop-closed-hosted-web-search",
-                "custom-tool-as-string-function",
-                "drop-prompt-cache-hint"
+                "drop-unbound-reasoning-effort",
+                "drop-foreign-reasoning-replay",
+                "custom-tool-as-string-function"
               ],
               "hostDefaultReasoningEffort": "max",
-              "nativeOperationId": "openai.chat-completions.create",
+              "nativeOperationId": "anthropic.messages.create",
               "operationId": "chat.completions"
             }
           ],
@@ -38262,6 +38280,16 @@
         },
         {
           "adapterManifestRef": {
+            "adapterId": "minimax.messages",
+            "adapterVersion": "1.0.0"
+          },
+          "displayName": "MiniMax Messages",
+          "origin": "https://api.minimax.io/anthropic",
+          "providerApiId": "minimax-messages",
+          "providerId": "minimax"
+        },
+        {
+          "adapterManifestRef": {
             "adapterId": "mistral.chat-completions",
             "adapterVersion": "1.0.0"
           },
@@ -38773,17 +38801,17 @@
           "providerId": "zai"
         }
       ],
-      "revision": "sha256:29b7c1b4cc00125002a1ac4e666c402ff0273619d58f351767b277af12ff6592",
+      "revision": "sha256:0f1d914b5ba3b1c4794f623a91c81df29b1b5dcc48e1224ba06f1a3147b8d776",
       "revisionInputs": {
         "generatorContractVersion": "provider-catalogue-generator.v1",
         "kind": "source-projection",
         "selectorDigest": "sha256:492f536531432b1989f779c76281ba2ea5229397c57b6900a61c4215aacaa08f",
-        "sourceSnapshotDigest": "sha256:2defc5d4b62fd3fd387f3673e53b56188e03b5ffbdede0b303c11ded71e8989b"
+        "sourceSnapshotDigest": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97"
       },
       "schemaVersion": "catalogue.v1"
     },
     "tenantConfiguration": {
-      "contentDigest": "sha256:e9616d18b5eee23d8a4bdcc479934e68e69d2ef240dbb6e733f29eac48e42228",
+      "contentDigest": "sha256:bca0e1b288fe11e070a12a66654947052338eda5e507d5d248d3811316a10495",
       "deploymentGroups": [
         {
           "behaviorSelections": [
@@ -57413,19 +57441,23 @@
               "parameterBindings": []
             },
             {
-              "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+              "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
               "parameterBindings": []
             },
             {
-              "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+              "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
               "parameterBindings": []
             },
             {
-              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
               "parameterBindings": [
                 {
-                  "parameterDomainId": "domain.minimax.minimax-m4.chat.reasoning-effort.v1",
+                  "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-effort.v1",
                   "parameterId": "reasoning.effort"
+                },
+                {
+                  "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-mode.v1",
+                  "parameterId": "reasoning.mode"
                 }
               ]
             }
@@ -57433,7 +57465,7 @@
           "clientDialectId": "openai.chat-completions",
           "defaultReasoningEffort": "max",
           "deploymentIds": [
-            "minimax-chat-completions--MiniMax-M4--default"
+            "minimax-messages--MiniMax-M4--default"
           ],
           "discovery": {
             "listed": true
@@ -57468,27 +57500,44 @@
               "parameterBindings": []
             },
             {
-              "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+              "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
               "parameterBindings": []
             },
             {
-              "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+              "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
               "parameterBindings": []
             },
             {
-              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
               "parameterBindings": [
                 {
-                  "parameterDomainId": "domain.minimax.minimax-m4.chat.reasoning-effort.v1",
+                  "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-effort.v1",
                   "parameterId": "reasoning.effort"
+                },
+                {
+                  "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-mode.v1",
+                  "parameterId": "reasoning.mode"
                 }
               ]
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                  "parameterId": "continuation.signed-state-kind"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+              "parameterBindings": []
             }
           ],
           "clientDialectId": "anthropic.messages",
           "defaultReasoningEffort": "max",
           "deploymentIds": [
-            "minimax-chat-completions--MiniMax-M4--default"
+            "minimax-messages--MiniMax-M4--default"
           ],
           "discovery": {
             "listed": true
@@ -57519,31 +57568,48 @@
         {
           "behaviorSelections": [
             {
-              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
-              "parameterBindings": [
-                {
-                  "parameterDomainId": "domain.minimax.minimax-m4.chat.reasoning-effort.v1",
-                  "parameterId": "reasoning.effort"
-                }
-              ]
-            },
-            {
               "behaviorContractId": "behavior.chat.history.v1",
               "parameterBindings": []
             },
             {
-              "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+              "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
               "parameterBindings": []
             },
             {
-              "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+              "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                },
+                {
+                  "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-mode.v1",
+                  "parameterId": "reasoning.mode"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                  "parameterId": "continuation.signed-state-kind"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
               "parameterBindings": []
             }
           ],
           "clientDialectId": "openai.responses",
           "defaultReasoningEffort": "max",
           "deploymentIds": [
-            "minimax-chat-completions--MiniMax-M4--default"
+            "minimax-messages--MiniMax-M4--default"
           ],
           "discovery": {
             "listed": true
@@ -100689,19 +100755,36 @@
                   "parameterBindings": []
                 },
                 {
-                  "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+                  "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
                   "parameterBindings": []
                 },
                 {
-                  "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+                  "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
                   "parameterBindings": []
                 },
                 {
-                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
                   "parameterBindings": [
                     {
-                      "parameterDomainId": "domain.minimax.minimax-m4.chat.reasoning-effort.v1",
+                      "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                      "parameterId": "continuation.signed-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-effort.v1",
                       "parameterId": "reasoning.effort"
+                    },
+                    {
+                      "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-mode.v1",
+                      "parameterId": "reasoning.mode"
                     }
                   ]
                 }
@@ -100711,15 +100794,15 @@
           ],
           "continuationPolicies": [
             {
-              "continuationDomainId": "openai.chat-completions.conversation",
+              "continuationDomainId": "minimax.messages.conversation",
               "continuationPolicyId": "canonical-history",
               "operationId": "chat.completions"
             }
           ],
-          "deploymentId": "minimax-chat-completions--MiniMax-M4--default",
+          "deploymentId": "minimax-messages--MiniMax-M4--default",
           "enabled": true,
-          "endpointId": "minimax-chat-completions--MiniMax-M4",
-          "fidelityPolicyId": "minimax-chat-completions",
+          "endpointId": "minimax-messages--MiniMax-M4",
+          "fidelityPolicyId": "minimax-messages-reviewed-a98596f45f4c0fb3c1adb5d79f0a895dfc1b8d64560fa00133f6eb18ccee165a",
           "limits": {
             "maxNativeAttempts": 1
           },
@@ -116543,6 +116626,45 @@
           "operationApprovals": [
             {
               "approvedDegradationIds": [
+                "drop-reasoning-summary",
+                "flatten-tool-namespace",
+                "hoist-non-leading-instruction",
+                "drop-closed-hosted-web-search",
+                "drop-unbound-reasoning-effort",
+                "custom-tool-as-string-function",
+                "drop-foreign-reasoning-replay"
+              ],
+              "clientDialectId": "openai.responses",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "drop-foreign-reasoning-replay",
+                "hoist-non-leading-instruction"
+              ],
+              "clientDialectId": "anthropic.messages",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "drop-foreign-reasoning-replay"
+              ],
+              "clientDialectId": "openai.chat-completions",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            }
+          ],
+          "policyId": "minimax-messages-reviewed-a98596f45f4c0fb3c1adb5d79f0a895dfc1b8d64560fa00133f6eb18ccee165a",
+          "policyVersion": "fidelity-admission-policy.v1"
+        },
+        {
+          "defaultMode": "best_effort",
+          "mode": "best_effort",
+          "operationApprovals": [
+            {
+              "approvedDegradationIds": [
                 "drop-anthropic-no-op-beta",
                 "drop-cross-dialect-cache-control",
                 "drop-anthropic-tool-deferral",
@@ -120768,7 +120890,7 @@
           "enabledEndpointIds": [
             "minimax-chat-completions--MiniMax-M3",
             "minimax-chat-completions--MiniMax-M3.1-Flash",
-            "minimax-chat-completions--MiniMax-M4"
+            "minimax-messages--MiniMax-M4"
           ],
           "providerId": "minimax",
           "providerTenantId": "minimax-default"
@@ -121118,9 +121240,9 @@
           "providerTenantId": "zai-default"
         }
       ],
-      "revision": "sha256:be5868cafe4b3a4d4f262590281554cbeebcd5b71a7aff450650a050a7c921e5",
+      "revision": "sha256:2ef2f3e2a008524809fd26c04f01ef49be7a5f0d600483fe8a2c23fea5266042",
       "revisionInputs": {
-        "authorityRevision": "sha256:2defc5d4b62fd3fd387f3673e53b56188e03b5ffbdede0b303c11ded71e8989b"
+        "authorityRevision": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97"
       },
       "schemaVersion": "tenant-configuration.v1",
       "tenantId": "production"
@@ -121434,7 +121556,8 @@
         "domain.meta.muse-spark-1-2.chat.reasoning-effort.v1",
         "domain.meta.muse-spark-1-3.chat.reasoning-effort.v1",
         "domain.meta.muse-wonder-1-0.chat.reasoning-effort.v1",
-        "domain.minimax.minimax-m4.chat.reasoning-effort.v1",
+        "domain.minimax.minimax-m4.messages.reasoning-effort.v1",
+        "domain.minimax.minimax-m4.messages.reasoning-mode.v1",
         "domain.mistral.mistral-large-4-0.chat.reasoning-effort.v1",
         "domain.mistral.mistral-small-2603.chat.reasoning-effort.v1",
         "domain.multiverse-computing.glm-5-3.chat.reasoning-effort.v1",
@@ -121589,7 +121712,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:7e5e607dbd09ca9f22fba32d30cdcfdb3c36e7d106592521e9cf9811f689b23f",
+    "contentDigest": "sha256:b11eea3c46cd0b98eec22d43deece8421c981adfc2b0c45734da2bff8163cf66",
     "deploymentGroups": [
       {
         "canonicalModelId": "reviewed-release:agnes-2-5-pro",
@@ -179284,7 +179407,7 @@
         ],
         "clientDialectId": "openai.chat-completions",
         "deploymentIds": [
-          "minimax-chat-completions--MiniMax-M4--default"
+          "minimax-messages--MiniMax-M4--default"
         ],
         "discovery": {
           "listed": true
@@ -179293,33 +179416,37 @@
         "groupId": "minimax-minimax-m4-chat-completions",
         "operation": {
           "clientDialectId": "openai.chat-completions",
-          "continuationDomainId": "openai.chat-completions.conversation",
+          "continuationDomainId": "minimax.messages.conversation",
           "continuationPolicyId": "canonical-history",
           "defaultReasoningEffort": "max",
           "effectiveBehaviorBindings": [
             {
-              "behaviorContractId": "behavior.chat.history.v1",
-              "parameterBindings": []
-            },
-            {
-              "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
-              "parameterBindings": []
-            },
-            {
-              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
               "parameterBindings": [
                 {
-                  "parameterDomainId": "domain.minimax.minimax-m4.chat.reasoning-effort.v1",
+                  "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-effort.v1",
                   "parameterId": "reasoning.effort"
+                },
+                {
+                  "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-mode.v1",
+                  "parameterId": "reasoning.mode"
                 }
               ]
             },
             {
-              "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+              "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.history.v1",
               "parameterBindings": []
             }
           ],
-          "errorContractId": "openai.chat-completions.error.v1",
+          "errorContractId": "anthropic.messages.error.v1",
           "fidelityAdmission": {
             "defaultMode": "strict",
             "degradationDecisions": [],
@@ -179327,13 +179454,13 @@
               "strict"
             ]
           },
-          "nativeOperationId": "openai.chat-completions.create",
+          "nativeOperationId": "anthropic.messages.create",
           "operationId": "chat.completions",
-          "providerDialectId": "openai.chat-completions",
-          "replayContractId": "openai.chat-completions.replay.v1",
-          "requestContractId": "openai.chat-completions.request.v1",
-          "responseContractId": "openai.chat-completions.response.v1",
-          "streamContractId": "openai.chat-completions.stream.v1"
+          "providerDialectId": "anthropic.messages",
+          "replayContractId": "anthropic.messages.replay.v1",
+          "requestContractId": "anthropic.messages.request.v2",
+          "responseContractId": "anthropic.messages.response.v1",
+          "streamContractId": "anthropic.messages.stream.v1"
         },
         "projectionContractRef": {
           "projectionContractId": "gateway.openai-chat.v5",
@@ -179359,14 +179486,16 @@
       {
         "canonicalModelId": "reviewed-release:minimax-m4",
         "capabilities": [
+          "continuation.signed-tool-state",
           "conversation.history",
           "reasoning.control",
+          "reasoning.signed-state",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
         "clientDialectId": "anthropic.messages",
         "deploymentIds": [
-          "minimax-chat-completions--MiniMax-M4--default"
+          "minimax-messages--MiniMax-M4--default"
         ],
         "discovery": {
           "listed": true
@@ -179375,93 +179504,60 @@
         "groupId": "minimax-minimax-m4-messages",
         "operation": {
           "clientDialectId": "anthropic.messages",
-          "continuationDomainId": "openai.chat-completions.conversation",
+          "continuationDomainId": "minimax.messages.conversation",
           "continuationPolicyId": "canonical-history",
           "defaultReasoningEffort": "max",
           "effectiveBehaviorBindings": [
             {
-              "behaviorContractId": "behavior.chat.history.v1",
-              "parameterBindings": []
-            },
-            {
-              "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
-              "parameterBindings": []
-            },
-            {
-              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
               "parameterBindings": [
                 {
-                  "parameterDomainId": "domain.minimax.minimax-m4.chat.reasoning-effort.v1",
+                  "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-effort.v1",
                   "parameterId": "reasoning.effort"
+                },
+                {
+                  "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-mode.v1",
+                  "parameterId": "reasoning.mode"
                 }
               ]
             },
             {
-              "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                  "parameterId": "continuation.signed-state-kind"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.history.v1",
               "parameterBindings": []
             }
           ],
-          "errorContractId": "openai.chat-completions.error.v1",
+          "errorContractId": "anthropic.messages.error.v1",
           "fidelityAdmission": {
             "defaultMode": "best_effort",
             "degradationDecisions": [
-              [
-                "default-adaptive-reasoning",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-anthropic-no-op-beta",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-anthropic-tool-deferral",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-cross-dialect-cache-control",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-document-citations",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
               [
                 "drop-foreign-reasoning-replay",
                 "anthropic.messages",
                 "fidelity-report-header"
               ],
               [
-                "drop-request-metadata",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-unbound-reasoning-budget",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-unbound-reasoning-display",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-unbound-reasoning-effort",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "noop-context-management",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "noop-omitted-reasoning-display",
+                "hoist-non-leading-instruction",
                 "anthropic.messages",
                 "fidelity-report-header"
               ]
@@ -179471,75 +179567,25 @@
               "best_effort"
             ]
           },
-          "nativeOperationId": "openai.chat-completions.create",
+          "nativeOperationId": "anthropic.messages.create",
           "operationId": "chat.completions",
-          "providerDialectId": "openai.chat-completions",
-          "replayContractId": "openai.chat-completions.replay.v1",
-          "requestContractId": "openai.chat-completions.request.v1",
-          "responseContractId": "openai.chat-completions.response.v1",
+          "providerDialectId": "anthropic.messages",
+          "replayContractId": "anthropic.messages.replay.v1",
+          "requestContractId": "anthropic.messages.request.v2",
+          "responseContractId": "anthropic.messages.response.v1",
           "reviewedDegradationApprovalRefs": [
-            [
-              "default-adaptive-reasoning",
-              "anthropic.messages",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-anthropic-no-op-beta",
-              "anthropic.messages",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-anthropic-tool-deferral",
-              "anthropic.messages",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-cross-dialect-cache-control",
-              "anthropic.messages",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-document-citations",
-              "anthropic.messages",
-              "fidelity-report-header"
-            ],
             [
               "drop-foreign-reasoning-replay",
               "anthropic.messages",
               "fidelity-report-header"
             ],
             [
-              "drop-request-metadata",
-              "anthropic.messages",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-unbound-reasoning-budget",
-              "anthropic.messages",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-unbound-reasoning-display",
-              "anthropic.messages",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-unbound-reasoning-effort",
-              "anthropic.messages",
-              "fidelity-report-header"
-            ],
-            [
-              "noop-context-management",
-              "anthropic.messages",
-              "fidelity-report-header"
-            ],
-            [
-              "noop-omitted-reasoning-display",
+              "hoist-non-leading-instruction",
               "anthropic.messages",
               "fidelity-report-header"
             ]
           ],
-          "streamContractId": "openai.chat-completions.stream.v1"
+          "streamContractId": "anthropic.messages.stream.v1"
         },
         "projectionContractRef": {
           "projectionContractId": "gateway.anthropic-messages.v4",
@@ -179565,14 +179611,16 @@
       {
         "canonicalModelId": "reviewed-release:minimax-m4",
         "capabilities": [
+          "continuation.signed-tool-state",
           "conversation.history",
           "reasoning.control",
+          "reasoning.signed-state",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
         "clientDialectId": "openai.responses",
         "deploymentIds": [
-          "minimax-chat-completions--MiniMax-M4--default"
+          "minimax-messages--MiniMax-M4--default"
         ],
         "discovery": {
           "listed": true
@@ -179581,33 +179629,50 @@
         "groupId": "minimax-minimax-m4-responses",
         "operation": {
           "clientDialectId": "openai.responses",
-          "continuationDomainId": "openai.chat-completions.conversation",
+          "continuationDomainId": "minimax.messages.conversation",
           "continuationPolicyId": "canonical-history",
           "defaultReasoningEffort": "max",
           "effectiveBehaviorBindings": [
             {
-              "behaviorContractId": "behavior.chat.history.v1",
-              "parameterBindings": []
-            },
-            {
-              "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
-              "parameterBindings": []
-            },
-            {
-              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
               "parameterBindings": [
                 {
-                  "parameterDomainId": "domain.minimax.minimax-m4.chat.reasoning-effort.v1",
+                  "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-effort.v1",
                   "parameterId": "reasoning.effort"
+                },
+                {
+                  "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-mode.v1",
+                  "parameterId": "reasoning.mode"
                 }
               ]
             },
             {
-              "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                  "parameterId": "continuation.signed-state-kind"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.history.v1",
               "parameterBindings": []
             }
           ],
-          "errorContractId": "openai.chat-completions.error.v1",
+          "errorContractId": "anthropic.messages.error.v1",
           "fidelityAdmission": {
             "defaultMode": "best_effort",
             "degradationDecisions": [
@@ -179627,11 +179692,6 @@
                 "fidelity-report-header"
               ],
               [
-                "drop-prompt-cache-hint",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-reasoning-summary",
                 "openai.responses",
                 "fidelity-report-header"
@@ -179645,6 +179705,11 @@
                 "flatten-tool-namespace",
                 "openai.responses",
                 "fidelity-report-header"
+              ],
+              [
+                "hoist-non-leading-instruction",
+                "openai.responses",
+                "fidelity-report-header"
               ]
             ],
             "requestModes": [
@@ -179652,12 +179717,12 @@
               "best_effort"
             ]
           },
-          "nativeOperationId": "openai.chat-completions.create",
+          "nativeOperationId": "anthropic.messages.create",
           "operationId": "chat.completions",
-          "providerDialectId": "openai.chat-completions",
-          "replayContractId": "openai.chat-completions.replay.v1",
-          "requestContractId": "openai.chat-completions.request.v1",
-          "responseContractId": "openai.chat-completions.response.v1",
+          "providerDialectId": "anthropic.messages",
+          "replayContractId": "anthropic.messages.replay.v1",
+          "requestContractId": "anthropic.messages.request.v2",
+          "responseContractId": "anthropic.messages.response.v1",
           "reviewedDegradationApprovalRefs": [
             [
               "custom-tool-as-string-function",
@@ -179675,11 +179740,6 @@
               "fidelity-report-header"
             ],
             [
-              "drop-prompt-cache-hint",
-              "openai.responses",
-              "fidelity-report-header"
-            ],
-            [
               "drop-reasoning-summary",
               "openai.responses",
               "fidelity-report-header"
@@ -179693,9 +179753,14 @@
               "flatten-tool-namespace",
               "openai.responses",
               "fidelity-report-header"
+            ],
+            [
+              "hoist-non-leading-instruction",
+              "openai.responses",
+              "fidelity-report-header"
             ]
           ],
-          "streamContractId": "openai.chat-completions.stream.v1"
+          "streamContractId": "anthropic.messages.stream.v1"
         },
         "projectionContractRef": {
           "projectionContractId": "gateway.openai-responses.v2",
@@ -284532,58 +284597,86 @@
       },
       {
         "adapterManifestRef": {
-          "adapterId": "minimax.chat-completions",
+          "adapterId": "minimax.messages",
           "adapterVersion": "1.0.0"
         },
         "credentialResolverRef": {
           "kind": "environment",
           "reference": "MINIMAX_API_KEY"
         },
-        "deploymentId": "minimax-chat-completions--MiniMax-M4--default",
+        "deploymentId": "minimax-messages--MiniMax-M4--default",
         "enabled": true,
-        "endpointId": "minimax-chat-completions--MiniMax-M4",
+        "endpointId": "minimax-messages--MiniMax-M4",
         "limits": {
           "contextWindowTokens": 1000000,
           "maxNativeAttempts": 1,
           "maxOutputTokens": 262144
         },
         "modelId": "reviewed-release:minimax-m4",
+        "native": {
+          "adapterId": "minimax.messages",
+          "messagesWire": {
+            "adaptiveThinking": "accepted",
+            "disabledThinking": "refused",
+            "midConversationSystem": "absent",
+            "outputEffort": "accepted",
+            "thinkingBlock": "absent",
+            "toolChoice": "unsupported"
+          }
+        },
         "nativeBatch": {
           "sourceUrls": [
-            "https://platform.minimax.io/docs/api-reference/text-chat-openai",
+            "https://platform.minimax.io/docs/api-reference/text-chat-anthropic",
             "https://platform.minimax.io/docs/llms.txt"
           ],
           "status": "unverified"
         },
         "operations": [
           {
-            "authProfileId": "minimax.bearer",
-            "continuationDomainId": "openai.chat-completions.conversation",
+            "authProfileId": "anthropic.api-key",
+            "continuationDomainId": "minimax.messages.conversation",
             "continuationPolicyId": "canonical-history",
             "effectiveBehaviorBindings": [
               {
-                "behaviorContractId": "behavior.chat.history.v1",
-                "parameterBindings": []
-              },
-              {
-                "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
-                "parameterBindings": []
-              },
-              {
-                "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
                 "parameterBindings": [
                   {
-                    "parameterDomainId": "domain.minimax.minimax-m4.chat.reasoning-effort.v1",
+                    "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-effort.v1",
                     "parameterId": "reasoning.effort"
+                  },
+                  {
+                    "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-mode.v1",
+                    "parameterId": "reasoning.mode"
                   }
                 ]
               },
               {
-                "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                    "parameterId": "continuation.signed-state-kind"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.history.v1",
                 "parameterBindings": []
               }
             ],
-            "errorContractId": "openai.chat-completions.error.v1",
+            "errorContractId": "anthropic.messages.error.v1",
             "fidelityAdmission": {
               "defaultMode": "best_effort",
               "degradationDecisions": [
@@ -284593,33 +284686,13 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "default-adaptive-reasoning",
-                  "anthropic.messages",
-                  "fidelity-report-header"
-                ],
-                [
-                  "drop-anthropic-no-op-beta",
-                  "anthropic.messages",
-                  "fidelity-report-header"
-                ],
-                [
-                  "drop-anthropic-tool-deferral",
-                  "anthropic.messages",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-closed-hosted-web-search",
                   "openai.responses",
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-cross-dialect-cache-control",
-                  "anthropic.messages",
-                  "fidelity-report-header"
-                ],
-                [
-                  "drop-document-citations",
-                  "anthropic.messages",
+                  "drop-foreign-reasoning-replay",
+                  "openai.responses",
                   "fidelity-report-header"
                 ],
                 [
@@ -284629,37 +284702,12 @@
                 ],
                 [
                   "drop-foreign-reasoning-replay",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
-                  "drop-prompt-cache-hint",
-                  "openai.responses",
+                  "openai.chat-completions",
                   "fidelity-report-header"
                 ],
                 [
                   "drop-reasoning-summary",
                   "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
-                  "drop-request-metadata",
-                  "anthropic.messages",
-                  "fidelity-report-header"
-                ],
-                [
-                  "drop-unbound-reasoning-budget",
-                  "anthropic.messages",
-                  "fidelity-report-header"
-                ],
-                [
-                  "drop-unbound-reasoning-display",
-                  "anthropic.messages",
-                  "fidelity-report-header"
-                ],
-                [
-                  "drop-unbound-reasoning-effort",
-                  "anthropic.messages",
                   "fidelity-report-header"
                 ],
                 [
@@ -284673,12 +284721,12 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "noop-context-management",
-                  "anthropic.messages",
+                  "hoist-non-leading-instruction",
+                  "openai.responses",
                   "fidelity-report-header"
                 ],
                 [
-                  "noop-omitted-reasoning-display",
+                  "hoist-non-leading-instruction",
                   "anthropic.messages",
                   "fidelity-report-header"
                 ]
@@ -284689,31 +284737,16 @@
               ]
             },
             "hostDefaultReasoningEffort": "max",
-            "nativeOperationId": "openai.chat-completions.create",
+            "nativeOperationId": "anthropic.messages.create",
             "operationId": "chat.completions",
-            "providerDialectId": "openai.chat-completions",
-            "replayContractId": "openai.chat-completions.replay.v1",
-            "requestContractId": "openai.chat-completions.request.v1",
-            "responseContractId": "openai.chat-completions.response.v1",
+            "providerDialectId": "anthropic.messages",
+            "replayContractId": "anthropic.messages.replay.v1",
+            "requestContractId": "anthropic.messages.request.v2",
+            "responseContractId": "anthropic.messages.response.v1",
             "reviewedDegradationApprovalRefs": [
               [
                 "custom-tool-as-string-function",
                 "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
-                "default-adaptive-reasoning",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-anthropic-no-op-beta",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-anthropic-tool-deferral",
-                "anthropic.messages",
                 "fidelity-report-header"
               ],
               [
@@ -284722,53 +284755,23 @@
                 "fidelity-report-header"
               ],
               [
-                "drop-cross-dialect-cache-control",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-document-citations",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-foreign-reasoning-replay",
                 "anthropic.messages",
                 "fidelity-report-header"
               ],
               [
                 "drop-foreign-reasoning-replay",
-                "openai.responses",
+                "openai.chat-completions",
                 "fidelity-report-header"
               ],
               [
-                "drop-prompt-cache-hint",
+                "drop-foreign-reasoning-replay",
                 "openai.responses",
                 "fidelity-report-header"
               ],
               [
                 "drop-reasoning-summary",
                 "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-request-metadata",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-unbound-reasoning-budget",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-unbound-reasoning-display",
-                "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-unbound-reasoning-effort",
-                "anthropic.messages",
                 "fidelity-report-header"
               ],
               [
@@ -284782,24 +284785,24 @@
                 "fidelity-report-header"
               ],
               [
-                "noop-context-management",
+                "hoist-non-leading-instruction",
                 "anthropic.messages",
                 "fidelity-report-header"
               ],
               [
-                "noop-omitted-reasoning-display",
-                "anthropic.messages",
+                "hoist-non-leading-instruction",
+                "openai.responses",
                 "fidelity-report-header"
               ]
             ],
-            "streamContractId": "openai.chat-completions.stream.v1"
+            "streamContractId": "anthropic.messages.stream.v1"
           }
         ],
-        "providerApiId": "minimax-chat-completions",
-        "providerApiOrigin": "https://api.minimax.io",
+        "providerApiId": "minimax-messages",
+        "providerApiOrigin": "https://api.minimax.io/anthropic",
         "providerId": "minimax",
         "providerTenantId": "minimax-default",
-        "trustedImplementationId": "minimax.openai-compatible",
+        "trustedImplementationId": "minimax.messages",
         "upstreamModelId": "MiniMax-M4",
         "variants": [
           {
@@ -330491,28 +330494,28 @@
         ]
       }
     ],
-    "revision": "sha256:26ae7da763bcf7c0ffb12d3e1af644fd2d3cce35efcd7254b33bc6eec42f7119",
+    "revision": "sha256:216ec54802519b4eff23cab63ab25be55dccbf192c0954f2de53e7e284455549",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:e7f87a0f89abdfc9d998389e9fb7edb9df8bda7cd752cb76c61410d164c41e73",
+      "adapterRegistryDigest": "sha256:0dd1af359daed36b232c0a1e0a896d8df63610bbc8d30f53a5ad331b85af3a63",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:96022ae3065d60ed1722a0c906bc2d8abb499cd7d835f471c4a13e1a70032e7e",
-        "revision": "sha256:3825ee6a4d66bc9e33b41944da9cd4fa5ecd63ff1eb7218dbaeff2d02524ef31"
+        "contentDigest": "sha256:e9ef48e12ea4b09aeabafac89cc6049fac4ccec1ecba7055d37f1f3935cd1a87",
+        "revision": "sha256:c4d81bef1c90c2c3e7885fe7c776287ffa227a774f3b7e29efca0236f4c69280"
       },
-      "catalogueDigest": "sha256:6f7ea792309f459021c60e5c3e9710cc1eecd814027c3bac35a28dd6f21834ec",
+      "catalogueDigest": "sha256:bd34a4c8273ed576a48d7ee86676b62d67f6c326e7049ef8618e631afea0c1af",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "modelGroupStrategyRegistryDigest": "sha256:4be358c9bc135246dde6dfe8f7a0a1eeaffe385cc5d64ea2439952f3f851fbc5",
-      "projectionContractRegistryDigest": "sha256:84d601c9090c66e1106d2dd0ff5e8f791482e9a9315dce3b4a2c7ed8727359c2",
-      "reviewedSourceDigest": "sha256:2defc5d4b62fd3fd387f3673e53b56188e03b5ffbdede0b303c11ded71e8989b",
-      "routingStrategyRegistryDigest": "sha256:20e96698e144fcb002848ff5028b0fad4a504efb83526eb5029fd635141af343",
+      "modelGroupStrategyRegistryDigest": "sha256:c06a2f8ac227106a4fc98f99956a67f3ceb11d65a4c86cdcf04541cc559ce40c",
+      "projectionContractRegistryDigest": "sha256:c864e16295fb8c103f14f6e764a6e42e96dd2a5083a4493f90774e937c8ef1f3",
+      "reviewedSourceDigest": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97",
+      "routingStrategyRegistryDigest": "sha256:3723d969d0bd7c30fcc89c22a9c7e9c2d4be438c569c5d932ece5964d3bb7106",
       "schemaContractVersion": "provider-configuration-schema.v1",
       "selectorDigest": "sha256:492f536531432b1989f779c76281ba2ea5229397c57b6900a61c4215aacaa08f",
-      "tenantConfigurationDigest": "sha256:e9616d18b5eee23d8a4bdcc479934e68e69d2ef240dbb6e733f29eac48e42228"
+      "tenantConfigurationDigest": "sha256:bca0e1b288fe11e070a12a66654947052338eda5e507d5d248d3811316a10495"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
   },
   "modelMetadata": {
-    "contentDigest": "sha256:a0f454151c38714ea4a27cad4176ffaf68c9c3ee5bcbf7d07d94a5783a904934",
+    "contentDigest": "sha256:5107a862a3e51c7f629154c840c352b5b0ea4eb500ff1623bf00ec49291b2024",
     "endpoints": [
       {
         "endpointId": "agnes-ng-chat-completions--agnes-2.5-pro",
@@ -340007,7 +340010,7 @@
         }
       },
       {
-        "endpointId": "minimax-chat-completions--MiniMax-M4",
+        "endpointId": "minimax-messages--MiniMax-M4",
         "prices": {
           "cacheWrite": null,
           "cacheWriteLong": null,
@@ -350159,7 +350162,7 @@
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:e7f87a0f89abdfc9d998389e9fb7edb9df8bda7cd752cb76c61410d164c41e73",
+      "contentDigest": "sha256:0dd1af359daed36b232c0a1e0a896d8df63610bbc8d30f53a5ad331b85af3a63",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -363544,15 +363547,6 @@
                   "parameterBindings": []
                 },
                 {
-                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
-                  "parameterBindings": [
-                    {
-                      "parameterDomainId": "domain.minimax.chat-completions.model-reasoning-effort-ceiling.v1",
-                      "parameterId": "reasoning.effort"
-                    }
-                  ]
-                },
-                {
                   "behaviorContractId": "behavior.chat.file-input.v1",
                   "parameterBindings": []
                 },
@@ -374673,9 +374667,9 @@
           "trustedImplementationId": "zai.messages"
         }
       ],
-      "revision": "sha256:ec26f6039dc463e291cd6432c9a72f69b8a6f7fb3f04b00494f97e489bc344ba",
+      "revision": "sha256:2aaf80003a371f42c5f62bf98702efe8502c7907b740268160ef0f3ccea6e0a6",
       "revisionInputs": {
-        "authorityRevision": "sha256:2defc5d4b62fd3fd387f3673e53b56188e03b5ffbdede0b303c11ded71e8989b"
+        "authorityRevision": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -375675,7 +375669,7 @@
           "semanticOperationId": "responses"
         }
       ],
-      "contentDigest": "sha256:96022ae3065d60ed1722a0c906bc2d8abb499cd7d835f471c4a13e1a70032e7e",
+      "contentDigest": "sha256:e9ef48e12ea4b09aeabafac89cc6049fac4ccec1ecba7055d37f1f3935cd1a87",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -377058,6 +377052,10 @@
               {
                 "providerApiId": "azure-foundry-messages",
                 "upstreamModelId": "claude-sonnet-5-5"
+              },
+              {
+                "providerApiId": "minimax-messages",
+                "upstreamModelId": "MiniMax-M4"
               },
               {
                 "providerApiId": "zai-messages",
@@ -382246,27 +382244,10 @@
         },
         {
           "bindingScope": {
-            "kind": "ceiling-only"
-          },
-          "domain": {
-            "kind": "enum",
-            "values": [
-              "low",
-              "medium",
-              "high",
-              "xhigh",
-              "max"
-            ]
-          },
-          "parameterDomainId": "domain.minimax.chat-completions.model-reasoning-effort-ceiling.v1",
-          "parameterId": "reasoning.effort"
-        },
-        {
-          "bindingScope": {
             "kind": "upstreams",
             "upstreams": [
               {
-                "providerApiId": "minimax-chat-completions",
+                "providerApiId": "minimax-messages",
                 "upstreamModelId": "MiniMax-M4"
               }
             ]
@@ -382281,8 +382262,27 @@
               "max"
             ]
           },
-          "parameterDomainId": "domain.minimax.minimax-m4.chat.reasoning-effort.v1",
+          "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-effort.v1",
           "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "minimax-messages",
+                "upstreamModelId": "MiniMax-M4"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "adaptive"
+            ]
+          },
+          "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-mode.v1",
+          "parameterId": "reasoning.mode"
         },
         {
           "bindingScope": {
@@ -385355,9 +385355,9 @@
           "parameterId": "reasoning.mode"
         }
       ],
-      "revision": "sha256:3825ee6a4d66bc9e33b41944da9cd4fa5ecd63ff1eb7218dbaeff2d02524ef31",
+      "revision": "sha256:c4d81bef1c90c2c3e7885fe7c776287ffa227a774f3b7e29efca0236f4c69280",
       "revisionInputs": {
-        "authorityRevision": "sha256:2defc5d4b62fd3fd387f3673e53b56188e03b5ffbdede0b303c11ded71e8989b"
+        "authorityRevision": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -404425,13 +404425,23 @@
         },
         {
           "adapterManifestRef": {
-            "adapterId": "minimax.chat-completions",
+            "adapterId": "minimax.messages",
             "adapterVersion": "1.0.0"
           },
-          "endpointId": "minimax-chat-completions--MiniMax-M4",
+          "endpointId": "minimax-messages--MiniMax-M4",
           "modelId": "reviewed-release:minimax-m4",
-          "native": null,
-          "providerApiId": "minimax-chat-completions",
+          "native": {
+            "adapterId": "minimax.messages",
+            "messagesWire": {
+              "adaptiveThinking": "accepted",
+              "disabledThinking": "refused",
+              "midConversationSystem": "absent",
+              "outputEffort": "accepted",
+              "thinkingBlock": "absent",
+              "toolChoice": "unsupported"
+            }
+          },
+          "providerApiId": "minimax-messages",
           "routes": [
             {
               "behaviorBindings": [
@@ -404440,44 +404450,51 @@
                   "parameterBindings": []
                 },
                 {
-                  "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+                  "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
                   "parameterBindings": []
                 },
                 {
-                  "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+                  "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
                   "parameterBindings": []
                 },
                 {
-                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
                   "parameterBindings": [
                     {
-                      "parameterDomainId": "domain.minimax.minimax-m4.chat.reasoning-effort.v1",
+                      "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                      "parameterId": "continuation.signed-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-effort.v1",
                       "parameterId": "reasoning.effort"
+                    },
+                    {
+                      "parameterDomainId": "domain.minimax.minimax-m4.messages.reasoning-mode.v1",
+                      "parameterId": "reasoning.mode"
                     }
                   ]
                 }
               ],
               "degradationIds": [
-                "drop-anthropic-no-op-beta",
-                "drop-cross-dialect-cache-control",
-                "drop-anthropic-tool-deferral",
-                "drop-request-metadata",
-                "noop-context-management",
-                "default-adaptive-reasoning",
-                "drop-unbound-reasoning-effort",
-                "drop-unbound-reasoning-budget",
-                "noop-omitted-reasoning-display",
-                "drop-unbound-reasoning-display",
                 "drop-reasoning-summary",
-                "drop-document-citations",
-                "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
+                "hoist-non-leading-instruction",
                 "drop-closed-hosted-web-search",
-                "custom-tool-as-string-function",
-                "drop-prompt-cache-hint"
+                "drop-unbound-reasoning-effort",
+                "drop-foreign-reasoning-replay",
+                "custom-tool-as-string-function"
               ],
               "hostDefaultReasoningEffort": "max",
-              "nativeOperationId": "openai.chat-completions.create",
+              "nativeOperationId": "anthropic.messages.create",
               "operationId": "chat.completions"
             }
           ],
@@ -417941,10 +417958,10 @@
       ]
     },
     "modelGroupStrategy": {
-      "contentDigest": "sha256:4be358c9bc135246dde6dfe8f7a0a1eeaffe385cc5d64ea2439952f3f851fbc5",
-      "revision": "sha256:07ae849b07e03732bd95add33a211a8803179183175b2d68b2e01efd6a3c03a6",
+      "contentDigest": "sha256:c06a2f8ac227106a4fc98f99956a67f3ceb11d65a4c86cdcf04541cc559ce40c",
+      "revision": "sha256:c900e8e844b718cb1cd33fe8f37b055e647cc933b5d7055bbe0e00c57d787410",
       "revisionInputs": {
-        "authorityRevision": "sha256:2defc5d4b62fd3fd387f3673e53b56188e03b5ffbdede0b303c11ded71e8989b"
+        "authorityRevision": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97"
       },
       "schemaVersion": "model-group-strategy-registry-snapshot.v1",
       "strategies": [
@@ -418030,7 +418047,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:84d601c9090c66e1106d2dd0ff5e8f791482e9a9315dce3b4a2c7ed8727359c2",
+      "contentDigest": "sha256:c864e16295fb8c103f14f6e764a6e42e96dd2a5083a4493f90774e937c8ef1f3",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -419894,17 +419911,17 @@
           "trustedImplementationVersion": "2.0.0"
         }
       ],
-      "revision": "sha256:78729a9462f42a7d0009229a30e0a0b8c2ca9b42491bf434ea4107284dfe739e",
+      "revision": "sha256:c5dfb25222b333130fccce3a7504725cc7fdd5a4f23003ea3e7ee839af3f137f",
       "revisionInputs": {
-        "authorityRevision": "sha256:2defc5d4b62fd3fd387f3673e53b56188e03b5ffbdede0b303c11ded71e8989b"
+        "authorityRevision": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:20e96698e144fcb002848ff5028b0fad4a504efb83526eb5029fd635141af343",
-      "revision": "sha256:388fa4b0ae2d8ee1a5d4cf91374218f613a6dd76f863df5031d1f3168ce4e0fe",
+      "contentDigest": "sha256:3723d969d0bd7c30fcc89c22a9c7e9c2d4be438c569c5d932ece5964d3bb7106",
+      "revision": "sha256:f5961b5462e894843ae748299cdd38bccae5182c8ba71878d1322c618309640a",
       "revisionInputs": {
-        "authorityRevision": "sha256:2defc5d4b62fd3fd387f3673e53b56188e03b5ffbdede0b303c11ded71e8989b"
+        "authorityRevision": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [

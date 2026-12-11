@@ -1,6 +1,6 @@
 {
   "schemaVersion": "parity-golden.v1",
-  "case": "catalogue/minimax/minimax-chat-completions-minimax-m4-default/responses-control-responses-stream",
+  "case": "catalogue/minimax/minimax-messages-minimax-m4-default/responses-control-responses-stream",
   "exchanges": [
     {
       "request": {
@@ -11,7 +11,7 @@
           "authorization": "Bearer $api-key"
         },
         "body": {
-          "model": "sdk-qualification-aaecf4d04634862d13719c4e3e66c7fe-responses-control",
+          "model": "sdk-qualification-957b68e700247eacb3e766ea8718e50f-responses-control",
           "input": "Reply ready.",
           "store": false,
           "stream": true
@@ -22,8 +22,9 @@
         "headers": {
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
-          "x-tokedex-deployment": "minimax-chat-completions--MiniMax-M4--default",
+          "x-tokedex-deployment": "minimax-messages--MiniMax-M4--default",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
           "x-tokedex-model": "MiniMax-M4",
           "x-tokedex-provider": "minimax",
           "x-tokedex-strategy": "routing.single.v1"
@@ -36,17 +37,39 @@
               "sequence_number": 0,
               "x-tokedex-fidelity-v1": {
                 "policy": "best_effort",
-                "providerProfileId": "minimax:openai-chat",
+                "providerProfileId": "anthropic:messages",
                 "fidelity": "native",
-                "degradations": []
+                "degradations": [],
+                "issues": [
+                  {
+                    "code": "provider.max_output_tokens.provider_default",
+                    "path": "$.maxOutputTokens",
+                    "feature": "maximum output tokens",
+                    "fidelity": "native",
+                    "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent",
+                    "providerProfileId": "anthropic:messages"
+                  }
+                ]
               },
               "response": {
                 "id": "$identity-0",
                 "object": "response",
-                "created_at": 1,
-                "model": "sdk-qualification-aaecf4d04634862d13719c4e3e66c7fe-responses-control",
+                "created_at": 1767225600,
+                "model": "sdk-qualification-957b68e700247eacb3e766ea8718e50f-responses-control",
                 "status": "in_progress",
-                "output": []
+                "output": [],
+                "usage": {
+                  "input_tokens": 3,
+                  "output_tokens": 0,
+                  "total_tokens": 3,
+                  "input_tokens_details": {
+                    "cached_tokens": 0,
+                    "cache_write_tokens": 0
+                  },
+                  "output_tokens_details": {
+                    "reasoning_tokens": 0
+                  }
+                }
               }
             }
           },
@@ -99,22 +122,10 @@
             }
           },
           {
-            "event": "response.output_text.done",
-            "data": {
-              "type": "response.output_text.done",
-              "sequence_number": 4,
-              "item_id": "$identity-1",
-              "output_index": 0,
-              "content_index": 0,
-              "text": "ready λ",
-              "logprobs": []
-            }
-          },
-          {
             "event": "response.content_part.done",
             "data": {
               "type": "response.content_part.done",
-              "sequence_number": 5,
+              "sequence_number": 4,
               "item_id": "$identity-1",
               "output_index": 0,
               "content_index": 0,
@@ -129,7 +140,7 @@
             "event": "response.output_item.done",
             "data": {
               "type": "response.output_item.done",
-              "sequence_number": 6,
+              "sequence_number": 5,
               "output_index": 0,
               "item": {
                 "type": "message",
@@ -150,13 +161,13 @@
             "event": "response.completed",
             "data": {
               "type": "response.completed",
-              "sequence_number": 7,
+              "sequence_number": 6,
               "response": {
                 "id": "$identity-0",
                 "object": "response",
-                "created_at": 1,
+                "created_at": 1767225600,
                 "completed_at": 1767225600,
-                "model": "sdk-qualification-aaecf4d04634862d13719c4e3e66c7fe-responses-control",
+                "model": "sdk-qualification-957b68e700247eacb3e766ea8718e50f-responses-control",
                 "status": "completed",
                 "output": [
                   {
@@ -195,27 +206,30 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.minimax.io/v1/chat/completions",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
       "body": {
         "model": "MiniMax-M4",
         "messages": [
           {
             "role": "user",
-            "content": "Reply ready."
+            "content": [
+              {
+                "type": "text",
+                "text": "Reply ready."
+              }
+            ]
           }
         ],
-        "stream": true,
-        "stream_options": {
-          "include_usage": true
-        },
-        "reasoning_split": true
+        "max_tokens": 262144,
+        "stream": true
       },
       "headers": {
         "content-type": "application/json"
       },
       "headerNames": [
-        "authorization",
-        "content-type"
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
       ]
     }
   ],
@@ -224,20 +238,42 @@
     "result": [
       {
         "response": {
-          "created_at": 1,
+          "created_at": "$clock",
           "id": "$identity-0",
-          "model": "sdk-qualification-aaecf4d04634862d13719c4e3e66c7fe-responses-control",
+          "model": "sdk-qualification-957b68e700247eacb3e766ea8718e50f-responses-control",
           "object": "response",
           "output": [],
-          "status": "in_progress"
+          "status": "in_progress",
+          "usage": {
+            "input_tokens": 3,
+            "input_tokens_details": {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0
+            },
+            "output_tokens": 0,
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "total_tokens": 3
+          }
         },
         "sequence_number": 0,
         "type": "response.created",
         "x-tokedex-fidelity-v1": {
           "degradations": [],
           "fidelity": "native",
+          "issues": [
+            {
+              "code": "provider.max_output_tokens.provider_default",
+              "feature": "maximum output tokens",
+              "fidelity": "native",
+              "path": "$.maxOutputTokens",
+              "providerProfileId": "anthropic:messages",
+              "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent"
+            }
+          ],
           "policy": "best_effort",
-          "providerProfileId": "minimax:openai-chat"
+          "providerProfileId": "anthropic:messages"
         }
       },
       {
@@ -282,22 +318,13 @@
       {
         "content_index": 0,
         "item_id": "$identity-1",
-        "logprobs": [],
-        "output_index": 0,
-        "sequence_number": 4,
-        "text": "ready λ",
-        "type": "response.output_text.done"
-      },
-      {
-        "content_index": 0,
-        "item_id": "$identity-1",
         "output_index": 0,
         "part": {
           "annotations": [],
           "text": "ready λ",
           "type": "output_text"
         },
-        "sequence_number": 5,
+        "sequence_number": 4,
         "type": "response.content_part.done"
       },
       {
@@ -315,15 +342,15 @@
           "type": "message"
         },
         "output_index": 0,
-        "sequence_number": 6,
+        "sequence_number": 5,
         "type": "response.output_item.done"
       },
       {
         "response": {
           "completed_at": "$clock",
-          "created_at": 1,
+          "created_at": "$clock",
           "id": "$identity-0",
-          "model": "sdk-qualification-aaecf4d04634862d13719c4e3e66c7fe-responses-control",
+          "model": "sdk-qualification-957b68e700247eacb3e766ea8718e50f-responses-control",
           "object": "response",
           "output": [
             {
@@ -354,10 +381,10 @@
             "total_tokens": 5
           }
         },
-        "sequence_number": 7,
+        "sequence_number": 6,
         "type": "response.completed"
       }
     ]
   },
-  "caseDigest": "c74b8a9ef1ce69704fe89a719a5382337f7cb951ec1c633b1a261a68907f24aa"
+  "caseDigest": "5ece84eb5f80b38012612a1d8ea2336b0d6eb1abd02725fe8e2a2ff5cceadcb4"
 }

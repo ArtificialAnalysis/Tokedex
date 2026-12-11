@@ -216,7 +216,7 @@ async function executeCopilot(
     });
   };
   let events;
-  let receipt: string | undefined;
+  let receipt = context.toolReceipt;
   let contractAssertions = {};
   if (compaction) {
     const sessionId = randomUUID();
@@ -264,10 +264,14 @@ async function executeCopilot(
         seedEvents.push(...jsonEvents(compacted.output));
         if (!completedCopilotCompaction(seedEvents))
           throw new Error("native compaction did not complete successfully");
-        const resumed = await run(toolPrompt(), [`--resume=${sessionId}`], {
-          ...context,
-          contextWindow: window!,
-        });
+        const resumed = await run(
+          toolPrompt(context.toolReceipt),
+          [`--resume=${sessionId}`],
+          {
+            ...context,
+            contextWindow: window!,
+          },
+        );
         const continuationEvents = jsonEvents(resumed.output);
         contractAssertions = {
           ...copilotCompactionContract(seedEvents, continuationEvents),
@@ -281,12 +285,17 @@ async function executeCopilot(
         });
       }
     } else {
-      const resumed = await run(toolPrompt(), [`--resume=${sessionId}`]);
+      const resumed = await run(toolPrompt(context.toolReceipt), [
+        `--resume=${sessionId}`,
+      ]);
       events = [...seedEvents, ...jsonEvents(resumed.output)];
     }
   } else {
-    let prompt = toolPrompt();
-    const args: string[] = [];
+    let prompt = toolPrompt(context.toolReceipt);
+    const args: string[] =
+      context.toolReceipt === undefined
+        ? []
+        : ["--allow-tool=shell(cat result.txt)"];
     const readbackSession = shellProfile ? randomUUID() : undefined;
     if (readbackSession !== undefined) {
       receipt = `${TOOL_MARKER}_${randomUUID().slice(0, 8)}`;

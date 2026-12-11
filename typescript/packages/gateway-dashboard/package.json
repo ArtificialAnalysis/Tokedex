@@ -41,6 +41,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "vitest run",
+    "test:client-groups": "vitest run --config vitest.group-clients.config.mts",
     "test:clients": "vitest run --config vitest.clients.config.mts",
     "test:browser": "playwright test",
     "test:operations": "cd ../.. && vitest run --project self-host packages/gateway-dashboard/test/operations-documentation.test.mjs"

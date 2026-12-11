@@ -75,6 +75,10 @@ When you switch **Kimi Code** from OpenAI Responses to Anthropic Messages, start
 
 ## Switch models mid-session
 
+When you switch models in a coding agent, choose the full model ID from the gateway when the picker offers it. Some built-in pickers send the maker’s own model ID. The gateway accepts it when it identifies one model on that API and no model or router already owns the name. Your key needs access to the full gateway model ID. If the name is ambiguous, enter the full ID in the agent’s setup.
+
+In Mirror, save the models file from **Connect your coding agent** and start Mirror with the generated command. In `/model`, choose a gateway model ID directly from the first list. These entries keep the gateway URL and fit the session’s API and limits. Choosing a provider opens that provider’s own picker and can change the server. For a model with different limits, generate its setup in Connect.
+
 The first turn after you change model costs more. The new model has no prompt cache for the conversation, so that turn pays full price for the whole history and takes longer to start. A model from another provider also cannot read the earlier model's reasoning. The generated Claude Code and Codex setups drop that reasoning where the new model offers best effort; other agents—and OpenAI models on OpenAI Responses or recent Claude models on Anthropic Messages—refuse the request, so start a new session when switching providers.
 
 The cost comes once for each new model, because each model keeps its own cache. Later turns read the new model's cache. On Claude models, switching back within the cache lifetime reads the earlier model's cache again.

@@ -19,7 +19,7 @@ export default defineConfig({
     ...runOptions,
     name: '@tokedex/gateway-dashboard:clients',
     dir: ROOT,
-    include: ['test/agent-clients.test.mjs', 'test/headless-agent-clients.test.mjs'],
+    include: ['test/agent-clients.test.mjs', 'test/headless-agent-clients.test.mjs', 'test/strict-agent-client-replay.test.mjs'],
     pool: 'forks',
     // A hang ceiling, not a speed watchdog: one generous limit for every test and hook (AGENTS.md).
     testTimeout: 300_000,

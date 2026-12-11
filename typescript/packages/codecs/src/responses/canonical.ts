@@ -394,7 +394,6 @@ export function assertCompiledOpenAiResponsesNamespacedCustomTools(
   if (!sameNative) customToolFidelityError('$.input', 'cross-native namespaced custom tool round trip');
 
   const additionalIds = new Set<string>();
-  const namespaces = new Set<string>();
   for (const [index, item] of input.entries()) {
     if (item.type !== 'additional_tools') continue;
     const path = `$.input[${index}]`;
@@ -412,11 +411,8 @@ export function assertCompiledOpenAiResponsesNamespacedCustomTools(
       const toolPath = `${path}.tools[${toolIndex}]`;
       const toolRecord = customRecord(tool, toolPath);
       if (toolRecord.type !== 'namespace') customToolFidelityError(toolPath, 'unqualified additional tool family');
-      const config = customRecord(toolRecord.config, `${toolPath}.config`);
-      if (typeof config.name !== 'string' || namespaces.has(config.name)) {
-        customToolFidelityError(`${toolPath}.config.name`, 'ambiguous namespace identity');
-      }
-      namespaces.add(config.name);
+      // OpenAI accepts a namespace declared more than once, in one item or across items:
+      // Codex declares its namespaces again when its tool set changes mid-conversation.
       assertNamespacedCustomToolDefinition(toolRecord, toolPath, 0);
     }
   }

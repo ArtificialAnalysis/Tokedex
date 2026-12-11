@@ -1,10 +1,10 @@
 {
   "schemaVersion": "sdk-provider-facts.v1",
   "revisionInputs": {
-    "runtimeDigest": "sha256:7719c87a90c174830dceec7c8d198d98866c199c97f35fd497ed86db409c0482",
-    "catalogueRevision": "sha256:29b7c1b4cc00125002a1ac4e666c402ff0273619d58f351767b277af12ff6592",
-    "resolvedRoutersDigest": "sha256:8f36e791cc9e1cb99bbed94eba81314c36e75b116930232335b3c7f45aeef71c",
-    "reviewedSupplementDigest": "sha256:286e0e05a7be8dde9cd91bd4b00bd78538bd983df5f0ea80d1d71dd18debb024",
+    "runtimeDigest": "sha256:cbf7ebaa41215d278b4a92cbf9efab833569bd345a39d217623e9535b365dc8b",
+    "catalogueRevision": "sha256:0f1d914b5ba3b1c4794f623a91c81df29b1b5dcc48e1224ba06f1a3147b8d776",
+    "resolvedRoutersDigest": "sha256:515689696ed900c1cd094514bb38a6575a84e3b4361c84c71cea8f4cc71f6b7a",
+    "reviewedSupplementDigest": "sha256:86a245df2d3693f9280cd46ed582f7d349e716f54ac009fc8ae82f13c6f2580e",
     "compatibleHostsDigest": "sha256:f1b13ca1503275ac539028910ed995c5a97469ce1d5df633c5147bad3a3fd006",
     "staticAuthProfilesDigest": "sha256:8b6b697595b42da713f58f215f0257db86dfc9b1c9d4cffae0b2d5f0d0d65209",
     "reservedCredentialsDigest": "sha256:81e1758e7c8ff5a76d766058d9141b818180c41f696d8c07cdcd19df521e4f5e",
@@ -2889,6 +2889,13 @@
     },
     {
       "providerId": "minimax",
+      "trustedImplementationId": "minimax.messages",
+      "origin": "https://api.minimax.io/anthropic",
+      "providerTenantId": "minimax-default",
+      "credential": "MINIMAX_API_KEY"
+    },
+    {
+      "providerId": "minimax",
       "trustedImplementationId": "minimax.openai-compatible",
       "origin": "https://api.minimax.io",
       "providerTenantId": "minimax-default",
@@ -3306,6 +3313,6 @@
       "credential": "ZAI_API_KEY"
     }
   ],
-  "revision": "sha256:290a955ca7ec032fa8370ac1295c90974173c2b79785d65b44487394a5888e71",
-  "contentDigest": "sha256:259aee7d53a37eaa2d564b4f9bce2a76f71df701c462bc00390f79ffd051eed2"
+  "revision": "sha256:201b2a74b8a35d34dfd84f72e516ea740011c14db93aa65af94b42ff7f9e31e7",
+  "contentDigest": "sha256:a0f11d491d10ab1282da8688e088715e6ba9450344d636dfe73e03c5488b3710"
 }

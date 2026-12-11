@@ -80,7 +80,7 @@ type HeadlessAgent = {
    * The answer the run accepts after the tool. A finish-protocol agent
    * (Cline) answers with its finish call, which carries the marker.
    */
-  accepts?: (answer: string) => boolean;
+  accepts?: (answer: string, receipt?: string) => boolean;
   /** A command that stops what the agent leaves running, with its args. */
   cleanup?: (setup: AgentSetup) => string[];
 };
@@ -536,7 +536,8 @@ const HEADLESS_AGENTS: Readonly<Record<HeadlessAgentClient, HeadlessAgent>> =
         prompt,
       ],
       steps: clineSteps,
-      accepts: (submission) => submission.includes(TOOL_MARKER),
+      accepts: (submission, receipt) =>
+        submission.includes(receipt ?? TOOL_MARKER),
     },
   });
 
@@ -589,7 +590,7 @@ async function executeHeadlessAgent(
   // or repeating the user's words cannot satisfy the final answer.
   const receipt = piShellReadback(setup)
     ? String(randomInt(1_000, 10_000))
-    : undefined;
+    : context.toolReceipt;
   const shellAnswer = `${receipt ?? ""}\n97 is prime.\n`;
   if (piShellReadback(setup))
     await writeFile(join(workspace, "input.txt"), shellAnswer, { mode: 0o600 });
@@ -619,11 +620,15 @@ async function executeHeadlessAgent(
   };
   const run = () =>
     agent.acp
-      ? runAcpPrompt(bin, agent.args(setup, toolPrompt()), {
+      ? runAcpPrompt(bin, agent.args(setup, toolPrompt(context.toolReceipt)), {
           ...options,
-          prompt: toolPrompt(),
+          prompt: toolPrompt(context.toolReceipt),
         })
-      : runProcess(bin, agent.args(setup, toolPrompt()), options);
+      : runProcess(
+          bin,
+          agent.args(setup, toolPrompt(context.toolReceipt)),
+          options,
+        );
   const cleanup = agent.cleanup?.(setup);
   const stopAgent = async () => {
     if (cleanup !== undefined)

@@ -10,7 +10,9 @@ import type { ExecutionContext as ExecutionContextType } from "../clients/types.
 
 export type ExecutionContext = ExecutionContextType;
 
-function toolPrompt() {
+function toolPrompt(receipt?: string) {
+  if (receipt !== undefined)
+    return "Use your shell to run `cat result.txt`. Reply with the number it printed and the statement that 97 is prime.";
   return `Use the shell tool exactly once to run \`printf ${TOOL_MARKER}\`. Read stdout, then reply with ${TOOL_MARKER} and the statement that 97 is prime.`;
 }
 

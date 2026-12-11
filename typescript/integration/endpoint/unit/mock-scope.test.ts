@@ -526,6 +526,7 @@ test("scopes cover exactly the runnable matrix, never static cells", async () =>
       matrix.filter(
         (cell) =>
           directSlugs.deepinfra!.includes(cell.slug) &&
+          hostServes("deepinfra", cell) &&
           hostAdmits("deepinfra", cell),
       ),
     ),

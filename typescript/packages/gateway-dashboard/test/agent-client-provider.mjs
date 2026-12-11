@@ -124,7 +124,7 @@ function reply(api, model, { text, call, chatUsageDetails }) {
  * than text, is that call. `onBudgetExhausted` runs once a client sends more
  * than `budget` model requests, which only a client stuck in a loop does.
  */
-export async function startAgentProvider({ model, command, marker, shellCall, finishCall, chatUsageDetails, budget = 30, onBudgetExhausted }) {
+export async function startAgentProvider({ model, command, marker, shellCall, finishCall, answerFromResults, recordedReply, chatUsageDetails, budget = 30, onBudgetExhausted }) {
   const requests = [];
   const errors = [];
   const server = createServer(async (request, response) => {
@@ -139,23 +139,36 @@ export async function startAgentProvider({ model, command, marker, shellCall, fi
         return;
       }
       const body = JSON.parse(text || '{}');
-      if (url.pathname === '/v1/messages/count_tokens') {
+      if (url.pathname.endsWith('/v1/messages/count_tokens')) {
         response.writeHead(200, { 'content-type': 'application/json' }).end('{"input_tokens":20}');
         return;
       }
-      const api = pathApi(url.pathname);
+      const path = url.pathname.replace(/^\/_upstream\/[^/]+/u, '');
+      const native = request.headers['x-replay-dialect'];
+      const api = ({'openai.chat-completions': 'chat', 'openai.responses': 'responses', 'anthropic.messages': 'messages', 'google.generate-content': 'google'})[native] ?? pathApi(path) ?? (answerFromResults && path.endsWith('/chat/completions') ? 'chat' : undefined);
       requests.push({ api, pathname: url.pathname, headers: request.headers, body });
       if (api === undefined) throw new Error(`unexpected request ${request.method} ${url.pathname}`);
       if (requests.length > budget) {
         onBudgetExhausted?.();
         throw new Error(`more than ${budget} model requests`);
       }
-      const tools = offeredTools(body);
-      const returned = toolResults(api, body).some((result) => result.includes(marker));
-      const call = returned
-        ? (finishCall !== undefined && tools.includes(finishCall.name) ? finishCall : undefined)
-        : (tools.includes(shellCall(command).name) ? shellCall(command) : undefined);
-      const answer = reply(api, body.model ?? model, { text: returned ? FINAL_ANSWER : 'Fixture title', call, chatUsageDetails });
+      const tools = api === 'google' ? (body.tools ?? []).flatMap(tool => (tool.functionDeclarations ?? tool.function_declarations ?? []).map(decl => decl.name)) : offeredTools(body);
+      const results = api === 'google' ? (body.contents ?? []).flatMap(item => (item.parts ?? []).flatMap(part => part.functionResponse ? [JSON.stringify(part.functionResponse.response)] : [])) : toolResults(api, body);
+      const final = answerFromResults
+        ? await answerFromResults(results)
+        : results.some((result) => result.includes(marker)) ? FINAL_ANSWER : undefined;
+      const finish = typeof finishCall === 'function' ? finishCall(final) : finishCall;
+      const shell = shellCall(command, tools);
+      const call = final !== undefined
+        ? (finish !== undefined && tools.includes(finish.name) ? finish : undefined)
+        : (tools.includes(shell.name) ? shell : undefined);
+      if (recordedReply) {
+        const served = await recordedReply(api, body, call, final ?? 'Fixture title', request.headers);
+        if (body.stream || path.includes(':streamGenerateContent') || path.endsWith('/invoke-with-response-stream')) response.writeHead(200, { 'content-type': 'text/event-stream' }).end(served.stream);
+        else response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(served.body));
+        return;
+      }
+      const answer = reply(api, body.model ?? model, { text: final ?? 'Fixture title', call, chatUsageDetails });
       if (body.stream === true) {
         response.writeHead(200, { 'content-type': 'text/event-stream' });
         response.end(answer.events.map(({ event, data }) => `${event === undefined ? '' : `event: ${event}\n`}data: ${JSON.stringify(data)}\n\n`).join('')

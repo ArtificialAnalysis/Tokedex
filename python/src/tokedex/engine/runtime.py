@@ -2741,27 +2741,31 @@ class CompiledEngine:
             None,
         )
 
-    def _available_transport(
-        self, group: Json, pinned: str | None = None, pin: tuple[str, ...] | None = None
-    ) -> Json:
+    def _enabled_transport_alternate(self, group: Json) -> Json | None:
         alternate_id = group.get("routing", {}).get("whenUnavailableGroupId")
         if alternate_id is None:
-            return group
+            return None
         other = self._groups[alternate_id]
-        if (
-            other.get("addressable") is not False
-            or not other["enabled"]
-            or any(
-                other[key] != group[key]
-                for key in (
-                    "publicModelId",
-                    "canonicalModelId",
-                    "clientDialectId",
-                    "projectionContract",
-                )
+        if not other["enabled"]:
+            return None
+        if other.get("addressable") is not False or any(
+            other[key] != group[key]
+            for key in (
+                "publicModelId",
+                "canonicalModelId",
+                "clientDialectId",
+                "projectionContract",
             )
         ):
             raise GatewayError("Configuration", "provider route leaves its model or client API")
+        return other
+
+    def _available_transport(
+        self, group: Json, pinned: str | None = None, pin: tuple[str, ...] | None = None
+    ) -> Json:
+        other = self._enabled_transport_alternate(group)
+        if other is None:
+            return group
         if pinned is not None:
             return other if pinned in other["deploymentIds"] else group
 
@@ -3338,6 +3342,33 @@ class CompiledEngine:
                 request["fidelity"] = policy
         # The Group's own projection, before any history item is dropped.
         namespaces = flatten_tool_namespaces(request, group, policy)
+        maximum = deployment["limits"].get("maxOutputTokens")
+        requested = request.get("maxOutputTokens")
+        if requested is not None and maximum is not None and requested > maximum:
+            raise FidelityError(
+                [
+                    FidelityIssue(
+                        path="$.maxOutputTokens",
+                        feature="Requested output exceeds the deployment maximum",
+                    )
+                ],
+                "request",
+            )
+        caps = (
+            self._capabilities(group["operation"], group)
+            if deployment.get("_custom")
+            else self._member_capabilities(group, deployment)
+        )
+        request, losses = project_request(
+            request,
+            deployment,
+            own,
+            caps,
+            policy,
+            defaulted=defaulted,
+            preserved=preserved,
+            betas=betas,
+        )
         if deployment["operation"].get("requiresExplicitToolChoice") and request.get("tools"):
             choice = request.get("toolChoice")
             if (
@@ -3368,33 +3399,6 @@ class CompiledEngine:
                 ],
                 "request",
             )
-        maximum = deployment["limits"].get("maxOutputTokens")
-        requested = request.get("maxOutputTokens")
-        if requested is not None and maximum is not None and requested > maximum:
-            raise FidelityError(
-                [
-                    FidelityIssue(
-                        path="$.maxOutputTokens",
-                        feature="Requested output exceeds the deployment maximum",
-                    )
-                ],
-                "request",
-            )
-        caps = (
-            self._capabilities(group["operation"], group)
-            if deployment.get("_custom")
-            else self._member_capabilities(group, deployment)
-        )
-        request, losses = project_request(
-            request,
-            deployment,
-            own,
-            caps,
-            policy,
-            defaulted=defaulted,
-            preserved=preserved,
-            betas=betas,
-        )
         admit_replay_capabilities(
             request, deployment["operation"]["providerDialectId"], group["groupId"], caps
         )
@@ -5214,7 +5218,13 @@ class CompiledEngine:
         except (GatewayError, FidelityError):
             # The route's own refusal follows when candidates are planned.
             return True
-        return any(supports_tool_custody(group) for group in groups)
+        for group in groups:
+            if supports_tool_custody(group):
+                return True
+            alternate = self._enabled_transport_alternate(group)
+            if alternate is not None and supports_tool_custody(alternate):
+                return True
+        return False
 
     async def _open_tool_custody(
         self,

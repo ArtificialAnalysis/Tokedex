@@ -275,6 +275,8 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
   { providerId: 'minimax', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'minimax-chat-completions', models: new Map([
     ['MiniMax-M3', ['image']],
     ['MiniMax-M3.1-Flash', ['image']],
+  ]) },
+  { providerId: 'minimax', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'minimax-messages', models: new Map([
     ['MiniMax-M4', []],
   ]) },
   { providerId: 'mistral', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'mistral-chat-completions', models: new Map([

@@ -150,6 +150,8 @@ export interface AgentSetupContext {
   readonly token: string | null;
   /** Controls from the gateway's compiled catalogue, never guessed from a model's name. */
   readonly catalogue?: readonly CatalogueModelRow[];
+  /** The public model IDs the setup's key may call. */
+  readonly allowedModels?: readonly string[] | null;
 }
 
 /** A client-oriented tab containing all its setup steps. */
@@ -473,9 +475,9 @@ function setupPrompt({ label, base, api, model, steps, finish, desktop }: {
   return lines.join('\n');
 }
 
-/** A model id as a config's own name for it (OpenCode's model key, Grok Build's model table), which must not hold a slash. */
-function slug(model: string): string {
-  return model.replace(/[^A-Za-z0-9._-]+/g, '-');
+/** A slash-free local picker key. Percent-encoding also escapes literal percent signs in model IDs. */
+function modelConfigKey(model: string): string {
+  return encodeURIComponent(model);
 }
 
 const json = (value: unknown) => JSON.stringify(value, null, 2);
@@ -486,7 +488,7 @@ export function agentSetups(context: AgentSetupContext): readonly AgentSetup[] {
 }
 
 /** One harness's setup for this gateway. */
-export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue }: AgentSetupContext): AgentSetup {
+export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue, allowedModels }: AgentSetupContext): AgentSetup {
   const base = origin.replace(/\/+$/, '');
   const defaultApi = CODING_AGENT_APIS[id];
   const selectedApi = models[defaultApi] === null ? codingAgentApis(id).find((candidate) => models[candidate] !== null) ?? defaultApi : defaultApi;
@@ -687,6 +689,29 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
       if (api === 'messages') {
         // Copilot CLI accepts an Anthropic origin and appends /v1/messages. Its default output budget is 8192.
         const cap = Math.min(8192, outputCap(profile, 8192) ?? 8192);
+        // With an unknown router alias, Copilot's environment-only provider turns an
+        // explicit effort into a manual token budget. Native adaptive routes need the named effort.
+        const nativeEfforts = profile?.providerDialectIds.includes(CLIENT_DIALECTS.messages) && profile.reasoningModes.includes('adaptive')
+          ? agentThinkingEfforts(id, profile.reasoningEfforts) : [];
+        const nativeEffort = thinkingEffort(nativeEfforts);
+        if (nativeEffort !== undefined) {
+          const modelKey = modelConfigKey(model);
+          const config = json({
+            providers: [{ name: 'tokedex', type: 'anthropic', baseUrl: base, apiKeyCommand: `printenv ${KEY_VARIABLE}`, headers }],
+            models: [{ id: modelKey, provider: 'tokedex', wireModel: model, maxOutputTokens: cap,
+              ...(profile?.contextWindowTokens === undefined ? {} : { maxPromptTokens: profile.contextWindowTokens - cap }),
+              capabilities: { supports: { adaptive_thinking: 'required', reasoning_effort: nativeEfforts } } }],
+          });
+          const launch = [
+            'export COPILOT_PROVIDERS_CONFIG="$HOME/.copilot/tokedex-providers.json"',
+            `export COPILOT_MODEL=${shellQuote('tokedex/' + modelKey)}`,
+            `copilot --reasoning-effort ${nativeEffort}${singleTool ? ' --available-tools=bash' : ''}`,
+          ].join('\n');
+          return setup(true, [
+            plain('config', 'Save as ~/.copilot/tokedex-providers.json', 'json', config),
+            keyed('command', 'After saving the provider config, start Copilot CLI 1.0.122 or later.', 'shell', token, shellQuote, '', exportingKey(token, launch)),
+          ]);
+        }
         return setup(true, [keyed('command', 'Run in your terminal with Copilot CLI 1.0.122 or later. The router selects the thinking effort.', 'shell', token, shellQuote, ENV_KEY, (key) => [
           'env COPILOT_PROVIDER_TYPE=anthropic',
           `COPILOT_PROVIDER_BASE_URL=${shellQuote(base)}`,
@@ -743,7 +768,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
         ? 'Cursor cannot reach this address. Use a public HTTPS gateway URL with the Cursor editor.'
         : 'Use these settings in the Cursor editor with a public HTTPS gateway URL.'}`);
     case 'opencode': {
-      const key = slug(model);
+      const key = modelConfigKey(model);
       const shellGuide = api === 'chat' && profile?.requiresExplicitToolChoice
         ? ` For a single shell command, set up the tokedex-shell-action agent and plugin using ${base}/docs/coding-agents#when-the-model-requires-a-named-tool.`
         : '';
@@ -829,7 +854,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
       ]);
     }
     case 'grok-build': {
-      const key = slug(model);
+      const key = modelConfigKey(model);
       // --tools Shell still exposes background jobs and MCP helpers in the unified client.
       const launch = singleTool
         ? 'grok --tools Shell --disallowed-tools Await,GetMcpTools,ListMcpResources,FetchMcpResource,CallMcpTool --disable-web-search'
@@ -845,7 +870,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
         '',
         `[model.${JSON.stringify(key)}]`,
         `model = ${JSON.stringify(model)}`,
-        'name = "Tokedex"',
+        `name = ${JSON.stringify(model)}`,
         `base_url = ${JSON.stringify(`${base}/v1`)}`,
         `api_backend = ${JSON.stringify(api === 'responses' ? 'responses' : 'chat_completions')}`,
         'reasoning_summary = "none"',
@@ -902,7 +927,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
       ]);
     }
     case 'mistral-vibe': {
-      const alias = slug(model);
+      const alias = modelConfigKey(model);
       const toml = [
         `active_model = ${JSON.stringify(alias)}`,
         '',
@@ -991,6 +1016,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
     }
     case 'mirror': {
       const nativeApi = api === 'responses' ? 'openai-responses' : 'openai-chat-completions';
+      const providerEnv = api === 'responses' ? 'OPENAI' : 'OPENROUTER';
       const limits = [
         ...(outputCap(profile, 64000) === undefined ? [] : [`  --max-tokens ${outputCap(profile, 64000)}`]),
         ...(profile?.contextWindowTokens === undefined ? [] : [`  --context-window ${profile.contextWindowTokens}`]),
@@ -1005,11 +1031,22 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
           ),
         ], 'This route accepts one tool. Mirror’s bundled HTTP worker exposes Bash alone and runs commands without approval. Use it in an isolated sandbox. The Connect a coding agent guide explains how to locate the worker and send a task.');
       }
+      // Mirror keeps the session's tool set and token limits when switching models.
+      const maxTokens = outputCap(profile, 64000) ?? 64000;
+      const compatible = catalogue?.filter((candidate) => {
+        const target = candidate.clientProfiles?.[CLIENT_DIALECTS[api]];
+        return compatibleAgentApi(id, candidate, api) && target?.maxToolDefinitions !== 1
+          && (effort === undefined || target?.reasoningEfforts.includes(effort))
+          && maxTokens <= (outputCap(target, 64000) ?? 64000)
+          && (profile?.contextWindowTokens ?? 0) <= (target?.contextWindowTokens ?? Infinity);
+      }) ?? [];
+      const picker = catalogueCandidates(compatible, api, allowedModels);
+      const ids = catalogue === undefined ? [model] : picker.map((candidate) => candidate.id);
+      const file = '~/.mirror/tokedex-models.json';
       return setup(false, [
-        // Mirror reads Responses credentials from OpenAI's environment variable. It sends
-        // effort max and 64000 output tokens unless told otherwise; effort none sends no effort.
-        keyed('command', 'In a terminal: starts Mirror on this gateway', 'shell', token, shellQuote, ENV_KEY, (apiKey) =>
-          [`${api === 'responses' ? 'OPENAI' : 'OPENROUTER'}_API_KEY=${apiKey} mirror`, `  --api ${nativeApi}`, `  --base-url ${base}/v1`,
+        plain('config', `Save as ${file}`, 'json', json(ids.map((id) => ({ id, label: id, api: nativeApi, base_url: base + '/v1' })))),
+        keyed('command', 'In a terminal, once the models file is saved', 'shell', token, shellQuote, ENV_KEY, (apiKey) =>
+          [`MIRROR_MODELS_CONFIG="$HOME/.mirror/tokedex-models.json" ${providerEnv}_BASE_URL=${shellQuote(base + '/v1')} ${providerEnv}_API_KEY=${apiKey} mirror`, `  --api ${nativeApi}`, `  --base-url ${shellQuote(base + '/v1')}`,
             `  --model ${shellQuote(model)}`, `  --reasoning-effort ${effort ?? 'none'}`, ...limits].join(' \\\n'),
         ),
       ]);

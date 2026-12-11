@@ -18,6 +18,8 @@ export type ShadowRouterDefinition = Pick<ModelGroup, 'modelGroupId' | 'publicMo
    * a held model is reported as an exclusion, never ranked.
    */
   readonly heldModels?: readonly { readonly modelId: string; readonly reason: string }[];
+  /** The reviewed address to use when multiple public Groups serve a release on the same dialect. */
+  readonly preferredAddresses?: Readonly<Record<string, string>>;
 };
 
 /** The portable view of the separately build-sealed lifecycle facts. */
@@ -163,6 +165,11 @@ export function resolveShadowRouterPool(input: {
     exclude(modelId, 'retired-endpoint', dialects.filter((dialect) => retired.has(`${modelId}\0${dialect}`) && !own.has(`${modelId}\0${dialect}`)));
     const groupsByDialect = dialects.map((dialect) => {
       const entries = own.get(`${modelId}\0${dialect}`) ?? [];
+      const preferred = definition.preferredAddresses?.[modelId];
+      if (entries.length > 1 && preferred !== undefined) {
+        const matching = entries.filter((group) => group.publicModelId === preferred);
+        if (matching.length === 1) return matching[0];
+      }
       if (entries.length > 1) ambiguities.push({ modelId, clientDialectId: dialect, groupIds: entries.map((group) => group.groupId).sort() });
       return entries.length === 1 ? entries[0] : undefined;
     });
@@ -200,7 +207,7 @@ export function resolveShadowRouterPool(input: {
     return deploymentGroups.length === 0 ? [] : [{ modelId, deploymentGroups }];
   });
   if (members.length === 0) return { state: 'unavailable', code: 'no-candidates', diagnostics: ['No qualifying own Groups on any required dialect'], ambiguities, exclusions };
-  const { clientDialectIds: _dialects, capabilities: _capabilities, heldModels: _held, strategyRef, ...policy } = definition;
+  const { clientDialectIds: _dialects, capabilities: _capabilities, heldModels: _held, preferredAddresses: _addresses, strategyRef, ...policy } = definition;
   const capacity = modelGroupAttemptBudgetMaximum(strategy.maximumNativeAttempts, dialects.map((dialect) => members.flatMap((member) =>
     member.deploymentGroups.filter((entry) => entry.clientDialectId === dialect).map((entry) => groups.get(entry.groupId)!.totalNativeAttemptCeiling)))
     .filter((ceilings) => ceilings.length > 0));

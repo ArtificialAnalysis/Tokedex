@@ -1,0 +1,72 @@
+{
+  "key": "agent-post-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "minimax",
+  "responses": {
+    "MiniMax-M4": {
+      "body": {
+        "base_resp": {
+          "status_code": 0,
+          "status_msg": ""
+        },
+        "content": [
+          {
+            "signature": "MOCKENC:843096f5a4c37dfc0",
+            "thinking": "Now reply with token and statement 97 is prime. Exact perhaps \"AA_MATRIX_TOOL_731\\n97 is prime.\"",
+            "type": "thinking"
+          },
+          {
+            "text": "AA_MATRIX_TOOL_731\n\n97 is prime.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_843096f5a4c37dfc",
+        "model": "MiniMax-M4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 29
+          }
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "MiniMax-M4+thinking": {
+      "body": {
+        "content": [
+          {
+            "text": "AA_MATRIX_TOOL_731\n\n97 is prime.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_843096f5a4c37dfc",
+        "model": "MiniMax-M4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

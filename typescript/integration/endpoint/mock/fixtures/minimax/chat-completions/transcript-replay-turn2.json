@@ -85,46 +85,6 @@
       },
       "request_parameters": {},
       "status": 200
-    },
-    "MiniMax-M4": {
-      "body": {
-        "base_resp": {
-          "status_code": 0,
-          "status_msg": ""
-        },
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "message": {
-              "audio_content": "",
-              "content": "The project codename is **violet-731**.",
-              "name": "MiniMax AI",
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_b2dc3d4b0718afee",
-        "input_sensitive": false,
-        "input_sensitive_type": 0,
-        "model": "MiniMax-M4",
-        "object": "chat.completion",
-        "output_sensitive": false,
-        "output_sensitive_int": 0,
-        "output_sensitive_type": 0,
-        "usage": {
-          "completion_tokens": 0,
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "total_characters": 0,
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

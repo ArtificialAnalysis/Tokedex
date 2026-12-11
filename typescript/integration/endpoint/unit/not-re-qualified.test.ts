@@ -83,10 +83,7 @@ test("the NOT REPRESENTABLE inventory is pinned apart and may only shrink", () =
   // Separately pinned: its cells keep every fixture they need, so it can't
   // borrow the NOT QUALIFIED inventory's missing coordinates.
   const allowedCells = new Set(
-    [
-      ["minimax/minimax-m4", "MiniMax-M4"],
-      ["sarvamai/sarvam-105b", "sarvam-105b"],
-    ].flatMap(([slug, model]) =>
+    [["sarvamai/sarvam-105b", "sarvam-105b"]].flatMap(([slug, model]) =>
       ["strict", "best_effort"].map(
         (fidelity) =>
           `agent-native-compaction::stirrup-agent::chat-completions::${slug}::${fidelity} ${model}`,

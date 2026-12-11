@@ -136,7 +136,17 @@ impl CompiledEngine {
                 options.messages_request.as_ref().map(|_| "high"),
             )
             .map_or(true, |targets| {
-                targets.iter().any(crate::tool_custody::supports)
+                targets.iter().any(|target| {
+                    crate::tool_custody::supports(&target.group)
+                        || target.group["routing"]
+                            .get("whenUnavailableGroupId")
+                            .is_some_and(|id| {
+                                self.enabled_capability_group(&target.group, id)
+                                    .ok()
+                                    .flatten()
+                                    .is_some_and(crate::tool_custody::supports)
+                            })
+                })
             })
         };
         let public_tool_record = if crate::tool_custody::has_handles(&request) && custody_holder() {
@@ -462,7 +472,7 @@ impl CompiledEngine {
         }
         if let Some(record) = &public_tool_record {
             targets.retain(|target| {
-                crate::tool_custody::supports(target)
+                crate::tool_custody::supports(&target.group)
                     && target.deployment["deploymentId"] == record.deployment_id
                     && target.group["groupId"] == record.response["groupId"]
             });

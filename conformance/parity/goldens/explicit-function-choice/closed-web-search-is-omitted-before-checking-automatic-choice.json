@@ -1,6 +1,6 @@
 {
   "schemaVersion": "parity-golden.v1",
-  "case": "catalogue/minimax/minimax-chat-completions-minimax-m4-default/responses-control-responses-create",
+  "case": "explicit-function-choice/closed-web-search-is-omitted-before-checking-automatic-choice",
   "exchanges": [
     {
       "request": {
@@ -8,29 +8,37 @@
         "path": "/v1/responses",
         "headers": {
           "content-type": "application/json",
-          "authorization": "Bearer $api-key"
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
         },
         "body": {
-          "model": "sdk-qualification-aaecf4d04634862d13719c4e3e66c7fe-responses-control",
-          "input": "Reply ready.",
-          "store": false
+          "model": "google/gemma-3-4b-it",
+          "input": "Call lookup.",
+          "max_output_tokens": 64,
+          "tools": [
+            {
+              "type": "web_search",
+              "external_web_access": false
+            }
+          ]
         }
       },
       "response": {
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "minimax-chat-completions--MiniMax-M4--default",
+          "x-tokedex-deployment": "deepinfra-chat-completions--google/gemma-3-4b-it--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-model": "MiniMax-M4",
-          "x-tokedex-provider": "minimax",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.hosted_web_search_omitted\",\"path\":\"$.tools\",\"feature\":\"closed hosted web search\",\"action\":\"omit\",\"source\":\"closed hosted web search\",\"target\":\"omitted\",\"reason\":\"The caller closed the search tool to the public web, so the target loses only a tool it could not host.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"deepinfra:openai-chat\"}",
+          "x-tokedex-model": "google/gemma-3-4b-it",
+          "x-tokedex-provider": "deepinfra",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
           "id": "$identity-0",
           "object": "response",
           "created_at": 1,
-          "model": "sdk-qualification-aaecf4d04634862d13719c4e3e66c7fe-responses-control",
+          "model": "google/gemma-3-4b-it",
           "status": "completed",
           "output": [
             {
@@ -61,9 +69,19 @@
           },
           "x-tokedex-fidelity-v1": {
             "policy": "best_effort",
-            "providerProfileId": "minimax:openai-chat",
-            "fidelity": "native",
-            "degradations": []
+            "providerProfileId": "deepinfra:openai-chat",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.openai.hosted_web_search_omitted",
+                "path": "$.tools",
+                "feature": "closed hosted web search",
+                "action": "omit",
+                "source": "closed hosted web search",
+                "target": "omitted",
+                "reason": "The caller closed the search tool to the public web, so the target loses only a tool it could not host."
+              }
+            ]
           }
         }
       }
@@ -72,16 +90,17 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.minimax.io/v1/chat/completions",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
       "body": {
-        "model": "MiniMax-M4",
+        "model": "google/gemma-3-4b-it",
         "messages": [
           {
             "role": "user",
-            "content": "Reply ready."
+            "content": "Call lookup."
           }
         ],
-        "reasoning_split": true,
+        "max_completion_tokens": 64,
+        "tools": [],
         "stream": false
       },
       "headers": {
@@ -98,7 +117,7 @@
     "result": {
       "created_at": 1,
       "id": "$identity-0",
-      "model": "sdk-qualification-aaecf4d04634862d13719c4e3e66c7fe-responses-control",
+      "model": "google/gemma-3-4b-it",
       "object": "response",
       "output": [
         {
@@ -129,12 +148,22 @@
         "total_tokens": 5
       },
       "x-tokedex-fidelity-v1": {
-        "degradations": [],
-        "fidelity": "native",
+        "degradations": [
+          {
+            "action": "omit",
+            "code": "provider.degradation.openai.hosted_web_search_omitted",
+            "feature": "closed hosted web search",
+            "path": "$.tools",
+            "reason": "The caller closed the search tool to the public web, so the target loses only a tool it could not host.",
+            "source": "closed hosted web search",
+            "target": "omitted"
+          }
+        ],
+        "fidelity": "lossy_transform",
         "policy": "best_effort",
-        "providerProfileId": "minimax:openai-chat"
+        "providerProfileId": "deepinfra:openai-chat"
       }
     }
   },
-  "caseDigest": "b2fb55c92e38411944d9ce4dd7af37e29bc8b7986658cdc8f5d07c502d3a98b1"
+  "caseDigest": "87054fb4e29fd10c2bbfb3de58040300d6aafae58a4538bb5c86dac912a54d20"
 }

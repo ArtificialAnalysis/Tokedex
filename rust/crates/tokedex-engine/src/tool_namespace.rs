@@ -20,7 +20,7 @@ const SEPARATOR: &str = "__";
 pub(super) struct Flattening {
     pub(super) degradations: Vec<FidelityDegradation>,
     /// The first caller tool reshaped, which a strict caller is told about.
-    reshaped: Option<usize>,
+    reshaped: Option<(usize, &'static str)>,
     /// The caller's index of each projected tool, none for a flattened one.
     origins: Option<Vec<Option<usize>>>,
 }
@@ -52,16 +52,13 @@ impl Flattening {
         decisions: &[Value],
         group: &Value,
     ) -> Option<EngineError> {
-        if !best_effort && let Some(index) = self.reshaped {
+        if !best_effort && let Some((index, feature)) = self.reshaped {
             let reason = format!(
                 "Group {} reshapes tool {index} only at best effort",
                 group["groupId"].as_str().unwrap_or("")
             );
-            let mut issue = tokedex_core::ir::unsupported(
-                &format!("$.tools[{index}]"),
-                "tool namespace",
-                Some(&reason),
-            );
+            let mut issue =
+                tokedex_core::ir::unsupported(&format!("$.tools[{index}]"), feature, Some(&reason));
             issue.code = Some("tool-requires-best-effort".into());
             return Some(local_refusal(vec![issue]));
         }
@@ -205,13 +202,13 @@ pub(super) fn flatten(
     let decision = decisions.iter().find(|rule| {
         rule["when"]["canonicalPath"] == TOOLS && rule["when"]["semanticFeatureId"] == FEATURE
     });
-    let namespace_family = |kind: &Value| {
-        families.as_array().into_iter().flatten().any(|family| {
-            family["crossDialect"]["semanticFeatureId"] == FEATURE
-                && family["declarationTypes"]
-                    .as_array()
-                    .is_some_and(|types| types.contains(kind))
-        })
+    let feature_for = |kind: &Value| {
+        families.as_array()?.iter().find(|family| {
+            family["declarationTypes"]
+                .as_array()
+                .is_some_and(|types| types.contains(kind))
+        })?["crossDialect"]["semanticFeatureId"]
+            .as_str()
     };
     let mut flattening = Flattening::default();
     let mut tools = Vec::new();
@@ -223,17 +220,51 @@ pub(super) fn flatten(
         .flatten()
         .enumerate()
     {
-        if !namespace_family(&tool["type"]) {
+        let feature = feature_for(&tool["type"]);
+        if feature == Some("operational.hosted-tool-access") {
+            let path = format!("$.tools[{index}]");
+            if tool.pointer("/extensions/openai.responses/external_web_access")
+                != Some(&Value::Bool(false))
+            {
+                return Err(
+                    unsupported(&path, "hosted web search requires public web access").into(),
+                );
+            }
+            let rule = decisions
+                .iter()
+                .find(|rule| {
+                    rule["when"]["canonicalPath"] == TOOLS
+                        && rule["when"]["semanticFeatureId"] == "operational.hosted-tool-access"
+                })
+                .ok_or_else(|| unsupported(&path, "unadmitted tool family"))?;
+            flattening
+                .reshaped
+                .get_or_insert((index, "closed hosted web search"));
+            if !flattening
+                .degradations
+                .iter()
+                .any(|loss| loss.feature == "closed hosted web search")
+            {
+                flattening.degradations.push(degradation(rule, TOOLS, "closed hosted web search", "omitted",
+                    "The caller closed the search tool to the public web, so the target loses only a tool it could not host.")?);
+            }
+            continue;
+        }
+        if feature != Some(FEATURE) {
             tools.push(tool.clone());
             origins.push(Some(index));
             continue;
         }
         let path = format!("$.tools[{index}]");
-        flattening.reshaped.get_or_insert(index);
+        flattening.reshaped.get_or_insert((index, "tool namespace"));
         let Some(decision) = decision else {
             return Err(unsupported(&path, "unadmitted tool family").into());
         };
-        if flattening.degradations.is_empty() {
+        if !flattening
+            .degradations
+            .iter()
+            .any(|loss| loss.feature == "tool namespace")
+        {
             flattening.degradations.push(degradation(
                 decision,
                 TOOLS,

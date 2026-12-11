@@ -2905,6 +2905,84 @@ for (const current of [
   });
 }
 
+test('the Codex Responses picker routes its recorded request under the qualified model grant', async () => {
+  const slug = 'picker-fixture';
+  const model = `openai/${slug}`;
+  // Another maker uses the same short name. Only the OpenAI ID belongs to the picker.
+  const modelIds = new Map([[OPENAI_STRICT, model], [ANTHROPIC, `other/${slug}`]]);
+  const { contentDigest: _digest, ...body } = COMPILED_GATEWAY_TEST_INPUT;
+  const compiled = sealArtifact('compiled-provider-configuration.v1', {
+    ...withoutModelGroups(body),
+    deploymentGroups: body.deploymentGroups.map((group) => ({ ...group, publicModelId: modelIds.get(group.publicModelId) ?? group.publicModelId })),
+  });
+  const provider = providerHarness();
+  const input = depsWithCompiledInput(provider, compiled);
+  const allowed = mintVirtualKey(0, ENV);
+  const stale = mintVirtualKey(1, ENV);
+  const { app, runtime } = createCompiledGatewayApp({ ...input, auth: { ...input.auth, virtualKeys: [
+    { ...allowed.entry, allowedModels: [model] }, { ...stale.entry, allowedModels: [slug] },
+  ] } });
+  const post = (id: string, token: string) => app.request('/v1/responses', {
+    method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: codexFirstRequestFixture(id).body,
+  });
+  const denied = await post(slug, stale.token);
+  assert.equal(denied.status, 403, await denied.text());
+  const unknown = await post('unknown-picker-fixture', 'master');
+  assert.equal(unknown.status, 404, await unknown.text());
+  assert.equal(provider.credentialFactoryAcquisitions(), 0);
+  assert.equal(provider.calls.length, 0);
+
+  for (const id of [model, slug]) {
+    const response = await post(id, allowed.token);
+    const stream = await response.text();
+    assert.equal(response.status, 200, stream);
+    assert.match(stream, /^event: response.completed$/mu);
+    assert.doesNotMatch(stream, /^event: (?:response.failed|error)$/mu);
+  }
+  assert.equal(provider.calls.length, 2);
+  assert.deepEqual(provider.calls[0]?.body.input, codexFirstRequestFixture(model).expectedNativeBody['input']);
+  assert.deepEqual(provider.calls[1], provider.calls[0], 'both spellings dispatch the same full native request with the same credential');
+
+  // The operator tier reserves equivalent IDs even when its endpoint is disabled.
+  for (const publicModelId of [slug, slug.toUpperCase(), slug.replace('p', 'ｐ')]) {
+    runtime.replace({ ...input, operator: { models: [{ publicModelId, status: 'disabled' }] } });
+    const reserved = await post(slug, 'master');
+    assert.equal(reserved.status, 404, await reserved.text());
+  }
+  assert.equal(provider.calls.length, 2);
+});
+
+test('body model pickers share unambiguous native IDs across client APIs', async () => {
+  const model = 'anthropic/fixture.anthropic.adaptive';
+  const native = 'fixture-anthropic-adaptive';
+  const provider = providerHarness();
+  const { contentDigest: _digest, ...body } = COMPILED_GATEWAY_TEST_INPUT;
+  const source = body.deploymentGroups.find((group) => group.publicModelId === ANTHROPIC && group.clientDialectId === 'anthropic.messages')!;
+  const aliasGroup = (ambiguous: boolean) => sealArtifact('compiled-provider-configuration.v1', {
+    ...withoutModelGroups(body),
+    deploymentGroups: body.deploymentGroups.map((group) => group.publicModelId === ANTHROPIC ? { ...group, publicModelId: model } : group)
+      .concat(ambiguous ? [{ ...source, groupId: 'alternate-picker-group', publicModelId: 'anthropic/fixture-anthropic.adaptive' }] : []),
+  });
+  const input = depsWithCompiledInput(provider, aliasGroup(false));
+  const { app, runtime } = createCompiledGatewayApp(input);
+  const post = (path: string, id: string) => app.request(path, {
+    method: 'POST', headers: masterHeaders,
+    body: JSON.stringify({ model: id, messages: [{ role: 'user', content: 'hi' }], max_tokens: 16 }),
+  });
+  for (const path of ['/v1/messages', '/v1/chat/completions']) {
+    for (const id of [model, native]) {
+      const response = await post(path, id);
+      assert.equal(response.status, 200, await response.text());
+    }
+  }
+  assert.equal(provider.calls.length, 4);
+  runtime.replace(depsWithCompiledInput(provider, aliasGroup(true)));
+  const ambiguous = await post('/v1/messages', native);
+  assert.equal(ambiguous.status, 404, await ambiguous.text());
+  assert.equal(provider.calls.length, 4);
+});
+
 test('Google public paths share exact namespaced admission, authentication and malformed-address rejection', async () => {
   const model = 'fixture/fixture-google.v1.2';
   const { contentDigest: _digest, revision: _revision, ...body } = structuredClone(validateCompiledProviderConfiguration(compiledDocument()));

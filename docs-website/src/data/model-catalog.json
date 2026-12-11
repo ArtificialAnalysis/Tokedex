@@ -1,7 +1,7 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:7e5e607dbd09ca9f22fba32d30cdcfdb3c36e7d106592521e9cf9811f689b23f",
-  "metadataDigest": "sha256:a0f454151c38714ea4a27cad4176ffaf68c9c3ee5bcbf7d07d94a5783a904934",
+  "authorityDigest": "sha256:b11eea3c46cd0b98eec22d43deece8421c981adfc2b0c45734da2bff8163cf66",
+  "metadataDigest": "sha256:5107a862a3e51c7f629154c840c352b5b0ea4eb500ff1623bf00ec49291b2024",
   "deploymentGroups": [
     {
       "groupId": "agnes-ng-agnes-2-5-pro-chat-completions",
@@ -3356,7 +3356,7 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "minimax-chat-completions--MiniMax-M4--default"
+        "minimax-messages--MiniMax-M4--default"
       ]
     },
     {
@@ -3366,7 +3366,7 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "minimax-chat-completions--MiniMax-M4--default"
+        "minimax-messages--MiniMax-M4--default"
       ]
     },
     {
@@ -3376,7 +3376,7 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "minimax-chat-completions--MiniMax-M4--default"
+        "minimax-messages--MiniMax-M4--default"
       ]
     },
     {
@@ -9493,7 +9493,7 @@
       }
     },
     {
-      "endpointId": "minimax-chat-completions--MiniMax-M4",
+      "endpointId": "minimax-messages--MiniMax-M4",
       "prices": {
         "input": "0.8",
         "output": "3.1",

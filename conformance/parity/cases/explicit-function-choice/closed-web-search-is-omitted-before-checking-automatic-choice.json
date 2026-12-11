@@ -1,26 +1,32 @@
 {
   "schemaVersion": "parity-case.v1",
-  "id": "catalogue/minimax/minimax-chat-completions-minimax-m4-default/chat-completions-create",
-  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > minimax-chat-completions--MiniMax-M4--default chat.completions.create",
-  "authority": "catalogue-minimax",
+  "id": "explicit-function-choice/closed-web-search-is-omitted-before-checking-automatic-choice",
+  "source": "Chat admits explicit function choice and replay on a member that cannot select functions automatically > closed web search is omitted before checking automatic choice",
+  "authority": "differential-explicit-function-choice",
   "credentials": {
-    "MINIMAX_API_KEY": "obvious-offline-fixture-key"
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
   },
   "steps": [
     {
-      "operation": "chat.completions.create",
+      "operation": "responses.create",
       "body": {
-        "model": "sdk-qualification-aaecf4d04634862d13719c4e3e66c7fe",
-        "messages": [
+        "model": "google/gemma-3-4b-it",
+        "input": "Call lookup.",
+        "max_output_tokens": 64,
+        "tools": [
           {
-            "role": "user",
-            "content": "Reply ready."
+            "type": "web_search",
+            "external_web_access": false
           }
         ]
-      }
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
     }
   ],
   "upstream": [
@@ -28,7 +34,7 @@
       "json": {
         "id": "upstream-fixture",
         "created": 1,
-        "model": "MiniMax-M4",
+        "model": "google/gemma-3-4b-it",
         "object": "chat.completion",
         "choices": [
           {
@@ -50,10 +56,7 @@
   ],
   "expect": {
     "accepted": true,
-    "dispatches": 1,
-    "upstreamBody": {
-      "model": "MiniMax-M4"
-    }
+    "dispatches": 1
   },
   "generatedClocks": [
     "completed_at"

@@ -242,6 +242,14 @@ async fn public_instruction_state_admission() {
     assert!(mismatches.is_empty(), "{mismatches:?}");
 }
 
+fn anthropic_replay_group(group: &serde_json::Value) -> bool {
+    group["operation"]["continuationDomainId"] == "anthropic.messages.conversation"
+        && group["capabilities"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("reasoning.redacted-state"))
+}
+
 #[tokio::test]
 async fn public_signed_replay_boundaries() {
     let catalogue = Catalogue::bundled().unwrap();
@@ -286,6 +294,8 @@ async fn public_signed_replay_boundaries() {
                         && group["addressable"] != false
                         && group["clientDialectId"] == "openai.responses"
                         && group["operation"]["providerDialectId"] == dialect
+                        // The Messages examples replay Anthropic-owned signed and redacted state.
+                        && (dialect != "anthropic.messages" || anthropic_replay_group(group))
                         && group["deploymentIds"].as_array().unwrap().len() == 1
                         && group["capabilities"]
                             .as_array()
@@ -607,7 +617,7 @@ async fn public_messages_groups_span_instructions_and_input() {
             group["enabled"] == true
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.responses"
-                && group["operation"]["providerDialectId"] == "anthropic.messages"
+                && anthropic_replay_group(group)
                 && group["deploymentIds"].as_array().unwrap().len() == 1
                 && group["capabilities"]
                     .as_array()

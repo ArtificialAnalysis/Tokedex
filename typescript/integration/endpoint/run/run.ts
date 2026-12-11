@@ -60,7 +60,6 @@ import {
   parityExceptionMatched,
   admissionRules,
 } from "../mock/scope.ts";
-import { CHAT_SUMMARY_TOOL_CHOICE_LIMITATION } from "../mock/chat-summary-limitation.ts";
 import { claudeCompactionDiagnostics } from "../clients/claude-session-diagnostics.ts";
 import { clientBinaries, enforceClientPins } from "../clients/pins.ts";
 import { clientVersions, gitSha } from "../clients/versions.ts";
@@ -887,11 +886,6 @@ class EndpointIntegrationRun {
         ? { replay_fallback: this.replayExposure.get(cell.id) }
         : {}),
     };
-    const verifyChatSummary =
-      cell.id === CHAT_SUMMARY_TOOL_CHOICE_LIMITATION.cellId &&
-      contextEvidence.target_runtime === "compiled" &&
-      this.environment.AA_ROUTER_INTEGRATION_ORCHESTRATED_REPLAY ===
-        "mocked-replay-v1";
     let executionStarted: number | undefined;
     let budget: RequestBudget | undefined;
     let row;
@@ -919,7 +913,6 @@ class EndpointIntegrationRun {
               ? cell.id
               : undefined,
             cell.providers,
-            verifyChatSummary,
           );
           budget = opened;
           return spendRequestBudget(opened, () =>
@@ -955,27 +948,6 @@ class EndpointIntegrationRun {
     const completedEvidence = (
       result: Awaited<ReturnType<typeof executeCell>>,
     ) => {
-      if (verifyChatSummary) {
-        // Copilot may try a different summary request that admission refuses.
-        // Require exactly one successful summary response, with the reviewed
-        // request and answer, in the completed tool round trip.
-        const summaries = (budget?.answers() ?? []).filter(
-          (answer) =>
-            answer.reviewedChatSummary !== undefined &&
-            answer.status >= 200 &&
-            answer.status < 300,
-        );
-        if (
-          summaries.length !== 1 ||
-          summaries[0]?.reviewedChatSummary !== true ||
-          !summaries[0].completed ||
-          summaries[0].route.provider !==
-            CHAT_SUMMARY_TOOL_CHOICE_LIMITATION.provider
-        )
-          throw new Error(
-            "The reviewed Chat summary exchange did not match its fixture limitation",
-          );
-      }
       const disclosureAssertions = requiresCustomToolDisclosure(
         cell,
         contextEvidence.target_runtime ?? "",
@@ -986,14 +958,7 @@ class EndpointIntegrationRun {
       return {
         ...integrationEvidenceCoordinates(cell),
         ...contextEvidence,
-        assertions: Object.assign(
-          {},
-          result.assertions,
-          disclosureAssertions,
-          verifyChatSummary
-            ? { reviewed_summary_tool_choice_violation: true }
-            : {},
-        ),
+        assertions: Object.assign({}, result.assertions, disclosureAssertions),
         boundary: "completed",
         classification: "pass",
         ...clientRequests(budget),

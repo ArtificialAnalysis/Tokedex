@@ -100,11 +100,12 @@ const COMPATIBLE_ROUTE_SLUGS = Object.freeze(["x-ai/grok-4.7"]);
 // One strict tool turn per API a headless agent's dashboard setup speaks, as
 // the dashboard configures them. The dashboard offers Chat only on a model
 // whose providers speak Chat themselves, so Chat runs on one.
-const HEADLESS_AGENT_ROUTES: Readonly<Record<string, string>> = Object.freeze({
-  responses: "openai/gpt-6-luna",
-  "chat-completions": "deepseek/deepseek-v4-flash",
-  messages: "anthropic/claude-haiku-5.5",
-});
+export const HEADLESS_AGENT_ROUTES: Readonly<Record<string, string>> =
+  Object.freeze({
+    responses: "openai/gpt-6-luna",
+    "chat-completions": "deepseek/deepseek-v4-flash",
+    messages: "anthropic/claude-haiku-5.5",
+  });
 const STIRRUP_AGENT_ROUTER_SLUGS = routerSlugsWith("stirrupAgentToolTurn");
 // Retain xAI Responses recording witnesses, including the Messages projection,
 // and Codex's strict refusals without restoring its client/model cross-product.

@@ -104,6 +104,18 @@ it('leaves an ambiguous model out only on the dialect with two own Groups', () =
   assert.deepEqual(result.ambiguities, [{ modelId: 'aster', clientDialectId: chat, groupIds: ['aster-chat', 'aster-chat-2'] }]);
 });
 
+it('selects the reviewed public address when two Groups serve the same release', () => {
+  const alternate = { ...group('alternate', 'aster'), publicModelId: 'fixture/alternate' };
+  const result = resolveShadowRouterPool({ ...fixture,
+    groups: new Map([...fixture.groups, [alternate.groupId, alternate]]),
+    definition: { ...fixture.definition, preferredAddresses: { aster: fixture.groups.get('own-aster')!.publicModelId } },
+  });
+  assert.equal(result.state, 'resolved');
+  assert.deepEqual(result.row.models.find((member) => member.modelId === 'aster')?.deploymentGroups,
+    [{ clientDialectId: dialect, groupId: 'own-aster' }]);
+  assert.deepEqual(result.ambiguities, []);
+});
+
 it('holds a reviewed model out on every dialect it serves and refuses an invalid hold', () => {
   const heldModels = [{ modelId: 'aster', reason: 'Recording follows.' }];
   const result = resolveShadowRouterPool({ ...fixture, definition: { ...fixture.definition, heldModels } });

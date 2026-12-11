@@ -85,7 +85,6 @@ pub(super) fn additional_declarations(
     same_native: bool,
 ) -> Result<(), RouterError> {
     let mut ids = BTreeSet::new();
-    let mut namespaces = BTreeSet::new();
     for (index, item) in request["input"]
         .as_array()
         .into_iter()
@@ -127,12 +126,8 @@ pub(super) fn additional_declarations(
                     "unqualified native additional tool family",
                 ));
             }
-            if tool["config"]["name"]
-                .as_str()
-                .is_none_or(|name| !namespaces.insert(name))
-            {
-                return Err(unsupported(&path, "ambiguous native namespace identity"));
-            }
+            // OpenAI accepts a namespace declared more than once, in one item or across
+            // items: Codex declares its namespaces again when its tool set changes.
             namespace_declaration(tool, &path, 0)?;
         }
     }
@@ -363,5 +358,39 @@ mod tests {
                 "tools": [{"type": "function", "name": "lookup", "parameters": {"type": "object"}}]}}],
         }]});
         additional_declarations(&request, true).unwrap();
+    }
+
+    fn declaration(id: &str, namespaces: &[&str]) -> serde_json::Value {
+        let tools: Vec<_> = namespaces
+            .iter()
+            .map(|name| {
+                json!({"type": "namespace", "config": {"name": name, "description": "Fixture namespace.",
+                    "tools": [{"type": "function", "name": "lookup", "parameters": {"type": "object"}}]}})
+            })
+            .collect();
+        json!({"type": "additional_tools", "id": id, "role": "developer", "tools": tools})
+    }
+
+    #[test]
+    fn admits_a_namespace_that_a_later_declaration_repeats() {
+        // Codex sends a second declaration when its tool set changes mid-conversation.
+        let request = json!({"input": [
+            declaration("tools_first", &["functions", "clock"]),
+            declaration("tools_second", &["functions"]),
+        ]});
+        additional_declarations(&request, true).unwrap();
+    }
+
+    #[test]
+    fn admits_a_namespace_repeated_within_one_declaration() {
+        let request = json!({"input": [declaration("tools_first", &["functions", "functions"])]});
+        additional_declarations(&request, true).unwrap();
+    }
+
+    #[test]
+    fn refuses_a_namespace_without_a_name() {
+        let mut item = declaration("tools_first", &["functions"]);
+        item["tools"][0]["config"]["name"] = json!(7);
+        additional_declarations(&json!({"input": [item]}), true).unwrap_err();
     }
 }

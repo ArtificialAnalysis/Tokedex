@@ -153,7 +153,7 @@ interface QualificationCandidate {
   readonly onFailure?: NonNullable<CompiledGatewayDeps['onQualificationFailure']>;
 }
 
-function operatorServing(options: CompiledGatewayFromStoreOptions, authentication: CompiledAuthenticationResolver, slots: CompiledSlotResolver | undefined, candidate?: QualificationCandidate): (CompiledOperatorServing & { readonly deploymentPrices: DeploymentPriceInputs }) | undefined {
+function operatorServing(options: CompiledGatewayFromStoreOptions, reviewedAddresses: readonly string[], authentication: CompiledAuthenticationResolver, slots: CompiledSlotResolver | undefined, candidate?: QualificationCandidate): (CompiledOperatorServing & { readonly deploymentPrices: DeploymentPriceInputs }) | undefined {
   const operator = options.operatorModels;
   const stored = options.state.adminConfiguration?.customModels ?? [];
   const declared = candidate === undefined ? stored : stored.filter((entry) => {
@@ -180,13 +180,6 @@ function operatorServing(options: CompiledGatewayFromStoreOptions, authenticatio
     return { binding: resolved.binding, pooled: pooledReferences.has(resolved.deployment.credentialResolverRef.reference) };
   };
   const admission = inspectOperatorDeclarations(declared, { policy: operator.policy, reservedCredentialNames: reserved, custody: true, providerCredential });
-  const reviewedAddresses = adminClaimedAddresses(
-    servedPublicModelIds({
-      deploymentGroups: admittedList<{ readonly publicModelId: string; readonly addressable?: false }>(options.authority.input, 'deploymentGroups'),
-      modelGroups: admittedList<{ readonly publicModelId: string }>(options.authority.input, 'modelGroups'),
-    }),
-    options.state.adminConfiguration?.aliases,
-  );
   const addressed = admitOperatorAddresses(admission.admitted, reviewedAddresses);
   // Admission preserves order but removes invalid entries. Carry that positional
   // identity forward; raw ids of malformed neighbors are not unique identities.
@@ -339,13 +332,20 @@ export async function createCompiledQualificationDepsFromStore(options: Compiled
 
 function compiledGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions, candidate?: QualificationCandidate): CompiledGatewayDeps {
   const reviewed = reviewedGatewayDepsFromStore(options);
+  const reviewedAddresses = adminClaimedAddresses(
+    servedPublicModelIds({
+      deploymentGroups: admittedList<{ readonly publicModelId: string; readonly addressable?: false }>(options.authority.input, 'deploymentGroups'),
+      modelGroups: admittedList<{ readonly publicModelId: string }>(options.authority.input, 'modelGroups'),
+    }),
+    options.state.adminConfiguration?.aliases,
+  );
   // Only router dialects the sealed authority compiled can take custom members.
   const compiledRouters = new Set(admittedList<{ readonly modelGroupId: string; readonly clientDialects?: readonly { readonly clientDialectId: string }[] }>(options.authority.input, 'modelGroups')
     .flatMap((row) => (row.clientDialects ?? []).map(({ clientDialectId }) => `${row.modelGroupId}\0${clientDialectId}`)));
   const routers = candidate === undefined ? routerCustomMembers(options.state.adminConfiguration?.aliases)
     .filter((router) => compiledRouters.has(`${router.modelGroupId}\0${router.clientDialectId}`)) : [];
   const operatorRouted = operatorRoutedGroups(options.state.catalogueAuthoring, options.state.adminConfiguration?.aliases);
-  return { ...reviewed, ...withOperator(operatorServing(options, reviewed.compiled.ports.authentication, reviewed.compiled.ports.slotResolver, candidate)),
+  return { ...reviewed, claimedModelIds: reviewedAddresses, ...withOperator(operatorServing(options, reviewedAddresses, reviewed.compiled.ports.authentication, reviewed.compiled.ports.slotResolver, candidate)),
     ...(routers.length === 0 ? {} : { routerCustomMembers: routers }),
     ...(operatorRouted.length === 0 ? {} : { operatorRouted }) };
 }

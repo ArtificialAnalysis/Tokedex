@@ -335,8 +335,33 @@ keys. It makes paid calls, so run it only with authorization, and only in a
 container or on a throwaway runner, because it starts the real agents.
 
 Each test is one pair, named `<agent>/<model>@<host>`, or `<agent>/<router>`
-for a router. It pins the host, gives the agent one tool turn and passes when
-the agent runs its tool and answers with the result.
+for a router. The paid smoke test pins the host for a named model. The agent reads a fresh
+number from its workspace and reports it. A pass also needs a gateway receipt
+from a deployment on the selected route. With no inputs, the workflow selects
+changes to a route or its agent pin. A change confined to shared gateway or
+test code can be checked with explicit pairs. `full=true` remains available.
+
+The credential-free coding proof runs with
+`pnpm -C packages/gateway-dashboard test:clients` after building the references
+and installing the pinned clients.
+Each real client writes and runs a program through the local gateway. The
+loopback provider releases its final reply only after the tool returns the UUID
+recorded by that execution. The endpoint unit suite separately exercises each
+built-in router with one candidate Group ready at a time. For a Group with
+function-tool support it asserts that the declaration reaches the selected
+deployment and the returned call names that tool. These results cover
+client and routing regressions. Live compatibility evidence comes from paid
+provider sessions.
+
+For the full offline intersection, run `pnpm -C packages/gateway-dashboard test:client-groups`
+from `typescript/` after the same setup. Each cell launches the real client against the
+router address with only one eligible Group's deployments ready. The test verifies
+the native provider recording, execution receipt, final UUID and gateway serving
+receipts. The inventory uses each Group's API, tool support, the router's rankings
+and the dashboard's client compatibility rules. The CI workflow's `offline` option
+runs the full matrix without provider keys and uploads the per-cell Vitest reports.
+For a single case, pass `-t '<agent> / <router> / <group>'` to the local command.
+
 `matrix/coding-agent-pairs.ts` derives the pairs from the compiled catalogue:
 it leaves out a model or host that takes no function tools, and a host that
 serves the model on none of the agent's APIs. `run/coding-agent-setup.ts` sets
