@@ -99,12 +99,16 @@ function start(args) {
   }
   parse(version);
   git('fetch', '--no-tags', 'origin', 'main');
-  const sha = git('rev-parse', 'FETCH_HEAD');
+  const main = git('rev-parse', 'FETCH_HEAD');
+  // An ordinary merge carries the manifest forward. Tag only the merge that
+  // introduced it, even when the operator runs this command a little later.
+  const sha = git('log', '-1', '--first-parent', '--format=%H', main, '--', 'release.json');
+  if (!sha) throw new Error('No release manifest on main');
   const data = inputs(sha);
   const { waiting } = plan({ ...data, ref: 'refs/heads/main', event: 'push' });
   if (waiting !== 'v' + version) throw new Error('Expected a new release of v' + version + ' on main');
   const action = option ? 'preview' : 'start';
-  const result = publishRelease(action, { current: data.current, tag: waiting, sha }, gh);
+  const result = publishRelease(action, { current: data.current, tag: waiting, sha, main }, gh);
   console.log(result);
 }
 
@@ -137,7 +141,7 @@ function run(command, ...args) {
   publishRelease('finish', { current, tag, sha }, gh);
 }
 
-export function publishRelease(command, { current, tag, sha }, request) {
+export function publishRelease(command, { current, tag, sha, main = sha }, request) {
   const tags = new Map(request('api', '--paginate', 'repos/' + repo + '/tags?per_page=100',
     '--jq', '.[] | [.name,.commit.sha] | @tsv').split('\n').filter(line => /^v\d/u.test(line)).map(line => line.split('\t')));
   const exists = checkTag(tag, tags, sha);
@@ -151,7 +155,7 @@ export function publishRelease(command, { current, tag, sha }, request) {
       return;
     }
     if (command !== 'start' && command !== 'preview') throw new Error('Unknown action');
-    if (request('api', 'repos/' + repo + '/commits/main', '--jq', '.sha') !== sha) {
+    if (request('api', 'repos/' + repo + '/commits/main', '--jq', '.sha') !== main) {
       throw new Error('Tokedex main has changed. Check the merged export before retrying.');
     }
     if (exists) return tag + ' already exists on ' + sha + '. Check the original Actions run.';

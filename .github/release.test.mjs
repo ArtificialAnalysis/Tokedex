@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { checkTag, plan, publishRelease, requireExport, validate } from './release.mjs';
+import { publishTags } from './gateway-publish.mjs';
 import { artifacts, verify } from './verify.mjs';
 
 const stable = { version: '1.2.3', channel: 'stable', stable: '1.2.3' };
@@ -148,4 +151,93 @@ test('only the local start writes the tag, and retries never promote a candidate
     run('finish');
     assert.ok(released);
   }
+});
+
+test('a later ordinary merge blocks docs but still allows starting the reviewed export', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'tokedex-pending-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 'Test');
+  git('config', 'user.email', 'test@example.invalid');
+  git('config', 'commit.gpgsign', 'false');
+  git('remote', 'add', 'origin', cwd);
+  git('commit', '-qm', 'Initial', '--allow-empty');
+  mkdirSync(join(cwd, 'docs-website/src/lib'), { recursive: true });
+  mkdirSync(join(cwd, 'helm/tokedex'), { recursive: true });
+  writeFileSync(join(cwd, 'docs-website/src/lib/nav-data.mjs'), 'const SITE_VERSION = "v1.2.3"');
+  writeFileSync(join(cwd, 'helm/tokedex/values.yaml'), 'image:\n  tag: "1.2.3"');
+  writeFileSync(join(cwd, 'release.json'), JSON.stringify(stable));
+  git('add', '.');
+  git('commit', '-qm', 'Release export');
+  const target = git('rev-parse', 'HEAD');
+  git('commit', '-qm', 'Ordinary change', '--allow-empty');
+  const head = git('rev-parse', 'HEAD');
+  const exportPR = { merged_at: 'now', merge_commit_sha: target, base: { ref: 'main' },
+    head: { ref: 'export/aa-router', repo: { full_name: 'ArtificialAnalysis/Tokedex' } } };
+  writeFileSync(join(cwd, 'gh'), [
+    '#!/bin/sh',
+    'case "$2" in',
+    '  */releases/tags/v1.2.3) echo "$RELEASE" ;;',
+    '  */commits/main) echo "$GITHUB_SHA" ;;',
+    '  */commits/' + target + "/pulls) echo '" + JSON.stringify([exportPR]) + "' ;;",
+    '  --paginate) exit 0 ;;',
+    '  *) exit 1 ;;',
+    'esac',
+  ].join('\n'), { mode: 0o755 });
+  const run = (args, release) => spawnSync(process.execPath, [fileURLToPath(new URL('release.mjs', import.meta.url)), ...args], {
+    cwd, encoding: 'utf8', env: { ...process.env, PATH: cwd + ':' + process.env.PATH, GITHUB_REPOSITORY: 'ArtificialAnalysis/Tokedex',
+      GITHUB_EVENT_NAME: 'push', GITHUB_REF: push.ref, GITHUB_SHA: head, GITHUB_OUTPUT: join(cwd, 'output'),
+      RELEASE: JSON.stringify(release) },
+  });
+  assert.match(run(['plan'], { draft: true, prerelease: false }).stderr, /Finish publishing/);
+  assert.match(run(['plan'], { draft: false, prerelease: true }).stderr, /Finish publishing/);
+  assert.equal(run(['plan'], { draft: false, prerelease: false }).status, 0);
+  const preview = run(['start', '1.2.3', '--dry-run']);
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.equal(preview.stdout.trim(), 'Would create v1.2.3 on ' + target);
+  assert.notEqual(run(['start', '1.2.2', '--dry-run']).status, 0);
+});
+
+function gatewayRegistry() {
+  const tags = ['amd64-1.2.3', 'arm64-1.2.3', '1.2.3'];
+  const images = new Map(tags.map((tag, index) => ['local:' + tag, 'sha256:' + String(index).repeat(64)]));
+  const writes = [];
+  function run(command, action, source, ref) {
+    if (command === 'manifest' && action === 'head') {
+      if (!images.has(ref)) throw Object.assign(new Error('missing'), { stderr: 'not found [http 404]' });
+      return images.get(ref);
+    }
+    assert.equal(command + ' ' + action, 'image copy');
+    writes.push(ref);
+    images.set(ref, source.startsWith('hub@') ? source.slice(4) : images.get(source));
+  }
+  return { tags, images, writes, publish: (request = run) => publishTags('local', 'hub', '1.2.3', 'latest', request) };
+}
+
+test('a conflicting platform or version manifest blocks every Docker write', () => {
+  const { tags, images, writes, publish } = gatewayRegistry();
+  for (const tag of tags) {
+    images.set('hub:' + tag, 'sha256:' + 'f'.repeat(64));
+    assert.throws(() => publish(), /Conflicting gateway digest/);
+    images.delete('hub:' + tag);
+  }
+  const denied = Object.assign(new Error('access denied'), { stderr: 'unauthorized [http 401]' });
+  assert.throws(() => publish((...args) => {
+    if (args.at(-1).startsWith('hub:')) throw denied;
+    return images.get(args.at(-1));
+  }), /access denied/);
+  assert.deepEqual(writes, []);
+});
+
+test('a partial Docker retry reuses matching tags and promotes the verified index only once', () => {
+  const { images, writes, publish } = gatewayRegistry();
+  images.set('hub:amd64-1.2.3', images.get('local:amd64-1.2.3'));
+  images.set('hub:latest', 'sha256:' + 'f'.repeat(64));
+  assert.equal(publish(), images.get('local:1.2.3'));
+  assert.deepEqual(writes, ['hub:arm64-1.2.3', 'hub:1.2.3', 'hub:latest']);
+  assert.equal(images.get('hub:latest'), images.get('local:1.2.3'));
+  writes.length = 0;
+  publish();
+  assert.deepEqual(writes, []);
 });
