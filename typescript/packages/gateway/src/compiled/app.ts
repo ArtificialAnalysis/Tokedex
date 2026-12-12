@@ -93,6 +93,7 @@ import {
   type CompiledRouteTarget, type CompiledServingSession, type DisclosureIndex, type GatewayGroupInventory, type GatewayModelGroupInventory, type DialectBinding,
 } from '@tokedex/engine';
 import { compiledAnthropicErrorBody, compiledGoogleErrorBody, dialectErrorEncodings, type DialectErrorEncoding, type GatewayDialectBinding } from './standard-bindings.js';
+import { toolOnceChoice } from './tool-once.js';
 import { CompiledInputError, compiledErrorCause, compiledFailureMetadata, compiledOpenAiErrorBody, compiledPublicError, compiledUpstreamErrorBody, type CompiledFailureMetadata, type CompiledPublicError } from './errors.js';
 import { observabilityContextForRequest, type AuditSink, type ObservabilityBase, type SourceRecord } from '../observability/request-context.js';
 import { sessionFields, type GatewayObservability } from '../observability/observability-recorder.js';
@@ -2182,6 +2183,15 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
           // A metered stream always asks its upstream for usage; the audit keeps what the caller sent.
           if (admission !== undefined && counted === undefined) body = withUpstreamUsage(body);
           decoded = decodeCompiledRequest(binding, body, ingress, context.req.raw.headers, { countTokens: counted !== undefined });
+          const toolOnce = context.req.header('x-tokedex-tool-once');
+          if (toolOnce !== undefined && counted === undefined && typeof body === 'object' && body !== null) {
+            const choice = toolOnceChoice(decoded.request, binding.clientDialectId, toolOnce);
+            if (choice !== undefined) {
+              decoded.dispose();
+              body = { ...body, tool_choice: choice };
+              decoded = decodeCompiledRequest(binding, body, ingress, context.req.raw.headers);
+            }
+          }
           request = decoded.request;
           originalRequest = body === originalRequest ? decoded.redactedBody : decoded.redact(originalRequest);
         } catch (error) {

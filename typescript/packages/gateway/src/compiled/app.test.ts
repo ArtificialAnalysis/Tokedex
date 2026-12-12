@@ -7897,6 +7897,92 @@ const APPLY_PATCH = '*** Begin Patch\n*** Add File: café.txt\n+"quoted" \\ tab\
 const BASH_TOOL = { type: 'function', name: 'bash', parameters: { type: 'object', properties: { command: { type: 'string' } } } } as const;
 const BASH_CHAT_TOOL = { type: 'function', function: { name: 'bash', parameters: BASH_TOOL.parameters } } as const;
 
+test('x-tokedex-tool-once selects a declared function, then disables tools after its result on each API', async () => {
+  const call = { id: 'call_probe', type: 'function', function: { name: 'bash', arguments: '{"command":"date"}' } };
+  const user = { role: 'user', content: 'Run date' };
+  for (const { path, common, first, second } of [
+    {
+      path: '/v1/chat/completions',
+      common: { tools: [BASH_CHAT_TOOL], tool_choice: 'auto' },
+      first: { messages: [user] },
+      second: { messages: [user, { role: 'assistant', content: null, tool_calls: [call] }, { role: 'tool', tool_call_id: call.id, content: 'Monday' }] },
+    },
+    {
+      path: '/v1/messages',
+      common: { max_tokens: 128, tools: [{ name: 'bash', description: 'Run a command', input_schema: BASH_TOOL.parameters }], tool_choice: { type: 'auto' } },
+      first: { messages: [user] },
+      second: { messages: [user,
+        { role: 'assistant', content: [{ type: 'tool_use', id: call.id, name: 'bash', input: { command: 'date' } }] },
+        { role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: 'Monday' }] },
+      ] },
+    },
+    {
+      path: '/v1/responses',
+      common: { tools: [BASH_TOOL], store: false },
+      first: { input: user.content },
+      second: { input: [
+        { type: 'message', ...user },
+        { type: 'function_call', call_id: call.id, name: 'bash', arguments: call.function.arguments },
+        { type: 'function_call_output', call_id: call.id, output: 'Monday' },
+      ] },
+    },
+  ]) {
+    const action = {
+      id: 'chatcmpl_first', object: 'chat.completion', created: 1, model: OPENAI_CHAT_ONLY,
+      choices: [{ index: 0, message: { role: 'assistant', content: null, tool_calls: [call] }, finish_reason: 'tool_calls' }],
+      usage: { prompt_tokens: 4, completion_tokens: 1, total_tokens: 5 },
+    };
+    const provider = providerHarness({ openAiChatResponses: [action, OPENAI_CHAT_RESPONSE, action] });
+    const { app } = createCompiledGatewayApp(deps(provider));
+    for (const turn of [first, second, first]) {
+      const response = await app.request(path, {
+        method: 'POST', headers: { ...masterHeaders, 'x-tokedex-tool-once': 'bash' },
+        body: JSON.stringify({ model: OPENAI_CHAT_ONLY, ...common, ...turn }),
+      });
+      assert.equal(response.status, 200, `${path}: ${await response.text()}`);
+    }
+    const named = { type: 'function', function: { name: 'bash' } };
+    assert.deepEqual(provider.calls.map(({ body }) => body.tool_choice), [named, 'none', named], path);
+    assert.ok(provider.calls.every(({ headers }) => !headers.has('x-tokedex-tool-once')));
+  }
+});
+
+test('x-tokedex-tool-once sends a bare none choice to native Messages after a tool result', async () => {
+  const provider = providerHarness();
+  const { app } = createCompiledGatewayApp(deps(provider));
+  const response = await app.request('/v1/messages', {
+    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-tool-once': 'bash' },
+    body: JSON.stringify({
+      model: ANTHROPIC, max_tokens: 128,
+      tools: [{ name: 'bash', input_schema: BASH_TOOL.parameters }],
+      tool_choice: { type: 'auto', disable_parallel_tool_use: true },
+      messages: [
+        { role: 'user', content: 'Run date' },
+        { role: 'assistant', content: [{ type: 'tool_use', id: 'toolu_1', name: 'bash', input: { command: 'date' } }] },
+        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'Monday' }] },
+      ],
+    }),
+  });
+  assert.equal(response.status, 200, await response.text());
+  assert.deepEqual(provider.calls.map(({ body }) => body.tool_choice), [{ type: 'none' }]);
+});
+
+test('x-tokedex-tool-once never overrides a restricted choice or invents a function', async () => {
+  const provider = providerHarness();
+  const { app } = createCompiledGatewayApp(deps(provider));
+  const post = (name: string | undefined, choice: unknown) => app.request('/v1/chat/completions', {
+    method: 'POST', headers: { ...masterHeaders, ...(name === undefined ? {} : { 'x-tokedex-tool-once': name }) },
+    body: JSON.stringify({ model: OPENAI_CHAT_ONLY, messages: [{ role: 'user', content: 'Hi' }], tools: [BASH_CHAT_TOOL], tool_choice: choice }),
+  });
+  for (const invalid of ['missing', 'bash,other', '']) assert.equal((await post(invalid, 'auto')).status, 400);
+  assert.equal(provider.calls.length, 0);
+  assert.equal((await post(undefined, 'auto')).status, 200);
+  const named = { type: 'function', function: { name: 'bash' } };
+  for (const choice of ['none', named]) assert.equal((await post('other', choice)).status, 200);
+  assert.deepEqual(provider.calls.map(({ body }) => body.tool_choice), ['auto', 'none', named]);
+});
+
+
 test('public Responses custom tools are refused under strict before credentials and roundtrip by default at best effort on every kind of member', async () => {
   const shipped = productionGatewayTestAuthority();
   // A direct model's Responses Group over a reviewed Chat or Anthropic member reshapes a custom tool only at best effort, the default.
