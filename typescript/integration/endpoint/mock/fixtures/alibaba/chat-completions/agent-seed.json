@@ -178,39 +178,6 @@
       },
       "request_parameters": {},
       "status": 200
-    },
-    "qwen4-max": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "READY",
-              "reasoning_content": "",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_b05047dfe7a52992",
-        "model": "qwen4-max",
-        "object": "chat.completion",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {},
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0,
-            "text_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

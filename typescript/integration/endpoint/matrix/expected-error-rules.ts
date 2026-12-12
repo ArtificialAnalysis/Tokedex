@@ -266,6 +266,25 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
     slugs: Object.freeze(["x-ai/grok-4.7"]),
     status: 422,
   }),
+  // Copilot's full tool turn needs both apply_patch and medium effort. On
+  // this Chat route DeepInfra lacks custom-tool round trips, CoreWeave's
+  // string-function approximation is approved only for Responses, and
+  // Parasail and SiliconFlow refuse the effort. The gateway reports the
+  // unapproved tool approximation before dispatch. The shell-only
+  // compaction scenario completes on this same route.
+  Object.freeze({
+    clients: ["copilot-cli"],
+    protocols: ["chat-completions"],
+    scenarios: ["agent-tool-turn"],
+    slugs: ["google/gemma-4-26b-a4b-it"],
+    fidelities: ["best_effort"],
+    targets: ["gateway-compiled"],
+    refusalOnlyTargets: ["gateway-compiled"],
+    status: 422,
+    paths: ["$.tools"],
+    exactPaths: true,
+    unservedOnly: true,
+  }),
   // Copilot's compaction turn names a reasoning effort, and Sarvam's
   // sarvam-105b, Liquid's lfm3-1.7b and Celeris's celeris-1 bind none, so
   // strict refuses it at admission, before dispatch, naming

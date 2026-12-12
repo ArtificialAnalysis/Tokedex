@@ -1,7 +1,8 @@
 import type { IncomingHttpHeaders } from "node:http";
 import { createRequestAuthorizerRegistry, type AwsSigV4AuthProfile, type FinalProviderRequest } from "@tokedex/core/provider-utils";
 import { openAiCompatibleHost } from "@tokedex/openai-compatible";
-import { BEDROCK_CONVERSE_HOST, BEDROCK_RUNTIME_CHAT_HOST, BEDROCK_RUNTIME_RESPONSES_HOST } from "@tokedex/provider-configuration/bedrock-hosts";
+import { BEDROCK_CONVERSE_HOST, BEDROCK_RUNTIME_CHAT_HOST } from "@tokedex/provider-configuration/bedrock-hosts";
+import { RESPONSES_HOSTS, type ResponsesHost } from "@tokedex/provider-configuration/responses-hosts";
 import { AZURE_MESSAGES_HOST, BEDROCK_MESSAGES_HOST } from "@tokedex/provider-configuration/messages-hosts";
 import { VERTEX_CHAT_HOST, VERTEX_GENERATE_CONTENT_HOST, VERTEX_MESSAGES_HOST } from "@tokedex/provider-configuration/vertex-hosts";
 
@@ -160,11 +161,26 @@ function sigV4JsonWire(providerId: string, path: string, wire: string): Provider
 
 // Bedrock Runtime's own OpenAI-compatible routes, beside Mantle: the origin
 // carries the `/openai` segment, so the wire path does too.
-function bedrockRuntimeOpenAiWire(host: typeof BEDROCK_RUNTIME_CHAT_HOST | typeof BEDROCK_RUNTIME_RESPONSES_HOST, path: string, wire: string): ProviderWireEntry {
+function bedrockRuntimeOpenAiWire(host: typeof BEDROCK_RUNTIME_CHAT_HOST, path: string, wire: string): ProviderWireEntry {
   const [profile] = Object.values(host.authProfiles) as AwsSigV4AuthProfile[];
   const origin = new URL(host.origin);
   return Object.freeze({
     ...jsonBodyWire(host.providerId, host.credential, origin.origin, `${origin.pathname}${path}`, wire),
+    ...sigV4Recording(host.providerId, host.credential, profile!),
+  });
+}
+
+// A Responses host row's wire: the row's origin path, then `/v1/responses`, signed
+// with the row's own profile or sent with its bearer key.
+function responsesHostWire(host: ResponsesHost): ProviderWireEntry {
+  const origin = new URL(host.origin);
+  const path = `${origin.pathname.replace(/\/$/u, "")}/v1/responses`;
+  if (host.authProfiles === undefined) {
+    return bearerJsonWire(host.providerId, host.credential, origin.origin, path, /Bearer (?!local-provider-stub)\S{20,}/u, "responses");
+  }
+  const [profile] = Object.values(host.authProfiles) as AwsSigV4AuthProfile[];
+  return Object.freeze({
+    ...jsonBodyWire(host.providerId, host.credential, origin.origin, path, "responses"),
     ...sigV4Recording(host.providerId, host.credential, profile!),
   });
 }
@@ -452,7 +468,7 @@ const PROVIDER_WIRES: readonly ProviderWireEntry[] = Object.freeze([
   // The region is a host label, so the seed origin keeps the template; the compiled recorder replaces it.
   sigV4JsonWire("amazon-bedrock", "/v1/chat/completions", "chat-completions"),
   bedrockRuntimeOpenAiWire(BEDROCK_RUNTIME_CHAT_HOST, "/v1/chat/completions", "chat-completions"),
-  bedrockRuntimeOpenAiWire(BEDROCK_RUNTIME_RESPONSES_HOST, "/v1/responses", "responses"),
+  ...RESPONSES_HOSTS.map(responsesHostWire),
   bedrockInvokeWire(),
   bedrockConverseWire(),
   // The account is a host label, so the seed origin keeps the template; the compiled recorder replaces it.

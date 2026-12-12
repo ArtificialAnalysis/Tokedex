@@ -71,12 +71,17 @@ function piSteps(output: string): AgentStep[] {
 function grokSteps(output: string): AgentStep[] {
   return records(output).flatMap((event) => {
     if (event.type === "tool_call" && event.subtype === "completed") {
-      const call = Object.values(
-        isRecord(event.tool_call) ? event.tool_call : {},
-      ).find(isRecord);
-      const result = isRecord(call?.result) ? call.result : {};
+      // Grok can answer a request to cat the file with its Read tool.
+      // Only the returned text can prove the receipt, never a path or argument.
+      const calls = isRecord(event.tool_call) ? event.tool_call : {};
+      const read = isRecord(calls.readToolCall)
+        ? calls.readToolCall
+        : undefined;
+      const call = read ?? calls.shellToolCall;
+      const result = isRecord(call) && isRecord(call.result) ? call.result : {};
       const success = isRecord(result.success) ? result.success : undefined;
-      return [tool(success !== undefined, success?.stdout ?? result)];
+      const value = read === undefined ? success?.stdout : success?.content;
+      return [tool(typeof value === "string", value)];
     }
     if (event.type === "assistant")
       return answer(isRecord(event.message) ? event.message.content : "");

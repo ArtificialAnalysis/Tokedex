@@ -478,6 +478,8 @@ pub(super) fn native_replay_state_types(domain: &str) -> Option<&'static [&'stat
         // but refuses another host's encrypted items, so it holds its own domain. The
         // surface serves no audio: an audio item stays foreign here.
         "amazon-bedrock-runtime.responses.conversation" => Some(&["openai.reasoning"]),
+        // Nebius's Responses API, under its own custody of OpenAI-shaped reasoning.
+        "nebius.responses.conversation" => Some(&["openai.reasoning"]),
         "bedrock.converse.conversation" => {
             Some(&["bedrock.reasoning", "bedrock.redacted_reasoning"])
         }

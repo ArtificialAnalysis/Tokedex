@@ -78,10 +78,22 @@ const GEMINI_4_CELLS = Object.freeze(
   ]),
 );
 
+// These direct witnesses supply the Responses recordings needed when a
+// ranked router selects Astra. Codex answers after the tool, Stirrup calls
+// finish, and the native continuation records both transcript turns.
+export const ASTRA_SLUG = "openai/gpt-6.3-astra";
+const ASTRA_CELLS = Object.freeze([
+  `agent-tool-turn::codex-cli::responses::${ASTRA_SLUG}::strict`,
+  `agent-tool-turn::stirrup-agent::responses::${ASTRA_SLUG}::strict`,
+  `non-agent-native-continuation::curl::responses::${ASTRA_SLUG}::strict`,
+  `non-agent-one-shot::curl::responses::${ASTRA_SLUG}::strict`,
+]);
+
 const MATRIX_SLUGS = Object.freeze([
   "anthropic/claude-haiku-5.5",
   "google/gemini-3.8-flash",
   ...GEMINI_4_SLUGS,
+  ASTRA_SLUG,
   "openai/gpt-6-luna",
   "x-ai/grok-4.7",
   ...ROUTER_SLUGS,
@@ -187,6 +199,7 @@ const CODING_AGENT_FIX_CELLS: readonly string[] = Object.freeze([
 
 function representativeCell(cell: Coordinates, hostDirect: boolean) {
   if (CODING_AGENT_FIX_CELLS.includes(cellKey(cell))) return true;
+  if (cell.slug === ASTRA_SLUG) return ASTRA_CELLS.includes(cellKey(cell));
   if (GEMINI_4_SLUGS.includes(cell.slug))
     return GEMINI_4_CELLS.includes(cellKey(cell));
   if (staticLimitation(cell) !== undefined) {

@@ -305,6 +305,9 @@ const HEADLESS_AGENTS: Readonly<Record<HeadlessAgentClient, HeadlessAgent>> =
           `base_url = ${toml(setup.apiBase)}`,
           `api_backend = ${toml(openAiApi(setup) === "responses" ? "responses" : "chat_completions")}`,
           'reasoning_summary = "none"',
+          ...(setup.context.modelSettings?.maxOutputTokens !== undefined
+            ? [`max_completion_tokens = ${String(statedOutput(setup))}`]
+            : []),
           ...(setup.context.modelSettings?.effort === undefined
             ? []
             : [

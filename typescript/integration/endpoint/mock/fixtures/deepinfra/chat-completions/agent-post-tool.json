@@ -34,7 +34,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "Qwen/Qwen3-14B": {
@@ -65,7 +67,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "Qwen/Qwen3-32B": {
@@ -96,7 +100,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "Qwen/Qwen3.5-27B": {
@@ -122,7 +128,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": null,
@@ -153,7 +161,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -163,7 +173,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "Qwen/Qwen3.5-397B-A17B": {
@@ -189,7 +201,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -224,7 +238,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": null,
@@ -232,7 +248,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "Qwen/Qwen3.6-35B-A3B": {
@@ -258,7 +276,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -329,7 +349,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -363,7 +385,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -373,7 +397,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "deepseek-ai/DeepSeek-R1-0528": {
@@ -433,7 +459,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -443,7 +471,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V4-Flash": {
@@ -477,7 +507,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V4-Flash-0731": {
@@ -501,7 +533,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -511,7 +545,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V4.1-Flash": {
@@ -537,7 +573,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -547,7 +585,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "max" },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
@@ -571,7 +611,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -581,7 +623,78 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "google/gemma-4-26B-A4B-it": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731 and 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d48628c68ef7a892",
+        "model": "google/gemma-4-26B-A4B-it",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "google/gemma-4-31B-it": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "AA_MATRIX_TOOL_731\n97 is prime.",
+              "reasoning_content": "The output of the command was `AA_MATRIX_TOOL_731`. I need to reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_8fefcc1d6f36fe34",
+        "model": "google/gemma-4-31B-it",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "inclusionAI/Ling-3.0-flash": {
@@ -606,7 +719,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -617,7 +732,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "meta-models/Muse-Glimmer-30B": {
@@ -650,7 +767,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "moonshotai/Kimi-K2.6": {
@@ -676,7 +795,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -711,14 +832,18 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": null,
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B": {
@@ -743,7 +868,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -753,7 +880,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "nvidia/NVIDIA-Nemotron-3.5-Super-VL": {
@@ -778,7 +907,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -788,7 +919,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "openai/gpt-oss-120b": {
@@ -821,7 +954,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "openai/gpt-oss-20b": {
@@ -855,7 +990,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "thinkingmachines/Inkling-2-Mini": {
@@ -880,7 +1017,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -890,7 +1029,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "thinkingmachines/Inkling-2-Small": {
@@ -915,7 +1056,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -925,7 +1068,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "thinkingmachines/Inkling-Small": {
@@ -949,7 +1094,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -959,7 +1106,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "zai-org/GLM-4.6": {
@@ -983,7 +1132,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -993,7 +1144,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "zai-org/GLM-4.7": {
@@ -1018,7 +1171,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1028,7 +1183,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "zai-org/GLM-5.2": {
@@ -1054,7 +1211,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1090,7 +1249,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1123,7 +1284,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {

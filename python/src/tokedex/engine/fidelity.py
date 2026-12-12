@@ -48,6 +48,8 @@ NATIVE_REPLAY_STATE_TYPES: dict[str, tuple[str, ...]] = {
     # refuses another host's encrypted items, so it holds its own domain. The surface serves
     # no audio: an audio item stays foreign here.
     "amazon-bedrock-runtime.responses.conversation": ("openai.reasoning",),
+    # Nebius's Responses API, under its own custody of OpenAI-shaped reasoning.
+    "nebius.responses.conversation": ("openai.reasoning",),
     "bedrock.converse.conversation": ("bedrock.reasoning", "bedrock.redacted_reasoning"),
     "openai.chat-completions.conversation": (),
 }

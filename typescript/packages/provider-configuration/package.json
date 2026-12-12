@@ -89,6 +89,10 @@
       "types": "./dist/messages-hosts.d.ts",
       "import": "./dist/messages-hosts.js"
     },
+    "./responses-hosts": {
+      "types": "./dist/responses-hosts.d.ts",
+      "import": "./dist/responses-hosts.js"
+    },
     "./endpoint-native": {
       "types": "./dist/endpoint-native.d.ts",
       "import": "./dist/endpoint-native.js"

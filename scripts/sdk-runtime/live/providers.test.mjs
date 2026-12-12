@@ -99,17 +99,18 @@ for (const job of jobs) {
     })));
     // Report unavailable cells without crediting a pass in the ledger.
     if (['capacity', 'provider-unavailable'].includes(record.disposition)) {
-      const last = record.attempts.at(-1);
-      Object.assign(task.meta, liveOutcome(record), { liveProvider: last.providerId ?? job.cell.providerId, liveDeployment: last.deploymentId ?? job.cell.deploymentId });
+      Object.assign(task.meta, liveOutcome(record));
       console.warn(`Warning: ${job.id} (${task.meta.liveProvider}): ${task.meta.liveReason.replace(/[\r\n]+/gu, ' ')}`);
       return;
     }
     assert.equal(record.disposition, 'passed', describeOutcome(record));
+    const last = record.attempts.at(-1);
+    if (last.unsignedHandoffs) task.meta.liveUnsignedHandoffs = last.unsignedHandoffs;
     // A pass after the model missed is a pass, and the summary lists what it missed first.
     const missed = retriedMiss(record);
     if (missed !== undefined) task.meta.liveRetried = missed;
     // Where a streamed reply's usage came, for the report: after the finish chunk, as OpenAI sends it, or with it.
-    const usageAfterFinish = record.attempts.at(-1)?.usageAfterFinish;
+    const usageAfterFinish = last.usageAfterFinish;
     if (usageAfterFinish !== undefined) task.meta.liveUsageAfterFinish = usageAfterFinish;
   });
 }

@@ -108,6 +108,36 @@ test('transient upstream failures get one retry, and any answer the model gives 
   assert.equal(retriedMiss(replaysAfter429), undefined, 'a pass after a rate limit is no miss');
 });
 
+test('a no-visible-text warning reports only safe metadata from the provider reply', async () => {
+  const cell = {
+    dialect: 'openai.chat-completions', alias: 'fixture', upstreamModelId: 'fixture-model', deploymentId: 'fixture-deployment',
+    providerId: 'fixture-provider', providerApiOrigin: 'https://fixture.invalid', credential: 'FIXTURE_KEY',
+  };
+  const [job] = liveJobs([cell], { surfaces: ['gateway'], operations: ['create'] });
+  const requests = [{ url: 'https://fixture.invalid/v1/chat/completions', status: 200, body: { messages: [{ role: 'user', content: PROMPT }], model: cell.upstreamModelId } }];
+  const run = (message, finish_reason, usage, content = message.content) => runLiveCell(job, {
+    credentials: { FIXTURE_KEY: 'fixture-key' }, timeoutMs: 60_000, maxOutputTokens: 64,
+    consumeGateway: async () => withNativeJson({
+      ok: true, servedDeployment: cell.deploymentId, requests, result: { choices: [{ message: { content }, finish_reason: 'stop' }] },
+    }, { id: 'private-id', choices: [{ message, finish_reason }], usage }),
+  });
+  const empty = await run({ content: ' \n', reasoning: 'private reasoning' }, 'length', {
+    prompt_tokens: 12, completion_tokens: 64, total_tokens: 76, completion_tokens_details: { reasoning_tokens: 62 },
+  });
+  assert.equal(empty.attempts.length, 1);
+  assert.deepEqual(liveOutcome(empty), {
+    liveOutcome: 'provider-unavailable', liveProvider: cell.providerId, liveDeployment: cell.deploymentId,
+    liveReason: 'provider-unavailable: 200 the provider supplied no visible text (finish=length tokens(input=12 output=64 total=76 reasoning=62) text=whitespace(2) shape=message.content:string+reasoning)',
+  });
+  const untrusted = await run({ content: null, refusal: 'private refusal', tool_calls: [{ function: { arguments: 'private arguments' } }] },
+    'private\nfixture-key', { prompt_tokens: 'private count', completion_tokens: 0 });
+  assert.equal(untrusted.warning, 'the provider supplied no visible text (finish=other tokens(input=? output=0 total=?) text=empty shape=message.content:null+tool_calls+refusal)');
+  assert.doesNotMatch(JSON.stringify([empty, untrusted]), /private|fixture-key/u);
+  const dropped = await run({ content: 'private answer' }, 'stop', undefined, '');
+  assert.equal(dropped.disposition, 'qualification-failure');
+  assert.equal(dropped.warning, undefined);
+});
+
 test('a provider out of capacity is told apart from a real failure', () => {
   const refused = (status, error = {}) => ({ disposition: 'provider-rejection', refused: true, requests: [{ status }], error: { kind: 'Provider', ...error } });
   assert.equal(isCapacity(refused(429)), true);
@@ -142,7 +172,8 @@ test('a provider still out of capacity after three more attempts ends the cell a
   const busy = await run(refused(429, { message: 'Model busy, retry later' }));
   assert.equal(busy.disposition, 'capacity');
   assert.equal(busy.attempts.length, 4, 'three capacity retries');
-  assert.deepEqual(liveOutcome(busy), { liveOutcome: 'capacity', liveReason: 'capacity: 429 Model busy, retry later (after 4 attempts)' });
+  assert.deepEqual(liveOutcome(busy), { liveOutcome: 'capacity', liveReason: 'capacity: 429 Model busy, retry later (after 4 attempts)',
+    liveProvider: cell.providerId, liveDeployment: cell.deploymentId });
   assert.equal((await run(refused(429), refused(429), refused(429), answered)).disposition, 'passed', 'the fourth attempt passes');
   const thenRefused = await run(refused(429), refused(401));
   assert.deepEqual([thenRefused.disposition, thenRefused.attempts.length], ['provider-rejection', 2], 'a real refusal after a rate limit is a failure');
@@ -564,6 +595,112 @@ test("a refusing provider's retry hint is read only as a bounded number: Retry-A
   for (const value of ['sk-tokedex-sentinel-000000000000 2027', '2027-01-01', 'soon', '', '1.5', null]) assert.equal(retryAfterMs(value, now), undefined, String(value));
 });
 
+function replayableHandoff() {
+  const cell = agenticCells(authority, cells).find((candidate) => candidate.scenario === 'handoff'
+    && candidate.hops.length >= 3 && candidate.hops.every((hop) => hop.tokenEndpoint === undefined));
+  assert.ok(cell, 'a replayable handoff with two hosts before the final answer');
+  return cell;
+}
+
+// Exercise the real consumer, then optionally corrupt its client reply or captured dispatch.
+function replayHandoff(job, thinking, inspect = () => {}) {
+  const observe = async (result) => {
+    const output = await result;
+    inspect(output);
+    return output;
+  };
+  return runLiveCell(job, {
+    authority: pinnedQualificationAuthority(authority, job.cell), credentials, environment: process.env,
+    timeoutMs: 60_000, maxOutputTokens: 2048, retryDelayMs: 0,
+    consume: (...args) => observe(consume(...args)),
+    consumeGateway: (command) => observe(consumeGateway(command)),
+    recorded: () => agentFixtures(job.cell).map(({ json }, index) => ({
+      json: { ...json, content: json.content.flatMap((block) => block.type === 'thinking' ? thinking(block, index) : [block]) },
+    })),
+  });
+}
+
+test('a handoff passes with signed, mixed, absent or redacted thinking on every surface', async () => {
+  onTestFinished(closeConsumers);
+  const cell = replayableHandoff();
+  const senders = cell.hops.slice(0, -1);
+  for (const job of liveJobs([cell])) {
+    for (const omissions of [[], [0], [1], senders.map((_, index) => index)]) {
+      const record = await replayHandoff(job, (block, index) => omissions.includes(index) ? [] : [block]);
+      assert.equal(record.disposition, 'passed', `${job.id}: ${describeOutcome(record)}`);
+      assert.equal(record.warning, undefined);
+      assert.equal(record.attempts.length, 1);
+      const [attempt] = record.attempts;
+      assert.equal(attempt.turns, cell.hops.length);
+      assert.ok(attempt.outputTextLength > 0);
+      assert.deepEqual(attempt.unsignedHandoffs ?? [], omissions.map((index) => ({
+        providerId: senders[index].providerId, deploymentId: senders[index].deploymentId, hop: index + 1,
+      })));
+    }
+    const redacted = (block) => ({ type: 'redacted_thinking', data: block.signature });
+    for (const blocks of [(block) => [redacted(block)], (block) => [block, redacted(block)]]) {
+      const record = await replayHandoff(job, blocks);
+      assert.equal(record.disposition, 'passed', `${job.id}: ${describeOutcome(record)}`);
+      assert.equal(record.attempts[0].unsignedHandoffs, undefined);
+    }
+  }
+});
+
+test('a handoff fails on lost, altered or invented thinking and missing evidence on every surface', async () => {
+  onTestFinished(closeConsumers);
+  const cell = replayableHandoff();
+  const mixed = (block, index) => index === 0 ? [] : [block, { type: 'redacted_thinking', data: 'opaque' }];
+  const invented = { type: 'thinking', thinking: 'Extra block', signature: 'invented' };
+  for (const job of liveJobs([cell])) {
+    const fails = async (inspect, message) => {
+      const record = await replayHandoff(job, mixed, inspect);
+      assert.equal(record.disposition, 'qualification-failure', `${job.id}: ${describeOutcome(record)}`);
+      assert.match(record.error.message, message);
+    };
+    const replyMismatch = /receive the provider’s signed thinking/u;
+    const requestMismatch = /forward the earlier signed thinking/u;
+    // Matching malformed evidence must fail even on the last turn, where no next request can expose it.
+    for (const malformed of [
+      { type: 'thinking', thinking: '', signature: '' },
+      { type: 'thinking', thinking: 'Missing signature' },
+      { type: 'redacted_thinking', data: '' },
+      { type: 'redacted_thinking', data: 123 },
+    ]) {
+      await fails((output) => {
+        if (output.result.stop_reason !== 'end_turn') return;
+        output.result.content.unshift(malformed);
+        output.requests = withNativeJson(output).requests;
+      }, /non-empty signature or redacted data/u);
+    }
+    await fails(({ result }) => { result.content = result.content.filter((block) => block.type !== 'thinking'); }, replyMismatch);
+    await fails(({ result }) => { result.content.unshift(invented); }, replyMismatch);
+    await fails(({ result }) => {
+      const block = result.content.find((part) => part.type === 'thinking');
+      if (block) block.signature = 'changed';
+    }, replyMismatch);
+    await fails(({ requests }) => {
+      const first = requests.at(-1).body.messages.find((message) => message.role === 'assistant');
+      if (first) first.content.unshift(invented);
+    }, requestMismatch);
+    const corruptForwarding = (change) => fails(({ requests }) => {
+      const turns = requests.at(-1).body.messages.filter((message) => message.role === 'assistant');
+      if (turns.length === 2) change(turns[1].content);
+    }, requestMismatch);
+    await corruptForwarding((content) => { content.shift(); });
+    await corruptForwarding((content) => { content[1].data = 'changed'; });
+    await corruptForwarding((content) => { content.unshift(content[0]); });
+    await corruptForwarding((content) => { [content[0], content[1]] = [content[1], content[0]]; });
+    await fails(({ requests }) => {
+      for (const message of requests.at(-1).body.messages) {
+        if (message.role === 'user' && Array.isArray(message.content)) {
+          message.content = message.content.filter((block) => block.type !== 'tool_result');
+        }
+      }
+    }, /send every tool result/u);
+    await fails(({ requests }) => { delete requests.at(-1).nativeResponse; }, /missing native response evidence/u);
+  }
+});
+
 test('an agentic cell passes only when the router delivers what the tool returned, in every API format', async () => {
   onTestFinished(closeConsumers);
   const agentic = agenticCells(authority, cells);
@@ -607,14 +744,6 @@ test('an agentic cell passes only when the router delivers what the tool returne
   assert.equal(missingChoice.run.disposition, 'qualification-failure');
   // A handoff host that refuses its turn outright is asked again on the same host.
   const [handoffJob] = liveJobs([selected.at(-1)], { surfaces: ['typescript'] });
-  const thinking = (replace) => (entry) => agentFixtures(entry.cell).map(({ json }) => ({
-    json: { ...json, content: json.content.flatMap((block) => block.type === 'thinking' ? replace(block) : [block]) },
-  }));
-  const redacted = thinking((block) => [{ type: 'redacted_thinking', data: block.signature }]);
-  assert.equal((await runLiveCell(handoffJob, agentContext(handoffJob.cell, redacted))).disposition, 'passed');
-  const unsigned = await runLiveCell(handoffJob, agentContext(handoffJob.cell, thinking(() => [])));
-  assert.equal(unsigned.disposition, 'provider-unavailable');
-  assert.match(unsigned.warning, /signed thinking/u);
   const refusing = (times, attempts = { count: 0 }) => (entry) => {
     const [first, ...rest] = agentFixtures(entry.cell);
     assert.ok(Array.isArray(first.json.content), 'the handoff opens on a Messages host');

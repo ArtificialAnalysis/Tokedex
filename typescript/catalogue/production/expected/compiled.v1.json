@@ -1,7 +1,7 @@
 {
   "authoring": {
     "catalogue": {
-      "contentDigest": "sha256:bd34a4c8273ed576a48d7ee86676b62d67f6c326e7049ef8618e631afea0c1af",
+      "contentDigest": "sha256:40a1e981aba45c860b850e7a323d142e8bd5beff1ac1c02aabf10411ad5b9967",
       "endpoints": [
         {
           "contextWindowTokens": 1000000,
@@ -472,6 +472,19 @@
             {
               "behaviorBindings": [
                 {
+                  "behaviorContractId": "behavior.chat.file-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.alibaba.qwen4-max.chat.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
                   "behaviorContractId": "behavior.chat.history.v1",
                   "parameterBindings": []
                 },
@@ -481,6 +494,14 @@
                 },
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
                   "parameterBindings": []
                 }
               ],
@@ -503,6 +524,7 @@
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint"
               ],
+              "hostDefaultReasoningEffort": "high",
               "nativeOperationId": "openai.chat-completions.create",
               "operationId": "chat.completions"
             }
@@ -511,8 +533,9 @@
           "variants": [
             {
               "displayName": "Qwen4 Max",
+              "effort": "xhigh",
               "reasoning": "enabled",
-              "variantId": "default"
+              "variantId": "xhigh"
             }
           ]
         },
@@ -28921,6 +28944,200 @@
           ]
         },
         {
+          "contextWindowTokens": 1050000,
+          "endpointId": "openai-responses--gpt-6.3-astra",
+          "maxOutputTokens": 128000,
+          "modelId": "aa-release:gpt-6-3-astra",
+          "nativeBatch": {
+            "sourceUrls": [
+              "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+              "https://developers.openai.com/api/reference/resources/batches/methods/create"
+            ],
+            "status": "supported"
+          },
+          "providerApiId": "openai-responses",
+          "routes": [
+            {
+              "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.responses.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.reasoning-context.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-context.v1",
+                      "parameterId": "reasoning.context"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.namespaced-custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.namespace.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                      "parameterId": "continuation.provider-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.reasoning-summary.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-summary.v1",
+                      "parameterId": "reasoning.summary"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.web-search.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.tool-search.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.hosted-tool-choice.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.responses.image-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "responses.tools.named-function-choice",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "responses.tools.required-choice",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "responses.tools.parallel-calls-disabled",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "responses.output.json-object",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "responses.output.json-schema",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.responses.file-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "degradationIds": [
+                "drop-anthropic-no-op-beta",
+                "drop-cross-dialect-cache-control",
+                "drop-anthropic-tool-deferral",
+                "noop-context-management",
+                "default-adaptive-reasoning",
+                "drop-unbound-reasoning-effort",
+                "drop-unbound-reasoning-budget",
+                "noop-omitted-reasoning-display",
+                "drop-unbound-reasoning-display",
+                "drop-document-citations",
+                "drop-unsupported-seed",
+                "drop-foreign-reasoning-replay"
+              ],
+              "nativeOperationId": "openai.responses.create",
+              "operationId": "responses"
+            }
+          ],
+          "upstreamModelId": "gpt-6.3-astra",
+          "variants": [
+            {
+              "displayName": "GPT-6.3 Astra (High)",
+              "effort": "high",
+              "reasoning": "enabled",
+              "variantId": "high"
+            },
+            {
+              "displayName": "GPT-6.3 Astra (Low)",
+              "effort": "low",
+              "reasoning": "enabled",
+              "variantId": "low"
+            },
+            {
+              "displayName": "GPT-6.3 Astra (Max)",
+              "effort": "max",
+              "reasoning": "enabled",
+              "variantId": "max"
+            },
+            {
+              "displayName": "GPT-6.3 Astra (Medium)",
+              "effort": "medium",
+              "reasoning": "enabled",
+              "variantId": "medium"
+            },
+            {
+              "displayName": "GPT-6.3 Astra (Xhigh)",
+              "effort": "xhigh",
+              "reasoning": "enabled",
+              "variantId": "xhigh"
+            }
+          ]
+        },
+        {
           "contextWindowTokens": 200000,
           "endpointId": "openai-responses--o3-2025-04-16",
           "maxOutputTokens": 100000,
@@ -37331,6 +37548,11 @@
           "modelId": "aa-release:gpt-6-2-sol"
         },
         {
+          "addedAt": "2026-12-12",
+          "displayName": "GPT-6.3 Astra",
+          "modelId": "aa-release:gpt-6-3-astra"
+        },
+        {
           "addedAt": "2026-10-25",
           "displayName": "GPT-6 Astra",
           "modelId": "aa-release:gpt-6-astra"
@@ -38801,18 +39023,381 @@
           "providerId": "zai"
         }
       ],
-      "revision": "sha256:0f1d914b5ba3b1c4794f623a91c81df29b1b5dcc48e1224ba06f1a3147b8d776",
+      "revision": "sha256:7b23a1c4d5f56454c22a4d7d3c267e4ca4a9db6b5f0896f595f052d14e34058f",
       "revisionInputs": {
         "generatorContractVersion": "provider-catalogue-generator.v1",
         "kind": "source-projection",
         "selectorDigest": "sha256:492f536531432b1989f779c76281ba2ea5229397c57b6900a61c4215aacaa08f",
-        "sourceSnapshotDigest": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97"
+        "sourceSnapshotDigest": "sha256:68540f92a29bdeadf3d35c3c3734d0b3dd85a83539cb085d41bf42f1c838d9e3"
       },
       "schemaVersion": "catalogue.v1"
     },
     "tenantConfiguration": {
-      "contentDigest": "sha256:bca0e1b288fe11e070a12a66654947052338eda5e507d5d248d3811316a10495",
+      "contentDigest": "sha256:4669fb49e25747940f79538e71d83e0bd48ef9e773e51675cb05ea21172fcf3e",
       "deploymentGroups": [
+        {
+          "behaviorSelections": [
+            {
+              "behaviorContractId": "behavior.responses.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.responses.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.responses.file-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "responses.tools.named-function-choice",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.tools.required-choice",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.tools.parallel-calls-disabled",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.output.json-object",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.output.json-schema",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            }
+          ],
+          "clientDialectId": "openai.chat-completions",
+          "deploymentIds": [
+            "openai-responses--gpt-6.3-astra--default"
+          ],
+          "discovery": {
+            "listed": true
+          },
+          "enabled": true,
+          "groupId": "openai-gpt-6-3-astra-chat",
+          "operationId": "chat.completions",
+          "projectionContractRef": {
+            "projectionContractId": "gateway.openai-chat.custom.v5",
+            "projectionContractVersion": "5.0.0"
+          },
+          "publicModelId": "openai/gpt-6.3-astra",
+          "routing": {
+            "fallbackRules": [],
+            "maxTotalNativeAttempts": 1,
+            "routingStrategyRef": {
+              "routingStrategyId": "routing.single.v1",
+              "routingStrategyVersion": "1.0.0"
+            },
+            "withinGroupRetryableFailureClasses": []
+          },
+          "targetOperationId": "responses"
+        },
+        {
+          "behaviorSelections": [
+            {
+              "behaviorContractId": "behavior.responses.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.namespaced-custom-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.reasoning-summary.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-summary.v1",
+                  "parameterId": "reasoning.summary"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                  "parameterId": "continuation.provider-state-kind"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.reasoning-context.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-context.v1",
+                  "parameterId": "reasoning.context"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.web-search.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.namespace.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.tool-search.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.hosted-tool-choice.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.responses.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.responses.file-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "responses.tools.named-function-choice",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.tools.required-choice",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.tools.parallel-calls-disabled",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.output.json-object",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.output.json-schema",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            }
+          ],
+          "clientDialectId": "openai.responses",
+          "deploymentIds": [
+            "openai-responses--gpt-6.3-astra--default"
+          ],
+          "discovery": {
+            "listed": true
+          },
+          "enabled": true,
+          "groupId": "openai-gpt-6-3-astra-responses",
+          "operationId": "responses",
+          "projectionContractRef": {
+            "projectionContractId": "gateway.openai-responses.v2",
+            "projectionContractVersion": "2.0.0"
+          },
+          "publicModelId": "openai/gpt-6.3-astra",
+          "routing": {
+            "fallbackRules": [],
+            "maxTotalNativeAttempts": 1,
+            "routingStrategyRef": {
+              "routingStrategyId": "routing.single.v1",
+              "routingStrategyVersion": "1.0.0"
+            },
+            "withinGroupRetryableFailureClasses": []
+          }
+        },
+        {
+          "behaviorSelections": [
+            {
+              "behaviorContractId": "behavior.responses.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.responses.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.responses.file-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "responses.tools.named-function-choice",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.tools.required-choice",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.tools.parallel-calls-disabled",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.output.json-object",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.output.json-schema",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            }
+          ],
+          "clientDialectId": "anthropic.messages",
+          "deploymentIds": [
+            "openai-responses--gpt-6.3-astra--default"
+          ],
+          "discovery": {
+            "listed": true
+          },
+          "enabled": true,
+          "groupId": "anthropic-gpt-6-3-astra-messages",
+          "operationId": "chat.completions",
+          "projectionContractRef": {
+            "projectionContractId": "gateway.anthropic-messages.v4",
+            "projectionContractVersion": "4.0.0"
+          },
+          "publicModelId": "openai/gpt-6.3-astra",
+          "routing": {
+            "fallbackRules": [],
+            "maxTotalNativeAttempts": 1,
+            "routingStrategyRef": {
+              "routingStrategyId": "routing.single.v1",
+              "routingStrategyVersion": "1.0.0"
+            },
+            "withinGroupRetryableFailureClasses": []
+          },
+          "targetOperationId": "responses"
+        },
         {
           "behaviorSelections": [
             {
@@ -63046,6 +63631,10 @@
         {
           "behaviorSelections": [
             {
+              "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
               "behaviorContractId": "behavior.chat.history.v1",
               "parameterBindings": []
             },
@@ -63056,9 +63645,27 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.qwen4-max.chat.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.chat.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
             }
           ],
           "clientDialectId": "openai.chat-completions",
+          "defaultReasoningEffort": "xhigh",
           "deploymentIds": [
             "alibaba-chat-completions--qwen4-max--default"
           ],
@@ -63069,7 +63676,7 @@
           "groupId": "alibaba-qwen4-max-chat-completions",
           "operationId": "chat.completions",
           "projectionContractRef": {
-            "projectionContractId": "gateway.openai-chat.v5",
+            "projectionContractId": "gateway.openai-chat.custom.v5",
             "projectionContractVersion": "5.0.0"
           },
           "publicModelId": "qwen/qwen4-max",
@@ -63101,9 +63708,27 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.qwen4-max.chat.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.chat.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
             }
           ],
           "clientDialectId": "anthropic.messages",
+          "defaultReasoningEffort": "xhigh",
           "deploymentIds": [
             "alibaba-chat-completions--qwen4-max--default"
           ],
@@ -63136,6 +63761,15 @@
         {
           "behaviorSelections": [
             {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.qwen4-max.chat.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
+            },
+            {
               "behaviorContractId": "behavior.chat.history.v1",
               "parameterBindings": []
             },
@@ -63146,9 +63780,22 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
             }
           ],
           "clientDialectId": "openai.responses",
+          "defaultReasoningEffort": "xhigh",
           "deploymentIds": [
             "alibaba-chat-completions--qwen4-max--default"
           ],
@@ -84362,6 +85009,19 @@
             {
               "bindings": [
                 {
+                  "behaviorContractId": "behavior.chat.file-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.alibaba.qwen4-max.chat.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
                   "behaviorContractId": "behavior.chat.history.v1",
                   "parameterBindings": []
                 },
@@ -84371,6 +85031,14 @@
                 },
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
                   "parameterBindings": []
                 }
               ],
@@ -84387,7 +85055,7 @@
           "deploymentId": "alibaba-chat-completions--qwen4-max--default",
           "enabled": true,
           "endpointId": "alibaba-chat-completions--qwen4-max",
-          "fidelityPolicyId": "classified-chat-control-loss-80449fb00dcb9c337f23bf98ab97a0ad9cd3a2dfd043401d570e1a045b184761",
+          "fidelityPolicyId": "alibaba-chat-completions-reviewed-chat-custom",
           "limits": {
             "maxNativeAttempts": 1
           },
@@ -106505,6 +107173,158 @@
                   "parameterBindings": []
                 },
                 {
+                  "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.reasoning-context.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-context.v1",
+                      "parameterId": "reasoning.context"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.namespaced-custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.namespace.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                      "parameterId": "continuation.provider-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.reasoning-summary.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-summary.v1",
+                      "parameterId": "reasoning.summary"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.web-search.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.tool-search.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.hosted-tool-choice.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.responses.image-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "responses.tools.named-function-choice",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "responses.tools.required-choice",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "responses.tools.parallel-calls-disabled",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "responses.output.json-object",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "responses.output.json-schema",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.responses.file-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "operationId": "responses"
+            }
+          ],
+          "continuationPolicies": [
+            {
+              "continuationDomainId": "openai.responses.conversation",
+              "continuationPolicyId": "preserve-provider-state",
+              "operationId": "responses"
+            }
+          ],
+          "deploymentId": "openai-responses--gpt-6.3-astra--default",
+          "enabled": true,
+          "endpointId": "openai-responses--gpt-6.3-astra",
+          "fidelityPolicyId": "claude-code-cross-dialect-openai-responses",
+          "limits": {
+            "maxNativeAttempts": 1
+          },
+          "operationIds": [
+            "responses"
+          ],
+          "providerTenantId": "openai-default"
+        },
+        {
+          "behaviorSelections": [
+            {
+              "bindings": [
+                {
+                  "behaviorContractId": "behavior.responses.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
                   "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
                   "parameterBindings": []
                 },
@@ -117887,6 +118707,55 @@
           "operationApprovals": [
             {
               "approvedDegradationIds": [
+                "drop-anthropic-no-op-beta",
+                "drop-cross-dialect-cache-control",
+                "drop-anthropic-tool-deferral",
+                "drop-request-metadata",
+                "noop-context-management",
+                "default-adaptive-reasoning",
+                "drop-unbound-reasoning-effort",
+                "drop-unbound-reasoning-budget",
+                "noop-omitted-reasoning-display",
+                "drop-unbound-reasoning-display",
+                "drop-document-citations",
+                "drop-foreign-reasoning-replay"
+              ],
+              "clientDialectId": "anthropic.messages",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "drop-unbound-reasoning-effort",
+                "drop-reasoning-summary",
+                "flatten-tool-namespace",
+                "drop-closed-hosted-web-search",
+                "custom-tool-as-string-function",
+                "drop-prompt-cache-hint",
+                "drop-foreign-reasoning-replay"
+              ],
+              "clientDialectId": "openai.responses",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "custom-tool-as-string-function"
+              ],
+              "clientDialectId": "openai.chat-completions",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            }
+          ],
+          "policyId": "alibaba-chat-completions-reviewed-chat-custom",
+          "policyVersion": "fidelity-admission-policy.v1"
+        },
+        {
+          "defaultMode": "best_effort",
+          "mode": "best_effort",
+          "operationApprovals": [
+            {
+              "approvedDegradationIds": [
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
@@ -120998,6 +121867,7 @@
             "openai-responses--gpt-6.1-terra",
             "openai-responses--gpt-6.2-astra",
             "openai-responses--gpt-6.2-sol",
+            "openai-responses--gpt-6.3-astra",
             "openai-responses--o3-2025-04-16"
           ],
           "providerId": "openai",
@@ -121240,9 +122110,9 @@
           "providerTenantId": "zai-default"
         }
       ],
-      "revision": "sha256:2ef2f3e2a008524809fd26c04f01ef49be7a5f0d600483fe8a2c23fea5266042",
+      "revision": "sha256:09e6c449577b6874514d630626fd134ace84f25e7cdd3350e8fb1ce1f341208d",
       "revisionInputs": {
-        "authorityRevision": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97"
+        "authorityRevision": "sha256:68540f92a29bdeadf3d35c3c3734d0b3dd85a83539cb085d41bf42f1c838d9e3"
       },
       "schemaVersion": "tenant-configuration.v1",
       "tenantId": "production"
@@ -121334,6 +122204,7 @@
       ],
       "parameterDomainIds": [
         "domain.alibaba.qwen3.7-plus.chat.reasoning-effort.v1",
+        "domain.alibaba.qwen4-max.chat.reasoning-effort.v1",
         "domain.amazon-bedrock-runtime.ergo-1-0.responses.reasoning-effort.v1",
         "domain.amazon-bedrock-runtime.ergo-1-0.responses.reasoning-summary.v1",
         "domain.amazon-bedrock.claude-haiku-4-5.reasoning-effort.v1",
@@ -121620,6 +122491,9 @@
         "domain.openai.gpt-6-2-sol.responses.reasoning-context.v1",
         "domain.openai.gpt-6-2-sol.responses.reasoning-effort.v1",
         "domain.openai.gpt-6-2-sol.responses.reasoning-summary.v1",
+        "domain.openai.gpt-6-3-astra.responses.reasoning-context.v1",
+        "domain.openai.gpt-6-3-astra.responses.reasoning-effort.v1",
+        "domain.openai.gpt-6-3-astra.responses.reasoning-summary.v1",
         "domain.openai.gpt-6-astra.responses.reasoning-context.v1",
         "domain.openai.gpt-6-astra.responses.reasoning-effort.v1",
         "domain.openai.gpt-6-astra.responses.reasoning-summary.v1",
@@ -121712,7 +122586,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:b11eea3c46cd0b98eec22d43deece8421c981adfc2b0c45734da2bff8163cf66",
+    "contentDigest": "sha256:029289732670a2504fdeac5a3039418d98493575ee23b79fb3f671aaeb1856fa",
     "deploymentGroups": [
       {
         "canonicalModelId": "reviewed-release:agnes-2-5-pro",
@@ -124559,7 +125433,11 @@
         "canonicalModelId": "aa-release:qwen4-max",
         "capabilities": [
           "conversation.history",
+          "input.file",
+          "input.image",
+          "reasoning.control",
           "streaming.lifecycle",
+          "tools.custom-roundtrip",
           "tools.function-roundtrip"
         ],
         "clientDialectId": "openai.chat-completions",
@@ -124575,14 +125453,36 @@
           "clientDialectId": "openai.chat-completions",
           "continuationDomainId": "openai.chat-completions.conversation",
           "continuationPolicyId": "canonical-history",
+          "defaultReasoningEffort": "xhigh",
           "effectiveBehaviorBindings": [
+            {
+              "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
+            },
             {
               "behaviorContractId": "behavior.chat.history.v1",
               "parameterBindings": []
             },
             {
+              "behaviorContractId": "behavior.chat.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.qwen4-max.chat.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -124594,7 +125494,7 @@
             "defaultMode": "best_effort",
             "degradationDecisions": [
               [
-                "drop-unbound-reasoning-effort",
+                "custom-tool-as-string-function",
                 "openai.chat-completions",
                 "fidelity-report-header"
               ]
@@ -124612,7 +125512,7 @@
           "responseContractId": "openai.chat-completions.response.v1",
           "reviewedDegradationApprovalRefs": [
             [
-              "drop-unbound-reasoning-effort",
+              "custom-tool-as-string-function",
               "openai.chat-completions",
               "fidelity-report-header"
             ]
@@ -124620,7 +125520,7 @@
           "streamContractId": "openai.chat-completions.stream.v1"
         },
         "projectionContractRef": {
-          "projectionContractId": "gateway.openai-chat.v5",
+          "projectionContractId": "gateway.openai-chat.custom.v5",
           "projectionContractVersion": "5.0.0"
         },
         "publicModelId": "qwen/qwen4-max",
@@ -124644,6 +125544,9 @@
         "canonicalModelId": "aa-release:qwen4-max",
         "capabilities": [
           "conversation.history",
+          "input.file",
+          "input.image",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
@@ -124660,14 +125563,32 @@
           "clientDialectId": "anthropic.messages",
           "continuationDomainId": "openai.chat-completions.conversation",
           "continuationPolicyId": "canonical-history",
+          "defaultReasoningEffort": "xhigh",
           "effectiveBehaviorBindings": [
+            {
+              "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
+            },
             {
               "behaviorContractId": "behavior.chat.history.v1",
               "parameterBindings": []
             },
             {
+              "behaviorContractId": "behavior.chat.image-input.v1",
+              "parameterBindings": []
+            },
+            {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.qwen4-max.chat.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -124839,7 +125760,11 @@
         "canonicalModelId": "aa-release:qwen4-max",
         "capabilities": [
           "conversation.history",
+          "input.file",
+          "input.image",
+          "reasoning.control",
           "streaming.lifecycle",
+          "tools.custom-roundtrip",
           "tools.function-roundtrip"
         ],
         "clientDialectId": "openai.responses",
@@ -124855,14 +125780,36 @@
           "clientDialectId": "openai.responses",
           "continuationDomainId": "openai.chat-completions.conversation",
           "continuationPolicyId": "canonical-history",
+          "defaultReasoningEffort": "xhigh",
           "effectiveBehaviorBindings": [
+            {
+              "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
+            },
             {
               "behaviorContractId": "behavior.chat.history.v1",
               "parameterBindings": []
             },
             {
+              "behaviorContractId": "behavior.chat.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.qwen4-max.chat.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -137388,6 +138335,256 @@
           "projectionContractVersion": "4.0.0"
         },
         "publicModelId": "openai/gpt-6.2-sol",
+        "routing": {
+          "fallbackRules": [],
+          "maxTotalNativeAttempts": 1,
+          "withinGroupRetryableFailureClasses": []
+        },
+        "routingStrategyRef": {
+          "routingStrategyId": "routing.single.v1",
+          "routingStrategyVersion": "1.0.0"
+        },
+        "totalNativeAttemptCeiling": 1
+      },
+      {
+        "canonicalModelId": "aa-release:gpt-6-3-astra",
+        "capabilities": [
+          "conversation.history",
+          "input.file",
+          "input.image",
+          "output.json-object",
+          "output.json-schema",
+          "reasoning.control",
+          "streaming.lifecycle",
+          "tools.function-roundtrip",
+          "tools.named-function-choice",
+          "tools.parallel-calls-disabled",
+          "tools.required-choice"
+        ],
+        "clientDialectId": "anthropic.messages",
+        "deploymentIds": [
+          "openai-responses--gpt-6.3-astra--default"
+        ],
+        "discovery": {
+          "listed": true
+        },
+        "enabled": true,
+        "groupId": "anthropic-gpt-6-3-astra-messages",
+        "operation": {
+          "clientDialectId": "anthropic.messages",
+          "continuationDomainId": "openai.responses.conversation",
+          "continuationPolicyId": "preserve-provider-state",
+          "effectiveBehaviorBindings": [
+            {
+              "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.responses.file-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.responses.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.responses.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "responses.output.json-object",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.output.json-schema",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.tools.named-function-choice",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.tools.parallel-calls-disabled",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.tools.required-choice",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            }
+          ],
+          "errorContractId": "openai.responses.error.v1",
+          "fidelityAdmission": {
+            "defaultMode": "best_effort",
+            "degradationDecisions": [
+              [
+                "default-adaptive-reasoning",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-anthropic-no-op-beta",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-anthropic-tool-deferral",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-cross-dialect-cache-control",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-document-citations",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-budget",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-display",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "noop-context-management",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "noop-omitted-reasoning-display",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ]
+            ],
+            "requestModes": [
+              "strict",
+              "best_effort"
+            ]
+          },
+          "nativeOperationId": "openai.responses.create",
+          "operationId": "responses",
+          "providerDialectId": "openai.responses",
+          "replayContractId": "openai.responses.replay.v1",
+          "requestContractId": "openai.responses.request.v1",
+          "responseContractId": "openai.responses.response.v1",
+          "reviewedDegradationApprovalRefs": [
+            [
+              "default-adaptive-reasoning",
+              "anthropic.messages",
+              "fidelity-report-header"
+            ],
+            [
+              "drop-anthropic-no-op-beta",
+              "anthropic.messages",
+              "fidelity-report-header"
+            ],
+            [
+              "drop-anthropic-tool-deferral",
+              "anthropic.messages",
+              "fidelity-report-header"
+            ],
+            [
+              "drop-cross-dialect-cache-control",
+              "anthropic.messages",
+              "fidelity-report-header"
+            ],
+            [
+              "drop-document-citations",
+              "anthropic.messages",
+              "fidelity-report-header"
+            ],
+            [
+              "drop-foreign-reasoning-replay",
+              "anthropic.messages",
+              "fidelity-report-header"
+            ],
+            [
+              "drop-unbound-reasoning-budget",
+              "anthropic.messages",
+              "fidelity-report-header"
+            ],
+            [
+              "drop-unbound-reasoning-display",
+              "anthropic.messages",
+              "fidelity-report-header"
+            ],
+            [
+              "drop-unbound-reasoning-effort",
+              "anthropic.messages",
+              "fidelity-report-header"
+            ],
+            [
+              "noop-context-management",
+              "anthropic.messages",
+              "fidelity-report-header"
+            ],
+            [
+              "noop-omitted-reasoning-display",
+              "anthropic.messages",
+              "fidelity-report-header"
+            ]
+          ],
+          "streamContractId": "openai.responses.stream.v1"
+        },
+        "projectionContractRef": {
+          "projectionContractId": "gateway.anthropic-messages.v4",
+          "projectionContractVersion": "4.0.0"
+        },
+        "publicModelId": "openai/gpt-6.3-astra",
         "routing": {
           "fallbackRules": [],
           "maxTotalNativeAttempts": 1,
@@ -197596,6 +198793,365 @@
         "totalNativeAttemptCeiling": 1
       },
       {
+        "canonicalModelId": "aa-release:gpt-6-3-astra",
+        "capabilities": [
+          "conversation.history",
+          "input.file",
+          "input.image",
+          "output.json-object",
+          "output.json-schema",
+          "reasoning.control",
+          "streaming.lifecycle",
+          "tools.custom-roundtrip",
+          "tools.function-roundtrip",
+          "tools.named-function-choice",
+          "tools.parallel-calls-disabled",
+          "tools.required-choice"
+        ],
+        "clientDialectId": "openai.chat-completions",
+        "deploymentIds": [
+          "openai-responses--gpt-6.3-astra--default"
+        ],
+        "discovery": {
+          "listed": true
+        },
+        "enabled": true,
+        "groupId": "openai-gpt-6-3-astra-chat",
+        "operation": {
+          "clientDialectId": "openai.chat-completions",
+          "continuationDomainId": "openai.responses.conversation",
+          "continuationPolicyId": "preserve-provider-state",
+          "effectiveBehaviorBindings": [
+            {
+              "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.responses.file-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.responses.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.responses.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "responses.output.json-object",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.output.json-schema",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.tools.named-function-choice",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.tools.parallel-calls-disabled",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.tools.required-choice",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            }
+          ],
+          "errorContractId": "openai.responses.error.v1",
+          "fidelityAdmission": {
+            "defaultMode": "best_effort",
+            "degradationDecisions": [
+              [
+                "drop-unbound-reasoning-effort",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unsupported-seed",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ]
+            ],
+            "requestModes": [
+              "strict",
+              "best_effort"
+            ]
+          },
+          "nativeOperationId": "openai.responses.create",
+          "operationId": "responses",
+          "providerDialectId": "openai.responses",
+          "replayContractId": "openai.responses.replay.v1",
+          "requestContractId": "openai.responses.request.v1",
+          "responseContractId": "openai.responses.response.v1",
+          "reviewedDegradationApprovalRefs": [
+            [
+              "drop-unbound-reasoning-effort",
+              "openai.chat-completions",
+              "fidelity-report-header"
+            ],
+            [
+              "drop-unsupported-seed",
+              "openai.chat-completions",
+              "fidelity-report-header"
+            ]
+          ],
+          "streamContractId": "openai.responses.stream.v1"
+        },
+        "projectionContractRef": {
+          "projectionContractId": "gateway.openai-chat.custom.v5",
+          "projectionContractVersion": "5.0.0"
+        },
+        "publicModelId": "openai/gpt-6.3-astra",
+        "routing": {
+          "fallbackRules": [],
+          "maxTotalNativeAttempts": 1,
+          "withinGroupRetryableFailureClasses": []
+        },
+        "routingStrategyRef": {
+          "routingStrategyId": "routing.single.v1",
+          "routingStrategyVersion": "1.0.0"
+        },
+        "totalNativeAttemptCeiling": 1
+      },
+      {
+        "canonicalModelId": "aa-release:gpt-6-3-astra",
+        "capabilities": [
+          "continuation.provider-state",
+          "conversation.history",
+          "input.file",
+          "input.image",
+          "output.json-object",
+          "output.json-schema",
+          "reasoning.control",
+          "streaming.lifecycle",
+          "tools.custom-roundtrip",
+          "tools.function-roundtrip",
+          "tools.hosted-tool-choice",
+          "tools.named-function-choice",
+          "tools.namespace",
+          "tools.namespaced-custom-roundtrip",
+          "tools.parallel-calls-disabled",
+          "tools.required-choice",
+          "tools.tool-search",
+          "tools.web-search"
+        ],
+        "clientDialectId": "openai.responses",
+        "deploymentIds": [
+          "openai-responses--gpt-6.3-astra--default"
+        ],
+        "discovery": {
+          "listed": true
+        },
+        "enabled": true,
+        "groupId": "openai-gpt-6-3-astra-responses",
+        "operation": {
+          "clientDialectId": "openai.responses",
+          "continuationDomainId": "openai.responses.conversation",
+          "continuationPolicyId": "preserve-provider-state",
+          "effectiveBehaviorBindings": [
+            {
+              "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.hosted-tool-choice.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.namespace.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.namespaced-custom-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                  "parameterId": "continuation.provider-state-kind"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.reasoning-context.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-context.v1",
+                  "parameterId": "reasoning.context"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.reasoning-summary.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-summary.v1",
+                  "parameterId": "reasoning.summary"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.tool-search.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.responses.web-search.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.responses.file-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.responses.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.responses.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "responses.output.json-object",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.output.json-schema",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.tools.named-function-choice",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.tools.parallel-calls-disabled",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "responses.tools.required-choice",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.control.honoring.exact.v1",
+                  "parameterId": "control.honoring"
+                }
+              ]
+            }
+          ],
+          "errorContractId": "openai.responses.error.v1",
+          "fidelityAdmission": {
+            "defaultMode": "strict",
+            "degradationDecisions": [],
+            "requestModes": [
+              "strict"
+            ]
+          },
+          "nativeOperationId": "openai.responses.create",
+          "operationId": "responses",
+          "providerDialectId": "openai.responses",
+          "replayContractId": "openai.responses.replay.v1",
+          "requestContractId": "openai.responses.request.v1",
+          "responseContractId": "openai.responses.response.v1",
+          "streamContractId": "openai.responses.stream.v1"
+        },
+        "projectionContractRef": {
+          "projectionContractId": "gateway.openai-responses.v2",
+          "projectionContractVersion": "2.0.0"
+        },
+        "publicModelId": "openai/gpt-6.3-astra",
+        "routing": {
+          "fallbackRules": [],
+          "maxTotalNativeAttempts": 1,
+          "withinGroupRetryableFailureClasses": []
+        },
+        "routingStrategyRef": {
+          "routingStrategyId": "routing.single.v1",
+          "routingStrategyVersion": "1.0.0"
+        },
+        "totalNativeAttemptCeiling": 1
+      },
+      {
         "canonicalModelId": "aa-release:gpt-6-astra",
         "capabilities": [
           "conversation.history",
@@ -217691,6 +219247,7 @@
           "maxNativeAttempts": 1,
           "maxOutputTokens": 131072
         },
+        "medianAnswerOutputTokensPerSecond": 123.330578045412,
         "modelId": "aa-release:qwen4-max",
         "nativeBatch": {
           "sourceUrls": [
@@ -217706,12 +219263,33 @@
             "continuationPolicyId": "canonical-history",
             "effectiveBehaviorBindings": [
               {
+                "behaviorContractId": "behavior.chat.file-input.v1",
+                "parameterBindings": []
+              },
+              {
                 "behaviorContractId": "behavior.chat.history.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.image-input.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
                 "parameterBindings": []
               },
               {
                 "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
                 "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.alibaba.qwen4-max.chat.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
               },
               {
                 "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -217725,6 +219303,11 @@
                 [
                   "custom-tool-as-string-function",
                   "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "custom-tool-as-string-function",
+                  "openai.chat-completions",
                   "fidelity-report-header"
                 ],
                 [
@@ -217768,11 +219351,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-foreign-reasoning-replay",
-                  "openai.chat-completions",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-prompt-cache-hint",
                   "openai.responses",
                   "fidelity-report-header"
@@ -217808,11 +219386,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-unbound-reasoning-effort",
-                  "openai.chat-completions",
-                  "fidelity-report-header"
-                ],
-                [
                   "flatten-tool-namespace",
                   "openai.responses",
                   "fidelity-report-header"
@@ -217833,6 +219406,7 @@
                 "best_effort"
               ]
             },
+            "hostDefaultReasoningEffort": "high",
             "nativeOperationId": "openai.chat-completions.create",
             "operationId": "chat.completions",
             "providerDialectId": "openai.chat-completions",
@@ -217840,6 +219414,11 @@
             "requestContractId": "openai.chat-completions.request.v1",
             "responseContractId": "openai.chat-completions.response.v1",
             "reviewedDegradationApprovalRefs": [
+              [
+                "custom-tool-as-string-function",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
               [
                 "custom-tool-as-string-function",
                 "openai.responses",
@@ -217882,11 +219461,6 @@
               ],
               [
                 "drop-foreign-reasoning-replay",
-                "openai.chat-completions",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-foreign-reasoning-replay",
                 "openai.responses",
                 "fidelity-report-header"
               ],
@@ -217922,11 +219496,6 @@
               ],
               [
                 "drop-unbound-reasoning-effort",
-                "openai.chat-completions",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-unbound-reasoning-effort",
                 "openai.responses",
                 "fidelity-report-header"
               ],
@@ -217958,8 +219527,9 @@
         "variants": [
           {
             "displayName": "Qwen4 Max",
+            "effort": "xhigh",
             "reasoning": "enabled",
-            "variantId": "default"
+            "variantId": "xhigh"
           }
         ]
       },
@@ -304537,6 +306107,375 @@
           "kind": "environment",
           "reference": "OPENAI_API_KEY"
         },
+        "deploymentId": "openai-responses--gpt-6.3-astra--default",
+        "enabled": true,
+        "endpointId": "openai-responses--gpt-6.3-astra",
+        "limits": {
+          "contextWindowTokens": 1050000,
+          "maxNativeAttempts": 1,
+          "maxOutputTokens": 128000
+        },
+        "medianAnswerOutputTokensPerSecond": 80.7244040171877,
+        "modelId": "aa-release:gpt-6-3-astra",
+        "nativeBatch": {
+          "sourceUrls": [
+            "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+            "https://developers.openai.com/api/reference/resources/batches/methods/create"
+          ],
+          "status": "supported"
+        },
+        "nativeBatchTransport": {
+          "basePath": "/v1",
+          "driverId": "openai-files",
+          "operations": [
+            {
+              "fileRequestPath": "/v1/responses",
+              "nativeOperationId": "openai.responses.create"
+            }
+          ],
+          "originPolicy": "root"
+        },
+        "operations": [
+          {
+            "authProfileId": "openai.bearer",
+            "continuationDomainId": "openai.responses.conversation",
+            "continuationPolicyId": "preserve-provider-state",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.hosted-tool-choice.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.namespace.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.namespaced-custom-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                    "parameterId": "continuation.provider-state-kind"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.reasoning-context.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-context.v1",
+                    "parameterId": "reasoning.context"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.reasoning-summary.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-summary.v1",
+                    "parameterId": "reasoning.summary"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.streaming.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.tool-search.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.web-search.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.responses.file-input.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.responses.history.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.responses.image-input.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "responses.output.json-object",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.control.honoring.exact.v1",
+                    "parameterId": "control.honoring"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "responses.output.json-schema",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.control.honoring.exact.v1",
+                    "parameterId": "control.honoring"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "responses.tools.named-function-choice",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.control.honoring.exact.v1",
+                    "parameterId": "control.honoring"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "responses.tools.parallel-calls-disabled",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.control.honoring.exact.v1",
+                    "parameterId": "control.honoring"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "responses.tools.required-choice",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.control.honoring.exact.v1",
+                    "parameterId": "control.honoring"
+                  }
+                ]
+              }
+            ],
+            "errorContractId": "openai.responses.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "best_effort",
+              "degradationDecisions": [
+                [
+                  "default-adaptive-reasoning",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-anthropic-no-op-beta",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-anthropic-tool-deferral",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-cross-dialect-cache-control",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-document-citations",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-budget",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-display",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-effort",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-effort",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unsupported-seed",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
+                  "noop-context-management",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "noop-omitted-reasoning-display",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "openai.responses.create",
+            "operationId": "responses",
+            "providerDialectId": "openai.responses",
+            "replayContractId": "openai.responses.replay.v1",
+            "requestContractId": "openai.responses.request.v1",
+            "responseContractId": "openai.responses.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              [
+                "default-adaptive-reasoning",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-anthropic-no-op-beta",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-anthropic-tool-deferral",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-cross-dialect-cache-control",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-document-citations",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-budget",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-display",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unsupported-seed",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "noop-context-management",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "noop-omitted-reasoning-display",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ]
+            ],
+            "streamContractId": "openai.responses.stream.v1"
+          }
+        ],
+        "providerApiId": "openai-responses",
+        "providerApiOrigin": "https://api.openai.com",
+        "providerId": "openai",
+        "providerTenantId": "openai-default",
+        "trustedImplementationId": "openai.direct",
+        "upstreamModelId": "gpt-6.3-astra",
+        "variants": [
+          {
+            "displayName": "GPT-6.3 Astra (High)",
+            "effort": "high",
+            "reasoning": "enabled",
+            "variantId": "high"
+          },
+          {
+            "displayName": "GPT-6.3 Astra (Low)",
+            "effort": "low",
+            "reasoning": "enabled",
+            "variantId": "low"
+          },
+          {
+            "displayName": "GPT-6.3 Astra (Max)",
+            "effort": "max",
+            "reasoning": "enabled",
+            "variantId": "max"
+          },
+          {
+            "displayName": "GPT-6.3 Astra (Medium)",
+            "effort": "medium",
+            "reasoning": "enabled",
+            "variantId": "medium"
+          },
+          {
+            "displayName": "GPT-6.3 Astra (Xhigh)",
+            "effort": "xhigh",
+            "reasoning": "enabled",
+            "variantId": "xhigh"
+          }
+        ]
+      },
+      {
+        "adapterManifestRef": {
+          "adapterId": "openai.responses",
+          "adapterVersion": "1.0.0"
+        },
+        "credentialResolverRef": {
+          "kind": "environment",
+          "reference": "OPENAI_API_KEY"
+        },
         "deploymentId": "openai-responses--o3-2025-04-16--default",
         "enabled": true,
         "endpointId": "openai-responses--o3-2025-04-16",
@@ -330494,28 +332433,28 @@
         ]
       }
     ],
-    "revision": "sha256:216ec54802519b4eff23cab63ab25be55dccbf192c0954f2de53e7e284455549",
+    "revision": "sha256:fbb90c29dba01d99e1e659ce436b18ba0e6e1d53f09ddfe38cf1c8c27a3e1962",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:0dd1af359daed36b232c0a1e0a896d8df63610bbc8d30f53a5ad331b85af3a63",
+      "adapterRegistryDigest": "sha256:bc55971b8f6213ac4a36afe6b34b0c3b873062f8dea5982d7567a325bc7ac4be",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:e9ef48e12ea4b09aeabafac89cc6049fac4ccec1ecba7055d37f1f3935cd1a87",
-        "revision": "sha256:c4d81bef1c90c2c3e7885fe7c776287ffa227a774f3b7e29efca0236f4c69280"
+        "contentDigest": "sha256:a07bd1362f8fa8a9e6bc51757e7212293163368942240c0df8c7acc51c79ade5",
+        "revision": "sha256:6f44d77fc12dcb2a96379c26fe37c7f404bad5b1e3f9ae39f03b320850501dd9"
       },
-      "catalogueDigest": "sha256:bd34a4c8273ed576a48d7ee86676b62d67f6c326e7049ef8618e631afea0c1af",
+      "catalogueDigest": "sha256:40a1e981aba45c860b850e7a323d142e8bd5beff1ac1c02aabf10411ad5b9967",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "modelGroupStrategyRegistryDigest": "sha256:c06a2f8ac227106a4fc98f99956a67f3ceb11d65a4c86cdcf04541cc559ce40c",
-      "projectionContractRegistryDigest": "sha256:c864e16295fb8c103f14f6e764a6e42e96dd2a5083a4493f90774e937c8ef1f3",
-      "reviewedSourceDigest": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97",
-      "routingStrategyRegistryDigest": "sha256:3723d969d0bd7c30fcc89c22a9c7e9c2d4be438c569c5d932ece5964d3bb7106",
+      "modelGroupStrategyRegistryDigest": "sha256:b964f8df420c8ec9e324ae52853cdfb43e87188a271f7d5312f5872df768c899",
+      "projectionContractRegistryDigest": "sha256:d648e5fc08548d13aeb4905a94b9c6a39a558e9fe11c9f3e81fe34311aa6a8a1",
+      "reviewedSourceDigest": "sha256:68540f92a29bdeadf3d35c3c3734d0b3dd85a83539cb085d41bf42f1c838d9e3",
+      "routingStrategyRegistryDigest": "sha256:f62012e4cf67a84e737d4258cb5f9cfae3eb8ce7fa6cfc10a8617fa765d55176",
       "schemaContractVersion": "provider-configuration-schema.v1",
       "selectorDigest": "sha256:492f536531432b1989f779c76281ba2ea5229397c57b6900a61c4215aacaa08f",
-      "tenantConfigurationDigest": "sha256:bca0e1b288fe11e070a12a66654947052338eda5e507d5d248d3811316a10495"
+      "tenantConfigurationDigest": "sha256:4669fb49e25747940f79538e71d83e0bd48ef9e773e51675cb05ea21172fcf3e"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
   },
   "modelMetadata": {
-    "contentDigest": "sha256:5107a862a3e51c7f629154c840c352b5b0ea4eb500ff1623bf00ec49291b2024",
+    "contentDigest": "sha256:ab2322d0964d5b2a1aa3e2baceefcdcb2d59ae20a0efe273b05e4c0b55b868de",
     "endpoints": [
       {
         "endpointId": "agnes-ng-chat-completions--agnes-2.5-pro",
@@ -342897,6 +344836,97 @@
         }
       },
       {
+        "endpointId": "openai-responses--gpt-6.3-astra",
+        "prices": {
+          "cacheWrite": "10",
+          "cacheWriteLong": "20",
+          "cachedInput": "0.4",
+          "input": "8",
+          "output": "40",
+          "tiers": [
+            {
+              "aboveInputTokens": 272000,
+              "cacheWrite": "20",
+              "cacheWriteLong": "40",
+              "cachedInput": "0.8",
+              "input": "16",
+              "output": "60"
+            }
+          ],
+          "toolCalls": {
+            "web_search": "0.01"
+          }
+        },
+        "schedule": [
+          {
+            "prices": {
+              "cacheWrite": "10",
+              "cacheWriteLong": "20",
+              "cachedInput": "0.4",
+              "input": "8",
+              "output": "40",
+              "tiers": [
+                {
+                  "aboveInputTokens": 272000,
+                  "cacheWrite": "20",
+                  "cacheWriteLong": "40",
+                  "cachedInput": "0.8",
+                  "input": "16",
+                  "output": "60"
+                }
+              ],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://developers.openai.com/api/docs/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-12"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "tiers": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://developers.openai.com/api/docs/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-12"
+              }
+            },
+            "start": {
+              "at": "2026-12-12T00:00:00.000Z",
+              "kind": "first-observed"
+            }
+          }
+        ],
+        "sources": {
+          "cacheWriteLong": {
+            "documentation": "https://developers.openai.com/api/docs/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-12"
+          },
+          "rates": {
+            "capturedAt": "2026-12-12",
+            "kind": "capture"
+          },
+          "tiers": {
+            "capturedAt": "2026-12-12",
+            "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://developers.openai.com/api/docs/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-12"
+          }
+        }
+      },
+      {
         "endpointId": "openai-responses--o3-2025-04-16",
         "prices": {
           "cacheWrite": null,
@@ -348309,6 +350339,91 @@
         ]
       },
       {
+        "modelId": "aa-release:gpt-6-3-astra",
+        "variants": [
+          {
+            "costPerTask": {
+              "usd": "1.950968"
+            },
+            "effort": "high",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 61.1
+            },
+            "medianAnswerOutputTokensPerSecond": 79.5516129260178,
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 175.9
+            },
+            "variantId": "high"
+          },
+          {
+            "costPerTask": {
+              "usd": "0.385399"
+            },
+            "effort": "low",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 43.2
+            },
+            "medianAnswerOutputTokensPerSecond": 78.5052205005796,
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 39.8
+            },
+            "variantId": "low"
+          },
+          {
+            "costPerTask": {
+              "usd": "6.130936"
+            },
+            "effort": "max",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 64
+            },
+            "medianAnswerOutputTokensPerSecond": 69.451071447514,
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 642.7
+            },
+            "variantId": "max"
+          },
+          {
+            "costPerTask": {
+              "usd": "1.013575"
+            },
+            "effort": "medium",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 57.2
+            },
+            "medianAnswerOutputTokensPerSecond": 80.7244040171877,
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 98.3
+            },
+            "variantId": "medium"
+          },
+          {
+            "costPerTask": {
+              "usd": "2.737132"
+            },
+            "effort": "xhigh",
+            "intelligenceIndex": {
+              "estimated": false,
+              "value": 62.2
+            },
+            "medianAnswerOutputTokensPerSecond": 77.9039474308695,
+            "reasoning": true,
+            "timePerTask": {
+              "seconds": 258.8
+            },
+            "variantId": "xhigh"
+          }
+        ]
+      },
+      {
         "modelId": "aa-release:gpt-6-astra",
         "variants": [
           {
@@ -350150,19 +352265,19 @@
     ],
     "priceUnit": "usd-per-million-tokens",
     "qualityMetric": "aa-intelligence-index.v5",
-    "rankingAsOf": "2026-12-10T23:59:59.999Z",
-    "revision": "sha256:096f514a785080d60aa4cb0a81cd3e3c7c0df2939fe2f1783a3a55be0db933a0",
+    "rankingAsOf": "2026-12-12T23:59:59.999Z",
+    "revision": "sha256:b81ba2b72ab05bcbc9a37e3fdfef73abd42e9a36bd4090ca477214694290ca96",
     "revisionInputs": {
       "generatorContractVersion": "model-metadata-generator.v5",
-      "metadataSnapshotDigest": "sha256:fc30f9da70613c8fc68a029a15ef079760b914437309be98244c07800314856a",
-      "priceLedgerDigest": "sha256:767df1d3b8930d899f1a035a754639c0bfd0c01923c65755b2b3639d2a0b2bfd",
+      "metadataSnapshotDigest": "sha256:fd3fead1dcdf008dbf2463557cb5cc2b9244c33575511b884f2d5ac85527cf3d",
+      "priceLedgerDigest": "sha256:11ee07b4bd6401dbf6bd73611b4abd2cb702b860fc44ef48a084542d42cbd04a",
       "projectionDigest": "sha256:492f536531432b1989f779c76281ba2ea5229397c57b6900a61c4215aacaa08f"
     },
     "schemaVersion": "model-metadata.v3"
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:0dd1af359daed36b232c0a1e0a896d8df63610bbc8d30f53a5ad331b85af3a63",
+      "contentDigest": "sha256:bc55971b8f6213ac4a36afe6b34b0c3b873062f8dea5982d7567a325bc7ac4be",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -374667,9 +376782,9 @@
           "trustedImplementationId": "zai.messages"
         }
       ],
-      "revision": "sha256:2aaf80003a371f42c5f62bf98702efe8502c7907b740268160ef0f3ccea6e0a6",
+      "revision": "sha256:7ca93cf9922f24580e1aa1ca361063d00d1c619736639e5074de89440e36e448",
       "revisionInputs": {
-        "authorityRevision": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97"
+        "authorityRevision": "sha256:68540f92a29bdeadf3d35c3c3734d0b3dd85a83539cb085d41bf42f1c838d9e3"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -375669,7 +377784,7 @@
           "semanticOperationId": "responses"
         }
       ],
-      "contentDigest": "sha256:e9ef48e12ea4b09aeabafac89cc6049fac4ccec1ecba7055d37f1f3935cd1a87",
+      "contentDigest": "sha256:a07bd1362f8fa8a9e6bc51757e7212293163368942240c0df8c7acc51c79ade5",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -375711,6 +377826,26 @@
             ]
           },
           "parameterDomainId": "domain.alibaba.qwen3.7-plus.chat.reasoning-effort.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "alibaba-chat-completions",
+                "upstreamModelId": "qwen4-max"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "high",
+              "xhigh"
+            ]
+          },
+          "parameterDomainId": "domain.alibaba.qwen4-max.chat.reasoning-effort.v1",
           "parameterId": "reasoning.effort"
         },
         {
@@ -379058,6 +381193,10 @@
               {
                 "providerApiId": "openai-responses",
                 "upstreamModelId": "gpt-6.2-sol"
+              },
+              {
+                "providerApiId": "openai-responses",
+                "upstreamModelId": "gpt-6.3-astra"
               },
               {
                 "providerApiId": "openai-responses",
@@ -383698,6 +385837,69 @@
             "upstreams": [
               {
                 "providerApiId": "openai-responses",
+                "upstreamModelId": "gpt-6.3-astra"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "all_turns"
+            ]
+          },
+          "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-context.v1",
+          "parameterId": "reasoning.context"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "openai-responses",
+                "upstreamModelId": "gpt-6.3-astra"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ]
+          },
+          "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-effort.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "openai-responses",
+                "upstreamModelId": "gpt-6.3-astra"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "auto",
+              "concise",
+              "detailed"
+            ]
+          },
+          "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-summary.v1",
+          "parameterId": "reasoning.summary"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "openai-responses",
                 "upstreamModelId": "gpt-6-astra"
               }
             ]
@@ -384189,6 +386391,10 @@
               {
                 "providerApiId": "openai-responses",
                 "upstreamModelId": "gpt-6.2-sol"
+              },
+              {
+                "providerApiId": "openai-responses",
+                "upstreamModelId": "gpt-6.3-astra"
               },
               {
                 "providerApiId": "openai-responses",
@@ -385355,9 +387561,9 @@
           "parameterId": "reasoning.mode"
         }
       ],
-      "revision": "sha256:c4d81bef1c90c2c3e7885fe7c776287ffa227a774f3b7e29efca0236f4c69280",
+      "revision": "sha256:6f44d77fc12dcb2a96379c26fe37c7f404bad5b1e3f9ae39f03b320850501dd9",
       "revisionInputs": {
-        "authorityRevision": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97"
+        "authorityRevision": "sha256:68540f92a29bdeadf3d35c3c3734d0b3dd85a83539cb085d41bf42f1c838d9e3"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -385760,6 +387966,19 @@
             {
               "behaviorBindings": [
                 {
+                  "behaviorContractId": "behavior.chat.file-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.alibaba.qwen4-max.chat.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
                   "behaviorContractId": "behavior.chat.history.v1",
                   "parameterBindings": []
                 },
@@ -385769,6 +387988,14 @@
                 },
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
                   "parameterBindings": []
                 }
               ],
@@ -385791,6 +388018,7 @@
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint"
               ],
+              "hostDefaultReasoningEffort": "high",
               "nativeOperationId": "openai.chat-completions.create",
               "operationId": "chat.completions"
             }
@@ -410747,6 +412975,164 @@
             "adapterId": "openai.responses",
             "adapterVersion": "1.0.0"
           },
+          "endpointId": "openai-responses--gpt-6.3-astra",
+          "modelId": "aa-release:gpt-6-3-astra",
+          "native": null,
+          "providerApiId": "openai-responses",
+          "routes": [
+            {
+              "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.responses.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.reasoning-context.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-context.v1",
+                      "parameterId": "reasoning.context"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.namespaced-custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.namespace.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.provider-state-continuation.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.responses.provider-state.v1",
+                      "parameterId": "continuation.provider-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.reasoning-summary.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.openai.gpt-6-3-astra.responses.reasoning-summary.v1",
+                      "parameterId": "reasoning.summary"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.web-search.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.tool-search.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.responses.hosted-tool-choice.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.responses.image-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "responses.tools.named-function-choice",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "responses.tools.required-choice",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "responses.tools.parallel-calls-disabled",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "responses.output.json-object",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "responses.output.json-schema",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.control.honoring.exact.v1",
+                      "parameterId": "control.honoring"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.responses.file-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "degradationIds": [
+                "drop-anthropic-no-op-beta",
+                "drop-cross-dialect-cache-control",
+                "drop-anthropic-tool-deferral",
+                "noop-context-management",
+                "default-adaptive-reasoning",
+                "drop-unbound-reasoning-effort",
+                "drop-unbound-reasoning-budget",
+                "noop-omitted-reasoning-display",
+                "drop-unbound-reasoning-display",
+                "drop-document-citations",
+                "drop-unsupported-seed",
+                "drop-foreign-reasoning-replay"
+              ],
+              "nativeOperationId": "openai.responses.create",
+              "operationId": "responses"
+            }
+          ],
+          "upstreamModelId": "gpt-6.3-astra"
+        },
+        {
+          "adapterManifestRef": {
+            "adapterId": "openai.responses",
+            "adapterVersion": "1.0.0"
+          },
           "endpointId": "openai-responses--o3-2025-04-16",
           "modelId": "aa-release:o3",
           "native": null,
@@ -417958,10 +420344,10 @@
       ]
     },
     "modelGroupStrategy": {
-      "contentDigest": "sha256:c06a2f8ac227106a4fc98f99956a67f3ceb11d65a4c86cdcf04541cc559ce40c",
-      "revision": "sha256:c900e8e844b718cb1cd33fe8f37b055e647cc933b5d7055bbe0e00c57d787410",
+      "contentDigest": "sha256:b964f8df420c8ec9e324ae52853cdfb43e87188a271f7d5312f5872df768c899",
+      "revision": "sha256:bd0384e489344f184bbbcb93e9c01a000320b79d3b58030c4cffa9449bedae03",
       "revisionInputs": {
-        "authorityRevision": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97"
+        "authorityRevision": "sha256:68540f92a29bdeadf3d35c3c3734d0b3dd85a83539cb085d41bf42f1c838d9e3"
       },
       "schemaVersion": "model-group-strategy-registry-snapshot.v1",
       "strategies": [
@@ -418047,7 +420433,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:c864e16295fb8c103f14f6e764a6e42e96dd2a5083a4493f90774e937c8ef1f3",
+      "contentDigest": "sha256:d648e5fc08548d13aeb4905a94b9c6a39a558e9fe11c9f3e81fe34311aa6a8a1",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -419911,17 +422297,17 @@
           "trustedImplementationVersion": "2.0.0"
         }
       ],
-      "revision": "sha256:c5dfb25222b333130fccce3a7504725cc7fdd5a4f23003ea3e7ee839af3f137f",
+      "revision": "sha256:82c644d76e7bda519ca35647555894b2f692dfa2ae745aa84300c92d6f96c699",
       "revisionInputs": {
-        "authorityRevision": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97"
+        "authorityRevision": "sha256:68540f92a29bdeadf3d35c3c3734d0b3dd85a83539cb085d41bf42f1c838d9e3"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:3723d969d0bd7c30fcc89c22a9c7e9c2d4be438c569c5d932ece5964d3bb7106",
-      "revision": "sha256:f5961b5462e894843ae748299cdd38bccae5182c8ba71878d1322c618309640a",
+      "contentDigest": "sha256:f62012e4cf67a84e737d4258cb5f9cfae3eb8ce7fa6cfc10a8617fa765d55176",
+      "revision": "sha256:0430887f178e3691e68a85f90ae02573ee8c5cba61be55b5e94f30e543c882f2",
       "revisionInputs": {
-        "authorityRevision": "sha256:8d9f3840c9c6248c364074e2f2f18104c71659ba2e1bdfd53b638a3b9c7f9e97"
+        "authorityRevision": "sha256:68540f92a29bdeadf3d35c3c3734d0b3dd85a83539cb085d41bf42f1c838d9e3"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [

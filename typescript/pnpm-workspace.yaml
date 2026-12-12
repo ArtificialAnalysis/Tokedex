@@ -23,7 +23,7 @@ overrides:
   'qs@6.16.0': '6.16.1'
   'body-parser@2.3.0': '2.4.0'
   'fast-uri@3.1.8': '3.1.9'
-  'protobufjs@7.6.4': '7.6.5'
+  'protobufjs@7.6.4': '7.6.6'
   '@ai-sdk/provider-utils@4.0.30': '4.0.33'
   'esbuild@0.27.7': '0.28.1'
   'follow-redirects@1.16.1': '1.16.2'

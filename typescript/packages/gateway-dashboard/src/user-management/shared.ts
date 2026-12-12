@@ -1103,6 +1103,7 @@ export function parseCatalogueModels(json: unknown): readonly CatalogueModelView
             ...(profile['toolNamespaceModes'] === undefined ? {} : { toolNamespaceModes: fidelityModes(profile['toolNamespaceModes']) }),
             ...(profile['supportsScopedChatCaching'] === true ? { supportsScopedChatCaching: true as const } : {}),
             ...(typeof profile['maxToolDefinitions'] === 'number' && Number.isSafeInteger(profile['maxToolDefinitions']) && profile['maxToolDefinitions'] > 0 ? { maxToolDefinitions: profile['maxToolDefinitions'] } : {}),
+            ...(profile['functionTools'] === false ? { functionTools: false as const } : {}),
             ...(profile['requiresExplicitToolChoice'] === true ? { requiresExplicitToolChoice: true as const } : {}),
             ...(profile['toolSearch'] === true ? { toolSearch: true as const } : {}),
             fidelityModes: fidelityModes(profile['fidelityModes']),

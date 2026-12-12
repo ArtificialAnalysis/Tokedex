@@ -21,6 +21,7 @@ import { CLASSIFIED_RESPONSES_CONTROLS } from '@tokedex/provider-configuration/b
 import { createRequestAuthorizerRegistry } from '@tokedex/core/provider-utils';
 import { resolveAuthProfile, trustedBinding, workloadIdentityOf } from './trusted-adapters.js';
 import { MESSAGES_HOSTS } from '@tokedex/provider-configuration/messages-hosts';
+import { RESPONSES_HOSTS, responsesHostAuthProfileId } from '@tokedex/provider-configuration/responses-hosts';
 import type { MessagesNativeBlock } from '@tokedex/provider-configuration/native-registry/anthropic-messages';
 
 // A manual-budget Messages deployment: thinking is a budget block, never adaptive or effort.
@@ -638,6 +639,76 @@ test('each Messages host binding is its reviewed host row, field for field', () 
   }
 });
 
+test('every Responses host row serves OpenAI\'s Responses client on its own account, refusing any other, and a bearer row sends its key to <origin>/v1/responses', async () => {
+  const catalogue = testCatalogue();
+  const template = selectGroup(catalogue, traits.onProviderApi('openai-responses')).deployments[0];
+  assert.ok(template !== undefined);
+  const manifest = catalogue.registries.adapter.manifests.find((entry) => entry.adapterId === template.adapterManifestRef.adapterId);
+  assert.ok(manifest !== undefined);
+  assert.ok(RESPONSES_HOSTS.some((host) => host.authProfiles === undefined), 'a bearer row is exercised');
+  for (const host of RESPONSES_HOSTS) {
+    assert.deepEqual(trustedBinding(host.implementationId), {
+      providerId: host.providerId, origin: host.origin, providerTenantId: host.providerTenantId, credential: host.credential,
+    }, host.implementationId);
+    const authProfileId = responsesHostAuthProfileId(host);
+    const { nativeBatchTransport: _batch, ...realtime } = template;
+    const deployment: CompiledDeployment = {
+      ...realtime,
+      deploymentId: `${host.providerId}-responses-fixture-deployment`,
+      endpointId: `${host.providerId}-responses-fixture-endpoint`,
+      providerId: host.providerId,
+      providerApiId: host.providerApiId,
+      providerApiOrigin: host.origin,
+      adapterManifestRef: { ...template.adapterManifestRef, adapterId: host.implementationId },
+      trustedImplementationId: host.implementationId,
+      providerTenantId: host.providerTenantId,
+      credentialResolverRef: { kind: 'environment' as const, reference: host.credential },
+      operations: template.operations.map((operation) => ({ ...operation, authProfileId, effectiveBehaviorBindings: operation.effectiveBehaviorBindings.filter((binding) => !binding.behaviorContractId.includes('explicit-cache')) })),
+      ...(host.slots === undefined ? {} : { slots: host.slots, slotResolverRefs: host.slotResolverRefs }),
+    };
+    const implementation = installTrustedAdapters({
+      ...catalogue.registries.adapter,
+      manifests: [{ ...manifest, adapterId: host.implementationId, trustedImplementationId: host.implementationId, operations: manifest.operations.map((operation) => ({ ...operation, authProfileId })) }],
+    }, host.slots === undefined ? [] : [deployment]).get(host.implementationId);
+    assert.ok(implementation !== undefined, host.implementationId);
+    assert.equal(implementation.providerId, host.providerId);
+    assert.doesNotThrow(() => implementation.assertBinding({ tenantId: 'production', deployment }), host.implementationId);
+    for (const forged of [
+      { providerApiOrigin: 'https://api.openai.com' },
+      { credentialResolverRef: { kind: 'environment' as const, reference: 'OPENAI_API_KEY' } },
+      // An installed template admits its account's own tenant; an untemplated row admits only its row's.
+      ...(host.slots === undefined ? [{ providerTenantId: 'openai-default' }] : []),
+    ]) {
+      assert.throws(() => implementation.assertBinding({ tenantId: 'production', deployment: { ...deployment, ...forged } }), CompiledBindingError, `${host.implementationId} ${JSON.stringify(forged)}`);
+    }
+    if (host.authProfiles !== undefined) continue;
+    const [operation] = deployment.operations;
+    assert.ok(operation !== undefined);
+    const sent: { url: string; headers: Headers; body: Record<string, unknown> }[] = [];
+    const provider = implementation.createProvider({
+      deployment, operation, capabilityIds: [], parameterDomains: [],
+      endpoint: () => ({ origin: deployment.providerApiOrigin, headers: {} }),
+      requestGuard: implementation.resolveRequestGuard(operation, []),
+      authorize: createRequestAuthorizerRegistry({ kinds: ['static-header'] }).authorizer(resolveAuthProfile(operation), { tenantId: 'fixture-tenant', providerTenantId: 'fixture-account', reference: 'FIXTURE_KEY' }, { candidateId: 'fixture', read: () => 'fixture-host-key' }),
+      fetchImpl: async (input, init) => {
+        sent.push({ url: String(input), headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) as Record<string, unknown> });
+        return Response.json({
+          id: 'resp_fixture', object: 'response', created_at: 1, model: deployment.upstreamModelId, status: 'completed',
+          output: [{ type: 'message', id: 'msg_fixture', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'ok', annotations: [] }] }],
+          usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+        });
+      },
+    });
+    await provider.invoke!(
+      { model: deployment.upstreamModelId, input: 'Hello.', maxOutputTokens: 64 },
+      { signal: new AbortController().signal, fidelity: { policy: 'strict', providerProfileId: provider.profile?.id ?? '', fidelity: 'native', degradations: [] } },
+    );
+    assert.deepEqual(sent.map((request) => request.url), [`${host.origin}/v1/responses`], host.implementationId);
+    assert.equal(sent[0]!.headers.get('authorization'), 'Bearer fixture-host-key', host.implementationId);
+    assert.equal(sent[0]!.body.previous_response_id, undefined, host.implementationId);
+  }
+});
+
 test('the MiniMax Messages binding serves the Anthropic client at its own origin, account and key', async () => {
   const catalogue = testCatalogue();
   const template = selectGroup(catalogue, traits.onProviderApi('anthropic-messages')).deployments[0];
@@ -783,7 +854,8 @@ test('Bedrock Converse host: its signing profile resolves by id, and its secret 
 });
 
 test('Bedrock Runtime Responses host: Bedrock\'s own account and signing profile, on the one address its row names', async () => {
-  const { BEDROCK_RUNTIME_RESPONSES_HOST: host, BEDROCK_CONVERSE_HOST: converse } = await import('@tokedex/provider-configuration/bedrock-hosts');
+  const { BEDROCK_CONVERSE_HOST: converse } = await import('@tokedex/provider-configuration/bedrock-hosts');
+  const { BEDROCK_RUNTIME_RESPONSES_HOST: host } = await import('@tokedex/provider-configuration/responses-hosts');
   const { BEDROCK_MESSAGES_HOST: invoke } = await import('@tokedex/provider-configuration/messages-hosts');
   const { signingBindingCredentials, trustedBindingCredentials } = await import('./trusted-adapters.js');
   const profile = host.authProfiles['amazon-bedrock-runtime.responses.aws-sigv4'];

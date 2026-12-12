@@ -266,12 +266,23 @@ export function evaluateEffortRankings<Member extends StrategyTreeMember>(
     facts: strategyTreeMemberFacts(tree, member, options.endpointIds(member), options.sources),
     ...(effortAwareMember(tree, member) ? { scores: sharedEffortAwareScores(member.modelId, metadata, tasks, declared, options.acceptedEfforts(member)) } : {}),
   })) };
-  const rank = (basis: EffortBasis) => rankEffortTable(tree, members, table, () => basis, options.strategy);
+  return rankingsFromTable(tree, members, table, options.acceptedEfforts, options.strategy);
+}
+
+/** Reuse measured facts when the available deployments change which efforts a member can send. */
+export function rankingsFromTable<Member extends StrategyTreeMember>(
+  tree: StrategyTree,
+  members: readonly Member[],
+  table: EffortRankingTable,
+  acceptedEfforts: (member: Member) => readonly string[],
+  strategy?: StrategyTreeEvaluationFacts['strategy'],
+): EffortRankings<Member> {
+  const rank = (basis: EffortBasis) => rankEffortTable(tree, members, table, () => basis, strategy);
   const byEffort = AA_REASONING_EFFORTS.map((effort) => ({ effort, ranking: rank({ kind: 'effort', effort }) }));
   const best = rank({ kind: 'best' }), other = rank({ kind: 'effort' }), disabled = rank({ kind: 'disabled' });
   // A member ranked with reasoning off that cannot be sent `none` stays ranked
   // but neither offers it nor, through that ranking alone, qualifies.
-  const acceptsNone = new Set(members.filter((member) => options.acceptedEfforts(member).includes('none')).map((member) => member.modelId));
+  const acceptsNone = new Set(members.filter((member) => acceptedEfforts(member).includes('none')).map((member) => member.modelId));
   const servable = [best, other, ...byEffort.map((entry) => entry.ranking)].flatMap((ranking) => ranking.selection.ranked.map((member) => member.modelId));
   const scored = new Set(servable);
   const disabledOnly = disabled.selection.ranked.map((member) => member.modelId).filter((modelId) => acceptsNone.has(modelId) && !scored.has(modelId));

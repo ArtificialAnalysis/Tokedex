@@ -1,7 +1,7 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:b11eea3c46cd0b98eec22d43deece8421c981adfc2b0c45734da2bff8163cf66",
-  "metadataDigest": "sha256:5107a862a3e51c7f629154c840c352b5b0ea4eb500ff1623bf00ec49291b2024",
+  "authorityDigest": "sha256:029289732670a2504fdeac5a3039418d98493575ee23b79fb3f671aaeb1856fa",
+  "metadataDigest": "sha256:ab2322d0964d5b2a1aa3e2baceefcdcb2d59ae20a0efe273b05e4c0b55b868de",
   "deploymentGroups": [
     {
       "groupId": "agnes-ng-agnes-2-5-pro-chat-completions",
@@ -902,6 +902,16 @@
       "listed": true,
       "deploymentIds": [
         "openai-responses--gpt-6.2-sol--default"
+      ]
+    },
+    {
+      "groupId": "anthropic-gpt-6-3-astra-messages",
+      "publicModelId": "openai/gpt-6.3-astra",
+      "clientDialectId": "anthropic.messages",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "openai-responses--gpt-6.3-astra--default"
       ]
     },
     {
@@ -4564,6 +4574,26 @@
       "listed": true,
       "deploymentIds": [
         "openai-responses--gpt-6.2-sol--default"
+      ]
+    },
+    {
+      "groupId": "openai-gpt-6-3-astra-chat",
+      "publicModelId": "openai/gpt-6.3-astra",
+      "clientDialectId": "openai.chat-completions",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "openai-responses--gpt-6.3-astra--default"
+      ]
+    },
+    {
+      "groupId": "openai-gpt-6-3-astra-responses",
+      "publicModelId": "openai/gpt-6.3-astra",
+      "clientDialectId": "openai.responses",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "openai-responses--gpt-6.3-astra--default"
       ]
     },
     {
@@ -10784,6 +10814,49 @@
       }
     },
     {
+      "endpointId": "openai-responses--gpt-6.3-astra",
+      "prices": {
+        "input": "8",
+        "output": "40",
+        "cachedInput": "0.4",
+        "cacheWrite": "10",
+        "cacheWriteLong": "20",
+        "tiers": [
+          {
+            "aboveInputTokens": 272000,
+            "input": "16",
+            "output": "60",
+            "cachedInput": "0.8",
+            "cacheWrite": "20",
+            "cacheWriteLong": "40"
+          }
+        ],
+        "toolCalls": {
+          "web_search": "0.01"
+        }
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-12"
+        },
+        "tiers": {
+          "kind": "capture",
+          "capturedAt": "2026-12-12"
+        },
+        "cacheWriteLong": {
+          "kind": "reviewed",
+          "documentation": "https://developers.openai.com/api/docs/pricing",
+          "retrievedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://developers.openai.com/api/docs/pricing",
+          "retrievedAt": "2026-12-12"
+        }
+      }
+    },
+    {
       "endpointId": "openai-responses--o3-2025-04-16",
       "prices": {
         "input": "2",
@@ -14535,6 +14608,91 @@
             "seconds": 445.6
           },
           "medianAnswerOutputTokensPerSecond": 54.577986727496
+        }
+      ]
+    },
+    {
+      "modelId": "aa-release:gpt-6-3-astra",
+      "variants": [
+        {
+          "variantId": "high",
+          "effort": "high",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 61.1,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "1.950968"
+          },
+          "timePerTask": {
+            "seconds": 175.9
+          },
+          "medianAnswerOutputTokensPerSecond": 79.5516129260178
+        },
+        {
+          "variantId": "low",
+          "effort": "low",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 43.2,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "0.385399"
+          },
+          "timePerTask": {
+            "seconds": 39.8
+          },
+          "medianAnswerOutputTokensPerSecond": 78.5052205005796
+        },
+        {
+          "variantId": "max",
+          "effort": "max",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 64,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "6.130936"
+          },
+          "timePerTask": {
+            "seconds": 642.7
+          },
+          "medianAnswerOutputTokensPerSecond": 69.451071447514
+        },
+        {
+          "variantId": "medium",
+          "effort": "medium",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 57.2,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "1.013575"
+          },
+          "timePerTask": {
+            "seconds": 98.3
+          },
+          "medianAnswerOutputTokensPerSecond": 80.7244040171877
+        },
+        {
+          "variantId": "xhigh",
+          "effort": "xhigh",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 62.2,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "2.737132"
+          },
+          "timePerTask": {
+            "seconds": 258.8
+          },
+          "medianAnswerOutputTokensPerSecond": 77.9039474308695
         }
       ]
     },

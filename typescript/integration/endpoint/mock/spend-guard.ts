@@ -43,8 +43,8 @@ import {
 import {
   BEDROCK_CONVERSE_HOST,
   BEDROCK_RUNTIME_CHAT_HOST,
-  BEDROCK_RUNTIME_RESPONSES_HOST,
 } from "@tokedex/provider-configuration/bedrock-hosts";
+import { RESPONSES_HOSTS } from "@tokedex/provider-configuration/responses-hosts";
 import {
   VERTEX_CHAT_HOST,
   VERTEX_GENERATE_CONTENT_HOST,
@@ -118,9 +118,13 @@ const ENDPOINT_PREFIX: Readonly<Record<string, string>> = Object.freeze({
     BEDROCK_MESSAGES_HOST.providerApiId,
   [`${BEDROCK_CONVERSE_HOST.providerId}/converse`]:
     BEDROCK_CONVERSE_HOST.providerApiId,
-  // Bedrock Runtime's own Responses API; Mantle has none.
-  [`${BEDROCK_RUNTIME_RESPONSES_HOST.providerId}/responses`]:
-    BEDROCK_RUNTIME_RESPONSES_HOST.providerApiId,
+  // Each Responses host row's own ProviderAPI: Bedrock Runtime's, Nebius's.
+  ...Object.fromEntries(
+    RESPONSES_HOSTS.map((host) => [
+      `${host.providerId}/responses`,
+      host.providerApiId,
+    ]),
+  ),
   ...Object.fromEntries(
     OPENAI_COMPATIBLE_HOSTS.flatMap((host) =>
       ["chat-completions", ...("responses" in host ? ["responses"] : [])].map(

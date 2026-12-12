@@ -8,6 +8,7 @@ import { responseText, streamText } from './fixtures.mjs';
 import { hasInsufficientBalance } from './consumer-runner.mjs';
 import { assertLiveDispatch, classifyLiveFailure, dispatchesOf, nativeFrames, redact } from './live-support.mjs';
 import { providerSignal } from './live-provider-errors.mjs';
+import { noVisibleTextWarning } from './live-no-text.mjs';
 import { packageProvenance } from './provenance.mjs';
 import { AGENT_REMINDERS, agentDelivered, explicitLookupPrompt, agentKeys, agentMaxTurns, agentPrompt, agentReminder, agentReminderKey, agentRequest, agentTranscript, agentTurn, agentValues, turnCell } from './live-agent.mjs';
 
@@ -352,9 +353,13 @@ export function describeOutcome(record) {
     .filter((part) => part !== undefined).join(' ');
 }
 
-/** What a capacity or billing-unavailable cell reports in Vitest `meta` for live-ledger.mjs. */
+/** Attribute a warning to the host serving the affected turn. */
 export function liveOutcome(record) {
-  return { liveOutcome: record.disposition, liveReason: describeOutcome(record) };
+  const last = record.attempts.at(-1);
+  return {
+    liveOutcome: record.disposition, liveReason: describeOutcome(record),
+    liveProvider: last.providerId ?? record.providerId, liveDeployment: last.deploymentId ?? record.deploymentId,
+  };
 }
 
 /**
@@ -399,12 +404,14 @@ function withTimeout(promise, timeoutMs) {
   })]).finally(() => clearTimeout(timer));
 }
 
-// Anthropic hands off either a signature or an opaque redacted thinking block.
-function thinkingProof(content) {
-  return (content ?? []).flatMap((block) => {
-    const value = block.type === 'thinking' ? block.signature : block.type === 'redacted_thinking' ? block.data : undefined;
-    return typeof value === 'string' && value !== '' ? [{ type: block.type, value }] : [];
-  });
+// Compare the complete blocks in memory. Assertion messages must never contain their contents.
+function thinkingBlocks(content) {
+  const blocks = content.filter((block) => block.type === 'thinking' || block.type === 'redacted_thinking');
+  for (const block of blocks) {
+    const proof = block.type === 'thinking' ? block.signature : block.data;
+    assert.ok(typeof proof === 'string' && proof.length > 0, 'a thinking block must carry a non-empty signature or redacted data');
+  }
+  return blocks;
 }
 
 /**
@@ -419,8 +426,7 @@ async function attemptAgent(job, context) {
   const dialect = clientDialectOf(cell);
   const values = agentValues(context.recorded === undefined ? undefined : job.id);
   const fixtures = context.recorded?.(job);
-  // A handoff needs signed thinking, and a model that thinks only to a manual budget
-  // needs a maximum above the smallest budget (1024), so a handoff states at least 2048.
+  // A handoff requests thinking. A manual budget needs room above its minimum of 1024.
   const stated = cell.scenario === 'handoff' ? Math.max(maxOutputTokens, HANDOFF_MIN_OUTPUT_TOKENS) : maxOutputTokens;
   const max = outputLimit(cell, stated);
   const attempt = { startedAt: new Date().toISOString(), requests: [], turns: 0 };
@@ -431,9 +437,9 @@ async function attemptAgent(job, context) {
   let transcript = agentTranscript(dialect, agentPrompt(cell));
   let requests = [];
   let checking = false;
-  // A handoff's signatures so far: each later host must receive them all.
-  const signedBefore = [];
-  let unsignedHandoff = false;
+  // Keep turn boundaries, including turns without thinking, to catch added or moved blocks.
+  const thinkingByTurn = [];
+  const unsignedHandoffs = [];
   // The host a handoff is on: the next one after each turn that calls the tool, so a reminder stays on its host.
   let hop = 0;
   let reminders = 0;
@@ -477,13 +483,11 @@ async function attemptAgent(job, context) {
             const thinking = body.thinking;
             assert.ok(thinking?.type === 'adaptive' || (thinking?.type === 'enabled' && thinking.budget_tokens > 0),
               'the provider request must enable thinking for the handoff');
+            const forwarded = body.messages.filter((message) => message.role === 'assistant')
+              .map((message) => Array.isArray(message.content) ? thinkingBlocks(message.content) : []);
+            assert.ok(isDeepStrictEqual(forwarded, thinkingByTurn), 'the router must forward the earlier signed thinking unchanged');
           }
           if (called.size > 0) assert.ok(agentDelivered(cell, values, body, called), 'the router must send every tool result to the provider');
-          if (signedBefore.length > 0) {
-            const forwarded = (body.messages ?? []).filter((message) => message.role === 'assistant' && Array.isArray(message.content))
-              .flatMap((message) => thinkingProof(message.content));
-            assert.ok(signedBefore.every((block) => forwarded.some((sent) => isDeepStrictEqual(block, sent))), 'the router must forward the earlier signed thinking');
-          }
         }
       } catch (error) { throw Object.assign(error, { dispatchMiss: true }); }
       if (!output.ok) {
@@ -513,12 +517,13 @@ async function attemptAgent(job, context) {
         if (call.id != null && (dialect === served.dialect || dialect !== 'google.generate-content' || actual.id != null)) assert.equal(actual.id, call.id, 'the caller must receive the provider’s tool call ID');
       }
       if (cell.scenario === 'handoff') {
-        const proof = thinkingProof(raw.content);
-        assert.ok(isDeepStrictEqual(proof, thinkingProof(output.result.content)),
+        const blocks = thinkingBlocks(raw.content);
+        assert.ok(isDeepStrictEqual(blocks, thinkingBlocks(output.result.content)),
           'the caller must receive the provider’s signed thinking');
-        if (turn.calls.length > 0) {
-          if (hop < cell.hops.length - 1 && proof.length === 0) unsignedHandoff = true;
-          signedBefore.push(...proof);
+        // An empty reply is retried without appending it to the transcript.
+        if (turn.calls.length > 0 || turn.text.trim()) thinkingByTurn.push(blocks);
+        if (turn.calls.length > 0 && hop < cell.hops.length - 1 && blocks.length === 0) {
+          unsignedHandoffs.push({ providerId: served.providerId, deploymentId: served.deploymentId, hop: hop + 1 });
         }
       }
       assert.equal(replyOutcome(served.dialect, false, raw).terminals, 1, 'the provider response must finish exactly once');
@@ -550,11 +555,7 @@ async function attemptAgent(job, context) {
         continue;
       }
       if (reminders > 0) attempt.reminders = reminders;
-      if (unsignedHandoff) {
-        attempt.warning = 'the provider supplied no signed thinking for the handoff';
-        attempt.disposition = 'provider-unavailable';
-        break;
-      }
+      if (unsignedHandoffs.length > 0) attempt.unsignedHandoffs = unsignedHandoffs;
       attempt.disposition = 'passed';
       break;
     }
@@ -691,7 +692,7 @@ async function attemptCell(job, context) {
           attempt.warning = 'the provider stream did not supply token usage';
         }
       }
-      if (!native.text.trim()) attempt.warning = 'the provider supplied no visible text';
+      if (!native.text.trim()) attempt.warning = noVisibleTextWarning(cell.dialect, streamed ? unwrap(raw) : raw, native.text.length);
       attempt.disposition = attempt.warning === undefined ? 'passed' : 'provider-unavailable';
     }
   } catch (error) {

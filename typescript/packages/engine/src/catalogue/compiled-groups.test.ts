@@ -76,7 +76,9 @@ import {
   type CompiledServingReceipt,
   type CompiledExecutionContext,
   type CompiledPublicAddress,
+  nativeReplayStateTypes,
 } from './compiled-groups.js';
+import { RESPONSES_HOSTS } from '@tokedex/provider-configuration/responses-hosts';
 import * as enginePublic from '../index.js';
 import { precomputeCompiledGroups, restoreBuildValidatedCompiledGroups } from '../internal/build-validated-groups.js';
 import { compiledGroupPublicMessage, compiledInputModalityMessage, compiledRequestRefusalMessage, NATIVE_WITNESS_TOO_LARGE_REFUSAL } from './compiled-public-reasons.js';
@@ -2188,11 +2190,11 @@ describe('compiled member behavior admission', () => {
     const before = run(original);
     const after = run(expanded);
     assert.deepEqual(before.engine.all()[0]!.clientProfile, {
-      providerDialectIds: ['synthetic-one.chat'], reasoningEfforts: ['low'], reasoningModes: [],
+      providerDialectIds: ['synthetic-one.chat'], functionTools: false, reasoningEfforts: ['low'], reasoningModes: [],
       fidelityModes: ['strict'], contextWindowTokens: 100_000, maxOutputTokens: 2_000,
     });
     assert.deepEqual(after.engine.all()[0]!.clientProfile, {
-      providerDialectIds: ['synthetic-one.chat'], reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'],
+      providerDialectIds: ['synthetic-one.chat'], functionTools: false, reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'],
     });
     const isolated = run(expanded, (id) => id === 'specialized').engine.all()[0]!;
     assert.deepEqual(isolated.clientProfile, before.engine.all()[0]!.clientProfile);
@@ -4159,7 +4161,7 @@ describe('CompiledGroupEngine', () => {
     assert.throws(() => disabledConfig.resolve(ADDRESS), /disabled/);
     assert.deepEqual(disabledConfig.all(), [{
       providerIds: [...new Set(disabled.deployments.map((deployment) => deployment.providerId))].sort(),
-      clientProfile: { providerDialectIds: ['synthetic-one.chat'], reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'] },
+      clientProfile: { providerDialectIds: ['synthetic-one.chat'], functionTools: false, reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'] },
       configurationRevision: disabled.revision,
       configurationContentDigest: disabled.contentDigest,
       tenantId: ADDRESS.tenantId,
@@ -11157,4 +11159,9 @@ describe('provider key pools', () => {
 
     });
   });
+});
+
+it('every Responses host row\'s continuation domain reads OpenAI\'s reasoning state as its own, so another host\'s item is foreign', () => {
+  // A domain with no row reads nothing as foreign, and would forward another host's encrypted reasoning.
+  for (const host of RESPONSES_HOSTS) assert.deepEqual(nativeReplayStateTypes(host.continuationDomainId), ['openai.reasoning'], host.implementationId);
 });

@@ -784,7 +784,7 @@ describe('snippets', () => {
     };
     const models = parseCatalogueModels({ data: [{
       id: 'fixture-profile', clientDialects: ['openai.responses'], kind: 'group',
-      clientProfiles: { 'openai.responses': { ...profile, requiresExplicitToolChoice: true } },
+      clientProfiles: { 'openai.responses': { ...profile, functionTools: false, requiresExplicitToolChoice: true } },
     }, { id: 'fixture-custom', clientDialects: ['openai.responses'], kind: 'custom' }, {
       id: 'fixture-automatic', clientDialects: ['openai.responses'], kind: 'group',
       clientProfiles: { 'openai.responses': profile },
@@ -795,7 +795,7 @@ describe('snippets', () => {
       reasoningModes: ['adaptive'],
       reasoningSummaries: ['auto', 'detailed'],
       toolNamespaceModes: ['strict', 'best_effort'],
-      toolSearch: true, maxToolDefinitions: 1, requiresExplicitToolChoice: true,
+      toolSearch: true, maxToolDefinitions: 1, functionTools: false, requiresExplicitToolChoice: true,
     } });
     assert.equal(models[1]?.clientProfiles, undefined);
     const snippets = buildKeySnippets({ ...base, models: snippetModels(models, null), catalogue: models });

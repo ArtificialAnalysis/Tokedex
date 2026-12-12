@@ -31,6 +31,19 @@ const method = (found: AgentSetup, kind: SetupMethodKind) => {
 };
 
 describe('coding agent setups', () => {
+  it('excludes a text-only model for every agent and still offers a tool-capable dialect', () => {
+    const chat = 'openai.chat-completions';
+    const messages = 'anthropic.messages';
+    const profile = { providerDialectIds: [chat], reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'] as const };
+    const textOnly = { id: 'fixture-text', clientDialects: [chat], clientProfiles: { [chat]: { ...profile, functionTools: false as const } } };
+    for (const agent of CODING_AGENTS) assert.equal(codingAgentSupportsModel(agent, textOnly), false, agent);
+    const selected = setup('pi', { catalogue: [textOnly], models: { chat: textOnly.id, messages: null, responses: null } });
+    assert.match(method(selected, 'settings').text, /cannot call the tools/);
+    assert.equal(codingAgentSupportsModel('copilot', { ...textOnly, clientDialects: [chat, messages], clientProfiles: {
+      [chat]: profile, [messages]: { ...profile, functionTools: false },
+    } }), true);
+  });
+
   it('groups every setup into at most three client tabs with official references and secret-free prompts', () => {
     for (const id of CODING_AGENTS) {
       const presentation = agentSetupPresentation(setup(id, { token }), token);
@@ -252,6 +265,10 @@ describe('coding agent setups', () => {
         'openai.chat-completions': { providerDialectIds: ['openai.chat-completions'], reasoningEfforts: [],
           reasoningModes: [], fidelityModes: ['strict'] as const, ...(explicit ? { requiresExplicitToolChoice: true as const } : {}) },
       } }];
+      const messages = 'anthropic.messages';
+      const claude = setup('claude-code', { catalogue: [{ id: models.messages!, clientDialects: [messages],
+        clientProfiles: { [messages]: catalogue[0]!.clientProfiles['openai.chat-completions'] } }] });
+      assert.equal(claude.note?.includes('resume the session') ?? false, explicit);
       const pi = setup('pi', { catalogue, models: { chat: models.chat, messages: null, responses: null } });
       assert.equal(pi.note?.includes('requires an explicit tool choice') ?? false, explicit);
       const openCode = setup('opencode', { catalogue, models: { chat: models.chat, messages: null, responses: null } });
@@ -491,6 +508,28 @@ describe('coding agent setups', () => {
       keys.vibe.add(alias);
     }
     for (const [agent, distinct] of Object.entries(keys)) assert.equal(distinct.size, ids.length, agent);
+  });
+
+  it('budgets Grok reasoning and tool calls when a Responses router relies on Chat defaults', () => {
+    const responses = 'openai.responses';
+    const chat = 'openai.chat-completions';
+    const config = (limits: { contextWindowTokens?: number; maxOutputTokens?: number }, providerDialectIds = [chat], reasoningEfforts = ['high']) => {
+      const profile = { ...limits, providerDialectIds, reasoningEfforts, reasoningModes: [], fidelityModes: ['strict'] as const };
+      const row = { id: 'fixture-responses', kind: 'model-group' as const, clientDialects: [responses], clientProfiles: { [responses]: profile } };
+      return method(setup('grok-build', { catalogue: [row] }), 'config').text;
+    };
+    const window = { contextWindowTokens: 32768 };
+    assert.match(config(window), /^max_completion_tokens = 8192$/mu);
+    assert.match(config({ contextWindowTokens: 8192 }), /^max_completion_tokens = 4096$/mu);
+    assert.match(config({ ...window, maxOutputTokens: 2048 }), /^max_completion_tokens = 2048$/mu);
+    assert.doesNotMatch(config({}), /max_completion_tokens/u);
+    assert.doesNotMatch(config(window, [chat, responses]), /max_completion_tokens/u);
+    assert.doesNotMatch(config(window, [responses]), /max_completion_tokens/u);
+    assert.doesNotMatch(config(window, [chat], []), /max_completion_tokens/u);
+    const declared = { ...window, maxOutputTokens: 2048 };
+    assert.match(config(declared, [responses]), /^max_completion_tokens = 2048$/mu);
+    assert.match(config(declared, [chat, responses]), /^max_completion_tokens = 2048$/mu);
+    assert.match(config(declared, [chat], []), /^max_completion_tokens = 2048$/mu);
   });
 
   it('routes Kimi Code, Grok Build and Mirror to the API their providers speak, and through a translated route otherwise', () => {
@@ -733,6 +772,27 @@ describe('coding agent setups', () => {
       assert.equal(found.methods.some((entry) => entry.kind === 'settings'), false);
       assert.equal(codingAgentSupportsModel('cline', { ...row, kind: 'group' }), false);
     }
+  });
+
+  it('lets a router select an effort Cline cannot request on Chat', () => {
+    const id = 'fixture-ranked';
+    const chat = 'openai.chat-completions';
+    const responses = 'openai.responses';
+    const profile = { providerDialectIds: [chat], reasoningEfforts: ['max'], reasoningModes: [], fidelityModes: ['strict'] as const };
+    const row = { id, kind: 'model-group' as const, clientDialects: [chat, responses], clientProfiles: { [chat]: profile, [responses]: profile } };
+    const models = { chat: id, messages: null, responses: id };
+
+    assert.equal(codingAgentSupportsModel('cline', row), true);
+    const found = setup('cline', { models, catalogue: [row] });
+    assert.equal(found.api, 'responses');
+    assert.match(method(found, 'command').text, /-P openai-codex$/);
+    assert.doesNotMatch(method(found, 'command').text, /--thinking/);
+    assert.equal(codingAgentSupportsModel('cline', { ...row, kind: 'group' }), false);
+
+    const supportedChat = { ...row, clientProfiles: { ...row.clientProfiles, [chat]: { ...profile, reasoningEfforts: ['high', 'max'] } } };
+    const explicit = setup('cline', { models, catalogue: [supportedChat] });
+    assert.equal(explicit.api, 'chat');
+    assert.match(method(explicit, 'command').text, /--thinking high/);
   });
 
   it('tags Cline CLI requests through the headers saved with its provider settings', () => {

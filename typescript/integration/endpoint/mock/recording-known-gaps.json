@@ -74,13 +74,6 @@
     "reason": "Crusoe GLM-5.3-Flash omits reasoning on some agent-tool turns (0 reasoning tokens in 1/9 recorded responses on 2026-11-05: the streamed copilot-cli first turn with 16 tools; the other 8, under tool_choice auto or required, reason)"
   },
   {
-    "provider": "novita",
-    "wire": "chat-completions",
-    "key": "agent-summarize",
-    "model": "moonshotai/kimi-k2.6",
-    "reason": "Recorded live on 2026-12-02 and not obtained: the summarize turn is only forwarded once a client compacts natively, and neither client did for this model. codex-cli reported 'Model metadata for moonshotai/kimi-k2.6 not found' (classification inconclusive) and claude-cli reported client_compaction_unavailable over two runs, so this key never reached Novita."
-  },
-  {
     "provider": "openai",
     "wire": "responses",
     "key": "one-shot",
@@ -93,20 +86,6 @@
     "key": "agent-finish",
     "model": "grok-4.5",
     "reason": "Recorded live on 2026-12-02 and not obtained: the two compaction cells that forward this key were both refused with 422. The gateway refuses codex-cli's default reasoning.summary for grok-4.5, which is correct per the catalogue ('reasoning.summary is not supported by this model'), and xAI itself answered stirrup-agent with 422 'request is not supported'. The run's other 13 coordinates were recorded."
-  },
-  {
-    "provider": "groq",
-    "wire": "chat-completions",
-    "key": "agent-summarize",
-    "model": "openai/gpt-oss-20b",
-    "reason": "Groq gpt-oss-20b ends the agent-summarize stream with no finish_reason, usage or content when the request offers a tool under tool_choice none (3/3 Copilot CLI compaction requests)"
-  },
-  {
-    "provider": "groq",
-    "wire": "chat-completions",
-    "key": "agent-post-tool",
-    "model": "openai/gpt-oss-20b",
-    "reason": "Groq gpt-oss-20b spends the stirrup-agent client's output budget on reasoning on the agent-tool turn (finish_reason length, empty content, no tool call; 2/2 strict and best_effort), so the tool chain never reaches this turn"
   },
   {
     "provider": "groq",
@@ -132,44 +111,9 @@
   {
     "provider": "nebius",
     "wire": "chat-completions",
-    "key": "agent-post-tool",
-    "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-    "reason": "Recorded live on 2026-12-02 and not obtained: no reasoning returned on a forced tool turn without an effort. In the scanned recording, nebius answered the curl agent-tool turn (tool_choice required, no reasoning effort sent) with a valid bash call carrying the exact marker command but with reasoning and reasoning_content both null, so reasoning-tool.ts refused before the post-tool turn. The same model returned reasoning on Stirrup's agent-tool turn."
-  },
-  {
-    "provider": "nebius",
-    "wire": "chat-completions",
-    "key": "agent-post-tool",
-    "model": "Qwen/Qwen3.8-27B",
-    "reason": "Recorded live on 2026-12-02 and not obtained: Copilot CLI cell ended before dispatch; rerun pending. The scanned recording has no exchange from agent-tool-turn::copilot-cli::chat-completions::qwen/qwen3.8-27b::best_effort (every agent-tool row carries the curl or Stirrup tool set), so the cell failed before any provider call. Its cause is not recorded here; the cell reruns once in the next reviewed run, and this gap is replaced if it passes."
-  },
-  {
-    "provider": "nebius",
-    "wire": "chat-completions",
     "key": "agent-tool",
     "model": "Qwen/Qwen3.8-27B",
     "reason": "Nebius Qwen3.8-27B returned no reasoning on its agent-tool turn (1/1, Stirrup, tool_choice auto) on 2026-12-02"
-  },
-  {
-    "provider": "nebius",
-    "wire": "chat-completions",
-    "key": "agent-summarize",
-    "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-    "reason": "Nebius DeepSeek V4.1 Flash 1017 answered the Stirrup summarize turn with a finish tool call instead of a summary (1/1, 2026-12-02)"
-  },
-  {
-    "provider": "togetherai",
-    "wire": "chat-completions",
-    "key": "agent-post-tool",
-    "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-    "reason": "Recorded live on 2026-12-03 and not obtained: no reasoning returned on a forced tool turn without an effort. In the scanned recording, togetherai answered the curl agent-tool turn (tool_choice required, no reasoning effort sent) with a valid bash call but with reasoning_content null, so reasoning-tool.ts refused before the post-tool turn; the spend ledger has no forward for it. Reproduced offline: reasoningToolTurn on the recorded response, with the cell's allowAbsentReasoning false, throws after one request. Its agent-tool turn with tool_choice auto in the same run also had reasoning_content null."
-  },
-  {
-    "provider": "togetherai",
-    "wire": "chat-completions",
-    "key": "agent-post-tool",
-    "model": "thinkingmachines/Inkling-2-Small",
-    "reason": "Recorded live on 2026-12-03 and not obtained: no reasoning returned on a forced tool turn without an effort. In the scanned recording, togetherai answered the curl agent-tool turn (tool_choice required, no reasoning effort sent) with a valid bash call but with reasoning_content null, so reasoning-tool.ts refused before the post-tool turn; the spend ledger has no forward for it. Reproduced offline: reasoningToolTurn on the recorded response, with the cell's allowAbsentReasoning false, throws after one request. Its agent-tool turn with tool_choice auto in the same run returned reasoning."
   },
   {
     "provider": "togetherai",
@@ -181,30 +125,9 @@
   {
     "provider": "coreweave",
     "wire": "chat-completions",
-    "key": "agent-post-tool",
-    "model": "google/gemma-4-26B-A4B-it",
-    "reason": "Recorded live on 2026-12-09 and not obtained: CoreWeave Gemma 4 26B A4B answers the curl agent-tool turn (tool_choice required, no effort) with a valid call but no reasoning, so reasoning-tool.ts refuses before the post-tool turn"
-  },
-  {
-    "provider": "coreweave",
-    "wire": "chat-completions",
     "key": "agent-tool",
     "model": "google/gemma-4-31B-it",
     "reason": "CoreWeave Gemma 4 31B returns no reasoning on a forced tool turn that states no effort (reasoning null in 2/2 responses on 2026-12-09, curl, tool_choice required); with reasoning_effort low, medium or high the same turn reasons"
-  },
-  {
-    "provider": "coreweave",
-    "wire": "chat-completions",
-    "key": "agent-post-tool",
-    "model": "google/gemma-4-31B-it",
-    "reason": "Recorded live on 2026-12-09 and not obtained: CoreWeave Gemma 4 31B answers the curl agent-tool turn (tool_choice required, no effort) with a valid call but no reasoning, so reasoning-tool.ts refuses before the post-tool turn"
-  },
-  {
-    "provider": "deepinfra",
-    "wire": "chat-completions",
-    "key": "agent-post-tool",
-    "model": "google/gemma-4-26B-A4B-it",
-    "reason": "Recorded live on 2026-12-09 and not obtained: DeepInfra Gemma 4 26B A4B answers the curl agent-tool turn (tool_choice required, no effort) with a valid call but no reasoning, so reasoning-tool.ts refuses before the post-tool turn"
   },
   {
     "provider": "deepinfra",
@@ -212,13 +135,6 @@
     "key": "agent-tool",
     "model": "google/gemma-4-31B-it",
     "reason": "DeepInfra Gemma 4 31B returns no reasoning on a forced tool turn that states no effort (reasoning_content null in 2/2 responses on 2026-12-09, curl, tool_choice required); with reasoning_effort low, medium or high the same turn reasons"
-  },
-  {
-    "provider": "deepinfra",
-    "wire": "chat-completions",
-    "key": "agent-post-tool",
-    "model": "google/gemma-4-31B-it",
-    "reason": "Recorded live on 2026-12-09 and not obtained: DeepInfra Gemma 4 31B answers the curl agent-tool turn (tool_choice required, no effort) with a valid call but no reasoning, so reasoning-tool.ts refuses before the post-tool turn"
   },
   {
     "provider": "cloudflare",

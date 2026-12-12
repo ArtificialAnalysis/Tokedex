@@ -7,8 +7,8 @@
 // code the tool returned, and the model answered with text; what it said is not
 // judged. A model that answers before it has looked up every key is reminded to,
 // on the same host. A `handoff` cell pins each tool-calling turn to the next
-// host, so each host continues a conversation another host's signed thinking
-// began. live-cell.mjs runs it.
+// host, carrying the tool exchange and any signed thinking across providers.
+// live-cell.mjs runs it.
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 
@@ -132,7 +132,7 @@ export function agentRequest(cell, dialect, transcript, maxOutputTokens, { force
     case 'anthropic.messages': return { model, messages: transcript, max_tokens: maxOutputTokens,
       tools: [{ name: 'lookup', description: DESCRIPTION, input_schema: PARAMETERS }],
       ...(forceTool ? { tool_choice: { type: 'tool', name: 'lookup' } } : {}),
-      // A handoff needs signed thinking to hand off: adaptive thinking at high effort.
+      // Adaptive thinking lets the model decide which turns need thinking.
       ...(cell.scenario === 'handoff' ? { thinking: { type: 'adaptive' }, output_config: { effort: 'high' } } : {}) };
     case 'openai.responses': return { model, input: transcript, store: false, max_output_tokens: maxOutputTokens,
       tools: [{ type: 'function', name: 'lookup', description: DESCRIPTION, parameters: PARAMETERS }],

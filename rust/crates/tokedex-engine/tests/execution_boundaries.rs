@@ -35,6 +35,18 @@ fn bounded_authority() -> (Value, String) {
     common::narrow_authority(&mut compiled, &[&model]);
     (compiled, model)
 }
+
+fn responses_delta(kind: &str, text: &str) -> String {
+    let event = json!({
+        "type": kind,
+        "item_id": "fixture-item",
+        "output_index": 0,
+        "content_index": 0,
+        "delta": text,
+    });
+    format!("data: {event}\n\n")
+}
+
 struct Recorded {
     calls: Mutex<Vec<HttpRequest>>,
     stream: bool,
@@ -46,12 +58,17 @@ impl HttpTransport for Recorded {
         request: HttpRequest,
         _: RequestContext,
     ) -> Result<HttpResponse, RouterError> {
-        let payload = if request.body.get("contents").is_some() {
+        let payload = if request.body.get("input").is_some() {
+            responses_delta("response.output_text.delta", "committed")
+        } else if request.body.get("contents").is_some() {
             "data: {\"candidates\":[{\"index\":0,\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"committed\"}]}}]}\n\n"
+                .to_owned()
         } else if request.body.get("max_tokens").is_some() {
             "data: {\"type\":\"message_start\",\"message\":{\"id\":\"fixture-native\",\"content\":[],\"usage\":{\"input_tokens\":1,\"output_tokens\":0}}}\n\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"committed\"}}\n\n"
+                .to_owned()
         } else {
             "data: {\"id\":\"fixture-native\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"committed\"},\"finish_reason\":null}]}\n\n"
+                .to_owned()
         };
         let mut calls = self.calls.lock().unwrap();
         calls.push(request);
@@ -74,7 +91,7 @@ impl HttpTransport for Recorded {
             status: 200,
             headers: Default::default(),
             body: Box::pin(futures::stream::iter(vec![
-                Ok(bytes::Bytes::from(payload.to_owned())),
+                Ok(bytes::Bytes::from(payload)),
                 Err(failure),
             ])),
         })
@@ -360,7 +377,13 @@ async fn text_projection_can_fall_back_after_hidden_reasoning_but_typed_chat_com
             let mut count = self.0.lock().unwrap();
             *count += 1;
             let reasoning = *count == 1;
-            let payload = if request.body.get("contents").is_some() {
+            let payload = if request.body.get("input").is_some() {
+                if reasoning {
+                    responses_delta("response.reasoning_text.delta", "hidden")
+                } else {
+                    responses_delta("response.output_text.delta", "visible")
+                }
+            } else if request.body.get("contents").is_some() {
                 format!(
                     "data: {}\n\n",
                     json!({"candidates":[{"index":0,"content":{"role":"model","parts":[if reasoning{json!({"thought":true,"text":"hidden"})}else{json!({"text":"visible"})}]}}]})

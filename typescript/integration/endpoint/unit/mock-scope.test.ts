@@ -26,6 +26,7 @@ import {
   hostDirectMatrixSlugs,
   isCompactionScenario,
   type MatrixCell,
+  ASTRA_SLUG,
   GEMINI_4_SLUGS,
 } from "../matrix/cells.ts";
 import { buildFaultCells } from "../matrix/fault-cells.ts";
@@ -745,6 +746,7 @@ test("the client-request ceiling counts every cell that may run, whatever its fa
         "anthropic/claude-haiku-5.5",
         "google/gemini-3.8-flash",
         ...GEMINI_4_SLUGS,
+        ASTRA_SLUG,
         "openai/gpt-6-luna",
         ...Object.values(hostDirectMatrixSlugs()).flat(),
       ]),

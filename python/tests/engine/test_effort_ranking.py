@@ -124,7 +124,7 @@ def test_preserved_native_default_uses_its_measured_slot_without_setting_effort(
     assert placement(member, variants, True, {"high"}, Basis("default", "max")).value is None
 
 
-def test_effort_domain_intersects_the_group_and_every_member() -> None:
+def test_ranking_uses_the_efforts_of_selected_members_within_the_group_ceiling() -> None:
     def operation(*domains: str) -> Json:
         return {
             "operationId": "fixture",
@@ -148,16 +148,15 @@ def test_effort_domain_intersects_the_group_and_every_member() -> None:
     }
     group: Json = {"operation": operation("ceiling"), "deploymentIds": ["first", "second"]}
     deployments: Json = {key: {"operations": [operation(key)]} for key in ("first", "second")}
-    assert accepted_efforts(group, deployments, domains) == {"low"}
-    confined = {**group, "deploymentIds": ["first"], "_effortDeploymentIds": ["first", "second"]}
-    assert accepted_efforts(confined, deployments, domains) == {"low"}
+    assert accepted_efforts(group, deployments, domains) == {"low", "high", "max"}
+    assert accepted_efforts(group, deployments, domains, ["first"]) == {"low", "high"}
+    assert accepted_efforts(group, deployments, domains, ["second"]) == {"low", "max"}
     deployments["second"]["operations"] = [operation()]
-    assert accepted_efforts(group, deployments, domains) == set()
-    # A router can dispatch a disabled-reasoning request to the one member
-    # that accepts it. Labelled efforts still require the full intersection.
-    domains["ceiling"]["domain"]["values"].append("none")
+    assert accepted_efforts(group, deployments, domains, ["second"]) == set()
     domains["first"]["domain"]["values"].append("none")
-    assert accepted_efforts(group, deployments, domains) == {"none"}
+    assert accepted_efforts(group, deployments, domains) == {"low", "high"}
+    domains["ceiling"]["domain"]["values"].append("none")
+    assert accepted_efforts(group, deployments, domains) == {"none", "low", "high"}
 
 
 @pytest.fixture
@@ -293,6 +292,7 @@ def upstream(request: httpx2.Request) -> httpx2.Response:
     ],
 )
 @pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("per_dialect", [False, True])
 async def test_async_router_selects_and_sends_the_score_slot(
     ranked_runtime: Json,
     effort: str | None,
@@ -300,7 +300,10 @@ async def test_async_router_selects_and_sends_the_score_slot(
     sent_effort: str,
     noted: bool,
     stream: bool,
+    per_dialect: bool,
 ) -> None:
+    if per_dialect:
+        ranked_runtime["compiled"]["modelGroups"][0]["candidateCoverage"] = "per-dialect"
     sent: list[Json] = []
     decisions: list[FidelityDecision] = []
 
@@ -369,6 +372,20 @@ def test_omitted_effort_uses_none_only_when_it_is_the_only_ready_score(
     assert [(r["model"], r["reasoning"]["effort"]) for r in sent] == [
         ("fixture-beta", "low") if other_ready else ("fixture-alpha", "none")
     ]
+
+
+def test_continuation_keeps_the_pinned_deployments_only_verified_effort(
+    ranked_runtime: Json,
+) -> None:
+    alpha, _ = ranked_runtime["modelMetadata"]["models"]
+    alpha["variants"] = [variant("high", 10, estimated=True), variant(None, 90, reasoning=False)]
+    engine = CompiledEngine(credentials={"OPENAI_API_KEY": "fixture"})
+    groups, model_group = engine._plan("ranked", ("openai.responses",))
+    ranked = engine._rank(
+        groups, model_group, request={"model": "ranked", "input": "again"}, pinned="fixture-alpha"
+    )
+    pinned = next(group for group in ranked if "fixture-alpha" in group["deploymentIds"])
+    assert pinned.get("_rankedEffort") == "none"
 
 
 async def test_unmeasured_effort_refuses_before_dispatch_and_lists_offered_slots(
@@ -457,6 +474,66 @@ def test_reviewed_drop_reranks_only_after_the_stated_slot_cannot_serve(
     )
     assert any(g["canonicalModelId"] == "beta" for g in ranked) is effort_only
     assert any(g.get("_rankedEffort") for g in ranked) is effort_only
+
+
+async def test_per_dialect_ranking_respects_default_eligibility_when_dropping_effort(
+    ranked_runtime: Json,
+) -> None:
+    compiled = ranked_runtime["compiled"]
+    compiled["modelGroups"][0]["candidateCoverage"] = "per-dialect"
+    # Neither member can disable thinking. Only beta may omit the switch by default.
+    for definition in compiled["parameterDomainDefinitions"]:
+        if definition["parameterId"] == "reasoning.effort":
+            definition["domain"]["values"] = ["low", "high"]
+    for group, deployment in zip(
+        compiled["deploymentGroups"], compiled["deployments"], strict=True
+    ):
+        grant_degradation(
+            compiled,
+            group,
+            {
+                "degradationId": "fixture-drop-effort",
+                "action": "omit",
+                "defaultEligible": group["canonicalModelId"] == "beta",
+                "when": {"canonicalPath": "$.reasoning.effort"},
+                "resultContract": {"reportCode": "provider.degradation.fixture.effort-dropped"},
+            },
+        )
+        group["operation"]["fidelityAdmission"]["defaultMode"] = "best_effort"
+        for operation in deployment["operations"]:
+            operation["fidelityAdmission"]["defaultMode"] = "best_effort"
+
+    sent: list[Json] = []
+    decisions: list[FidelityDecision] = []
+
+    def capture(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return upstream(request)
+
+    request: Json = {"model": "ranked", "input": "hello", "reasoning": {"effort": "none"}}
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(capture)) as client:
+        async with ManagedEngine(
+            credentials={"OPENAI_API_KEY": "fixture"}, http_client=client
+        ) as router:
+            with pytest.raises(GatewayError) as error:
+                await router.create(request, CallOptions(fidelity="strict"))
+            assert error.value.code == "reasoning-effort-value-unadmitted"
+            assert not sent
+
+            groups, model_group = router._plan("ranked", ("openai.responses",))
+            ranked = router._rank(groups, model_group, request=request)
+            assert [g["canonicalModelId"] for g in ranked] == ["beta"]
+            assert ranked[0]["_rankedEffort"] == "low"
+            await router.create(request, CallOptions(on_fidelity_decision=decisions.append))
+            await router.create(request, CallOptions(fidelity="best_effort"))
+
+    assert [(body["model"], body["reasoning"]["effort"]) for body in sent] == [
+        ("fixture-beta", "low"),
+        ("fixture-alpha", "high"),
+    ]
+    assert any(
+        d.code == "provider.degradation.fixture.effort-dropped" for d in decisions[0].degradations
+    )
 
 
 async def test_manual_budget_approved_for_omission_ranks_at_the_served_effort(

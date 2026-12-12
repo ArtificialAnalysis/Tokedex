@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { loadFixture } from "../mock/fixtures.ts";
 import {
   NOT_RE_QUALIFIED,
   NOT_REPRESENTABLE,
@@ -34,11 +35,6 @@ test("the NOT QUALIFIED inventory may only shrink from the exact authorized coor
         `agent-native-compaction::codex-cli::responses::${slug}::${fidelity} ${model} ${prefix}/${key}`,
       );
   }
-  for (const scenario of ["agent-tool-turn", "agent-native-compaction"])
-    for (const fidelity of ["strict", "best_effort"])
-      allowedCoordinates.add(
-        `${scenario}::stirrup-agent::chat-completions::z-ai/glm-5.3-flash::${fidelity} accounts/fireworks/models/glm-5p3-flash fireworks/chat-completions/agent-finish`,
-      );
   const check = (
     rows: readonly {
       cell: string;
@@ -77,6 +73,20 @@ test("the NOT QUALIFIED inventory may only shrink from the exact authorized coor
     { ...row, fixtures: [...row.fixtures, "openai/responses/agent-tool"] },
   ])
     assert.throws(() => check([added]), /unauthorized or duplicate/u);
+});
+
+test("the requalified Fireworks finish turn answers from the requested model", async () => {
+  const model = "accounts/fireworks/models/glm-5p3-flash";
+  const fixture = await loadFixture({
+    provider: "fireworks",
+    wire: "chat-completions",
+    key: "agent-finish",
+  });
+  const response = fixture?.responses[model];
+  assert.equal(response?.status, 200);
+  assert.ok(response?.body && typeof response.body === "object");
+  assert.ok("model" in response.body);
+  assert.equal(response.body.model, model);
 });
 
 test("the NOT REPRESENTABLE inventory is pinned apart and may only shrink", () => {

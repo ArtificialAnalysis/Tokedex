@@ -98,6 +98,7 @@ fn facts(
     group: &Value,
     basis: &Basis,
     pipeline: &Pipeline,
+    ready: Option<&dyn Fn(&Value) -> bool>,
 ) -> (BTreeMap<String, f64>, RankedEffort) {
     let mut facts = BTreeMap::new();
     let strategy = &model_group["modelGroupStrategy"];
@@ -193,7 +194,7 @@ fn facts(
             member,
             variants,
             model_group["strategySource"] == "reviewed",
-            &accepted_efforts(catalogue, group),
+            &accepted_efforts(catalogue, group, ready),
             basis,
             task_ranked.then_some(&first as FirstSlot),
         );
@@ -420,24 +421,31 @@ fn placement(
     }
 }
 
-/// Intersect the Group ceiling with every member's selected operation, just as
-/// the public client profile does. Runtime provider assumptions are not scores.
-fn accepted_efforts(catalogue: &Catalogue, group: &Value) -> Vec<String> {
-    // Labelled efforts use the complete authored Group, even with a provider filter.
-    let group = catalogue.compiled()["deploymentGroups"]
+/// A measured effort needs one eligible deployment within the Group's operation ceiling.
+fn accepted_efforts(
+    catalogue: &Catalogue,
+    group: &Value,
+    ready: Option<&dyn Fn(&Value) -> bool>,
+) -> Vec<String> {
+    let ids = group["deploymentIds"]
         .as_array()
-        .into_iter()
-        .flatten()
-        .find(|authored| authored["groupId"] == group["groupId"])
-        .unwrap_or(group);
-    deployment_efforts(
-        catalogue,
-        group,
-        group["deploymentIds"]
-            .as_array()
-            .map(Vec::as_slice)
-            .unwrap_or_default(),
-    )
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    if let Some(ready) = ready {
+        let selected: Vec<_> = ids
+            .iter()
+            .filter(|id| {
+                id.as_str()
+                    .and_then(|id| catalogue.deployment(id))
+                    .is_some_and(ready)
+            })
+            .cloned()
+            .collect();
+        if !selected.is_empty() {
+            return deployment_efforts(catalogue, group, &selected);
+        }
+    }
+    deployment_efforts(catalogue, group, ids)
 }
 
 fn deployment_efforts(catalogue: &Catalogue, group: &Value, ids: &[Value]) -> Vec<String> {
@@ -448,9 +456,8 @@ fn deployment_efforts(catalogue: &Catalogue, group: &Value, ids: &[Value]) -> Ve
             .map_or(&[][..], Vec::as_slice);
         crate::reasoning_admission::effort_domain(registry, bindings)
     };
-    let mut common = values(&group["operation"]);
-    let group_can_disable = common.contains(&"none");
-    let mut member_can_disable = false;
+    let ceiling = values(&group["operation"]);
+    let mut supported = BTreeSet::new();
     for id in ids.iter().filter_map(Value::as_str) {
         let member = catalogue
             .deployment(id)
@@ -462,13 +469,13 @@ fn deployment_efforts(catalogue: &Catalogue, group: &Value, ids: &[Value]) -> Ve
             })
             .map(values)
             .unwrap_or_default();
-        member_can_disable |= member.contains(&"none");
-        common.retain(|value| member.contains(value));
+        supported.extend(member);
     }
-    if group_can_disable && member_can_disable && !common.contains(&"none") {
-        common.push("none");
-    }
-    common.into_iter().map(str::to_owned).collect()
+    ceiling
+        .into_iter()
+        .filter(|value| supported.contains(value))
+        .map(str::to_owned)
+        .collect()
 }
 
 const METRIC_FACTS: [&str; 3] = ["intelligence", "cost-per-task", "time-per-task"];
@@ -623,14 +630,21 @@ fn rank_at(
     catalogue: &Catalogue,
     model_group: &Value,
     groups: Vec<Value>,
+    ready: Option<&dyn Fn(&Value) -> bool>,
     basis_of: &impl Fn(&Value) -> Basis,
 ) -> Result<Vec<RankedGroup>, EngineError> {
     let pipeline = Pipeline::parse(&model_group["modelGroupStrategy"])?;
     let entries = groups
         .into_iter()
         .map(|group| {
-            let (facts, effort) =
-                facts(catalogue, model_group, &group, &basis_of(&group), &pipeline);
+            let (facts, effort) = facts(
+                catalogue,
+                model_group,
+                &group,
+                &basis_of(&group),
+                &pipeline,
+                ready,
+            );
             ((group, effort), facts)
         })
         .collect();
@@ -672,9 +686,13 @@ fn only_ready_off(
         })
         .cloned()
         .collect();
-    let mut off = rank_at(catalogue, model_group, candidates.clone(), &|_| {
-        Basis::Disabled
-    })?;
+    let mut off = rank_at(
+        catalogue,
+        model_group,
+        candidates.clone(),
+        Some(ready),
+        &|_| Basis::Disabled,
+    )?;
     off.retain_mut(|entry| {
         if native_default.is_some()
             && entry.group["operation"]["providerDialectId"] == "anthropic.messages"
@@ -705,9 +723,13 @@ fn only_ready_off(
     });
     if !off.is_empty() {
         for effort in [None].into_iter().chain(EFFORTS.map(Some)) {
-            if !rank_at(catalogue, model_group, candidates.clone(), &|_| {
-                Basis::Effort(effort.map(str::to_owned))
-            })?
+            if !rank_at(
+                catalogue,
+                model_group,
+                candidates.clone(),
+                Some(ready),
+                &|_| Basis::Effort(effort.map(str::to_owned)),
+            )?
             .is_empty()
             {
                 return Ok(vec![]);
@@ -770,7 +792,7 @@ pub(super) fn rank(
             requested_basis.clone()
         }
     };
-    let mut ranked = rank_at(catalogue, model_group, groups.clone(), &basis_of)?;
+    let mut ranked = rank_at(catalogue, model_group, groups.clone(), ready, &basis_of)?;
     if aware
         && matches!(requested_basis, Basis::Best)
         && let Some(request) = request
@@ -798,7 +820,7 @@ pub(super) fn rank(
         }
     });
     if !slot_servable && !dropped_effort.is_empty() {
-        ranked = rank_at(catalogue, model_group, groups.clone(), &|group| {
+        ranked = rank_at(catalogue, model_group, groups.clone(), ready, &|group| {
             if dropped_effort.contains(group["groupId"].as_str().unwrap_or("")) {
                 Basis::Best
             } else {
@@ -827,7 +849,7 @@ pub(super) fn rank(
             "the continued member {} fails the strategy filter there",
             member["canonicalModelId"].as_str().unwrap_or("")
         );
-        return refusal(catalogue, model_group, groups, Some(&why));
+        return refusal(catalogue, model_group, groups, ready, Some(&why));
     }
     if aware
         && !slot_servable
@@ -835,7 +857,7 @@ pub(super) fn rank(
         && !pinned
         && matches!(requested_basis, Basis::Effort(_) | Basis::Disabled)
     {
-        return refusal(catalogue, model_group, groups, None);
+        return refusal(catalogue, model_group, groups, ready, None);
     }
     // Discovery and continuation lookup include members qualified at any slot;
     // a member admitted only with reasoning off must actually accept `none`.
@@ -846,9 +868,11 @@ pub(super) fn rank(
             } else {
                 Basis::Effort(Some(effort.into()))
             };
-            for entry in rank_at(catalogue, model_group, groups.clone(), &|_| basis.clone())? {
+            for entry in rank_at(catalogue, model_group, groups.clone(), ready, &|_| {
+                basis.clone()
+            })? {
                 if (effort != "none"
-                    || accepted_efforts(catalogue, &entry.group)
+                    || accepted_efforts(catalogue, &entry.group, ready)
                         .iter()
                         .any(|value| value == "none"))
                     && !ranked
@@ -885,13 +909,14 @@ pub(super) fn rank(
             ),
         ));
     }
-    refusal(catalogue, model_group, groups, None)
+    refusal(catalogue, model_group, groups, ready, None)
 }
 
 fn refusal(
     catalogue: &Catalogue,
     model_group: &Value,
     groups: Vec<Value>,
+    ready: Option<&dyn Fn(&Value) -> bool>,
     why: Option<&str>,
 ) -> Result<Vec<RankedGroup>, EngineError> {
     let mut offered = Vec::new();
@@ -902,11 +927,13 @@ fn refusal(
         } else {
             Basis::Effort(Some(effort.into()))
         };
-        let ranking = rank_at(catalogue, model_group, groups.clone(), &|_| basis.clone())?;
+        let ranking = rank_at(catalogue, model_group, groups.clone(), ready, &|_| {
+            basis.clone()
+        })?;
         qualified |= !ranking.is_empty();
         if ranking.iter().any(|entry| {
             if effort == "none" {
-                return accepted_efforts(catalogue, &entry.group)
+                return accepted_efforts(catalogue, &entry.group, ready)
                     .iter()
                     .any(|value| value == effort);
             }
@@ -939,8 +966,10 @@ fn refusal(
         if qualified {
             break;
         }
-        qualified =
-            !rank_at(catalogue, model_group, groups.clone(), &|_| basis.clone())?.is_empty();
+        qualified = !rank_at(catalogue, model_group, groups.clone(), ready, &|_| {
+            basis.clone()
+        })?
+        .is_empty();
     }
     if !qualified {
         return Err(crate::error::gateway(
@@ -1418,7 +1447,7 @@ mod tests {
             })
             .expect("a Group with mixed support for disabling reasoning");
         assert!(
-            accepted_efforts(catalogue, group)
+            accepted_efforts(catalogue, group, None)
                 .iter()
                 .any(|effort| effort == "none")
         );
@@ -1459,7 +1488,7 @@ mod tests {
             .unwrap()
             .iter()
             .filter(|group| {
-                let efforts = accepted_efforts(bundled, group);
+                let efforts = accepted_efforts(bundled, group, None);
                 ["none", "high"]
                     .iter()
                     .all(|effort| efforts.iter().any(|value| value == effort))
@@ -1512,7 +1541,7 @@ mod tests {
             .unwrap()
             .iter()
             .find(|group| {
-                accepted_efforts(bundled, group)
+                accepted_efforts(bundled, group, None)
                     .iter()
                     .any(|effort| effort == "high")
             })
@@ -1544,9 +1573,11 @@ mod tests {
             ]),
         );
         assert_eq!(
-            rank_at(&catalogue, &model_group, groups.clone(), &|_| Basis::Best)
-                .unwrap()
-                .len(),
+            rank_at(&catalogue, &model_group, groups.clone(), None, &|_| {
+                Basis::Best
+            })
+            .unwrap()
+            .len(),
             2,
         );
         let request = json!({"model":"invented-request","input":"prompt","reasoning":{"effort":"minimal"},"fidelity":"best_effort"});
@@ -1600,30 +1631,43 @@ mod tests {
     fn continued_turn_is_refused_when_its_member_fails_the_strategy_filter_at_the_stated_effort() {
         let bundled = Catalogue::bundled().unwrap();
         let efforts = ["low", "medium", "high", "xhigh"];
-        let source = bundled.compiled()["deploymentGroups"]
+        let mut sources = bundled.compiled()["deploymentGroups"]
             .as_array()
             .unwrap()
             .iter()
-            .find(|group| {
-                let accepted = accepted_efforts(bundled, group);
-                efforts
+            .flat_map(|group| {
+                group["deploymentIds"]
+                    .as_array()
+                    .unwrap()
                     .iter()
-                    .all(|effort| accepted.iter().any(|value| value == effort))
-            })
-            .expect("a reviewed group whose deployments accept low through xhigh effort");
-        let deployment = source["deploymentIds"][0].as_str().unwrap().to_owned();
-        let groups: Vec<_> = ["fixture-continued", "fixture-other"]
-            .into_iter()
-            .map(|model| {
-                let mut group = source.clone();
-                group["groupId"] = json!(model);
-                group["canonicalModelId"] = json!(model);
-                if model == "fixture-other" {
-                    group["deploymentIds"] = json!([]);
-                }
-                group
-            })
-            .collect();
+                    .filter_map(move |id| {
+                        let accepted = deployment_efforts(bundled, group, std::slice::from_ref(id));
+                        efforts
+                            .iter()
+                            .all(|effort| accepted.iter().any(|value| value == effort))
+                            .then_some((group, id))
+                    })
+            });
+        let (source, first) = sources
+            .next()
+            .expect("a deployment accepting low through xhigh");
+        let (other, second) = sources
+            .find(|(_, id)| id != &first)
+            .expect("another deployment accepting those efforts");
+        let deployment = first.as_str().unwrap().to_owned();
+        let groups: Vec<_> = [
+            ("fixture-continued", source, first),
+            ("fixture-other", other, second),
+        ]
+        .into_iter()
+        .map(|(model, source, id)| {
+            let mut group = source.clone();
+            group["groupId"] = json!(model);
+            group["canonicalModelId"] = json!(model);
+            group["deploymentIds"] = json!([id]);
+            group
+        })
+        .collect();
         let variant = |effort: &str, value: u32| {
             json!({"variantId":effort,"reasoning":true,"effort":effort,
                 "intelligenceIndex":{"value":value,"estimated":false}})
@@ -1733,7 +1777,7 @@ mod tests {
             .unwrap()
             .iter()
             .find(|group| {
-                let accepted = accepted_efforts(bundled, group);
+                let accepted = accepted_efforts(bundled, group, None);
                 ["low", "high"]
                     .iter()
                     .all(|effort| accepted.iter().any(|value| value == effort))
@@ -1863,7 +1907,7 @@ mod tests {
         let mut mg = json!({"strategySource":"operator", "models":members.map(|id|json!({"modelId":id,"rankingVariantId":"only"})),
             "modelGroupStrategy":{"language":"strategy-tree.v1","facts":{"cost-per-task":{"metric":metric},"time-per-task":{"metric":metric}}}});
         let order = |mg: &Value| {
-            rank_at(&catalogue, mg, groups.to_vec(), &|_| Basis::Default)
+            rank_at(&catalogue, mg, groups.to_vec(), None, &|_| Basis::Default)
                 .unwrap()
                 .into_iter()
                 .map(|entry| entry.group["canonicalModelId"].clone())
@@ -1946,7 +1990,8 @@ mod tests {
                 &mg,
                 first.0,
                 &Basis::Default,
-                &Pipeline::default()
+                &Pipeline::default(),
+                None
             )
             .0
             .contains_key("price"),
@@ -1959,7 +2004,8 @@ mod tests {
                 &mg,
                 first.0,
                 &Basis::Default,
-                &Pipeline::default()
+                &Pipeline::default(),
+                None
             )
             .0
             .contains_key("price"),
