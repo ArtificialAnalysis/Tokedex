@@ -1,28 +1,33 @@
 name: npm
 
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      publish:
+        type: boolean
+        required: true
+    secrets:
+      NPM_TOKEN:
+        required: false
 
 permissions:
   contents: read
 
-concurrency:
-  group: npm-publish
-  cancel-in-progress: false
-
 jobs:
   publish:
     name: Build and publish TypeScript SDK and CLI
-    if: github.repository == 'ArtificialAnalysis/Tokedex' && !github.event.deleted
+    if: github.repository == 'ArtificialAnalysis/Tokedex'
     runs-on: blacksmith-8vcpu-ubuntu-2404
     timeout-minutes: 20
     defaults:
       run:
         working-directory: typescript
     env:
-      RELEASE_TAG: ${{ github.ref_name }}
+      RELEASE_TAG: ${{ inputs.tag }}
+      PUBLISH: ${{ inputs.publish }}
       AA_TEST_CONCURRENCY: "4"
     steps:
       - uses: actions/checkout@v7
@@ -50,16 +55,20 @@ jobs:
         id: prepare
         run: node scripts/npm-release.mjs prepare "$RELEASE_TAG" "$RUNNER_TEMP/npm-release"
       - name: Install npm release client
+        if: inputs.publish
         run: npm install --global npm@11.21.2
       - name: Publish npm packages
+        if: inputs.publish && github.event_name == 'push' && github.event.created && github.ref == format('refs/tags/{0}', inputs.tag)
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: node scripts/npm-release.mjs publish "$RUNNER_TEMP/npm-release"
       - name: Retain release artifacts
-        if: always() && steps.prepare.outcome == 'success'
+        if: inputs.publish && always() && steps.prepare.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: npm-release-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/npm-release/
           if-no-files-found: ignore
           retention-days: 14
+      - name: Verify npm artifacts
+        run: node ../.github/verify.mjs npm "$RUNNER_TEMP/npm-release"

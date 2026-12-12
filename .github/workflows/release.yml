@@ -1,0 +1,136 @@
+name: Tokedex release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+    paths:
+      - release.json
+      - .github/*.mjs
+      - .github/workflows/*.yml
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Dry run only, for example 1.2.3 or 1.2.3-rc.1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tokedex-release-${{ github.event_name == 'push' && github.ref_type == 'tag' && 'publish' || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: >-
+      github.repository == 'ArtificialAnalysis/Tokedex' &&
+      (github.event_name != 'push' || github.ref == 'refs/heads/main' || (github.event.created && !github.event.deleted)) &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      waiting: ${{ steps.plan.outputs.waiting }}
+      tag: ${{ steps.plan.outputs.tag }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: node --test .github/release.test.mjs
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_VERSION: ${{ inputs.version }}
+        run: node .github/release.mjs plan
+
+  npm:
+    needs: plan
+    if: needs.plan.outputs.tag != ''
+    uses: ./.github/workflows/npm-publish.yml
+    with:
+      tag: ${{ needs.plan.outputs.tag }}
+      publish: ${{ needs.plan.outputs.publish == 'true' }}
+    secrets:
+      NPM_TOKEN: ${{ needs.plan.outputs.publish == 'true' && secrets.NPM_TOKEN || '' }}
+
+  pypi:
+    needs: plan
+    if: needs.plan.outputs.tag != ''
+    uses: ./.github/workflows/pypi-publish.yml
+    with:
+      tag: ${{ needs.plan.outputs.tag }}
+      publish: ${{ needs.plan.outputs.publish == 'true' }}
+    secrets:
+      PYPI_API_TOKEN: ${{ needs.plan.outputs.publish == 'true' && secrets.PYPI_API_TOKEN || '' }}
+
+  crates:
+    needs: plan
+    if: needs.plan.outputs.tag != ''
+    uses: ./.github/workflows/crates-publish.yml
+    with:
+      tag: ${{ needs.plan.outputs.tag }}
+      publish: ${{ needs.plan.outputs.publish == 'true' }}
+    secrets:
+      CARGO_REGISTRY_TOKEN: ${{ needs.plan.outputs.publish == 'true' && secrets.CARGO_REGISTRY_TOKEN || '' }}
+
+  gateway:
+    needs: plan
+    if: needs.plan.outputs.tag != ''
+    uses: ./.github/workflows/gateway-publish.yml
+    with:
+      tag: ${{ needs.plan.outputs.tag }}
+      publish: ${{ needs.plan.outputs.publish == 'true' }}
+    secrets:
+      DOCKERHUB_TOKEN: ${{ needs.plan.outputs.publish == 'true' && secrets.DOCKERHUB_TOKEN || '' }}
+
+  finish:
+    needs: [plan, npm, pypi, crates, gateway]
+    if: github.event_name == 'push' && github.ref == format('refs/tags/{0}', needs.plan.outputs.tag) && needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Publish the verified GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/release.mjs finish
+
+  docs:
+    # Only the verified tag run can clear the check on a release merge.
+    # A manual rehearsal must never satisfy the production check.
+    name: ${{ github.event_name != 'push' && 'Tokedex rehearsal' || needs.plan.outputs.waiting != '' && 'Awaiting release tag' || 'Tokedex docs ready' }}
+    needs: [plan, npm, pypi, crates, gateway, finish]
+    if: >-
+      always() && github.repository == 'ArtificialAnalysis/Tokedex' &&
+      (github.event_name != 'push' || github.ref == 'refs/heads/main' || (github.event.created && !github.event.deleted)) &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require successful publication or a verified dry run
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          node --input-type=module <<'NODE'
+          const jobs = JSON.parse(process.env.RESULTS);
+          const { tag, publish } = jobs.plan.outputs;
+          const required = ['plan'];
+          if (tag) required.push('npm', 'pypi', 'crates', 'gateway');
+          if (publish === 'true') required.push('finish');
+          for (const name of required) {
+            if (jobs[name].result !== 'success') throw new Error(name + ' did not succeed');
+          }
+          NODE
