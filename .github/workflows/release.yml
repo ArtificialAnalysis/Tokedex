@@ -48,9 +48,7 @@ jobs:
   reserve:
     needs: plan
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.plan.outputs.publish == 'true'
-    permissions:
-      contents: write
-      pull-requests: read
+    environment: release-tags
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -58,9 +56,19 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      # Protected version tags require a dedicated identity. Scope the
+      # installation token to this repository and the reservation job only.
+      - name: Request the release App token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: read
       - name: Reserve the version on the merged export
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
         run: node .github/release.mjs reserve
 
   npm:

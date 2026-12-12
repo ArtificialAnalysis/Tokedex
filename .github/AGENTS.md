@@ -4,7 +4,9 @@ The private repository tests and exports Tokedex. It preserves this `.github/` d
 
 ## Before the first cut
 
-After merging the workflow setup and seeing **Tokedex docs ready** run on main, open the Vercel project’s Deployment Checks settings and add that GitHub check for production. Keep automatic domain assignment enabled. Verify the check on an ordinary merge before merging a release export. The [Vercel integration](https://vercel.com/docs/deployment-checks) builds on main and waits for this check before assigning the production domain. The workflow needs no Vercel credentials.
+1. Create a GitHub App installed only on Tokedex, with Contents read/write and Pull requests read access. Restrict the `release-tags` Actions environment to the `main` branch. Store the App's client ID in its `RELEASE_APP_CLIENT_ID` variable and its private key in the `RELEASE_APP_PRIVATE_KEY` environment secret. No registry job receives this key.
+2. Version tags are protected. Keep updates and deletions restricted to admins. Put creation of `v*` in a separate [tag ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository) that allows admins and this App. Activate the creation rule before removing the overlapping creation restriction from the existing admin-only rule. Do not grant the App a bypass for branch rules, tag updates or deletions.
+3. After merging the workflow setup and seeing **Tokedex docs ready** run on main, open the Vercel project’s Deployment Checks settings and add that GitHub check for production. Keep automatic domain assignment enabled. Verify the check on an ordinary merge before merging a release export. The [Vercel integration](https://vercel.com/docs/deployment-checks) builds on main and waits for this check before assigning the production domain. The workflow needs no Vercel credentials.
 
 ## Review and release
 
