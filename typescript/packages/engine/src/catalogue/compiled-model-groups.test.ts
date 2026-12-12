@@ -334,6 +334,12 @@ function context(extra: Record<string, unknown> = {}) {
   return { ownerKey: 'owner-a', ...extra };
 }
 
+const toolCall = (callId: string) => ({
+  id: `chatcmpl-${callId}`, object: 'chat.completion', created: 1, model: 'upstream',
+  choices: [{ index: 0, finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: callId, type: 'function', function: { name: 'lookup', arguments: '{"city":"Paris"}' } }] } }],
+  usage: { prompt_tokens: 4, completion_tokens: 3, total_tokens: 7 },
+});
+
 const TOOLS = [{ type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: { city: { type: 'string' } } } } }];
 
 /** The client sees the last real provider failure, never an internal budget error. */
@@ -1552,11 +1558,6 @@ describe('compiled ModelGroup execution', () => {
     const notFound = (error: unknown) => error instanceof CompiledGroupError && error.kind === 'NotFound';
 
 
-    const toolCall = (callId: string) => ({
-      id: `chatcmpl-${callId}`, object: 'chat.completion', created: 1, model: 'upstream',
-      choices: [{ index: 0, finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: callId, type: 'function', function: { name: 'lookup', arguments: '{"city":"Paris"}' } }] } }],
-      usage: { prompt_tokens: 4, completion_tokens: 3, total_tokens: 7 },
-    });
     const followUp = (publicModelId: string, callIds: readonly string[]) => chat({
       tools: TOOLS,
       reasoning_effort: 'none',
@@ -3130,7 +3131,7 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
     assert.deepEqual(await admissionOrder(compiled, { reasoning_effort: 'max' }), [A, D].map(testModelId));
   });
 
-  it('refuses a request without an effort with the efforts the group offers when a filter leaves models only below their best effort', async () => {
+  function filteredQualityPlan() {
     const { revision: _revision, contentDigest: _digest, ...body } = STRATEGY_REGISTRY;
     const filtered: StrategyTree['strategy'] = { pipeline: [{ filter: { intelligence: { '<': 60 } } }, { sort: [{ intelligence: 'desc' }] }] };
     const registry = sealArtifact('model-group-strategy-registry-snapshot.v1', { ...body, strategies: body.strategies.map((strategy) => strategy.id === 'model-group.quality.v1'
@@ -3138,9 +3139,14 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
     const installed = { modelGroupStrategyRegistryContentDigest: registry.contentDigest, strategies: registry.strategies,
       get: (id: string, version: string) => { const strategy = registry.strategies.find((entry) => entry.id === id && entry.version === version); return strategy === undefined ? undefined : { ...strategy, strategyDigest: compileReviewedModelGroupStrategy(strategy).strategyDigest }; } };
     const plan = modelGroupPlan([{ modelGroupId: 'test-effort', publicModelId: 'test/effort', ranking: 'quality', models: [D, A], dialects: ['openai.chat-completions'] }], undefined, registry);
+    return { plan, strategyRegistry: installed };
+  }
+
+  it('refuses a request without an effort with the efforts the group offers when a filter leaves models only below their best effort', async () => {
+    const { plan, strategyRegistry } = filteredQualityPlan();
     const provider = harness();
     // Each model's best effort (A at xhigh 70, D at high 68) fails the filter; their low efforts pass it.
-    const compiled = engine(plan, provider.fetchImpl, { strategyRegistry: installed, modelMetadata: scores(SCORES) });
+    const compiled = engine(plan, provider.fetchImpl, { strategyRegistry, modelMetadata: scores(SCORES) });
     const row = compiled.modelGroups().find((entry) => entry.modelGroupId === 'test-effort')!;
     assert.equal(row.available, true);
     // A's low to max pass the filter except xhigh 70 and max 65; D's xhigh 99 fails it and its candidate refuses xhigh anyway.
@@ -3154,6 +3160,31 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
     assert.deepEqual(await admissionOrder(compiled, { reasoning_effort: 'low' }), [D, A].map(testModelId));
     assert.deepEqual(provider.models(), [UPSTREAM[D]]);
     assert.equal(sentEffort(provider.calls[0]!), 'low');
+  });
+
+  it('refuses an omitted-effort continuation when only a different member meets the strategy filter with reasoning off', async () => {
+    const { plan, strategyRegistry } = filteredQualityPlan();
+    const provider = harness();
+    let ready = true;
+    const compiled = engine(plan, provider.fetchImpl, { strategyRegistry,
+      modelMetadata: scores({ [A]: { low: 20, high: 80, off: 70 }, [D]: { xhigh: 95, off: 40 } }),
+      isReady: (id) => ready || !id.includes(wireModel(A)) });
+    let receipt: CompiledServingReceipt | undefined;
+    await compiled.respond(target, chat({ reasoning_effort: 'low' }, target.publicModelId),
+      context({ onServingReceipt: (value: CompiledServingReceipt) => { receipt = value; } }));
+    assert.ok(receipt);
+    // A qualified at low. Its best and off scores both exceed the filter.
+    const request = chat({}, target.publicModelId);
+    for (const pinReady of [true, false]) {
+      ready = pinReady;
+      await assert.rejects(() => compiled.respond(target, request, context({ requiredServingReceipt: receipt })),
+        (error: unknown) => error instanceof CompiledGroupError && error.publicReason === 'reasoning-effort-value-unadmitted'
+          && error.message.includes('continued member'));
+    }
+    assert.deepEqual(provider.models(), [UPSTREAM[A]]);
+    await compiled.respond(target, request, context());
+    assert.deepEqual(provider.models(), [UPSTREAM[A], UPSTREAM[D]]);
+    assert.deepEqual(provider.calls.map(sentEffort), ['low', 'none']);
   });
 
   // Invented facts per measured effort: [Intelligence Index, cost per task in USD, time per task in seconds].
@@ -3708,7 +3739,7 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
     assert.deepEqual(provider.models(), []);
   });
 
-  it('lists a reasoning-off router only where an available deployment can send none', async () => {
+  function multiHostEffortPlan() {
     const model = 'fixture/fixture-multi-host';
     const dialect = 'openai.chat-completions';
     const groupId = memberGroup(model, dialect);
@@ -3720,6 +3751,45 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
         : entry) };
     });
     const capable = plan.deployments.find((entry) => entry.upstreamModelId === UPSTREAM[D])!;
+    return { plan, model, capable };
+  }
+
+  it('ranks a measured effort on the enabled deployment and preserves it across a retry', async () => {
+    const { plan, model, capable } = multiHostEffortPlan();
+    const metadata = scores({ [model]: { max: 95 } });
+    for (const enabled of [true, false]) {
+      const provider = harness();
+      const compiled = engine(plan, provider.fetchImpl, { modelMetadata: metadata, isReady: (id) => (id === capable.deploymentId) === enabled });
+      const row = compiled.modelGroups().find((entry) => entry.modelGroupId === 'test-effort')!;
+      assert.equal(row.available, enabled);
+      if (enabled) {
+        await compiled.respond(target, chat({}, target.publicModelId), context());
+        assert.deepEqual(provider.calls.map(sentEffort), ['max']);
+      } else {
+        await assert.rejects(() => compiled.respond(target, chat({}, target.publicModelId), context()));
+        assert.deepEqual(provider.calls, []);
+      }
+    }
+    const lower = harness();
+    const lowerScore = engine(plan, lower.fetchImpl, {
+      modelMetadata: scores({ [model]: { high: 70, max: 95 } }),
+      isReady: (id) => id !== capable.deploymentId,
+    });
+    await lowerScore.respond(target, chat({}, target.publicModelId), context());
+    assert.deepEqual(lower.calls.map(sentEffort), ['high']);
+
+    for (const controls of [{}, { reasoning_effort: 'max' }]) {
+      const failing = harness({ [capable.upstreamModelId]: () => status(503) });
+      const compiled = engine(plan, failing.fetchImpl, { modelMetadata: metadata });
+      await assert.rejects(() => compiled.respond(target, chat(controls, target.publicModelId), context()));
+      assert.ok(failing.calls.length > 0);
+      assert.ok(failing.models().every((id) => id === capable.upstreamModelId));
+      assert.ok(failing.calls.every((call) => sentEffort(call) === 'max'));
+    }
+  });
+
+  it('lists a reasoning-off router only where an available deployment can send none', async () => {
+    const { plan, model, capable } = multiHostEffortPlan();
     const metadata = scores({ [model]: { xhigh: 95, off: 80 } });
     for (const enabled of [true, false]) {
       const provider = harness();
@@ -3760,6 +3830,21 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
     await compiled.respond(messagesTarget, messages({}), context());
     assert.deepEqual(provider.models(), [UPSTREAM[D]]);
     assert.equal(sentEffort(provider.calls[0]!), 'none');
+  });
+
+  it('keeps reasoning disabled on an unfiltered router when a tool result pins its only ready member', async () => {
+    const provider = harness({ [UPSTREAM[D]!]: (call, index) => index === 0 ? Response.json(toolCall('call_ranked_off')) : success(call) });
+    const compiled = engine(group([D, A]), provider.fetchImpl, { modelMetadata: scores({ [D]: { xhigh: 95, off: 90 }, [A]: { high: 40 } }),
+      isReady: (id) => !id.includes(wireModel(A)) });
+    const first = chat({ tools: TOOLS }, target.publicModelId);
+    await compiled.respond(target, first, context());
+    const second = chat({ tools: TOOLS, messages: [
+      { role: 'user', content: 'Hi' },
+      { role: 'assistant', content: null, tool_calls: [{ id: 'call_ranked_off', type: 'function', function: { name: 'lookup', arguments: '{"city":"Paris"}' } }] },
+      { role: 'tool', tool_call_id: 'call_ranked_off', content: 'result' },
+    ] }, target.publicModelId);
+    await compiled.respond(target, second, context());
+    assert.deepEqual(provider.calls.map(sentEffort), ['none', 'none']);
   });
 
   it('keeps the normal ranking when another ready model qualifies without disabling reasoning', async () => {

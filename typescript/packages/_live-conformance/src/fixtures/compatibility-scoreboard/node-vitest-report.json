@@ -1,6 +1,6 @@
 {
-  "numTotalTests": 317,
-  "numPassedTests": 317,
+  "numTotalTests": 320,
+  "numPassedTests": 320,
   "numFailedTests": 0,
   "numPendingTests": 0,
   "numTodoTests": 0,
@@ -168,6 +168,126 @@
         },
         {
           "ancestorTitles": [],
+          "title": "built Node CLI verifies alibaba-qwen4-max-chat-completions.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies alibaba-qwen4-max-chat-completions.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies amazon-bedrock-qwen3-coder-next-responses.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies amazon-bedrock-qwen3-coder-next-responses.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies anthropic-claude-opus-4-5-messages.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies anthropic-claude-opus-4-5-messages.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies celeris-celeris-1-chat-completions.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies celeris-celeris-1-chat-completions.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies coreweave-kimi-k2-7-code-chat-completions.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies coreweave-kimi-k2-7-code-chat-completions.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies deepinfra-deepseek-v4-flash-0420-chat-completions.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies deepinfra-deepseek-v4-flash-0420-chat-completions.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies kimi-kimi-k3-1-pro-highspeed-chat-completions.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies kimi-kimi-k3-1-pro-highspeed-chat-completions.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies meta-muse-ember-1-0-chat-completions.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies meta-muse-ember-1-0-chat-completions.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies minimax-minimax-m4-responses.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies minimax-minimax-m4-responses.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies novita-hy3-responses.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies novita-hy3-responses.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies openai-chat-claude-opus-4-5-20251101.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies openai-chat-claude-opus-4-5-20251101.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies openai-gpt-5-6-sol-chat.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies openai-gpt-5-6-sol-chat.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies openai-responses-claude-opus-4-6-hyphenated.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies openai-responses-claude-opus-4-6-hyphenated.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies reka-ai-reka-flash-3-responses.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies reka-ai-reka-flash-3-responses.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies siliconflow-longcat-2-0-responses.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies siliconflow-longcat-2-0-responses.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies tencent-hy4-responses.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies tencent-hy4-responses.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies upstage-solar-pro-4-responses.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies upstage-solar-pro-4-responses.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies zai-glm-5-4-messages.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies zai-glm-5-4-messages.tool-history-replay across three public turns",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "name": "tokedex/typescript/packages/_live-conformance/src/post-sdk/built-node-cli.rich-2.gateway-artifact.ts",
+      "status": "passed",
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "title": "built Node CLI verifies agnes-ng-agnes-2-5-pro-messages.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies agnes-ng-agnes-2-5-pro-messages.tool-history-replay across three public turns",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [],
           "title": "built Node CLI verifies amazon-bedrock-qwen3-235b-a22b-2507-chat-completions.tool-history-replay across three public turns",
           "fullName": "built Node CLI verifies amazon-bedrock-qwen3-235b-a22b-2507-chat-completions.tool-history-replay across three public turns",
           "status": "passed"
@@ -277,13 +397,13 @@
       ]
     },
     {
-      "name": "tokedex/typescript/packages/_live-conformance/src/post-sdk/built-node-cli.rich-2.gateway-artifact.ts",
+      "name": "tokedex/typescript/packages/_live-conformance/src/post-sdk/built-node-cli.rich-3.gateway-artifact.ts",
       "status": "passed",
       "assertionResults": [
         {
           "ancestorTitles": [],
-          "title": "built Node CLI verifies agnes-ng-agnes-2-5-pro-messages.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies agnes-ng-agnes-2-5-pro-messages.tool-history-replay across three public turns",
+          "title": "built Node CLI verifies agnes-ng-agnes-2-5-pro-responses.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies agnes-ng-agnes-2-5-pro-responses.tool-history-replay across three public turns",
           "status": "passed"
         },
         {
@@ -391,13 +511,13 @@
       ]
     },
     {
-      "name": "tokedex/typescript/packages/_live-conformance/src/post-sdk/built-node-cli.rich-3.gateway-artifact.ts",
+      "name": "tokedex/typescript/packages/_live-conformance/src/post-sdk/built-node-cli.rich-4.gateway-artifact.ts",
       "status": "passed",
       "assertionResults": [
         {
           "ancestorTitles": [],
-          "title": "built Node CLI verifies agnes-ng-agnes-2-5-pro-responses.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies agnes-ng-agnes-2-5-pro-responses.tool-history-replay across three public turns",
+          "title": "built Node CLI verifies alibaba-qwen3-6-plus-chat-completions.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies alibaba-qwen3-6-plus-chat-completions.tool-history-replay across three public turns",
           "status": "passed"
         },
         {
@@ -505,13 +625,13 @@
       ]
     },
     {
-      "name": "tokedex/typescript/packages/_live-conformance/src/post-sdk/built-node-cli.rich-4.gateway-artifact.ts",
+      "name": "tokedex/typescript/packages/_live-conformance/src/post-sdk/built-node-cli.rich-5.gateway-artifact.ts",
       "status": "passed",
       "assertionResults": [
         {
           "ancestorTitles": [],
-          "title": "built Node CLI verifies alibaba-qwen3-6-plus-chat-completions.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies alibaba-qwen3-6-plus-chat-completions.tool-history-replay across three public turns",
+          "title": "built Node CLI verifies alibaba-qwen3-6-plus-messages.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies alibaba-qwen3-6-plus-messages.tool-history-replay across three public turns",
           "status": "passed"
         },
         {
@@ -619,13 +739,13 @@
       ]
     },
     {
-      "name": "tokedex/typescript/packages/_live-conformance/src/post-sdk/built-node-cli.rich-5.gateway-artifact.ts",
+      "name": "tokedex/typescript/packages/_live-conformance/src/post-sdk/built-node-cli.rich-6.gateway-artifact.ts",
       "status": "passed",
       "assertionResults": [
         {
           "ancestorTitles": [],
-          "title": "built Node CLI verifies alibaba-qwen3-6-plus-messages.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies alibaba-qwen3-6-plus-messages.tool-history-replay across three public turns",
+          "title": "built Node CLI verifies alibaba-qwen3-6-plus-responses.tool-history-replay across three public turns",
+          "fullName": "built Node CLI verifies alibaba-qwen3-6-plus-responses.tool-history-replay across three public turns",
           "status": "passed"
         },
         {
@@ -728,120 +848,6 @@
           "ancestorTitles": [],
           "title": "built Node CLI verifies zai-glm-5-4-chat-completions.tool-history-replay across three public turns",
           "fullName": "built Node CLI verifies zai-glm-5-4-chat-completions.tool-history-replay across three public turns",
-          "status": "passed"
-        }
-      ]
-    },
-    {
-      "name": "tokedex/typescript/packages/_live-conformance/src/post-sdk/built-node-cli.rich-6.gateway-artifact.ts",
-      "status": "passed",
-      "assertionResults": [
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies alibaba-qwen3-6-plus-responses.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies alibaba-qwen3-6-plus-responses.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies amazon-bedrock-qwen3-coder-next-responses.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies amazon-bedrock-qwen3-coder-next-responses.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies anthropic-claude-opus-4-5-messages.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies anthropic-claude-opus-4-5-messages.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies celeris-celeris-1-chat-completions.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies celeris-celeris-1-chat-completions.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies coreweave-kimi-k2-7-code-chat-completions.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies coreweave-kimi-k2-7-code-chat-completions.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies deepinfra-deepseek-v4-flash-0420-chat-completions.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies deepinfra-deepseek-v4-flash-0420-chat-completions.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies kimi-kimi-k3-1-pro-highspeed-chat-completions.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies kimi-kimi-k3-1-pro-highspeed-chat-completions.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies meta-muse-ember-1-0-chat-completions.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies meta-muse-ember-1-0-chat-completions.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies minimax-minimax-m4-responses.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies minimax-minimax-m4-responses.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies novita-hy3-responses.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies novita-hy3-responses.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies openai-chat-claude-opus-4-5-20251101.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies openai-chat-claude-opus-4-5-20251101.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies openai-gpt-5-6-sol-chat.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies openai-gpt-5-6-sol-chat.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies openai-responses-claude-opus-4-6-hyphenated.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies openai-responses-claude-opus-4-6-hyphenated.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies reka-ai-reka-flash-3-responses.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies reka-ai-reka-flash-3-responses.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies siliconflow-longcat-2-0-responses.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies siliconflow-longcat-2-0-responses.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies tencent-hy4-responses.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies tencent-hy4-responses.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies upstage-solar-pro-4-responses.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies upstage-solar-pro-4-responses.tool-history-replay across three public turns",
-          "status": "passed"
-        },
-        {
-          "ancestorTitles": [],
-          "title": "built Node CLI verifies zai-glm-5-4-messages.tool-history-replay across three public turns",
-          "fullName": "built Node CLI verifies zai-glm-5-4-messages.tool-history-replay across three public turns",
           "status": "passed"
         }
       ]
@@ -960,6 +966,22 @@
           ],
           "title": "alibaba-qwen3-6-plus-responses.streamed",
           "fullName": "built Node CLI executes representative buffered and streamed cells through the sealed relay alibaba-qwen3-6-plus-responses.streamed",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [
+            "built Node CLI executes representative buffered and streamed cells through the sealed relay"
+          ],
+          "title": "alibaba-qwen4-max-chat-completions.buffered",
+          "fullName": "built Node CLI executes representative buffered and streamed cells through the sealed relay alibaba-qwen4-max-chat-completions.buffered",
+          "status": "passed"
+        },
+        {
+          "ancestorTitles": [
+            "built Node CLI executes representative buffered and streamed cells through the sealed relay"
+          ],
+          "title": "alibaba-qwen4-max-chat-completions.streamed",
+          "fullName": "built Node CLI executes representative buffered and streamed cells through the sealed relay alibaba-qwen4-max-chat-completions.streamed",
           "status": "passed"
         },
         {

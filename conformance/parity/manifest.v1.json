@@ -1,8 +1,8 @@
 {
   "schemaVersion": "parity-manifest.v1",
   "catalogue": {
-    "typescript/catalogue/production/expected/compiled.v1.json": "408f238fb3721fef94662115f5c5adbc60589513d8f30712639be8d8b6918a7b",
-    "typescript/catalogue/sdk-runtime/runtime.v1.json": "8fb768dd4c8244423bbf2ed21287ee9b9a2a6707807c6f404a07396844364110"
+    "typescript/catalogue/production/expected/compiled.v1.json": "041879bf5f24dccc51ad7bfe864926f62c27f3e3929d545341e4f38bb860fe14",
+    "typescript/catalogue/sdk-runtime/runtime.v1.json": "204b4e0e1fbb86c263da628fc83b5ee38f03f1f44fe4aacab232af44be6b341d"
   },
   "contract": {
     "conformance/parity/operations.v1.json": "06fc3be1863bbe707d05b8e943522a8e8d17e6083b4aac181e47315005331f00",
@@ -1516,6 +1516,8 @@
     "catalogue/openai/openai-responses-gpt-6-2-astra-default/responses-stream": "9362ea3e80a789c06563503c7ed094deb2c945dfd15750b007e6a0e0d275c405",
     "catalogue/openai/openai-responses-gpt-6-2-sol-default/responses-create": "de09a0ee56dcddb8c4bf0f2eb6bf1c698d06242a2faa8024c40eb661f7bb492a",
     "catalogue/openai/openai-responses-gpt-6-2-sol-default/responses-stream": "3835e4f38c1128588dcc61c1f88cfa9e8b628cd2c7c1603bec25ac4bc785b78a",
+    "catalogue/openai/openai-responses-gpt-6-3-astra-default/responses-create": "50762c2f3adb59fdedb2bb1a575c12e5ef6c3176024f816900cc2594186bdba0",
+    "catalogue/openai/openai-responses-gpt-6-3-astra-default/responses-stream": "4fe6da9e8ea99898571aad6443cc59b591eda31da40809b9773e59ff8adf371d",
     "catalogue/openai/openai-responses-gpt-6-astra-default/responses-create": "017ef0067160c1f0e61b5f71385b2ac3504a0ef6908efd737a71fa032e7ed7fc",
     "catalogue/openai/openai-responses-gpt-6-astra-default/responses-stream": "6dc3f8f15b8cb595afddde28d46941e90731f3498087c2d8f37090b158a274c0",
     "catalogue/openai/openai-responses-gpt-6-luna-default/responses-create": "ca3e3b605006f37def10f7dd4a0f1b8c0dccac8f951aa4cae84a62830db940af",
@@ -2526,7 +2528,8 @@
     "routing/explicit-strict-refuses-the-same-summary": "cdd15d62fd95ffd7a07b95eb3e7033b465158e56551f5cd2fa125d0f0264dbde",
     "routing/modelgroup-members-use-only-their-own-file-bindings": "dfb1fb79dccd02226d7eba73c72ad950b2c8f925ce3189f88b76d2c86157834a",
     "routing/named-tool-is-the-only-required-upstream-declaration": "a4eed487b588500057fb86b51530d129b8967738203b0bf50cff4a5c1a643140",
-    "routing/provider-filter-cannot-widen-the-group-effort-domain": "974168025e0c7a52a422b0ad884edc4c36b64a299554317e0dbd19f0af318050",
+    "routing/provider-filter-admits-the-measured-effort-on-the-selected-deployment": "3c1bb4ff4d35db41466bb0fdb1f2fe98f92b4fbd7f7529edff2accab86e485e1",
+    "routing/provider-filter-excludes-a-deployment-that-cannot-send-the-measured-effort": "0a97074d63db999c8b3d910634eb8d29dc949808b8ad0aad43687525e82f3c98",
     "routing/responses-cache-key-is-dispatched-in-the-reviewed-chat-header": "10e41f1e7b148a6626b3f50cd189f8179eeed589cbfc5277c5a9f8a9ae59cccb",
     "routing/stored-responses-stay-on-the-alternate-transport-of-a-named-model": "bbc13ad4aa0667dee502f20405da5819e58fc7edf5947c0d9f4b840698aaf025",
     "routing/strict-refusal-reports-the-first-authored-candidate-issue": "51a21800c16d2f7df6eaf0b05f82d2b4301fb807fda758117ee5e8a40c33f9cb",
@@ -2624,5 +2627,5 @@
     "wire-values/messages-integer-valued-provider-numbers": "0fb86c712ff1fb6526c66120c70e57b3d96c3e1427d4af876846dedd925ffa10",
     "wire-values/responses-integer-valued-provider-numbers": "ee3aa0c59c02032c80daf9f24e369233a2f33c2741015624e33ae7879d72e12c"
   },
-  "authorities": "7310c76c8c43294d8bd07d0e3168676c069ce71de44aacb2584b3a742a5146a7"
+  "authorities": "aa06d096596ff06d23d8b06a3c0b2698054270fb40490b5a3d7a23cc0ca03e4e"
 }

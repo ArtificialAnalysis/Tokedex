@@ -87,6 +87,36 @@ test("an agent's output limit is its host's own before the model's", () => {
   assert.equal(limit([route(RESPONSES)]), undefined);
 });
 
+test("Grok budgets reasoning on Chat hosts even through Responses", () => {
+  const cap = (providerDialectIds: string[], maxOutputTokens?: number) =>
+    setup(
+      "grok-build",
+      { [RESPONSES]: { providerDialectIds, reasoningEfforts: ["high"] } },
+      [route(RESPONSES, maxOutputTokens)],
+    ).settings.maxOutputTokens;
+  assert.equal(cap([CHAT]), 8192);
+  assert.equal(cap([CHAT], 2048), 2048);
+  assert.equal(cap([CHAT, RESPONSES]), undefined);
+  assert.equal(cap([RESPONSES]), undefined);
+  assert.equal(cap([RESPONSES], 2048), 2048);
+  assert.equal(cap([CHAT, RESPONSES], 2048), 2048);
+  assert.equal(
+    setup("grok-build", {
+      [CHAT]: { reasoningEfforts: ["high"], contextWindowTokens: 8192 },
+    }).settings.maxOutputTokens,
+    4096,
+  );
+  assert.equal(
+    setup("grok-build", { [CHAT]: {} }).settings.maxOutputTokens,
+    undefined,
+  );
+  assert.equal(
+    setup("grok-build", { [CHAT]: { maxOutputTokens: 2048 } }).settings
+      .maxOutputTokens,
+    2048,
+  );
+});
+
 test("Pi requests explicit tool choice only on the route that requires it", () => {
   const profiles = {
     [CHAT]: { requiresExplicitToolChoice: true as const },

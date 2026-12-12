@@ -16,7 +16,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['qwen3.7-plus', ['image']],
     ['qwen3.8-flash', []],
     ['qwen3.8-max-0902', []],
-    ['qwen4-max', []],
+    ['qwen4-max', ['image', 'file']],
   ]) },
   { providerId: 'amazon-bedrock', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'amazon-bedrock-chat-completions', models: new Map([
     ['deepseek.v3.2', []],
@@ -345,6 +345,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['gpt-6.1-terra', ['image', 'file']],
     ['gpt-6.2-astra', ['image', 'file']],
     ['gpt-6.2-sol', ['image', 'file']],
+    ['gpt-6.3-astra', ['image', 'file']],
     ['o3-2025-04-16', ['image', 'file']],
   ]) },
   { providerId: 'parasail', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'parasail-chat-completions', models: new Map([

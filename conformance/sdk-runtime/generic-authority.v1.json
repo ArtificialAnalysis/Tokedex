@@ -1,22 +1,22 @@
 {
   "schemaVersion": "compiled-provider-configuration.v1",
-  "revision": "sha256:32e1b1b02d146def757c04e4fa8b9c45f9e479d37759572bb848cd2c47a4a1ed",
+  "revision": "sha256:93eb876939b180bbca1941e962c6958ea88bfe5057e5c7c069323dcb42abca14",
   "revisionInputs": {
     "reviewedSourceDigest": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0",
     "selectorDigest": "sha256:492f536531432b1989f779c76281ba2ea5229397c57b6900a61c4215aacaa08f",
     "catalogueDigest": "sha256:8b3c91a91ea481980e0e3e330891bc4aa947d4a90cd6307c11bdbeca6c7615ec",
     "tenantConfigurationDigest": "sha256:2276d5e1065103a767272e3836e43094d6552787815aadf0e172d4019a23dc60",
-    "adapterRegistryDigest": "sha256:0dd1af359daed36b232c0a1e0a896d8df63610bbc8d30f53a5ad331b85af3a63",
+    "adapterRegistryDigest": "sha256:bc55971b8f6213ac4a36afe6b34b0c3b873062f8dea5982d7567a325bc7ac4be",
     "behaviorContractRegistry": {
-      "revision": "sha256:c4d81bef1c90c2c3e7885fe7c776287ffa227a774f3b7e29efca0236f4c69280",
-      "contentDigest": "sha256:5eaf8565b57eb35e659570f4157772002471734fa7c6fc342112ac7a657ba55e"
+      "revision": "sha256:6f44d77fc12dcb2a96379c26fe37c7f404bad5b1e3f9ae39f03b320850501dd9",
+      "contentDigest": "sha256:95aed140ae79b91baeefd2e5d3cb23ace1c319faf55435db4d17f7b9b8c056d6"
     },
-    "projectionContractRegistryDigest": "sha256:c864e16295fb8c103f14f6e764a6e42e96dd2a5083a4493f90774e937c8ef1f3",
-    "routingStrategyRegistryDigest": "sha256:3723d969d0bd7c30fcc89c22a9c7e9c2d4be438c569c5d932ece5964d3bb7106",
+    "projectionContractRegistryDigest": "sha256:d648e5fc08548d13aeb4905a94b9c6a39a558e9fe11c9f3e81fe34311aa6a8a1",
+    "routingStrategyRegistryDigest": "sha256:f62012e4cf67a84e737d4258cb5f9cfae3eb8ce7fa6cfc10a8617fa765d55176",
     "compilerContractVersion": "provider-configuration-compiler.v1",
     "schemaContractVersion": "provider-configuration-schema.v1"
   },
-  "contentDigest": "sha256:350f2f162b4f2ac6c314ae1cc58e4e5ed27524b94970e98491ad24bc06fd8e89",
+  "contentDigest": "sha256:2235516e4ed8d07f7f0d6ddbf119c06b2dde11a470476fbde54dfedd526e5d3c",
   "tenantId": "production",
   "behaviorContractDefinitions": [
     {

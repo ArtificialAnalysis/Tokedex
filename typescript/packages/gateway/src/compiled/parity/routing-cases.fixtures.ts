@@ -221,9 +221,15 @@ function routingCases(): RoutingCases {
   });
   const effort = variants.get(ranked.canonicalModelId)[0].effort;
   const allowed = hosts(ranked).find((d) => accepts(ranked, d, effort));
-  const rankedModel = modelGroup('effort-intersection', [ranked], { strategyRef: reviewed, providers: [allowed.providerId] });
-  scenario('provider filter cannot widen the Group effort domain', { ...respond(rankedModel), fixtures: [] }, false, [],
-    (run) => assert.equal(refusedWith(run), 404, outcomeText(run)), { errorStatus: 404 });
+  const rankedModel = modelGroup('effort-selection', [ranked], { strategyRef: reviewed });
+  scenario('provider filter admits the measured effort on the selected deployment', {
+    ...respond(rankedModel), providers: [allowed.providerId], nativeHeaders: { 'x-tokedex-provider': allowed.providerId },
+    fixtures: [success(ranked, hosts(ranked).indexOf(allowed))],
+  }, true, [allowed]);
+  const denied = hosts(ranked).find((d) => !accepts(ranked, d, effort));
+  scenario('provider filter excludes a deployment that cannot send the measured effort', {
+    ...respond(rankedModel), providers: [denied.providerId], nativeHeaders: { 'x-tokedex-provider': denied.providerId }, fixtures: [],
+  }, false, []);
 
   const bestEffort = select(responses, (g) => g.operation.providerDialectId === google && g.operation.fidelityAdmission?.defaultMode === 'best_effort'
     && g.operation.fidelityAdmission.degradationDecisions.some((d: any) => d.degradationId === 'drop-reasoning-summary'));

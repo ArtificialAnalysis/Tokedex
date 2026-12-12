@@ -69,10 +69,11 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       const deployments = deploymentsOf(source);
       const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
         && row.clientDialectId === 'anthropic.messages' && row.operation.providerDialectId === 'openai.chat-completions'
+        && row.capabilities.includes('tools.named-function-choice')
         && row.operation.defaultReasoningEffort && row.deploymentIds.length === 1
         && deployments.get(row.deploymentIds[0]).operations.some((operation: any) => operation.operationId === row.operation.operationId
           && operation.hostDefaultReasoningEffort && operation.hostDefaultReasoningEffort !== row.operation.defaultReasoningEffort));
-      assert.ok(group, 'reviewed Messages-to-Chat Group with a different host default');
+      assert.ok(group, 'reviewed Messages-to-Chat Group with named tool choice and a different host default');
       const cell = { dialect: group.operation.providerDialectId, upstreamModelId: deployments.get(group.deploymentIds[0]).upstreamModelId };
       const input = { model: group.publicModelId, messages: [{ role: 'user', content: 'Call lookup.' }], max_tokens: 64,
         tools: [{ name: 'lookup', input_schema: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] } }],

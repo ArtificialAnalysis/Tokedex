@@ -9,17 +9,14 @@
     { "modelId": "aa-release:claude-fable-5-1", "reason": "Router membership derived before its own-cell recordings; recording follows." },
     { "modelId": "aa-release:claude-opus-5", "reason": "Router membership derived before its own-cell recordings; recording follows." },
     { "modelId": "aa-release:deepseek-v4-pro", "reason": "Router membership derived before its own-cell recordings; recording follows." },
-    { "modelId": "aa-release:gemma-4-26b-a4b", "reason": "Router membership derived before its own-cell recordings; recording follows." },
     { "modelId": "aa-release:gemma-4-31b", "reason": "Router membership derived before its own-cell recordings; recording follows." },
-    { "modelId": "aa-release:glm-5-3-flash", "reason": "Router membership derived before its own-cell recordings; recording follows." },
     { "modelId": "aa-release:gpt-5-6-terra", "reason": "Router membership derived before its own-cell recordings; recording follows." },
     { "modelId": "aa-release:gpt-6-1-sol", "reason": "Router membership derived before its own-cell recordings; recording follows." },
     { "modelId": "aa-release:gpt-6-2-astra", "reason": "Router membership derived before its own-cell recordings; recording follows." },
     { "modelId": "aa-release:gpt-6-2-sol", "reason": "Router membership derived before its own-cell recordings; recording follows." },
     { "modelId": "aa-release:gpt-6-astra", "reason": "Router membership derived before its own-cell recordings; recording follows." },
     { "modelId": "aa-release:gpt-6-sol", "reason": "Router membership waits for the protected agent and transcript recordings." },
-    { "modelId": "aa-release:mistral-large-4", "reason": "Router membership derived before its own-cell recordings; recording follows." },
-    { "modelId": "aa-release:mistral-small-4", "reason": "Router membership derived before its own-cell recordings; recording follows." }
+    { "modelId": "aa-release:mistral-large-4", "reason": "Router membership derived before its own-cell recordings; recording follows." }
   ],
   "definitions": [
     {

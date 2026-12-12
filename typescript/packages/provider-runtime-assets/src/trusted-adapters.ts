@@ -2,7 +2,8 @@ import { readMessagesWire } from '@tokedex/provider-configuration/native-registr
 import { staticAuthProfiles, workloadIdentityBindings } from '@tokedex/provider-configuration';
 import { AZURE_MESSAGES_HOST, BEDROCK_MESSAGES_HOST, MESSAGES_HOSTS } from '@tokedex/provider-configuration/messages-hosts';
 import { VERTEX_CHAT_HOST, VERTEX_HOSTS, VERTEX_SERVICE_ACCOUNT_PROFILE, VERTEX_SERVICE_ACCOUNT_PROFILE_ID } from '@tokedex/provider-configuration/vertex-hosts';
-import { BEDROCK_CONVERSE_HOST, BEDROCK_RUNTIME_CHAT_HOST, BEDROCK_RUNTIME_RESPONSES_HOST } from '@tokedex/provider-configuration/bedrock-hosts';
+import { BEDROCK_CONVERSE_HOST, BEDROCK_RUNTIME_CHAT_HOST } from '@tokedex/provider-configuration/bedrock-hosts';
+import { RESPONSES_HOSTS, responsesHost, responsesHostAuthProfileId, type ResponsesHost } from '@tokedex/provider-configuration/responses-hosts';
 import { readConverseWire } from '@tokedex/provider-configuration/native-registry/bedrock-converse';
 import { createCompiledAnthropicClient } from '@tokedex/anthropic';
 import { createCompiledBedrockConverseClient } from '@tokedex/bedrock';
@@ -52,17 +53,24 @@ const BEDROCK_MESSAGES_PROFILE: AuthProfileDefinition = BEDROCK_MESSAGES_HOST.au
 // The signing profile of Bedrock's Converse host, by its reviewed id.
 const BEDROCK_CONVERSE_PROFILE_ID = 'amazon-bedrock.converse.aws-sigv4';
 const BEDROCK_CONVERSE_PROFILE: AuthProfileDefinition = BEDROCK_CONVERSE_HOST.authProfiles[BEDROCK_CONVERSE_PROFILE_ID];
-const BEDROCK_RUNTIME_RESPONSES_PROFILE_ID = 'amazon-bedrock-runtime.responses.aws-sigv4';
-const BEDROCK_RUNTIME_RESPONSES_PROFILE: AuthProfileDefinition = BEDROCK_RUNTIME_RESPONSES_HOST.authProfiles[BEDROCK_RUNTIME_RESPONSES_PROFILE_ID];
 const BEDROCK_RUNTIME_CHAT_PROFILE_ID = 'amazon-bedrock-runtime.chat-completions.aws-sigv4';
 const BEDROCK_RUNTIME_CHAT_PROFILE: AuthProfileDefinition = BEDROCK_RUNTIME_CHAT_HOST.authProfiles[BEDROCK_RUNTIME_CHAT_PROFILE_ID];
+
+// The profile a Responses host row declares, by its id; a bearer row declares none.
+function responsesHostProfile(authProfileId: string): AuthProfileDefinition | undefined {
+  for (const host of RESPONSES_HOSTS) {
+    if (host.authProfiles !== undefined && Object.hasOwn(host.authProfiles, authProfileId)) return host.authProfiles[authProfileId] as AuthProfileDefinition;
+  }
+  return undefined;
+}
 
 // A host row's profile id: `<id>.bearer` for a bearer key, `<id>.<type>` for the profile its row declares.
 function hostAuthProfile(authProfileId: string): AuthProfileDefinition | undefined {
   if (authProfileId === BEDROCK_MESSAGES_PROFILE_ID) return BEDROCK_MESSAGES_PROFILE;
   if (authProfileId === VERTEX_SERVICE_ACCOUNT_PROFILE_ID) return VERTEX_SERVICE_ACCOUNT_PROFILE;
   if (authProfileId === BEDROCK_CONVERSE_PROFILE_ID) return BEDROCK_CONVERSE_PROFILE;
-  if (authProfileId === BEDROCK_RUNTIME_RESPONSES_PROFILE_ID) return BEDROCK_RUNTIME_RESPONSES_PROFILE;
+  const responses = responsesHostProfile(authProfileId);
+  if (responses !== undefined) return responses;
   if (authProfileId === BEDROCK_RUNTIME_CHAT_PROFILE_ID) return BEDROCK_RUNTIME_CHAT_PROFILE;
   for (const host of OPENAI_COMPATIBLE_HOSTS as readonly OpenAiCompatibleHost[]) {
     if (host.authProfile === undefined ? authProfileId === `${host.providerId}.bearer` : authProfileId === `${host.providerId}.${host.authProfile.type}`) {
@@ -114,7 +122,7 @@ interface HostTemplate { readonly origin: string; readonly slots: unknown }
 // id, with each address it may serve: the Messages host rows that declare
 // slots, Bedrock's Converse row, and Vertex's rows (regional and global).
 const TEMPLATED_HOST_ROWS: ReadonlyMap<string, readonly HostTemplate[]> = new Map<string, readonly HostTemplate[]>([
-  ...([...MESSAGES_HOSTS, AZURE_MESSAGES_HOST, BEDROCK_MESSAGES_HOST, BEDROCK_CONVERSE_HOST, BEDROCK_RUNTIME_RESPONSES_HOST, BEDROCK_RUNTIME_CHAT_HOST] as readonly { readonly implementationId: string; readonly origin: string; readonly slots?: unknown }[])
+  ...([...MESSAGES_HOSTS, ...RESPONSES_HOSTS, AZURE_MESSAGES_HOST, BEDROCK_MESSAGES_HOST, BEDROCK_CONVERSE_HOST, BEDROCK_RUNTIME_CHAT_HOST] as readonly { readonly implementationId: string; readonly origin: string; readonly slots?: unknown }[])
     .flatMap((host): [string, readonly HostTemplate[]][] => (host.slots === undefined ? [] : [[host.implementationId, [{ origin: host.origin, slots: host.slots }]]])),
   ...VERTEX_HOSTS.map((host): [string, readonly HostTemplate[]] => [host.implementationId, host.templates]),
   // Snowflake's Chat row, named explicitly: its key signs only for its own account host.
@@ -173,12 +181,11 @@ const BEDROCK_CONVERSE_BINDING: TrustedBinding = {
   providerTenantId: BEDROCK_CONVERSE_HOST.providerTenantId, credential: BEDROCK_CONVERSE_HOST.credential,
 };
 
-// Bedrock Runtime's OpenAI Responses row shares the same account and key pair:
-// one credential, one provider, three ProviderAPIs on the one Bedrock account.
-const BEDROCK_RUNTIME_RESPONSES_BINDING: TrustedBinding = {
-  providerId: BEDROCK_RUNTIME_RESPONSES_HOST.providerId, origin: BEDROCK_RUNTIME_RESPONSES_HOST.origin,
-  providerTenantId: BEDROCK_RUNTIME_RESPONSES_HOST.providerTenantId, credential: BEDROCK_RUNTIME_RESPONSES_HOST.credential,
-};
+// Hosts serving the OpenAI Responses wire through OpenAI's client come from their reviewed rows.
+const RESPONSES_HOST_BINDINGS: ReadonlyMap<string, TrustedBinding> = new Map(RESPONSES_HOSTS.map((host) => [
+  host.implementationId,
+  { providerId: host.providerId, origin: host.origin, providerTenantId: host.providerTenantId, credential: host.credential },
+]));
 
 const BEDROCK_RUNTIME_CHAT_BINDING: TrustedBinding = {
   providerId: BEDROCK_RUNTIME_CHAT_HOST.providerId, origin: BEDROCK_RUNTIME_CHAT_HOST.origin,
@@ -189,7 +196,7 @@ const TRUSTED_BINDINGS: ReadonlyMap<string, TrustedBinding> = new Map([
   ...Object.entries(DIRECT_BINDINGS), ...OPENAI_COMPATIBLE_BINDINGS, ['xai.responses', XAI_RESPONSES_BINDING],
   [AZURE_RESPONSES_IMPLEMENTATION_ID, AZURE_RESPONSES_BINDING], ...MESSAGES_HOST_BINDINGS,
   [BEDROCK_CONVERSE_HOST.implementationId, BEDROCK_CONVERSE_BINDING],
-  [BEDROCK_RUNTIME_RESPONSES_HOST.implementationId, BEDROCK_RUNTIME_RESPONSES_BINDING],
+  ...RESPONSES_HOST_BINDINGS,
   [BEDROCK_RUNTIME_CHAT_HOST.implementationId, BEDROCK_RUNTIME_CHAT_BINDING],
   // Vertex is always templated, so its nominal origin is never compared; its host pin is TEMPLATED_HOST_ROWS.
   ...VERTEX_HOSTS.map((host) => [host.implementationId, { providerId: host.providerId, origin: host.templates[0].origin, providerTenantId: host.providerTenantId, credential: host.credential }] as const),
@@ -415,9 +422,10 @@ function azureResponsesFactory(input: CompiledProviderFactoryInput): ProviderCli
   return openAiFactory(input);
 }
 
-function bedrockRuntimeResponsesFactory(input: CompiledProviderFactoryInput): ProviderClient {
+// A Responses host row: OpenAI's client on the row's account, for the Responses wire only.
+function responsesHostFactory(input: CompiledProviderFactoryInput): ProviderClient {
   const protocol = providerDialect(input);
-  if (protocol !== 'openai.responses') throw new CompiledBindingError(`Amazon Bedrock Runtime Responses implementation cannot execute ${protocol}`);
+  if (protocol !== 'openai.responses') throw new CompiledBindingError(`${input.deployment.trustedImplementationId} Responses implementation cannot execute ${protocol}`);
   return openAiFactory(input);
 }
 
@@ -499,9 +507,10 @@ function implementation(manifests: readonly AdapterManifest[], reviewedEndpoints
   const vertex = VERTEX_ROWS.get(manifest.trustedImplementationId);
   const accountRow = ACCOUNT_ROWS.get(manifest.trustedImplementationId);
   const implementationId = manifest.trustedImplementationId;
+  const responsesRow: ResponsesHost | undefined = responsesHost(manifest.trustedImplementationId);
   const signingProfile = manifest.trustedImplementationId === BEDROCK_MESSAGES_HOST.implementationId ? BEDROCK_MESSAGES_PROFILE
     : manifest.trustedImplementationId === BEDROCK_CONVERSE_HOST.implementationId ? BEDROCK_CONVERSE_PROFILE
-    : manifest.trustedImplementationId === BEDROCK_RUNTIME_RESPONSES_HOST.implementationId ? BEDROCK_RUNTIME_RESPONSES_PROFILE
+    : responsesRow?.authProfiles !== undefined ? responsesHostProfile(responsesHostAuthProfileId(responsesRow))
     : manifest.trustedImplementationId === BEDROCK_RUNTIME_CHAT_HOST.implementationId ? BEDROCK_RUNTIME_CHAT_PROFILE
     : vertex !== undefined ? VERTEX_SERVICE_ACCOUNT_PROFILE
     : OPENAI_COMPATIBLE_BINDINGS.has(manifest.trustedImplementationId) ? openAiCompatibleHost(expected.providerId)?.authProfile : undefined;
@@ -570,6 +579,10 @@ function implementation(manifests: readonly AdapterManifest[], reviewedEndpoints
     return { implementationId: manifest.trustedImplementationId, providerId: expected.providerId, manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability,
       ...(host?.promptCacheKeyBody === true || host?.promptCacheKeyHeader !== undefined ? { supportsScopedChatCaching: true as const } : {}), createProvider: openAiCompatibleFactory };
   }
+  // A Responses host row takes OpenAI's client on its row's account.
+  if (responsesRow !== undefined) {
+    return { implementationId: responsesRow.implementationId, providerId: expected.providerId, manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability, createProvider: responsesHostFactory };
+  }
   // A host serving its own models on the Messages wire takes the Anthropic client on its row's account.
   if (MESSAGES_HOSTS.some((host) => host.implementationId === manifest.trustedImplementationId)) {
     return { implementationId: manifest.trustedImplementationId, providerId: expected.providerId, manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability, createProvider: anthropicFactory };
@@ -589,8 +602,6 @@ function implementation(manifests: readonly AdapterManifest[], reviewedEndpoints
       return { implementationId: AZURE_RESPONSES_IMPLEMENTATION_ID, providerId: AZURE_HOST.providerId, manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability, createProvider: azureResponsesFactory };
     case 'amazon-bedrock.converse':
       return { implementationId: 'amazon-bedrock.converse', providerId: 'amazon-bedrock', manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability, createProvider: bedrockConverseFactory };
-    case 'amazon-bedrock-runtime.responses':
-      return { implementationId: 'amazon-bedrock-runtime.responses', providerId: BEDROCK_RUNTIME_RESPONSES_HOST.providerId, manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability, createProvider: bedrockRuntimeResponsesFactory };
     case 'amazon-bedrock-runtime.chat-completions':
       return { implementationId: 'amazon-bedrock-runtime.chat-completions', providerId: BEDROCK_RUNTIME_CHAT_HOST.providerId, manifests, assertBinding, resolveRequestGuard, resolveChatControlApplicability, createProvider: bedrockRuntimeChatFactory };
     default:
@@ -645,7 +656,7 @@ export function trustedBindingCredentials(): readonly { readonly providerId: str
   });
 }
 
-// Every reviewed row that signs: the OpenAI-compatible rows with a profile, and Bedrock's Messages and Converse hosts.
+// Every reviewed row that signs: the OpenAI-compatible rows with a profile, Bedrock's Messages and Converse hosts, and the Responses host rows that declare a profile.
 function companionNames(profile: { readonly type: string }): readonly string[] {
   const { required, optional } = companionReferences(profile);
   return [...required, ...optional];
@@ -656,6 +667,7 @@ function signingRows(): readonly { readonly providerId: string; readonly credent
     ...(OPENAI_COMPATIBLE_HOSTS as readonly OpenAiCompatibleHost[]).flatMap((host) => host.authProfile === undefined ? [] : [{ providerId: host.providerId, credential: host.credential, profile: host.authProfile }]),
     { providerId: BEDROCK_MESSAGES_HOST.providerId, credential: BEDROCK_MESSAGES_HOST.credential, profile: BEDROCK_MESSAGES_HOST.authProfiles[BEDROCK_MESSAGES_PROFILE_ID] },
     { providerId: BEDROCK_CONVERSE_HOST.providerId, credential: BEDROCK_CONVERSE_HOST.credential, profile: BEDROCK_CONVERSE_HOST.authProfiles[BEDROCK_CONVERSE_PROFILE_ID] },
+    ...RESPONSES_HOSTS.flatMap((host) => host.authProfiles === undefined ? [] : [{ providerId: host.providerId, credential: host.credential, profile: responsesHostProfile(responsesHostAuthProfileId(host))! }]),
   ];
 }
 

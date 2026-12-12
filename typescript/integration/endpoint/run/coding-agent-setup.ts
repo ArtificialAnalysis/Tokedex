@@ -51,7 +51,19 @@ export function codingAgentSetup(
     const profile = profileOf(model, route.clientDialectId);
     const efforts = agentEfforts(agent, profile?.reasoningEfforts ?? []);
     const effort = preferred(efforts);
-    const maxOutputTokens = route.maxOutputTokens ?? profile?.maxOutputTokens;
+    let maxOutputTokens = route.maxOutputTokens ?? profile?.maxOutputTokens;
+    // Keep declared limits on every route. Some Chat hosts default to too
+    // few tokens for reasoning and a tool call, even through Responses.
+    if (agent === "grok-build") {
+      const chatOnly =
+        profile?.providerDialectIds.length === 1 &&
+        profile.providerDialectIds[0] === "openai.chat-completions";
+      if (chatOnly && effort !== undefined) maxOutputTokens ??= 8192;
+      if (maxOutputTokens !== undefined) {
+        const context = profile?.contextWindowTokens ?? route.contextWindow;
+        maxOutputTokens = Math.min(maxOutputTokens, Math.floor(context / 2));
+      }
+    }
     return {
       route,
       settings: {

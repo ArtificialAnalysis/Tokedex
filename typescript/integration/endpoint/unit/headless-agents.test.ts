@@ -206,6 +206,38 @@ test("each headless agent's output shows its tool run and the answer after it", 
   }
 });
 
+test("Grok Build can read the live receipt directly and answer with it", () => {
+  const receipt = "784562319";
+  const check = (result: object) =>
+    headlessAgentEvidence(
+      grokSteps(
+        lines(
+          {
+            type: "tool_call",
+            subtype: "completed",
+            tool_call: { readToolCall: { result } },
+          },
+          { type: "result", result: `${receipt}. 97 is prime.` },
+        ),
+      ),
+      undefined,
+      "live",
+      receipt,
+    );
+  assert.deepEqual(
+    check({
+      success: { content: `${receipt}\n`, totalLines: 1, path: "result.txt" },
+    }),
+    { toolObserved: true, finalAnswerObserved: true },
+  );
+  const missed = { toolObserved: false, finalAnswerObserved: false };
+  assert.deepEqual(
+    check({ success: { path: `file ${receipt} copy` } }),
+    missed,
+  );
+  assert.deepEqual(check({ failure: { content: receipt } }), missed);
+});
+
 test("Cline's answer may be a text turn before its finish tool", () => {
   const ended = (event: object) => ({
     type: "agent_event",

@@ -659,6 +659,14 @@ _PASSTHROUGH_FALLBACK = {
 }
 
 
+def _operator_route(model_group: Json) -> bool:
+    # Built-in routers also select per dialect, but their reviewed strategy ranks the members.
+    return (
+        model_group.get("candidateCoverage") == "per-dialect"
+        and model_group.get("strategySource") == "operator"
+    )
+
+
 def _public_model_claims(authority: Json) -> frozenset[str]:
     return frozenset(
         row["publicModelId"]
@@ -1621,6 +1629,7 @@ class CompiledEngine:
             "publicModelId": public_id,
             "enabled": True,
             "candidateCoverage": "per-dialect",
+            "strategySource": "operator",
             "discovery": {"listed": members[0].listed},
             "modelGroupStrategy": {
                 "modelGroupStrategyId": "operator-hosted-provider-order",
@@ -2865,7 +2874,6 @@ class CompiledEngine:
             )
         if providers is not None:
             routed["_permittedProviders"] = providers
-            routed["_effortDeploymentIds"] = group["deploymentIds"]
             members = [key for key in members if self._deployments[key]["providerId"] in providers]
         routed["deploymentIds"] = members
         return routed
@@ -2933,7 +2941,7 @@ class CompiledEngine:
             )
         ):
             raise provider_confined(model_group)
-        if model_group.get("candidateCoverage") == "per-dialect" and order:
+        if _operator_route(model_group) and order:
             return order_by_providers(
                 result,
                 order,
@@ -3081,7 +3089,9 @@ class CompiledEngine:
     def _prepare_group_ranking_request(self, group: Json, request: Json) -> Json:
         admitted: list[Json] = []
         refusal: Exception | None = None
-        policy: FidelityPolicy = request.get("fidelity") or "strict"
+        # Call-level overrides are already on the ranking request. Use the same
+        # Group default and member permissions as dispatch when it has none.
+        policy, defaulted = _route_fidelity(group, request, None)
         for key in group["deploymentIds"]:
             member = self._deployments[key]
             operation = next(
@@ -3096,7 +3106,7 @@ class CompiledEngine:
                 continue
             try:
                 candidate, decision, _ = self._admit(
-                    request, {**member, "operation": operation}, group, policy
+                    request, {**member, "operation": operation}, group, policy, defaulted=defaulted
                 )
                 admitted.append({**candidate, "fidelity": decision.policy})
             except Exception as error:
@@ -3124,14 +3134,15 @@ class CompiledEngine:
         native_default: str | None = None,
         preserve_native: bool = False,
     ) -> list[Json]:
-        if model_group is None or model_group.get("candidateCoverage") == "per-dialect":
+        if model_group is None or _operator_route(model_group):
             return groups
 
         def ready_ids(group: Json) -> list[str]:
             return [
                 member["deploymentId"]
                 for member in self._address_members([group])
-                if self.deployment_ready(member)
+                if (pinned is None or member["deploymentId"] == pinned)
+                and self.deployment_ready(member)
             ]
 
         ranked = rank_strategy(

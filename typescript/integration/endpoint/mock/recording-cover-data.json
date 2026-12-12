@@ -3240,6 +3240,33 @@
     },
     {
       "witness": {
+        "dialect": "openai.chat-completions",
+        "model": "qwen4-max",
+        "provider": "alibaba"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.file-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.custom-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "basic-response",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ]
+      ]
+    },
+    {
+      "witness": {
         "dialect": "openai.responses",
         "model": "gpt-5.3-codex",
         "provider": "openai"

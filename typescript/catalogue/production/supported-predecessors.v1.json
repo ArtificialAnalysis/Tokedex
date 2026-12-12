@@ -1,6 +1,6 @@
 {
   "schemaVersion": "catalogue-predecessors.v1",
-  "target": "sha256:a0cfbddb72c931b5c3091f40be6ebc4041767ebb7c815e2fbd7ea1872d965a5b",
+  "target": "sha256:ca626c782ea86552c57bc09a004bb77ca6ed42e5af5898bd113d64507a49bd31",
   "predecessors": [
     {
       "digest": "sha256:c108b063b0746729fc586df2e9ebe2014355466b0f7617d3972ca7ff357589fe"
@@ -331,6 +331,12 @@
     },
     {
       "digest": "sha256:dc5e5eb83438b08389680908be95143230b09601ceae316ed877e76501f259b7"
+    },
+    {
+      "digest": "sha256:a0cfbddb72c931b5c3091f40be6ebc4041767ebb7c815e2fbd7ea1872d965a5b"
+    },
+    {
+      "digest": "sha256:1e9e02138fe2b41aad5203da76ffe399db1b94d8d17061bb43165b5056b7e9f4"
     }
   ]
 }

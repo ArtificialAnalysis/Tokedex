@@ -32,35 +32,6 @@ export const BEDROCK_CONVERSE_HOST = Object.freeze({
 } as const);
 
 /**
- * Bedrock Runtime's OpenAI-compatible Responses API, which AWS documents at
- * `/openai/v1` on the Runtime host, signed for the `bedrock` service on the
- * same key pair and region slot as Converse and InvokeModel. The `/openai`
- * segment travels in the origin so the OpenAI client's own `/v1/responses`
- * path lands on `/openai/v1/responses`, the way Azure's row carries `/openai`.
- * Mantle's `https://bedrock-mantle.{region}.api.aws` routes are a different
- * host and a different signing service, and keep their own ProviderAPIs.
- * https://docs.aws.amazon.com/bedrock/latest/userguide/inference-chat-completions.html
- * Transport only until the catalogue projects a deployment from it.
- */
-export const BEDROCK_RUNTIME_RESPONSES_HOST = Object.freeze({
-  implementationId: 'amazon-bedrock-runtime.responses',
-  providerId: 'amazon-bedrock',
-  providerApiId: 'amazon-bedrock-runtime-responses',
-  origin: 'https://bedrock-runtime.{region}.amazonaws.com/openai',
-  providerTenantId: 'amazon-bedrock-default',
-  credential: 'AWS_BEDROCK_SECRET_ACCESS_KEY',
-  slots: { region: { kind: 'host-label', pattern: '^[a-z]{2}(?:-[a-z]+){1,2}-[0-9]{1,2}$' } },
-  slotResolverRefs: { region: { kind: 'environment', reference: 'AWS_BEDROCK_REGION' } },
-  authProfiles: {
-    'amazon-bedrock-runtime.responses.aws-sigv4': {
-      type: 'aws-sigv4', service: 'bedrock',
-      accessKeyIdReference: 'AWS_BEDROCK_ACCESS_KEY_ID', sessionTokenReference: 'AWS_BEDROCK_SESSION_TOKEN',
-      bearerTokenReference: 'AWS_BEDROCK_API_KEY',
-    },
-  },
-} as const);
-
-/**
  * The Chat Completions half of the same Bedrock Runtime OpenAI-compatible API,
  * on the same account, key pair, region slot and signing service as its
  * Responses row. It is served by OpenAI's own client, not the

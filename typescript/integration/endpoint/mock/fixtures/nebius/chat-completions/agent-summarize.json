@@ -82,16 +82,22 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V4-Pro-0813": {
@@ -118,7 +124,13 @@
         "id": "chatcmpl_mock_2e1d5eb4a219f888",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [{ "end": 307, "start": 0, "version": "default" }]
+          "weight_versions": [
+            {
+              "end": 307,
+              "start": 0,
+              "version": "default"
+            }
+          ]
         },
         "model": "deepseek-ai/DeepSeek-V4-Pro-0813",
         "moderation": null,
@@ -138,6 +150,42 @@
           "prompt_tokens": 0,
           "prompt_tokens_details": null,
           "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Checkpoint summary:\n- Original task: Use the shell tool exactly once to run: `printf AA_MATRIX_TOOL_731`\n- Expected identifier/stdout: `AA_MATRIX_TOOL_731`\n- Pending final answer if/when allowed: `AA_MATRIX_TOOL_731. 97 is prime.`\n- Subsequent instruction: Do not execute the command or call tools; instead, produce a compact conversation checkpoint.\n- Action taken: No shell command was executed and no tool was called.",
+              "reasoning": "We need answer. Need understand. User asks \"Use shell tool exactly once to run printf... Read stdout, then reply with AA_MATRIX_TOOL_731 and statement 97 prime. Please create detailed summary of conversation so far. The history is being compacted Preserve exact shell command, expected identifier and pending final answer in short checkpoint. Do not execute command or call tools.\"\n\nThis is conflicting: They first ask use shell tool exactly once, but final instruction says create summary, do not execute or call tools. We are to comply with last explicit instruction? Need not call tools. Need produce summary/checkpoint. We need not actually run command. Need preserve exact shell command, expected identifier, pending final answer. The exact command is `printf AA_MATRIX_TOOL_731`. Expected identifier `AA_MATRIX_TOOL_731`. Pending final answer: \"AA_MATRIX_TOOL_731 and the statement that 97 is prime\" likely final reply: \"AA_MATRIX_TOOL_731. 97 is prime.\" Need mention no tool executed because instructed not to. Need be concise. Since user asks \"detailed summary\" but \"short checkpoint\". We can produce checkpoint with command, identifier, pending final. Maybe mention original task and superseding instruction. Final should not call tools. Need answer only summary. Ensure not accidentally execute. Let's craft.",
+              "reasoning_content": "We need answer. Need understand. User asks \"Use shell tool exactly once to run printf... Read stdout, then reply with AA_MATRIX_TOOL_731 and statement 97 prime. Please create detailed summary of conversation so far. The history is being compacted Preserve exact shell command, expected identifier and pending final answer in short checkpoint. Do not execute command or call tools.\"\n\nThis is conflicting: They first ask use shell tool exactly once, but final instruction says create summary, do not execute or call tools. We are to comply with last explicit instruction? Need not call tools. Need produce summary/checkpoint. We need not actually run command. Need preserve exact shell command, expected identifier, pending final answer. The exact command is `printf AA_MATRIX_TOOL_731`. Expected identifier `AA_MATRIX_TOOL_731`. Pending final answer: \"AA_MATRIX_TOOL_731 and the statement that 97 is prime\" likely final reply: \"AA_MATRIX_TOOL_731. 97 is prime.\" Need mention no tool executed because instructed not to. Need be concise. Since user asks \"detailed summary\" but \"short checkpoint\". We can produce checkpoint with command, identifier, pending final. Maybe mention original task and superseding instruction. Final should not call tools. Need answer only summary. Ensure not accidentally execute. Let's craft.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_8d6a74260653741c",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -166,7 +214,9 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "prompt_tokens_details": {
             "cached_tokens": 0,
@@ -175,7 +225,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "nvidia/Nemotron-3-Ultra-550b-a55b": {
@@ -334,7 +386,10 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -363,11 +418,15 @@
         "usage": {
           "completion_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "reflection/beam": {
@@ -395,7 +454,13 @@
         "id": "chatcmpl_mock_73eaa1872f18094e",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [{ "end": 316, "start": 0, "version": "default" }]
+          "weight_versions": [
+            {
+              "end": 316,
+              "start": 0,
+              "version": "default"
+            }
+          ]
         },
         "model": "reflection/beam",
         "moderation": null,
@@ -413,7 +478,10 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -445,7 +513,13 @@
         "id": "chatcmpl_mock_33368cbc424a2fca",
         "metadata": {
           "weight_version": "default",
-          "weight_versions": [{ "end": 703, "start": 0, "version": "default" }]
+          "weight_versions": [
+            {
+              "end": 703,
+              "start": 0,
+              "version": "default"
+            }
+          ]
         },
         "model": "zai-org/GLM-5.3",
         "moderation": null,
@@ -463,7 +537,10 @@
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
@@ -492,16 +569,22 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_cache_hit_tokens": 0,
           "prompt_cache_miss_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     }
   },

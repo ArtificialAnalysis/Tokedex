@@ -1,12 +1,10 @@
 import { fixtureId, loadFixtureStore } from "./fixtures.ts";
 import { compiledCellFixtures, replayExposure } from "./scope.ts";
 import type { Scope } from "./types.ts";
-import { isRecord, type Fixture } from "@tokedex/llm-replay";
+import type { Fixture } from "@tokedex/llm-replay";
 
 const codexReason =
   "The retired address's recording does not qualify the replacement's Codex seed/tool/compaction exchanges.";
-const fireworksReason =
-  "The sealed Fireworks GLM request returned a DeepSeek response; it is not exact Fireworks GLM evidence.";
 
 // Shrink only. Cell, upstream model and each provider/wire/key must all match.
 export const NOT_RE_QUALIFIED = [
@@ -50,30 +48,6 @@ export const NOT_RE_QUALIFIED = [
     ],
     reason: codexReason,
   },
-  {
-    cell: "agent-tool-turn::stirrup-agent::chat-completions::z-ai/glm-5.3-flash::strict",
-    model: "accounts/fireworks/models/glm-5p3-flash",
-    fixtures: ["fireworks/chat-completions/agent-finish"],
-    reason: fireworksReason,
-  },
-  {
-    cell: "agent-tool-turn::stirrup-agent::chat-completions::z-ai/glm-5.3-flash::best_effort",
-    model: "accounts/fireworks/models/glm-5p3-flash",
-    fixtures: ["fireworks/chat-completions/agent-finish"],
-    reason: fireworksReason,
-  },
-  {
-    cell: "agent-native-compaction::stirrup-agent::chat-completions::z-ai/glm-5.3-flash::strict",
-    model: "accounts/fireworks/models/glm-5p3-flash",
-    fixtures: ["fireworks/chat-completions/agent-finish"],
-    reason: fireworksReason,
-  },
-  {
-    cell: "agent-native-compaction::stirrup-agent::chat-completions::z-ai/glm-5.3-flash::best_effort",
-    model: "accounts/fireworks/models/glm-5p3-flash",
-    fixtures: ["fireworks/chat-completions/agent-finish"],
-    reason: fireworksReason,
-  },
 ] as const;
 
 const sarvamStirrupReason =
@@ -110,7 +84,7 @@ export function notReQualified(
 }
 
 /** Keep the full required inventory. Only the exact authorized gaps may be
- * missing or wrong-model, and no other gap on an undispatched cell is hidden. */
+ * missing, and no other gap on an undispatched cell is hidden. */
 export async function checkRequalification(
   scope: Scope,
   store?: Readonly<Record<string, Fixture>>,
@@ -131,32 +105,12 @@ export async function checkRequalification(
       fixture.key === tuple.key;
     if (authorized) {
       const response = fixture?.responses[model];
-      const fireworks = tuple.provider === "fireworks";
-      if (
-        coordinatesMatch &&
-        response?.status === 200 &&
-        (!fireworks ||
-          (isRecord(response.body) && response.body.model === model))
-      ) {
+      if (coordinatesMatch && response?.status === 200) {
         throw new Error(
           `Exact recording ${cellId} ${id}/${model} exists; shrink the NOT QUALIFIED list`,
         );
       }
-      const wrongModel = "accounts/fireworks/models/deepseek-v4p1-flash-1017";
-      const wrong = fixture?.responses[wrongModel];
-      if (
-        fireworks &&
-        (!coordinatesMatch ||
-          response !== undefined ||
-          wrong?.status !== 200 ||
-          !isRecord(wrong.body) ||
-          wrong.body.model !== wrongModel)
-      ) {
-        throw new Error(
-          `Expected the preserved Fireworks wrong-model evidence at ${id}`,
-        );
-      }
-      if (!fireworks && fixture !== undefined) {
+      if (fixture !== undefined) {
         throw new Error(
           `Unexpected recording at ${id}/${model}; review the NOT QUALIFIED list`,
         );

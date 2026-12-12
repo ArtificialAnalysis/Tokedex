@@ -1,6 +1,6 @@
 {
   "schemaVersion": "parity-golden.v1",
-  "case": "routing/provider-filter-cannot-widen-the-group-effort-domain",
+  "case": "routing/provider-filter-excludes-a-deployment-that-cannot-send-the-measured-effort",
   "exchanges": [
     {
       "request": {
@@ -8,23 +8,24 @@
         "path": "/v1/responses",
         "headers": {
           "content-type": "application/json",
-          "authorization": "Bearer $api-key"
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "togetherai"
         },
         "body": {
-          "model": "fixture/effort-intersection",
+          "model": "fixture/effort-selection",
           "input": "Hello",
           "store": false
         }
       },
       "response": {
-        "status": 404,
+        "status": 422,
         "headers": {
           "content-type": "application/json"
         },
         "body": {
           "error": {
-            "code": "not_found",
-            "message": "not found",
+            "code": "unsupported",
+            "message": "this model serves no request with these reasoning settings ($.reasoning); change them",
             "type": "invalid_request_error"
           }
         }
@@ -34,12 +35,12 @@
   "upstream": [],
   "outcome": {
     "accepted": false,
-    "status": 404,
+    "status": 422,
     "error": {
-      "code": "not_found",
-      "message": "not found",
+      "code": "unsupported",
+      "message": "this model serves no request with these reasoning settings ($.reasoning); change them",
       "type": "invalid_request_error"
     }
   },
-  "caseDigest": "974168025e0c7a52a422b0ad884edc4c36b64a299554317e0dbd19f0af318050"
+  "caseDigest": "0a97074d63db999c8b3d910634eb8d29dc949808b8ad0aad43687525e82f3c98"
 }

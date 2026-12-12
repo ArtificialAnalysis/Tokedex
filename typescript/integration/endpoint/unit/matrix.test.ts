@@ -500,6 +500,7 @@ import {
   cellKey,
   CODING_AGENT_FIX_CELLS,
   FIDELITIES,
+  ASTRA_SLUG,
   GEMINI_4_CELLS,
   GEMINI_4_SLUGS,
   hostDirectDialects,
@@ -1113,6 +1114,8 @@ test("representative routes retain client, fidelity and continuation boundaries"
     return group === undefined ? "none" : memberKey(group);
   };
   for (const slug of new Set(cells.map((cell) => cell.slug))) {
+    // Astra's direct recording cases are listed with the other witnesses below.
+    if (slug === ASTRA_SLUG) continue;
     // A Gemini 4 slug carries exactly its three cells: Copilot's custom-tool
     // turn and the Stirrup agent's turn on Responses, and curl's transcript
     // replay on Chat. Nothing else of the matrix.
@@ -1548,7 +1551,16 @@ test("representative routes retain client, fidelity and continuation boundaries"
               fidelity,
             }).join("::"),
           );
-  // The custom-tool witness cells are the only cells their slugs carry.
+  // The recording witnesses are the only cells their slugs carry.
+  for (const [scenario, client] of [
+    ["agent-tool-turn", "codex-cli"],
+    ["agent-tool-turn", "stirrup-agent"],
+    ["non-agent-native-continuation", "curl"],
+    ["non-agent-one-shot", "curl"],
+  ])
+    expected.add(
+      [scenario, client, "responses", ASTRA_SLUG, "strict"].join("::"),
+    );
   for (const id of GEMINI_4_CELLS) expected.add(id);
   for (const id of CODING_AGENT_FIX_CELLS) expected.add(id);
   assert.deepEqual(cells.map((cell) => cell.id).sort(), [...expected].sort());

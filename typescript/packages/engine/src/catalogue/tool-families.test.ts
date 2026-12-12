@@ -5,6 +5,7 @@ import { it } from 'vitest';
 import { FidelityError, continuationLookupReferences, openContinuationFromOutputItem, createInMemoryContinuationLeaseStore, type CanonicalResponseRequest, type FidelityDecision, type InputItem, type OutputItem, type ToolDefinition } from '@tokedex/core/ir';
 import { sealArtifact} from '@tokedex/provider-configuration';
 import { testArtifact as artifact, testCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
+import { compileTestWithGroups, withXaiFileRoute, XAI_CHAT_GROUP, XAI_FILE_GROUP } from '../../../provider-configuration/src/capability-routes.fixtures.js';
 import { testCatalogueModelMetadata, testCatalogueRegistries } from '../../../provider-runtime-assets/src/trusted-registries.fixtures.js';
 import { CompiledGroupEngine, CompiledGroupError, type CompiledPublicAddress } from './compiled-groups.js';
 import { TOOL_FAMILIES, assertToolFamilyReplay, inputToolFamily } from './tool-families.js';
@@ -266,6 +267,31 @@ it('advertises native and projected tool namespace modes only on admitting Respo
   assert.equal(namespaceModes(catalogue.all(), OPENAI_MODEL, 'openai.chat-completions'), undefined);
   assert.equal(namespaceModes(unbound.all(), OPENAI_MODEL), undefined);
   assert.equal(namespaceModes(catalogue.all({ excludedProviders: ['openai'] }), OPENAI_MODEL), undefined);
+});
+
+it('reports routes that cannot carry a function call', () => {
+  const fetchImpl = () => assert.fail('discovery must not dispatch');
+  const route = (source: unknown) => {
+    const entry = toolFamilyEngine(source, fetchImpl).all().find((row) => row.publicModelId === OPENAI_MODEL && row.clientDialectId === 'openai.responses');
+    assert.ok(entry?.clientProfile);
+    return entry.clientProfile;
+  };
+  assert.equal(route(artifact('compiled.v1.json')).functionTools, undefined);
+  assert.equal(route(withoutToolBindings()).functionTools, false);
+});
+
+it('keeps function tools unavailable when only file inputs can use the tool-capable Group', async () => {
+  const source = compileTestWithGroups((groups) => withXaiFileRoute(groups).map((group) => group.groupId === XAI_CHAT_GROUP
+    ? { ...group, behaviorSelections: group.behaviorSelections.filter((binding) => binding.behaviorContractId !== 'behavior.openai.chat-completions.function-roundtrip.v1') }
+    : group));
+  const engine = toolFamilyEngine(source, () => assert.fail('the function call must be refused before dispatch'));
+  const routes = engine.all();
+  const primary = routes.find((row) => row.groupId === XAI_CHAT_GROUP)!;
+  assert.equal(primary.clientProfile?.functionTools, false);
+  assert.ok(source.deploymentGroups.find((group) => group.groupId === XAI_FILE_GROUP)!.capabilities.includes('tools.function-roundtrip'));
+  await assert.rejects(() => engine.respond(primary, {
+    model: primary.publicModelId, input: 'hello', tools: [{ type: 'function', name: 'lookup', parameters: { type: 'object' } }],
+  }, { ownerKey: 'test-owner' }), (error: unknown) => error instanceof CompiledGroupError && error.publicReason === 'capability-unadmitted');
 });
 
 it('advertises tool search only on a Responses route whose every member runs it', () => {

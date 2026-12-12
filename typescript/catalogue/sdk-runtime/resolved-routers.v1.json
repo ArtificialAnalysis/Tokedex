@@ -1,13 +1,13 @@
 {
   "schemaVersion": "resolved-router-sidecar.v1",
-  "revision": "sha256:12165331781ef187169072c5501cfa0ee84a2601f1d00f4c9395b65596277a1c",
-  "contentDigest": "sha256:515689696ed900c1cd094514bb38a6575a84e3b4361c84c71cea8f4cc71f6b7a",
+  "revision": "sha256:9657c808499ad49c6b87d5e4d2e17de2d339d569f7463ffae20e1957c922f4b6",
+  "contentDigest": "sha256:aacbd090f62531e7734ad0748008f03314a6728d03353767968b8eaeb83cf74f",
   "revisionInputs": {
-    "catalogueRevision": "sha256:0f1d914b5ba3b1c4794f623a91c81df29b1b5dcc48e1224ba06f1a3147b8d776",
-    "configurationRevision": "sha256:216ec54802519b4eff23cab63ab25be55dccbf192c0954f2de53e7e284455549",
-    "configurationContentDigest": "sha256:b11eea3c46cd0b98eec22d43deece8421c981adfc2b0c45734da2bff8163cf66",
-    "modelMetadataContentDigest": "sha256:5107a862a3e51c7f629154c840c352b5b0ea4eb500ff1623bf00ec49291b2024",
-    "selectionFactsDigest": "sha256:848b4f97120060bac772d6a1c92d6d45781b165227a9ef607e306891c51cab38",
+    "catalogueRevision": "sha256:7b23a1c4d5f56454c22a4d7d3c267e4ca4a9db6b5f0896f595f052d14e34058f",
+    "configurationRevision": "sha256:fbb90c29dba01d99e1e659ce436b18ba0e6e1d53f09ddfe38cf1c8c27a3e1962",
+    "configurationContentDigest": "sha256:029289732670a2504fdeac5a3039418d98493575ee23b79fb3f671aaeb1856fa",
+    "modelMetadataContentDigest": "sha256:ab2322d0964d5b2a1aa3e2baceefcdcb2d59ae20a0efe273b05e4c0b55b868de",
+    "selectionFactsDigest": "sha256:688035d6c5cf18c903548d53c73f4b835c7faa573f1d3a5d664dd1bb27eea862",
     "routerStrategyRegistryDigest": "sha256:d8562b75e56c1c7537f076a81ceb5a38e9c96468ada999aaf0c1b0713ae8738b",
     "resolverVersion": "catalogue-own-groups.v1"
   },
@@ -15,7 +15,7 @@
     {
       "id": "aa-cheapest-30-intelligence",
       "publicModelId": "aa/cheapest-30-intelligence",
-      "routerDefinitionVersion": "sha256:2baa3aa29b7af2f671dab721694d74e7b4c78996f6e2714e2ca7e7dd0680f60f",
+      "routerDefinitionVersion": "sha256:7b1d7caed2025217b4f1bbf4c8f7eea0f4c7bc5fcb6a220b521d813648e470b4",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-30-intelligence",
@@ -276,6 +276,23 @@
             ]
           },
           {
+            "modelId": "aa-release:gpt-6-3-astra",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-gpt-6-3-astra-chat"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-6-3-astra-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:grok-4-6",
             "deploymentGroups": [
               {
@@ -358,6 +375,23 @@
             ]
           },
           {
+            "modelId": "aa-release:qwen4-max",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen4-max-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "alibaba-qwen4-max-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen4-max-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:tencent-hy4",
             "deploymentGroups": [
               {
@@ -428,6 +462,10 @@
                 "groupId": "anthropic-gpt-6-1-terra-messages"
               },
               {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
+              },
+              {
                 "modelId": "aa-release:grok-4-6",
                 "groupId": "xai-grok-4-6-messages"
               },
@@ -452,6 +490,10 @@
                 "groupId": "meta-muse-wonder-1-0-messages"
               },
               {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-messages"
+              },
+              {
                 "modelId": "aa-release:tencent-hy4",
                 "groupId": "tencent-hy4-messages"
               }
@@ -463,7 +505,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 262144,
-            "totalNativeAttemptCeiling": 25
+            "totalNativeAttemptCeiling": 27
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -513,6 +555,10 @@
                 "groupId": "openai-gpt-6-1-terra-chat"
               },
               {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-chat"
+              },
+              {
                 "modelId": "aa-release:grok-4-7",
                 "groupId": "xai-grok-4-7-chat-completions"
               },
@@ -523,6 +569,10 @@
               {
                 "modelId": "aa-release:muse-ember",
                 "groupId": "meta-muse-ember-1-0-chat-completions"
+              },
+              {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-chat-completions"
               },
               {
                 "modelId": "aa-release:tencent-hy4",
@@ -536,7 +586,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 262144,
-            "totalNativeAttemptCeiling": 21
+            "totalNativeAttemptCeiling": 23
           },
           {
             "clientDialectId": "openai.responses",
@@ -590,6 +640,10 @@
                 "groupId": "openai-gpt-6-1-terra-responses"
               },
               {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-responses"
+              },
+              {
                 "modelId": "aa-release:grok-4-6",
                 "groupId": "xai-grok-4-6-responses"
               },
@@ -606,6 +660,10 @@
                 "groupId": "meta-muse-ember-1-0-responses"
               },
               {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-responses"
+              },
+              {
                 "modelId": "aa-release:tencent-hy4",
                 "groupId": "tencent-hy4-responses"
               }
@@ -618,7 +676,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 262144,
-            "totalNativeAttemptCeiling": 23
+            "totalNativeAttemptCeiling": 25
           }
         ]
       }
@@ -626,7 +684,7 @@
     {
       "id": "aa-cheapest-40-intelligence",
       "publicModelId": "aa/cheapest-40-intelligence",
-      "routerDefinitionVersion": "sha256:141cc3db4ff9bfc696781b294f211d8db7e51b639c735f40106cecf24d21a5be",
+      "routerDefinitionVersion": "sha256:ca5eb78b3c7198b8889942174965b9fc8d6d0864bad115f87962f6b3c86e69dc",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-40-intelligence",
@@ -817,6 +875,40 @@
                 "groupId": "openai-gpt-6-1-terra-responses"
               }
             ]
+          },
+          {
+            "modelId": "aa-release:gpt-6-3-astra",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-gpt-6-3-astra-chat"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-6-3-astra-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:qwen4-max",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen4-max-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "alibaba-qwen4-max-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen4-max-responses"
+              }
+            ]
           }
         ],
         "clientDialects": [
@@ -854,6 +946,14 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "anthropic-gpt-6-1-terra-messages"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
+              },
+              {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-messages"
               }
             ],
             "capabilities": [
@@ -865,7 +965,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 11
+            "totalNativeAttemptCeiling": 13
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -897,6 +997,14 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-chat"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-chat"
+              },
+              {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-chat-completions"
               }
             ],
             "capabilities": [
@@ -908,7 +1016,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 10
+            "totalNativeAttemptCeiling": 12
           },
           {
             "clientDialectId": "openai.responses",
@@ -944,6 +1052,14 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-responses"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-responses"
+              },
+              {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-responses"
               }
             ],
             "capabilities": [
@@ -956,7 +1072,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 11
+            "totalNativeAttemptCeiling": 13
           }
         ]
       }
@@ -964,7 +1080,7 @@
     {
       "id": "aa-cheapest-50-intelligence",
       "publicModelId": "aa/cheapest-50-intelligence",
-      "routerDefinitionVersion": "sha256:cdae5aadc706a4c46f91d0130d0aa8989cce1288853d5e7389bb39e10d7d2d3e",
+      "routerDefinitionVersion": "sha256:43516279c445aafb636bd36c5bb97c3bde5eff8810986f50bf538e828e668e80",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-50-intelligence",
@@ -1155,6 +1271,23 @@
                 "groupId": "openai-gpt-6-1-terra-responses"
               }
             ]
+          },
+          {
+            "modelId": "aa-release:gpt-6-3-astra",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-gpt-6-3-astra-chat"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-6-3-astra-responses"
+              }
+            ]
           }
         ],
         "clientDialects": [
@@ -1192,6 +1325,10 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "anthropic-gpt-6-1-terra-messages"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
               }
             ],
             "capabilities": [
@@ -1203,7 +1340,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 11
+            "totalNativeAttemptCeiling": 12
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -1235,6 +1372,10 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-chat"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-chat"
               }
             ],
             "capabilities": [
@@ -1246,7 +1387,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 10
+            "totalNativeAttemptCeiling": 11
           },
           {
             "clientDialectId": "openai.responses",
@@ -1282,6 +1423,10 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-responses"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-responses"
               }
             ],
             "capabilities": [
@@ -1294,7 +1439,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 11
+            "totalNativeAttemptCeiling": 12
           }
         ]
       }
@@ -1302,7 +1447,7 @@
     {
       "id": "aa-cost-per-task",
       "publicModelId": "aa/cheapest",
-      "routerDefinitionVersion": "sha256:015a4e05dd4499dab89b20c811207496462794e330bfb9f759c81f29517a8313",
+      "routerDefinitionVersion": "sha256:f8ba2d7bdd3b82996e8a432a3b9979ed2a743f05f0dab8dc82d14480c6c2d8a2",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cost-per-task",
@@ -1536,6 +1681,23 @@
             ]
           },
           {
+            "modelId": "aa-release:gemma-4-26b-a4b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gemma-4-26b-a4b-it-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-chat-gemma-4-26b-a4b-it"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-responses-gemma-4-26b-a4b-it"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:glm-5-3",
             "deploymentGroups": [
               {
@@ -1549,6 +1711,23 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-glm-5-3-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:glm-5-3-flash",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "deepinfra-glm-5-3-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "deepinfra-glm-5-3-flash-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "deepinfra-glm-5-3-flash-responses"
               }
             ]
           },
@@ -1579,6 +1758,23 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-gpt-6-1-terra-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:gpt-6-3-astra",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-gpt-6-3-astra-chat"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-6-3-astra-responses"
               }
             ]
           },
@@ -1814,6 +2010,19 @@
             ]
           },
           {
+            "modelId": "aa-release:mistral-small-4",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "mistral-mistral-small-2603-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "mistral-mistral-small-2603-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:muse-ember",
             "deploymentGroups": [
               {
@@ -1988,6 +2197,10 @@
                 "groupId": "alibaba-qwen4-max-messages"
               },
               {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "alibaba-qwen4-max-chat-completions"
+              },
+              {
                 "clientDialectId": "openai.responses",
                 "groupId": "alibaba-qwen4-max-responses"
               }
@@ -2107,8 +2320,16 @@
                 "groupId": "google-gemini-4-neon-messages"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "anthropic-gemma-4-26b-a4b-it-messages"
+              },
+              {
                 "modelId": "aa-release:glm-5-3",
                 "groupId": "deepinfra-glm-5-3-messages"
+              },
+              {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-messages"
               },
               {
                 "modelId": "aa-release:gpt-5-6-luna",
@@ -2117,6 +2338,10 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "anthropic-gpt-6-1-terra-messages"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -2177,6 +2402,10 @@
               {
                 "modelId": "aa-release:minimax-m3-1-flash",
                 "groupId": "fireworks-minimax-m3-1-flash-messages"
+              },
+              {
+                "modelId": "aa-release:mistral-small-4",
+                "groupId": "mistral-mistral-small-2603-messages"
               },
               {
                 "modelId": "aa-release:muse-ember",
@@ -2249,7 +2478,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 66
+            "totalNativeAttemptCeiling": 72
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -2295,12 +2524,24 @@
                 "groupId": "google-gemini-4-neon-chat-completions"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "openai-chat-gemma-4-26b-a4b-it"
+              },
+              {
                 "modelId": "aa-release:glm-5-3",
                 "groupId": "deepinfra-glm-5-3-chat-completions"
               },
               {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-chat-completions"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-chat"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-chat"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -2363,6 +2604,10 @@
                 "groupId": "coreweave-qwen3-8-27b-chat-completions"
               },
               {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-chat-completions"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-chat-completions"
               },
@@ -2380,8 +2625,8 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "contextWindowTokens": 131000,
-            "totalNativeAttemptCeiling": 48
+            "contextWindowTokens": 128000,
+            "totalNativeAttemptCeiling": 54
           },
           {
             "clientDialectId": "openai.responses",
@@ -2431,8 +2676,16 @@
                 "groupId": "google-gemini-4-neon-responses"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "openai-responses-gemma-4-26b-a4b-it"
+              },
+              {
                 "modelId": "aa-release:glm-5-3",
                 "groupId": "deepinfra-glm-5-3-responses"
+              },
+              {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-responses"
               },
               {
                 "modelId": "aa-release:gpt-5-6-luna",
@@ -2441,6 +2694,10 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-responses"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-responses"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -2501,6 +2758,10 @@
               {
                 "modelId": "aa-release:minimax-m3-1-flash",
                 "groupId": "fireworks-minimax-m3-1-flash-responses"
+              },
+              {
+                "modelId": "aa-release:mistral-small-4",
+                "groupId": "mistral-mistral-small-2603-responses"
               },
               {
                 "modelId": "aa-release:muse-ember",
@@ -2573,7 +2834,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 66
+            "totalNativeAttemptCeiling": 72
           }
         ]
       }
@@ -2581,7 +2842,7 @@
     {
       "id": "aa-fastest-40-intelligence",
       "publicModelId": "aa/fastest-40-intelligence",
-      "routerDefinitionVersion": "sha256:595a3e02d5f81d8759a38946dbb54d34af6b323a0d47ea3fc4540001a2ab66c8",
+      "routerDefinitionVersion": "sha256:6de959df1ee88a6694d02fbf94c930b58755fca09fcb94cb14cd877d137164f3",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-fastest-40-intelligence",
@@ -2772,6 +3033,40 @@
                 "groupId": "openai-gpt-6-1-terra-responses"
               }
             ]
+          },
+          {
+            "modelId": "aa-release:gpt-6-3-astra",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-gpt-6-3-astra-chat"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-6-3-astra-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:qwen4-max",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen4-max-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "alibaba-qwen4-max-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen4-max-responses"
+              }
+            ]
           }
         ],
         "clientDialects": [
@@ -2809,6 +3104,14 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "anthropic-gpt-6-1-terra-messages"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
+              },
+              {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-messages"
               }
             ],
             "capabilities": [
@@ -2820,7 +3123,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 11
+            "totalNativeAttemptCeiling": 13
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -2852,6 +3155,14 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-chat"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-chat"
+              },
+              {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-chat-completions"
               }
             ],
             "capabilities": [
@@ -2863,7 +3174,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 10
+            "totalNativeAttemptCeiling": 12
           },
           {
             "clientDialectId": "openai.responses",
@@ -2899,6 +3210,14 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-responses"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-responses"
+              },
+              {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-responses"
               }
             ],
             "capabilities": [
@@ -2911,7 +3230,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 11
+            "totalNativeAttemptCeiling": 13
           }
         ]
       }
@@ -2919,7 +3238,7 @@
     {
       "id": "aa-fastest-under-1-dollars-per-task",
       "publicModelId": "aa/fastest-under-1-dollars-per-task",
-      "routerDefinitionVersion": "sha256:1d1e2ebf217e70d1655755593355f1109d20556fc27dfb9f88216b86e6a68ba6",
+      "routerDefinitionVersion": "sha256:d896c94c988ad97fda1cab181a58a5282e56a5638b2e7093e2f1d8f748f07af5",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-fastest-under-1-dollars-per-task",
@@ -3099,6 +3418,40 @@
             ]
           },
           {
+            "modelId": "aa-release:gemma-4-26b-a4b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gemma-4-26b-a4b-it-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-chat-gemma-4-26b-a4b-it"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-responses-gemma-4-26b-a4b-it"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:glm-5-3-flash",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "deepinfra-glm-5-3-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "deepinfra-glm-5-3-flash-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "deepinfra-glm-5-3-flash-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:gpt-5-6-luna",
             "deploymentGroups": [
               {
@@ -3125,6 +3478,23 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-gpt-6-1-terra-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:gpt-6-3-astra",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-gpt-6-3-astra-chat"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-6-3-astra-responses"
               }
             ]
           },
@@ -3279,6 +3649,19 @@
             ]
           },
           {
+            "modelId": "aa-release:mistral-small-4",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "mistral-mistral-small-2603-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "mistral-mistral-small-2603-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:muse-ember",
             "deploymentGroups": [
               {
@@ -3406,12 +3789,24 @@
                 "groupId": "google-gemini-4-neon-messages"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "anthropic-gemma-4-26b-a4b-it-messages"
+              },
+              {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-messages"
+              },
+              {
                 "modelId": "aa-release:gpt-5-6-luna",
                 "groupId": "anthropic-gpt-5-6-luna-messages"
               },
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "anthropic-gpt-6-1-terra-messages"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -3454,6 +3849,10 @@
                 "groupId": "fireworks-minimax-m3-1-flash-messages"
               },
               {
+                "modelId": "aa-release:mistral-small-4",
+                "groupId": "mistral-mistral-small-2603-messages"
+              },
+              {
                 "modelId": "aa-release:muse-ember",
                 "groupId": "meta-muse-ember-1-0-messages"
               },
@@ -3484,7 +3883,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 38
+            "totalNativeAttemptCeiling": 44
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -3518,8 +3917,20 @@
                 "groupId": "google-gemini-4-neon-chat-completions"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "openai-chat-gemma-4-26b-a4b-it"
+              },
+              {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-chat-completions"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-chat"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-chat"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -3564,8 +3975,8 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "contextWindowTokens": 131000,
-            "totalNativeAttemptCeiling": 27
+            "contextWindowTokens": 128000,
+            "totalNativeAttemptCeiling": 32
           },
           {
             "clientDialectId": "openai.responses",
@@ -3599,12 +4010,24 @@
                 "groupId": "google-gemini-4-neon-responses"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "openai-responses-gemma-4-26b-a4b-it"
+              },
+              {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-responses"
+              },
+              {
                 "modelId": "aa-release:gpt-5-6-luna",
                 "groupId": "openai-gpt-5-6-luna-responses"
               },
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-responses"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-responses"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -3647,6 +4070,10 @@
                 "groupId": "fireworks-minimax-m3-1-flash-responses"
               },
               {
+                "modelId": "aa-release:mistral-small-4",
+                "groupId": "mistral-mistral-small-2603-responses"
+              },
+              {
                 "modelId": "aa-release:muse-ember",
                 "groupId": "meta-muse-ember-1-0-responses"
               },
@@ -3677,7 +4104,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 38
+            "totalNativeAttemptCeiling": 44
           }
         ]
       }
@@ -3685,7 +4112,7 @@
     {
       "id": "aa-intelligence",
       "publicModelId": "aa/most-intelligent",
-      "routerDefinitionVersion": "sha256:95e8ed97dc10c83ecc754b2fd6e1a30f336818279361a2017e6a2b6347496114",
+      "routerDefinitionVersion": "sha256:9db26e71a3fb2ec532334a21abf1cfbb614e62d269bc9a6cbfad3572240e9e31",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-intelligence",
@@ -3919,6 +4346,23 @@
             ]
           },
           {
+            "modelId": "aa-release:gemma-4-26b-a4b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gemma-4-26b-a4b-it-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-chat-gemma-4-26b-a4b-it"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-responses-gemma-4-26b-a4b-it"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:glm-5-3",
             "deploymentGroups": [
               {
@@ -3932,6 +4376,23 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-glm-5-3-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:glm-5-3-flash",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "deepinfra-glm-5-3-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "deepinfra-glm-5-3-flash-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "deepinfra-glm-5-3-flash-responses"
               }
             ]
           },
@@ -3962,6 +4423,23 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-gpt-6-1-terra-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:gpt-6-3-astra",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-gpt-6-3-astra-chat"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-6-3-astra-responses"
               }
             ]
           },
@@ -4197,6 +4675,19 @@
             ]
           },
           {
+            "modelId": "aa-release:mistral-small-4",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "mistral-mistral-small-2603-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "mistral-mistral-small-2603-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:muse-ember",
             "deploymentGroups": [
               {
@@ -4371,6 +4862,10 @@
                 "groupId": "alibaba-qwen4-max-messages"
               },
               {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "alibaba-qwen4-max-chat-completions"
+              },
+              {
                 "clientDialectId": "openai.responses",
                 "groupId": "alibaba-qwen4-max-responses"
               }
@@ -4490,8 +4985,16 @@
                 "groupId": "google-gemini-4-neon-messages"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "anthropic-gemma-4-26b-a4b-it-messages"
+              },
+              {
                 "modelId": "aa-release:glm-5-3",
                 "groupId": "deepinfra-glm-5-3-messages"
+              },
+              {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-messages"
               },
               {
                 "modelId": "aa-release:gpt-5-6-luna",
@@ -4500,6 +5003,10 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "anthropic-gpt-6-1-terra-messages"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -4560,6 +5067,10 @@
               {
                 "modelId": "aa-release:minimax-m3-1-flash",
                 "groupId": "fireworks-minimax-m3-1-flash-messages"
+              },
+              {
+                "modelId": "aa-release:mistral-small-4",
+                "groupId": "mistral-mistral-small-2603-messages"
               },
               {
                 "modelId": "aa-release:muse-ember",
@@ -4632,7 +5143,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 66
+            "totalNativeAttemptCeiling": 72
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -4678,12 +5189,24 @@
                 "groupId": "google-gemini-4-neon-chat-completions"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "openai-chat-gemma-4-26b-a4b-it"
+              },
+              {
                 "modelId": "aa-release:glm-5-3",
                 "groupId": "deepinfra-glm-5-3-chat-completions"
               },
               {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-chat-completions"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-chat"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-chat"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -4746,6 +5269,10 @@
                 "groupId": "coreweave-qwen3-8-27b-chat-completions"
               },
               {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-chat-completions"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-chat-completions"
               },
@@ -4763,8 +5290,8 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "contextWindowTokens": 131000,
-            "totalNativeAttemptCeiling": 48
+            "contextWindowTokens": 128000,
+            "totalNativeAttemptCeiling": 54
           },
           {
             "clientDialectId": "openai.responses",
@@ -4814,8 +5341,16 @@
                 "groupId": "google-gemini-4-neon-responses"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "openai-responses-gemma-4-26b-a4b-it"
+              },
+              {
                 "modelId": "aa-release:glm-5-3",
                 "groupId": "deepinfra-glm-5-3-responses"
+              },
+              {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-responses"
               },
               {
                 "modelId": "aa-release:gpt-5-6-luna",
@@ -4824,6 +5359,10 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-responses"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-responses"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -4884,6 +5423,10 @@
               {
                 "modelId": "aa-release:minimax-m3-1-flash",
                 "groupId": "fireworks-minimax-m3-1-flash-responses"
+              },
+              {
+                "modelId": "aa-release:mistral-small-4",
+                "groupId": "mistral-mistral-small-2603-responses"
               },
               {
                 "modelId": "aa-release:muse-ember",
@@ -4956,7 +5499,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 66
+            "totalNativeAttemptCeiling": 72
           }
         ]
       }
@@ -4964,7 +5507,7 @@
     {
       "id": "aa-most-intelligent-under-1-dollars-per-task",
       "publicModelId": "aa/most-intelligent-under-1-dollars-per-task",
-      "routerDefinitionVersion": "sha256:71b333cac5a5d5e40db831d97c642cc8fa2669576251224204bbee0ed2929191",
+      "routerDefinitionVersion": "sha256:171b368685011935707977ed1758b937de9da0fafb523653448015a9edf382b3",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-most-intelligent-under-1-dollars-per-task",
@@ -5144,6 +5687,40 @@
             ]
           },
           {
+            "modelId": "aa-release:gemma-4-26b-a4b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gemma-4-26b-a4b-it-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-chat-gemma-4-26b-a4b-it"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-responses-gemma-4-26b-a4b-it"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:glm-5-3-flash",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "deepinfra-glm-5-3-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "deepinfra-glm-5-3-flash-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "deepinfra-glm-5-3-flash-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:gpt-5-6-luna",
             "deploymentGroups": [
               {
@@ -5170,6 +5747,23 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-gpt-6-1-terra-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:gpt-6-3-astra",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-gpt-6-3-astra-chat"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-6-3-astra-responses"
               }
             ]
           },
@@ -5324,6 +5918,19 @@
             ]
           },
           {
+            "modelId": "aa-release:mistral-small-4",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "mistral-mistral-small-2603-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "mistral-mistral-small-2603-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:muse-ember",
             "deploymentGroups": [
               {
@@ -5451,12 +6058,24 @@
                 "groupId": "google-gemini-4-neon-messages"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "anthropic-gemma-4-26b-a4b-it-messages"
+              },
+              {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-messages"
+              },
+              {
                 "modelId": "aa-release:gpt-5-6-luna",
                 "groupId": "anthropic-gpt-5-6-luna-messages"
               },
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "anthropic-gpt-6-1-terra-messages"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -5499,6 +6118,10 @@
                 "groupId": "fireworks-minimax-m3-1-flash-messages"
               },
               {
+                "modelId": "aa-release:mistral-small-4",
+                "groupId": "mistral-mistral-small-2603-messages"
+              },
+              {
                 "modelId": "aa-release:muse-ember",
                 "groupId": "meta-muse-ember-1-0-messages"
               },
@@ -5529,7 +6152,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 38
+            "totalNativeAttemptCeiling": 44
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -5563,8 +6186,20 @@
                 "groupId": "google-gemini-4-neon-chat-completions"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "openai-chat-gemma-4-26b-a4b-it"
+              },
+              {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-chat-completions"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-chat"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-chat"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -5609,8 +6244,8 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "contextWindowTokens": 131000,
-            "totalNativeAttemptCeiling": 27
+            "contextWindowTokens": 128000,
+            "totalNativeAttemptCeiling": 32
           },
           {
             "clientDialectId": "openai.responses",
@@ -5644,12 +6279,24 @@
                 "groupId": "google-gemini-4-neon-responses"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "openai-responses-gemma-4-26b-a4b-it"
+              },
+              {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-responses"
+              },
+              {
                 "modelId": "aa-release:gpt-5-6-luna",
                 "groupId": "openai-gpt-5-6-luna-responses"
               },
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-responses"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-responses"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -5692,6 +6339,10 @@
                 "groupId": "fireworks-minimax-m3-1-flash-responses"
               },
               {
+                "modelId": "aa-release:mistral-small-4",
+                "groupId": "mistral-mistral-small-2603-responses"
+              },
+              {
                 "modelId": "aa-release:muse-ember",
                 "groupId": "meta-muse-ember-1-0-responses"
               },
@@ -5722,7 +6373,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 38
+            "totalNativeAttemptCeiling": 44
           }
         ]
       }
@@ -5730,7 +6381,7 @@
     {
       "id": "aa-most-intelligent-under-5-dollars-per-task",
       "publicModelId": "aa/most-intelligent-under-5-dollars-per-task",
-      "routerDefinitionVersion": "sha256:80f9cfd51c84d9b03d747912fcc78da773a9512e32df083125ca2ef78a80adb6",
+      "routerDefinitionVersion": "sha256:3a2bd4d4c1ed072bb235bce0f484cd53e31fc4686759b143b962e0a2921257be",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-most-intelligent-under-5-dollars-per-task",
@@ -5927,6 +6578,23 @@
             ]
           },
           {
+            "modelId": "aa-release:gemma-4-26b-a4b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gemma-4-26b-a4b-it-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-chat-gemma-4-26b-a4b-it"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-responses-gemma-4-26b-a4b-it"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:glm-5-3",
             "deploymentGroups": [
               {
@@ -5940,6 +6608,23 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-glm-5-3-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:glm-5-3-flash",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "deepinfra-glm-5-3-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "deepinfra-glm-5-3-flash-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "deepinfra-glm-5-3-flash-responses"
               }
             ]
           },
@@ -5970,6 +6655,23 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-gpt-6-1-terra-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:gpt-6-3-astra",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-gpt-6-3-astra-chat"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-6-3-astra-responses"
               }
             ]
           },
@@ -6205,6 +6907,19 @@
             ]
           },
           {
+            "modelId": "aa-release:mistral-small-4",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "mistral-mistral-small-2603-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "mistral-mistral-small-2603-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:muse-ember",
             "deploymentGroups": [
               {
@@ -6366,6 +7081,10 @@
                 "groupId": "alibaba-qwen4-max-messages"
               },
               {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "alibaba-qwen4-max-chat-completions"
+              },
+              {
                 "clientDialectId": "openai.responses",
                 "groupId": "alibaba-qwen4-max-responses"
               }
@@ -6473,8 +7192,16 @@
                 "groupId": "google-gemini-4-neon-messages"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "anthropic-gemma-4-26b-a4b-it-messages"
+              },
+              {
                 "modelId": "aa-release:glm-5-3",
                 "groupId": "deepinfra-glm-5-3-messages"
+              },
+              {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-messages"
               },
               {
                 "modelId": "aa-release:gpt-5-6-luna",
@@ -6483,6 +7210,10 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "anthropic-gpt-6-1-terra-messages"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -6543,6 +7274,10 @@
               {
                 "modelId": "aa-release:minimax-m3-1-flash",
                 "groupId": "fireworks-minimax-m3-1-flash-messages"
+              },
+              {
+                "modelId": "aa-release:mistral-small-4",
+                "groupId": "mistral-mistral-small-2603-messages"
               },
               {
                 "modelId": "aa-release:muse-ember",
@@ -6611,7 +7346,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 61
+            "totalNativeAttemptCeiling": 67
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -6649,12 +7384,24 @@
                 "groupId": "google-gemini-4-neon-chat-completions"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "openai-chat-gemma-4-26b-a4b-it"
+              },
+              {
                 "modelId": "aa-release:glm-5-3",
                 "groupId": "deepinfra-glm-5-3-chat-completions"
               },
               {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-chat-completions"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-chat"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-chat"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -6717,6 +7464,10 @@
                 "groupId": "coreweave-qwen3-8-27b-chat-completions"
               },
               {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-chat-completions"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-chat-completions"
               },
@@ -6734,8 +7485,8 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "contextWindowTokens": 131000,
-            "totalNativeAttemptCeiling": 45
+            "contextWindowTokens": 128000,
+            "totalNativeAttemptCeiling": 51
           },
           {
             "clientDialectId": "openai.responses",
@@ -6773,8 +7524,16 @@
                 "groupId": "google-gemini-4-neon-responses"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "openai-responses-gemma-4-26b-a4b-it"
+              },
+              {
                 "modelId": "aa-release:glm-5-3",
                 "groupId": "deepinfra-glm-5-3-responses"
+              },
+              {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-responses"
               },
               {
                 "modelId": "aa-release:gpt-5-6-luna",
@@ -6783,6 +7542,10 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-responses"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-responses"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -6843,6 +7606,10 @@
               {
                 "modelId": "aa-release:minimax-m3-1-flash",
                 "groupId": "fireworks-minimax-m3-1-flash-responses"
+              },
+              {
+                "modelId": "aa-release:mistral-small-4",
+                "groupId": "mistral-mistral-small-2603-responses"
               },
               {
                 "modelId": "aa-release:muse-ember",
@@ -6911,7 +7678,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 61
+            "totalNativeAttemptCeiling": 67
           }
         ]
       }
@@ -6919,7 +7686,7 @@
     {
       "id": "aa-time-per-task",
       "publicModelId": "aa/fastest",
-      "routerDefinitionVersion": "sha256:262d0c78195f836f81bac22407bb672442e959fab1115df0fe045423ac7dc3e9",
+      "routerDefinitionVersion": "sha256:fc2de855777eee07ac574fbf5636a029c6f1f5a7c43aa0c2e34ac57400008d4e",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-time-per-task",
@@ -7153,6 +7920,23 @@
             ]
           },
           {
+            "modelId": "aa-release:gemma-4-26b-a4b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gemma-4-26b-a4b-it-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-chat-gemma-4-26b-a4b-it"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-responses-gemma-4-26b-a4b-it"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:glm-5-3",
             "deploymentGroups": [
               {
@@ -7166,6 +7950,23 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-glm-5-3-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:glm-5-3-flash",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "deepinfra-glm-5-3-flash-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "deepinfra-glm-5-3-flash-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "deepinfra-glm-5-3-flash-responses"
               }
             ]
           },
@@ -7196,6 +7997,23 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "openai-gpt-6-1-terra-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:gpt-6-3-astra",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "openai-gpt-6-3-astra-chat"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "openai-gpt-6-3-astra-responses"
               }
             ]
           },
@@ -7431,6 +8249,19 @@
             ]
           },
           {
+            "modelId": "aa-release:mistral-small-4",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "mistral-mistral-small-2603-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "mistral-mistral-small-2603-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:muse-ember",
             "deploymentGroups": [
               {
@@ -7605,6 +8436,10 @@
                 "groupId": "alibaba-qwen4-max-messages"
               },
               {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "alibaba-qwen4-max-chat-completions"
+              },
+              {
                 "clientDialectId": "openai.responses",
                 "groupId": "alibaba-qwen4-max-responses"
               }
@@ -7724,8 +8559,16 @@
                 "groupId": "google-gemini-4-neon-messages"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "anthropic-gemma-4-26b-a4b-it-messages"
+              },
+              {
                 "modelId": "aa-release:glm-5-3",
                 "groupId": "deepinfra-glm-5-3-messages"
+              },
+              {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-messages"
               },
               {
                 "modelId": "aa-release:gpt-5-6-luna",
@@ -7734,6 +8577,10 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "anthropic-gpt-6-1-terra-messages"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "anthropic-gpt-6-3-astra-messages"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -7794,6 +8641,10 @@
               {
                 "modelId": "aa-release:minimax-m3-1-flash",
                 "groupId": "fireworks-minimax-m3-1-flash-messages"
+              },
+              {
+                "modelId": "aa-release:mistral-small-4",
+                "groupId": "mistral-mistral-small-2603-messages"
               },
               {
                 "modelId": "aa-release:muse-ember",
@@ -7866,7 +8717,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 66
+            "totalNativeAttemptCeiling": 72
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -7912,12 +8763,24 @@
                 "groupId": "google-gemini-4-neon-chat-completions"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "openai-chat-gemma-4-26b-a4b-it"
+              },
+              {
                 "modelId": "aa-release:glm-5-3",
                 "groupId": "deepinfra-glm-5-3-chat-completions"
               },
               {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-chat-completions"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-chat"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-chat"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -7980,6 +8843,10 @@
                 "groupId": "coreweave-qwen3-8-27b-chat-completions"
               },
               {
+                "modelId": "aa-release:qwen4-max",
+                "groupId": "alibaba-qwen4-max-chat-completions"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-chat-completions"
               },
@@ -7997,8 +8864,8 @@
               "streaming.lifecycle",
               "tools.function-roundtrip"
             ],
-            "contextWindowTokens": 131000,
-            "totalNativeAttemptCeiling": 48
+            "contextWindowTokens": 128000,
+            "totalNativeAttemptCeiling": 54
           },
           {
             "clientDialectId": "openai.responses",
@@ -8048,8 +8915,16 @@
                 "groupId": "google-gemini-4-neon-responses"
               },
               {
+                "modelId": "aa-release:gemma-4-26b-a4b",
+                "groupId": "openai-responses-gemma-4-26b-a4b-it"
+              },
+              {
                 "modelId": "aa-release:glm-5-3",
                 "groupId": "deepinfra-glm-5-3-responses"
+              },
+              {
+                "modelId": "aa-release:glm-5-3-flash",
+                "groupId": "deepinfra-glm-5-3-flash-responses"
               },
               {
                 "modelId": "aa-release:gpt-5-6-luna",
@@ -8058,6 +8933,10 @@
               {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-responses"
+              },
+              {
+                "modelId": "aa-release:gpt-6-3-astra",
+                "groupId": "openai-gpt-6-3-astra-responses"
               },
               {
                 "modelId": "aa-release:gpt-6-luna",
@@ -8118,6 +8997,10 @@
               {
                 "modelId": "aa-release:minimax-m3-1-flash",
                 "groupId": "fireworks-minimax-m3-1-flash-responses"
+              },
+              {
+                "modelId": "aa-release:mistral-small-4",
+                "groupId": "mistral-mistral-small-2603-responses"
               },
               {
                 "modelId": "aa-release:muse-ember",
@@ -8190,7 +9073,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 66
+            "totalNativeAttemptCeiling": 72
           }
         ]
       }

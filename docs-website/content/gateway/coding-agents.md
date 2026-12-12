@@ -120,7 +120,11 @@ Approve the command when prompted. The agent should run `shell` and show `gatewa
 
 ### When the model requires a named tool
 
-For a task that needs one shell command, OpenCode 2 can select the shell by name, then ask the model to answer from its output.
+**Claude Code.** For a single command on a route that requires explicit tool selection, use two turns in the same session. Start with the gateway settings from Connect. On the first turn, set `CLAUDE_CODE_EXTRA_BODY='{"tool_choice":{"type":"tool","name":"Bash"}}'` and pass `--tools Bash --max-turns 1 --session-id <uuid>`. Allow the requested Bash command using your usual permission settings. Reaching the one-turn limit after Bash executes is expected.
+
+On the second turn, set `CLAUDE_CODE_EXTRA_BODY='{"tool_choice":{"type":"none"}}'` and pass `--resume <uuid> --tools ""` with the same gateway settings. Ask Claude to copy the preceding Bash output verbatim. Check the final answer against the Bash result when exact output matters. Reka Flash 3 can execute the command correctly and still change characters in its answer.
+
+**OpenCode.** For a task that needs one shell command, OpenCode 2 can select the shell by name, then ask the model to answer from its output.
 
 1. Copy the [single-command plugin directory](https://github.com/ArtificialAnalysis/Tokedex/tree/main/scripts/sdk-runtime/opencode-shell-action) to your machine. Add its absolute directory path to `plugins` in the project’s `opencode.json`.
 2. Copy the generated `tokedex-shell` agent entry to a new entry named `tokedex-shell-action`. Keep its permissions. Set its `system` instruction to `Run the requested command using shell. After it returns, answer with the stdout line verbatim. Copy the characters in order. Do not invent a value, describe the command, or give an example.`

@@ -27,7 +27,7 @@ import type {
   StrategyTreeError,
   TrustedModelMetadata,
 } from '@tokedex/provider-configuration';
-import { canonicalJson, type JsonValue, operatorStrategyIdentity, reviewedModelGroupStrategyIdentity, compiledStrategyTree, strategyTreeProviderSelections, parseStrategyTreeValue, strategyTreeFactSources, evaluateEffortRankings, offeredRankingEfforts, rankEffortTable, type EffortBasis, type EffortRanking, type EffortRankings, type StrategyTreeEvaluation, type StrategyTreeMember, type StrategyTreeSelectionKeys } from '@tokedex/provider-configuration/strategy';
+import { canonicalJson, type JsonValue, operatorStrategyIdentity, reviewedModelGroupStrategyIdentity, compiledStrategyTree, strategyTreeProviderSelections, parseStrategyTreeValue, strategyTreeFactSources, evaluateEffortRankings, offeredRankingEfforts, rankingsFromTable, rankEffortTable, type EffortBasis, type EffortRanking, type EffortRankings, type StrategyTreeEvaluation, type StrategyTreeMember, type StrategyTreeSelectionKeys } from '@tokedex/provider-configuration/strategy';
 import { parseServingSelection, type CompiledServingSelection } from './serving-selection.js';
 import { evaluateModelGroupSelection } from './strategy-tree.js';
 import { resolveShadowRouterPool, type RouterSelectionFacts, type ShadowRouterAmbiguity, type ShadowRouterDefinition, type ShadowRouterUnavailable } from './shadow-router.js';
@@ -788,6 +788,8 @@ export interface CompiledClientProfile {
   /** Every serving member carries a native Chat prompt cache key. */
   readonly supportsScopedChatCaching?: true;
   readonly maxToolDefinitions?: number;
+  /** False when the catalogue rules out function tool calls on this route. */
+  readonly functionTools?: false;
   readonly requiresExplicitToolChoice?: true;
   /** Every serving member runs OpenAI's tool search. */
   readonly toolSearch?: true;
@@ -1442,12 +1444,17 @@ function computedGroupClientProfile(group: CompiledPublicGroup, profileMembers: 
   const maxOutputTokens = largestKnown(members.map((member) => member.limits.maxOutputTokens));
   const requiresExplicitToolChoice = members.length > 0 && members.every((member) => member.operations.find((entry) => entry.operationId === operation.operationId)?.requiresExplicitToolChoice);
   const maxToolDefinitions = largestKnown(members.map((member) => member.operations.find((entry) => entry.operationId === operation.operationId)!.maxToolDefinitions));
+  const routing = group.group.routing;
+  // Capability routes select an alternate for file or image input only.
+  const noFunctionTools = !group.group.capabilities.includes('tools.function-roundtrip')
+    && !routing.whenUnavailableGroupId && !routing.fallbackRules.length;
   const reasoningSummaries = sharedParameterValues('reasoning.summary');
   const providerHosted = profileMembers.some(({ binding }) => approvedProviderHosted(binding));
   const toolSearch = members.every((member) => member.operations.find((entry) => entry.operationId === operation.operationId)!.effectiveBehaviorBindings
     .some(({ behaviorContractId }) => approved.behaviorContracts.get(behaviorContractId)?.capabilityId === 'tools.tool-search'));
   return Object.freeze({
     providerDialectIds: Object.freeze([operation.providerDialectId]),
+    ...(noFunctionTools ? { functionTools: false as const } : {}),
     reasoningEfforts: clientEffortValues(sharedParameterValues('reasoning.effort'), group.group.clientDialectId, providerHosted),
     reasoningModes: sharedParameterValues('reasoning.mode'),
     ...(reasoningSummaries.length === 0 ? {} : { reasoningSummaries }),
@@ -1463,15 +1470,53 @@ function computedGroupClientProfile(group: CompiledPublicGroup, profileMembers: 
   });
 }
 
-// A router can select a deployment that accepts disabled reasoning, even when
-// the named Group does not recommend that setting across all its deployments.
+const RANKING_PROFILES = new WeakMap<CompiledPublicGroup, CompiledClientProfile>();
+
+// A ranked model may use a measured effort if an eligible deployment accepts it.
+// Its named Group continues to advertise only its shared controls.
 function rankingCandidateProfile(group: CompiledPublicGroup, members = APPROVED_GROUPS.get(group)!.members): CompiledClientProfile {
-  const profile = groupClientProfile(group, members);
-  if (profile.reasoningEfforts.includes('none')) return profile;
   const approved = APPROVED_GROUPS.get(group)!;
-  const canDisable = members.some(({ binding: { deployment } }) => deploymentEfforts(approved,
-    deployment.operations.find((operation) => operation.operationId === group.group.operation.operationId)).includes('none'));
-  return canDisable ? Object.freeze({ ...profile, reasoningEfforts: Object.freeze(['none', ...profile.reasoningEfforts]) }) : profile;
+  const configured = members.length === approved.members.length;
+  const cached = configured ? RANKING_PROFILES.get(group) : undefined;
+  if (cached !== undefined) return cached;
+  const profile = groupClientProfile(group, members);
+  if (members.length < 2) return profile;
+  const efforts = new Set(members.flatMap(({ binding: { deployment } }) => deploymentEfforts(approved,
+    deployment.operations.find((operation) => operation.operationId === group.group.operation.operationId))));
+  const reasoningEfforts = clientEffortValues([...efforts], group.group.clientDialectId, members.some(({ binding }) => approvedProviderHosted(binding)));
+  const result = reasoningEfforts.length === profile.reasoningEfforts.length ? profile : { ...profile, reasoningEfforts };
+  if (configured) RANKING_PROFILES.set(group, result);
+  return result;
+}
+
+function scopedRanking(approved: ApprovedModelGroup, membersFor: (group: CompiledPublicGroup) => readonly CompiledGroupMember[]): ApprovedModelGroup {
+  const rankings = approved.efforts;
+  if (rankings === undefined) return approved;
+  const profiles = new Map<string, readonly string[]>();
+  for (const group of approved.candidates) {
+    const all = APPROVED_GROUPS.get(group)!.members;
+    if (all.length < 2) continue;
+    const configured = rankingCandidateProfile(group);
+    if (configured === groupClientProfile(group)) continue;
+    const ready = membersFor(group);
+    if (!ready.length || ready.length === all.length) continue;
+    const efforts = rankingCandidateProfile(group, ready).reasoningEfforts;
+    if (efforts.length !== configured.reasoningEfforts.length) profiles.set(group.group.canonicalModelId, efforts);
+  }
+  if (!profiles.size) return approved;
+  const table = { members: rankings.table.members.map((entry) => {
+    const efforts = profiles.get(entry.modelId);
+    if (efforts === undefined || entry.scores === undefined) return entry;
+    return { ...entry, scores: { ...entry.scores, acceptsEffort: efforts.length > 0,
+      labelled: entry.scores.labelled.map((slot) => ({ ...slot, accepted: efforts.includes(slot.effort) })) } };
+  }) };
+  const groups = new Map(approved.candidates.map((group) => [group.group.canonicalModelId, group]));
+  const members = approved.modelGroup.models.filter((member) => table.members.some((entry) => entry.modelId === member.modelId));
+  const scoped = rankingsFromTable(approved.tree, members, table, ({ modelId }) => {
+    const group = groups.get(modelId);
+    return profiles.get(modelId) ?? (group === undefined ? [] : rankingCandidateProfile(group).reasoningEfforts);
+  }, approved.selection.explanation.strategy);
+  return { ...approved, efforts: scoped, selection: scoped.best.selection };
 }
 
 // A ModelGroup may send a request to any candidate Group, with no limit filter
@@ -1505,6 +1550,7 @@ function modelGroupClientProfile(approved: ApprovedModelGroup, readyProfileFor: 
     // Each candidate is admitted on its own, so namespaced tools reach one that takes them.
     ...toolNamespaceProfile(fidelityModes.filter((mode) => [...ready.values()].some((profile) => profile.toolNamespaceModes?.includes(mode)))),
     ...(ready.size > 0 && profiles.every((profile) => profile.supportsScopedChatCaching) ? { supportsScopedChatCaching: true as const } : {}),
+    ...(profiles.length > 0 && profiles.every((profile) => profile.functionTools === false) ? { functionTools: false as const } : {}),
     ...(profiles.every((profile) => profile.toolSearch) ? { toolSearch: true as const } : {}),
     fidelityModes,
     ...(contextWindowTokens === undefined ? {} : { contextWindowTokens }),
@@ -4986,6 +5032,8 @@ const NATIVE_REPLAY_STATE_TYPES: Readonly<Record<string, readonly string[]>> = O
   // state but refuses another host's encrypted items, so it holds its own
   // domain. The surface serves no audio: an audio item stays foreign here.
   'amazon-bedrock-runtime.responses.conversation': ['openai.reasoning'],
+  // Nebius's Responses API, under its own custody of OpenAI-shaped reasoning.
+  'nebius.responses.conversation': ['openai.reasoning'],
   'bedrock.converse.conversation': ['bedrock.reasoning', 'bedrock.redacted_reasoning'],
   'openai.chat-completions.conversation': [],
 });
@@ -4996,6 +5044,11 @@ function replayStateKinds(item: InputItem): readonly string[] {
   if (xaiReasoningOrigin(item)) return ['xai.reasoning'];
   if (item.type !== 'reasoning' || !Array.isArray(item.providerState)) return [];
   return item.providerState.flatMap((state) => state !== null && typeof state === 'object' ? [state.type] : []);
+}
+
+/** The provider state types a continuation domain reads as its own; undefined for a domain with no row. */
+export function nativeReplayStateTypes(continuationDomainId: string): readonly string[] | undefined {
+  return Object.hasOwn(NATIVE_REPLAY_STATE_TYPES, continuationDomainId) ? NATIVE_REPLAY_STATE_TYPES[continuationDomainId] : undefined;
 }
 
 function foreignSignedReasoningItem(operation: CompiledPublicGroup['group']['operation'], item: InputItem, includeRequested: boolean): boolean {
@@ -6012,6 +6065,12 @@ export class CompiledGroupConfiguration {
     const approved = this.#approval(group);
     const operation = deployment.operations.find((candidate) => candidate.operationId === group.group.operation.operationId);
     if (operation === undefined) throw new CompiledGroupError('admitted member operation is missing');
+    const rankedEffort = EFFORT_SELECTED_BY_ROUTER.get(request);
+    if (rankedEffort !== undefined && !deploymentEfforts(approved, operation).includes(rankedEffort)) {
+      throw new CompiledGroupError('Deployment cannot send the effort used to rank this model', {
+        kind: 'UnsupportedRequest', publicReason: 'reasoning-effort-value-unadmitted',
+      });
+    }
     if (purpose === 'execute' && operation.providerDialectId === 'anthropic.messages'
       && request.maxOutputTokens == null && deployment.limits.maxOutputTokens === undefined
       && approvedProviderHosted(member.binding) && !approvedHasOutputTokenDefault(member.binding)) {
@@ -6785,7 +6844,13 @@ export class CompiledGroupConfiguration {
     const memos = new Map<object, DiscoverableMemo>();
     const memoFor = (owner: object): DiscoverableMemo => memos.get(owner) ?? memos.set(owner, new Map()).get(owner)!;
     return Object.freeze(this.#modelGroups.map((handle) => {
-      const approved = APPROVED_MODEL_GROUPS.get(handle)!;
+      const configured = APPROVED_MODEL_GROUPS.get(handle)!;
+      const availableMembers = (group: CompiledPublicGroup) => {
+        const owner = this.#own(group);
+        const layers = modelGroupProviderLayers(configured.modelGroup, configured.modelGroup.models.find((member) => member.modelId === group.group.canonicalModelId));
+        return owner.#discoveryMembers(group, context, layers, memoFor(owner));
+      };
+      const approved = scopedRanking(configured, availableMembers);
       // Only a member some ranked slot can serve makes the group ready; an
       // unsendable reasoning-off member stays a candidate for admission alone.
       const servable = approved.efforts === undefined ? undefined : new Set(approved.efforts.scored);
@@ -6807,9 +6872,7 @@ export class CompiledGroupConfiguration {
       for (const group of approved.candidates) {
         const modelId = group.group.canonicalModelId;
         if (!readyModels.has(modelId)) continue;
-        const owner = this.#own(group);
-        const layers = modelGroupProviderLayers(approved.modelGroup, approved.modelGroup.models.find((member) => member.modelId === modelId));
-        const members = owner.#discoveryMembers(group, context, layers, memoFor(owner));
+        const members = availableMembers(group);
         const profile = members.length === 0 ? undefined : profileFor(group, members);
         if (approved.efforts?.disabledOnly.includes(modelId) && !profile?.reasoningEfforts.includes('none')) readyModels.delete(modelId);
         else if (profile !== undefined) readyProfiles.set(group, profile);
@@ -7627,28 +7690,31 @@ export class CompiledGroupConfiguration {
     try {
       return await this.#rankedModelGroupPlan(handle, request, context, custody);
     } catch (error) {
-      if (!(error instanceof CompiledGroupError) || (error.kind !== 'NotFound' && !effortSlotAdmissionRefusal(error))
-        || hasReasoningControl(request) || request.reasoning?.summary != null) throw error;
-      const approved = this.#admittedModelGroup(handle, context);
-      const efforts = approved.efforts;
-      if (!efforts?.disabledOnly.length) throw error;
-      // Keep the ordinary ranking when any ready member qualifies at another setting.
-      // The scored model and the deployment that accepts none must both be in this call's scope.
-      let canDisable = false;
-      for (const candidate of approved.candidates) {
-        const modelId = candidate.group.canonicalModelId;
-        if (!efforts.scored.includes(modelId)) continue;
-        const members = this.#eligibleMembers(candidate, modelGroupProviderContext(approved.modelGroup, candidate, context));
-        if (!members.length) continue;
-        if (!efforts.disabledOnly.includes(modelId) || (sameProtocolTarget(candidate) && nativeRequestPreservationCapability(request) !== undefined)) throw error;
-        if (rankingCandidateProfile(candidate, members).reasoningEfforts.includes('none')) canDisable = true;
-      }
-      if (!canDisable) throw error;
-      const selection = efforts.disabled.selection;
-      return this.#rankedModelGroupPlan(handle, request, context, custody, {
-        selection, sends: new Map(selection.ranked.map(({ modelId }) => [modelId, 'none'])),
-      });
+      if (!(error instanceof CompiledGroupError) || (error.kind !== 'NotFound' && !effortSlotAdmissionRefusal(error))) throw error;
+      const configured = this.#admittedModelGroup(handle, context);
+      const approved = scopedRanking(configured, (group) => this.#eligibleMembers(group, modelGroupProviderContext(configured.modelGroup, group, context)));
+      const ranking = this.#onlyReadyOffRanking(approved, approved.candidates, request, context);
+      if (ranking === undefined) throw error;
+      return this.#rankedModelGroupPlan(handle, request, context, custody, ranking);
     }
+  }
+
+  #onlyReadyOffRanking(approved: ApprovedModelGroup, candidates: readonly CompiledPublicGroup[], request: CanonicalResponseRequest, context: CompiledExecutionContext): RequestRanking | undefined {
+    const efforts = approved.efforts;
+    if (!efforts?.disabledOnly.length || hasReasoningControl(request) || request.reasoning?.summary != null) return undefined;
+    // The scored model and the deployment that accepts none must both be in this call's scope.
+    let canDisable = false;
+    for (const candidate of candidates) {
+      const modelId = candidate.group.canonicalModelId;
+      if (!efforts.scored.includes(modelId)) continue;
+      const members = this.#eligibleMembers(candidate, modelGroupProviderContext(approved.modelGroup, candidate, context));
+      if (!members.length) continue;
+      if (!efforts.disabledOnly.includes(modelId) || (sameProtocolTarget(candidate) && nativeRequestPreservationCapability(request) !== undefined)) return undefined;
+      if (rankingCandidateProfile(candidate, members).reasoningEfforts.includes('none')) canDisable = true;
+    }
+    if (!canDisable) return undefined;
+    const selection = efforts.disabled.selection;
+    return { selection, sends: new Map(selection.ranked.map(({ modelId }) => [modelId, 'none'])) };
   }
 
   async #rankedModelGroupPlan(
@@ -7658,7 +7724,8 @@ export class CompiledGroupConfiguration {
     custody: boolean,
     onlyOff?: RequestRanking,
   ): Promise<ModelGroupPlan> {
-    const admittedGroup = this.#admittedModelGroup(handle, context);
+    const configured = this.#admittedModelGroup(handle, context);
+    const admittedGroup = scopedRanking(configured, (group) => this.#eligibleMembers(group, modelGroupProviderContext(configured.modelGroup, group, context)));
     // Pins read only the admitted candidates, so they resolve before the ranking can refuse.
     const custodyPin = custody ? await this.#modelGroupCustodyPin(handle, admittedGroup, request, context) : undefined;
     const receiptTarget = context.requiredServingReceipt === undefined ? undefined : this.#validateModelGroupReceipt(handle, context.requiredServingReceipt);
@@ -7668,8 +7735,10 @@ export class CompiledGroupConfiguration {
       throw affinityRefusal('router.continuation.affinity_conflict', '$', 'The continuation receipt and its leases name different candidates.');
     }
     const pin = custodyPin ?? receiptPin ?? leasePin;
-    // A pinned turn ranks the same way, so its member is sent the effort the turn it continues was.
-    const ranking = onlyOff ?? requestRanking(handle, admittedGroup, request, pin?.group.canonicalModelId, this.#budgetDroppingCandidates(admittedGroup, request),
+    // A retry may select reasoning off because a different member qualifies.
+    // A continuation can use that setting only when its own pin qualifies.
+    const offRanking = pin === undefined ? onlyOff : this.#onlyReadyOffRanking(admittedGroup, [pin], request, context);
+    const ranking = offRanking ?? requestRanking(handle, admittedGroup, request, pin?.group.canonicalModelId, this.#budgetDroppingCandidates(admittedGroup, request),
       this.#effortDroppingCandidates(admittedGroup, request));
     // Every later step reads the ranking this request uses.
     const approved: ApprovedModelGroup = ranking.selection === admittedGroup.selection ? admittedGroup : { ...admittedGroup, selection: ranking.selection };

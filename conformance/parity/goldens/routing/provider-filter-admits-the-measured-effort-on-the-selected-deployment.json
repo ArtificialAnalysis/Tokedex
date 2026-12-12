@@ -1,0 +1,160 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/provider-filter-admits-the-measured-effort-on-the-selected-deployment",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "deepinfra"
+        },
+        "body": {
+          "model": "fixture/effort-selection",
+          "input": "Hello",
+          "store": false
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "deepinfra-chat-completions--meta-models/Muse-Glimmer-30B--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"issues\":[{\"code\":\"router.reasoning_effort.selected\",\"path\":\"$.reasoning.effort\",\"feature\":\"reasoning effort\",\"fidelity\":\"native\",\"reason\":\"effort selected by router: the ModelGroup sent high, the effort this model ranked at, in place of the request's effort or its absence\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"deepinfra:openai-chat\"}",
+          "x-tokedex-model": "meta-models/Muse-Glimmer-30B",
+          "x-tokedex-provider": "deepinfra",
+          "x-tokedex-strategy": "model-group.quality.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1767225600,
+          "model": "fixture/effort-selection",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "$identity-1",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "deepinfra:openai-chat",
+            "fidelity": "native",
+            "degradations": [],
+            "issues": [
+              {
+                "code": "router.reasoning_effort.selected",
+                "path": "$.reasoning.effort",
+                "feature": "reasoning effort",
+                "fidelity": "native",
+                "reason": "effort selected by router: the ModelGroup sent high, the effort this model ranked at, in place of the request's effort or its absence"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
+      "body": {
+        "model": "meta-models/Muse-Glimmer-30B",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ],
+        "reasoning_effort": "high",
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "fixture/effort-selection",
+      "object": "response",
+      "output": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "text": "ready λ",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-1",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [],
+        "fidelity": "native",
+        "issues": [
+          {
+            "code": "router.reasoning_effort.selected",
+            "feature": "reasoning effort",
+            "fidelity": "native",
+            "path": "$.reasoning.effort",
+            "reason": "effort selected by router: the ModelGroup sent high, the effort this model ranked at, in place of the request's effort or its absence"
+          }
+        ],
+        "policy": "best_effort",
+        "providerProfileId": "deepinfra:openai-chat"
+      }
+    }
+  },
+  "caseDigest": "3c1bb4ff4d35db41466bb0fdb1f2fe98f92b4fbd7f7529edff2accab86e485e1"
+}

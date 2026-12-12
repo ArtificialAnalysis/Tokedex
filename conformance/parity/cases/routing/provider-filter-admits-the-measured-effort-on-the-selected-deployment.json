@@ -1,7 +1,7 @@
 {
   "schemaVersion": "parity-case.v1",
-  "id": "routing/provider-filter-cannot-widen-the-group-effort-domain",
-  "source": "embedded catalogue routing agrees with the TypeScript public SDK > provider filter cannot widen the Group effort domain",
+  "id": "routing/provider-filter-admits-the-measured-effort-on-the-selected-deployment",
+  "source": "embedded catalogue routing agrees with the TypeScript public SDK > provider filter admits the measured effort on the selected deployment",
   "authority": "differential-routing",
   "credentials": {
     "AGNES_API_KEY": "obvious-offline-fixture-key",
@@ -26,17 +26,46 @@
     {
       "operation": "responses.create",
       "body": {
-        "model": "fixture/effort-intersection",
+        "model": "fixture/effort-selection",
         "input": "Hello",
         "store": false
+      },
+      "headers": {
+        "x-tokedex-provider": "deepinfra"
+      },
+      "providers": [
+        "deepinfra"
+      ]
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "meta-models/Muse-Glimmer-30B",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
       }
     }
   ],
-  "upstream": [],
   "expect": {
-    "accepted": false,
-    "dispatches": 0,
-    "status": 404
+    "accepted": true,
+    "dispatches": 1
   },
   "generatedClocks": [
     "completed_at",

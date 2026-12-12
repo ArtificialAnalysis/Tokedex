@@ -291,7 +291,7 @@ export function codingAgentApis(id: CodingAgentId): readonly ClientApi[] {
 }
 
 // Providers count the requested output against the context window, so an output cap leaves
-// half the window for the prompt. `fallback` is what the agent sends when it is given no cap.
+// half the window for the prompt. Use the client's fallback only when the window is known.
 function outputCap(profile: CatalogueClientProfile | undefined, fallback?: number): number | undefined {
   const max = profile?.maxOutputTokens ?? fallback;
   const context = profile?.contextWindowTokens;
@@ -307,14 +307,20 @@ function agentFidelityMode(id: CodingAgentId, profile?: CatalogueClientProfile):
 function usesRankedEffort(id: CodingAgentId, row: CatalogueModelRow | undefined, api: ClientApi): boolean {
   if (id === 'copilot') return api === 'messages' && row?.kind === 'model-group' && !row.clientDialects.includes(CLIENT_DIALECTS.chat);
   const profile = row?.clientProfiles?.[CLIENT_DIALECTS.responses];
-  if (api !== 'responses' || row?.kind !== 'model-group' || row.clientDialects.includes(CLIENT_DIALECTS.chat) || !profile) return false;
-  if (id === 'cline') return profile.providerDialectIds.length > 0 && profile.providerDialectIds.every((dialect) => dialect === CLIENT_DIALECTS.chat);
-  return id === 'deepseek-harness' && thinkingEffort(profile.reasoningEfforts) !== undefined
+  if (api !== 'responses' || row?.kind !== 'model-group' || !profile) return false;
+  const hasChat = row.clientDialects.includes(CLIENT_DIALECTS.chat);
+  if (id === 'cline') {
+    const chatEfforts = row.clientProfiles?.[CLIENT_DIALECTS.chat]?.reasoningEfforts ?? [];
+    return (!hasChat || lacksSupportedEffort(id, chatEfforts))
+      && profile.providerDialectIds.length > 0 && profile.providerDialectIds.every((dialect) => dialect === CLIENT_DIALECTS.chat);
+  }
+  return id === 'deepseek-harness' && !hasChat && thinkingEffort(profile.reasoningEfforts) !== undefined
     && profile.providerDialectIds.some((dialect) => dialect !== CLIENT_DIALECTS.responses);
 }
 
 function compatibleAgentApi(id: CodingAgentId, row: CatalogueModelRow | undefined, api: ClientApi): boolean {
   const profile = row?.clientProfiles?.[CLIENT_DIALECTS[api]];
+  if (profile?.functionTools === false) return false;
   if (id === 'copilot' && api === 'messages') return usesRankedEffort(id, row, api);
   if (id === 'cline' && api === 'responses') return usesRankedEffort(id, row, api);
   // Kimi Chat always sends a cache key. Use its native reasoning replay on default-only
@@ -332,7 +338,7 @@ function compatibleAgentApi(id: CodingAgentId, row: CatalogueModelRow | undefine
   // without a ranked effort only accepts the default, which Kimi leaves unset on Responses.
   if (id === 'kimi-code' && api === 'messages' && row?.kind === 'model-group' && profile.reasoningEfforts.length === 0) return false;
   if (usesRankedEffort(id, row, api)) return true;
-  if (thinkingEffort(profile.reasoningEfforts) !== undefined && thinkingEffort(agentThinkingEfforts(id, profile.reasoningEfforts)) === undefined) return false;
+  if (lacksSupportedEffort(id, profile.reasoningEfforts)) return false;
   const providers = profile.providerDialectIds;
   // These Pi-based Responses adapters add an automatic reasoning summary; translated
   // routes do not offer that control. Their Chat setup can retain effort without it.
@@ -406,6 +412,10 @@ function agentThinkingEfforts(id: CodingAgentId, efforts: readonly string[]): re
   return efforts.filter((effort) => effort !== 'none'
     && (id !== 'cline' || ['low', 'medium', 'high', 'xhigh'].includes(effort))
     && ((id !== 'claude-code' && id !== 'mirror') || effort !== 'minimal'));
+}
+
+function lacksSupportedEffort(id: CodingAgentId, efforts: readonly string[]): boolean {
+  return thinkingEffort(efforts) !== undefined && thinkingEffort(agentThinkingEfforts(id, efforts)) === undefined;
 }
 
 /** Prefer a moderate admitted effort; a narrower catalogue always wins over this preference. */
@@ -514,7 +524,9 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
     : row?.kind === 'custom'
       ? `Thinking starts at ${effort}. The gateway can send ${efforts.join(', ')}. The provider model may reject some levels.`
       : `Thinking starts at ${effort}. Supported efforts: ${efforts.join(', ')}.`;
-  const choiceNote = id !== 'codex' && profile?.requiresExplicitToolChoice
+  const choiceNote = id === 'claude-code' && profile?.requiresExplicitToolChoice
+    ? `For a single shell command, name Bash on the first turn and resume the session with tool choice disabled to report its output. See ${base}/docs/coding-agents#when-the-model-requires-a-named-tool.`
+    : id !== 'codex' && profile?.requiresExplicitToolChoice
     ? 'This route requires an explicit tool choice. Configure the client to require a tool or name one when it needs a tool, and to disable tool selection when it should answer.'
     : null;
   const setup = (tagged: boolean, methods: readonly SetupMethod[], note: string | null = null): AgentSetup => ({
@@ -527,6 +539,9 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
     return setup(false, [plain('settings', 'Choose another model or agent', 'text', agentNoAuthorizedModel(id))]);
   }
   if (row !== undefined && !codingAgentSupportsModel(id, row)) {
+    if (row.clientDialects.length > 0 && row.clientDialects.every((dialect) => profiles?.[dialect]?.functionTools === false)) {
+      return setup(false, [plain('settings', 'Choose another model', 'text', 'This model cannot call the tools a coding agent needs. Choose another model.')]);
+    }
     const reason = id === 'codex' && profile?.requiresExplicitToolChoice
       ? 'Codex requests automatic tool selection. This route requires the client to name or require a tool.'
       : id === 'codex' ? 'Codex requires support for tool namespaces and compatible thinking settings on OpenAI Responses.'
@@ -855,6 +870,10 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
     }
     case 'grok-build': {
       const key = modelConfigKey(model);
+      // Some Chat providers default to a completion too short even for the reasoning
+      // before a tool call. Grok applies this setting to Chat and Responses alike.
+      const chatOnly = profile?.providerDialectIds.length === 1 && profile.providerDialectIds[0] === CLIENT_DIALECTS.chat;
+      const maxOutput = outputCap(profile, chatOnly && effort !== undefined ? 8192 : undefined);
       // --tools Shell still exposes background jobs and MCP helpers in the unified client.
       const launch = singleTool
         ? 'grok --tools Shell --disallowed-tools Await,GetMcpTools,ListMcpResources,FetchMcpResource,CallMcpTool --disable-web-search'
@@ -874,6 +893,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
         `base_url = ${JSON.stringify(`${base}/v1`)}`,
         `api_backend = ${JSON.stringify(api === 'responses' ? 'responses' : 'chat_completions')}`,
         'reasoning_summary = "none"',
+        ...(maxOutput === undefined ? [] : [`max_completion_tokens = ${maxOutput}`]),
         ...(effort === undefined ? [] : [`reasoning_efforts = ${JSON.stringify(efforts)}`]),
         `env_key = "${KEY_VARIABLE}"`,
         `extra_headers = { "${TAGS_HEADER}" = "${tag}" }`,

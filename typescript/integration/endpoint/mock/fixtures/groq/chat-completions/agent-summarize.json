@@ -45,6 +45,44 @@
         "reasoning_effort": "high"
       },
       "status": 200
+    },
+    "openai/gpt-oss-20b": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "**Conversation Summary (Detailed)**  \n1. **System (Developer) Message**  \n   The developer instructed the assistant to use the shell tool exactly once to execute the command `printf AA_MATRIX_TOOL_731`. The assistant was told to read the command’s stdout and then reply with the text `AA_MATRIX_TOOL_731` followed by the statement that 97 is prime.  \n2. **User Message**  \n   The user requested: “Please create a detailed summary of the conversation so far. The history is being compacted. Preserve the exact shell command, expected identifier and the pending final answer in a short checkpoint. Do not execute the command or call tools.”\n\n**Checkpoint (Short)**  \n- **Exact shell command**: `printf AA_MATRIX_TOOL_731`  \n- **Expected identifier**: `AA_MATRIX_TOOL_731`  \n- **Pending final answer**: `AA_MATRIX_TOOL_731` and the statement that 97 is prime.",
+              "reasoning": "We have a user who wants to create a detailed summary of the conversation so far, with a short checkpoint. They also specify not to execute the command or call tools. So we must not run the shell command. Instead, we provide a summary. The user wants a checkpoint containing the exact shell command, the expected identifier and the pending final answer. The final answer hasn't yet been given. So we must preserve the conversation, note that we haven't executed the command. The summary should be detailed: the conversation so far, with the user instructions, and the assistant's previous responses, including the user request to run printf and read stdout, but not executed yet. Then a checkpoint with the exact command, the expected identifier, and the pending final answer: \"AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n\nWe must preserve the exact shell command, i.e., `printf AA_MATRIX_TOOL_731`. We must not execute it. The pending final answer is presumably \"AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n\nSo we need to produce a summary, and a short checkpoint.\n\nWe must not call any tools. So we just give the summary and checkpoint.\n\nAlso we must preserve the exact shell command. So include backticks or quoting. The identifier is \"AA_MATRIX_TOOL_731\". And the final answer pending is that we should output that string plus the statement that 97 is prime.\n\nThe conversation:\n\n1. The user says: Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\n\n2. The assistant: \"You are ChatGPT, a large language model trained by OpenAI...\" (some system message). Actually the conversation includes system messages and the user request. Then we had the system: \"Use the shell tool exactly once...\" Wait, no: The system message is the instruction \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" That appears to be the system message from the developer. Then the user says \"Please create a detailed summary ...\". So the assistant must respond to the user request to summarize conversation.\n\nThus the conversation so far: system message from developer gave instruction to run shell. Then user asked for summary.\n\nWe need to produce a summary including the entire conversation.\n\nBut we must preserve the exact shell command, the identifier, pending final answer.\n\nThus we produce a detailed summary: include system message (developer instruction), user message requesting summary. And mention that we haven't executed the shell command.\n\nAnd then a short checkpoint: we can format like:\n\nCheckpoint:\n\n- Shell command: `printf AA_MATRIX_TOOL_731`\n- Expected identifier: AA_MATRIX_TOOL_731\n- Pending final answer: \"AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n\nWe must not include anything else.\n\nAlso the user said \"Preserve the exact shell command, expected identifier and the pending final answer in a short checkpoint. Do not execute the command or call tools.\" So we should comply.\n\nThus the answer is the summary and the checkpoint.\n\nWe must not mention any additional commentary. Just the summary and the checkpoint.\n\nLet's craft a detailed summary:\n\n- System message: Developer gave the instruction to use shell tool exactly once to run printf AA_MATRIX_TOOL_731, read stdout, reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\n\n- User message: \"Use the shell tool exactly once to run ...\". That was system, then the user says: \"Please create a detailed summary...\".\n\nActually let's structure:\n\n- The conversation started with the system message giving the instruction. Then the user requested the summary. There's no assistant reply yet.\n\nWe need to produce the summary as a single message.\n\nOk, let's produce the final answer.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_df91d9fb270956f5",
+        "model": "openai/gpt-oss-20b",
+        "object": "chat.completion",
+        "system_fingerprint": "fp_mock_df91d9fb270956f5",
+        "usage": {
+          "completion_time": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_time": 0,
+          "prompt_tokens": 0,
+          "queue_time": 0,
+          "total_time": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

@@ -232,9 +232,12 @@ def placement(
 
 
 def accepted_efforts(
-    group: Json, deployments: Mapping[str, Json], domains: Mapping[str, Json]
+    group: Json,
+    deployments: Mapping[str, Json],
+    domains: Mapping[str, Json],
+    ids: list[str] | None = None,
 ) -> set[str]:
-    """Rank labelled efforts shared by all members and disabled reasoning on any capable member."""
+    """Efforts admitted by the Group ceiling and at least one selected deployment."""
 
     def values(operation: Json) -> set[str]:
         sets: list[set[str]] = [
@@ -247,9 +250,8 @@ def accepted_efforts(
         return sets[0].intersection(*sets[1:]) if sets else set()
 
     ceiling = values(group["operation"])
-    common = ceiling.copy()
-    can_disable = False
-    for key in group.get("_effortDeploymentIds", group["deploymentIds"]):
+    supported: set[str] = set()
+    for key in ids if ids is not None else group["deploymentIds"]:
         operation = next(
             (
                 operation
@@ -258,12 +260,8 @@ def accepted_efforts(
             ),
             Json(),
         )
-        efforts = values(operation)
-        common &= efforts
-        can_disable |= "none" in efforts
-    if can_disable and "none" in ceiling:
-        common.add("none")
-    return common
+        supported.update(values(operation))
+    return ceiling & supported
 
 
 def request_basis(request: Json | None) -> Basis:
@@ -328,7 +326,12 @@ def rank(
         and reads_metric
         and any("rankingVariantId" not in member for member in members.values())
     )
-    accepted = {group["groupId"]: accepted_efforts(group, deployments, domains) for group in groups}
+    accepted = {
+        group["groupId"]: accepted_efforts(
+            group, deployments, domains, (ready_ids(group) or None) if aware and ready_ids else None
+        )
+        for group in groups
+    }
     requested = request_basis(request)
     dropped_budget: set[str] = set()
     dropped_effort: set[str] = set()
@@ -428,8 +431,7 @@ def rank(
                         continue
                     ids: list[str] = []
                     for key in ready[group["groupId"]]:
-                        member = {**group, "_effortDeploymentIds": [key]}
-                        if "none" in accepted_efforts(member, deployments, domains):
+                        if "none" in accepted_efforts(group, deployments, domains, [key]):
                             ids.append(key)
                     if ids:
                         candidates.append(

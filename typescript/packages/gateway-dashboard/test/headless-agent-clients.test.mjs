@@ -168,6 +168,12 @@ test('DeepSeek Harness runs a command without a description using the documented
   }
 });
 
+test('Grok Build sends an output budget on both Responses turns of a Chat-backed reasoning router', async () => {
+  const { toolTurns } = await runGeneratedSetup('grok-build', AGENTS['grok-build'], 'responses', ['high'], true,
+    { contextWindowTokens: 8192, maxOutputTokens: undefined });
+  for (const { body } of toolTurns) assert.equal(body.max_output_tokens, 4096);
+});
+
 test('Grok Build completes a Chat tool turn when optional usage counters are null', async () => {
   await runGeneratedSetup('grok-build', {
     ...AGENTS['grok-build'],

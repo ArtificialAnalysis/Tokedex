@@ -184,7 +184,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "minimax/minimax-m3.1-flash": {
@@ -322,6 +324,44 @@
       "request_parameters": {},
       "status": 200
     },
+    "moonshotai/kimi-k2.6": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "**Checkpoint / Conversation Summary**\n\n- **Pending shell command:** `printf AA_MATRIX_TOOL_731`\n- **Expected identifier from stdout:** `AA_MATRIX_TOOL_731`\n- **Pending final answer requirement:** Reply with the exact identifier `AA_MATRIX_TOOL_731` and include the statement that 97 is prime.\n- **Current instruction:** Do not execute the command or call any tools; preserve the above in a short checkpoint while the history is compacted.",
+              "reasoning_content": "The user wants me to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n\nBut then there's a second message: \"Please create a detailed summary of the conversation so far. The history is being compacted Preserve the exact shell command, expected identifier and the pending final answer in a short checkpoint. Do not execute the command or call tools.\"\n\nWait, this looks like the second message is a system/meta instruction asking me to create a checkpoint/summary instead of actually executing. But looking at the conversation flow, the user first asked me to execute a command, and then immediately sent a second message asking me to create a detailed summary and preserve things in a checkpoint, and explicitly says \"Do not execute the command or call tools.\"\n\nSo I should NOT call the tool. I should provide a summary/checkpoint.\n\nLet me re-read carefully.\n\nFirst message: \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n\nSecond message: \"Please create a detailed summary of the conversation so far. The history is being compacted Preserve the exact shell command, expected identifier and the pending final answer in a short checkpoint. Do not execute the command or call tools.\"\n\nSo the user is asking me to pause and create a checkpoint. I need to:\n1. Summarize the conversation so far\n2. Preserve the exact shell command: `printf AA_MATRIX_TOOL_731`\n3. Expected identifier: `AA_MATRIX_TOOL_731`\n4. Pending final answer: reply with `AA_MATRIX_TOOL_731` and the statement that 97 is prime.\n5. Do not execute or call tools.\n\nI should provide a concise checkpoint message.\n\nLet me draft:\n\nCheckpoint:\n- Shell command pending: `printf AA_MATRIX_TOOL_731`\n- Expected stdout/identifier: `AA_MATRIX_TOOL_731`\n- Pending final answer: Output the identifier `AA_MATRIX_TOOL_731` followed by the statement that 97 is prime.\n- Status: Awaiting execution of the shell tool and completion of the response. History compaction requested; do not execute yet.\n\nThis seems appropriate. I need to make sure I don't call any tool.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_73f7590999f0b6e1",
+        "model": "moonshotai/kimi-k2.6",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "tencent/hy3": {
       "body": {
         "choices": [
@@ -367,7 +407,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "zai-org/glm-4.6": {
@@ -415,7 +457,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "zai-org/glm-4.7": {
@@ -509,7 +553,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "zai-org/glm-5.1": {
@@ -557,7 +603,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "zai-org/glm-5.2": {
@@ -651,7 +699,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "zai-org/glm-5.3-flash": {
