@@ -12,13 +12,21 @@ const candidate = { version: '1.2.4-rc.2', channel: 'prerelease', stable: '1.2.3
 const push = { event: 'push', ref: 'refs/heads/main', badge: '1.2.3', image: '1.2.3' };
 const previous = { ...stable, version: '1.2.2', stable: '1.2.2' };
 
-test('only a new manifest on main requests publication', () => {
+test('a release merge waits for the operator, and only its matching tag can publish', () => {
   assert.deepEqual(plan(push), { tag: '', publish: false });
-  assert.deepEqual(plan({ ...push, previous, current: stable }), { tag: 'v1.2.3', publish: true });
   assert.deepEqual(plan({ ...push, previous: stable, current: { ...stable } }), { tag: '', publish: false });
-  assert.deepEqual(plan({ ...push, previous: stable, current: candidate }), { tag: 'v1.2.4-rc.2', publish: true });
+  for (const [before, current] of [[undefined, stable], [previous, stable], [stable, candidate]]) {
+    const merge = { ...push, previous: before, current };
+    const tag = 'v' + current.version;
+    assert.deepEqual(plan(merge), { tag: '', publish: false, waiting: tag });
+    assert.deepEqual(plan({ ...merge, ref: 'refs/tags/' + tag }), { tag, publish: true });
+    assert.throws(() => plan({ ...merge, ref: 'refs/tags/v1.2.9' }), /matching version/);
+    assert.throws(() => plan({ ...merge, ref: 'refs/heads/other' }), /matching version/);
+  }
+  for (const current of [stable, undefined]) {
+    assert.throws(() => plan({ ...push, previous: current, current, ref: 'refs/tags/v1.2.3' }), /new release/);
+  }
   assert.throws(() => plan({ ...push, previous: stable }), /delete/);
-  assert.throws(() => plan({ ...push, ref: 'refs/heads/other', current: stable }), /main/);
 });
 
 test('PRs and manual dispatches only rehearse', () => {
@@ -89,11 +97,13 @@ test('only the wheel and sdist count towards PyPI verification, including an RC 
   assert.throws(() => artifacts('pypi', directory, 'v1.2.4'), /wheel/);
 });
 
-test('reserve and finish use the same immutable tag and never promote a candidate to latest', () => {
+test('only the local start writes the tag, and retries never promote a candidate to latest', () => {
   for (const current of [candidate, stable]) {
     const tag = 'v' + current.version;
     const sha = 'a'.repeat(40);
     const prerelease = current.channel === 'prerelease';
+    let main = 'b'.repeat(40);
+    let merged = false;
     let reserved = false;
     let released = false;
     const request = (...args) => {
@@ -101,7 +111,8 @@ test('reserve and finish use the same immutable tag and never promote a candidat
         if (args[2].includes('/tags?')) return reserved ? tag + '\t' + sha : '';
         return released ? tag : '';
       }
-      if (args[1].endsWith('/pulls')) return JSON.stringify([{ merged_at: 'now', merge_commit_sha: sha,
+      if (args[1].endsWith('/commits/main')) return main;
+      if (args[1].endsWith('/pulls')) return JSON.stringify(!merged ? [] : [{ merged_at: 'now', merge_commit_sha: sha,
         base: { ref: 'main' }, head: { ref: 'export/aa-router', repo: { full_name: 'ArtificialAnalysis/Tokedex' } } }]);
       if (args[1].endsWith('/releases/latest')) return JSON.stringify({ tag_name: 'v1.2.3' });
       if (args.includes('POST')) {
@@ -119,8 +130,19 @@ test('reserve and finish use the same immutable tag and never promote a candidat
     };
     const run = command => publishRelease(command, { current, tag, sha }, request);
     assert.throws(() => run('finish'), /Missing reserved/);
-    run('reserve');
-    run('reserve');
+    assert.throws(() => run('start'), /merged export/);
+    merged = true;
+    assert.throws(() => run('start'), /main has changed/);
+    main = sha;
+    assert.match(run('preview'), /Would create/);
+    assert.throws(() => run('verify'), /Missing reserved/);
+    assert.equal(reserved, false);
+    assert.match(run('start'), /Created/);
+    assert.match(run('start'), /already exists/);
+    merged = false;
+    assert.throws(() => run('verify'), /merged export/);
+    merged = true;
+    run('verify');
     assert.equal(released, false);
     run('finish');
     run('finish');

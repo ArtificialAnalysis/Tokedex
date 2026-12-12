@@ -58,7 +58,7 @@ jobs:
         if: inputs.publish
         run: npm install --global npm@11.21.2
       - name: Publish npm packages
-        if: inputs.publish && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: inputs.publish && github.event_name == 'push' && github.event.created && github.ref == format('refs/tags/{0}', inputs.tag)
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: node scripts/npm-release.mjs publish "$RUNNER_TEMP/npm-release"

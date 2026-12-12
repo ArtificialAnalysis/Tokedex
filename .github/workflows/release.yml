@@ -3,6 +3,7 @@ name: Tokedex release
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
     branches: [main]
     paths:
@@ -20,17 +21,22 @@ permissions:
   contents: read
 
 concurrency:
-  group: tokedex-release-${{ github.event_name == 'push' && 'main' || github.run_id }}
+  group: tokedex-release-${{ github.event_name == 'push' && github.ref_type == 'tag' && 'publish' || github.run_id }}
   cancel-in-progress: false
 
 jobs:
   plan:
     if: >-
       github.repository == 'ArtificialAnalysis/Tokedex' &&
+      (github.event_name != 'push' || github.ref == 'refs/heads/main' || (github.event.created && !github.event.deleted)) &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
+      waiting: ${{ steps.plan.outputs.waiting }}
       tag: ${{ steps.plan.outputs.tag }}
       publish: ${{ steps.plan.outputs.publish }}
     steps:
@@ -45,83 +51,49 @@ jobs:
           DRY_VERSION: ${{ inputs.version }}
         run: node .github/release.mjs plan
 
-  reserve:
-    needs: plan
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.plan.outputs.publish == 'true'
-    environment: release-tags
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-      # Protected version tags require a dedicated identity. Scope the
-      # installation token to this repository and the reservation job only.
-      - name: Request the release App token
-        id: app
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
-        with:
-          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: read
-      - name: Reserve the version on the merged export
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-        run: node .github/release.mjs reserve
-
   npm:
-    needs: [plan, reserve]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.tag != '' &&
-      (needs.reserve.result == 'success' || needs.plan.outputs.publish == 'false')
+    needs: plan
+    if: needs.plan.outputs.tag != ''
     uses: ./.github/workflows/npm-publish.yml
     with:
       tag: ${{ needs.plan.outputs.tag }}
-      publish: ${{ needs.reserve.result == 'success' }}
+      publish: ${{ needs.plan.outputs.publish == 'true' }}
     secrets:
-      NPM_TOKEN: ${{ github.event_name == 'push' && secrets.NPM_TOKEN || '' }}
+      NPM_TOKEN: ${{ needs.plan.outputs.publish == 'true' && secrets.NPM_TOKEN || '' }}
 
   pypi:
-    needs: [plan, reserve]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.tag != '' &&
-      (needs.reserve.result == 'success' || needs.plan.outputs.publish == 'false')
+    needs: plan
+    if: needs.plan.outputs.tag != ''
     uses: ./.github/workflows/pypi-publish.yml
     with:
       tag: ${{ needs.plan.outputs.tag }}
-      publish: ${{ needs.reserve.result == 'success' }}
+      publish: ${{ needs.plan.outputs.publish == 'true' }}
     secrets:
-      PYPI_API_TOKEN: ${{ github.event_name == 'push' && secrets.PYPI_API_TOKEN || '' }}
+      PYPI_API_TOKEN: ${{ needs.plan.outputs.publish == 'true' && secrets.PYPI_API_TOKEN || '' }}
 
   crates:
-    needs: [plan, reserve]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.tag != '' &&
-      (needs.reserve.result == 'success' || needs.plan.outputs.publish == 'false')
+    needs: plan
+    if: needs.plan.outputs.tag != ''
     uses: ./.github/workflows/crates-publish.yml
     with:
       tag: ${{ needs.plan.outputs.tag }}
-      publish: ${{ needs.reserve.result == 'success' }}
+      publish: ${{ needs.plan.outputs.publish == 'true' }}
     secrets:
-      CARGO_REGISTRY_TOKEN: ${{ github.event_name == 'push' && secrets.CARGO_REGISTRY_TOKEN || '' }}
+      CARGO_REGISTRY_TOKEN: ${{ needs.plan.outputs.publish == 'true' && secrets.CARGO_REGISTRY_TOKEN || '' }}
 
   gateway:
-    needs: [plan, reserve]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.tag != '' &&
-      (needs.reserve.result == 'success' || needs.plan.outputs.publish == 'false')
+    needs: plan
+    if: needs.plan.outputs.tag != ''
     uses: ./.github/workflows/gateway-publish.yml
     with:
       tag: ${{ needs.plan.outputs.tag }}
-      publish: ${{ needs.reserve.result == 'success' }}
+      publish: ${{ needs.plan.outputs.publish == 'true' }}
     secrets:
-      DOCKERHUB_TOKEN: ${{ github.event_name == 'push' && secrets.DOCKERHUB_TOKEN || '' }}
+      DOCKERHUB_TOKEN: ${{ needs.plan.outputs.publish == 'true' && secrets.DOCKERHUB_TOKEN || '' }}
 
   finish:
-    needs: [reserve, npm, pypi, crates, gateway]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.reserve.result == 'success'
+    needs: [plan, npm, pypi, crates, gateway]
+    if: github.event_name == 'push' && github.ref == format('refs/tags/{0}', needs.plan.outputs.tag) && needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -137,11 +109,13 @@ jobs:
         run: node .github/release.mjs finish
 
   docs:
-    # A manual rehearsal on main must never satisfy the production check.
-    name: ${{ github.event_name == 'push' && 'Tokedex docs ready' || 'Tokedex rehearsal' }}
+    # Only the verified tag run can clear the check on a release merge.
+    # A manual rehearsal must never satisfy the production check.
+    name: ${{ github.event_name != 'push' && 'Tokedex rehearsal' || needs.plan.outputs.waiting != '' && 'Awaiting release tag' || 'Tokedex docs ready' }}
     needs: [plan, npm, pypi, crates, gateway, finish]
     if: >-
       always() && github.repository == 'ArtificialAnalysis/Tokedex' &&
+      (github.event_name != 'push' || github.ref == 'refs/heads/main' || (github.event.created && !github.event.deleted)) &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 5

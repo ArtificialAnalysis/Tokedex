@@ -68,7 +68,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Publish SDK crate family to crates.io
-        if: inputs.publish && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: inputs.publish && github.event_name == 'push' && github.event.created && github.ref == format('refs/tags/{0}', inputs.tag)
         working-directory: ${{ runner.temp }}/crates-source/rust
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}

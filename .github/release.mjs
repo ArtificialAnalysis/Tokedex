@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { isInvokedAsMain } from '../typescript/scripts/invoked-as-main.mjs';
 
@@ -48,7 +48,7 @@ export function requireExport(pulls, sha) {
 
 export function plan({ previous, current, badge, image, event, ref, dryVersion }) {
   const push = event === 'push';
-  if (push && ref !== 'refs/heads/main') throw new Error('Only main can publish');
+  const main = push && ref === 'refs/heads/main';
   if (previous && !current) throw new Error('Do not delete release.json');
   const tag = current && validate(current, badge, image);
   if (event === 'workflow_dispatch') {
@@ -60,12 +60,15 @@ export function plan({ previous, current, badge, image, event, ref, dryVersion }
       (current.channel === 'prerelease' && current.stable !== previous.stable))) {
       throw new Error('Invalid release progression');
     }
+    if (main) return { tag: '', publish: false, waiting: tag };
+    if (push && ref !== 'refs/tags/' + tag) throw new Error('Expected a matching version tag');
     return { tag, publish: push };
   }
   if (previous && (previous.channel !== current.channel || previous.stable !== current.stable)) {
     throw new Error('Do not rewrite an existing release');
   }
-  if (push) return { tag: '', publish: false };
+  if (main) return { tag: '', publish: false };
+  if (push) throw new Error('A tag requires a new release manifest');
   // A workflow PR exercises every build, including prerelease version conversion.
   const [major, minor, patch] = parse(badge).order;
   const version = [major, minor, patch + 1n].join('.') + '-rc.1';
@@ -78,44 +81,85 @@ const api = (path, request = gh) => JSON.parse(request('api', 'repos/' + repo + 
 const manifest = ref => git('ls-tree', ref, '--', 'release.json')
   ? JSON.parse(git('show', ref + ':release.json')) : undefined;
 
-function run(command) {
-  const { GITHUB_REF: ref, GITHUB_SHA: sha, GITHUB_EVENT_NAME: event } = process.env;
-  const current = manifest('HEAD');
+function inputs(sha) {
+  const current = manifest(sha);
   if (current === null) throw new Error('Invalid release manifest');
-  const previous = manifest('HEAD^');
-  const badge = readFileSync('docs-website/src/lib/nav-data.mjs', 'utf8').match(/SITE_VERSION = "v([^"]+)"/u)?.[1];
-  const image = readFileSync('helm/tokedex/values.yaml', 'utf8').match(/^  tag: "([^"]+)"$/mu)?.[1];
+  const previous = manifest(sha + '^');
+  const badge = git('show', sha + ':docs-website/src/lib/nav-data.mjs').match(/SITE_VERSION = "v([^"]+)"/u)?.[1];
+  const image = git('show', sha + ':helm/tokedex/values.yaml').match(/^  tag: "([^"]+)"$/mu)?.[1];
+  return { previous, current, badge, image };
+}
+
+// Read the merged files directly from Git. The operator can stay on the export
+// branch and a dirty working tree cannot change the tag or its target.
+function start(args) {
+  const [version, option] = args;
+  if (args.length !== 1 && !(args.length === 2 && option === '--dry-run')) {
+    throw new Error('Usage: node .github/release.mjs start VERSION [--dry-run]');
+  }
+  parse(version);
+  git('fetch', '--no-tags', 'origin', 'main');
+  const sha = git('rev-parse', 'FETCH_HEAD');
+  const data = inputs(sha);
+  const { waiting } = plan({ ...data, ref: 'refs/heads/main', event: 'push' });
+  if (waiting !== 'v' + version) throw new Error('Expected a new release of v' + version + ' on main');
+  const action = option ? 'preview' : 'start';
+  const result = publishRelease(action, { current: data.current, tag: waiting, sha }, gh);
+  console.log(result);
+}
+
+function run(command, ...args) {
+  if (command === 'start') return start(args);
+  const { GITHUB_REF: ref, GITHUB_SHA: sha, GITHUB_EVENT_NAME: event } = process.env;
   if (process.env.GITHUB_REPOSITORY !== repo || git('rev-parse', 'HEAD') !== sha) throw new Error('Wrong checkout');
-  const { tag, publish } = plan({ previous, current, badge, image, event, ref, dryVersion: process.env.DRY_VERSION });
+  const data = inputs(sha);
+  const { current } = data;
+  const { tag, publish, waiting = '' } = plan({ ...data, event, ref, dryVersion: process.env.DRY_VERSION });
   if (command === 'plan') {
-    // Don't let a later docs-only merge promote an unfinished release.
-    if (event === 'push' && current && !publish) {
+    if (publish) {
+      publishRelease('verify', { current, tag, sha }, gh);
+    } else if (waiting) {
+      const instruction = 'After review, run in Tokedex: node .github/release.mjs start ' + current.version;
+      console.log(instruction);
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, instruction + '\n');
+    } else if (event === 'push' && current) {
+      // Don't let a later docs-only merge promote an unfinished release.
       const released = api('releases/tags/v' + current.version);
       if (released.draft || released.prerelease !== (current.channel === 'prerelease')) {
         throw new Error('Finish publishing the previous release first');
       }
     }
-    console.log(tag ? (publish ? 'Release ' : 'Dry run ') + tag : 'Ordinary merge. No release.');
-    appendFileSync(process.env.GITHUB_OUTPUT, 'tag=' + tag + '\npublish=' + publish + '\n');
+    if (!waiting) console.log(tag ? (publish ? 'Release ' : 'Dry run ') + tag : 'Ordinary merge. No release.');
+    appendFileSync(process.env.GITHUB_OUTPUT, 'tag=' + tag + '\npublish=' + publish + '\nwaiting=' + waiting + '\n');
     return;
   }
-  if (!publish || !tag) throw new Error('This event cannot publish');
-  publishRelease(command, { current, tag, sha }, gh);
+  if (command !== 'finish' || !publish || !tag) throw new Error('This event cannot publish');
+  publishRelease('finish', { current, tag, sha }, gh);
 }
 
 export function publishRelease(command, { current, tag, sha }, request) {
   const tags = new Map(request('api', '--paginate', 'repos/' + repo + '/tags?per_page=100',
     '--jq', '.[] | [.name,.commit.sha] | @tsv').split('\n').filter(line => /^v\d/u.test(line)).map(line => line.split('\t')));
   const exists = checkTag(tag, tags, sha);
-  if (command === 'reserve') {
+  if (command !== 'finish') {
     requireExport(api('commits/' + sha + '/pulls', request), sha);
     if (current.channel === 'prerelease' && api('releases/latest', request).tag_name !== 'v' + current.stable) {
       throw new Error('Prereleases must preserve the latest stable version');
     }
-    if (!exists) request('api', '--method', 'POST', 'repos/' + repo + '/git/refs', '-f', 'ref=refs/tags/' + tag, '-f', 'sha=' + sha);
-    return;
+    if (command === 'verify') {
+      if (!exists) throw new Error('Missing reserved tag');
+      return;
+    }
+    if (command !== 'start' && command !== 'preview') throw new Error('Unknown action');
+    if (request('api', 'repos/' + repo + '/commits/main', '--jq', '.sha') !== sha) {
+      throw new Error('Tokedex main has changed. Check the merged export before retrying.');
+    }
+    if (exists) return tag + ' already exists on ' + sha + '. Check the original Actions run.';
+    if (command === 'preview') return 'Would create ' + tag + ' on ' + sha;
+    request('api', '--method', 'POST', 'repos/' + repo + '/git/refs', '-f', 'ref=refs/tags/' + tag, '-f', 'sha=' + sha);
+    return 'Created ' + tag + ' on ' + sha + '. Follow https://github.com/' + repo + '/actions/workflows/release.yml';
   }
-  if (command !== 'finish' || !exists) throw new Error('Missing reserved tag');
+  if (!exists) throw new Error('Missing reserved tag');
   const prerelease = current.channel === 'prerelease';
   const releases = request('api', '--paginate', 'repos/' + repo + '/releases?per_page=100',
     '--jq', '.[] | select(.draft == false) | .tag_name').split('\n');
@@ -127,4 +171,4 @@ export function publishRelease(command, { current, tag, sha }, request) {
   if (release.draft || release.prerelease !== prerelease) throw new Error('Unexpected release channel');
 }
 
-if (isInvokedAsMain(import.meta.url)) run(process.argv[2]);
+if (isInvokedAsMain(import.meta.url)) run(...process.argv.slice(2));

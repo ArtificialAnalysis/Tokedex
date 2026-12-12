@@ -127,7 +127,7 @@ jobs:
   publish:
     name: Publish tested gateway images
     needs: [source, build]
-    if: inputs.publish && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.source.outputs.version != ''
+    if: inputs.publish && github.event_name == 'push' && github.event.created && github.ref == format('refs/tags/{0}', inputs.tag) && needs.source.outputs.version != ''
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 20
     env:

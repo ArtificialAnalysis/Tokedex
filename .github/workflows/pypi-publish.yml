@@ -70,7 +70,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Publish Python SDK to PyPI
-        if: inputs.publish && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: inputs.publish && github.event_name == 'push' && github.event.created && github.ref == format('refs/tags/{0}', inputs.tag)
         env:
           UV_PUBLISH_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
         run: |
