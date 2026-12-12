@@ -51,7 +51,11 @@ export function plan({ previous, current, badge, image, event, ref, dryVersion }
   if (push && ref !== 'refs/heads/main') throw new Error('Only main can publish');
   if (previous && !current) throw new Error('Do not delete release.json');
   const tag = current && validate(current, badge, image);
-  if (current && current.version !== previous?.version && event !== 'workflow_dispatch') {
+  if (event === 'workflow_dispatch') {
+    parse(dryVersion);
+    return { tag: 'v' + dryVersion, publish: false };
+  }
+  if (current && current.version !== previous?.version) {
     if (previous && (compare(current.version, previous.version) <= 0 ||
       (current.channel === 'prerelease' && current.stable !== previous.stable))) {
       throw new Error('Invalid release progression');
@@ -64,20 +68,20 @@ export function plan({ previous, current, badge, image, event, ref, dryVersion }
   if (push) return { tag: '', publish: false };
   // A workflow PR exercises every build, including prerelease version conversion.
   const [major, minor, patch] = parse(badge).order;
-  const version = dryVersion || [major, minor, patch + 1n].join('.') + '-rc.1';
-  parse(version);
+  const version = [major, minor, patch + 1n].join('.') + '-rc.1';
   return { tag: 'v' + version, publish: false };
 }
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8' }).trim();
-const api = path => JSON.parse(gh('api', 'repos/' + repo + '/' + path));
+const api = (path, request = gh) => JSON.parse(request('api', 'repos/' + repo + '/' + path));
 const manifest = ref => git('ls-tree', ref, '--', 'release.json')
   ? JSON.parse(git('show', ref + ':release.json')) : undefined;
 
 function run(command) {
   const { GITHUB_REF: ref, GITHUB_SHA: sha, GITHUB_EVENT_NAME: event } = process.env;
   const current = manifest('HEAD');
+  if (current === null) throw new Error('Invalid release manifest');
   const previous = manifest('HEAD^');
   const badge = readFileSync('docs-website/src/lib/nav-data.mjs', 'utf8').match(/SITE_VERSION = "v([^"]+)"/u)?.[1];
   const image = readFileSync('helm/tokedex/values.yaml', 'utf8').match(/^  tag: "([^"]+)"$/mu)?.[1];
@@ -96,26 +100,30 @@ function run(command) {
     return;
   }
   if (!publish || !tag) throw new Error('This event cannot publish');
-  const tags = new Map(gh('api', '--paginate', 'repos/' + repo + '/tags?per_page=100',
+  publishRelease(command, { current, tag, sha }, gh);
+}
+
+export function publishRelease(command, { current, tag, sha }, request) {
+  const tags = new Map(request('api', '--paginate', 'repos/' + repo + '/tags?per_page=100',
     '--jq', '.[] | [.name,.commit.sha] | @tsv').split('\n').filter(line => /^v\d/u.test(line)).map(line => line.split('\t')));
   const exists = checkTag(tag, tags, sha);
   if (command === 'reserve') {
-    requireExport(api('commits/' + sha + '/pulls'), sha);
-    if (current.channel === 'prerelease' && api('releases/latest').tag_name !== 'v' + current.stable) {
+    requireExport(api('commits/' + sha + '/pulls', request), sha);
+    if (current.channel === 'prerelease' && api('releases/latest', request).tag_name !== 'v' + current.stable) {
       throw new Error('Prereleases must preserve the latest stable version');
     }
-    if (!exists) gh('api', '--method', 'POST', 'repos/' + repo + '/git/refs', '-f', 'ref=refs/tags/' + tag, '-f', 'sha=' + sha);
+    if (!exists) request('api', '--method', 'POST', 'repos/' + repo + '/git/refs', '-f', 'ref=refs/tags/' + tag, '-f', 'sha=' + sha);
     return;
   }
   if (command !== 'finish' || !exists) throw new Error('Missing reserved tag');
   const prerelease = current.channel === 'prerelease';
-  const releases = gh('api', '--paginate', 'repos/' + repo + '/releases?per_page=100',
+  const releases = request('api', '--paginate', 'repos/' + repo + '/releases?per_page=100',
     '--jq', '.[] | select(.draft == false) | .tag_name').split('\n');
   if (!releases.includes(tag)) {
-    gh('release', 'create', tag, '--repo', repo, '--verify-tag', '--generate-notes',
+    request('release', 'create', tag, '--repo', repo, '--verify-tag', '--generate-notes',
       ...(prerelease ? ['--prerelease', '--latest=false'] : ['--latest']));
   }
-  const release = api('releases/tags/' + tag);
+  const release = api('releases/tags/' + tag, request);
   if (release.draft || release.prerelease !== prerelease) throw new Error('Unexpected release channel');
 }
 

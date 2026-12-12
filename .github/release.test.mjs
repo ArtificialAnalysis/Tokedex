@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { checkTag, plan, requireExport, validate } from './release.mjs';
-import { verify } from './verify.mjs';
+import { checkTag, plan, publishRelease, requireExport, validate } from './release.mjs';
+import { artifacts, verify } from './verify.mjs';
 
 const stable = { version: '1.2.3', channel: 'stable', stable: '1.2.3' };
 const candidate = { version: '1.2.4-rc.2', channel: 'prerelease', stable: '1.2.3' };
@@ -64,4 +68,59 @@ test('registry lag retries only missing artifacts, and persistent mismatch block
   }, async () => {});
   assert.deepEqual(calls, ['a', 'b', 'b']);
   await assert.rejects(verify(items, async () => new Response('wrong'), async () => {}), /a, b/);
+});
+
+test('only the wheel and sdist count towards PyPI verification, including an RC built with uv', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'tokedex-wheel-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const names = ['tokedex-1.2.4rc2-py3-none-any.whl', 'tokedex-1.2.4rc2.tar.gz'];
+  for (const file of [...names, '.gitignore']) writeFileSync(join(directory, file), file);
+  const checks = artifacts('pypi', directory, 'v1.2.4-rc.2');
+  assert.deepEqual(checks.map(a => a.name).sort(), names);
+  for (const check of checks) {
+    const file = { filename: check.name, digests: { sha256: createHash('sha256').update(check.name).digest('hex') } };
+    assert.equal(check.url, 'https://pypi.org/pypi/tokedex/1.2.4rc2/json');
+    assert.ok(check.matches(JSON.stringify({ urls: [file] })));
+    assert.ok(!check.matches(JSON.stringify({ urls: [{ ...file, yanked: true }] })));
+  }
+  assert.throws(() => artifacts('pypi', directory, 'v1.2.4'), /wheel/);
+});
+
+test('reserve and finish use the same immutable tag and never promote a candidate to latest', () => {
+  for (const current of [candidate, stable]) {
+    const tag = 'v' + current.version;
+    const sha = 'a'.repeat(40);
+    const prerelease = current.channel === 'prerelease';
+    let reserved = false;
+    let released = false;
+    const request = (...args) => {
+      if (args.includes('--paginate')) {
+        if (args[2].includes('/tags?')) return reserved ? tag + '\t' + sha : '';
+        return released ? tag : '';
+      }
+      if (args[1].endsWith('/pulls')) return JSON.stringify([{ merged_at: 'now', merge_commit_sha: sha,
+        base: { ref: 'main' }, head: { ref: 'export/aa-router', repo: { full_name: 'ArtificialAnalysis/Tokedex' } } }]);
+      if (args[1].endsWith('/releases/latest')) return JSON.stringify({ tag_name: 'v1.2.3' });
+      if (args.includes('POST')) {
+        assert.ok(!reserved && args.includes('ref=refs/tags/' + tag) && args.includes('sha=' + sha));
+        reserved = true;
+      } else if (args[0] === 'release') {
+        assert.ok(reserved && !released && args[2] === tag && args.includes('--verify-tag'));
+        assert.equal(args.includes('--prerelease'), prerelease);
+        assert.ok(args.includes(prerelease ? '--latest=false' : '--latest'));
+        released = true;
+      } else if (args[1].endsWith('/releases/tags/' + tag)) {
+        assert.ok(released);
+        return JSON.stringify({ prerelease, draft: false });
+      } else assert.fail(args.join(' '));
+    };
+    const run = command => publishRelease(command, { current, tag, sha }, request);
+    assert.throws(() => run('finish'), /Missing reserved/);
+    run('reserve');
+    run('reserve');
+    assert.equal(released, false);
+    run('finish');
+    run('finish');
+    assert.ok(released);
+  }
 });

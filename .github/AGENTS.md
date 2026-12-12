@@ -4,7 +4,7 @@ The private repository tests and exports Tokedex. It preserves this `.github/` d
 
 ## Before the first cut
 
-In the Vercel project's Deployment Checks settings, add the GitHub check **Tokedex docs ready** for production. Keep automatic domain assignment enabled. Verify the check on an ordinary merge before merging a release export. The [Vercel integration](https://vercel.com/docs/deployment-checks) builds on main and waits for this check before assigning the production domain. The workflow needs no Vercel credentials.
+After merging the workflow setup and seeing **Tokedex docs ready** run on main, open the Vercel project’s Deployment Checks settings and add that GitHub check for production. Keep automatic domain assignment enabled. Verify the check on an ordinary merge before merging a release export. The [Vercel integration](https://vercel.com/docs/deployment-checks) builds on main and waits for this check before assigning the production domain. The workflow needs no Vercel credentials.
 
 ## Review and release
 

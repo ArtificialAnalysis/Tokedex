@@ -129,7 +129,8 @@ jobs:
         run: node .github/release.mjs finish
 
   docs:
-    name: Tokedex docs ready
+    # A manual rehearsal on main must never satisfy the production check.
+    name: ${{ github.event_name == 'push' && 'Tokedex docs ready' || 'Tokedex rehearsal' }}
     needs: [plan, npm, pypi, crates, gateway, finish]
     if: >-
       always() && github.repository == 'ArtificialAnalysis/Tokedex' &&

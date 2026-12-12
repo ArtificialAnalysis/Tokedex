@@ -24,12 +24,14 @@ export function artifacts(kind, directory, tag) {
   const sha = path => createHash('sha256').update(readFileSync(join(directory, path))).digest('hex');
   const files = readdirSync(directory);
   if (kind === 'pypi') {
-    const wheel = files.find(file => file.endsWith('.whl'));
+    // Match the upload glob. uv also creates a local .gitignore in dist.
+    const archives = files.filter(file => !file.startsWith('.'));
+    const wheel = archives.find(file => file.endsWith('.whl'));
     const python = version.replace('-rc.', 'rc').replace('-preview.', '.dev').replace('-alpha.', 'a').replace('-beta.', 'b');
-    if (!wheel?.startsWith('tokedex-' + python + '-') || !files.includes('tokedex-' + python + '.tar.gz')) {
+    if (archives.length !== 2 || !wheel?.startsWith('tokedex-' + python + '-') || !archives.includes('tokedex-' + python + '.tar.gz')) {
       throw new Error('Expected the versioned Python wheel and source distribution');
     }
-    return files.map(file => {
+    return archives.map(file => {
       const digest = sha(file);
       return { name: file, url: 'https://pypi.org/pypi/tokedex/' + python + '/json',
         matches: text => JSON.parse(text).urls.some(row => !row.yanked && row.filename === file && row.digests.sha256 === digest) };
