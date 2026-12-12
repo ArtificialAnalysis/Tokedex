@@ -24,8 +24,11 @@ test('only a new manifest on main requests publication', () => {
 test('PRs and manual dispatches only rehearse', () => {
   assert.deepEqual(plan({ ...push, event: 'pull_request', current: candidate }), { tag: 'v1.2.4-rc.2', publish: false });
   assert.deepEqual(plan({ ...push, event: 'pull_request' }), { tag: 'v1.2.4-rc.1', publish: false });
-  assert.deepEqual(plan({ ...push, event: 'workflow_dispatch', dryVersion: '1.3.0', current: stable }),
+  assert.deepEqual(plan({ ...push, event: 'workflow_dispatch', dryVersion: '1.3.0', previous, current: stable }),
     { tag: 'v1.3.0', publish: false });
+  assert.deepEqual(plan({ ...push, event: 'workflow_dispatch', dryVersion: '1.2.5-rc.1', previous: candidate,
+    current: { version: '1.2.4', stable: '1.2.4', channel: 'stable' }, badge: '1.2.4', image: '1.2.4' }),
+  { tag: 'v1.2.5-rc.1', publish: false });
 });
 
 test('rejects mismatched channels, pin drift, downgrades and invalid versions', () => {

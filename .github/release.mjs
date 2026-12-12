@@ -1,6 +1,6 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { isInvokedAsMain } from '../typescript/scripts/invoked-as-main.mjs';
 
 const repo = 'ArtificialAnalysis/Tokedex';
 const number = '(0|[1-9][0-9]*)';
@@ -127,4 +127,4 @@ export function publishRelease(command, { current, tag, sha }, request) {
   if (release.draft || release.prerelease !== prerelease) throw new Error('Unexpected release channel');
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) run(process.argv[2]);
+if (isInvokedAsMain(import.meta.url)) run(process.argv[2]);

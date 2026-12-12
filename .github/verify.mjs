@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { pathToFileURL } from 'node:url';
+import { isInvokedAsMain } from '../typescript/scripts/invoked-as-main.mjs';
 import { readRelease, releaseVersion } from '../typescript/scripts/npm-release.mjs';
 
 export function artifacts(kind, directory, tag) {
@@ -71,7 +71,7 @@ export async function verify(pending, request = fetch, wait = sleep) {
   throw new Error('Public artifacts or channels did not match: ' + pending.map(a => a.name).join(', '));
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (isInvokedAsMain(import.meta.url)) {
   const [, , kind, directory] = process.argv;
   const expected = artifacts(kind, directory, process.env.RELEASE_TAG);
   if (process.env.PUBLISH === 'true') await verify(expected);
