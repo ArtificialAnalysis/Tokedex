@@ -34,7 +34,7 @@ Each part of Tokedex builds from the merged catalogue:
 - the Python SDK, through `python/hatch_build.py`;
 - the Rust SDK, through `rust/crates/tokedex-catalogue/build.rs`.
 
-A release tag publishes them, as it does for any other change.
+The next release publishes these catalogue changes with the SDKs and gateway image.
 
 ## Provider replay tests
 

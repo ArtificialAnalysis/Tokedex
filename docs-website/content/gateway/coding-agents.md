@@ -120,6 +120,32 @@ Approve the command when prompted. The agent should run `shell` and show `gatewa
 
 ### When the model requires a named tool
 
+For a task that needs one tool round, you can set `x-tokedex-tool-once` to the exact name of the function your agent offers. Start a fresh session with the API key and model from **Connect**. Keep the agent’s approval checks on.
+
+| Agent | Where to set the header | Value |
+| --- | --- | --- |
+| Claude Code | `ANTHROPIC_CUSTOM_HEADERS` | `Bash` |
+| Cline | The provider’s `settings.headers` in `providers.json` | `run_commands` |
+| Copilot CLI | `COPILOT_PROVIDER_HEADERS` | `bash` |
+| DeepSeek Harness | The provider’s `headers` in the YAML patch | `bash` |
+| Grok Build | The model’s `extra_headers` | `Shell` |
+| Kimi Code | `KIMI_CODE_CUSTOM_HEADERS` | `Bash` |
+| Mistral Vibe | The provider’s `extra_headers` | `bash` |
+| OpenCode | The provider’s `headers` | `shell` |
+| Pi | The provider’s `headers` | `bash` |
+
+For example, in a separate terminal with the Copilot CLI connection settings, run this command.
+
+```bash
+COPILOT_PROVIDER_HEADERS='x-tokedex-tool-once: bash' copilot --available-tools=bash
+```
+
+Ask the agent to run `printf gateway-ok`. Check the command before approving it, then compare the answer with the tool output. In Cline, disable `submit_and_exit` for this session so the agent can finish with text.
+
+The gateway applies the header to Chat Completions, Messages and Responses requests with tools and automatic or omitted tool choice. It names the function on the first request and disables tool selection when the request includes a function call, its result or a Responses continuation. An explicit choice such as `none` takes precedence. A misspelt function name on the first request returns HTTP 400.
+
+Use this setting only for a dedicated session. The gateway reads the history on each request. Starting a new session or removing the tool history can request the function again. Remove the header for ordinary conversations and multi-step tasks.
+
 **Claude Code.** For a single command on a route that requires explicit tool selection, use two turns in the same session. Start with the gateway settings from Connect. On the first turn, set `CLAUDE_CODE_EXTRA_BODY='{"tool_choice":{"type":"tool","name":"Bash"}}'` and pass `--tools Bash --max-turns 1 --session-id <uuid>`. Allow the requested Bash command using your usual permission settings. Reaching the one-turn limit after Bash executes is expected.
 
 On the second turn, set `CLAUDE_CODE_EXTRA_BODY='{"tool_choice":{"type":"none"}}'` and pass `--resume <uuid> --tools ""` with the same gateway settings. Ask Claude to copy the preceding Bash output verbatim. Check the final answer against the Bash result when exact output matters. Reka Flash 3 can execute the command correctly and still change characters in its answer.

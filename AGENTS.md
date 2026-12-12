@@ -116,11 +116,11 @@ A timeout in a loaded local run is not evidence of a regression. Rerun that file
 
 ## Continuous Integration
 
-Validation runs before a change is published here: every Vitest project, the endpoint replays, SDK parity, the Python and Rust suites, the docs samples, the self-host artifacts and the gateway image. This repository's own workflows only publish. A `v*` tag runs `npm-publish.yml`, `pypi-publish.yml`, `crates-publish.yml` and `gateway-publish.yml` (Docker Hub), each of which checks the artifact it is about to upload (`.github/AGENTS.md`). The npm packages publish with public access (`npmAccess` in `typescript/scripts/npm-release.mjs`).
+Validation runs before a change is published here: every Vitest project, the endpoint replays, SDK parity, the Python and Rust suites, the docs samples, the self-host artifacts and the gateway image. An export PR that changes the release version rehearses all four builds. After merge, a maintainer or authorized coding agent runs `node .github/release.mjs start VERSION` from the repository root. The command uses the local `gh` session to tag the merged export. The matching tag starts publication of the SDKs and gateway image. Ordinary exports do not publish packages. See `.github/AGENTS.md` for verification and retries. The npm packages publish with public access (`npmAccess` in `typescript/scripts/npm-release.mjs`).
 
 ## Upstream
 
-This tree is exported here verbatim from the private repository; `.github/` is the only part edited in this repository. Nothing in the tree may reference a path outside it, because the export ships it alone: an import, package link, tsconfig reference or path dependency that leaves it is refused. The maintainers' checks also refuse a quoted catalogue model id in runtime source under `typescript/packages/`, a main-module guard that does not use `isInvokedAsMain`, and a test that reads the shipped catalogue without a reviewed allow row.
+The private repository exports this tree with a generated release manifest and stable version references. Only `.github/` is edited here. Nothing in the tree may reference a path outside it, because the export ships it alone: an import, package link, tsconfig reference or path dependency that leaves it is refused. The maintainers' checks also refuse a quoted catalogue model id in runtime source under `typescript/packages/`, a main-module guard that does not use `isInvokedAsMain`, and a test that reads the shipped catalogue without a reviewed allow row.
 
 ## Commit & Pull Request Guidelines
 
