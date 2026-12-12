@@ -95,7 +95,7 @@ describe('gateway Helm chart', () => {
       const document = resource(defaults, kind);
       const podSpec = kind === 'Pod' ? document['spec'] : document['spec'].template.spec;
       const container = podSpec.containers[0];
-      assert.equal(container.image, 'tokedex/gateway:0.1.3', `${kind} did not use the public gateway image by default`);
+      assert.equal(container.image, 'tokedex/gateway:0.1.4', `${kind} did not use the public gateway image by default`);
       assert.equal(container.imagePullPolicy, 'IfNotPresent', `${kind} changed the default image pull policy`);
       assert.ok(!('imagePullSecrets' in podSpec), `${kind} requires credentials for the public image`);
     }

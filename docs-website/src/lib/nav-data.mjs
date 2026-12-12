@@ -16,7 +16,7 @@ export const CANONICAL_URL = "https://tokedex.artificialanalysis.ai";
 
 export const SITE_NAME = "Tokedex";
 /** The latest stable release, shown in the header. Update it with the other release version pins in content/. */
-export const SITE_VERSION = "v0.1.3";
+export const SITE_VERSION = "v0.1.4";
 
 /** One-line site summary — the llms.txt blockquote and layout meta description. */
 export const SITE_DESCRIPTION =
