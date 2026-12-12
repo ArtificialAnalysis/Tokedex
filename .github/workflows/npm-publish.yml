@@ -21,7 +21,8 @@ jobs:
     name: Build and publish TypeScript SDK and CLI
     if: github.repository == 'ArtificialAnalysis/Tokedex'
     runs-on: blacksmith-8vcpu-ubuntu-2404
-    timeout-minutes: 20
+    # Reserve a separate 20 minutes for registry propagation after publishing.
+    timeout-minutes: ${{ inputs.publish && 40 || 20 }}
     defaults:
       run:
         working-directory: typescript

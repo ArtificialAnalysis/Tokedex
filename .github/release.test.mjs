@@ -73,15 +73,52 @@ test('a direct push, unrelated PR, foreign fork or mismatched merge cannot reser
   assert.throws(() => requireExport([pr], 'def'), /merged export/);
 });
 
-test('registry lag retries only missing artifacts, and persistent mismatch blocks promotion', async () => {
+test('PyPI and crates.io still retry only missing artifacts for 30 attempts', async () => {
   const items = ['a', 'b'].map(name => ({ name, url: name, matches: value => value === name }));
+  for (const kind of ['pypi', 'crates']) {
+    const calls = [];
+    const request = async url => {
+      calls.push(url);
+      return new Response(url === 'a' ? 'a' : 'wrong');
+    };
+    await assert.rejects(verify(kind, items, { request, wait: async () => {} }), /did not match: b$/);
+    assert.deepEqual(calls, ['a', ...Array(30).fill('b')]);
+  }
+});
+
+test('npm accepts a late package without polling packages that already matched', async () => {
+  const items = ['sdk', 'engine'].map(name => ({ name, url: name, matches: value => value === name }));
+  let elapsed = 0;
   const calls = [];
-  await verify(items, async url => {
-    calls.push(url);
-    return new Response(calls.length === 2 ? 'wrong' : url);
-  }, async () => {});
-  assert.deepEqual(calls, ['a', 'b', 'b']);
-  await assert.rejects(verify(items, async () => new Response('wrong'), async () => {}), /a, b/);
+  await verify('npm', items, {
+    now: () => elapsed,
+    wait: async ms => { elapsed += ms; },
+    request: async url => {
+      calls.push(url);
+      if (url === 'engine' && elapsed < 16 * 60_000) return new Response(null, { status: 404 });
+      return new Response(url);
+    },
+  });
+  assert.equal(calls.filter(url => url === 'sdk').length, 1);
+  assert.equal(calls.at(-1), 'engine');
+  assert.ok(elapsed >= 16 * 60_000);
+});
+
+test('npm counts slow requests against its deadline and blocks promotion on a mismatch', async () => {
+  let elapsed = 0;
+  const items = ['sdk', 'engine'].map(name => ({ name, url: name, matches: () => false }));
+  await assert.rejects(verify('npm', items, {
+    now: () => elapsed,
+    wait: async ms => {
+      elapsed += ms;
+      assert.ok(elapsed < 20 * 60_000);
+    },
+    request: async () => {
+      elapsed += 10_000;
+      return new Response('wrong');
+    },
+  }), /did not match: sdk, engine$/);
+  assert.ok(elapsed >= 19 * 60_000 && elapsed <= 20 * 60_000);
 });
 
 test('only the wheel and sdist count towards PyPI verification, including an RC built with uv', t => {

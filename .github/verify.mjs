@@ -52,12 +52,22 @@ export function artifacts(kind, directory, tag) {
   });
 }
 
-export async function verify(pending, request = fetch, wait = sleep) {
-  for (let attempt = 0; attempt < 30; attempt++) {
+export async function verify(kind, pending, { request = fetch, wait = sleep, now = () => performance.now() } = {}) {
+  // npm can take over 15 minutes to expose a published version. Include request
+  // time in the budget so a slow registry cannot consume the whole release job.
+  const npm = kind === 'npm';
+  const deadline = npm ? now() + 20 * 60_000 : Infinity;
+  for (let attempt = 1; ; attempt++) {
     const missing = [];
     for (const artifact of pending) {
+      const remaining = deadline - now();
+      if (remaining <= 0) {
+        missing.push(artifact);
+        continue;
+      }
       try {
-        const response = await request(artifact.url, { signal: AbortSignal.timeout(10000), cache: 'no-store' });
+        const signal = AbortSignal.timeout(Math.min(10_000, Math.ceil(remaining)));
+        const response = await request(artifact.url, { signal, cache: 'no-store' });
         if (response.ok && artifact.matches(await response.text())) continue;
       } catch (error) {
         console.warn(artifact.name, error.message);
@@ -65,8 +75,14 @@ export async function verify(pending, request = fetch, wait = sleep) {
       missing.push(artifact);
     }
     if (!missing.length) return;
+    if (npm && (attempt === 1 || missing.length < pending.length || attempt % 10 === 0)) {
+      console.log('Waiting for npm to verify', missing.map(a => a.name).join(', '));
+    }
     pending = missing;
-    if (attempt < 29) await wait(10000);
+    if (!npm && attempt === 30) break;
+    const delay = npm && attempt > 6 ? 30_000 : 10_000;
+    if (now() + delay >= deadline) break;
+    await wait(delay);
   }
   throw new Error('Public artifacts or channels did not match: ' + pending.map(a => a.name).join(', '));
 }
@@ -74,6 +90,6 @@ export async function verify(pending, request = fetch, wait = sleep) {
 if (isInvokedAsMain(import.meta.url)) {
   const [, , kind, directory] = process.argv;
   const expected = artifacts(kind, directory, process.env.RELEASE_TAG);
-  if (process.env.PUBLISH === 'true') await verify(expected);
+  if (process.env.PUBLISH === 'true') await verify(kind, expected);
   console.log('Verified', expected.length, kind, 'artifacts for', process.env.RELEASE_TAG);
 }
