@@ -52,6 +52,8 @@ export interface ModelInventoryRow extends InventoryStatus {
    * API-specific routing have none.
    */
   readonly addedAt?: string;
+  /** Present only if every route is the catalogue model's own and names the same release. */
+  readonly releaseSlug?: string;
 }
 
 export interface ModelsInventoryInput {
@@ -373,6 +375,7 @@ export function buildModelsInventory(input: ModelsInventoryInput): {
           : routes.some((route) => route.source?.publicModelId !== publicModelId) ? 'Model alias'
             : publicModelId.startsWith(ROUTER_PREFIX) ? ROUTER : CATALOGUE_MODEL;
     const addedAt = typeLabel === CATALOGUE_MODEL ? catalogueAddedAt(routes) : undefined;
+    const releaseSlug = typeLabel === CATALOGUE_MODEL ? routes[0]?.group?.releaseSlug : undefined;
     return {
       publicModelId, routes: routes.sort((left, right) => left.clientDialectId.localeCompare(right.clientDialectId)),
       typeLabel, targets,
@@ -382,6 +385,7 @@ export function buildModelsInventory(input: ModelsInventoryInput): {
       enabled: routes.some((route) => route.enabled === true), pending: routes.some((route) => route.pending),
       listed: listing(routes), ...rowStatus(routes),
       ...(addedAt === undefined ? {} : { addedAt }),
+      ...(releaseSlug !== undefined && routes.every((route) => route.group?.releaseSlug === releaseSlug) ? { releaseSlug } : {}),
     };
   });
   return { models };

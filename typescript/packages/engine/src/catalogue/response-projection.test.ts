@@ -51,3 +51,30 @@ test('thinking signature omission has no false positives or permission over fore
     if (item.id !== 'empty') assert.deepEqual(projectResponseOutput(native, signaturePolicy).publicResult, native);
   }
 });
+
+test('redacted thinking omission is best effort only, reported once, and leaves carried or unpermitted state alone', () => {
+  const redactedPolicy = [{
+    kind: 'anthropic-redacted-thinking', providerDialectId: 'anthropic.messages',
+    reportCarrierId: 'fidelity-report-header-and-terminal-metadata',
+  }] satisfies Parameters<typeof projectResponseOutput>[1];
+  const native = result({
+    type: 'reasoning', id: 'redacted', assistantMessageId: 'assistant', content: [], summary: [],
+    providerState: [{ type: 'anthropic.redacted_thinking', data: 'synthetic-redacted' }],
+  });
+  const original = structuredClone(native);
+  const view = projectResponseOutput(native, redactedPolicy, undefined, 'best_effort');
+  const { providerState: _state, ...visible } = native.responses[0]!.output[0]!;
+  assert.deepEqual(view.publicResult.responses[0]!.output, [visible]);
+  assert.deepEqual(native, original);
+  assert.deepEqual(view.degradations.map(({ code, path }) => ({ code, path })), [
+    { code: 'provider.degradation.anthropic.redacted_thinking_omitted', path: '$.reasoning' },
+  ]);
+  // Strict keeps the state, so the Chat encoder refuses it; the signature policy alone grants nothing.
+  assert.deepEqual(projectResponseOutput(native, redactedPolicy, undefined, 'strict'), { publicResult: native, degradations: [] });
+  assert.deepEqual(projectResponseOutput(native, signaturePolicy, undefined, 'best_effort'), { publicResult: native, degradations: [] });
+  // A Group whose bindings carry redacted state hands it to the client instead.
+  const carrier = { origin: { provider: 'fixture', continuationDomain: 'fixture', model: 'fixture' }, capabilities: new Set(['reasoning.redacted-state']) };
+  const carried = projectResponseOutput(native, [...signaturePolicy, ...redactedPolicy], carrier, 'best_effort');
+  assert.deepEqual(carried.degradations, []);
+  assert.deepEqual(carried.publicResult.responses[0]!.output[0]!.providerState, [{ type: 'anthropic.redacted_thinking', data: 'synthetic-redacted' }]);
+});

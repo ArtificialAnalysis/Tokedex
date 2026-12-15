@@ -235,6 +235,18 @@ test('Batch HTTP distinguishes pending results from missing files and serves par
   }
 });
 
+test('Batch HTTP rejects search in any item without signing a request or uploading a file', async () => {
+  let credentials = 0;
+  const app = batchApp(async () => assert.fail('a refused batch cannot start'), { onResolveCredential: () => { credentials++; } });
+  const item = { customId: 'item-two', body: { ...body.items[0]!.body, web_search_options: {} } };
+  const response = await app.request(`${BASE_PATH}/v1/batches`, {
+    method: 'POST', headers: auth(), body: JSON.stringify({ ...body, items: [...body.items, item] }),
+  });
+  assert.equal(response.status, 422);
+  assert.deepEqual(await response.json(), { error: { code: 'unsupported', message: 'This route cannot preserve the requested web search. Choose a compatible model or turn off web search in your client if it supports that option.' } });
+  assert.equal(credentials, 0);
+});
+
 test('Batch HTTP refuses a receipt after the pinned provider account changes', async () => {
   const model = 'aa/fireworks';
   const path = `${BASE_PATH}/v1/batches`;

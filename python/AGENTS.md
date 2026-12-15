@@ -6,6 +6,8 @@ One `tokedex` distribution with subpackages under `src/tokedex/`: `catalogue`, `
 
 The shared tests in `conformance/` use TypeScript as the behavior reference. A change to shared behavior lands in TypeScript first (root `AGENTS.md`, **Testing Guidelines**); a difference this port keeps on purpose is a `python` skip in `typescript/packages/gateway/src/compiled/parity/skips.fixtures.ts`, not a silent divergence.
 
+Follow the [coding agent compatibility rule](../AGENTS.md#coding-agent-compatibility). The embedded SDK preserves hosted search on reviewed native Responses routes and rejects requests it cannot carry before dispatch, even in `best_effort`. Keep gateway requests intact so the gateway can translate search. Test both modes without changing the client's tools or defaults.
+
 ## Catalogue and Generated Files
 
 `hatch_build.py` builds the catalogue into the wheel: it copies `../typescript/catalogue/sdk-runtime/` (`runtime.v1.json`, `provider-facts.v1.json`, `canonical-ir.v1.json`, and `resolved-routers.v1.json` when the facts bind it) into `tokedex/catalogue/_assets/`, and `../conformance/vectors/` into `tokedex/conformance/_vectors/`, in the built archives only. A source checkout reads the repository's copies directly, so a catalogue delivery reaches the tests without a rebuild. The catalogue itself is never edited here (root `AGENTS.md`, **The Model Catalogue**).

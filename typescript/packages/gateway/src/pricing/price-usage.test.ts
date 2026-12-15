@@ -26,6 +26,18 @@ describe('pricing: costCall precedence', () => {
   const book = price('catalogue', { input: '3', output: '3' });
   const key = { provider: 'openai', model: 'm' };
 
+  it('distinguishes an unknown tool fee from zero calls and an explicit zero fee', () => {
+    const searches = { ...usage, toolCalls: { web_search: 1 } };
+    const unpriced = { costNanoUsd: 0, pricing: 'unpriced' };
+    const freeSearch = price('catalogue', { input: '3', output: '3', toolCalls: { web_search: '0' } });
+    assert.deepEqual(costCall({ key, at, usage: searches }, fixedPricer([book])), unpriced);
+    assert.deepEqual(costCall({ key, at, estimate: searches }, fixedPricer([book])), unpriced);
+    assert.deepEqual(costCall({ key, at, usage: searches }, fixedPricer([override, freeSearch])), unpriced, 'a token-only override replaces the whole card');
+    assert.deepEqual(costCall({ key, at, usage: searches }, fixedPricer([freeSearch])),
+      costCall({ key, at, usage: { ...usage, toolCalls: { web_search: 0 } } }, fixedPricer([book])));
+    assert.equal(costCall({ key, at, usage: searches }, fixedPricer([freeSearch])).costNanoUsd, 3_000_000_000);
+  });
+
   it('override > book > unpriced', () => {
     assert.deepEqual(costCall({ key, at, usage }, fixedPricer([override, book])), { costNanoUsd: 1_000_000_000, pricing: 'priced', source: 'override', version: 'override:v' });
     assert.equal(costCall({ key, at, usage }, fixedPricer([book, override])).source, 'override', 'whatever order a pricer lists them in');

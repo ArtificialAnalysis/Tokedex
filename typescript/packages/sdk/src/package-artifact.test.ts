@@ -469,6 +469,10 @@ const richProviders = {
     credential: ['authorization', 'Bearer synthetic-azure-key'],
     create: (cell, fetch) => openai({ api: 'responses', apiKey: 'synthetic-azure-key', baseUrl: cell.nativeUrl.replace(/\/v1\/responses$/u, ''), fetch }),
   },
+  'upstage.responses': {
+    credential: ['authorization', 'Bearer synthetic-upstage-key'],
+    create: (_cell, fetch) => openai({ api: 'responses', apiKey: 'synthetic-upstage-key', baseUrl: 'https://api.upstage.ai', fetch }),
+  },
   'azure.messages': {
     credential: ['x-api-key', 'synthetic-azure-key'],
     // The inventory's invented resource, as the cell's native URL names it. A
@@ -486,10 +490,23 @@ const richProviders = {
       fetch,
     }),
   },
+  'meta.messages': {
+    credential: ['authorization', 'Bearer synthetic-meta-key'],
+    // The compiled Messages host client places cache breakpoints itself, so this provider does too.
+    create: (_cell, fetch) => anthropic({ baseUrl: 'https://api.meta.ai', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-meta-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 524_288, fetch }),
+  },
   'zai.messages': {
     credential: ['authorization', 'Bearer synthetic-zai-key'],
     // The compiled Messages host client places cache breakpoints itself, so this provider does too.
     create: (_cell, fetch) => anthropic({ baseUrl: 'https://api.z.ai/api/anthropic', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-zai-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 128_000, fetch }),
+  },
+  'baseten.messages': {
+    credential: ['authorization', 'Bearer synthetic-baseten-key'],
+    create: (_cell, fetch) => anthropic({ baseUrl: 'https://inference.baseten.co', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-baseten-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 131_000, fetch }),
+  },
+  'verda.messages': {
+    credential: ['authorization', 'Bearer synthetic-verda-key'],
+    create: (_cell, fetch) => anthropic({ baseUrl: 'https://inference.verda.com', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-verda-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 131_072, fetch }),
   },
   'digitalocean.openai-compatible': {
     credential: ['authorization', 'Bearer synthetic-digitalocean-key'],

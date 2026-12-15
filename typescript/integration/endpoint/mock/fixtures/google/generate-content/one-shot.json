@@ -107,51 +107,6 @@
       },
       "status": 200
     },
-    "gemini-4-argon": {
-      "body": {
-        "candidates": [
-          {
-            "content": {
-              "parts": [
-                {
-                  "text": "The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.",
-                  "thoughtSignature": "MOCKENC:b0c3e8ffcc25a9370"
-                }
-              ],
-              "role": "model"
-            },
-            "finishReason": "STOP",
-            "index": 0
-          }
-        ],
-        "modelVersion": "gemini-4-argon",
-        "responseId": "resp_mock_b0c3e8ffcc25a937",
-        "usageMetadata": {
-          "candidatesTokenCount": 0,
-          "candidatesTokensDetails": [
-            {
-              "modality": "TEXT",
-              "tokenCount": 0
-            }
-          ],
-          "promptTokenCount": 0,
-          "promptTokensDetails": [
-            {
-              "modality": "TEXT",
-              "tokenCount": 0
-            }
-          ],
-          "serviceTier": "standard",
-          "totalTokenCount": 0
-        }
-      },
-      "request_parameters": {
-        "generationConfig": {
-          "maxOutputTokens": 2048
-        }
-      },
-      "status": 200
-    },
     "gemini-4-carbon": {
       "body": {
         "candidates": [

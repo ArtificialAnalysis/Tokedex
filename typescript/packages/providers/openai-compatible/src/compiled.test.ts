@@ -175,6 +175,30 @@ describe('compiled OpenAI-compatible client', () => {
     assert.equal(await system([]), 'Be brief.');
   });
 
+  it('keeps a fenced function example as text when Chat stops without a tool call', async () => {
+    const example = '```\n[lookup(key="value")]\n```';
+    const request: CanonicalResponseRequest = {
+      ...REQUEST,
+      tools: [{ type: 'function', name: 'lookup', parameters: { type: 'object' } }],
+    };
+    const reply = client(() => json(completion({ content: example })));
+    const output = await outputOf(reply.provider, request);
+    assert.deepEqual(output.map((item) => item.type), ['message']);
+    const stream = client(() => sse([
+      chunk({ role: 'assistant', content: example.slice(0, 6) }),
+      chunk({ content: example.slice(6) }),
+      finish(),
+    ]));
+    const items: string[] = [];
+    let text = '';
+    for await (const { event } of stream.provider.streamEvents!({ ...request, stream: true }, context(stream.provider))) {
+      if (event.type === 'response.output_item.added') items.push(event.item.type);
+      if (event.type === 'response.output_text.delta') text += event.delta;
+    }
+    assert.deepEqual(items, ['message']);
+    assert.equal(text, example);
+  });
+
   it('sends the ordinary non-strict function default only on a deployment that requires it', async () => {
     for (const bound of [false, true]) {
       let tools: { function: { strict?: boolean } }[] = [];

@@ -1,0 +1,37 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "verda",
+  "responses": {
+    "glm-5-4": {
+      "body": {
+        "content": [
+          {
+            "thinking": "The user has provided context: the project codename is \"violet-731\" and asked me to acknowledge briefly. This is a simple request. I should acknowledge it concisely. There's nothing problematic here—project codenames are common in software development and business contexts. I'll just acknowledge briefly as requested.\n\nThe instruction says to acknowledge briefly, so I should keep it very short—maybe one sentence. No need for headers or lists.",
+            "type": "thinking"
+          },
+          {
+            "text": "Acknowledged — project codename: violet-731. Ready when you are.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_ec781f8ec1d73080",
+        "model": "glm-5-4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

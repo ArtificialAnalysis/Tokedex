@@ -18,10 +18,9 @@ const HOSTED_CALL_ITEMS: Readonly<Record<string, HostedTool>> = {
 export interface HostedCallTally {
   note(item: unknown): void;
   /**
-   * A response an attempt returned, read for the Google Search and Maps
-   * queries its Gemini grounding lists, which no output item records and
-   * Google bills one by one. A stream's terminal response counts once however
-   * often it is seen.
+   * Reconcile calls against the terminal response, including failed
+   * Messages searches and the queries listed only in Gemini grounding.
+   * A stream's terminal response counts once however often it is seen.
    */
   noteResponse(response: CanonicalResponse): void;
   /** Per-tool counts, each tool in `atLeastOnce` raised to one; undefined when there are none. */
@@ -40,6 +39,14 @@ export function createHostedCallTally(): HostedCallTally {
   const sum = (counts: ReadonlyMap<string, number>) => [...counts.values()].reduce((total, count) => total + count, 0);
   return {
     noteResponse(response) {
+      // The Messages server can return a search error inside a successful
+      // response. Failed searches are free, even if their item was already
+      // seen in progress. Keep the charge for any successful retry.
+      if (response.extensions?.['anthropic.messages'] !== undefined) {
+        for (const item of response.output) {
+          if (item.type === 'web_search_call' && item.status === 'failed') calls.delete(item.id);
+        }
+      }
       const queries = geminiGroundedQueries(response);
       if (queries > 0) groundedQueries.set(response.id, Math.max(groundedQueries.get(response.id) ?? 0, queries));
     },

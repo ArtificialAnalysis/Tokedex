@@ -326,6 +326,8 @@ For a self-contained text request where every provider's context window is known
 
 Each built-in router chooses candidates separately for OpenAI Responses, OpenAI Chat Completions and Anthropic Messages from the verified, benchmarked models on that API across your connected providers.
 
+The built-in rankings measure performance across general tasks. To test the same models on your own tasks, choose **Compare in Optima** in the router preview. [Optima](https://artificialanalysis.ai/optima) opens with the current pick and the ready alternatives shown in the preview. Choose a benchmark to compare them. The comparison leaves your router unchanged.
+
 Candidates are ranked per benchmarked reasoning effort. With no effort set, the router sends each model once at its winning effort; with an effort set, it ranks the models benchmarked at that effort. If none matches, `strict` returns `422` `unsupported` listing the accepted efforts, while `best_effort` drops the effort where a candidate allows it.
 
 IDs that start with `aa/` are reserved. Give an application a router of its own when it must keep the same candidate list across releases.

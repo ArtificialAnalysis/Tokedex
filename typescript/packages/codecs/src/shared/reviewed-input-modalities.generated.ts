@@ -111,6 +111,9 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['zai-org/GLM-5.3-Fast', []],
     ['zai-org/GLM-5.3-Flash', ['image']],
   ]) },
+  { providerId: 'baseten', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'baseten-messages', models: new Map([
+    ['zai-org/GLM-5.4', ['image']],
+  ]) },
   { providerId: 'bitdeer', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'bitdeer-chat-completions', models: new Map([
     ['zai-org/GLM-5.3', []],
   ]) },
@@ -239,7 +242,6 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['gemini-3.1-pro-preview', ['image', 'file', 'audio', 'video']],
     ['gemini-3.5-flash-lite', ['image', 'file', 'audio', 'video']],
     ['gemini-3.8-flash', ['image', 'file', 'audio', 'video']],
-    ['gemini-4-argon', ['image', 'file', 'audio', 'video']],
     ['gemini-4-carbon', ['image', 'file', 'audio', 'video']],
     ['gemini-4-hydrogen', ['image', 'file', 'audio', 'video']],
     ['gemini-4-neon', ['image', 'file', 'audio', 'video']],
@@ -271,6 +273,9 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['muse-spark-1.2', ['image']],
     ['muse-spark-1.3', ['image']],
     ['muse-wonder-1.0', ['image']],
+  ]) },
+  { providerId: 'meta', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'meta-messages', models: new Map([
+    ['muse-ember-1.1', ['image']],
   ]) },
   { providerId: 'minimax', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'minimax-chat-completions', models: new Map([
     ['MiniMax-M3', ['image']],
@@ -327,7 +332,6 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['gpt-4.1-mini-2025-04-14', ['image', 'file']],
     ['gpt-4o-2024-08-06', ['image', 'file']],
     ['gpt-4o-mini-2024-07-18', ['image', 'file']],
-    ['gpt-5-nano-2025-08-07', ['image', 'file']],
     ['gpt-5.1-2025-11-13', ['image', 'file']],
     ['gpt-5.2-2025-12-11', ['image', 'file']],
     ['gpt-5.3-codex', ['image', 'file']],
@@ -346,7 +350,6 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['gpt-6.2-astra', ['image', 'file']],
     ['gpt-6.2-sol', ['image', 'file']],
     ['gpt-6.3-astra', ['image', 'file']],
-    ['o3-2025-04-16', ['image', 'file']],
   ]) },
   { providerId: 'parasail', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'parasail-chat-completions', models: new Map([
     ['MiniMaxAI/MiniMax-M3', []],
@@ -415,9 +418,15 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
   { providerId: 'upstage', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'upstage-chat-completions', models: new Map([
     ['solar-pro4-260806', []],
   ]) },
+  { providerId: 'upstage', providerDialectId: 'openai.responses', operationId: 'responses', providerApiId: 'upstage-responses', models: new Map([
+    ['solar-mini-4-5', []],
+  ]) },
   { providerId: 'verda', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'verda-chat-completions', models: new Map([
     ['deepseek-4-1-flash-1017', ['image']],
     ['kimi-k3-1-pro', ['image']],
+  ]) },
+  { providerId: 'verda', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'verda-messages', models: new Map([
+    ['glm-5-4', ['image']],
   ]) },
   { providerId: 'vertex', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'vertex-chat-completions', models: new Map([
     ['openai/gpt-oss-120b-maas', []],

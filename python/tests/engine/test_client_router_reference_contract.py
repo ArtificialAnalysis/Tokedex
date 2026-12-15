@@ -28,8 +28,8 @@ from tokedex.sdk import RouterContinuationOptions, RouterCustomModel
 DAY_SECONDS = 24 * 60 * 60
 
 
-def any_key(_name: str) -> str:
-    return "fixture-key"
+def any_key(name: str) -> str | None:
+    return None if name.endswith("_WORKLOAD_IDENTITY") else "fixture-key"
 
 
 def completion(text: str = "hello") -> dict[str, Any]:

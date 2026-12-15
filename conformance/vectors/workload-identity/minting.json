@@ -1,5 +1,5 @@
 {
-  "note": "Workload identity federation minting, shared by every SDK. `bindings` is the reviewed table: only a deployment of that trusted implementation, of that Provider, at that origin mints, and a principal is read from `reference`. `principals` lists how a principal is parsed: its source and ids by field name, or the exact refusal. Each script runs one minter (a `restart` step starts a new one, as a restarted process does) over one identity source named `pod`, bound to the binding, on a clock starting at `startMs`. Each step first advances the clock by `advanceMs`, sets the source's identity token when `token` is given, makes each source read during the step advance the clock by `readMs` (0 when absent), authorizes one request whose headers are `requestHeaders` for the script's static profile, then waits until the minter has no refresh in flight. The mock issuer answers each exchange as follows: with `issuerStatus` when the step gives one; by failing the request with no answer when the step gives `issuerFailure: network`; for a `singleUse` script, with HTTP 401 for an identity token it accepted before; otherwise with {access_token: tokenPrefix + n, token_type: Bearer, expires_in: expiresIn} (and, for OpenAI, expires_at: the clock in seconds + expiresIn), where n counts every exchange request the script has sent. `exchange` is the exact request the step sends (JSON body, compared as JSON; header names lowercase), or null when it sends none. `sent` is the complete header map sent upstream; `refused: credential-fault` is Provider/Authentication with credentialFault. A minted Anthropic token's oauth beta is sent once, last, after the request's other betas. Messages never carry a token, an identity token or a principal value. Rules: the hard deadline is the earliest of expires_at, the send time + expires_in and the send time + the exchange's maximum lifetime (1 h for OpenAI, 24 h for Anthropic), less 30 s; the soft deadline is the hard one less 1200 s for OpenAI, or less half the time from sending to the hard deadline, whichever is less, and half that time for Anthropic. An identity token is trimmed and must be at most 16 KiB. Before the soft deadline the held token is served. Between the deadlines the held token is served, and behind the request the source is checked at most every 10 s and not before a failure's retry time: an unchanged identity token is not exchanged, a changed one is. With no valid token the request waits for its own refresh; the last failure answers again, with its class, until its retry time, 10 s after the failed exchange was sent. Anthropic accepts an identity token once, so a minter never sends one the issuer accepted or whose exchange got no answer, and a refresh with only such a token fails as a credential fault without sending it; a 4xx or 5xx answer leaves it unused.",
+  "note": "Workload identity federation minting, shared by every SDK. `bindings` is the reviewed table: only a deployment of that trusted implementation, of that Provider, at that origin mints, and a principal is read from `reference`. `principals` lists how a principal is parsed: its source and ids by field name, or the exact refusal. Each script runs one minter (a `restart` step starts a new one, as a restarted process does) over one identity source named `pod`, bound to the binding, on a clock starting at `startMs`; requests go to the script's resolved `origin`, and exchanges to its `tokenUrl`. Each step first advances the clock by `advanceMs`, sets the source's identity token when `token` is given, makes each source read during the step advance the clock by `readMs` (0 when absent), authorizes one request whose headers are `requestHeaders` for the script's static profile, then waits until the minter has no refresh in flight. The mock issuer answers each exchange as follows: with `issuerStatus` when the step gives one; by failing the request with no answer when the step gives `issuerFailure: network`; with `issuerBody` as that status's JSON body when the step gives one ({\"error\":\"fixture\"} otherwise); for a `singleUse` script, with HTTP 401 for an identity token it accepted before; otherwise with {access_token: tokenPrefix + n, token_type: Bearer, expires_in: expiresIn} (and, for OpenAI, expires_at: the clock in seconds + expiresIn), where n counts every exchange request the script has sent. `exchange` is the exact request the step sends (the body compared as form fields when its content type is application/x-www-form-urlencoded, otherwise as JSON; header names lowercase), or null when it sends none. `sent` is the complete header map sent upstream; `refused: credential-fault` is Provider/Authentication with credentialFault, `service-unavailable` is Provider/ServiceUnavailable and `rate-limit` is Provider/RateLimit, neither with credentialFault. Entra's exchange reads only the `error` field of a 400, 401 or 403 answer: `temporarily_unavailable` is service-unavailable; every other status keeps its own class. A minted Anthropic token's oauth beta is sent once, last, after the request's other betas. Messages never carry a token, an identity token or a principal value. Rules: the hard deadline is the earliest of expires_at, the send time + expires_in and the send time + the exchange's maximum lifetime (1 h for OpenAI, 24 h for Anthropic and Entra), less 30 s; the soft deadline is the hard one less 1200 s for OpenAI and Entra, or less half the time from sending to the hard deadline, whichever is less, and half that time for Anthropic. An identity token is trimmed and must be at most 16 KiB. Before the soft deadline the held token is served. Between the deadlines the held token is served, and behind the request the source is checked at most every 10 s and not before a failure's retry time, and its identity token is exchanged even when unchanged, except for a single-use script, where only a changed one is. With no valid token the request waits for its own refresh; the last failure answers again, with its class, until its retry time, 10 s after the failed exchange was sent. Anthropic accepts an identity token once, so a minter never sends one the issuer accepted or whose exchange got no answer, and a refresh with only such a token fails as a credential fault without sending it; a 4xx or 5xx answer leaves it unused.",
   "bindings": {
     "openai.direct": {
       "providerId": "openai",
@@ -15,6 +15,30 @@
       "tokenEndpoint": "https://api.anthropic.com/v1/oauth/token",
       "reference": "ANTHROPIC_WORKLOAD_IDENTITY",
       "anthropicBeta": "oauth-2025-04-20"
+    },
+    "azure.openai-compatible": {
+      "providerId": "azure",
+      "exchange": "entra-client-assertion",
+      "tokenEndpoint": "https://login.microsoftonline.com/{tenantId}/oauth2/v2.0/token",
+      "scope": "https://ai.azure.com/.default",
+      "reference": "AZURE_WORKLOAD_IDENTITY",
+      "origin": "https://{resource}.services.ai.azure.com/openai"
+    },
+    "azure.responses": {
+      "providerId": "azure",
+      "exchange": "entra-client-assertion",
+      "tokenEndpoint": "https://login.microsoftonline.com/{tenantId}/oauth2/v2.0/token",
+      "scope": "https://ai.azure.com/.default",
+      "reference": "AZURE_WORKLOAD_IDENTITY",
+      "origin": "https://{resource}.services.ai.azure.com/openai"
+    },
+    "azure.messages": {
+      "providerId": "azure",
+      "exchange": "entra-client-assertion",
+      "tokenEndpoint": "https://login.microsoftonline.com/{tenantId}/oauth2/v2.0/token",
+      "scope": "https://ai.azure.com/.default",
+      "reference": "AZURE_WORKLOAD_IDENTITY",
+      "origin": "https://{resource}.services.ai.azure.com/anthropic"
     }
   },
   "principals": [
@@ -108,12 +132,42 @@
       "expected": {
         "refused": "the workload identity principal is not one JSON object"
       }
+    },
+    {
+      "name": "Entra principal",
+      "exchange": "entra-client-assertion",
+      "text": "{\"tenantId\": \"00000000-0000-4000-8000-00000000aaaa\", \"clientId\": \"00000000-0000-4000-8000-00000000cccc\", \"source\": \"pod\"}",
+      "expected": {
+        "source": "pod",
+        "ids": {
+          "tenantId": "00000000-0000-4000-8000-00000000aaaa",
+          "clientId": "00000000-0000-4000-8000-00000000cccc"
+        }
+      }
+    },
+    {
+      "name": "an Entra tenant id that is not a GUID, refused before it reaches a URL",
+      "exchange": "entra-client-assertion",
+      "text": "{\"tenantId\": \"00000000-0000-4000-8000-00000000aaaa/../common\", \"clientId\": \"00000000-0000-4000-8000-00000000cccc\", \"source\": \"pod\"}",
+      "expected": {
+        "refused": "the workload identity principal's tenantId is not valid"
+      }
+    },
+    {
+      "name": "an Entra client id that is not a GUID",
+      "exchange": "entra-client-assertion",
+      "text": "{\"tenantId\": \"00000000-0000-4000-8000-00000000aaaa\", \"clientId\": \"app?x=1\", \"source\": \"pod\"}",
+      "expected": {
+        "refused": "the workload identity principal's clientId is not valid"
+      }
     }
   ],
   "scripts": [
     {
       "name": "OpenAI: hold the token, refresh behind the request on rotation, recover from a 503 and a refused exchange with the same identity token",
       "binding": "openai.direct",
+      "origin": "https://api.openai.com",
+      "tokenUrl": "https://auth.openai.com/oauth/token",
       "singleUse": false,
       "profile": {
         "type": "bearer",
@@ -159,23 +213,6 @@
         },
         {
           "advanceMs": 2499000,
-          "exchange": null,
-          "sent": {
-            "content-type": "application/json",
-            "authorization": "Bearer minted-1"
-          }
-        },
-        {
-          "advanceMs": 5000,
-          "token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-2",
-          "exchange": null,
-          "sent": {
-            "content-type": "application/json",
-            "authorization": "Bearer minted-1"
-          }
-        },
-        {
-          "advanceMs": 5000,
           "exchange": {
             "headers": {
               "content-type": "application/json",
@@ -183,7 +220,7 @@
             },
             "body": {
               "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
-              "subject_token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-2",
+              "subject_token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1",
               "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
               "identity_provider_id": "idp-fixture",
               "service_account_id": "sa-fixture"
@@ -203,7 +240,36 @@
           }
         },
         {
-          "advanceMs": 2400000,
+          "advanceMs": 2380000,
+          "token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-2",
+          "exchange": {
+            "headers": {
+              "content-type": "application/json",
+              "accept": "application/json"
+            },
+            "body": {
+              "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+              "subject_token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-2",
+              "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+              "identity_provider_id": "idp-fixture",
+              "service_account_id": "sa-fixture"
+            }
+          },
+          "sent": {
+            "content-type": "application/json",
+            "authorization": "Bearer minted-2"
+          }
+        },
+        {
+          "advanceMs": 0,
+          "exchange": null,
+          "sent": {
+            "content-type": "application/json",
+            "authorization": "Bearer minted-3"
+          }
+        },
+        {
+          "advanceMs": 2380000,
           "token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-3",
           "issuerStatus": 503,
           "readMs": 3000,
@@ -222,7 +288,7 @@
           },
           "sent": {
             "content-type": "application/json",
-            "authorization": "Bearer minted-2"
+            "authorization": "Bearer minted-3"
           }
         },
         {
@@ -230,7 +296,7 @@
           "exchange": null,
           "sent": {
             "content-type": "application/json",
-            "authorization": "Bearer minted-2"
+            "authorization": "Bearer minted-3"
           }
         },
         {
@@ -238,7 +304,7 @@
           "exchange": null,
           "sent": {
             "content-type": "application/json",
-            "authorization": "Bearer minted-2"
+            "authorization": "Bearer minted-3"
           }
         },
         {
@@ -258,7 +324,7 @@
           },
           "sent": {
             "content-type": "application/json",
-            "authorization": "Bearer minted-2"
+            "authorization": "Bearer minted-3"
           }
         },
         {
@@ -266,7 +332,7 @@
           "exchange": null,
           "sent": {
             "content-type": "application/json",
-            "authorization": "Bearer minted-4"
+            "authorization": "Bearer minted-5"
           }
         },
         {
@@ -309,7 +375,7 @@
           },
           "sent": {
             "content-type": "application/json",
-            "authorization": "Bearer minted-6"
+            "authorization": "Bearer minted-7"
           }
         },
         {
@@ -336,7 +402,7 @@
           },
           "sent": {
             "content-type": "application/json",
-            "authorization": "Bearer minted-7"
+            "authorization": "Bearer minted-8"
           }
         }
       ]
@@ -344,6 +410,8 @@
     {
       "name": "Anthropic: an identity token is used up only when accepted or unanswered, and a restarted process recovers when it rotates",
       "binding": "anthropic.direct",
+      "origin": "https://api.anthropic.com",
+      "tokenUrl": "https://api.anthropic.com/v1/oauth/token",
       "singleUse": true,
       "profile": {
         "type": "api-key",
@@ -593,6 +661,159 @@
             "anthropic-version": "2023-06-01",
             "authorization": "Bearer sk-ant-oat01-minted-8",
             "anthropic-beta": "files-api-2025-04-14,oauth-2025-04-20"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Entra: exchange an unchanged identity token again at the soft deadline, and class a refusal by its OAuth error only on a 400, 401 or 403",
+      "binding": "azure.messages",
+      "origin": "https://fixture.services.ai.azure.com/anthropic",
+      "tokenUrl": "https://login.microsoftonline.com/00000000-0000-4000-8000-00000000aaaa/oauth2/v2.0/token",
+      "singleUse": false,
+      "profile": {
+        "type": "api-key",
+        "header": "x-api-key"
+      },
+      "principal": "{\"tenantId\": \"00000000-0000-4000-8000-00000000aaaa\", \"clientId\": \"00000000-0000-4000-8000-00000000cccc\", \"source\": \"pod\"}",
+      "startMs": 1000000000000,
+      "tokenPrefix": "entra-minted-",
+      "expiresIn": 3600,
+      "requestHeaders": {
+        "x-api-key": "caller",
+        "anthropic-version": "2023-06-01"
+      },
+      "steps": [
+        {
+          "advanceMs": 0,
+          "token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1",
+          "exchange": {
+            "headers": {
+              "content-type": "application/x-www-form-urlencoded",
+              "accept": "application/json"
+            },
+            "body": {
+              "client_id": "00000000-0000-4000-8000-00000000cccc",
+              "scope": "https://ai.azure.com/.default",
+              "grant_type": "client_credentials",
+              "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+              "client_assertion": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+            }
+          },
+          "sent": {
+            "anthropic-version": "2023-06-01",
+            "authorization": "Bearer entra-minted-1"
+          }
+        },
+        {
+          "advanceMs": 2400000,
+          "exchange": {
+            "headers": {
+              "content-type": "application/x-www-form-urlencoded",
+              "accept": "application/json"
+            },
+            "body": {
+              "client_id": "00000000-0000-4000-8000-00000000cccc",
+              "scope": "https://ai.azure.com/.default",
+              "grant_type": "client_credentials",
+              "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+              "client_assertion": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+            }
+          },
+          "sent": {
+            "anthropic-version": "2023-06-01",
+            "authorization": "Bearer entra-minted-1"
+          }
+        },
+        {
+          "advanceMs": 0,
+          "exchange": null,
+          "sent": {
+            "anthropic-version": "2023-06-01",
+            "authorization": "Bearer entra-minted-2"
+          }
+        },
+        {
+          "advanceMs": 3600000,
+          "issuerStatus": 400,
+          "issuerBody": "{\"error\":\"temporarily_unavailable\"}",
+          "exchange": {
+            "headers": {
+              "content-type": "application/x-www-form-urlencoded",
+              "accept": "application/json"
+            },
+            "body": {
+              "client_id": "00000000-0000-4000-8000-00000000cccc",
+              "scope": "https://ai.azure.com/.default",
+              "grant_type": "client_credentials",
+              "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+              "client_assertion": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+            }
+          },
+          "refused": "service-unavailable"
+        },
+        {
+          "advanceMs": 5000,
+          "exchange": null,
+          "refused": "service-unavailable"
+        },
+        {
+          "advanceMs": 5000,
+          "issuerStatus": 429,
+          "issuerBody": "{\"error\":\"temporarily_unavailable\"}",
+          "exchange": {
+            "headers": {
+              "content-type": "application/x-www-form-urlencoded",
+              "accept": "application/json"
+            },
+            "body": {
+              "client_id": "00000000-0000-4000-8000-00000000cccc",
+              "scope": "https://ai.azure.com/.default",
+              "grant_type": "client_credentials",
+              "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+              "client_assertion": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+            }
+          },
+          "refused": "rate-limit"
+        },
+        {
+          "advanceMs": 10000,
+          "issuerStatus": 400,
+          "issuerBody": "{\"error\":\"invalid_client\"}",
+          "exchange": {
+            "headers": {
+              "content-type": "application/x-www-form-urlencoded",
+              "accept": "application/json"
+            },
+            "body": {
+              "client_id": "00000000-0000-4000-8000-00000000cccc",
+              "scope": "https://ai.azure.com/.default",
+              "grant_type": "client_credentials",
+              "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+              "client_assertion": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+            }
+          },
+          "refused": "credential-fault"
+        },
+        {
+          "advanceMs": 10000,
+          "token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-2",
+          "exchange": {
+            "headers": {
+              "content-type": "application/x-www-form-urlencoded",
+              "accept": "application/json"
+            },
+            "body": {
+              "client_id": "00000000-0000-4000-8000-00000000cccc",
+              "scope": "https://ai.azure.com/.default",
+              "grant_type": "client_credentials",
+              "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+              "client_assertion": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-2"
+            }
+          },
+          "sent": {
+            "anthropic-version": "2023-06-01",
+            "authorization": "Bearer entra-minted-6"
           }
         }
       ]

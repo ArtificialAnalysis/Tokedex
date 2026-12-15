@@ -1,0 +1,171 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "cached-web-search/strict-cached-search-and-replay-without-a-current-declaration",
+  "source": "native Responses preserves automatic cached search and stateless search history without admitting live or preview search > strict cached search and replay without a current declaration",
+  "authority": "differential-cached-web-search",
+  "credentials": {
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "openai/gpt-4.1-mini",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Find the example."
+          }
+        ],
+        "store": false,
+        "tools": [
+          {
+            "type": "web_search",
+            "external_web_access": false
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    },
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "openai/gpt-4.1-mini",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Find the example."
+          },
+          {
+            "type": "web_search_call",
+            "id": "ws_fixture",
+            "status": "completed",
+            "action": {
+              "type": "search",
+              "query": "example"
+            }
+          },
+          {
+            "type": "message",
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "ready λ",
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Summarize it."
+          }
+        ],
+        "store": false
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "object": "response",
+        "id": "resp_fixture",
+        "created_at": 1,
+        "model": "gpt-4.1-mini-2025-04-14",
+        "status": "completed",
+        "output": [
+          {
+            "type": "web_search_call",
+            "id": "ws_fixture",
+            "status": "completed",
+            "action": {
+              "type": "search",
+              "query": "example"
+            }
+          },
+          {
+            "type": "message",
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "ready λ",
+                "annotations": []
+              }
+            ]
+          }
+        ],
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    },
+    {
+      "json": {
+        "object": "response",
+        "id": "resp_fixture",
+        "created_at": 1,
+        "model": "gpt-4.1-mini-2025-04-14",
+        "status": "completed",
+        "output": [
+          {
+            "type": "message",
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "ready λ",
+                "annotations": []
+              }
+            ]
+          }
+        ],
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 2,
+    "upstreamBody": {
+      "tools": [
+        {
+          "type": "web_search",
+          "external_web_access": false
+        }
+      ]
+    }
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

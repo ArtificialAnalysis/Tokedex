@@ -38,25 +38,68 @@ const preparedConfigurations = new WeakMap<AdminConfiguration, {
   readonly prepared: PreparedAdminConfiguration;
 }>();
 
-function admitAdminConfiguration(installed: AdminInstalledAuthority, generated: ReturnType<typeof createAdminConfiguration>): void {
-  const authority = installed.admit(generated.compiled, installed.authoring);
-  preparedConfigurations.set(generated.adminConfiguration, {
+function preparedEntry(installed: AdminInstalledAuthority, generated: ReturnType<typeof createAdminConfiguration>,
+  authority: PreparedAdminConfiguration['authority'], baseline: CompiledGatewayAuthoring = installed.authoring) {
+  return {
     admit: installed.admit,
-    baseline: structuredClone(installed.authoring),
+    baseline: structuredClone(baseline),
     prepared: { authority, ...structuredClone({ adminConfiguration: generated.adminConfiguration, compiledAuthoring: generated.compiledAuthoring }) },
-  });
+  };
 }
 
-/** An owned preparation for these exact inputs, never a caller's asserted proof. */
-export function preparedAdminConfiguration(state: Pick<StoreState, 'adminConfiguration' | 'compiledAuthoring' | 'catalogueAuthoring'>, installed: AdminInstalledAuthority): PreparedAdminConfiguration | undefined {
+function admitAdminConfiguration(installed: AdminInstalledAuthority, generated: ReturnType<typeof createAdminConfiguration>): void {
+  const authority = installed.admit(generated.compiled, installed.authoring);
+  preparedConfigurations.set(generated.adminConfiguration, preparedEntry(installed, generated, authority));
+}
+
+/**
+ * Derive and admit the publication of operator intent over a stored catalogue.
+ * `copy` hands out a private copy of the derivation that resolves as this
+ * owned preparation, so a store adopting it does not compile and admit the
+ * same closure again.
+ */
+export function deriveAdmittedAdminConfiguration(
+  installed: AdminInstalledAuthority,
+  catalogue: CompiledGatewayAuthoring,
+  aliases: AdminConfiguration['aliases'],
+  customModels: readonly unknown[],
+) {
+  const generated = createAdminConfiguration(catalogue, aliases, customModels, installed.memberRoots);
+  const authority = installed.admit(generated.compiled, catalogue);
+  // Snapshot what was admitted now: `generated` is handed out below, and a copy is made from the snapshot.
+  const entry = preparedEntry(installed, generated, authority, catalogue);
+  return {
+    generated,
+    authority,
+    copy(): Pick<StoreState, 'adminConfiguration' | 'compiledAuthoring'> {
+      const copied = structuredClone({ adminConfiguration: entry.prepared.adminConfiguration, compiledAuthoring: entry.prepared.compiledAuthoring });
+      preparedConfigurations.set(copied.adminConfiguration, entry);
+      return copied;
+    },
+  };
+}
+
+function preparedFor(state: Pick<StoreState, 'adminConfiguration' | 'compiledAuthoring' | 'catalogueAuthoring'>, installed: Pick<AdminInstalledAuthority, 'authoring' | 'admit'>) {
   const entry = state.adminConfiguration === undefined ? undefined : preparedConfigurations.get(state.adminConfiguration);
   if (entry === undefined || entry.admit !== installed.admit ||
     !isDeepStrictEqual(entry.baseline, installed.authoring) ||
     !isDeepStrictEqual(entry.baseline, state.catalogueAuthoring ?? installed.authoring) ||
     !isDeepStrictEqual(entry.prepared.adminConfiguration, state.adminConfiguration) ||
     !isDeepStrictEqual(entry.prepared.compiledAuthoring, state.compiledAuthoring)) return undefined;
-  const { authority, adminConfiguration, compiledAuthoring } = entry.prepared;
+  return entry.prepared;
+}
+
+/** An owned preparation for these exact inputs, never a caller's asserted proof. */
+export function preparedAdminConfiguration(state: Pick<StoreState, 'adminConfiguration' | 'compiledAuthoring' | 'catalogueAuthoring'>, installed: AdminInstalledAuthority): PreparedAdminConfiguration | undefined {
+  const prepared = preparedFor(state, installed);
+  if (prepared === undefined) return undefined;
+  const { authority, adminConfiguration, compiledAuthoring } = prepared;
   return { authority, ...structuredClone({ adminConfiguration, compiledAuthoring }) };
+}
+
+/** The admitted authority of an owned preparation for these exact inputs, without copying the preparation. */
+export function preparedAdminAuthority(state: Pick<StoreState, 'adminConfiguration' | 'compiledAuthoring' | 'catalogueAuthoring'>, installed: Pick<AdminInstalledAuthority, 'authoring' | 'admit'>): PreparedAdminConfiguration['authority'] | undefined {
+  return preparedFor(state, installed)?.authority;
 }
 
 /** Derive and admit a new publication; no caller-supplied compiled result is trusted. */
@@ -117,7 +160,7 @@ export function resolveAdminState(state: StoreState, installed: AdminInstalledAu
 }
 
 function resolveVerifiedAdminState(state: StoreState, installed: AdminInstalledAuthority) {
-  return installed.resolve?.(state) ?? preparedAdminConfiguration(state, installed)?.authority ??
+  return installed.resolve?.(state) ?? preparedAdminAuthority(state, installed) ??
     installed.admit(compileStoredAuthoring(state.compiledAuthoring, installed.memberRoots));
 }
 

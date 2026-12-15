@@ -29,6 +29,18 @@ const thinkingSignatureOmission: FidelityDegradation = Object.freeze({
   reason: 'Chat has no carrier for the signature on Anthropic thinking; visible thinking and summaries are preserved without signed replay state.',
 });
 
+const redactedThinkingOmission: FidelityDegradation = Object.freeze({
+  code: 'provider.degradation.anthropic.redacted_thinking_omitted',
+  path: '$.reasoning',
+  feature: 'Anthropic redacted thinking',
+  action: 'omit',
+  source: 'anthropic.redacted_thinking',
+  reason: 'Chat has no carrier for redacted Anthropic thinking; the answer is returned without it and without its replay state.',
+});
+
+/** The request's fidelity mode: a redacted-thinking omission is best effort only, and strict leaves the state to refuse. */
+export type ResponseProjectionMode = FidelityDecision['policy'];
+
 /**
  * Who produced the served output, and the replay capabilities the serving
  * Group's sealed bindings admit. State is carried to the client only where the
@@ -41,7 +53,7 @@ export interface ResponseCarrier {
 
 const carries = (carrier: ResponseCarrier | undefined, capabilityId: string): carrier is ResponseCarrier => carrier?.capabilities.has(capabilityId) === true;
 
-function projectItem(item: OutputItem, policy: Policy, carrier: ResponseCarrier | undefined): { item: OutputItem; degradations: readonly FidelityDegradation[] } {
+function projectItem(item: OutputItem, policy: Policy, carrier: ResponseCarrier | undefined, mode: ResponseProjectionMode): { item: OutputItem; degradations: readonly FidelityDegradation[] } {
   if (item.type !== 'reasoning') return { item, degradations: [] };
   const degradations: FidelityDegradation[] = [];
   let visible = item;
@@ -66,18 +78,25 @@ function projectItem(item: OutputItem, policy: Policy, carrier: ResponseCarrier 
       visible = rest;
     }
   }
+  const head = visible.providerState?.[0];
+  if (!carried && mode === 'best_effort' && head?.type === 'anthropic.redacted_thinking'
+    && policy.some((entry) => entry.kind === 'anthropic-redacted-thinking')) {
+    if (head.data.length > 0) degradations.push(redactedThinkingOmission);
+    const { providerState: _state, ...rest } = visible;
+    visible = rest;
+  }
   return { item: carried && carrier !== undefined ? withReasoningOrigin(visible, carrier.origin) : visible, degradations };
 }
 
-function projectResponse(response: CanonicalResponse, policy: Policy, carrier: ResponseCarrier | undefined): { response: CanonicalResponse; degradations: readonly FidelityDegradation[] } {
-  const views = response.output.map((item) => projectItem(item, policy, carrier));
+function projectResponse(response: CanonicalResponse, policy: Policy, carrier: ResponseCarrier | undefined, mode: ResponseProjectionMode): { response: CanonicalResponse; degradations: readonly FidelityDegradation[] } {
+  const views = response.output.map((item) => projectItem(item, policy, carrier, mode));
   return { response: { ...response, output: views.map((view) => view.item) }, degradations: views.flatMap((view) => view.degradations) };
 }
 
 /** Copies only the public view; the native result remains available to its existing owner. */
-export function projectResponseOutput(result: ModelInvocationResult, policy: Policy, carrier?: ResponseCarrier) {
+export function projectResponseOutput(result: ModelInvocationResult, policy: Policy, carrier?: ResponseCarrier, mode: ResponseProjectionMode = 'strict') {
   if (policy.length === 0) return { publicResult: result, degradations: [] };
-  const views = result.responses.map((response) => projectResponse(response, policy, carrier));
+  const views = result.responses.map((response) => projectResponse(response, policy, carrier, mode));
   return {
     publicResult: { ...result, responses: views.map((view) => view.response) },
     degradations: views.flatMap((view) => view.degradations),
@@ -85,15 +104,15 @@ export function projectResponseOutput(result: ModelInvocationResult, policy: Pol
 }
 
 /** Removes output-only state from every public lifecycle snapshot without changing native events. */
-export function projectResponseEvent(wrapped: ModelStreamEvent, policy: Policy, carrier?: ResponseCarrier): { publicEvent: ModelStreamEvent | undefined; degradations: readonly FidelityDegradation[] } {
+export function projectResponseEvent(wrapped: ModelStreamEvent, policy: Policy, carrier?: ResponseCarrier, mode: ResponseProjectionMode = 'strict'): { publicEvent: ModelStreamEvent | undefined; degradations: readonly FidelityDegradation[] } {
   if (policy.length === 0) return { publicEvent: wrapped, degradations: [] };
   const event = wrapped.event;
   if ('response' in event) {
-    const view = projectResponse(event.response, policy, carrier);
+    const view = projectResponse(event.response, policy, carrier, mode);
     return { publicEvent: { ...wrapped, event: { ...event, response: view.response } } as ModelStreamEvent, degradations: view.degradations };
   }
   if ((event.type === 'response.output_item.added' || event.type === 'response.output_item.done') && event.item.type === 'reasoning') {
-    const view = projectItem(event.item, policy, carrier);
+    const view = projectItem(event.item, policy, carrier, mode);
     return {
       publicEvent: { ...wrapped, event: { ...event, item: view.item } } as ModelStreamEvent,
       degradations: view.degradations,
@@ -103,6 +122,10 @@ export function projectResponseEvent(wrapped: ModelStreamEvent, policy: Policy, 
     && policy.some((entry) => entry.kind === 'anthropic-thinking-signature')) {
     // The completed item carries the same state, tagged, when its Group admits it back.
     return { publicEvent: undefined, degradations: !carries(carrier, 'reasoning.signed-state') && (event.state.signature?.length ?? 0) > 0 ? [thinkingSignatureOmission] : [] };
+  }
+  if (event.type === 'response.provider_replay_state.added' && event.state.type === 'anthropic.redacted_thinking' && mode === 'best_effort'
+    && !carries(carrier, 'reasoning.redacted-state') && policy.some((entry) => entry.kind === 'anthropic-redacted-thinking')) {
+    return { publicEvent: undefined, degradations: event.state.data.length > 0 ? [redactedThinkingOmission] : [] };
   }
   return { publicEvent: wrapped, degradations: [] };
 }

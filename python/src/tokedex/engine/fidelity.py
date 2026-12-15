@@ -11,14 +11,17 @@ from tokedex.codecs.canonical import (
     CHAT,
     GOOGLE,
     MESSAGES,
+    RESPONSES,
     carries_refused_metadata,
     chat_reasoning_replay,
     encrypted_reasoning_requested,
 )
+from tokedex.codecs.hosted_search import UNSUPPORTED_SEARCH, refuse_hosted_search
 from tokedex.codecs.xai import xai_reasoning_origin
-from tokedex.core._internal.json import array_value, is_array
+from tokedex.core._internal.json import array_value, is_array, is_object
 from tokedex.core.ir import FidelityDegradation, FidelityError, FidelityIssue, FidelityPolicy
 from tokedex.engine.errors import GatewayError
+from tokedex.engine.request_admission import is_cached_search
 
 Json = dict[str, Any]
 
@@ -32,7 +35,9 @@ NATIVE_REPLAY_STATE_TYPES: dict[str, tuple[str, ...]] = {
     "xai.messages.conversation": ("anthropic.thinking", "anthropic.redacted_thinking"),
     # Meta serves Muse on the Messages wire under its own signature custody.
     "meta.messages.conversation": ("anthropic.thinking", "anthropic.redacted_thinking"),
-    # Z.ai serves GLM on the Messages wire under its own signature custody.
+    # Z.ai's GLM thinking blocks are interchangeable with those of the other GLM
+    # Messages hosts (Baseten, Verda, FriendliAI, GMI Cloud), which share this
+    # domain: each accepts the others' blocks, and none checks a signature.
     "zai.messages.conversation": ("anthropic.thinking", "anthropic.redacted_thinking"),
     "google.generate-content.conversation": ("google.thought_signature",),
     # Gemini on Vertex holds its own domain, reading its family's state type: Vertex and
@@ -50,6 +55,7 @@ NATIVE_REPLAY_STATE_TYPES: dict[str, tuple[str, ...]] = {
     "amazon-bedrock-runtime.responses.conversation": ("openai.reasoning",),
     # Nebius's Responses API, under its own custody of OpenAI-shaped reasoning.
     "nebius.responses.conversation": ("openai.reasoning",),
+    "upstage.responses.conversation": ("openai.reasoning",),
     "bedrock.converse.conversation": ("bedrock.reasoning", "bedrock.redacted_reasoning"),
     "openai.chat-completions.conversation": (),
 }
@@ -69,6 +75,10 @@ def project_request(
     request = copy.deepcopy(request)
     dialect = deployment["operation"]["providerDialectId"]
     cross = dialect != group["clientDialectId"]
+    if cross or dialect != RESPONSES:
+        # Check selectors and replayed calls as well as current declarations
+        # before a cross-dialect projection can rewrite the history.
+        refuse_hosted_search(request)
     rules = {
         rule["degradationId"]: rule
         for rule in group["operation"]["fidelityAdmission"].get("degradationDecisions", [])
@@ -147,13 +157,33 @@ def project_request(
 
     tools: list[Json] = []
     custom_names: set[str] = set()
+    # The selected member must bind custom tools on this Group as well as
+    # approve their representation. A Responses host can need the same
+    # string carrier as a cross-dialect host.
+    custom_rule = rules.get("custom-tool-as-string-function")
+    translate_custom = (
+        "tools.custom-roundtrip" in capabilities
+        and custom_rule is not None
+        and custom_rule["operationId"] == deployment["operation"]["operationId"]
+        and custom_rule["clientDialectId"] == group["clientDialectId"]
+        and custom_rule["when"]["semanticFeatureId"] == "operational.custom-tool"
+        and custom_rule["when"]["canonicalPath"] == "$.tools"
+        and custom_rule["action"] == "approximate"
+    )
     declared: list[Json] = request.get("tools") or list[Json]()
-    for tool in declared:
+    for index, tool in enumerate(declared):
         kind = tool["type"]
-        if kind == "custom" and (
-            "custom-tool-as-string-function" in rules
-            and (cross or "tools.custom-roundtrip" not in capabilities)
-        ):
+        if kind == "custom" and translate_custom:
+            if tool.get("format") is not None and tool["format"].get("type") != "text":
+                raise FidelityError(
+                    [
+                        FidelityIssue(
+                            path=f"$.tools[{index}].format",
+                            feature="a string function cannot enforce a custom tool grammar",
+                        )
+                    ],
+                    "request",
+                )
             declare(
                 "custom-tool-as-string-function", "custom tool", target="string_input_function_tool"
             )
@@ -171,28 +201,19 @@ def project_request(
                     },
                 }
             )
-        elif (
-            kind in {"web_search", "web_search_preview"} and "tools.web-search" not in capabilities
-        ):
-            extension = tool.get("extensions", {}).get("openai.responses", {})
-            if extension.get("external_web_access") is not False:
+        elif kind in {"web_search", "web_search_preview"}:
+            # A closed declaration asks the provider to search its cache. Even
+            # when this turn forbids calls, preserve both the tool and choice.
+            automatic = request.get("toolChoice") in (None, "auto")
+            supported = "tools.web-search" in capabilities or (
+                automatic and "tools.cached-web-search" in capabilities and is_cached_search(tool)
+            )
+            if not supported or (not automatic and "tools.hosted-tool-choice" not in capabilities):
                 raise FidelityError(
-                    [
-                        FidelityIssue(
-                            path="$.tools", feature="hosted web search requires public web access"
-                        )
-                    ],
+                    [FidelityIssue(path=f"$.tools[{index}]", feature=UNSUPPORTED_SEARCH)],
                     "request",
                 )
-            declare(
-                "drop-closed-hosted-web-search",
-                "closed hosted web search",
-                source="closed hosted web search",
-                reason=(
-                    "The caller closed the search tool to the public web, so the target loses "
-                    "only a tool it could not host."
-                ),
-            )
+            tools.append(tool)
         else:
             tools.append(tool)
     if request.get("tools") is not None:
@@ -203,14 +224,20 @@ def project_request(
                 [FidelityIssue(path="$.tools", feature="projected tool names collide")], "request"
             )
         request["tools"] = tools
+    choice = request.get("toolChoice")
+    if custom_names and is_object(choice):
+        targets: list[Json] = (
+            choice["tools"]
+            if dialect == RESPONSES and choice["type"] == "allowed_tools"
+            else [choice]
+        )
+        for target in targets:
+            if target["type"] == "custom" and target["name"] in custom_names:
+                target["type"] = "function"
     if is_array(request.get("input")):
         projected: list[Json] = []
         for index, item in enumerate(request["input"]):
-            if (
-                item["type"] in {"custom_tool_call", "custom_tool_call_output"}
-                and "custom-tool-as-string-function" in rules
-                and dialect != "openai.responses"
-            ):
+            if item["type"] in {"custom_tool_call", "custom_tool_call_output"} and translate_custom:
                 if not any(loss.feature == "custom tool" for loss in losses):
                     declare(
                         "custom-tool-as-string-function",

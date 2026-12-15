@@ -1330,6 +1330,39 @@ test("a provider-pin scope reaches only each cell's pinned members, readies exac
     [...(scope.recordHosts ?? [])].sort(),
     [...new Set(scope.cells.flatMap((cell) => cell.providers ?? []))].sort(),
   );
+  // An unsupported cached search proves the refusal only. The same pinned
+  // deployment still needs both recorded turns for an ordinary tool client.
+  const needs = compiledCellFixtures(scope, { recording: true });
+  for (const provider of ["azure", "amazon-bedrock"]) {
+    const codex = scope.cells.find(
+      (cell) =>
+        cell.client === "codex-cli" && cell.providers?.includes(provider),
+    );
+    assert.ok(codex);
+    assert.deepEqual(
+      [...fixtureValue(scope.families.get(codex.id))],
+      ["expected_public_contract_rejection"],
+    );
+    assert.ok(!needs.some((need) => need.cellId === codex.id));
+    const pi = scope.cells.find(
+      (cell) =>
+        cell.client === "pi" &&
+        cell.slug === codex.slug &&
+        cell.fidelity === codex.fidelity &&
+        cell.providers?.includes(provider),
+    );
+    assert.ok(pi);
+    assert.deepEqual(
+      needs
+        .filter(
+          ({ cellId, tuple }) =>
+            cellId === pi.id && tuple.provider === provider,
+        )
+        .map(({ tuple }) => tuple.key)
+        .sort(),
+      ["agent-post-tool", "agent-tool"],
+    );
+  }
   // An unpinned scope readies no replay-unready member.
   const unpinned = await resolveScope("agent-tool", {
     environment: {},
@@ -1339,8 +1372,12 @@ test("a provider-pin scope reaches only each cell's pinned members, readies exac
 });
 
 test("a record run that names its hosts loads only their keys, and refuses a host or a cell the other side does not reach", async () => {
+  // A pinned cell never runs on the compiled gateway, so a record run cannot list it.
   const oneShot = (await buildMatrix()).filter(
-    (cell) => cell.client === "curl" && cell.scenario === "non-agent-one-shot",
+    (cell) =>
+      cell.client === "curl" &&
+      cell.scenario === "non-agent-one-shot" &&
+      !pinnedCell(cell.id, "gateway-compiled"),
   );
   const options = {
     environment: {},

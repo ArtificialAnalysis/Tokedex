@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/an-effort-only-an-unreachable-member-admits-is-refused-naming-the-reachable-member-s-efforts",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "qwen/qwen3.8-27b",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "reasoning_effort": "xhigh"
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "reasoning effort ($.reasoning.effort) on this model accepts only \"low\" or \"medium\" or \"high\"; send one of those or omit it",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "reasoning effort ($.reasoning.effort) on this model accepts only \"low\" or \"medium\" or \"high\"; send one of those or omit it",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "7d7bc334d1c28b6a49597e32f1a81eeba361e23778b7099ba4c80d00b53490e9"
+}

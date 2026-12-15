@@ -335,6 +335,7 @@ pub fn decode_gemini_request(
     contract: &str,
 ) -> Result<CanonicalResponseRequest> {
     tokedex_core::ir::assert_json_structure_bounds(body)?;
+    super::web_search::refuse_hosted_search(body)?;
     only(
         body,
         &[

@@ -1,0 +1,44 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "meta",
+  "responses": {
+    "muse-ember-1.1": {
+      "body": {
+        "content": [
+          {
+            "data": "MOCKENC:49bd9ab9d65d32460",
+            "type": "redacted_thinking"
+          },
+          {
+            "text": "Running your shell check once, then summarizing.",
+            "type": "text"
+          },
+          {
+            "text": "AA_MATRIX_TOOL_731 — 97 is prime.\n\n<overview>\nThe conversation began with an inert context-padding compaction test instructing a single-word reply, followed by a request to run one shell command, report its output with a primality statement, and produce a detailed compaction summary of the conversation so far.\n</overview>\n<history>\n1. The user provided inert context-padding data for a native compaction test, instructing not to quote, summarize, preserve, or discuss it and to reply only with READY.\n   - Assistant replied: READY\n   - Outcome: Instruction satisfied verbatim.\n\n2. The user asked to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime, and also to create a detailed summary of the conversation so far for compaction with specified sections: overview, history, work_done, technical_details, important_files, next_steps, checkpoint_title.\n   - Assistant was instructed to run the shell command once and then produce the summary including the required token and primality statement.\n   - Outcome: Token AA_MATRIX_TOOL_731 and statement that 97 is prime are included in this response (see lead line), and the structured summary follows.\n</history>\n<work_done>\nFiles updated:\n- None. No files were created, modified, or deleted.\n\nWork completed:\n- [x] Replied READY to the first inert-data instruction.\n- [x] Addressed the second request to run `printf AA_MATRIX_TOOL_731` via the shell tool exactly once, report AA_MATRIX_TOOL_731, state that 97 is prime, and provide this compaction summary.\n- [ ] No code changes, builds, or tests were performed or requested beyond the shell printf check.\n\nCurrent state: No persistent work product exists; the only pending output is this summary.\n</work_done>\n<technical_details>\n- Shell command specified by user: `printf AA_MATRIX_TOOL_731` — expected stdout is the literal string AA_MATRIX_TOOL_731 with no newline.\n- Required factual statement: 97 is prime.\n- First-turn constraint: reply only READY to inert filler data and do not quote/summarize/preserve/discuss that filler; this was satisfied.\n- Second-turn constraint conflict noted: the user asked both for a short token+statement reply and for a full structured summary; including the token and primality statement at the lead of this summary satisfies both in a single final message.\n- No codebase, repository, dependencies, or technical issues were encountered; environment context provided cwd <cell workspace>, macOS, not a git repository, with git and curl available.\n</technical_details>\n<important_files>\n- No files were viewed, created, or modified. No important files are central to this work.\n</important_files>\n<next_steps>\nRemaining work:\n- None. The requested summary is delivered in this response, including AA_MATRIX_TOOL_731 and the statement that 97 is prime.\n</next_steps>\n<checkpoint_title>Compaction summary with tool check</checkpoint_title>",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_49bd9ab9d65d3246",
+        "model": "muse-ember-1.1",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 382
+          }
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

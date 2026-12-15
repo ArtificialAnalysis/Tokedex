@@ -37,6 +37,22 @@ fn gemini_typed_numbers_survive_duplicate_field_validation() {
     assert_eq!(body["generationConfig"]["temperature"].as_f64(), Some(0.25));
 }
 #[test]
+fn native_responses_web_search_and_its_answer_share_the_assistant_turn() {
+    let request = decode_responses_request(&json!({"model":"fixture","input":[
+        {"type":"web_search_call","id":"ws_fixture","status":"completed",
+            "action":{"type":"search","query":"fixture"}},
+        {"type":"message","role":"assistant","content":"Found it."}
+    ]}))
+    .unwrap();
+    let input = &serde_json::to_value(request).unwrap()["input"];
+    assert!(input[0]["assistantMessageId"].is_string());
+    assert_eq!(
+        input[0]["assistantMessageId"],
+        input[1]["assistantMessageId"]
+    );
+}
+
+#[test]
 fn native_responses_logprob_controls_enable_the_canonical_request() {
     for controls in [
         json!({"top_logprobs":1}),
@@ -695,6 +711,16 @@ fn responses_message_content_defaults_match_native_ingress() {
         }
     }
 }
+#[test]
+fn generated_chat_delta_preserves_integer_citation_offsets() {
+    let body = json!({"annotations": [{
+        "type": "url_citation",
+        "url_citation": {"url": "https://example.org/", "title": "Source", "start_index": 4, "end_index": 10}
+    }]});
+    let delta: ChatDelta = serde_json::from_value(body.clone()).unwrap();
+    assert_eq!(serde_json::to_value(delta).unwrap(), body);
+}
+
 #[test]
 fn generated_chat_delta_exposes_typed_tool_fragments_without_changing_wire_presence() {
     let body = json!({"role":"assistant","content":null,"tool_calls":[{"index":0,"id":"fixture-call","type":"function","function":{"name":"lookup","arguments":"{\"place\":"}}]});

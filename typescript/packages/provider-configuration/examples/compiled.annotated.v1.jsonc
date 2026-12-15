@@ -54,38 +54,38 @@
     // it.
     "revisionInputs": {
       // The reviewed source snapshot behind the catalogue.
-      "reviewedSourceDigest": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0",
+      "reviewedSourceDigest": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef",
 
       // The selector that chose what the catalogue kept.
-      "selectorDigest": "sha256:492f536531432b1989f779c76281ba2ea5229397c57b6900a61c4215aacaa08f",
+      "selectorDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95",
 
       // The catalogue that was compiled.
-      "catalogueDigest": "sha256:424062012f3905cca0be13fbc563382199f9bdb07fe13efedd34d25cd3daa979",
+      "catalogueDigest": "sha256:c43eb7ffede6f9421b6b15b8a2d53aff42ea0425d789b76568fc2e02aefe0c26",
 
       // The tenant authoring that was compiled.
-      "tenantConfigurationDigest": "sha256:db17e127fd60d759600fa8f20214a5a115ca8d64c0a421b4f293ab14567ddf22",
+      "tenantConfigurationDigest": "sha256:e20e5046ce656fc95f659b7636e4c9b662f2850b5d52d27e77be4fe613977141",
 
       // The adapter registry snapshot the ceilings came from.
-      "adapterRegistryDigest": "sha256:ec4ded60ac260de704edaab05976607b6afa6bb030eb5ae95d695a6cb7ce82e9",
+      "adapterRegistryDigest": "sha256:a495366fedce3ef6d0dad158894fc6e934faceed7d2858e97061aadd94c83f8c",
 
       // The behavior registry snapshot the definitions came from.
       "behaviorContractRegistry": {
         // The registry snapshot's contentDigest, so the inlined vocabulary can be matched to its
         // source.
-        "contentDigest": "sha256:e0d0d9143a43b6d1819485a8179b878d939bea2a9b543897aba43a94ed1bbac6",
+        "contentDigest": "sha256:124a85268fa424229efb60e3ba11487767291a42e372c7db3c4033b570fb555f",
 
         // The registry snapshot's revision, the digest of its own revisionInputs.
-        "revision": "sha256:e2c71843bdc86b9ed77d47aa209598d1aa7d4565e1c272e36888959935ba1978"
+        "revision": "sha256:70e71caffb9178bb0867ed0fd0d60a79b30ad0afaa7da10b893e5663328ce379"
       },
 
       // The projection registry snapshot the public contracts came from.
-      "projectionContractRegistryDigest": "sha256:87fb8c6c6c90167fb28407396a6678aab3d3a4cdf6d6d4b2d9f9de6a096a23f7",
+      "projectionContractRegistryDigest": "sha256:d75b591a9d9839b36a3072bb09cadee25bdd76da19c0aa13233c138f2ab5b19f",
 
       // The routing registry snapshot the strategies came from.
-      "routingStrategyRegistryDigest": "sha256:94fcbf948e12a844f04ec69d5347e438d6c3b8ac426199f62acc2bf2603418c0",
+      "routingStrategyRegistryDigest": "sha256:57d02a1a5b28fe3b2d09c13421bba377b96fb1514e69a0714c8659b9a79ef380",
 
       // The ModelGroup strategy registry snapshot; present exactly when ModelGroups are.
-      "modelGroupStrategyRegistryDigest": "sha256:7f16ae4c5e021b44d747809925fcb2c191d9d0047bea6e8cb39d3a4013c1e2a6",
+      "modelGroupStrategyRegistryDigest": "sha256:5a606a4b8bcf71500f794db90088b1e5bd85bb55c5d32ca90bf41e7e1b56c789",
 
       // The compiler contract that produced this plan.
       "compilerContractVersion": "provider-configuration-compiler.v1",
@@ -246,7 +246,6 @@
               ["default-adaptive-reasoning","anthropic.messages","fidelity-report-header"],
               ["drop-anthropic-no-op-beta","anthropic.messages","fidelity-report-header"],
               ["drop-anthropic-tool-deferral","anthropic.messages","fidelity-report-header"],
-              ["drop-closed-hosted-web-search","openai.responses","fidelity-report-header"],
               ["drop-cross-dialect-cache-control","anthropic.messages","fidelity-report-header"],
               ["drop-document-citations","anthropic.messages","fidelity-report-header"],
               ["drop-encrypted-reasoning-request","openai.responses","fidelity-report-header"],
@@ -285,7 +284,6 @@
                 ["default-adaptive-reasoning","anthropic.messages","fidelity-report-header"],
                 ["drop-anthropic-no-op-beta","anthropic.messages","fidelity-report-header"],
                 ["drop-anthropic-tool-deferral","anthropic.messages","fidelity-report-header"],
-                ["drop-closed-hosted-web-search","openai.responses","fidelity-report-header"],
                 ["drop-cross-dialect-cache-control","anthropic.messages","fidelity-report-header"],
                 ["drop-document-citations","anthropic.messages","fidelity-report-header"],
                 ["drop-encrypted-reasoning-request","openai.responses","fidelity-report-header"],
@@ -387,7 +385,6 @@
             "errorContractId": "anthropic.messages.error.v1",
             "reviewedDegradationApprovalRefs": [
               ["custom-tool-as-string-function","openai.responses","fidelity-report-header"],
-              ["drop-closed-hosted-web-search","openai.responses","fidelity-report-header"],
               ["drop-foreign-reasoning-replay","openai.responses","fidelity-report-header"],
               ["drop-reasoning-summary","openai.responses","fidelity-report-header"],
               ["drop-unbound-reasoning-effort","openai.responses","fidelity-report-header"],
@@ -398,7 +395,6 @@
               "defaultMode": "best_effort",
               "degradationDecisions": [
                 ["custom-tool-as-string-function","openai.responses","fidelity-report-header"],
-                ["drop-closed-hosted-web-search","openai.responses","fidelity-report-header"],
                 ["drop-foreign-reasoning-replay","openai.responses","fidelity-report-header"],
                 ["drop-reasoning-summary","openai.responses","fidelity-report-header"],
                 ["drop-unbound-reasoning-effort","openai.responses","fidelity-report-header"],
@@ -1876,11 +1872,11 @@
     },
 
     // Digest of revisionInputs alone; it changes only when the inputs change.
-    "revision": "sha256:f96740db2cb4c04372d040ee14545cc15d888442828923361a30b5dbb553b4fd",
+    "revision": "sha256:0b62a725e906f105e378baca94b74b66e92d9d61fed07966bdb801e8d3d18480",
 
     // Digest sealing every semantic field in this artifact; comments and formatting stay
     // deliberately outside it.
-    "contentDigest": "sha256:0b74738a10cfe297a0167bab40bf7d13b474e40ec1f3955030c372ac846c9864"
+    "contentDigest": "sha256:5844d676c2da7b7622e79c00370b6e4c541b7849a08d83bf69daadf31ddaab70"
   },
 
   // The five reviewed registries, each a sealed document stored verbatim. The compiled
@@ -1895,7 +1891,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
+        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
       },
 
       // One manifest per reviewed adapter: the widest thing that adapter can do, before any tenant
@@ -2048,7 +2044,6 @@
                 {"action":"omit","degradationId":"drop-prompt-cache-hint","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.prompt_cache_hint_omitted"},"semanticClass":"advisory","when":{"canonicalPath":"$.promptCache","semanticFeatureId":"advisory.prompt-cache-hint"}},
                 {"action":"omit","degradationId":"drop-reasoning-summary","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.reasoning_summary_omitted"},"semanticClass":"advisory","when":{"canonicalPath":"$.reasoning.summary","semanticFeatureId":"advisory.reasoning-summary"}},
                 {"action":"approximate","degradationId":"flatten-tool-namespace","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.tool_namespace_flattened"},"semanticClass":"operational","when":{"canonicalPath":"$.tools","semanticFeatureId":"operational.tool-namespace"}},
-                {"action":"omit","degradationId":"drop-closed-hosted-web-search","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.hosted_web_search_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.tools","semanticFeatureId":"operational.hosted-tool-access"}},
                 {"action":"approximate","degradationId":"substitute-expired-tool-signature","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.thought_signature_substituted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.replayed-tool-signature"}},
                 {"action":"omit","degradationId":"drop-foreign-reasoning-replay","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.foreign_reasoning_state_dropped"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.foreign-reasoning-replay"}},
                 {"action":"approximate","degradationId":"noop-omitted-reasoning-display","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.google.reasoning_display_noop"},"semanticClass":"advisory","when":{"canonicalPath":"$.reasoning.display","semanticFeatureId":"advisory.reasoning-display"}},
@@ -2103,7 +2098,6 @@
             {"action":"omit","degradationId":"drop-reasoning-summary","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.anthropic.reasoning_summary_omitted"},"semanticClass":"advisory","when":{"canonicalPath":"$.reasoning.summary","semanticFeatureId":"advisory.reasoning-summary"}},
             {"action":"approximate","degradationId":"flatten-tool-namespace","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.anthropic.tool_namespace_flattened"},"semanticClass":"operational","when":{"canonicalPath":"$.tools","semanticFeatureId":"operational.tool-namespace"}},
             {"action":"approximate","degradationId":"hoist-non-leading-instruction","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.anthropic.non_leading_instruction_hoisted"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.instruction-placement"}},
-            {"action":"omit","degradationId":"drop-closed-hosted-web-search","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.anthropic.hosted_web_search_omitted"},"semanticClass":"operational","when":{"canonicalPath":"$.tools","semanticFeatureId":"operational.hosted-tool-access"}},
             {"action":"provider_default","degradationId":"drop-unbound-reasoning-effort","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.anthropic.reasoning_effort_omitted"},"semanticClass":"advisory","when":{"canonicalPath":"$.reasoning.effort","semanticFeatureId":"advisory.reasoning-effort"}},
             {"action":"omit","defaultEligible":false,"degradationId":"drop-foreign-reasoning-replay","operationId":"chat.completions","resultContract":{"kind":"reported-degradation","reportCode":"provider.degradation.anthropic.foreign_reasoning_state_dropped"},"semanticClass":"operational","when":{"canonicalPath":"$.input","semanticFeatureId":"operational.foreign-reasoning-replay"}}
             ],
@@ -2294,11 +2288,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:f79a4e851a29431b6d8ecf6cf66bccaf858857caee5a621e560f46ae7cf09e5a",
+      "revision": "sha256:d294b7bdbe3f8e8a48d2cc0fee8590bde97196facdd7d8e575a4bdb22af4b30b",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:019e9945955756ecc00a1d7bf8c454cc14c9526f1aeee1c0e4918bc299bd32d0"
+      "contentDigest": "sha256:3922039461747b1ccf5daeb5ae95312a474e76282fc000d572b65c9f05aff503"
     },
 
     // The behavior registry: the vocabulary
@@ -2310,7 +2304,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
+        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
       },
 
       // The vocabulary every binding elsewhere selects from: what a behavior means, independent of
@@ -2410,7 +2404,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "custom-tool-as-string-function"
               ],
@@ -2504,7 +2497,6 @@
                 "drop-prompt-cache-hint",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "substitute-expired-tool-signature",
                 "drop-foreign-reasoning-replay",
                 "noop-omitted-reasoning-display",
@@ -2631,11 +2623,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:e2c71843bdc86b9ed77d47aa209598d1aa7d4565e1c272e36888959935ba1978",
+      "revision": "sha256:70e71caffb9178bb0867ed0fd0d60a79b30ad0afaa7da10b893e5663328ce379",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:2492f143951a488e19c04f3b8834205a1be94f120c4c36119ab51b78f810ac43"
+      "contentDigest": "sha256:2e88602bf73a8d305a9b0150ff83c182a5fd8f7d3449a72223f398969558b27a"
     },
 
     // The projection registry: each installed
@@ -2648,7 +2640,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
+        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
       },
 
       // One contract per installed client dialect: how it is encoded and the widest posture any
@@ -2930,7 +2922,6 @@
               "drop-reasoning-summary",
               "flatten-tool-namespace",
               "hoist-non-leading-instruction",
-              "drop-closed-hosted-web-search",
               "custom-tool-as-string-function",
               "substitute-expired-tool-signature",
               "drop-foreign-reasoning-replay",
@@ -2950,11 +2941,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:aa0eb34288b119c93ad08408a2a64aef455db730fed70dc4d87366c0d37e3fa8",
+      "revision": "sha256:0b05610bbbc6d53269a821dd0ff4fcd14d0e67e85b02edbb212f968bcdc3125b",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:621077f7c3cb46e40cfcb021e68f96d5854f4aa1d9b8a1e682181310113b743d"
+      "contentDigest": "sha256:578490c73c883584b11a880661a307e6595475cb0ff2b6411ad24384fecbf2dc"
     },
 
     // The routing registry: the sealed retry
@@ -2966,7 +2957,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
+        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
       },
 
       // The sealed retry and failover strategies; Group authoring may narrow one but never widen
@@ -3013,11 +3004,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:f4f49a2dc03bc53cac34b4d621a28ff6c556ff3ddeaf435abb1fe93772fc90b8",
+      "revision": "sha256:8f5773ae55e65cd48c9fad1c7e4b744a68a84e308203f3802b8c1d0a37a3f720",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:94fcbf948e12a844f04ec69d5347e438d6c3b8ac426199f62acc2bf2603418c0"
+      "contentDigest": "sha256:57d02a1a5b28fe3b2d09c13421bba377b96fb1514e69a0714c8659b9a79ef380"
     },
 
     // The ModelGroup strategy registry: the
@@ -3030,7 +3021,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
+        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
       },
 
       // The sealed cross-model selection strategies; a ModelGroup may narrow one but never widen
@@ -3141,11 +3132,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:3dbdd29a93a9ec804962a2af78aa1e5199b333157e4495c557dca6cc066b5194",
+      "revision": "sha256:4697d819486afc5146c06e24c6828f54f712e09f1c141d37386a2be6662a0401",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:7f16ae4c5e021b44d747809925fcb2c191d9d0047bea6e8cb39d3a4013c1e2a6"
+      "contentDigest": "sha256:5a606a4b8bcf71500f794db90088b1e5bd85bb55c5d32ca90bf41e7e1b56c789"
     }
   },
 
@@ -3169,7 +3160,7 @@
 
       // The projection contract that decided which offerings became which Endpoints
       // and variants.
-      "projectionDigest": "sha256:492f536531432b1989f779c76281ba2ea5229397c57b6900a61c4215aacaa08f",
+      "projectionDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95",
 
       // Seals the full authored price history, including retired Endpoints.
       "priceLedgerDigest": "sha256:04239cc4286b6c0f75086853f6ce6647124df1fdee119394d9325d13069fb64b",
@@ -3549,11 +3540,11 @@
     ],
 
     // Digest of revisionInputs alone; it changes only when the inputs change.
-    "revision": "sha256:9db814f51b918df08fbad351c5fa687fa6e3fabb526d579cf361ae18bcbd81e0",
+    "revision": "sha256:c0ec6a866b833070ecbc7dff11241b9b28c002b608cd05608dbf13c9f3c47110",
 
     // Digest sealing every semantic field in this artifact; comments and formatting stay
     // deliberately outside it.
-    "contentDigest": "sha256:079fa80c4f9ed9b3b7338513aeacb943a2777c4747fbd87c3c1af38c233f2d32"
+    "contentDigest": "sha256:369683eae1d42603e7d4aaf8469d3ea34ab1dba5d54f458f1d78464656d78ea8"
   },
 
   // The authoring documents the compiled section was compiled from, stored verbatim.
@@ -3572,10 +3563,10 @@
         "kind": "source-projection",
 
         // The reviewed source snapshot the projection read.
-        "sourceSnapshotDigest": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0",
+        "sourceSnapshotDigest": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef",
 
         // The selector that decided what the projection kept.
-        "selectorDigest": "sha256:492f536531432b1989f779c76281ba2ea5229397c57b6900a61c4215aacaa08f",
+        "selectorDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95",
 
         // The generator contract that produced this shape.
         "generatorContractVersion": "provider-catalogue-generator.v1"
@@ -3773,7 +3764,6 @@
                 "drop-prompt-cache-hint",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "substitute-expired-tool-signature",
                 "drop-foreign-reasoning-replay",
                 "noop-omitted-reasoning-display",
@@ -3821,7 +3811,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
                 "custom-tool-as-string-function"
@@ -3860,11 +3849,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:0c7b2e082fd087f98a7052a373122e3d208ab61c6978ecf72a7e4400b9017e72",
+      "revision": "sha256:d9ac8694ba839623ede793d2a5bd6d1c29d37f160300836f17d10b4cd160753d",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:973c99e00357f183c10e3453c6b2b550fcf246276979583bbbbe36b7272a2623"
+      "contentDigest": "sha256:615a9f7602ff182005edef62a081d043f82705a75b0c459843e918370d4598ed"
     },
 
     // Tenant authoring: which accounts we
@@ -3877,7 +3866,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
+        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
       },
 
       // The tenant this authoring belongs to.
@@ -4597,11 +4586,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:b2c63542e34057ce509a64ed0ff487c9c07323538601cc0dc72a2e31c008434b",
+      "revision": "sha256:baf42d34161ee26044db18f5a8256add9dca2aa67a671bde452492199a05ad73",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:cf3393cdc25a0671f8148c813b2162f65217a34bcb36cbecf1c424ee2ff67157"
+      "contentDigest": "sha256:fec0e56a99987d64df3f129d9b44db0d5ba14f2dccff85621ff16ef1855820f2"
     }
   }
 }

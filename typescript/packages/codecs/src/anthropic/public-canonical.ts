@@ -12,6 +12,7 @@ import {
 } from "@tokedex/core/ir";
 import { normalizeToolCallSignature } from "../shared/tool-call-signature.js";
 import { anthropicErrorTypeOf } from "./error-types.js";
+import { publicCitation, publicSearchBlocks } from './web-search.js';
 import { ANTHROPIC_NATIVE_TERMINATION_REASONS, anthropicStopReason } from './terminal-reason.js';
 import { openAiReasoningSignature, publicRedactedThinkingData, publicThinkingSignature } from './thinking-origin.js';
 import { reasoningOrigin } from '../shared/reasoning-origin.js';
@@ -130,6 +131,8 @@ export function createAnthropicPublicEventProjector(
   let responseId: string | undefined;
   let nextBlockIndex = 0;
   const blocks = new Map<string, BlockState>();
+  const searches = new Map<string, number>();
+  const finishedSearches: ReturnType<typeof publicSearchBlocks>[] = [];
 
   const itemKey = (itemId: string) => `item:${itemId}`;
   const partKey = (itemId: string, contentIndex: number) => `part:${itemId}:${contentIndex}`;
@@ -150,10 +153,26 @@ export function createAnthropicPublicEventProjector(
     if (state === undefined || (kind !== undefined && state.kind !== kind)) unsupported(`inactive or incompatible block ${key}`);
     return state;
   };
-  const close = (key: string): PublicStreamRecord => {
+  // Chat providers may deliver the hosted search summary while a client
+  // function is still streaming its JSON. Never interrupt its block.
+  const flushSearches = (): PublicStreamRecord[] => {
+    if (blocks.size !== 0 || finishedSearches.length === 0) return [];
+    return finishedSearches.splice(0).flatMap(([call, result]) => {
+      const index = nextBlockIndex;
+      nextBlockIndex += 2;
+      return [
+        frame('content_block_start', { index, content_block: { ...call, input: {} } }),
+        frame('content_block_delta', { index, delta: { type: 'input_json_delta', partial_json: JSON.stringify(call.input) } }),
+        frame('content_block_stop', { index }),
+        frame('content_block_start', { index: index + 1, content_block: result }),
+        frame('content_block_stop', { index: index + 1 }),
+      ];
+    });
+  };
+  const close = (key: string): PublicStreamRecord[] => {
     const state = active(key);
     blocks.delete(key);
-    return frame('content_block_stop', { index: state.index });
+    return [frame('content_block_stop', { index: state.index }), ...flushSearches()];
   };
   // Held until the item proves it carries text or a signature: opening a
   // thinking block on a `signature: ""` placeholder would hand the client a
@@ -227,7 +246,19 @@ export function createAnthropicPublicEventProjector(
       if (event.responseId !== responseId) unsupported('multiple response identities');
 
       if (event.type === 'response.queued' || event.type === 'response.in_progress') return [];
+      if (event.type === 'response.hosted_tool.progress' && event.family === 'web_search_call') {
+        if (searches.get(event.itemId) !== event.outputIndex) unsupported('unpaired search progress');
+        return [];
+      }
       if (event.type === 'response.output_item.added') {
+        if (event.item.type === 'web_search_call' || (event.item.type === 'opaque'
+          && event.item.dialect === 'openai.responses' && event.item.nativeType === 'web_search_call')) {
+          // Responses can supply the action only on item.done. Never turn
+          // progress or opaque data into evidence of a completed call.
+          if (searches.has(event.item.id)) unsupported('a repeated web search');
+          searches.set(event.item.id, event.outputIndex);
+          return [];
+        }
         if (event.item.type === 'reasoning') {
           const state = event.item.providerState?.[0];
           pendingThinking.add(itemKey(event.item.id));
@@ -260,6 +291,12 @@ export function createAnthropicPublicEventProjector(
         unsupported(`output item ${event.item.type}`);
       }
       if (event.type === 'response.output_item.done') {
+        if (event.item.type === 'web_search_call') {
+          if (searches.get(event.item.id) !== event.outputIndex) unsupported('an unpaired web search');
+          searches.delete(event.item.id);
+          finishedSearches.push(publicSearchBlocks(event.item));
+          return flushSearches();
+        }
         if (event.item.type === 'reasoning') {
           const key = itemKey(event.item.id);
           const origin = reasoningOrigin(event.item);
@@ -271,7 +308,7 @@ export function createAnthropicPublicEventProjector(
             return [...opened, frame('content_block_delta', {
               index: block.index,
               delta: { type: 'signature_delta', signature: openAiReasoningSignature({ origin, itemId: event.item.id, encryptedContent: event.item.encryptedContent }) },
-            }), close(key)];
+            }), ...close(key)];
           }
           // As buffered egress: a summary reaches the client only from an
           // item that has nothing else, so no state is dropped unseen.
@@ -285,15 +322,15 @@ export function createAnthropicPublicEventProjector(
             // Pending: the block opens now. Already redacted: it closes only if
             // the done item carries the data it started with. A thinking block
             // has no place for it, so the payload is refused, never dropped.
-            if (pendingThinking.has(key)) return [...openRedacted(key, doneState), close(key)];
+            if (pendingThinking.has(key)) return [...openRedacted(key, doneState), ...close(key)];
             const block = active(key);
             if (block.kind !== 'redacted_thinking') unsupported('redacted reasoning beside thinking content');
             if (block.redactedData !== publicRedactedThinkingData(doneState)) unsupported('a done item whose redacted reasoning differs from its block');
-            return [close(key)];
+            return close(key);
           }
-          return pendingThinking.delete(key) ? [] : [close(key)];
+          return pendingThinking.delete(key) ? [] : close(key);
         }
-        if (event.item.type === 'function_call') return [close(itemKey(event.item.id))];
+        if (event.item.type === 'function_call') return close(itemKey(event.item.id));
         if (event.item.type === 'message' && event.item.role === 'assistant') return [];
         unsupported(`output item ${event.item.type}`);
       }
@@ -317,8 +354,7 @@ export function createAnthropicPublicEventProjector(
           frames.push(frame('content_block_delta', { index: block.index, delta: { type: 'text_delta', text: event.part.text } }));
         }
         for (const annotation of event.part.annotations) {
-          if (annotation.type !== 'provider_citation' || annotation.dialect !== 'anthropic.messages') unsupported(`annotation ${annotation.type}`);
-          frames.push(frame('content_block_delta', { index: block.index, delta: { type: 'citations_delta', citation: annotation.citation } }));
+          frames.push(frame('content_block_delta', { index: block.index, delta: { type: 'citations_delta', citation: publicCitation(annotation, '$.stream') } }));
         }
         return frames;
       }
@@ -327,7 +363,7 @@ export function createAnthropicPublicEventProjector(
           if (!pendingThinking.has(itemKey(event.itemId))) active(itemKey(event.itemId), 'thinking');
           return [];
         }
-        return [close(partKey(event.itemId, event.contentIndex))];
+        return close(partKey(event.itemId, event.contentIndex));
       }
       if (event.type === 'response.output_text.delta') {
         if (event.delta === undefined) return [];
@@ -344,9 +380,7 @@ export function createAnthropicPublicEventProjector(
         return [frame('content_block_delta', { index: block.index, delta: { type: 'text_delta', text: event.text } })];
       }
       if (event.type === 'response.output_text.annotation.added') {
-        const citation = event.annotation.type === 'provider_citation' && event.annotation.dialect === 'anthropic.messages'
-          ? event.annotation.citation
-          : unsupported(`annotation ${event.annotation.type}`);
+        const citation = publicCitation(event.annotation, '$.stream');
         const block = active(partKey(event.itemId, event.contentIndex), 'text');
         return [frame('content_block_delta', { index: block.index, delta: { type: 'citations_delta', citation } })];
       }
@@ -434,6 +468,7 @@ export function createAnthropicPublicEventProjector(
       }
       if (event.type === 'response.completed' || event.type === 'response.incomplete') {
         if (blocks.size !== 0) unsupported('a terminal response with unclosed Anthropic content blocks');
+        if (searches.size !== 0) unsupported('an unfinished web search');
         terminal = true;
         const reason = event.response.termination?.reason;
         if (

@@ -1,0 +1,37 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "verda",
+  "responses": {
+    "glm-5-4": {
+      "body": {
+        "content": [
+          {
+            "thinking": "The user is asking me to identify which identifier appears in the message: AA_MATRIX_ONE_SHOT_419.\n\nThis appears to be a simple string identification question. The identifier in the message is \"AA_MATRIX_ONE_SHOT_419\".\n\nThe user wants a short sentence answer and no tool calls.",
+            "type": "thinking"
+          },
+          {
+            "text": "The identifier in the message is **AA_MATRIX_ONE_SHOT_419**.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_a0022b396dcf44e4",
+        "model": "glm-5-4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

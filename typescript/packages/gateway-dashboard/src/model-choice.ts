@@ -90,6 +90,8 @@ export interface CatalogueModelRow {
 export interface CatalogueClientProfile {
   readonly providerDialectIds: readonly string[];
   readonly reasoningEfforts: readonly string[];
+  /** The efforts every member admits, where fewer than `reasoningEfforts`: what a setup sends. */
+  readonly sharedReasoningEfforts?: readonly string[];
   readonly reasoningSummaries?: readonly string[];
   readonly reasoningModes: readonly string[];
   readonly toolNamespaceModes?: readonly ('strict' | 'best_effort')[];

@@ -434,6 +434,12 @@
                     "items": {
                       "$ref": "#/$defs/ChatReasoningDetail"
                     }
+                  },
+                  "annotations": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ChatUrlCitation"
+                    }
                   }
                 },
                 "required": [
@@ -512,6 +518,12 @@
                     "type": "array",
                     "items": {
                       "$ref": "#/$defs/ChatReasoningDetail"
+                    }
+                  },
+                  "annotations": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ChatUrlCitation"
                     }
                   },
                   "tool_calls": {
@@ -5713,6 +5725,43 @@
         "format",
         "index",
         "tokedex"
+      ],
+      "additionalProperties": false
+    },
+    "ChatUrlCitation": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "url_citation"
+        },
+        "url_citation": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "start_index": {
+              "type": "number"
+            },
+            "end_index": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "url",
+            "title",
+            "start_index",
+            "end_index"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "url_citation"
       ],
       "additionalProperties": false
     },

@@ -220,3 +220,5 @@ export function createCompiledRequestGuard(rules: readonly RawCarrierRule[], exe
   if (execution.customToolsAsStringFunctions) STRING_FUNCTION_GUARDS.add(guard);
   return guard;
 }
+
+export { withStringFunctionTools } from './shared/string-function.js';

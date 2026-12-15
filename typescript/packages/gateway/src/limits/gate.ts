@@ -317,7 +317,6 @@ export function createLimitsGate(options: LimitsGateOptions): LimitsGateRuntime 
     let inputEstimate = 0;
     let outputBound: number | undefined;
     let hostedTools: readonly HostedTool[] = [];
-    let hostedToolsEveryCall: readonly HostedTool[] = [];
     /** The scopes of the model the request names, once `model` has been told it. */
     let namedModelScopes: readonly LimitScopeRef[] | undefined;
     // Made when the first attempt is observed, by when the request has named
@@ -333,7 +332,6 @@ export function createLimitsGate(options: LimitsGateOptions): LimitsGateRuntime 
       inputEstimate: () => inputEstimate,
       outputBound: () => outputBound,
       hostedTools: () => hostedTools,
-      hostedToolsEveryCall: () => hostedToolsEveryCall,
       warn,
     });
     const take = (taken: readonly Slot[]): void => {
@@ -419,7 +417,6 @@ export function createLimitsGate(options: LimitsGateOptions): LimitsGateRuntime 
         inputEstimate = Math.max(0, Math.trunc(estimate.inputTokens));
         outputBound = estimate.maxOutputTokens;
         hostedTools = estimate.hostedTools ?? [];
-        hostedToolsEveryCall = estimate.hostedToolsEveryCall ?? [];
         try {
           refuseUnaffordable(candidates, estimate);
         } catch (error) {

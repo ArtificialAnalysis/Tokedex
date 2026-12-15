@@ -18,7 +18,6 @@ import {
   type ProviderProfile,
   type ProviderRequestAnalysis,
   type ProviderRequestFeature,
-  type ToolDefinition,
 } from '@tokedex/core/ir';
 import {
   analyzeResponsesRequest,
@@ -34,6 +33,7 @@ import {
   type ResponsesStreamDecoder,
 } from './canonical.js';
 import { upstreamXaiReasoningId, xaiReasoningReference, xaiReasoningSegmentId } from './xai-origin.js';
+import { customArgumentEvents, customToolAsFunction, withCustomCall } from '../shared/string-function.js';
 import { documentCitationFeatures } from '../shared/anthropic-document.js';
 import { unsupportedPdfDetailIssues } from '../shared/file-detail.js';
 import { isImageFile } from '../shared/file-name.js';
@@ -261,34 +261,6 @@ export function xaiCustomToolNames(request: CanonicalResponseRequest): ReadonlyS
   return new Set((request.tools ?? []).flatMap((tool) => tool.type === 'custom' ? [tool.name] : []));
 }
 
-function customToolAsFunction(tool: Extract<ToolDefinition, { type: 'custom' }>): ToolDefinition {
-  return {
-    type: 'function',
-    name: tool.name,
-    ...(tool.description != null ? { description: tool.description } : {}),
-    parameters: {
-      type: 'object',
-      properties: {
-        [CUSTOM_TOOL_INPUT]: {
-          type: 'string',
-          // As on Chat, the format is told to the model, not enforced.
-          ...(tool.format != null ? { description: `Input constrained by the caller's custom format: ${JSON.stringify(tool.format)}` } : {}),
-        },
-      },
-      required: [CUSTOM_TOOL_INPUT],
-      additionalProperties: false,
-    },
-  };
-}
-
-function customToolInput(argumentsJson: string, name: string): string {
-  let parsed: unknown;
-  try { parsed = JSON.parse(argumentsJson === '' ? '{}' : argumentsJson); } catch { throw new TypeError(`custom tool ${name} call arguments are not JSON`); }
-  const value = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>)[CUSTOM_TOOL_INPUT] : undefined;
-  if (typeof value !== 'string' || Object.keys(parsed as object).length !== 1) throw new TypeError(`custom tool ${name} call arguments are not a single string`);
-  return value;
-}
-
 interface Prepared {
   readonly request: CanonicalResponseRequest;
   readonly issues: readonly FidelityIssue[];
@@ -331,8 +303,10 @@ export function prepareXaiResponsesRequest(request: CanonicalResponseRequest): P
   });
   const toolNames = new Set<string>();
   (request.tools ?? []).forEach((tool, index) => {
+    if (tool.type === 'web_search' && request.fidelity === 'best_effort' && Object.keys(tool).length === 1
+      && (request.toolChoice == null || request.toolChoice === 'auto')) return;
     if (tool.type !== 'function' && tool.type !== 'custom') {
-      issues.push(refusal(`$.tools[${index}]`, `${tool.type} tool`, 'xAI Responses here serves function tools, and custom tools as functions taking one string; it rejects namespace and hosted tools.'));
+      issues.push(refusal(`$.tools[${index}]`, `${tool.type} tool`, 'xAI Responses here serves functions, translated custom tools and automatic web search at best effort.'));
       return;
     }
     // A custom tool's calls come back as function calls, told apart by name.
@@ -531,13 +505,6 @@ function withXaiState(item: OutputItem, context: XaiIngressContext, id: string |
   return { ...rest, providerState: [{ type: 'xai.reasoning', encryptedContent }] };
 }
 
-/** A completed function call to a declared custom tool, as the custom call it stands for. */
-function withCustomCall(item: OutputItem, customToolNames: ReadonlySet<string> | undefined): OutputItem {
-  if (item.type !== 'function_call' || customToolNames?.has(item.name) !== true) return item;
-  const { arguments: args, argumentsMalformed: _malformed, providerState: _state, type: _type, ...call } = item;
-  return { ...call, type: 'custom_tool_call', input: customToolInput(args, item.name) } as OutputItem;
-}
-
 function decodedOutput(item: OutputItem, context: XaiIngressContext, reasoningId: string | undefined): OutputItem {
   return withCustomCall(withXaiState(item, context, reasoningId), context.customToolNames);
 }
@@ -639,22 +606,8 @@ function decodedEvents(raw: ModelStreamEvent, state: StreamState, context: XaiIn
     const reasoning = index === undefined ? undefined : state.reasoning.get(index);
     if (reasoning !== undefined && reasoning.nativeId === event.itemId) return [withEvent(packet, { ...event, itemId: reasoning.id })];
   }
-  if (event.type === 'response.output_item.added' && event.item.type === 'function_call' && context.customToolNames?.has(event.item.name) === true) {
-    state.customCalls.add(event.item.id);
-    const { arguments: _args, argumentsMalformed: _malformed, providerState: _state, type: _type, ...call } = event.item;
-    return [withEvent(packet, { ...event, item: { ...call, type: 'custom_tool_call', input: '' } })];
-  }
-  // The function arguments only wrap the custom input, so it is sent whole
-  // once they are complete.
-  if (event.type === 'response.function_call_arguments.delta' && state.customCalls.has(event.itemId)) return [];
-  if (event.type === 'response.function_call_arguments.done' && state.customCalls.has(event.itemId)) {
-    const { name, value, type: _type, ...rest } = event;
-    const input = customToolInput(value ?? '', name ?? '(unnamed)');
-    return [
-      ...(input === '' ? [] : [withEvent(packet, { ...rest, type: 'response.custom_tool_call_input.delta', delta: input })]),
-      withEvent(packet, { ...rest, type: 'response.custom_tool_call_input.done', value: input }),
-    ];
-  }
+  const mapped = customArgumentEvents(packet, context.customToolNames, state.customCalls);
+  if (mapped !== undefined) return mapped;
   if (event.type === 'response.output_item.added' || event.type === 'response.output_item.done') {
     return [withEvent(packet, { ...event, item: decodedOutput(event.item, context, undefined) })];
   }

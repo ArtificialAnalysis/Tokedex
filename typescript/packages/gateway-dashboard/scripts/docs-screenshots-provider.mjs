@@ -5,7 +5,7 @@
 // size, so traces, usage and spend differ from call to call.
 
 /** The upstream wires `docsScreenshotsProvider` answers. */
-export const ANSWERED_WIRES = ['openai.chat-completions', 'anthropic.messages', 'google.generate-content'];
+export const ANSWERED_WIRES = ['openai.chat-completions', 'openai.responses', 'anthropic.messages', 'google.generate-content'];
 
 /** The prompt the Playground screenshot sends, and its reply. */
 export const PLAYGROUND_TURN = [
@@ -115,7 +115,7 @@ export function contextOf(application, index) {
   return `${heading}:\n${lines.join('\n')}`;
 }
 
-/** The text of a message on any of the three wires: a string, or parts that may hold text. */
+/** The text of a message on any of the supported wires: a string, or parts that may hold text. */
 function textOf(content) {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
@@ -129,10 +129,11 @@ function tokens(text) {
 
 /** The reply to a request's last user message, and the usage a request of its size reports. */
 function answer(body) {
-  const messages = (body.messages ?? body.contents ?? []).map((message) => ({ role: message.role, text: textOf(message.content ?? message.parts) }));
+  const input = typeof body.input === 'string' ? [{ role: 'user', content: body.input }] : body.input;
+  const messages = (body.messages ?? body.contents ?? input ?? []).map((message) => ({ role: message.role, text: textOf(message.content ?? message.parts) }));
   const prompt = messages.findLast((message) => message.role === 'user')?.text.trim();
   const reply = REPLIES.get(prompt) ?? 'Hello! How can I help you today?';
-  const read = [textOf(body.system ?? body.systemInstruction?.parts), ...messages.map((message) => message.text)];
+  const read = [textOf(body.system ?? body.instructions ?? body.systemInstruction?.parts), ...messages.map((message) => message.text)];
   return { reply, input: read.reduce((sum, text) => sum + tokens(text) + 4, 0), output: tokens(reply) };
 }
 
@@ -148,7 +149,7 @@ function responseId(prefix) {
 }
 
 /**
- * Answers a Chat Completions call, streamed or whole, and an Anthropic
+ * Answers a Chat Completions call, streamed or whole, and an OpenAI Responses, Anthropic
  * Messages or Google generateContent call, whole. Any other upstream request
  * is an error, so nothing reaches a real provider.
  */
@@ -168,6 +169,15 @@ export async function docsScreenshotsProvider(input, init) {
       { ...base, object: 'chat.completion.chunk', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage },
     ];
     return new Response(`${frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join('')}data: [DONE]\n\n`, { headers: { 'content-type': 'text/event-stream' } });
+  }
+  if (new URL(url).pathname.endsWith('/responses') && body.stream !== true) {
+    return Response.json({
+      id: responseId('resp_'), object: 'response', created_at: Math.floor(Date.now() / 1000), model: body.model, status: 'completed',
+      output: [{ id: responseId('msg_'), type: 'message', role: 'assistant', status: 'completed',
+        content: [{ type: 'output_text', text: turn.reply, annotations: [] }] }],
+      usage: { input_tokens: turn.input, output_tokens: turn.output, total_tokens: turn.input + turn.output,
+        input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } },
+    });
   }
   if (url.endsWith('/messages') && body.stream !== true) {
     return Response.json({

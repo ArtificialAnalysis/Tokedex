@@ -433,8 +433,8 @@ for (const family of ['gemini', 'claude', 'chat'] as const) {
 }
 
 test('the service-account key is reserved to the two Vertex rows and is never a pool entry', () => {
-  // Beside the Vertex key, only the first-party workload identity principals are exchanged.
-  assert.deepEqual(exchangeBindingCredentials(), [VERTEX_GENERATE_CONTENT_HOST.credential, 'OPENAI_WORKLOAD_IDENTITY', 'ANTHROPIC_WORKLOAD_IDENTITY']);
+  // Beside the Vertex key, only the workload identity principals are exchanged.
+  assert.deepEqual(exchangeBindingCredentials(), [VERTEX_GENERATE_CONTENT_HOST.credential, 'OPENAI_WORKLOAD_IDENTITY', 'ANTHROPIC_WORKLOAD_IDENTITY', 'AZURE_WORKLOAD_IDENTITY']);
   assert.equal(VERTEX_MESSAGES_HOST.credential, VERTEX_GENERATE_CONTENT_HOST.credential);
   assert.equal(VERTEX_CHAT_HOST.credential, VERTEX_GENERATE_CONTENT_HOST.credential);
 });

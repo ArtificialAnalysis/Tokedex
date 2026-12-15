@@ -50,6 +50,92 @@ describe("OpenAI Chat public canonical stream projector", () => {
   const fn = { type: "function_call" as const, id: "function_item", callId: "function_call", callIdSource: "provider" as const, assistantMessageId: "assistant", name: "run", arguments: '{ "x": 1 }' };
   const result = (output: CanonicalResponse["output"]) => ({ invocation: { id: "invocation" }, coordinates: [{ responseIndex: 0, inputIndex: 0, candidateIndex: 0 }], responses: [completedResponse(output)] });
 
+  it("projects hosted sources once after streaming the answer, with message-relative citation offsets and no client call", () => {
+    const url = "https://example.org/report";
+    const link = "https://example.org/source";
+    const search = {
+      type: "web_search_call", id: "search_item", status: "completed", assistantMessageId: "assistant",
+      action: { type: "search", query: "private query", sources: [url, link, link, "javascript:bad"].map((url) => ({ type: "url", url })) },
+      extensions: { "google.gemini": { toolType: "GOOGLE_SEARCH_WEB" } },
+    } as const;
+    const annotation = { type: "url_citation", url, title: "Report", startIndex: 0, endIndex: 6 } as const;
+    const message = {
+      type: "message", role: "assistant", id: "answer", assistantMessageId: "assistant", status: "completed",
+      content: [{ type: "output_text", text: "See ", annotations: [] }, { type: "output_text", text: "report.", annotations: [annotation] }],
+    } as const;
+    const output = [search, message];
+    const content = "See report.\n\nSources:\n" + link;
+    const annotations = [
+      { type: "url_citation", url_citation: { title: "Report", url, start_index: 4, end_index: 10 } },
+      { type: "url_citation", url_citation: { title: link, url: link, start_index: content.indexOf(link), end_index: content.length } },
+    ];
+    const buffered = encodeOpenAiChatPublicResponse(result(output), meta).choices[0]!.message;
+    assert.deepEqual(buffered, { role: "assistant", content, annotations });
+    assert.throws(() => encodeChatSdkResponse(result(output)), /web_search_call/);
+
+    const projector = createOpenAiChatPublicStreamProjector(meta);
+    const events: CanonicalStreamEvent[] = [
+      { type: "response.created", sequenceNumber: 0, responseId, response: inProgressResponse() },
+      { type: "response.output_item.added", sequenceNumber: 1, responseId, outputIndex: 0, item: { ...search, status: "in_progress", action: {} } },
+      { type: "response.hosted_tool.progress", sequenceNumber: 2, responseId, itemId: search.id, outputIndex: 0, family: "web_search_call", nativeEventType: "response.web_search_call.searching" },
+      { type: "response.output_item.added", sequenceNumber: 3, responseId, outputIndex: 1, item: message },
+      { type: "response.output_item.done", sequenceNumber: 4, responseId, outputIndex: 1, item: message },
+      { type: "response.output_item.done", sequenceNumber: 5, responseId, outputIndex: 0, item: search },
+      { type: "response.completed", sequenceNumber: 6, responseId, response: completedResponse(output) },
+    ];
+    const frames = events.flatMap((event) => projector.project(wrap(event)));
+    assert.equal(frames.pop(), "data: [DONE]\n\n");
+    const choices = frames.flatMap((frame) => payload(frame).choices as { delta: Record<string, unknown>; finish_reason: string | null }[]);
+    assert.deepEqual(choices.map((choice) => choice.delta), [
+      { role: "assistant" }, { content: "See " }, { content: "report." }, { content: "\n\nSources:\n" + link }, { annotations }, {},
+    ]);
+    assert.equal(choices.at(-1)?.finish_reason, "stop");
+
+    const replay = (echo: unknown) => {
+      const decoded = decodeRequest({ model: "fixture", messages: [echo, { role: "user", content: "continue" }] });
+      return withChatPublicIngress(decodeChatSdkRequest(decoded.request), decoded.rawRequest);
+    };
+    assert.equal(replay(buffered).extensions?.["tokedex.chat-public"], undefined);
+    assert.equal(replay(buffered).tools, undefined);
+    assert.ok(replay({ ...buffered, annotations: [{ ...annotations[0], state: "unknown" }] }).extensions?.["tokedex.chat-public"]);
+  });
+
+  it("keeps failed searches out of citations and rejects unfinished search or non-URL annotations", () => {
+    const search = {
+      type: "web_search_call", id: "search", status: "failed", assistantMessageId: "assistant",
+      action: { type: "search", sources: [{ type: "url", url: "https://example.org/ignored" }] },
+    } as const;
+    const client = { ...fn, name: "web_search" };
+    assert.deepEqual(encodeOpenAiChatPublicResponse(result([search, client]), meta), encodeOpenAiChatPublicResponse(result([client]), meta));
+    assert.throws(() => encodeOpenAiChatPublicResponse(result([{ ...search, status: "in_progress" }]), meta), /unfinished web search/);
+    assert.throws(() => encodeOpenAiChatPublicResponse(result([{
+      type: "message", role: "assistant", id: "answer", assistantMessageId: "assistant",
+      content: [{ type: "output_text", text: "text", annotations: [{ type: "file_path", index: 1, fileId: "file" }] }],
+    }]), meta), /annotations/);
+  });
+
+  it("waits for a matching typed search result when Responses announces only the id", () => {
+    const id = "search";
+    const url = "https://example.org/source";
+    const started = () => {
+      const projector = createOpenAiChatPublicStreamProjector(meta);
+      projector.project(wrap({ type: "response.created", sequenceNumber: 0, responseId, response: inProgressResponse() }));
+      assert.deepEqual(projector.project(wrap({
+        type: "response.output_item.added", sequenceNumber: 1, responseId, outputIndex: 0,
+        item: { type: "opaque", dialect: "openai.responses", nativeType: "web_search_call", id, assistantMessageId: "assistant", data: { id, type: "web_search_call", status: "in_progress" } },
+      })), []);
+      assert.deepEqual(projector.project(wrap({
+        type: "response.hosted_tool.progress", sequenceNumber: 2, responseId, itemId: id, outputIndex: 0, family: "web_search_call", nativeEventType: "response.web_search_call.searching",
+      })), []);
+      return projector;
+    };
+    const projector = started();
+    const item = { type: "web_search_call", id, assistantMessageId: "assistant", status: "completed", action: { type: "open_page", url } } as const;
+    assert.deepEqual(projector.project(wrap({ type: "response.output_item.done", sequenceNumber: 3, responseId, item, outputIndex: 0 })), []);
+    const terminal = { type: "response.completed", sequenceNumber: 4, responseId, response: completedResponse([item]) } as const;
+    assert.match(projector.project(wrap(terminal)).join(""), /"url_citation"/);
+    assert.throws(() => started().project(wrap({ ...terminal, response: completedResponse([{ ...item, id: "other" }]) })), /search identity/);
+  });
 
   it("ends a stream whose text follows a tool call, which a buffered answer has no carrier for", () => {
     const message = { type: "message" as const, id: "message_item", assistantMessageId: "assistant", role: "assistant" as const, status: "completed" as const, content: [{ type: "output_text" as const, text: "Done.", annotations: [] }] };

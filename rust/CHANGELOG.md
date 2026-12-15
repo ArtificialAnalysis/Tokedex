@@ -5,10 +5,15 @@ This changelog tracks notable changes to the Tokedex Rust SDK. It follows
 
 ## [Unreleased]
 
-- Workload identity federation for OpenAI and Anthropic. Declare an identity
+- **Breaking:** Embedded routing now refuses requests when a route cannot
+  preserve hosted web search, including cached search in `best_effort`. Use
+  a compatible model, connect to a gateway that can translate the request,
+  or turn off search in the client if it offers that option.
+- Workload identity federation for OpenAI, Anthropic and Azure. Declare an identity
   source with `RouterBuilder::identity_source` (a name, the binding it serves
   and an async `read` of the current identity token), and set a principal in
-  `OPENAI_WORKLOAD_IDENTITY` or `ANTHROPIC_WORKLOAD_IDENTITY` that names it. The
+  `OPENAI_WORKLOAD_IDENTITY`, `ANTHROPIC_WORKLOAD_IDENTITY` or
+  `AZURE_WORKLOAD_IDENTITY` (Microsoft Entra) that names it. The
   Router exchanges it for a short-lived token and sends it as
   `Authorization: Bearer` in place of the key. A principal that is set is
   used and the key beside it is ignored: a principal that fails never falls

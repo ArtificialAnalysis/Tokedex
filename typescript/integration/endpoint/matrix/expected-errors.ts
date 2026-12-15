@@ -145,6 +145,52 @@ function toolRoundtripRefusal(cell: RefusalCell, targetKind: string) {
   ]);
 }
 
+const SEARCH_REFUSAL =
+  "This route cannot preserve the requested web search. Choose a compatible model or turn off web search in your client if it supports that option.";
+
+function cachedSearchRefusal(cell: RefusalCell, targetKind: string) {
+  return cellRefusal(cell, targetKind, "web-search-unsupported", [
+    SEARCH_REFUSAL,
+  ]);
+}
+
+// Search admission precedes the historical reasoning and tool refusals.
+// Require the actual declaration, the gateway's complete public response
+// and the replay double's evidence that no candidate was tried.
+function refusedCachedSearch(row: DispositionRow) {
+  const answers = modelAnswers(row);
+  const [answer] = answers;
+  if (
+    row.classification !== "gateway_admission_failure" ||
+    row.provider_dispatched !== false ||
+    row.serving_deployment_answered !== false ||
+    row.proxy_model_requests !== 1 ||
+    answers.length !== 1 ||
+    answer?.path !== "/v1/responses" ||
+    answer.cachedWebSearch !== true ||
+    answer.completed !== true ||
+    answer.route?.deployment !== undefined ||
+    answer.status !== 422 ||
+    row.proxy_error_status !== 422 ||
+    row.proxy_error_code !== UNSUPPORTED_REQUEST_REASON ||
+    rejectionStatus(row) !== 422 ||
+    !answer.error_body
+  )
+    return false;
+  try {
+    const { error } = JSON.parse(answer.error_body) as {
+      error?: { code?: unknown; type?: unknown; message?: unknown };
+    };
+    return (
+      error?.code === UNSUPPORTED_REQUEST_REASON &&
+      error.type === "invalid_request_error" &&
+      error.message === SEARCH_REFUSAL
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The refusal a Responses continuation meets on a compiled route whose Groups
  * bind no `continuation.provider-state`: the turn carrying the provider's own
@@ -308,6 +354,14 @@ function isExpectedFidelityRejection(
 ) {
   if (row.target_runtime !== "compiled") return false;
   const runtime = "compiled";
+  if (
+    rules.some(
+      (rule) =>
+        rule.publicReason === "web-search-unsupported" &&
+        matchesRule(row, rule, runtime, row.target_kind),
+    )
+  )
+    return false;
   // A gateway that ignores the caller's policy refuses at its group's
   // default, so its refusals cannot stand for the policy the cell asked for.
   if (runtime === "compiled" && row.fidelity_header !== "honoured") {
@@ -379,6 +433,14 @@ function expectedPublicReason(
   if (row.target_runtime !== "compiled" || row.fidelity_header !== "honoured") {
     return undefined;
   }
+  if (
+    rules.some(
+      (rule) =>
+        rule.publicReason === "web-search-unsupported" &&
+        matchesRule(row, rule, "compiled", row.target_kind),
+    )
+  )
+    return refusedCachedSearch(row) ? "web-search-unsupported" : undefined;
   return rules.find(
     (rule) =>
       rule.publicReason !== undefined &&
@@ -648,6 +710,7 @@ export {
   issuePaths,
   matchesRule,
   refusalOnly,
+  cachedSearchRefusal,
   toolRoundtripRefusal,
   providerStateContinuationRefusal,
   chatEffortNoneRefusal,

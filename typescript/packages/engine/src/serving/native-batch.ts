@@ -72,6 +72,28 @@ export function nativeBatchCapability(
   return Object.freeze({ operation: format, status, available: unavailableReason === undefined, ...(unavailableReason === undefined ? {} : { unavailableReason }) });
 }
 
+// Batch bypasses inference admission. No batch contract verifies search yet.
+// Inspect only native carriers, never user text, function names or schemas.
+export function requestsBatchSearch({ body }: NativeBatchItem): boolean {
+  const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+  const search = (value: unknown): boolean => record(value) && (
+    (typeof value.type === 'string' && /^web_search(?:_|$)/u.test(value.type))
+    || value.googleSearch != null || value.google_search != null || value.googleSearchRetrieval != null || value.google_search_retrieval != null
+    || (value.type === 'server_tool_use' && value.name === 'web_search')
+    || ((value.type === 'namespace' || value.type === 'allowed_tools' || value.type === 'tool_search' || value.type === 'deferred')
+      && ((Array.isArray(value.tools) && value.tools.some(search))
+        || (record(value.config) && Array.isArray(value.config.tools) && value.config.tools.some(search))))
+    || ((value.type === 'additional_tools' || value.type === 'tool_search_output')
+      && Array.isArray(value.tools) && value.tools.some(search))
+  );
+  return body.web_search_options != null || search(body.tool_choice)
+    || (Array.isArray(body.tools) && body.tools.some(search))
+    || (Array.isArray(body.input) && body.input.some(search))
+    || (Array.isArray(body.instructions) && body.instructions.some(search))
+    || (Array.isArray(body.messages) && body.messages.some((message: unknown) =>
+      record(message) && Array.isArray(message.content) && message.content.some(search)));
+}
+
 export function snapshotBatchItems(format: NativeBatchOperation, items: readonly NativeBatchItem[]): readonly NativeBatchItem[] {
   if (!Object.hasOwn(NATIVE_OPERATIONS, format)) throw new NativeBatchInputError('Invalid Native Batch operation');
   if (!Array.isArray(items) || items.length === 0) throw new NativeBatchInputError('Native Batch requires at least one item');

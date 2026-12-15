@@ -2,16 +2,11 @@
 // chose. Bind the scripted tool arguments and final text to this local turn.
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { PROOF_ROUTES as routes } from '../../../integration/endpoint/matrix/coding-agent-proof-routes.ts';
 import { retargetResponsesCall } from '../../../integration/endpoint/mock/template.ts';
 import { loadFixture, rewriteToolCall, serveFixture, synthesizeStream } from '../../llm-replay/dist/index.js';
 
 const root = fileURLToPath(new URL('../../../integration/endpoint/mock/fixtures/', import.meta.url));
-const routes = {
-  responses: { provider: 'openai', wire: 'responses' },
-  messages: { provider: 'anthropic', wire: 'messages' },
-  google: { provider: 'google', wire: 'generate-content' },
-  chat: { provider: 'deepinfra', wire: 'chat-completions' },
-};
 
 export const proofHosts = Object.fromEntries(Object.entries(routes).map(([api, route]) => [api, route.provider]));
 

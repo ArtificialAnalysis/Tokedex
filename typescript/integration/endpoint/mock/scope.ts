@@ -45,6 +45,7 @@ import {
   customToolRefusal,
   effortValueRefusal,
   explicitToolChoiceRefusal,
+  cachedSearchRefusal,
   providerStateContinuationRefusal,
   toolRoundtripRefusal,
   unadmittedCustomToolRefusal,
@@ -1193,6 +1194,29 @@ function admissionRefusals(
   // echo; the refusal comes in public preparation, before any member is
   // picked, so later members change nothing unless one binds the continuation.
   const [first] = route?.deployments ?? [];
+  // The pinned Responses client declares cached search on the first turn.
+  // An eligible fallback still has to serve the request. Only a route with
+  // no native binding or permitted translation must refuse before dispatch.
+  if (
+    cell.client === "codex-cli" &&
+    cell.protocol === "responses" &&
+    (cell.scenario === "agent-tool-turn" ||
+      isCompactionScenario(cell.scenario)) &&
+    first !== undefined &&
+    route!.deployments.every(
+      (member) =>
+        !(
+          member.providerDialectId === "openai.responses" &&
+          (member.capabilities.includes("tools.web-search") ||
+            member.capabilities.includes("tools.cached-web-search"))
+        ) &&
+        !(
+          cell.fidelity === "best_effort" &&
+          member.degradationIds.includes("translate-cached-web-search")
+        ),
+    )
+  )
+    return [cachedSearchRefusal(cell, targetKind)];
   if (
     cell.scenario === "non-agent-transcript-replay" &&
     cell.protocol === "responses" &&
@@ -1301,6 +1325,9 @@ function expectedFamily(
   const matched = fidelityRules.filter((rule) =>
     matchesRule(cell, rule, runtime, targetKind),
   );
+  if (matched.some((rule) => rule.publicReason === "web-search-unsupported")) {
+    return new Set(["expected_public_contract_rejection"]);
+  }
   if (matched.some((rule) => rule.clientLimitation !== undefined)) {
     return new Set([EXPECTED_CLIENT_LIMITATION]);
   }

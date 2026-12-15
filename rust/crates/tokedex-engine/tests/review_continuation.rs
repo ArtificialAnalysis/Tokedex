@@ -244,7 +244,9 @@ async fn public_responses_default_stores_the_provider_handle_for_buffered_and_st
         let transport = Arc::new(Recorded::default());
         let router = Router::new(RouterOptions {
             transport: Some(transport.clone()),
-            credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+            credentials: Some(Arc::new(|name: &str| {
+                (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+            })),
             ..Default::default()
         })
         .unwrap();

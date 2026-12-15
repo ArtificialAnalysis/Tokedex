@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "cached-web-search/preview-at-best-effort",
+  "source": "native Responses preserves automatic cached search and stateless search history without admitting live or preview search > preview at best_effort",
+  "authority": "differential-cached-web-search",
+  "credentials": {
+    "OPENAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "openai/gpt-4.1-mini",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Find the example."
+          }
+        ],
+        "store": false,
+        "tools": [
+          {
+            "type": "web_search_preview",
+            "external_web_access": false
+          }
+        ],
+        "tool_choice": "auto"
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

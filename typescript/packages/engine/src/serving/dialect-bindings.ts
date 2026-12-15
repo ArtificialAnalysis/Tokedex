@@ -13,7 +13,7 @@ import { operatorRoute } from '../catalogue/operator-route.js';
 export interface CompiledPublicCodec {
   decode(body: unknown, ingress?: CompiledRouteIngress, headers?: Headers, sensitiveValues?: SensitiveValueRegistry): CanonicalResponseRequest;
   /** `request` is the admitted request, for egress that depends on what it asked for. */
-  encode(result: ModelInvocationResult, publicModel: string, request?: CanonicalResponseRequest): unknown;
+  encode(result: ModelInvocationResult, publicModel: string, request?: CanonicalResponseRequest, providerDialectId?: string): unknown;
   /**
    * Native stream framing for this exact installed public protocol. Stream
    * packets already contain exact frames from the trusted Engine projection;

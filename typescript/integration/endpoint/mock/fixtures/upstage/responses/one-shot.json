@@ -1,0 +1,67 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "upstage",
+  "responses": {
+    "solar-mini-4-5": {
+      "body": {
+        "created_at": 1700000000,
+        "id": "resp_mock_f28aac6542efeda6",
+        "model": "solar-mini-4-5-261203",
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "text": "We need answer. Need parse question: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\" They ask which identifier appears in message. Obviously AA_MATRIX_ONE_SHOT_419. Need one short sentence. No tools. Ensure not call. Answer: The identifier that appears is AA_MATRIX_ONE_SHOT_419. Short sentence.",
+                "type": "reasoning_text"
+              }
+            ],
+            "id": "rs_mock_f28aac6542efeda6_0",
+            "status": "completed",
+            "summary": [],
+            "type": "reasoning"
+          },
+          {
+            "content": [
+              {
+                "annotations": [],
+                "text": "The identifier that appears is AA_MATRIX_ONE_SHOT_419.",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_f28aac6542efeda6_1",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "status": "completed",
+        "text": {
+          "format": {
+            "type": "text"
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning": {
+          "effort": "max"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "responses"
+}

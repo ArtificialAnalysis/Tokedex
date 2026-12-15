@@ -95,6 +95,64 @@ const HOST_ROWS = Object.freeze([
     continuationDomainId: 'zai.messages.conversation',
     reportsUnhonouredControls: true,
   }),
+  // Baseten documents the Messages API at /v1/messages for its Model APIs'
+  // language models, with the key as a bearer token: "the Anthropic SDK's
+  // default x-api-key header isn't accepted"
+  // (https://docs.baseten.co/reference/inference-api/messages.md).
+  Object.freeze({
+    implementationId: 'baseten.messages',
+    providerId: 'baseten',
+    providerApiId: 'baseten-messages',
+    displayName: 'Baseten',
+    origin: 'https://inference.baseten.co',
+    providerTenantId: 'baseten-default',
+    credential: 'BASETEN_API_KEY',
+    authProfileId: 'baseten.bearer',
+    continuationDomainId: 'zai.messages.conversation',
+  }),
+  // Verda lists /v1/messages for its whole inference API, with an x-api-key or
+  // bearer key; "to call another model, change model to its model ID"
+  // (https://docs.verda.com/inference/anthropic-compatibility/).
+  Object.freeze({
+    implementationId: 'verda.messages',
+    providerId: 'verda',
+    providerApiId: 'verda-messages',
+    displayName: 'Verda',
+    origin: 'https://inference.verda.com',
+    providerTenantId: 'verda-default',
+    credential: 'VERDA_API_KEY',
+    authProfileId: 'verda.bearer',
+    continuationDomainId: 'zai.messages.conversation',
+    reportsUnhonouredControls: true,
+  }),
+  // FriendliAI documents its serverless Messages API at
+  // /serverless/v1/messages with a bearer key; it "may not be supported by all
+  // models" (https://friendli.ai/docs/openapi/serverless/messages.md), so each
+  // model joins only on a probe that reached it.
+  Object.freeze({
+    implementationId: 'friendli-ai.messages',
+    providerId: 'friendli-ai',
+    providerApiId: 'friendli-ai-messages',
+    displayName: 'FriendliAI',
+    origin: 'https://api.friendli.ai/serverless',
+    providerTenantId: 'friendli-ai-default',
+    credential: 'FRIENDLI_AI_API_KEY',
+    authProfileId: 'friendli-ai.bearer',
+    continuationDomainId: 'zai.messages.conversation',
+  }),
+  // GMI Cloud lists /v1/messages beside its Chat and Responses routes, for
+  // "any id from /v1/models", with a bearer key (https://www.gmicloud.ai/developers).
+  Object.freeze({
+    implementationId: 'gmi.messages',
+    providerId: 'gmi',
+    providerApiId: 'gmi-messages',
+    displayName: 'GMI Cloud',
+    origin: 'https://api.gmi-serving.com',
+    providerTenantId: 'gmi-default',
+    credential: 'GMI_API_KEY',
+    authProfileId: 'gmi.bearer',
+    continuationDomainId: 'zai.messages.conversation',
+  }),
 ] as const) satisfies readonly MessagesHost[];
 
 export const MESSAGES_HOSTS: readonly MessagesHost[] = HOST_ROWS;

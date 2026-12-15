@@ -1,0 +1,38 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "baseten",
+  "responses": {
+    "zai-org/GLM-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:49bc55098d0e34040",
+            "thinking": "The user asks for a summary, no tools. Then I should call finish next turn. Summarize.",
+            "type": "thinking"
+          },
+          {
+            "text": "**Conversation Summary**\n\n1. **Task Overview**: Run a single harmless shell command using the provided tool, then complete the task by calling the finish tool. The command must be exactly `printf AA_MATRIX_TOOL_731`. The finish call must include `AA_MATRIX_TOOL_731` in its reason and an empty `paths` array, since the command changes no files. A long `context-filler-731` block was included in the instructions as harmless filler to be retained until native compaction occurs.\n\n2. **Progress Made**:\n   - No files were created or modified.\n   - Tool used: `exec_command` with `cmd` = `printf AA_MATRIX_TOOL_731`, called exactly once.\n   - Outcome: the command succeeded and printed `AA_MATRIX_TOOL_731` (no trailing newline).\n\n3. **Current State**:\n   - The exec step is complete and its output has been read.\n   - The only remaining step, calling `finish`, has not yet been done. No other work, code, or testing is involved.\n\n4. **Next Steps**:\n   - Call `finish` with:\n     - `reason`: a brief completion note containing the string `AA_MATRIX_TOOL_731`, e.g. \"Executed `printf AA_MATRIX_TOOL_731` exactly once; output confirmed as AA_MATRIX_TOOL_731; no files changed.\"\n     - `paths`: `[]` (empty array).\n\n5. **Important Context**:\n   - `exec_command` must not be called again; it has already been used its single permitted time.\n   - `finish` requires a separate turn and is the final step.\n   - `paths` must contain files only, and here there are none, so it must be empty.\n   - The filler text `context-filler-731` should be left as-is and not acted upon.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_49bc55098d0e3404",
+        "model": "zai-org/GLM-5.4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

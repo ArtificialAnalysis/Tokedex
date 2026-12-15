@@ -20,6 +20,7 @@ from tokedex.codecs.canonical import (
     items,
     refuse,
 )
+from tokedex.codecs.hosted_search import UNSUPPORTED_SEARCH, has_nested_search
 from tokedex.codecs.input_sources import input_requirements, source_parts
 from tokedex.codecs.responses_cache import foreign_breakpoints
 from tokedex.core._internal.json import is_array, is_object
@@ -182,8 +183,13 @@ def admit_provider_state(
                 )
 
 
+def is_cached_search(tool: Json) -> bool:
+    extension: Json = (tool.get("extensions") or Json()).get(RESPONSES) or Json()
+    return tool["type"] == "web_search" and extension.get("external_web_access") is False
+
+
 def required_tool_capabilities(
-    request: Json, families: Sequence[Json], *, native_responses: bool
+    request: Json, families: Sequence[Json], *, native_responses: bool, capabilities: Set[str]
 ) -> tuple[dict[str, str], bool]:
     """Admit tool families and collect capabilities plus the function-tool requirement."""
     required: dict[str, str] = {}
@@ -194,6 +200,7 @@ def required_tool_capabilities(
         for kind in [*family["callItemTypes"], *family["outputItemTypes"]]
     }
     choices = {kind: family for family in families for kind in family["toolChoiceTargets"]}
+    search_tools: list[Json] = []
 
     def admit_tool(family: Json | None, control: str, path: str, kind: str) -> None:
         admission = family.get("admission", "unadmitted") if family else "unadmitted"
@@ -208,6 +215,8 @@ def required_tool_capabilities(
         if not admitted or (
             control == "input" and family is not None and family["replay"] != "stateless"
         ):
+            if family and family.get("capabilityId") == "tools.web-search":
+                refuse(path, UNSUPPORTED_SEARCH)
             refuse(path, f"unadmitted tool {control} family {kind}")
         if family is not None and (
             admission == "roundtrip" or control in family.get("bindingControls", [])
@@ -217,8 +226,13 @@ def required_tool_capabilities(
                 required[capability] = path
 
     def admit_declaration(tool: Json, path: str) -> None:
+        # A search binding covers standalone declarations, never a configured tool's members.
+        if has_nested_search(tool):
+            refuse(path, UNSUPPORTED_SEARCH)
         kind = tool["type"]
         admit_tool(declarations.get(kind), "declaration", path, kind)
+        if kind in {"web_search", "web_search_preview"}:
+            search_tools.append(tool)
         if kind == "namespace":
             nested: list[Json] = tool["config"].get("tools", [])
             for child in nested:
@@ -261,6 +275,17 @@ def required_tool_capabilities(
         )
         for target in targets:
             admit_tool(choices.get(target["type"]), "choice", "$.toolChoice", target["type"])
+    # Stateless search calls can replay without a current declaration. Any live,
+    # preview or targeted declaration still needs the full hosted-search binding.
+    if (
+        native_responses
+        and "tools.web-search" in required
+        and "tools.web-search" not in capabilities
+        and "tools.cached-web-search" in capabilities
+        and choice in (None, "auto")
+        and all(is_cached_search(tool) for tool in search_tools)
+    ):
+        required["tools.cached-web-search"] = required.pop("tools.web-search")
     with_tools = (
         "tools.function-roundtrip" in required
         or request.get("parallelToolCalls") is True

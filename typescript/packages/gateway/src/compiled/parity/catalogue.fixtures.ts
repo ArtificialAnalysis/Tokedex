@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 
 import { compileProviderConfiguration, deriveGroupOperationFidelity, sealArtifact } from '@tokedex/provider-configuration';
 import { assertWireApprovals } from '@tokedex/provider-configuration/endpoint-native';
+import { responsesHost } from '@tokedex/provider-configuration/responses-hosts';
 import { validateCompiledAuthority } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
 
 import type { ParityCase } from '../../../../sdk/src/parity.fixtures.js';
@@ -27,6 +28,7 @@ export interface QualificationCell {
   readonly alias: string;
   readonly responsesAlias?: string;
   readonly referenceUnavailable?: string;
+  readonly streamsTextWithoutLogprobs?: true;
 }
 
 /** A deployment operation the family leaves out, and why. */
@@ -157,6 +159,7 @@ function buildQualificationAuthority(): Qualification {
         upstreamModelId: deployment.wireModelId ?? deployment.upstreamModelId, alias,
         ...(responsesAlias === undefined ? {} : { responsesAlias }),
         ...(referenceUnavailable === undefined ? {} : { referenceUnavailable }),
+        ...(responsesHost(deployment.trustedImplementationId)?.streamsTextWithoutLogprobs === true ? { streamsTextWithoutLogprobs: true } : {}),
       });
     }
   }

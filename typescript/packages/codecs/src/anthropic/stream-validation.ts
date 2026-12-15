@@ -113,7 +113,8 @@ export function validateAnthropicStreamEvent(eventName: string | undefined, raw:
         requiredString(delta['thinking']);
       } else if (deltaType === 'signature_delta') {
         validateExclusiveDeltaPayload(delta, 'signature');
-        nonEmptyString(delta['signature']);
+        // Hosts that do not sign thinking send an empty signature: unsigned thinking, with no replay state.
+        requiredString(delta['signature']);
       } else if (deltaType === 'input_json_delta') {
         validateExclusiveDeltaPayload(delta, 'partial_json');
         requiredString(delta['partial_json']);

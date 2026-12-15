@@ -786,8 +786,11 @@ describe('snippets', () => {
       id: 'fixture-profile', clientDialects: ['openai.responses'], kind: 'group',
       clientProfiles: { 'openai.responses': { ...profile, functionTools: false, requiresExplicitToolChoice: true } },
     }, { id: 'fixture-custom', clientDialects: ['openai.responses'], kind: 'custom' }, {
-      id: 'fixture-automatic', clientDialects: ['openai.responses'], kind: 'group',
+      id: 'fixture-single', clientDialects: ['openai.responses'], kind: 'group',
       clientProfiles: { 'openai.responses': profile },
+    }, {
+      id: 'fixture-automatic', clientDialects: ['openai.responses'], kind: 'group',
+      clientProfiles: { 'openai.responses': { ...profile, maxToolDefinitions: 32 } },
     }] });
     assert.deepEqual(models[0]?.clientProfiles, { 'openai.responses': {
       providerDialectIds: ['test.native-responses'],
@@ -820,6 +823,21 @@ describe('snippets', () => {
     const refusal = scoped.find((snippet) => snippet.id === 'codex')!.text;
     assert.match(refusal, /^Codex calls OpenAI Responses, and this key may call no model there that Codex supports\. Allow this key a model on OpenAI Responses, or choose another agent/);
     assert.doesNotMatch(refusal, /model_provider|codex -c|<model>/);
+  });
+
+  it('explains automatic selection only when the key permits the explicit-only route', () => {
+    const dialect = 'openai.responses';
+    const catalogue = parseCatalogueModels({ data: [
+      { id: 'fixture-named', kind: 'group', clientDialects: [dialect], clientProfiles: { [dialect]: {
+        providerDialectIds: [dialect], reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'],
+        toolNamespaceModes: ['strict'], requiresExplicitToolChoice: true,
+      } } },
+    ] });
+    const snippet = (allowedModels: string[]) => buildKeySnippets({
+      ...base, models: snippetModels(catalogue, allowedModels), catalogue, allowedModels,
+    }).find((entry) => entry.id === 'codex')!.text;
+    assert.match(snippet(['fixture-named']), /Codex needs automatic tool selection/);
+    assert.match(snippet([]), /Allow this key a model on OpenAI Responses/);
   });
 
   // The Connect tab builds its setup from agentSetupModels over the same rows and grant.

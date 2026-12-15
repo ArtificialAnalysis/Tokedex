@@ -4,6 +4,8 @@ import { test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CompiledModelGroupInventory, ModelGroupPreview } from '../../src/client.js';
 import { RouterPickPreview } from './router-pick-preview.js';
+import { parseModelGroupPreview } from '../../src/client.js';
+import { routerChoice } from './optima-review.js';
 
 const member = (id: string, allowed = true): ModelGroupPreview['members'][number] => ({ modelId: id, displayName: `Maker ${id}`, providerAllowed: allowed,
   publicModelIds: { 'fixture.chat': `public/${id}` }, permittedProviders: allowed ? ['fixture-provider'] : [], sourceGroupIds: { 'fixture.chat': id }, rankingVariantId: 'fixture-default',
@@ -71,6 +73,14 @@ test('disabled and none-ready cases do not invent a winner or repeat status', ()
   const none = answer(render({ ...result, readiness: [{ ...inspection(), candidates: [] }] }));
   assert.match(none, /No model is ready/);
   assert.doesNotMatch(none, /Maker one/);
+  assert.doesNotMatch(disabled + none, /Compare in Optima/);
+});
+
+test('Optima uses the release and the selected variant effort, never the serving address or variant ID', () => {
+  const parsed = parseModelGroupPreview({ ...result, members: [{ ...member('one'), releaseSlug: 'fixture-release' }] });
+  const selected = parsed.members[0]!;
+  assert.deepEqual(routerChoice(selected), { name: 'Maker one', releaseSlug: 'fixture-release', effort: 'high' });
+  assert.deepEqual(routerChoice({ ...selected, rankingVariantId: 'missing' }), { name: 'Maker one', releaseSlug: 'fixture-release' });
 });
 
 test('the draft preview explains why the gateway refused a callable address', () => {
@@ -93,6 +103,7 @@ test('saved one-attempt routers show the next two ready chips without promising 
   }];
   const html = answer(renderToStaticMarkup(<RouterPickPreview result={{ ...result, members, explanation, readiness: [readiness] }} inventory={saved} saved />));
   assert.match(html, /Also ready/);
+  assert.match(html, /Compare in Optima \(3\)/);
   assert.ok(html.indexOf('Maker three') < html.indexOf('Maker two'));
   assert.doesNotMatch(html, /Maker four|Maker denied|Fallbacks|retry|retries|→/i);
 });

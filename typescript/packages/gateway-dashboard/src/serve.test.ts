@@ -44,6 +44,34 @@ const assets: DashboardAssets = {
 describe("createDashboardApp", () => {
   const app = createDashboardApp(assets);
 
+  it("restricts the Optima form to a dedicated page under the same host admission check", async () => {
+    const policy = "form-action 'self'";
+    const server = createDashboardApp(
+      { ...assets, files: { ...files, "optima-transfer.js": encoder.encode("") } },
+      {
+        headers: { "Content-Security-Policy": policy, "Cross-Origin-Opener-Policy": "same-origin" },
+        admit: (req) => new URL(req.url).hostname === "localhost" ? undefined : new Response(null, { status: 403 }),
+      },
+    );
+    const path = "/optima-transfer";
+    const page = await server.request(path);
+    assert.equal(page.status, 200);
+    assert.equal(page.headers.get("cross-origin-opener-policy"), "same-origin");
+    assert.equal(page.headers.get("cache-control"), "no-store");
+    assert.equal(page.headers.get("referrer-policy"), "no-referrer");
+    const target = "https://artificialanalysis.ai/optima/tokedex";
+    assert.equal(page.headers.get("content-security-policy")?.split("form-action ")[1], target);
+    assert.ok((await page.text()).includes(`method="post" action="${target}"`));
+    for (const route of ["/", "/playground/", "/optima-transfer.js"]) {
+      assert.equal((await server.request(route)).headers.get("content-security-policy"), policy);
+    }
+    const refused = await server.request("https://other.example/optima-transfer");
+    assert.equal(refused.status, 403);
+    assert.equal(refused.headers.get("content-security-policy"), policy);
+    assert.equal((await server.request(path, { method: "POST" })).status, 404);
+    assert.equal((await app.request(path)).status, 404);
+  });
+
 
 
   it("serves only a Buffer subarray, not its pooled backing storage", async () => {

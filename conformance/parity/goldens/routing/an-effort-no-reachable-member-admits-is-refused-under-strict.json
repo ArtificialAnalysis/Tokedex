@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/an-effort-no-reachable-member-admits-is-refused-under-strict",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash-1017-fast",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "reasoning_effort": "low"
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "reasoning effort ($.reasoning.effort) is not accepted by this model, which serves requests without one; omit it",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "reasoning effort ($.reasoning.effort) is not accepted by this model, which serves requests without one; omit it",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "53ec0a4b6a1c6ec780405203b379c8ea5f09532bf85735a39fedf1167b04be2a"
+}

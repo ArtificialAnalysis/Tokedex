@@ -92,7 +92,7 @@ Follow these steps when a person asks you to run Tokedex for them. Rules:
 | [`/llms-full.txt`](/llms-full.txt) | Every page's Markdown in reading order, in one file |
 | `/<path>.md` | The Markdown of any page: append `.md` to its path, as in [`/gateway/quickstart.md`](/gateway/quickstart.md). A section index is at `<section>.md`, as in [`/gateway.md`](/gateway.md). |
 | [`/errors.json`](/errors.json) | Every error ID with its cause, fix and whether it is retried |
-| [`/catalog.json`](/catalog.json) | Providers and models: key variables, capabilities, and each model's Artificial Analysis price and quality |
+| [`/catalog.json`](/catalog.json) | Providers and models: key variables, capabilities, and each model's model ID, Artificial Analysis price and quality |
 | [`/language-support.json`](/language-support.json) | What each SDK language supports |
 | `tdx schema --json` | Every CLI command with its flags, constraints, output fields and exit codes, from the installed CLI |
 | `tdx guide` | This page, built into the CLI and read without a network; `tdx guide gateway`, `tdx guide sdk` or `tdx guide llms` prints one part |
@@ -215,6 +215,8 @@ curl -s http://127.0.0.1:4000/v1/chat/completions \
 ```
 
 `"allowedModels":null` lets the key call every model its workspace allows. The master key works on `/control` and the dashboard, never on `/v1`.
+
+When someone wants to compare models on their own tasks, point them to **Compare in Optima** in the dashboard’s [Models & Routing](/gateway/models#routers) page. To turn a captured request into a benchmark task, choose **Add task in Optima** in [Observability](/gateway/requests-and-sessions). Review one user message and any optional fields, then choose **Send to Optima**.
 
 ## Quickstart — CLI
 

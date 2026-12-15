@@ -1163,6 +1163,8 @@ export interface CompiledGroupView {
   readonly addressable: boolean;
   /** The UTC day (`YYYY-MM-DD`) the catalogue added the Group's model; absent when the catalogue does not date it. */
   readonly addedAt?: string;
+  /** Public Artificial Analysis release, when the catalogue has one. */
+  readonly releaseSlug?: string;
 }
 
 /** Whether a value is a real UTC calendar day written `YYYY-MM-DD`. */
@@ -1192,6 +1194,7 @@ export function parseCompiledGroups(json: unknown): ReadonlyArray<CompiledGroupV
       ...(value.deploymentIds === undefined ? {} : { deploymentIds: strings(value.deploymentIds) }),
       addressable: value.addressable !== false,
       ...(value.addedAt === undefined ? {} : { addedAt: value.addedAt }),
+      ...(typeof value.releaseSlug === 'string' ? { releaseSlug: value.releaseSlug } : {}),
       ...(value.available === undefined ? {} : { available: value.available as boolean }),
       ...(value.gatewayStatus === undefined ? {} : { gatewayStatus: value.gatewayStatus as CompiledGatewayStatus }),
       ...(value.nativeBatch === undefined ? {} : { nativeBatch: parseNativeBatchCapabilities(value.nativeBatch) }),
@@ -1842,6 +1845,7 @@ export interface ModelGroupPreview {
   readonly readiness?: readonly (ModelGroupReadiness & { readonly clientDialectId: string })[];
   /** One per member, in the order sent: the model its Groups serve, and that model's benchmarked variants. */
   readonly members: ReadonlyArray<{ readonly modelId: string; readonly displayName: string; readonly rankingVariants: ReadonlyArray<RankingVariant>;
+    readonly releaseSlug?: string;
     readonly publicModelIds: Readonly<Record<string, string>>;
     readonly rankingVariantId?: string; readonly sourceGroupIds: Readonly<Record<string, string>>;
     readonly providerAllowed: boolean; readonly permittedProviders: readonly string[] }>;
@@ -1877,6 +1881,7 @@ export function parseModelGroupPreview(json: unknown): ModelGroupPreview {
       return {
         modelId: member.modelId,
         displayName: member.displayName,
+        ...(typeof member.releaseSlug === 'string' ? { releaseSlug: member.releaseSlug } : {}),
         publicModelIds: member.publicModelIds as Record<string, string>,
         providerAllowed: member.providerAllowed,
         permittedProviders: strings(member.permittedProviders),

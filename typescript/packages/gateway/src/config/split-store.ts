@@ -10,7 +10,7 @@ import { comparableRetiredAuthoring, type RetiredBehaviour } from './retired-cat
 import { classifyCatalogueUpgrade, type ScopedAccessLoss } from './catalogue-upgrade-verdict.js';
 import { catalogueKeyScopesOf, type CatalogueKeyScope, type CatalogueKeyScopes } from './catalogue-key-scopes.js';
 import { type CompiledGatewayAuthoring } from '../compiled/authoring.js';
-import { installedAdminConfiguration, preparedAdminConfiguration, type AdminInstalledAuthority } from '../compiled/admin-lifecycle.js';
+import { deriveAdmittedAdminConfiguration, installedAdminConfiguration, preparedAdminConfiguration, type AdminInstalledAuthority } from '../compiled/admin-lifecycle.js';
 import { createStoreDocumentCodec, assertNoCredentialVersionRegression, assertQualificationClaimsPreserved, assertStoreGenerationSuccessor, StoreGenerationConflictError } from './store-document.js';
 import { initialStoreState, isStorePublicationId, nextStoreState, storeRevisionIdentity, type CatalogueRecovery, type StoreState } from './store-state.js';
 import { disabledAdminEntries } from '../compiled/admin-lifecycle.js';
@@ -164,7 +164,8 @@ export function createSplitConfigStore(
 ): SplitConfigStore {
   const operatorCodec = createStoreDocumentCodec();
   let parsedCatalogue: { text: string; catalogue: CatalogueDocument } | undefined;
-  let derivedAuthority: { catalogueText: string; intent: string; generated: Pick<ReturnType<typeof createAdminConfiguration>, 'compiledAuthoring' | 'adminConfiguration'>; planDigest?: string } | undefined;
+  let derivedAuthority: { catalogueText: string; intent: string; generated: Pick<ReturnType<typeof createAdminConfiguration>, 'compiledAuthoring' | 'adminConfiguration'>;
+    copy?: () => Pick<StoreState, 'adminConfiguration' | 'compiledAuthoring'>; planDigest?: string } | undefined;
   type Approval = { readonly candidateRevision: string; readonly planDigest: string | undefined; readonly authoringDigest: string };
   type Replacement = { readonly comparisonUnavailable: boolean; readonly approval?: Approval };
   const snapshots = new Map<string, { state: StoreState; catalogueReplacement?: Replacement }>();
@@ -231,9 +232,9 @@ export function createSplitConfigStore(
     const intent = authorityIntent(operator.aliases, operator.customModels);
     let derived = derivedAuthority?.catalogueText === catalogueText && derivedAuthority.intent === intent ? derivedAuthority : undefined;
     if (derived === undefined) {
-      const prepared = createAdminConfiguration(catalogue.authoring, operator.aliases, operator.customModels, installed.memberRoots);
-      const review = routerReview(installed.admit(prepared.compiled, catalogue.authoring));
-      derived = derivedAuthority = { catalogueText, intent, generated: prepared, ...(review === undefined ? {} : { planDigest: review.digest }) };
+      const admitted = deriveAdmittedAdminConfiguration(installed, catalogue.authoring, operator.aliases, operator.customModels);
+      const review = routerReview(admitted.authority);
+      derived = derivedAuthority = { catalogueText, intent, generated: admitted.generated, copy: admitted.copy, ...(review === undefined ? {} : { planDigest: review.digest }) };
     }
     const operatorApproved = derived.planDigest !== undefined && operator.approval?.planDigest === derived.planDigest &&
       operator.approval.cataloguePublicationId === catalogue.storePublicationId;
@@ -244,7 +245,7 @@ export function createSplitConfigStore(
     return { ...operator.state, ...publication, catalogueAuthoring: structuredClone(catalogue.authoring),
       ...(catalogue.recovery === undefined ? {} : { catalogueRecovery: structuredClone(catalogue.recovery) }),
       ...(catalogue.reports === undefined ? {} : { catalogueReports: structuredClone(catalogue.reports) }),
-      ...structuredClone({ compiledAuthoring: generated.compiledAuthoring, adminConfiguration: generated.adminConfiguration }) };
+      ...(derived.copy?.() ?? structuredClone({ compiledAuthoring: generated.compiledAuthoring, adminConfiguration: generated.adminConfiguration })) };
   }
   function makeCatalogue(state: StoreState) {
     const authoring = state.catalogueAuthoring ?? installed.authoring;

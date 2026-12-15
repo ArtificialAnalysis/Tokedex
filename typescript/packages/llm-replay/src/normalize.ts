@@ -137,6 +137,10 @@ function normalizeMessagesBody(body: JsonRecord, seed: string): JsonRecord {
     if (isRecord(block) && typeof block.signature === "string") {
       block.signature = `MOCKENC:${seed}${index}`;
     }
+    // Redacted thinking is provider ciphertext with nothing to read in it.
+    if (isRecord(block) && block.type === "redacted_thinking" && typeof block.data === "string") {
+      block.data = `MOCKENC:${seed}${index}`;
+    }
   }
   return body;
 }

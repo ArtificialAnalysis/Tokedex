@@ -72,7 +72,7 @@ import type { HostedTool, PricedUsage } from '@tokedex/provider-configuration/pr
 import { requestedCacheTtlSeconds, withCacheTtl } from '../pricing/cache-ttl.js';
 import { createHostedCallTally, type HostedCallTally } from '../pricing/hosted-calls.js';
 import { dispatchedInput, type DispatchedInput } from './dispatched-input.js';
-import type { MeterPlan, StreamCutPolicy } from './port.js';
+import { hostedToolsEveryCall, type MeterPlan, type StreamCutPolicy } from './port.js';
 
 /**
  * Policy, not a catalogue fact: the least output an attempt without a usage
@@ -108,8 +108,6 @@ export interface MeterOptions {
   readonly outputBound: () => number | undefined;
   /** The hosted tools the request allowed, each billed per call. */
   readonly hostedTools?: () => readonly HostedTool[];
-  /** Of those, the ones every attempt makes, whose calls no output item records. */
-  readonly hostedToolsEveryCall?: () => readonly HostedTool[];
   readonly warn: (message: string) => void;
 }
 
@@ -427,7 +425,7 @@ export function createRequestMeter(options: MeterOptions): RequestMeter {
 
   /** The attempt's hosted tool calls; an unfinished one is charged at least one of each tool the request allowed. */
   function hostedCallsOf(current: Attempt, unfinished: boolean): PricedUsage['toolCalls'] {
-    return current.hostedCalls.counts([...(unfinished ? options.hostedTools?.() ?? [] : []), ...(options.hostedToolsEveryCall?.() ?? [])]);
+    return current.hostedCalls.counts([...(unfinished ? options.hostedTools?.() ?? [] : []), ...hostedToolsEveryCall(current.request)]);
   }
 
   function withHostedCalls(current: Attempt, usage: PricedUsage, unfinished: boolean): PricedUsage {

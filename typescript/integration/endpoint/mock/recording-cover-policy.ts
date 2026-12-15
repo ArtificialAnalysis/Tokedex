@@ -738,7 +738,21 @@ export function recordingCoverPolicy(
             .filter((id) => {
               if (present.has(id)) return false;
               const [provider, wire, key, model] = JSON.parse(id) as string[];
-              // Match the existing replay-exposure contract for Messages variants.
+              // A plain Messages tool call needs a plain follow-up. The
+              // replay cannot borrow a thinking-only answer for that turn.
+              if (
+                wire === "messages" &&
+                key === "agent-post-tool" &&
+                present.has(
+                  coordinateId({
+                    provider: provider!,
+                    wire,
+                    key: "agent-tool",
+                    model: model!,
+                  }),
+                )
+              )
+                return true;
               return (
                 wire !== "messages" ||
                 !present.has(

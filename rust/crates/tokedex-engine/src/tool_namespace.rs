@@ -221,33 +221,16 @@ pub(super) fn flatten(
         .enumerate()
     {
         let feature = feature_for(&tool["type"]);
-        if feature == Some("operational.hosted-tool-access") {
-            let path = format!("$.tools[{index}]");
-            if tool.pointer("/extensions/openai.responses/external_web_access")
-                != Some(&Value::Bool(false))
-            {
-                return Err(
-                    unsupported(&path, "hosted web search requires public web access").into(),
-                );
-            }
-            let rule = decisions
-                .iter()
-                .find(|rule| {
+        if same_protocol
+            && feature.is_some_and(|id| {
+                !decisions.iter().any(|rule| {
                     rule["when"]["canonicalPath"] == TOOLS
-                        && rule["when"]["semanticFeatureId"] == "operational.hosted-tool-access"
+                        && rule["when"]["semanticFeatureId"] == id
                 })
-                .ok_or_else(|| unsupported(&path, "unadmitted tool family"))?;
-            flattening
-                .reshaped
-                .get_or_insert((index, "closed hosted web search"));
-            if !flattening
-                .degradations
-                .iter()
-                .any(|loss| loss.feature == "closed hosted web search")
-            {
-                flattening.degradations.push(degradation(rule, TOOLS, "closed hosted web search", "omitted",
-                    "The caller closed the search tool to the public web, so the target loses only a tool it could not host.")?);
-            }
+            })
+        {
+            tools.push(tool.clone());
+            origins.push(Some(index));
             continue;
         }
         if feature != Some(FEATURE) {
@@ -363,6 +346,28 @@ pub(super) fn flatten(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn search_rules_preserve_native_namespaces_and_search() {
+        let search = "operational.hosted-tool-access";
+        let families = json!([
+            {"declarationTypes":["namespace"],"crossDialect":{"semanticFeatureId":FEATURE}},
+            {"declarationTypes":["web_search"],"crossDialect":{"semanticFeatureId":search}}
+        ]);
+        let group = json!({"operation":{
+            "providerDialectId":"openai.responses","clientDialectId":"openai.responses",
+            "fidelityAdmission":{"degradationDecisions":[{
+                "when":{"canonicalPath":TOOLS,"semanticFeatureId":search},
+                "action":"approximate","resultContract":{"reportCode":"fixture.search_translated"}
+            }]}
+        }});
+        let namespace = json!({"type":"namespace","config":{"name":"helpers","tools":[{"type":"function","name":"read"}]}});
+        let mut request = json!({"tools":[namespace,{"type":"web_search","extensions":{"openai.responses":{"external_web_access":false}}}]});
+        let original = request.clone();
+        let result = flatten(&mut request, &group, &families).unwrap();
+        assert_eq!(request, original);
+        assert!(result.degradations.is_empty());
+    }
 
     #[test]
     fn replayed_declarations_stop_before_the_previous_turn() {

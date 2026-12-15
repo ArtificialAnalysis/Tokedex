@@ -12,10 +12,6 @@
     "deploymentId": "google-generate-content--gemma-4-31b-it--default"
   },
   {
-    "groupId": "openai-o3-2025-04-16-responses",
-    "deploymentId": "openai-responses--o3-2025-04-16--default"
-  },
-  {
     "groupId": "openai-gpt-6-sol-responses",
     "deploymentId": "openai-responses--gpt-6-sol--default"
   },
@@ -26,10 +22,6 @@
   {
     "groupId": "openai-gpt-6-1-terra-responses",
     "deploymentId": "openai-responses--gpt-6.1-terra--default"
-  },
-  {
-    "groupId": "google-gemini-4-argon-generate-content",
-    "deploymentId": "google-generate-content--gemini-4-argon--default"
   },
   {
     "groupId": "google-gemini-4-carbon-generate-content",

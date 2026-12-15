@@ -12,7 +12,7 @@ import type {
 import type { ProviderClient, Route } from '@tokedex/core';
 import { assertFinalProviderRequestUrl, nativeRequestUrl, type RequestAuthorizer } from '@tokedex/core/provider-utils';
 import type { CompiledRequestGuard } from '@tokedex/codecs/internal/compiled-request-guard';
-import { compiledCustomToolsAsStringFunctions } from '@tokedex/codecs/internal/compiled-request-guard';
+import { compiledCustomToolsAsStringFunctions, withStringFunctionTools } from '@tokedex/codecs/internal/compiled-request-guard';
 import { assertDeploymentNative } from './messages-wire.js';
 import { assertClassifiedChatControlBindings } from '@tokedex/provider-configuration/behavior-coverage';
 import { CHAT_CONTROL_REQUIREMENTS } from './request-behavior.js';
@@ -350,11 +350,21 @@ export function approvedCompiledChatControls(binding: CompiledAdapterBinding, op
   return selected.chatControlsApplicable;
 }
 
-/** The selected installed encoder's representation, captured before any factory or credential. */
+/** The xAI codec handles its own custom projection, including provider-owned tool events. */
+function projectsStringFunction({ operation, capabilityIds }: ApprovedOperationRecord): boolean {
+  if (!capabilityIds.includes('tools.custom-roundtrip') || !capabilityIds.includes('tools.function-roundtrip')) return false;
+  if (operation.continuationDomainId === 'xai.responses.conversation') return false;
+  const translated = operation.providerDialectId === 'cohere.chat' || operation.providerDialectId === 'bedrock.converse'
+    || operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.openai.responses.translated.custom-roundtrip.v1');
+  return translated && operation.fidelityAdmission.degradationDecisions.some((decision) =>
+    decision.degradationId === 'custom-tool-as-string-function' && decision.clientDialectId === 'openai.responses'
+    && decision.when.semanticFeatureId === 'operational.custom-tool' && decision.when.canonicalPath === '$.tools');
+}
+
 export function approvedCompiledCustomToolLowering(binding: CompiledAdapterBinding, operationId: string): boolean {
   const selected = APPROVED_BINDINGS.get(binding)?.operations.get(operationId);
   if (selected === undefined) throw new CompiledBindingError('custom representation requires an approved binding operation');
-  return selected.customToolsAsStringFunctions;
+  return selected.customToolsAsStringFunctions || projectsStringFunction(selected);
 }
 
 /** Exact installed wire tuple; behavior narrowing never installs another grammar. */
@@ -694,22 +704,23 @@ export function createCompiledRoute(binding: CompiledAdapterBinding, options: Co
   resolveEndpoint();
   const model = record.deployment.wireModelId ?? record.deployment.upstreamModelId;
   const authorize = options.authentication.resolve(record, selected.operation, options.onCredentialSigned);
+  const provider = record.implementation.createProvider({
+    deployment: record.deployment,
+    operation: selected.operation,
+    requestGuard: selected.requestGuard,
+    capabilityIds: selected.capabilityIds,
+    parameterDomains: selected.parameterDomains,
+    endpoint: resolveEndpoint,
+    authorize: (request, context) => {
+      context.registerSensitiveValues(...slotValues);
+      return authorize(request, context);
+    },
+    ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+    ...(options.keepRaw === undefined ? {} : { keepRaw: options.keepRaw }),
+    ...(options.documentFetch === undefined ? {} : { documentFetch: options.documentFetch }),
+  });
   return {
-    provider: record.implementation.createProvider({
-      deployment: record.deployment,
-      operation: selected.operation,
-      requestGuard: selected.requestGuard,
-      capabilityIds: selected.capabilityIds,
-      parameterDomains: selected.parameterDomains,
-      endpoint: resolveEndpoint,
-      authorize: (request, context) => {
-        context.registerSensitiveValues(...slotValues);
-        return authorize(request, context);
-      },
-      ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
-      ...(options.keepRaw === undefined ? {} : { keepRaw: options.keepRaw }),
-      ...(options.documentFetch === undefined ? {} : { documentFetch: options.documentFetch }),
-    }),
+    provider: projectsStringFunction(selected) ? withStringFunctionTools(provider) : provider,
     model,
     operationId: selected.operation.operationId,
   };

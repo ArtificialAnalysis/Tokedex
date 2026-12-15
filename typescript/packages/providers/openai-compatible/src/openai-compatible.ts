@@ -240,12 +240,9 @@ export function openAiCompatible(opts: OpenAiCompatibleOptions): ProviderClient 
   if (opts.nativeTransport !== undefined || opts.baseUrl.replace(/\/+$/u, '') !== host.origin || pathPrefix.replace(/\/+$/u, '') !== host.pathPrefix) {
     throw new ConfigurationError({ kind: 'Configuration', subkind: 'InvalidConfig', message: `openAiCompatible(): reviewedHost ${host.providerId} is served at ${host.origin}${host.pathPrefix}` });
   }
-  // Two conventions need the compiled gateway: it decides who may have a
-  // custom tool approximated as a string function and reports it, and it
-  // scopes a cache-key header's value to its owner key. Without them a custom
-  // tool is refused, and a cache key is dropped or refused as on a reviewed
-  // host with no such header.
-  const { customToolsAsStringFunctions: _approximated, promptCacheKeyHeader: _ownerScoped, ...conventions } = reviewedHostConventions(host);
+  // The compiled gateway decides which deployments may translate custom
+  // tools and web search. It also scopes a cache-key header to its owner.
+  const { customToolsAsStringFunctions: _approximated, webSearchTool: _search, promptCacheKeyHeader: _ownerScoped, ...conventions } = reviewedHostConventions(host);
   const name = opts.name ?? host.providerId;
   // The host's own audio and video parts; the input policy below admits
   // either only for a model reviewed to read it.
@@ -570,8 +567,12 @@ async function scopePromptCache(
   return conventions.promptCacheKeyHeader === undefined ? {} : { [conventions.promptCacheKeyHeader]: digest };
 }
 
-/** A response carries the plain reasoning envelope only when the request asked for encrypted reasoning. */
+/** Interpret hosted search evidence and carry reasoning only when requested. */
 function responseConventions(request: CanonicalResponseRequest, conventions: OpenAiChatHostConventions): OpenAiChatHostConventions {
+  if (conventions.webSearchTool !== undefined && !request.tools?.some((tool) => tool.type === 'web_search')) {
+    const { webSearchTool: _search, ...remaining } = conventions;
+    conventions = remaining;
+  }
   return conventions.plainReasoningEnvelope === true && !encryptedReasoningRequested(request)
     ? { ...conventions, plainReasoningEnvelope: false }
     : conventions;

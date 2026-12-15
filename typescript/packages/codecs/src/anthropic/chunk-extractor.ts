@@ -127,9 +127,6 @@ export const anthropicChunkExtractor: ChunkExtractor<AnthropicRawEvent, Anthropi
           throw new TypeError('Anthropic stream stopped a content block that was not active');
         }
         if (typeof index !== 'number') throw new TypeError('Anthropic stream content block index is malformed');
-        if (block.kind === 'thinking' && block.signatureSeen !== true) {
-          throw new TypeError('Anthropic thinking block stopped before its signature');
-        }
         const completedToolJson = block.kind === 'tool_use' ? block.toolJson ?? '' : undefined;
         if (completedToolJson !== undefined) validateCompleteToolInput(completedToolJson);
         state.blocks.delete(index);

@@ -1,13 +1,13 @@
 {
   "schemaVersion": "resolved-router-sidecar.v1",
-  "revision": "sha256:9657c808499ad49c6b87d5e4d2e17de2d339d569f7463ffae20e1957c922f4b6",
-  "contentDigest": "sha256:aacbd090f62531e7734ad0748008f03314a6728d03353767968b8eaeb83cf74f",
+  "revision": "sha256:19360ab1d4851e27265489e848b38e21185e2a6c11a24f6d98f0244829add49e",
+  "contentDigest": "sha256:99f5ab7e6a9c041e079528b5da7620d2fad49882a7f766c49ccd7fe99a9c149c",
   "revisionInputs": {
-    "catalogueRevision": "sha256:7b23a1c4d5f56454c22a4d7d3c267e4ca4a9db6b5f0896f595f052d14e34058f",
-    "configurationRevision": "sha256:fbb90c29dba01d99e1e659ce436b18ba0e6e1d53f09ddfe38cf1c8c27a3e1962",
-    "configurationContentDigest": "sha256:029289732670a2504fdeac5a3039418d98493575ee23b79fb3f671aaeb1856fa",
-    "modelMetadataContentDigest": "sha256:ab2322d0964d5b2a1aa3e2baceefcdcb2d59ae20a0efe273b05e4c0b55b868de",
-    "selectionFactsDigest": "sha256:688035d6c5cf18c903548d53c73f4b835c7faa573f1d3a5d664dd1bb27eea862",
+    "catalogueRevision": "sha256:3a59f1884f92c25eba982c24f72b359f594131164ef501d8ceb5c0c6009343f7",
+    "configurationRevision": "sha256:f0a35f61f6bfc6d1bc1cefcef0dd0c53345f2a7c35eaf60811bd0ddf0b3662e1",
+    "configurationContentDigest": "sha256:48f48bdb58682bbade7432e0ca8f1a9a0700e22f3ec2745e5feac0d3e18dbb87",
+    "modelMetadataContentDigest": "sha256:270bd9093f78a0d44e95aa515245c555c1a743b9945cfd86d2f043b1a4ad2acd",
+    "selectionFactsDigest": "sha256:94f5dec70bc5167bac11bb3e6009f3e979f262cfce0d7f6f019bf47ba0204c66",
     "routerStrategyRegistryDigest": "sha256:d8562b75e56c1c7537f076a81ceb5a38e9c96468ada999aaf0c1b0713ae8738b",
     "resolverVersion": "catalogue-own-groups.v1"
   },
@@ -15,7 +15,7 @@
     {
       "id": "aa-cheapest-30-intelligence",
       "publicModelId": "aa/cheapest-30-intelligence",
-      "routerDefinitionVersion": "sha256:7b1d7caed2025217b4f1bbf4c8f7eea0f4c7bc5fcb6a220b521d813648e470b4",
+      "routerDefinitionVersion": "sha256:c62ac039242bdda1679b1192d0bced2c7326a77023fceb8eb4ce10d2c19250f6",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-30-intelligence",
@@ -75,6 +75,19 @@
           "context-length-exceeded"
         ],
         "models": [
+          {
+            "modelId": "aa-release:amazon-ergo",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "amazon-bedrock-ergo-1-0-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "amazon-bedrock-ergo-1-0-responses"
+              }
+            ]
+          },
           {
             "modelId": "aa-release:claude-fable-5-2",
             "deploymentGroups": [
@@ -259,6 +272,23 @@
             ]
           },
           {
+            "modelId": "aa-release:glm-5-4",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "zai-glm-5-4-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "zai-glm-5-4-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "zai-glm-5-4-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:gpt-6-1-terra",
             "deploymentGroups": [
               {
@@ -340,6 +370,19 @@
             ]
           },
           {
+            "modelId": "aa-release:kimi-k3-1-pro",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "kimi-kimi-k3-1-pro-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "kimi-kimi-k3-1-pro-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:muse-ember",
             "deploymentGroups": [
               {
@@ -414,6 +457,10 @@
             "clientDialectId": "anthropic.messages",
             "candidates": [
               {
+                "modelId": "aa-release:amazon-ergo",
+                "groupId": "amazon-bedrock-ergo-1-0-messages"
+              },
+              {
                 "modelId": "aa-release:claude-fable-5-2",
                 "groupId": "anthropic-claude-fable-5-2-messages"
               },
@@ -458,6 +505,10 @@
                 "groupId": "deepinfra-glm-5-3-messages"
               },
               {
+                "modelId": "aa-release:glm-5-4",
+                "groupId": "zai-glm-5-4-messages"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "anthropic-gpt-6-1-terra-messages"
               },
@@ -476,6 +527,10 @@
               {
                 "modelId": "aa-release:inkling-2-small",
                 "groupId": "fireworks-inkling-2-small-messages"
+              },
+              {
+                "modelId": "aa-release:kimi-k3-1-pro",
+                "groupId": "kimi-kimi-k3-1-pro-messages"
               },
               {
                 "modelId": "aa-release:muse-ember",
@@ -505,7 +560,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 262144,
-            "totalNativeAttemptCeiling": 27
+            "totalNativeAttemptCeiling": 31
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -551,6 +606,10 @@
                 "groupId": "deepinfra-glm-5-3-chat-completions"
               },
               {
+                "modelId": "aa-release:glm-5-4",
+                "groupId": "zai-glm-5-4-chat-completions"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-chat"
               },
@@ -586,11 +645,15 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 262144,
-            "totalNativeAttemptCeiling": 23
+            "totalNativeAttemptCeiling": 24
           },
           {
             "clientDialectId": "openai.responses",
             "candidates": [
+              {
+                "modelId": "aa-release:amazon-ergo",
+                "groupId": "amazon-bedrock-ergo-1-0-responses"
+              },
               {
                 "modelId": "aa-release:claude-fable-5-2",
                 "groupId": "openai-responses-claude-fable-5-2"
@@ -636,6 +699,10 @@
                 "groupId": "deepinfra-glm-5-3-responses"
               },
               {
+                "modelId": "aa-release:glm-5-4",
+                "groupId": "zai-glm-5-4-responses"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-responses"
               },
@@ -654,6 +721,10 @@
               {
                 "modelId": "aa-release:inkling-2-small",
                 "groupId": "fireworks-inkling-2-small-responses"
+              },
+              {
+                "modelId": "aa-release:kimi-k3-1-pro",
+                "groupId": "kimi-kimi-k3-1-pro-responses"
               },
               {
                 "modelId": "aa-release:muse-ember",
@@ -676,7 +747,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 262144,
-            "totalNativeAttemptCeiling": 25
+            "totalNativeAttemptCeiling": 29
           }
         ]
       }
@@ -684,7 +755,7 @@
     {
       "id": "aa-cheapest-40-intelligence",
       "publicModelId": "aa/cheapest-40-intelligence",
-      "routerDefinitionVersion": "sha256:ca5eb78b3c7198b8889942174965b9fc8d6d0864bad115f87962f6b3c86e69dc",
+      "routerDefinitionVersion": "sha256:62baa305444070aa20edcbd2785296e76b1269eff21bf4bbc1ab84417c03f339",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-40-intelligence",
@@ -965,7 +1036,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 13
+            "totalNativeAttemptCeiling": 12
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -1016,7 +1087,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 12
+            "totalNativeAttemptCeiling": 11
           },
           {
             "clientDialectId": "openai.responses",
@@ -1072,7 +1143,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 13
+            "totalNativeAttemptCeiling": 12
           }
         ]
       }
@@ -1080,7 +1151,7 @@
     {
       "id": "aa-cheapest-50-intelligence",
       "publicModelId": "aa/cheapest-50-intelligence",
-      "routerDefinitionVersion": "sha256:43516279c445aafb636bd36c5bb97c3bde5eff8810986f50bf538e828e668e80",
+      "routerDefinitionVersion": "sha256:06814ead5e6fa52f6f3d1d07e67eefa027d2330a15bba9a29a774516493b5ad6",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cheapest-50-intelligence",
@@ -1340,7 +1411,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 12
+            "totalNativeAttemptCeiling": 11
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -1387,7 +1458,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 11
+            "totalNativeAttemptCeiling": 10
           },
           {
             "clientDialectId": "openai.responses",
@@ -1439,7 +1510,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 12
+            "totalNativeAttemptCeiling": 11
           }
         ]
       }
@@ -1447,7 +1518,7 @@
     {
       "id": "aa-cost-per-task",
       "publicModelId": "aa/cheapest",
-      "routerDefinitionVersion": "sha256:f8ba2d7bdd3b82996e8a432a3b9979ed2a743f05f0dab8dc82d14480c6c2d8a2",
+      "routerDefinitionVersion": "sha256:7718bf120c4c7a17889d5bd291cb4368cfca54401f4b9ef63fc31ab7dde4425c",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-cost-per-task",
@@ -1497,6 +1568,19 @@
           "context-length-exceeded"
         ],
         "models": [
+          {
+            "modelId": "aa-release:amazon-ergo",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "amazon-bedrock-ergo-1-0-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "amazon-bedrock-ergo-1-0-responses"
+              }
+            ]
+          },
           {
             "modelId": "aa-release:claude-fable-5-2",
             "deploymentGroups": [
@@ -1732,6 +1816,23 @@
             ]
           },
           {
+            "modelId": "aa-release:glm-5-4",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "zai-glm-5-4-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "zai-glm-5-4-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "zai-glm-5-4-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:gpt-5-6-luna",
             "deploymentGroups": [
               {
@@ -1805,23 +1906,6 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "groq-gpt-oss-120b-responses"
-              }
-            ]
-          },
-          {
-            "modelId": "aa-release:granite-4-2-8b",
-            "deploymentGroups": [
-              {
-                "clientDialectId": "anthropic.messages",
-                "groupId": "coreweave-granite-4-2-8b-messages"
-              },
-              {
-                "clientDialectId": "openai.chat-completions",
-                "groupId": "coreweave-granite-4-2-8b-chat-completions"
-              },
-              {
-                "clientDialectId": "openai.responses",
-                "groupId": "coreweave-granite-4-2-8b-responses"
               }
             ]
           },
@@ -1912,6 +1996,19 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-kimi-k3-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:kimi-k3-1-pro",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "kimi-kimi-k3-1-pro-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "kimi-kimi-k3-1-pro-responses"
               }
             ]
           },
@@ -2224,6 +2321,19 @@
             ]
           },
           {
+            "modelId": "aa-release:solar-mini-4-5",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "upstage-solar-mini-4-5-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "upstage-solar-mini-4-5-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:solar-pro-4",
             "deploymentGroups": [
               {
@@ -2275,6 +2385,10 @@
           {
             "clientDialectId": "anthropic.messages",
             "candidates": [
+              {
+                "modelId": "aa-release:amazon-ergo",
+                "groupId": "amazon-bedrock-ergo-1-0-messages"
+              },
               {
                 "modelId": "aa-release:claude-fable-5-2",
                 "groupId": "anthropic-claude-fable-5-2-messages"
@@ -2332,6 +2446,10 @@
                 "groupId": "deepinfra-glm-5-3-flash-messages"
               },
               {
+                "modelId": "aa-release:glm-5-4",
+                "groupId": "zai-glm-5-4-messages"
+              },
+              {
                 "modelId": "aa-release:gpt-5-6-luna",
                 "groupId": "anthropic-gpt-5-6-luna-messages"
               },
@@ -2350,10 +2468,6 @@
               {
                 "modelId": "aa-release:gpt-oss-120b",
                 "groupId": "groq-gpt-oss-120b-messages"
-              },
-              {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-messages"
               },
               {
                 "modelId": "aa-release:grok-4-6",
@@ -2378,6 +2492,10 @@
               {
                 "modelId": "aa-release:kimi-k3",
                 "groupId": "fireworks-kimi-k3-messages"
+              },
+              {
+                "modelId": "aa-release:kimi-k3-1-pro",
+                "groupId": "kimi-kimi-k3-1-pro-messages"
               },
               {
                 "modelId": "aa-release:lfm3-1-7b",
@@ -2460,6 +2578,10 @@
                 "groupId": "nebius-reflection-beam-messages"
               },
               {
+                "modelId": "aa-release:solar-mini-4-5",
+                "groupId": "upstage-solar-mini-4-5-messages"
+              },
+              {
                 "modelId": "aa-release:solar-pro-4",
                 "groupId": "upstage-solar-pro-4-messages"
               },
@@ -2478,7 +2600,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 72
+            "totalNativeAttemptCeiling": 76
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -2536,6 +2658,10 @@
                 "groupId": "deepinfra-glm-5-3-flash-chat-completions"
               },
               {
+                "modelId": "aa-release:glm-5-4",
+                "groupId": "zai-glm-5-4-chat-completions"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-chat"
               },
@@ -2546,10 +2672,6 @@
               {
                 "modelId": "aa-release:gpt-6-luna",
                 "groupId": "openai-gpt-6-luna-chat"
-              },
-              {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-chat-completions"
               },
               {
                 "modelId": "aa-release:grok-4-7",
@@ -2632,6 +2754,10 @@
             "clientDialectId": "openai.responses",
             "candidates": [
               {
+                "modelId": "aa-release:amazon-ergo",
+                "groupId": "amazon-bedrock-ergo-1-0-responses"
+              },
+              {
                 "modelId": "aa-release:claude-fable-5-2",
                 "groupId": "openai-responses-claude-fable-5-2"
               },
@@ -2688,6 +2814,10 @@
                 "groupId": "deepinfra-glm-5-3-flash-responses"
               },
               {
+                "modelId": "aa-release:glm-5-4",
+                "groupId": "zai-glm-5-4-responses"
+              },
+              {
                 "modelId": "aa-release:gpt-5-6-luna",
                 "groupId": "openai-gpt-5-6-luna-responses"
               },
@@ -2706,10 +2836,6 @@
               {
                 "modelId": "aa-release:gpt-oss-120b",
                 "groupId": "groq-gpt-oss-120b-responses"
-              },
-              {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-responses"
               },
               {
                 "modelId": "aa-release:grok-4-6",
@@ -2734,6 +2860,10 @@
               {
                 "modelId": "aa-release:kimi-k3",
                 "groupId": "fireworks-kimi-k3-responses"
+              },
+              {
+                "modelId": "aa-release:kimi-k3-1-pro",
+                "groupId": "kimi-kimi-k3-1-pro-responses"
               },
               {
                 "modelId": "aa-release:lfm3-1-7b",
@@ -2816,6 +2946,10 @@
                 "groupId": "nebius-reflection-beam-responses"
               },
               {
+                "modelId": "aa-release:solar-mini-4-5",
+                "groupId": "upstage-solar-mini-4-5-responses"
+              },
+              {
                 "modelId": "aa-release:solar-pro-4",
                 "groupId": "upstage-solar-pro-4-responses"
               },
@@ -2834,7 +2968,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 72
+            "totalNativeAttemptCeiling": 76
           }
         ]
       }
@@ -2842,7 +2976,7 @@
     {
       "id": "aa-fastest-40-intelligence",
       "publicModelId": "aa/fastest-40-intelligence",
-      "routerDefinitionVersion": "sha256:6de959df1ee88a6694d02fbf94c930b58755fca09fcb94cb14cd877d137164f3",
+      "routerDefinitionVersion": "sha256:41eb89ad8ae20e9f147c31b02654dbb32b5a32a9413a64534d082581cf19f457",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-fastest-40-intelligence",
@@ -3123,7 +3257,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 13
+            "totalNativeAttemptCeiling": 12
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -3174,7 +3308,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 12
+            "totalNativeAttemptCeiling": 11
           },
           {
             "clientDialectId": "openai.responses",
@@ -3230,7 +3364,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 1000000,
-            "totalNativeAttemptCeiling": 13
+            "totalNativeAttemptCeiling": 12
           }
         ]
       }
@@ -3238,7 +3372,7 @@
     {
       "id": "aa-fastest-under-1-dollars-per-task",
       "publicModelId": "aa/fastest-under-1-dollars-per-task",
-      "routerDefinitionVersion": "sha256:d896c94c988ad97fda1cab181a58a5282e56a5638b2e7093e2f1d8f748f07af5",
+      "routerDefinitionVersion": "sha256:bd12dd9bfe14e20680d88d087a3ae7f0b54e3f4bba1c3eba1911291c1f480c68",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-fastest-under-1-dollars-per-task",
@@ -3529,23 +3663,6 @@
             ]
           },
           {
-            "modelId": "aa-release:granite-4-2-8b",
-            "deploymentGroups": [
-              {
-                "clientDialectId": "anthropic.messages",
-                "groupId": "coreweave-granite-4-2-8b-messages"
-              },
-              {
-                "clientDialectId": "openai.chat-completions",
-                "groupId": "coreweave-granite-4-2-8b-chat-completions"
-              },
-              {
-                "clientDialectId": "openai.responses",
-                "groupId": "coreweave-granite-4-2-8b-responses"
-              }
-            ]
-          },
-          {
             "modelId": "aa-release:inkling-2-mini",
             "deploymentGroups": [
               {
@@ -3817,10 +3934,6 @@
                 "groupId": "groq-gpt-oss-120b-messages"
               },
               {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-messages"
-              },
-              {
                 "modelId": "aa-release:inkling-2-mini",
                 "groupId": "thinking-machines-inkling-2-mini-messages"
               },
@@ -3883,7 +3996,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 44
+            "totalNativeAttemptCeiling": 43
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -3937,10 +4050,6 @@
                 "groupId": "openai-gpt-6-luna-chat"
               },
               {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-chat-completions"
-              },
-              {
                 "modelId": "aa-release:mimo-v2-6-flash",
                 "groupId": "deepinfra-mimo-v2-6-flash-chat-completions"
               },
@@ -3976,7 +4085,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 32
+            "totalNativeAttemptCeiling": 31
           },
           {
             "clientDialectId": "openai.responses",
@@ -4038,10 +4147,6 @@
                 "groupId": "groq-gpt-oss-120b-responses"
               },
               {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-responses"
-              },
-              {
                 "modelId": "aa-release:inkling-2-mini",
                 "groupId": "thinking-machines-inkling-2-mini-responses"
               },
@@ -4101,10 +4206,11 @@
             "capabilities": [
               "conversation.history",
               "streaming.lifecycle",
+              "tools.custom-roundtrip",
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 44
+            "totalNativeAttemptCeiling": 43
           }
         ]
       }
@@ -4112,7 +4218,7 @@
     {
       "id": "aa-intelligence",
       "publicModelId": "aa/most-intelligent",
-      "routerDefinitionVersion": "sha256:9db26e71a3fb2ec532334a21abf1cfbb614e62d269bc9a6cbfad3572240e9e31",
+      "routerDefinitionVersion": "sha256:100517badc6d2d6e8d6377eb5adf2c580d2d7ade57dc9561f1a7594e7966d5d6",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-intelligence",
@@ -4162,6 +4268,19 @@
           "context-length-exceeded"
         ],
         "models": [
+          {
+            "modelId": "aa-release:amazon-ergo",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "amazon-bedrock-ergo-1-0-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "amazon-bedrock-ergo-1-0-responses"
+              }
+            ]
+          },
           {
             "modelId": "aa-release:claude-fable-5-2",
             "deploymentGroups": [
@@ -4397,6 +4516,23 @@
             ]
           },
           {
+            "modelId": "aa-release:glm-5-4",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "zai-glm-5-4-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "zai-glm-5-4-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "zai-glm-5-4-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:gpt-5-6-luna",
             "deploymentGroups": [
               {
@@ -4470,23 +4606,6 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "groq-gpt-oss-120b-responses"
-              }
-            ]
-          },
-          {
-            "modelId": "aa-release:granite-4-2-8b",
-            "deploymentGroups": [
-              {
-                "clientDialectId": "anthropic.messages",
-                "groupId": "coreweave-granite-4-2-8b-messages"
-              },
-              {
-                "clientDialectId": "openai.chat-completions",
-                "groupId": "coreweave-granite-4-2-8b-chat-completions"
-              },
-              {
-                "clientDialectId": "openai.responses",
-                "groupId": "coreweave-granite-4-2-8b-responses"
               }
             ]
           },
@@ -4577,6 +4696,19 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-kimi-k3-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:kimi-k3-1-pro",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "kimi-kimi-k3-1-pro-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "kimi-kimi-k3-1-pro-responses"
               }
             ]
           },
@@ -4889,6 +5021,19 @@
             ]
           },
           {
+            "modelId": "aa-release:solar-mini-4-5",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "upstage-solar-mini-4-5-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "upstage-solar-mini-4-5-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:solar-pro-4",
             "deploymentGroups": [
               {
@@ -4940,6 +5085,10 @@
           {
             "clientDialectId": "anthropic.messages",
             "candidates": [
+              {
+                "modelId": "aa-release:amazon-ergo",
+                "groupId": "amazon-bedrock-ergo-1-0-messages"
+              },
               {
                 "modelId": "aa-release:claude-fable-5-2",
                 "groupId": "anthropic-claude-fable-5-2-messages"
@@ -4997,6 +5146,10 @@
                 "groupId": "deepinfra-glm-5-3-flash-messages"
               },
               {
+                "modelId": "aa-release:glm-5-4",
+                "groupId": "zai-glm-5-4-messages"
+              },
+              {
                 "modelId": "aa-release:gpt-5-6-luna",
                 "groupId": "anthropic-gpt-5-6-luna-messages"
               },
@@ -5015,10 +5168,6 @@
               {
                 "modelId": "aa-release:gpt-oss-120b",
                 "groupId": "groq-gpt-oss-120b-messages"
-              },
-              {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-messages"
               },
               {
                 "modelId": "aa-release:grok-4-6",
@@ -5043,6 +5192,10 @@
               {
                 "modelId": "aa-release:kimi-k3",
                 "groupId": "fireworks-kimi-k3-messages"
+              },
+              {
+                "modelId": "aa-release:kimi-k3-1-pro",
+                "groupId": "kimi-kimi-k3-1-pro-messages"
               },
               {
                 "modelId": "aa-release:lfm3-1-7b",
@@ -5125,6 +5278,10 @@
                 "groupId": "nebius-reflection-beam-messages"
               },
               {
+                "modelId": "aa-release:solar-mini-4-5",
+                "groupId": "upstage-solar-mini-4-5-messages"
+              },
+              {
                 "modelId": "aa-release:solar-pro-4",
                 "groupId": "upstage-solar-pro-4-messages"
               },
@@ -5143,7 +5300,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 72
+            "totalNativeAttemptCeiling": 76
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -5201,6 +5358,10 @@
                 "groupId": "deepinfra-glm-5-3-flash-chat-completions"
               },
               {
+                "modelId": "aa-release:glm-5-4",
+                "groupId": "zai-glm-5-4-chat-completions"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-chat"
               },
@@ -5211,10 +5372,6 @@
               {
                 "modelId": "aa-release:gpt-6-luna",
                 "groupId": "openai-gpt-6-luna-chat"
-              },
-              {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-chat-completions"
               },
               {
                 "modelId": "aa-release:grok-4-7",
@@ -5297,6 +5454,10 @@
             "clientDialectId": "openai.responses",
             "candidates": [
               {
+                "modelId": "aa-release:amazon-ergo",
+                "groupId": "amazon-bedrock-ergo-1-0-responses"
+              },
+              {
                 "modelId": "aa-release:claude-fable-5-2",
                 "groupId": "openai-responses-claude-fable-5-2"
               },
@@ -5353,6 +5514,10 @@
                 "groupId": "deepinfra-glm-5-3-flash-responses"
               },
               {
+                "modelId": "aa-release:glm-5-4",
+                "groupId": "zai-glm-5-4-responses"
+              },
+              {
                 "modelId": "aa-release:gpt-5-6-luna",
                 "groupId": "openai-gpt-5-6-luna-responses"
               },
@@ -5371,10 +5536,6 @@
               {
                 "modelId": "aa-release:gpt-oss-120b",
                 "groupId": "groq-gpt-oss-120b-responses"
-              },
-              {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-responses"
               },
               {
                 "modelId": "aa-release:grok-4-6",
@@ -5399,6 +5560,10 @@
               {
                 "modelId": "aa-release:kimi-k3",
                 "groupId": "fireworks-kimi-k3-responses"
+              },
+              {
+                "modelId": "aa-release:kimi-k3-1-pro",
+                "groupId": "kimi-kimi-k3-1-pro-responses"
               },
               {
                 "modelId": "aa-release:lfm3-1-7b",
@@ -5481,6 +5646,10 @@
                 "groupId": "nebius-reflection-beam-responses"
               },
               {
+                "modelId": "aa-release:solar-mini-4-5",
+                "groupId": "upstage-solar-mini-4-5-responses"
+              },
+              {
                 "modelId": "aa-release:solar-pro-4",
                 "groupId": "upstage-solar-pro-4-responses"
               },
@@ -5499,7 +5668,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 72
+            "totalNativeAttemptCeiling": 76
           }
         ]
       }
@@ -5507,7 +5676,7 @@
     {
       "id": "aa-most-intelligent-under-1-dollars-per-task",
       "publicModelId": "aa/most-intelligent-under-1-dollars-per-task",
-      "routerDefinitionVersion": "sha256:171b368685011935707977ed1758b937de9da0fafb523653448015a9edf382b3",
+      "routerDefinitionVersion": "sha256:2227f3433c1eff1f9657f4374285086d5b1aee6c87378f2dc6362d3157b28812",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-most-intelligent-under-1-dollars-per-task",
@@ -5798,23 +5967,6 @@
             ]
           },
           {
-            "modelId": "aa-release:granite-4-2-8b",
-            "deploymentGroups": [
-              {
-                "clientDialectId": "anthropic.messages",
-                "groupId": "coreweave-granite-4-2-8b-messages"
-              },
-              {
-                "clientDialectId": "openai.chat-completions",
-                "groupId": "coreweave-granite-4-2-8b-chat-completions"
-              },
-              {
-                "clientDialectId": "openai.responses",
-                "groupId": "coreweave-granite-4-2-8b-responses"
-              }
-            ]
-          },
-          {
             "modelId": "aa-release:inkling-2-mini",
             "deploymentGroups": [
               {
@@ -6086,10 +6238,6 @@
                 "groupId": "groq-gpt-oss-120b-messages"
               },
               {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-messages"
-              },
-              {
                 "modelId": "aa-release:inkling-2-mini",
                 "groupId": "thinking-machines-inkling-2-mini-messages"
               },
@@ -6152,7 +6300,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 44
+            "totalNativeAttemptCeiling": 43
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -6206,10 +6354,6 @@
                 "groupId": "openai-gpt-6-luna-chat"
               },
               {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-chat-completions"
-              },
-              {
                 "modelId": "aa-release:mimo-v2-6-flash",
                 "groupId": "deepinfra-mimo-v2-6-flash-chat-completions"
               },
@@ -6245,7 +6389,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 32
+            "totalNativeAttemptCeiling": 31
           },
           {
             "clientDialectId": "openai.responses",
@@ -6307,10 +6451,6 @@
                 "groupId": "groq-gpt-oss-120b-responses"
               },
               {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-responses"
-              },
-              {
                 "modelId": "aa-release:inkling-2-mini",
                 "groupId": "thinking-machines-inkling-2-mini-responses"
               },
@@ -6370,10 +6510,11 @@
             "capabilities": [
               "conversation.history",
               "streaming.lifecycle",
+              "tools.custom-roundtrip",
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 44
+            "totalNativeAttemptCeiling": 43
           }
         ]
       }
@@ -6381,7 +6522,7 @@
     {
       "id": "aa-most-intelligent-under-5-dollars-per-task",
       "publicModelId": "aa/most-intelligent-under-5-dollars-per-task",
-      "routerDefinitionVersion": "sha256:3a2bd4d4c1ed072bb235bce0f484cd53e31fc4686759b143b962e0a2921257be",
+      "routerDefinitionVersion": "sha256:41b22bc6393e0be7b73e0ecbed57d507023777ef2c5918998f16a1a660358c69",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-most-intelligent-under-5-dollars-per-task",
@@ -6441,6 +6582,19 @@
           "context-length-exceeded"
         ],
         "models": [
+          {
+            "modelId": "aa-release:amazon-ergo",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "amazon-bedrock-ergo-1-0-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "amazon-bedrock-ergo-1-0-responses"
+              }
+            ]
+          },
           {
             "modelId": "aa-release:claude-haiku-5-5",
             "deploymentGroups": [
@@ -6629,6 +6783,23 @@
             ]
           },
           {
+            "modelId": "aa-release:glm-5-4",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "zai-glm-5-4-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "zai-glm-5-4-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "zai-glm-5-4-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:gpt-5-6-luna",
             "deploymentGroups": [
               {
@@ -6702,23 +6873,6 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "groq-gpt-oss-120b-responses"
-              }
-            ]
-          },
-          {
-            "modelId": "aa-release:granite-4-2-8b",
-            "deploymentGroups": [
-              {
-                "clientDialectId": "anthropic.messages",
-                "groupId": "coreweave-granite-4-2-8b-messages"
-              },
-              {
-                "clientDialectId": "openai.chat-completions",
-                "groupId": "coreweave-granite-4-2-8b-chat-completions"
-              },
-              {
-                "clientDialectId": "openai.responses",
-                "groupId": "coreweave-granite-4-2-8b-responses"
               }
             ]
           },
@@ -6809,6 +6963,19 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-kimi-k3-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:kimi-k3-1-pro",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "kimi-kimi-k3-1-pro-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "kimi-kimi-k3-1-pro-responses"
               }
             ]
           },
@@ -7108,6 +7275,19 @@
             ]
           },
           {
+            "modelId": "aa-release:solar-mini-4-5",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "upstage-solar-mini-4-5-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "upstage-solar-mini-4-5-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:solar-pro-4",
             "deploymentGroups": [
               {
@@ -7160,6 +7340,10 @@
             "clientDialectId": "anthropic.messages",
             "candidates": [
               {
+                "modelId": "aa-release:amazon-ergo",
+                "groupId": "amazon-bedrock-ergo-1-0-messages"
+              },
+              {
                 "modelId": "aa-release:claude-haiku-5-5",
                 "groupId": "anthropic-claude-haiku-5-5-messages"
               },
@@ -7204,6 +7388,10 @@
                 "groupId": "deepinfra-glm-5-3-flash-messages"
               },
               {
+                "modelId": "aa-release:glm-5-4",
+                "groupId": "zai-glm-5-4-messages"
+              },
+              {
                 "modelId": "aa-release:gpt-5-6-luna",
                 "groupId": "anthropic-gpt-5-6-luna-messages"
               },
@@ -7222,10 +7410,6 @@
               {
                 "modelId": "aa-release:gpt-oss-120b",
                 "groupId": "groq-gpt-oss-120b-messages"
-              },
-              {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-messages"
               },
               {
                 "modelId": "aa-release:grok-4-6",
@@ -7250,6 +7434,10 @@
               {
                 "modelId": "aa-release:kimi-k3",
                 "groupId": "fireworks-kimi-k3-messages"
+              },
+              {
+                "modelId": "aa-release:kimi-k3-1-pro",
+                "groupId": "kimi-kimi-k3-1-pro-messages"
               },
               {
                 "modelId": "aa-release:lfm3-1-7b",
@@ -7328,6 +7516,10 @@
                 "groupId": "nebius-reflection-beam-messages"
               },
               {
+                "modelId": "aa-release:solar-mini-4-5",
+                "groupId": "upstage-solar-mini-4-5-messages"
+              },
+              {
                 "modelId": "aa-release:solar-pro-4",
                 "groupId": "upstage-solar-pro-4-messages"
               },
@@ -7346,7 +7538,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 67
+            "totalNativeAttemptCeiling": 72
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -7396,6 +7588,10 @@
                 "groupId": "deepinfra-glm-5-3-flash-chat-completions"
               },
               {
+                "modelId": "aa-release:glm-5-4",
+                "groupId": "zai-glm-5-4-chat-completions"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-chat"
               },
@@ -7406,10 +7602,6 @@
               {
                 "modelId": "aa-release:gpt-6-luna",
                 "groupId": "openai-gpt-6-luna-chat"
-              },
-              {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-chat-completions"
               },
               {
                 "modelId": "aa-release:grok-4-7",
@@ -7486,11 +7678,15 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 51
+            "totalNativeAttemptCeiling": 52
           },
           {
             "clientDialectId": "openai.responses",
             "candidates": [
+              {
+                "modelId": "aa-release:amazon-ergo",
+                "groupId": "amazon-bedrock-ergo-1-0-responses"
+              },
               {
                 "modelId": "aa-release:claude-haiku-5-5",
                 "groupId": "openai-responses-claude-haiku-5-5"
@@ -7536,6 +7732,10 @@
                 "groupId": "deepinfra-glm-5-3-flash-responses"
               },
               {
+                "modelId": "aa-release:glm-5-4",
+                "groupId": "zai-glm-5-4-responses"
+              },
+              {
                 "modelId": "aa-release:gpt-5-6-luna",
                 "groupId": "openai-gpt-5-6-luna-responses"
               },
@@ -7554,10 +7754,6 @@
               {
                 "modelId": "aa-release:gpt-oss-120b",
                 "groupId": "groq-gpt-oss-120b-responses"
-              },
-              {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-responses"
               },
               {
                 "modelId": "aa-release:grok-4-6",
@@ -7582,6 +7778,10 @@
               {
                 "modelId": "aa-release:kimi-k3",
                 "groupId": "fireworks-kimi-k3-responses"
+              },
+              {
+                "modelId": "aa-release:kimi-k3-1-pro",
+                "groupId": "kimi-kimi-k3-1-pro-responses"
               },
               {
                 "modelId": "aa-release:lfm3-1-7b",
@@ -7660,6 +7860,10 @@
                 "groupId": "nebius-reflection-beam-responses"
               },
               {
+                "modelId": "aa-release:solar-mini-4-5",
+                "groupId": "upstage-solar-mini-4-5-responses"
+              },
+              {
                 "modelId": "aa-release:solar-pro-4",
                 "groupId": "upstage-solar-pro-4-responses"
               },
@@ -7678,7 +7882,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 67
+            "totalNativeAttemptCeiling": 72
           }
         ]
       }
@@ -7686,7 +7890,7 @@
     {
       "id": "aa-time-per-task",
       "publicModelId": "aa/fastest",
-      "routerDefinitionVersion": "sha256:fc2de855777eee07ac574fbf5636a029c6f1f5a7c43aa0c2e34ac57400008d4e",
+      "routerDefinitionVersion": "sha256:3984dc5ab2fa122f9959c61ee67ce7f04d3789aeb514ae26dcdd65ab9b8ee13a",
       "state": "resolved",
       "row": {
         "modelGroupId": "aa-time-per-task",
@@ -7736,6 +7940,19 @@
           "context-length-exceeded"
         ],
         "models": [
+          {
+            "modelId": "aa-release:amazon-ergo",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "amazon-bedrock-ergo-1-0-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "amazon-bedrock-ergo-1-0-responses"
+              }
+            ]
+          },
           {
             "modelId": "aa-release:claude-fable-5-2",
             "deploymentGroups": [
@@ -7971,6 +8188,23 @@
             ]
           },
           {
+            "modelId": "aa-release:glm-5-4",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "zai-glm-5-4-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "zai-glm-5-4-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "zai-glm-5-4-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:gpt-5-6-luna",
             "deploymentGroups": [
               {
@@ -8044,23 +8278,6 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "groq-gpt-oss-120b-responses"
-              }
-            ]
-          },
-          {
-            "modelId": "aa-release:granite-4-2-8b",
-            "deploymentGroups": [
-              {
-                "clientDialectId": "anthropic.messages",
-                "groupId": "coreweave-granite-4-2-8b-messages"
-              },
-              {
-                "clientDialectId": "openai.chat-completions",
-                "groupId": "coreweave-granite-4-2-8b-chat-completions"
-              },
-              {
-                "clientDialectId": "openai.responses",
-                "groupId": "coreweave-granite-4-2-8b-responses"
               }
             ]
           },
@@ -8151,6 +8368,19 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "fireworks-kimi-k3-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:kimi-k3-1-pro",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "kimi-kimi-k3-1-pro-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "kimi-kimi-k3-1-pro-responses"
               }
             ]
           },
@@ -8463,6 +8693,19 @@
             ]
           },
           {
+            "modelId": "aa-release:solar-mini-4-5",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "upstage-solar-mini-4-5-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "upstage-solar-mini-4-5-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:solar-pro-4",
             "deploymentGroups": [
               {
@@ -8514,6 +8757,10 @@
           {
             "clientDialectId": "anthropic.messages",
             "candidates": [
+              {
+                "modelId": "aa-release:amazon-ergo",
+                "groupId": "amazon-bedrock-ergo-1-0-messages"
+              },
               {
                 "modelId": "aa-release:claude-fable-5-2",
                 "groupId": "anthropic-claude-fable-5-2-messages"
@@ -8571,6 +8818,10 @@
                 "groupId": "deepinfra-glm-5-3-flash-messages"
               },
               {
+                "modelId": "aa-release:glm-5-4",
+                "groupId": "zai-glm-5-4-messages"
+              },
+              {
                 "modelId": "aa-release:gpt-5-6-luna",
                 "groupId": "anthropic-gpt-5-6-luna-messages"
               },
@@ -8589,10 +8840,6 @@
               {
                 "modelId": "aa-release:gpt-oss-120b",
                 "groupId": "groq-gpt-oss-120b-messages"
-              },
-              {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-messages"
               },
               {
                 "modelId": "aa-release:grok-4-6",
@@ -8617,6 +8864,10 @@
               {
                 "modelId": "aa-release:kimi-k3",
                 "groupId": "fireworks-kimi-k3-messages"
+              },
+              {
+                "modelId": "aa-release:kimi-k3-1-pro",
+                "groupId": "kimi-kimi-k3-1-pro-messages"
               },
               {
                 "modelId": "aa-release:lfm3-1-7b",
@@ -8699,6 +8950,10 @@
                 "groupId": "nebius-reflection-beam-messages"
               },
               {
+                "modelId": "aa-release:solar-mini-4-5",
+                "groupId": "upstage-solar-mini-4-5-messages"
+              },
+              {
                 "modelId": "aa-release:solar-pro-4",
                 "groupId": "upstage-solar-pro-4-messages"
               },
@@ -8717,7 +8972,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 72
+            "totalNativeAttemptCeiling": 76
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -8775,6 +9030,10 @@
                 "groupId": "deepinfra-glm-5-3-flash-chat-completions"
               },
               {
+                "modelId": "aa-release:glm-5-4",
+                "groupId": "zai-glm-5-4-chat-completions"
+              },
+              {
                 "modelId": "aa-release:gpt-6-1-terra",
                 "groupId": "openai-gpt-6-1-terra-chat"
               },
@@ -8785,10 +9044,6 @@
               {
                 "modelId": "aa-release:gpt-6-luna",
                 "groupId": "openai-gpt-6-luna-chat"
-              },
-              {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-chat-completions"
               },
               {
                 "modelId": "aa-release:grok-4-7",
@@ -8871,6 +9126,10 @@
             "clientDialectId": "openai.responses",
             "candidates": [
               {
+                "modelId": "aa-release:amazon-ergo",
+                "groupId": "amazon-bedrock-ergo-1-0-responses"
+              },
+              {
                 "modelId": "aa-release:claude-fable-5-2",
                 "groupId": "openai-responses-claude-fable-5-2"
               },
@@ -8927,6 +9186,10 @@
                 "groupId": "deepinfra-glm-5-3-flash-responses"
               },
               {
+                "modelId": "aa-release:glm-5-4",
+                "groupId": "zai-glm-5-4-responses"
+              },
+              {
                 "modelId": "aa-release:gpt-5-6-luna",
                 "groupId": "openai-gpt-5-6-luna-responses"
               },
@@ -8945,10 +9208,6 @@
               {
                 "modelId": "aa-release:gpt-oss-120b",
                 "groupId": "groq-gpt-oss-120b-responses"
-              },
-              {
-                "modelId": "aa-release:granite-4-2-8b",
-                "groupId": "coreweave-granite-4-2-8b-responses"
               },
               {
                 "modelId": "aa-release:grok-4-6",
@@ -8973,6 +9232,10 @@
               {
                 "modelId": "aa-release:kimi-k3",
                 "groupId": "fireworks-kimi-k3-responses"
+              },
+              {
+                "modelId": "aa-release:kimi-k3-1-pro",
+                "groupId": "kimi-kimi-k3-1-pro-responses"
               },
               {
                 "modelId": "aa-release:lfm3-1-7b",
@@ -9055,6 +9318,10 @@
                 "groupId": "nebius-reflection-beam-responses"
               },
               {
+                "modelId": "aa-release:solar-mini-4-5",
+                "groupId": "upstage-solar-mini-4-5-responses"
+              },
+              {
                 "modelId": "aa-release:solar-pro-4",
                 "groupId": "upstage-solar-pro-4-responses"
               },
@@ -9073,7 +9340,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 72
+            "totalNativeAttemptCeiling": 76
           }
         ]
       }

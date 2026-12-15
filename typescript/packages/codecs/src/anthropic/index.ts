@@ -71,5 +71,6 @@ export {
 export type { AnthropicMessageWire, AnthropicContentBlockWire, AnthropicUsageWire } from './encode.js';
 export { WireParseError } from '../shared/errors.js';
 export * from './canonical.js';
+export { validAnthropicSearchOptions } from './web-search.js';
 export { readAnthropicFallbackMessageObservation, readAnthropicFallbackStreamObservation, type AnthropicFallbackObservation } from './fallback-observation.js';
 export { CheckedAnthropicNativeProjection } from './fallback-projection.js';

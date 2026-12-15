@@ -50,6 +50,7 @@ import { AwsEventStreamError, canonicalResponseFault, isRetainedRedirect, networ
 import {
   ANTHROPIC_MESSAGES_PROFILE,
   analyzeAnthropicRequest,
+  translatesAnthropicWebSearch,
   anthropicChunkExtractor,
   applyAnthropicCacheBreakpoints,
   extractProviderMetadata,
@@ -584,6 +585,7 @@ function createAnthropicClient(opts: AnthropicOptions, requestGuard?: CompiledRe
         raw,
         providerIngressContext(profile, request.model, anthropicCustomToolNames(request)),
         thinkingOrigin,
+        { translateWebSearch: translatesAnthropicWebSearch(request, ctx.fidelity.policy) },
       ), apiKey.secrets);
     } catch (error) {
       throw malformedCanonicalResponse(request.model, error);
@@ -606,7 +608,10 @@ function createAnthropicClient(opts: AnthropicOptions, requestGuard?: CompiledRe
     const decoder = createAnthropicStreamDecoder(
       providerIngressContext(profile, request.model, anthropicCustomToolNames(request)),
       thinkingOrigin,
-      ctx.observeUsage === undefined ? {} : { onUsage: ctx.observeUsage },
+      {
+        translateWebSearch: translatesAnthropicWebSearch(request, ctx.fidelity.policy),
+        ...(ctx.observeUsage === undefined ? {} : { onUsage: ctx.observeUsage }),
+      },
     );
     const exhaustNativeTransport = preservation !== undefined && compiledAnthropicFallbackIntent(merged, COMPILED_ANTHROPIC_ASSOCIATION) !== undefined;
     let stopped = false;

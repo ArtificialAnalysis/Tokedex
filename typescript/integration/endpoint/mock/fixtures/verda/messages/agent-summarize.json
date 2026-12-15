@@ -1,0 +1,37 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "verda",
+  "responses": {
+    "glm-5-4": {
+      "body": {
+        "content": [
+          {
+            "thinking": "The user wants a concise summary of the conversation so far. Let me review what happened:\n\n1. The user gave a task: Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array because the command changes no files.\n\n2. I called exec_command with `printf AA_MATRIX_TOOL_731` and got output `AA_MATRIX_TOOL_731`.\n\n3. Now the user asks for a summary instead of the finish tool call (this appears to be a context compaction request).\n\nThe next step is to call the finish tool with reason containing AA_MATRIX_TOOL_731 and empty paths array. I should not use any tools now per the user's instruction. I just need to write the summary.\n\nImportant: The user says \"Do not use any tools.\" So I should just produce the summary text. The finish tool call is still pending as the next step.",
+            "type": "thinking"
+          },
+          {
+            "text": "## Conversation Summary\n\n### 1. Task Overview\nThe task is a simple, single-command verification exercise:\n- Run `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- After reading the output, call the `finish` tool with `AA_MATRIX_TOOL_731` included in the `reason` field and an **empty `paths` array** (since the command changes no files).\n\n### 2. Progress Made\n- **Tool used**: `exec_command` was called once with `cmd: \"printf AA_MATRIX_TOOL_731\"`.\n- **Outcome**: The command executed successfully and returned the output `AA_MATRIX_TOOL_731`.\n- **Files created/modified**: None — the command only prints to stdout and makes no filesystem changes.\n\n### 3. Current State\n- The `exec_command` step is **complete** and its output has been read and verified (`AA_MATRIX_TOOL_731`).\n- The only remaining action is the final `finish` tool call.\n\n### 4. Next Steps\n- **Call `finish`** with:\n  - `reason`: must contain the string `AA_MATRIX_TOOL_731` (e.g., \"AA_MATRIX_TOOL_731 printed successfully; no files changed\").\n  - `paths`: `[]` (empty array, because no files were created or modified).\n- This must be the last step; do not run `exec_command` again (it was already used exactly once).\n\n### 5. Important Context\n- **Constraint**: `exec_command` must be used **exactly once** — that usage has already occurred, so no further exec calls are permitted.\n- **No file artifacts**: The `paths` array in `finish` must be empty.\n- The user also included a large harmless filler text block (\"context-filler-731\" repeated many times) in the original instruction, to be retained until native compaction occurs — it carries no task-relevant meaning.\n- No other functions, classes, files, or configurations are involved in this task.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_ceb3338b47d39b5a",
+        "model": "glm-5-4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

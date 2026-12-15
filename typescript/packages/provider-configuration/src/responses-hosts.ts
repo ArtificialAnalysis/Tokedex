@@ -46,6 +46,12 @@ export interface ResponsesHost {
   readonly continuationDomainId: string;
   /** The host refuses the request `metadata` a client may send, so it is dropped and reported. */
   readonly refusesRequestMetadata?: true;
+  /**
+   * The host streams `response.output_text.delta` and `.done` without the
+   * `logprobs` field OpenAI always sends, so a missing field reads as none.
+   * OpenAI's own stream keeps refusing it.
+   */
+  readonly streamsTextWithoutLogprobs?: true;
 }
 
 /**
@@ -96,6 +102,23 @@ const HOST_ROWS = Object.freeze([
     providerTenantId: 'nebius-default',
     credential: 'NEBIUS_API_KEY',
     continuationDomainId: 'nebius.responses.conversation',
+  }),
+  // Upstage documents a Responses API at /v1/responses beside its Chat API, on
+  // the same host and key, for Solar Pro 4 and Solar Mini 4.5. It refuses
+  // `store: true` and `previous_response_id`, which the router never sends
+  // (https://console.upstage.ai/api/responses).
+  // Its streamed text events carry no `logprobs` (probed 2026-12-13).
+  Object.freeze({
+    implementationId: 'upstage.responses',
+    providerId: 'upstage',
+    displayName: 'Upstage',
+    providerApiId: 'upstage-responses',
+    providerApiDisplayName: 'Upstage OpenAI Responses',
+    origin: 'https://api.upstage.ai',
+    providerTenantId: 'upstage-default',
+    credential: 'UPSTAGE_API_KEY',
+    continuationDomainId: 'upstage.responses.conversation',
+    streamsTextWithoutLogprobs: true,
   }),
 ] as const) satisfies readonly ResponsesHost[];
 

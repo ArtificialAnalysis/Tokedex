@@ -1,0 +1,45 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "meta",
+  "responses": {
+    "muse-ember-1.1": {
+      "body": {
+        "content": [
+          {
+            "data": "MOCKENC:08aafc9a3f577e5e0",
+            "type": "redacted_thinking"
+          },
+          {
+            "id": "call_01a26339840c70b88e5e8a4f857982a5",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Run printf marker"
+            },
+            "name": "bash",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_08aafc9a3f577e5e",
+        "model": "muse-ember-1.1",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 37
+          }
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

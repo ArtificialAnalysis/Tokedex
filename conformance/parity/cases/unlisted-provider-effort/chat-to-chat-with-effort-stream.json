@@ -25,9 +25,9 @@
     "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
     "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
     "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
+    "UPSTAGE_API_KEY": "obvious-offline-fixture-key",
     "VERTEX_SERVICE_ACCOUNT_JSON": "obvious-offline-fixture-key",
-    "VERTEX_PROJECT": "fixture-tenant",
-    "XAI_API_KEY": "obvious-offline-fixture-key"
+    "VERTEX_PROJECT": "fixture-tenant"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR",
@@ -49,7 +49,7 @@
       },
       {
         "model": "fixture-provider-responses",
-        "provider": "xai",
+        "provider": "upstage",
         "upstreamModel": "fixture-unlisted-upstream",
         "protocol": "openai.responses"
       }

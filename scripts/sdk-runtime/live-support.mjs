@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { PROVIDER_DESCRIPTORS } from '../../typescript/packages/engine/dist/index.js';
 import { repositoryRoot } from './authority.mjs';
+import { chatContent } from './live-agent.mjs';
 import { packageProvenance } from './provenance.mjs';
 
 import { awsEventStreamString, decodeAwsEventStream } from '../../typescript/packages/core/dist/provider-utils/index.js';
@@ -149,7 +150,7 @@ function nativeResponseFields(captured, dialect, streamed) {
       model ??= event.model;
       const choice = event.choices?.[0];
       const message = streamed ? choice?.delta : choice?.message;
-      text += message?.content ?? '';
+      text += chatContent(message?.content).text;
       for (const [offset, call] of (message?.tool_calls ?? []).entries()) {
         const index = call.index ?? offset;
         const prior = fragments.get(index) ?? { id: '', name: '', arguments: '' };

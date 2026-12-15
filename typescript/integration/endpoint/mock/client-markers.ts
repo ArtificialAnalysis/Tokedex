@@ -29,6 +29,13 @@ export const CLAUDE_SUMMARIZER_MARKER =
   "Your task is to create a detailed summary of the conversation so far";
 
 /**
+ * Opens the user text that carries a Claude Code compaction's summary into the
+ * continued session. A summary may quote the summarize request it answered.
+ */
+export const CLAUDE_CONTINUATION_MARKER =
+  "This session is being continued from a previous conversation";
+
+/**
  * Opens the summarization prompt of Copilot's automatic compaction. Copilot
  * drops the tool call and its output from that request's history, so without
  * this literal it has the shape of the initial tool turn.

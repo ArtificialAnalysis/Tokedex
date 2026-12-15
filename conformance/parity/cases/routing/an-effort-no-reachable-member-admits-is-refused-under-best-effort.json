@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "routing/an-effort-no-reachable-member-admits-is-refused-under-best-effort",
+  "source": "embedded catalogue routing agrees with the TypeScript public SDK > an effort no reachable member admits is refused under best_effort",
+  "authority": "differential-routing",
+  "credentials": {
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "deepseek/deepseek-v4.1-flash-1017-fast",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ],
+        "reasoning_effort": "low"
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

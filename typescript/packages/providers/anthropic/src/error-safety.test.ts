@@ -615,7 +615,7 @@ describe('Anthropic public error safety', () => {
           type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' },
         } },
         { event: 'content_block_delta', body: {
-          type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'thought' },
+          type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 7 },
         } },
         { event: 'content_block_stop', body: textStop },
       ]),

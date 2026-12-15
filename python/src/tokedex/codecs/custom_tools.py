@@ -12,13 +12,21 @@ from tokedex.core.ir import FidelityError, FidelityIssue
 Json = dict[str, Any]
 
 
+def _is_custom_carrier(item: Json, names: set[str]) -> bool:
+    return (
+        item.get("type") == "function_call"
+        and item.get("namespace") is None
+        and item.get("name") in names
+    )
+
+
 def restore_custom_calls(response: Any, prepared: Json) -> Any:
     names = prepared.get("_customToolNames", set())
     if not names:
         return response
     output = copy.deepcopy(response.output)
     for item in output:
-        if item["type"] == "function_call" and item["name"] in names:
+        if _is_custom_carrier(item, names):
             value = CustomToolStreamProjection.decode_input(item.pop("arguments"), complete=True)
             item["type"] = "custom_tool_call"
             item["input"] = value
@@ -42,8 +50,7 @@ class CustomToolStreamProjection:
         if (
             kind in {"response.output_item.added", "response.output_item.done"}
             and item
-            and item["type"] == "function_call"
-            and item["name"] in self.names
+            and _is_custom_carrier(item, self.names)
         ):
             event = copy.deepcopy(event)
             item = event["item"]
@@ -53,6 +60,9 @@ class CustomToolStreamProjection:
             item["input"] = (
                 self.decode_input(arguments, complete=kind.endswith(".done")) if arguments else ""
             )
+            # As in restore_custom_calls, these fields belong only to function calls.
+            item.pop("argumentsMalformed", None)
+            item.pop("providerState", None)
             return event
         item_id = event.get("itemId")
         if item_id not in self.calls:
@@ -175,7 +185,7 @@ class XaiCustomToolStreamProjection:
 
     def _item(self, item: Json, *, added: bool = False) -> Json:
         item = copy.deepcopy(item)
-        if item.get("type") != "function_call" or item.get("name") not in self.names:
+        if not _is_custom_carrier(item, self.names):
             return item
         self.calls.add(item["id"])
         arguments = item.pop("arguments", "")

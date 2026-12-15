@@ -10,7 +10,7 @@ import { assertLiveDispatch, classifyLiveFailure, dispatchesOf, nativeFrames, re
 import { providerSignal } from './live-provider-errors.mjs';
 import { noVisibleTextWarning } from './live-no-text.mjs';
 import { packageProvenance } from './provenance.mjs';
-import { AGENT_REMINDERS, agentDelivered, explicitLookupPrompt, agentKeys, agentMaxTurns, agentPrompt, agentReminder, agentReminderKey, agentRequest, agentTranscript, agentTurn, agentValues, turnCell } from './live-agent.mjs';
+import { AGENT_REMINDERS, agentDelivered, explicitLookupPrompt, agentKeys, agentMaxTurns, agentPrompt, agentReminder, agentReminderKey, agentRequest, agentTranscript, agentTurn, agentValues, chatContent, turnCell } from './live-agent.mjs';
 
 export const HANDOFF_MIN_OUTPUT_TOKENS = 2048;
 /** A cell's retries by default: for a transient failure, and for a rate limit or stream error (`runLiveCell`). */
@@ -158,24 +158,9 @@ export function replyOutcome(dialect, streamed, result, { upstream = false } = {
           assert.ok(Object.entries(message).every(([key, value]) => (key === 'role' && value === 'assistant') || value == null || value === ''),
             'a finished chat choice must not emit another delta');
         }
-        if (Array.isArray(message.content)) {
-          for (const part of message.content) {
-            if (part.type === 'thinking') {
-              for (const fragment of part.thinking) {
-                assert.equal(fragment.type, 'text');
-                assert.equal(typeof fragment.text, 'string');
-                reasoning += fragment.text;
-              }
-            } else {
-              assert.equal(part.type, 'text');
-              assert.equal(typeof part.text, 'string');
-              text += part.text;
-            }
-          }
-        } else {
-          assert.ok(message.content == null || typeof message.content === 'string', 'expected chat text');
-          text += message.content ?? '';
-        }
+        const content = chatContent(message.content);
+        text += content.text;
+        reasoning += content.reasoning;
         reasoning += message.reasoning_content ?? '';
         if (choice.finish_reason != null) {
           if (!streamed || !upstream || choice.finish_reason !== firstFinish) terminals++;
@@ -405,14 +390,22 @@ function withTimeout(promise, timeoutMs) {
 }
 
 // Compare the complete blocks in memory. Assertion messages must never contain their contents.
+// Some hosts return thinking unsigned, with an empty signature or none: it is reasoning but not replay
+// proof, so it is compared as its text alone and never counted as handed off. Once the catalogue says
+// which hosts sign thinking, a missing signature from one of them can fail here again.
 function thinkingBlocks(content) {
   const blocks = content.filter((block) => block.type === 'thinking' || block.type === 'redacted_thinking');
-  for (const block of blocks) {
-    const proof = block.type === 'thinking' ? block.signature : block.data;
-    assert.ok(typeof proof === 'string' && proof.length > 0, 'a thinking block must carry a non-empty signature or redacted data');
-  }
-  return blocks;
+  return blocks.map((block) => {
+    if (block.type === 'redacted_thinking') {
+      assert.ok(typeof block.data === 'string' && block.data.length > 0, 'a thinking block must carry a non-empty signature or redacted data');
+      return block;
+    }
+    assert.ok(block.signature === undefined || typeof block.signature === 'string', 'a thinking signature must be a string');
+    return block.signature ? block : { type: 'thinking', thinking: block.thinking };
+  });
 }
+
+const signedThinking = (blocks) => blocks.filter((block) => block.type === 'redacted_thinking' || block.signature !== undefined);
 
 /**
  * One attempt at an agentic cell (live-agent.mjs): a turn per request until
@@ -484,7 +477,7 @@ async function attemptAgent(job, context) {
             assert.ok(thinking?.type === 'adaptive' || (thinking?.type === 'enabled' && thinking.budget_tokens > 0),
               'the provider request must enable thinking for the handoff');
             const forwarded = body.messages.filter((message) => message.role === 'assistant')
-              .map((message) => Array.isArray(message.content) ? thinkingBlocks(message.content) : []);
+              .map((message) => Array.isArray(message.content) ? signedThinking(thinkingBlocks(message.content)) : []);
             assert.ok(isDeepStrictEqual(forwarded, thinkingByTurn), 'the router must forward the earlier signed thinking unchanged');
           }
           if (called.size > 0) assert.ok(agentDelivered(cell, values, body, called), 'the router must send every tool result to the provider');
@@ -493,7 +486,7 @@ async function attemptAgent(job, context) {
       if (!output.ok) {
         // The calls before the turn's last were refusals its Group retries in place (checked above), so its last decides.
         attempt.disposition = output.harnessError === true ? 'harness-error' : classifyLiveFailure(output.error, requests.slice(-1));
-        attempt.providerSignal = providerSignal(served.providerId, requests.at(-1), false);
+        attempt.providerSignal = providerSignal(served.providerId, requests.at(-1), false, served.upstreamModelId);
         attempt.error = errorFields(output.error, secrets);
         attempt.refused = output.harnessError !== true && (output.error?.providerError ?? output.error)?.kind === 'Provider';
         break;
@@ -521,9 +514,11 @@ async function attemptAgent(job, context) {
         assert.ok(isDeepStrictEqual(blocks, thinkingBlocks(output.result.content)),
           'the caller must receive the provider’s signed thinking');
         // An empty reply is retried without appending it to the transcript.
-        if (turn.calls.length > 0 || turn.text.trim()) thinkingByTurn.push(blocks);
-        if (turn.calls.length > 0 && hop < cell.hops.length - 1 && blocks.length === 0) {
-          unsignedHandoffs.push({ providerId: served.providerId, deploymentId: served.deploymentId, hop: hop + 1 });
+        if (turn.calls.length > 0 || turn.text.trim()) thinkingByTurn.push(signedThinking(blocks));
+        if (turn.calls.length > 0 && hop < cell.hops.length - 1 && signedThinking(blocks).length === 0) {
+          // Thinking with no signature differs from a turn that skipped thinking, so the report says which.
+          unsignedHandoffs.push({ providerId: served.providerId, deploymentId: served.deploymentId, hop: hop + 1,
+            ...(blocks.length > 0 ? { unsignedThinking: true } : {}) });
         }
       }
       assert.equal(replyOutcome(served.dialect, false, raw).terminals, 1, 'the provider response must finish exactly once');
@@ -640,7 +635,7 @@ async function attemptCell(job, context) {
           ...(billing ? { code: 'insufficient_balance' } : {}),
           message: `the first member in the order answered ${head.status}, and the call moved to another`,
         }, secrets);
-        attempt.providerSignal = providerSignal(cell.providerId, head, streamed);
+        attempt.providerSignal = providerSignal(cell.providerId, head, streamed, cell.upstreamModelId);
         attempt.refused = true;
       } else {
         // A live call records the status of any answer. A call without one gets an outage retry.
@@ -649,7 +644,7 @@ async function attemptCell(job, context) {
       }
     } else if (!output.ok) {
       attempt.disposition = classifyLiveFailure(output.error, requests);
-      attempt.providerSignal = providerSignal(cell.providerId, requests.at(-1), streamed);
+      attempt.providerSignal = providerSignal(cell.providerId, requests.at(-1), streamed, cell.upstreamModelId);
       attempt.error = errorFields(output.error, secrets);
       // The provider's own refusal of a dispatch the checks above accepted, as the
       // gateway answered it or as an SDK raised it: only this can be capacity.
@@ -795,8 +790,12 @@ export async function runLiveCell(job, context) {
     if (!(capacity || isTransient(latest)) || index >= budget) break;
   }
   const last = attempts.at(-1);
+  // An account refusal can look like a credential fault (every 403 does).
+  // Only the provider's own explicit account evidence can override that signal.
+  const attributed = last.refused && (!credentialFault(last.error) || last.providerSignal?.accountUnavailable)
+    && (last.disposition === 'provider-rejection' || failedInStream(last.error));
   const warning = last.warning ?? (isBillingUnavailable(last) ? 'insufficient balance' : undefined)
-    ?? (last.refused && !credentialFault(last.error) && (last.disposition === 'provider-rejection' || failedInStream(last.error)) ? last.providerSignal?.reason : undefined);
+    ?? (attributed ? last.providerSignal?.reason : undefined);
   const disposition = isCapacity(last) ? 'capacity' : warning ? 'provider-unavailable' : last.disposition;
   return { ...record, disposition, ...(warning === undefined ? {} : { warning }), ...(last.error === undefined ? {} : { error: last.error }), attempts };
 }

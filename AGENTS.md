@@ -82,6 +82,18 @@ Tests use independent input inventories or invented catalogues, not literal prod
 
 Ordinary tests are credential-free. Live provider runs (the SDK live suite, live endpoint runs and recording with `pnpm -C typescript/integration/endpoint integration:mockgen`) make paid calls and need separate authorization; never start one because provider keys are present.
 
+### Coding agent compatibility
+
+A coding agent should work through Tokedex using its ordinary provider configuration. If a model cannot support the agent's normal behavior, we should accurately report that limitation.
+
+Configure the gateway URL, API key and model ID as a user would. Preserve the agent's usual tools, tool selection, system instructions and ability to take multiple turns. Tokedex can translate between APIs while preserving those behaviors.
+
+Use workarounds such as forcing a shell call or hiding tools only to diagnose a failure. A compatibility pass requires the ordinary setup to succeed. If Tokedex changed the agent's intended behavior, fix the translation and retest. If the model or provider lacks a required capability, report the agent, model, provider and evidence for that limitation. A timeout or quota error alone leaves compatibility unknown.
+
+Preserve every requested provider-hosted web search or reject the request before incompatible dispatch, even under `best_effort`. Under `strict` require exact semantics. Under `best_effort` keep the router's usual ranking among compatible candidates, including on fallback. Use only verified translations and disclose cached-to-live search, public queries and potential fees. Preserve both a declaration and `tool_choice: "none"` or reject. Leave client-executed functions and requests without hosted search unchanged.
+
+For a compatibility pass, require the ordinary agent to write a program, execute that same file and report the exact fresh UUID it printed with all requested capabilities intact. Check helper turns, retries and outgoing provider requests. A correct refusal is a passing regression test and an unsupported combination. Verify actual search execution and answer correctness separately from the UUID task. Report citation quality independently.
+
 ### Manual timing tests
 
 Timing diagnostics tagged `manual` run on demand. Ordinary local runs and required CI select the rest of the suite. To run manual cases, keep the usual project or file filter and opt in with the runner's selector:

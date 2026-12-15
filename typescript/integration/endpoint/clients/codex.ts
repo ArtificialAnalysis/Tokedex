@@ -11,6 +11,7 @@ import {
 import { MatrixError } from "../errors.ts";
 import {
   boundedClientEvidence,
+  toolTurnFailureEvidence,
   codexAgentEvidence,
   eventLabel,
   hasCompletedUsage,
@@ -43,9 +44,11 @@ import { anySignal, runProcess, timedOutMessage } from "./process.ts";
 import type { MatrixCell, ExecutionContext } from "./types.ts";
 
 /** Codex's model settings, as the dashboard's setup states them. */
-function codexModelArguments({ modelSettings }: ExecutionContext) {
+export function codexModelArguments({
+  modelSettings,
+}: Pick<ExecutionContext, "modelSettings">) {
   if (modelSettings === undefined) return [];
-  const { effort, reasoningSummary, subAgents } = modelSettings;
+  const { effort, reasoningSummary } = modelSettings;
   return [
     ...(effort === undefined
       ? []
@@ -54,8 +57,6 @@ function codexModelArguments({ modelSettings }: ExecutionContext) {
           `plan_mode_reasoning_effort="${effort}"`,
         ]),
     `model_reasoning_summary="${reasoningSummary}"`,
-    'web_search="disabled"',
-    ...(subAgents ? [] : ["features.multi_agent=false"]),
   ].flatMap((setting) => ["-c", setting]);
 }
 
@@ -285,19 +286,15 @@ async function executeCodex(
     ? { clientCompactions: compactions }
     : {};
   const compactionObserved = compactions.length > 0;
-  const { finalAnswerObserved, toolObserved } = codexAgentEvidence(
+  const evidence = codexAgentEvidence(
     events,
     evidenceReading(context),
     context.toolReceipt,
   );
   const completedUsage = hasCompletedUsage(events);
-  if (!toolObserved || !finalAnswerObserved)
+  if (!evidence.toolObserved || !evidence.finalAnswerObserved)
     throw new MatrixError("Codex did not complete the required tool turn", {
-      clientOutput: boundedClientEvidence(
-        "codex-cli",
-        "native tool execution or post-tool final answer was absent",
-        events,
-      ),
+      clientOutput: toolTurnFailureEvidence("codex-cli", events, evidence),
       ...compactionEvidence,
       gatewayAttempted: completedUsage,
       providerDispatched: completedUsage,
@@ -318,7 +315,7 @@ async function executeCodex(
     );
   return {
     assertions: {
-      tool_observed: toolObserved,
+      tool_observed: evidence.toolObserved,
       tool_evidence: "native_item",
       compaction_observed: compactionObserved,
     },

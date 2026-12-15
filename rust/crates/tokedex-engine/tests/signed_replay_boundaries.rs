@@ -250,6 +250,15 @@ fn anthropic_replay_group(group: &serde_json::Value) -> bool {
             .contains(&json!("reasoning.redacted-state"))
 }
 
+fn strict_responses_group(catalogue: &Catalogue, group: &serde_json::Value) -> bool {
+    // The signed-call refusal needs a strict-only Group reachable with the fixture key alone.
+    group["operation"]["fidelityAdmission"]["requestModes"] == json!(["strict"])
+        && group["deploymentIds"][0]
+            .as_str()
+            .and_then(|id| catalogue.deployment(id))
+            .is_some_and(|deployment| deployment["slotResolverRefs"].is_null())
+}
+
 #[tokio::test]
 async fn public_signed_replay_boundaries() {
     let catalogue = Catalogue::bundled().unwrap();
@@ -308,6 +317,8 @@ async fn public_signed_replay_boundaries() {
                                 .as_array()
                                 .unwrap()
                                 .contains(&json!("tools.function-roundtrip")))
+                        && (case != "signed-call-responses"
+                            || strict_responses_group(catalogue, group))
                         // An xAI Responses case replays xAI's own encrypted
                         // reasoning, so the target must both speak xAI's
                         // continuation domain and admit provider-state

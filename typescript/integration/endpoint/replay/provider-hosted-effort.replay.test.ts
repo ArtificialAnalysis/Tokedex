@@ -51,8 +51,12 @@ beforeAll(() =>
 );
 
 for (const { client, protocol, slug } of CASES) {
+  const subject =
+    client === "codex-cli"
+      ? "after Codex requires search on an unlisted model, a separate Responses control"
+      : client;
   test.concurrent(
-    `${client} forwards its effort to a provider-hosted model through the compiled gateway`,
+    `${subject} forwards its effort to a provider-hosted model through the compiled gateway`,
     async ({ onTestFinished }) => {
       const temporaryRoot = await mkdtemp(
         join(tmpdir(), "tokedex-hosted-effort-"),
@@ -66,6 +70,7 @@ for (const { client, protocol, slug } of CASES) {
       const { authority } = createInstalledCompiledGatewayAuthority();
       const disabled: unknown[] = [];
       const attempts: unknown[] = [];
+      const declarations: unknown[][] = [];
       const fetchImpl: typeof fetch = async (input, init) => {
         const request = new Request(input, init);
         const path = new URL(request.url).pathname;
@@ -161,13 +166,28 @@ for (const { client, protocol, slug } of CASES) {
       let server: ReturnType<typeof serve>;
       const baseUrl = await new Promise<string>((resolveOrigin, reject) => {
         server = serve(
-          { fetch: app.fetch, hostname: "127.0.0.1", port: 0 },
+          {
+            fetch: async (request) => {
+              if (
+                client === "codex-cli" &&
+                new URL(request.url).pathname === "/v1/responses"
+              ) {
+                const body = (await request.clone().json()) as {
+                  tools: unknown[];
+                };
+                declarations.push(body.tools);
+              }
+              return app.fetch(request);
+            },
+            hostname: "127.0.0.1",
+            port: 0,
+          },
           ({ port }) => resolveOrigin(`http://127.0.0.1:${port}`),
         );
         server.once("error", reject);
       });
       onTestFinished(() => closeServer(server));
-      await executeCell(
+      const agentTurn = executeCell(
         {
           id: `hosted-effort-${client}`,
           scenario: "agent-tool-turn",
@@ -188,6 +208,72 @@ for (const { client, protocol, slug } of CASES) {
           requestHeaders: {},
         },
       );
+      if (client === "codex-cli") {
+        await assert.rejects(
+          agentTurn,
+          /422 Unprocessable Entity: This route cannot preserve the requested web search/u,
+        );
+        assert.ok(declarations.length > 0);
+        for (const tools of declarations)
+          assert.ok(
+            tools.some(
+              (tool) =>
+                typeof tool === "object" &&
+                tool !== null &&
+                "type" in tool &&
+                tool.type === "web_search" &&
+                "external_web_access" in tool &&
+                tool.external_web_access === false,
+            ),
+          );
+        assert.deepEqual(attempts, []);
+        // Separate protocol control. The unlisted model can still forward low
+        // effort for both turns of an ordinary function-only Responses request.
+        const call = async (input: unknown) => {
+          const response = await fetch(baseUrl + "/v1/responses", {
+            method: "POST",
+            headers: {
+              authorization: "Bearer " + virtual.token,
+              "content-type": "application/json",
+              "x-tokedex-fidelity-policy": "best_effort",
+            },
+            body: JSON.stringify({
+              model: slug,
+              input,
+              reasoning: { effort: EFFORT },
+              tools: [
+                {
+                  type: "function",
+                  name: "exec_command",
+                  parameters: {
+                    type: "object",
+                    properties: { cmd: { type: "string" } },
+                  },
+                },
+              ],
+            }),
+          });
+          const reply = (await response.json()) as {
+            output: { type: string; call_id: string }[];
+          };
+          assert.equal(response.status, 200, JSON.stringify(reply));
+          return reply.output;
+        };
+        const question = { role: "user", content: "Print " + TOOL_MARKER };
+        const first = await call([question]);
+        const tool = first.find((item) => item.type === "function_call");
+        assert.ok(tool?.call_id);
+        const final = await call([
+          question,
+          tool,
+          {
+            type: "function_call_output",
+            call_id: tool.call_id,
+            output: TOOL_MARKER,
+          },
+        ]);
+        assert.ok(final.some((item) => item.type === "message"));
+      } else await agentTurn;
       assert.ok(
         attempts.length >= 2,
         "tool request and follow-up reach the provider",

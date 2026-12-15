@@ -73,6 +73,36 @@ async function send(provider: ProviderClient, request: CanonicalResponseRequest 
 }
 
 describe('OpenAI-compatible host rows', () => {
+  it('a reviewed host alone cannot enable server search, and unrequested metadata stays inert', async () => {
+    const request: CanonicalResponseRequest = { model: 'host-model', input: 'Hi', tools: [{ type: 'web_search' }] };
+    const host = OPENAI_COMPATIBLE_HOSTS.find((row) => 'webSearchTool' in row && row.webSearchTool === 'web_search');
+    assert.ok(host);
+    const standalone = openAiCompatible({ reviewedHost: host.providerId, baseUrl: host.origin, apiKey: 'test-key' });
+    assert.equal(standalone.analyzeRequest?.(request, 'best_effort').fidelity, 'unsupported');
+
+    const provider = createCompiledOpenAiCompatibleClient({
+      requestGuard: () => {},
+      providerId: host.providerId, baseUrl: host.origin, reviewedHost: true,
+      authorize: staticRequestAuthorizer({ type: 'bearer', header: 'Authorization' }, () => 'test-key'),
+      operation: { operationId: 'chat.completions', effectiveBehaviorBindings: [] },
+      fetch: async () => Response.json({
+        id: 'chatcmpl', model: 'host-model', created: 1,
+        choices: [{ index: 0, finish_reason: 'stop', message: {
+          role: 'assistant', content: 'https://example.org',
+          annotations: [{ type: 'url_citation', url: 'https://example.org', title: 'Example' }],
+        } }],
+      }),
+    });
+    const context: CanonicalRequestContext = {
+      signal: new AbortController().signal,
+      fidelity: { policy: 'best_effort', providerProfileId: provider.profile?.id ?? '', fidelity: 'native', degradations: [] },
+    };
+    const ordinary = await provider.invoke!({ model: request.model, input: request.input }, context);
+    assert.deepEqual(ordinary.responses[0]?.output.map((item) => item.type), ['message']);
+    const withSearch = await provider.invoke!(request, context);
+    assert.deepEqual(withSearch.responses[0]?.output.map((item) => item.type), ['web_search_call', 'message']);
+  });
+
   it('refuses a reviewed host\'s refused stop and none tool choice in provider options before dispatch, strict and best effort', async () => {
     const bodies: Record<string, unknown>[] = [];
     const meta = openAiCompatible({
@@ -145,6 +175,7 @@ describe('OpenAI-compatible host rows', () => {
   it('admits Xiaomi catalogue authority with Bearer authentication and reasoning replay', async () => {
     assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.find((host) => host.providerId === 'xiaomi'), {
       providerId: 'xiaomi', displayName: 'Xiaomi', catalogueAdmission: true,
+      webSearchTool: 'web_search',
       origin: 'https://api.xiaomimimo.com', pathPrefix: '/v1',
       credential: 'XIAOMI_API_KEY', reasoningReplayField: 'reasoning_content', maxTokensField: 'max_tokens',
       mediaInput: { audio: 'input-audio-data-url', video: 'video-url' },
@@ -161,7 +192,7 @@ describe('OpenAI-compatible host rows', () => {
   it('admits Wafer catalogue authority with Bearer authentication and reasoning replay', async () => {
     assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.find((host) => host.providerId === 'wafer'), {
       providerId: 'wafer', displayName: 'Wafer', catalogueAdmission: true, origin: 'https://pass.wafer.ai', pathPrefix: '/v1',
-      credential: 'WAFER_API_KEY', reasoningReplayField: 'reasoning_content',
+      credential: 'WAFER_API_KEY', instructionsRole: 'system', systemMessages: 'merge-leading', reasoningReplayField: 'reasoning_content',
     });
     const { provider, calls } = hostClient('wafer', 'https://pass.wafer.ai');
     await send(provider, REPLAY);
@@ -175,9 +206,24 @@ describe('OpenAI-compatible host rows', () => {
   });
 
 
+  it('sends Wafer one leading system turn and preserves the instruction order', async () => {
+    for (const instructions of [undefined, 'Be brief.']) {
+      const { provider, calls } = hostClient('wafer', 'https://pass.wafer.ai');
+      await send(provider, {
+        model: 'host-model', ...(instructions === undefined ? {} : { instructions }),
+        input: [{ type: 'message', role: 'developer', content: 'Use the tools.' }, { type: 'message', role: 'user', content: 'Hi' }],
+      });
+      assert.deepEqual(calls[0]?.body['messages'], [
+        { role: 'system', content: instructions === undefined ? 'Use the tools.' : 'Be brief.\n\nUse the tools.' },
+        { role: 'user', content: 'Hi' },
+      ]);
+    }
+  });
+
   it('admits DigitalOcean catalogue authority with Bearer authentication and reasoning replay', async () => {
     assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.find((host) => host.providerId === 'digitalocean'), {
       providerId: 'digitalocean', displayName: 'DigitalOcean', catalogueAdmission: true, origin: 'https://inference.do-ai.run', pathPrefix: '/v1',
+      webSearchTool: 'orchestrated',
       credential: 'DIGITALOCEAN_API_KEY', promptCacheKeyBody: true, reasoningReplayField: 'reasoning_content',
     });
     const { provider, calls } = hostClient('digitalocean', 'https://inference.do-ai.run');
@@ -1030,6 +1076,7 @@ describe('DeepSeek', () => {
   it('posts under /v1 with DEEPSEEK_API_KEY, replays reasoning_content and sends no cache-key header', () => {
     assert.deepEqual(row, {
       providerId: 'deepseek', displayName: 'DeepSeek', catalogueAdmission: true, origin: 'https://api.deepseek.com', pathPrefix: '/v1',
+      webSearchTool: 'deepseek_web_search',
       credential: 'DEEPSEEK_API_KEY', reasoningReplayField: 'reasoning_content', maxTokensField: 'max_tokens',
     });
   });
@@ -1178,9 +1225,9 @@ describe('Mistral', () => {
         'prompt_mode', 'guardrails', 'prompt_cache_key', 'service_tier', 'safe_prompt',
       ],
     });
-    // These hosts refuse the `developer` role, so instructions go as `system`.
+    // These hosts have deployments that refuse the `developer` role.
     assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.filter((host: OpenAiCompatibleHost) => host.instructionsRole !== undefined).map((host) => host.providerId), [
-      'novita', 'coreweave', 'kimi', 'togetherai', 'nebius', 'siliconflow', 'mistral', 'parasail', 'alibaba', 'thinking-machines', 'sarvam', 'upstage', 'amazon-bedrock',
+      'novita', 'coreweave', 'kimi', 'togetherai', 'wafer', 'nebius', 'siliconflow', 'mistral', 'parasail', 'alibaba', 'thinking-machines', 'sarvam', 'upstage', 'amazon-bedrock',
     ]);
     for (const capability of ['seedField', 'omitStreamOptions', 'thinkingChunks', 'nativeFinishReasons', 'objectCallArguments', 'requestFields'] as const) {
       assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.filter((host: OpenAiCompatibleHost) => host[capability] !== undefined).map((host) => host.providerId), ['mistral'], capability);

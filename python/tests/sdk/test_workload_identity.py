@@ -5,11 +5,12 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Coroutine
 from typing import Any
+from urllib.parse import parse_qsl
 
 import httpx2
 import pytest
 
-from tokedex import AsyncRouter, RouterIdentitySource
+from tokedex import AsyncRouter, RouterCustomModel, RouterIdentitySource
 from tokedex.catalogue import load_runtime
 from tokedex.core import CancelToken
 from tokedex.core.errors import AuthenticationError
@@ -300,6 +301,105 @@ async def test_an_anthropic_principal_reaches_messages_as_the_only_bearer_with_t
         assert "x-api-key" not in headers
     assert sent[0]["anthropic-beta"] == "oauth-2025-04-20"
     assert sent[1]["anthropic-beta"] == "files-api-2025-04-14,oauth-2025-04-20"
+
+
+async def test_an_azure_principal_mints_one_entra_token_that_responses_and_messages_on_the_foundry_resource_both_send_as_the_only_bearer() -> (  # noqa: E501
+    None
+):
+    exchanges: list[dict[str, Any]] = []
+    sent: list[httpx2.Request] = []
+
+    def provider(request: httpx2.Request) -> httpx2.Response:
+        if str(request.url).startswith("https://login.microsoftonline.com/"):
+            exchanges.append(
+                {"url": str(request.url), "body": dict(parse_qsl(request.content.decode()))}
+            )
+            return httpx2.Response(
+                200,
+                json={
+                    "access_token": "entra-minted-sdk",
+                    "token_type": "Bearer",
+                    "expires_in": 3600,
+                },
+            )
+        sent.append(request)
+        if request.url.path.endswith("/messages"):
+            return httpx2.Response(
+                200,
+                json={
+                    "id": "msg_fixture",
+                    "type": "message",
+                    "role": "assistant",
+                    "model": "fixture-upstream",
+                    "content": [{"type": "text", "text": "hosted"}],
+                    "stop_reason": "end_turn",
+                    "stop_sequence": None,
+                    "usage": {"input_tokens": 3, "output_tokens": 2},
+                },
+            )
+        return Provider()(request)
+
+    tenant_id = "00000000-0000-4000-8000-00000000aaaa"
+    client_id = "00000000-0000-4000-8000-00000000cccc"
+
+    # The key's store is down: beside a principal it is never read.
+    def credentials(name: str) -> str | None:
+        if name == "AZURE_WORKLOAD_IDENTITY":
+            return json.dumps({"tenantId": tenant_id, "clientId": client_id, "source": "ci"})
+        if name == "AZURE_RESOURCE_NAME":
+            return "fixture-resource"
+        if name == "AZURE_API_KEY":
+            raise OSError("key store unavailable")
+        return None
+
+    # Two deployments on the Foundry resource: one on its OpenAI route, one on its Anthropic route.
+    async with (
+        httpx2.AsyncClient(transport=httpx2.MockTransport(provider)) as client,
+        AsyncRouter(
+            http_client=client,
+            providers=["azure"],
+            credentials=credentials,
+            custom_models=[
+                RouterCustomModel(
+                    "team/azure-responses",
+                    provider="azure",
+                    upstream_model="fixture-deployment",
+                    protocol="openai.responses",
+                ),
+                RouterCustomModel(
+                    "team/azure-messages",
+                    provider="azure",
+                    upstream_model="fixture-claude",
+                    protocol="anthropic.messages",
+                    messages={"api_version": "2023-06-01", "max_output_tokens": 1024},
+                ),
+            ],
+            identity_sources=sources(lambda: IDENTITY_TOKEN, "AZURE_WORKLOAD_IDENTITY"),
+        ) as router,
+    ):
+        await router.responses.create(model="team/azure-responses", input="hi")
+        await router.messages.create(
+            model="team/azure-messages",
+            max_tokens=16,
+            messages=[{"role": "user", "content": "hi"}],
+        )
+    assert exchanges == [
+        {
+            "url": f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token",
+            "body": {
+                "client_id": client_id,
+                "scope": "https://ai.azure.com/.default",
+                "grant_type": "client_credentials",
+                "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+                "client_assertion": IDENTITY_TOKEN,
+            },
+        }
+    ]
+    assert [request.url.host for request in sent] == ["fixture-resource.services.ai.azure.com"] * 2
+    for request in sent:
+        assert request.headers.get_list("authorization") == ["Bearer entra-minted-sdk"]
+        assert "api-key" not in request.headers
+        assert "x-api-key" not in request.headers
 
 
 def _batch_route() -> tuple[Any, Any]:

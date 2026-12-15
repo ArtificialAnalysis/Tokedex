@@ -56,6 +56,7 @@ def _deployment(deployment_id: str) -> Json:
         "signed-call-chat-instructions",
         "chat-encrypted-instructions",
         "signed-call-responses",
+        "signed-call-responses-drop",
         "signed-call-messages",
         "xai-top",
         "xai-compaction",
@@ -83,7 +84,11 @@ async def test_public_signed_replay_boundary(
         "xai-bare-chat",
     }:
         dialect = "openai.chat-completions"
-    elif case in {"signed-call-responses", "xai-top", "xai-compaction", "xai-own"}:
+    elif case.startswith("signed-call-responses") or case in {
+        "xai-top",
+        "xai-compaction",
+        "xai-own",
+    }:
         dialect = "openai.responses"
     group = next(
         group
@@ -110,6 +115,15 @@ async def test_public_signed_replay_boundary(
             not case.startswith("signed-call")
             or "tools.function-roundtrip" in group["capabilities"]
         )
+        # Responses Groups differ in whether they may omit a foreign signature.
+        and (
+            case != "signed-call-responses"
+            or group["operation"]["fidelityAdmission"]["requestModes"] == ["strict"]
+        )
+        and (
+            case != "signed-call-responses-drop"
+            or "best_effort" in group["operation"]["fidelityAdmission"]["requestModes"]
+        )
         and (
             not case.startswith("xai-")
             or dialect != "openai.responses"
@@ -126,7 +140,7 @@ async def test_public_signed_replay_boundary(
             )
         )
         and (
-            dialect != "openai.chat-completions"
+            (dialect != "openai.chat-completions" and case != "signed-call-responses-drop")
             or any(
                 rule["degradationId"] == "drop-foreign-reasoning-replay"
                 for rule in group["operation"]["fidelityAdmission"]["degradationDecisions"]
@@ -518,10 +532,10 @@ async def test_public_signed_replay_boundary(
                 assert caught.value.phase == "request"
                 assert sent == decisions == []
             # A target outside Google's domains drops the signature only when the
-            # caller permits it; an OpenAI Responses Group serves strict only.
+            # caller permits it and the Group approves that loss.
             elif (
                 case.startswith("signed-call")
-                and (policy == "strict" or dialect == "openai.responses")
+                and (policy == "strict" or case == "signed-call-responses")
                 or capability
                 or "-precedence-" in case
             ):
@@ -608,6 +622,13 @@ async def test_public_signed_replay_boundary(
                     ]
                     assert "c2ln" not in json.dumps(sent)
                     assert "call-fixture" in json.dumps(sent)
+                    if case == "signed-call-responses-drop":
+                        assert [
+                            (item["type"], item["call_id"]) for item in sent[0]["input"][1:]
+                        ] == [
+                            ("function_call", "call-fixture"),
+                            ("function_call_output", "call-fixture"),
+                        ]
                 elif case == "xai-own":
                     assert sent[0]["input"][1]["encrypted_content"] == "native-cipher"
                     assert decisions[0].fidelity == "native"

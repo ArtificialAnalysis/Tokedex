@@ -182,6 +182,7 @@ NativeChatCompletionChoicesItemMessage = TypedDict(
         "reasoning_content": str,
         "tool_calls": list["NativePublicWireToolCall"],
         "reasoning_details": list["NativeChatReasoningDetail"],
+        "annotations": list["NativeChatUrlCitation"],
     },
     total=False,
 )
@@ -219,6 +220,7 @@ NativeChatCompletionChunkChoicesItemDelta = TypedDict(
         "refusal": str,
         "reasoning_content": str,
         "reasoning_details": list["NativeChatReasoningDetail"],
+        "annotations": list["NativeChatUrlCitation"],
         "tool_calls": list["NativeChatCompletionChunkChoicesItemDeltaToolCallsItem"],
     },
     total=False,
@@ -2229,6 +2231,26 @@ NativeChatReasoningDetailTokedex = TypedDict(
         "provider": Required[str],
         "continuation_domain": Required[str],
         "model": Required[str],
+    },
+    total=False,
+)
+
+NativeChatUrlCitation = TypedDict(
+    "NativeChatUrlCitation",
+    {
+        "type": Required[Literal["url_citation"]],
+        "url_citation": Required["NativeChatUrlCitationUrlCitation"],
+    },
+    total=False,
+)
+
+NativeChatUrlCitationUrlCitation = TypedDict(
+    "NativeChatUrlCitationUrlCitation",
+    {
+        "url": Required[str],
+        "title": Required[str],
+        "start_index": Required[float],
+        "end_index": Required[float],
     },
     total=False,
 )

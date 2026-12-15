@@ -5,6 +5,7 @@ use tokedex_core::ir::{CanonicalResponse, CanonicalStreamEvent};
 /// Decode the native Chat grammar through its reviewed Chat ingress and canonical normalization.
 #[cfg(feature = "openai-chat")]
 pub fn decode_chat_request(value: &Value) -> Result<CanonicalResponseRequest, RouterError> {
+    super::web_search::refuse_hosted_search(value)?;
     let mut value = value.clone();
     object(&value, "$")?;
     let stream_options = value.as_object_mut().unwrap().remove("stream_options");

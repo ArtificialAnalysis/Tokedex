@@ -553,7 +553,13 @@ export const ProjectionContractSchema = z.strictObject({
       providerDialectId: z.literal('anthropic.messages'),
       reportCarrierId: z.literal('fidelity-report-header-and-terminal-metadata'),
     }),
-  ])).max(2).optional(),
+    // Best effort only: under strict the redacted state stays and the Chat encoder refuses it.
+    z.strictObject({
+      kind: z.literal('anthropic-redacted-thinking'),
+      providerDialectId: z.literal('anthropic.messages'),
+      reportCarrierId: z.literal('fidelity-report-header-and-terminal-metadata'),
+    }),
+  ])).max(3).optional(),
   // Projection-owned history omissions are disclosed independently of the
   // provider's request-fidelity admission, including under strict policy.
   requestInputOmissions: z.array(z.literal('chat.unsigned-reasoning-echo')).min(1).max(1).optional(),
@@ -574,9 +580,9 @@ export const ProjectionContractSchema = z.strictObject({
   if (new Set(projection.responseOutputOmissions?.map((entry) => entry.kind)).size !== (projection.responseOutputOmissions?.length ?? 0)) {
     context.addIssue({ code: 'custom', path: ['responseOutputOmissions'], message: 'Response output omission kinds must be unique' });
   }
-  if (projection.responseOutputOmissions?.some((entry) => entry.kind === 'anthropic-thinking-signature')
+  if (projection.responseOutputOmissions?.some((entry) => entry.kind === 'anthropic-thinking-signature' || entry.kind === 'anthropic-redacted-thinking')
     && projection.clientDialectId !== 'openai.chat-completions') {
-    context.addIssue({ code: 'custom', path: ['responseOutputOmissions'], message: 'Anthropic thinking signature omission requires a Chat public projection' });
+    context.addIssue({ code: 'custom', path: ['responseOutputOmissions'], message: 'Anthropic thinking signature and redacted thinking omissions require a Chat public projection' });
   }
   if (projection.requestInputOmissions !== undefined && projection.clientDialectId !== 'openai.chat-completions') {
     context.addIssue({ code: 'custom', path: ['requestInputOmissions'], message: 'Unsigned Chat echo omission requires a Chat public projection' });

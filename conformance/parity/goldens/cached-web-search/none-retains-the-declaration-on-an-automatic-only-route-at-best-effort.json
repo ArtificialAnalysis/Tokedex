@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "cached-web-search/none-retains-the-declaration-on-an-automatic-only-route-at-best-effort",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "openai/gpt-4.1-mini",
+          "input": [
+            {
+              "type": "message",
+              "role": "user",
+              "content": "Find the example."
+            }
+          ],
+          "store": false,
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            {
+              "type": "web_search",
+              "external_web_access": false
+            }
+          ],
+          "tool_choice": "none",
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "$.tool_choice requires a different search mode. This model supports only web_search with external_web_access set to false and tool_choice omitted or \"auto\". Choose a compatible model or turn off web search in your client if it supports that option.",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "$.tool_choice requires a different search mode. This model supports only web_search with external_web_access set to false and tool_choice omitted or \"auto\". Choose a compatible model or turn off web search in your client if it supports that option.",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "a8bcda6f99aa6e91b683c99382d89972a31a95e09c8dfd1602336f68f8f55bfb"
+}

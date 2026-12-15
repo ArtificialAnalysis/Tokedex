@@ -144,6 +144,31 @@ test('the plan restored from the build\'s Group index serves what admitting the 
   `);
 });
 
+test('the build\'s Group admission is restored only under the installed registries and a validator that approves the installed document', async () => {
+  await withBuildRecord('built', `
+    const runtime = installed.getInstalledRuntime();
+    const composition = factories.getInstalledComposition();
+    assert.equal(factories.restoreInstalledGroupPlan(composition)?.input, runtime.compiled);
+    const host = (change) => Object.freeze({ ...composition, ...change });
+    assert.throws(() => factories.restoreInstalledGroupPlan(host({ validator: Object.freeze({ validate() { throw new Error('host policy refuses'); } }) })), /host policy refuses/);
+    assert.equal(factories.restoreInstalledGroupPlan(host({ validator: Object.freeze({ validate: (input) => structuredClone(input) }) })), undefined);
+    assert.equal(factories.restoreInstalledGroupPlan(host({ behaviors: factories.createTrustedGatewayBehaviorRegistry(runtime.registries.behaviorContract) })), undefined);
+    assert.equal(factories.restoreInstalledGroupPlan(host({ adapters: factories.createTrustedDirectAdapterRegistry(runtime.registries.adapter) })), undefined);
+    assert.equal(factories.restoreInstalledGroupPlan(host({ projections: factories.createTrustedGatewayProjectionRegistry(runtime.registries.projectionContract) })), undefined);
+    assert.equal(factories.restoreInstalledGroupPlan(host({ routingStrategies: factories.createTrustedGatewayRoutingStrategyRegistry(runtime.registries.routingStrategy) })), undefined);
+    assert.equal(factories.restoreInstalledGroupPlan(host({ modelGroupStrategies: factories.createTrustedGatewayModelGroupStrategyRegistry(runtime.registries.modelGroupStrategy) })), undefined);
+    assert.equal(factories.restoreInstalledGroupPlan(host({ validator: { validate: (input) => input } })), undefined, 'a mutable validator, which ordinary admission refuses');
+    assert.equal(factories.restoreInstalledGroupPlan(host({ modelMetadata: Object.freeze({ ...composition.modelMetadata }) })), undefined, 'metadata the package did not build, though it names the installed digest');
+    assert.equal(factories.restoreInstalledGroupPlan(host({ modelMetadata: factories.frozenModelMetadata(composition.modelMetadata) }))?.input, runtime.compiled);
+    // Each registration is read once, and the restore runs on what was read.
+    const reads = {};
+    const shifting = Object.freeze(Object.defineProperties({}, Object.fromEntries(Object.keys(composition).map((key) => [key, { enumerable: true,
+      get() { reads[key] = (reads[key] ?? 0) + 1; return reads[key] === 1 ? composition[key] : factories.createTrustedGatewayBehaviorRegistry(runtime.registries.behaviorContract); } }]))));
+    assert.equal(factories.restoreInstalledGroupPlan(shifting)?.input, runtime.compiled);
+    assert.deepEqual(Object.values(reads), Object.keys(composition).map(() => 1));
+  `);
+});
+
 test('a bundled runtime that differs from the bytes the build proved is refused on a stale seal, and proved in full when honestly resealed', async () => {
   const listed = 'runtimeBytes.compiled.deploymentGroups[0].discovery.listed';
   // Edited with the seal left stale: the seal check, which every read runs, refuses it.

@@ -201,7 +201,9 @@ function validateContentBlock(raw: unknown): void {
   if (type === 'thinking') {
     validateExclusiveBlockPayload(value, ['thinking', 'signature']);
     requiredString(value['thinking']);
-    nonEmptyString(value['signature']);
+    // Hosts serving open models on this wire return thinking unsigned (no
+    // signature, or an empty one): it decodes as reasoning with no replay state.
+    if (value['signature'] !== undefined && value['signature'] !== null) requiredString(value['signature']);
     return;
   }
   if (type === 'redacted_thinking') {

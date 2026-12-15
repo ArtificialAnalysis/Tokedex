@@ -19,7 +19,7 @@ You need: the agent, and an API key that can call the model or a role that can c
 
 ## Supported agents
 
-Claude Code, Codex, Copilot, Cursor, OpenCode, Pi, Grok Build, Kimi Code, Mistral Vibe, DeepSeek Harness, Mirror and Cline. **Model** lists the compatible models your key can call with the selected agent. If the panel says there is no supported setup, choose another agent, such as Pi or OpenCode. For Claude Code, choose a model Anthropic serves. An OpenAI model can stop Claude Code when it [compacts its context](#claude-code-compaction-on-openai-models).
+Claude Code, Codex, Copilot, Cursor, OpenCode, Pi, Grok Build, Kimi Code, Mistral Vibe, DeepSeek Harness, Mirror and Cline. **Model** lists the models your key can call that have a setup guide for the selected agent. For a standard setup, choose a model that can decide when to call a tool on an API your agent uses. If your key has no compatible model, choose another agent or ask for access to a model with automatic tool selection. For Claude Code, choose a model Anthropic serves. An OpenAI model can stop Claude Code when it [compacts its context](#claude-code-compaction-on-openai-models).
 
 A key made on **Home** is your Quick start key: it calls every model you may use and expires after 30 days. Keep it for your own computer. For an agent anywhere else, such as a shared machine, create a key from the **Coding agent** template under **API keys**: it defaults to 30 days and a $500 monthly budget. Workspace policy or the end of your access can make either key expire sooner.
 
@@ -118,49 +118,11 @@ opencode run --standalone --agent tokedex-shell 'Run printf gateway-ok and tell 
 
 Approve the command when prompted. The agent should run `shell` and show `gateway-ok` in the tool result. This profile gives the model one built-in tool and short instructions for using it. Disable extra plugin or MCP tools in this project if the model accepts only one tool.
 
-### When the model requires a named tool
+## When a model requires an explicit tool choice
 
-For a task that needs one tool round, you can set `x-tokedex-tool-once` to the exact name of the function your agent offers. Start a fresh session with the API key and model from **Connect**. Keep the agent’s approval checks on.
+If **Connect** says the agent needs automatic tool selection, use **Copy setup prompt**. Paste the prompt into an existing AI assistant. It will help you find a compatible model and ask before configuring it. For manual setup, choose a compatible model first so the instructions use its settings.
 
-| Agent | Where to set the header | Value |
-| --- | --- | --- |
-| Claude Code | `ANTHROPIC_CUSTOM_HEADERS` | `Bash` |
-| Cline | The provider’s `settings.headers` in `providers.json` | `run_commands` |
-| Copilot CLI | `COPILOT_PROVIDER_HEADERS` | `bash` |
-| DeepSeek Harness | The provider’s `headers` in the YAML patch | `bash` |
-| Grok Build | The model’s `extra_headers` | `Shell` |
-| Kimi Code | `KIMI_CODE_CUSTOM_HEADERS` | `Bash` |
-| Mistral Vibe | The provider’s `extra_headers` | `bash` |
-| OpenCode | The provider’s `headers` | `shell` |
-| Pi | The provider’s `headers` | `bash` |
-
-For example, in a separate terminal with the Copilot CLI connection settings, run this command.
-
-```bash
-COPILOT_PROVIDER_HEADERS='x-tokedex-tool-once: bash' copilot --available-tools=bash
-```
-
-Ask the agent to run `printf gateway-ok`. Check the command before approving it, then compare the answer with the tool output. In Cline, disable `submit_and_exit` for this session so the agent can finish with text.
-
-The gateway applies the header to Chat Completions, Messages and Responses requests with tools and automatic or omitted tool choice. It names the function on the first request and disables tool selection when the request includes a function call, its result or a Responses continuation. An explicit choice such as `none` takes precedence. A misspelt function name on the first request returns HTTP 400.
-
-Use this setting only for a dedicated session. The gateway reads the history on each request. Starting a new session or removing the tool history can request the function again. Remove the header for ordinary conversations and multi-step tasks.
-
-**Claude Code.** For a single command on a route that requires explicit tool selection, use two turns in the same session. Start with the gateway settings from Connect. On the first turn, set `CLAUDE_CODE_EXTRA_BODY='{"tool_choice":{"type":"tool","name":"Bash"}}'` and pass `--tools Bash --max-turns 1 --session-id <uuid>`. Allow the requested Bash command using your usual permission settings. Reaching the one-turn limit after Bash executes is expected.
-
-On the second turn, set `CLAUDE_CODE_EXTRA_BODY='{"tool_choice":{"type":"none"}}'` and pass `--resume <uuid> --tools ""` with the same gateway settings. Ask Claude to copy the preceding Bash output verbatim. Check the final answer against the Bash result when exact output matters. Reka Flash 3 can execute the command correctly and still change characters in its answer.
-
-**OpenCode.** For a task that needs one shell command, OpenCode 2 can select the shell by name, then ask the model to answer from its output.
-
-1. Copy the [single-command plugin directory](https://github.com/ArtificialAnalysis/Tokedex/tree/main/scripts/sdk-runtime/opencode-shell-action) to your machine. Add its absolute directory path to `plugins` in the project’s `opencode.json`.
-2. Copy the generated `tokedex-shell` agent entry to a new entry named `tokedex-shell-action`. Keep its permissions. Set its `system` instruction to `Run the requested command using shell. After it returns, answer with the stdout line verbatim. Copy the characters in order. Do not invent a value, describe the command, or give an example.`
-3. Start the new agent and approve the command when prompted.
-
-```sh
-opencode run --standalone --agent tokedex-shell-action 'Run date -u and report its output exactly.'
-```
-
-Compare the final reply with the tool result. Both are visible in the session.
+You can still use models that require an explicit choice for text or call them directly through the [gateway API](/gateway/api-reference). If you send tools, set `tool_choice` to require a tool, name a function or disable tool selection for a text reply. Your client decides which choice to send on each turn.
 
 ## When DeepSeek Harness asks for a Bash description
 

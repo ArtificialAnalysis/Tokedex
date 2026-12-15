@@ -48,6 +48,8 @@ export type DispositionRow = Partial<Coordinates> & {
   serving_deployment_answered?: boolean;
   /** Each answer the cell's request-budget proxy saw, in order. */
   proxy_answers?: readonly Readonly<{
+    /** Responses requested cached search with ordinary automatic selection. */
+    cachedWebSearch?: true;
     /** This Chat request asked Copilot to summarize the session. */
     copilotSummary?: boolean;
     path: string;

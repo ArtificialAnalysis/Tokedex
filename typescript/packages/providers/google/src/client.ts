@@ -27,7 +27,6 @@ import {
   type JsonObject,
   type ModelInvocationResult,
   type ModelStreamEvent,
-  type ProviderIngressContext,
   type ProviderProfile,
 } from '@tokedex/core/ir';
 import {
@@ -37,6 +36,7 @@ import {
   decodeGeminiResponse,
   encodeGeminiRequest,
   GEMINI_PROFILE,
+  type GeminiIngressContext,
   type GeminiRequestContract,
   geminiCustomToolNames,
 } from '@tokedex/codecs/google';
@@ -249,7 +249,7 @@ function createGoogleClient(
     const { res, apiKey } = await postChecked(targetUrl, serializedBody, request, ctx);
     const raw = await parseProviderJsonResponse(res, 'google', request.model, ctx.signal);
     ctx.captureRaw?.(redactSecretsInValue(raw, apiKey.secrets));
-    try { return redactSecretsInInvocation(decodeGeminiResponse(raw, providerIngressContext(profile, request.model, geminiCustomToolNames(request))), apiKey.secrets); }
+    try { return redactSecretsInInvocation(decodeGeminiResponse(raw, providerIngressContext(profile, request)), apiKey.secrets); }
     catch (error) { throw malformedCanonicalResponse(request.model, error); }
   }
 
@@ -274,7 +274,7 @@ function createGoogleClient(
     const serializedBody = serializeGoogleRequest(body);
     const { res, apiKey } = await postChecked(targetUrl, serializedBody, request, ctx);
     if (res.body === null) throw new NetworkError({ kind: 'Network', subkind: 'Other', provider: 'google', model: request.model, message: 'google: streaming response has no body' });
-    const decoder = createGeminiStreamDecoder(providerIngressContext(profile, request.model, geminiCustomToolNames(request)));
+    const decoder = createGeminiStreamDecoder(providerIngressContext(profile, request));
     const seenCandidates = new Set<number>();
     const terminalCandidates = new Set<number>();
     let frames = 0;
@@ -347,13 +347,14 @@ function createGoogleClient(
   });
 }
 
-function providerIngressContext(profile: ProviderProfile, requestModel: string, customToolNames: ReadonlySet<string>): ProviderIngressContext {
+function providerIngressContext(profile: ProviderProfile, request: CanonicalResponseRequest): GeminiIngressContext {
   const ids = createCanonicalIdGenerator();
   const byCoordinate = new Map<string, string>();
   return {
     profile,
-    requestModel,
-    customToolNames,
+    requestModel: request.model,
+    customToolNames: geminiCustomToolNames(request),
+    translateWebSearch: request.tools?.some((tool) => tool.type === 'web_search') === true,
     publicResponseIdFor(coordinate) {
       const key = `${coordinate.inputIndex}:${coordinate.candidateIndex}`;
       const existing = byCoordinate.get(key);

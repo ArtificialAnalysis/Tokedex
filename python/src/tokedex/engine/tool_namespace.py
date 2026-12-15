@@ -150,9 +150,6 @@ def _reshapes(tool: Json, decisions: list[Json]) -> bool:
         return True
     if kind == "custom":
         return _projection_decision(decisions, "operational.custom-tool") is not None
-    if kind in {"web_search", "web_search_preview"}:
-        extension: Json = (tool.get("extensions") or Json()).get("openai.responses") or Json()
-        return extension.get("external_web_access") is False
     return False
 
 
@@ -210,9 +207,9 @@ def flatten_tool_namespaces(request: Json, group: Json, policy: FidelityPolicy) 
     operation = group["operation"]
     decisions: list[Json] = operation["fidelityAdmission"].get("degradationDecisions", [])
     same_protocol = operation["providerDialectId"] == group["clientDialectId"]
-    if same_protocol and not any(rule["when"].get("canonicalPath") == TOOLS for rule in decisions):
-        return Flattening()
     decision = _projection_decision(decisions, FEATURE)
+    if same_protocol and decision is None:
+        return Flattening()
     flattening = Flattening()
     tools: list[Json] = []
     flattened: set[str] = set()

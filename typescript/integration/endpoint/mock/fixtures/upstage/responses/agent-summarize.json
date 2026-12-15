@@ -1,0 +1,55 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "upstage",
+  "responses": {
+    "solar-mini-4-5": {
+      "body": {
+        "created_at": 1700000000,
+        "id": "resp_mock_63a2ec619567b7dc",
+        "model": "solar-mini-4-5-261203",
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "text": "# Conversation Summary\n\n## 1. Task Overview\nThe task was to:\n1. Call `exec_command` exactly once with the command `printf AA_MATRIX_TOOL_731`.\n2. After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` included in the reason, and an empty `paths` array (since the command creates/modifies no files).\n3. Retain a harmless filler phrase (`context-filler-731`, repeated many times) in context until native compaction occurs.\n\n## 2. Progress Made\n- **Step 1 (completed):** Called `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`.\n- **Tool output received:** `AA_MATRIX_TOOL_731` (exactly matching the expected marker).\n- No files were created or modified by the command, as expected.\n\n## 3. Current State\n- The required `exec_command` call has been made exactly once with the correct command, and its output was read.\n- The `finish` tool has **not yet been called**.\n- No files exist to report (paths must be an empty array).\n\n## 4. Next Steps\n- Call the `finish` tool with:\n  - `reason`: a string containing `AA_MATRIX_TOOL_731` (the exact output token) explaining that the command was run exactly once, its output was read, and no files were changed.\n  - `paths`: an empty array `[]`.\n\n## 5. Important Context\n- The finish call must be the final action; after it, the task is complete.\n- Ensure `AA_MATRIX_TOOL_731` appears literally in the finish `reason`.\n- The `paths` array must be empty (do not include directories).\n- Only one `exec_command` invocation is permitted and it was already used. Do not call `exec_command` again.",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_63a2ec619567b7dc_0",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "status": "completed",
+        "text": {
+          "format": {
+            "type": "text"
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning": {
+          "effort": "max"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "responses"
+}

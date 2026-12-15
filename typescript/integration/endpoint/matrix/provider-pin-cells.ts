@@ -8,9 +8,10 @@ export const PROVIDER_PIN_ENV = "AA_ROUTER_INTEGRATION_PROVIDER_PINS";
  * provider through the gateway's provider pin, so every host a Group lists
  * is recorded and replayed on its own. Target data: which client runs on
  * which public model, at which fidelity, and the providers its cells pin.
- * Codex's Responses tool turn on gpt-oss-120b reaches its members' Chat
- * Completions wire only at best effort: strict refuses the reasoning summary
- * Codex asks for. Copilot has no cell here: it declares a custom tool
+ * Codex declares cached search on gpt-oss-120b. Both pinned providers must
+ * refuse that request even at best effort. Pi still exercises both native
+ * Chat Completions recordings without requesting hosted search.
+ * Copilot has no cell here: it declares a custom tool
  * (apply_patch), which no gpt-oss-120b Group takes, so either dialect
  * refuses its tool turn. Claude Code pins no Bedrock member yet: the gateway
  * passes on the client's `anthropic-beta` values, and Bedrock answers 400 to
@@ -23,6 +24,30 @@ const PROVIDER_PIN_TARGETS = Object.freeze([
     protocol: "messages",
     fidelity: "strict",
     providers: ["azure"],
+  },
+  // GLM-5.4's tool turn on its Messages hosts other than Z.ai, which the
+  // direct Copilot cell does not reach.
+  {
+    slug: "z-ai/glm-5.4",
+    client: "claude-cli",
+    protocol: "messages",
+    fidelity: "best_effort",
+    providers: ["baseten", "verda"],
+  },
+  // Kimi K3.1 Pro's tool turn on the Chat hosts its aa/* router cells reach
+  // without an agent-post-tool recording of their own.
+  {
+    slug: "moonshotai/kimi-k3.1-pro",
+    client: "claude-cli",
+    protocol: "messages",
+    fidelity: "best_effort",
+    providers: [
+      "baseten",
+      "deepinfra",
+      "digitalocean",
+      "fireworks",
+      "parasail",
+    ],
   },
   {
     slug: "openai/gpt-oss-120b",
@@ -48,7 +73,7 @@ const PROVIDER_PIN_TARGETS = Object.freeze([
     client,
     protocol,
     fidelity: "best_effort",
-    providers: ["azure"],
+    providers: client === "pi" ? ["azure", "amazon-bedrock"] : ["azure"],
   })),
 ]);
 

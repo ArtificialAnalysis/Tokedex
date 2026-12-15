@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/an-effort-no-reachable-member-admits-is-refused-under-best-effort",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash-1017-fast",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "reasoning_effort": "low"
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "reasoning effort ($.reasoning.effort) is not accepted by this model, which serves requests without one; omit it",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "reasoning effort ($.reasoning.effort) is not accepted by this model, which serves requests without one; omit it",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "77c14875c1e58bdb7311828d3d1a5ed3b212d1d7ed6069572f3b94748e1add3f"
+}

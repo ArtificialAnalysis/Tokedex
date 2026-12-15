@@ -106,6 +106,26 @@ export function nativeCases({ cells }: NativeData): any[] {
     cases.push({ name: `Messages citations ${streaming}`, operation: `native.messages.${streaming ? 'stream' : 'create'}`,
       input: request(messages, streaming), cell: messages, fixtures: [fixture], accepted: true });
   }
+  // Some Messages hosts return thinking unsigned: with no signature key, or with an empty one. Both are reasoning with no replay state.
+  for (const cell of cells.filter((cell: any) => cell.name === 'messages')) for (const streaming of [false, true]) {
+    for (const [label, signature] of <const>[['no signature', undefined], ['empty signature', '']]) {
+      const thinking = { type: 'thinking', thinking: 'Planning the reply.', ...(signature === undefined ? {} : { signature }) };
+      const fixture = nativeFixture(cell, streaming);
+      if (streaming) {
+        const blocks = [
+          frame({ type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', ...(signature === undefined ? {} : { signature: '' }) } }, true),
+          frame({ type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: thinking.thinking } }, true),
+          ...(signature === undefined ? [] : [frame({ type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature } }, true)]),
+          frame({ type: 'content_block_stop', index: 0 }, true),
+        ].join('');
+        const text = fixture.text.replaceAll('"index":0', '"index":1');
+        fixture.text = text.replace('event: content_block_start', `${blocks}event: content_block_start`);
+      } else fixture.json.content.unshift(thinking);
+      cases.push({ name: `${cell.clientDialect} over Messages thinking with ${label} ${streaming ? 'stream' : 'create'}`,
+        operation: `native.${nativeResources[cell.clientDialect]}.${streaming ? 'stream' : 'create'}`,
+        input: request(cell, streaming), cell, fixtures: [fixture], accepted: true });
+    }
+  }
   for (const cell of cells.filter((cell: any) => cell.name !== 'fallback' && cell.clientDialect === 'openai.responses')) {
     for (const streaming of [false, true]) {
       const operation = `native.responses.${streaming ? 'stream' : 'create'}`;

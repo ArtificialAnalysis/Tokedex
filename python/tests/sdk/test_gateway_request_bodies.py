@@ -74,6 +74,30 @@ async def test_create_sends_no_stream_member_when_none_is_supplied(resource: str
     assert await _sent(resource, _body(resource)) == [_body(resource)] * 2
 
 
+@pytest.mark.parametrize(
+    ("resource", "fields"),
+    [
+        (
+            "responses",
+            {
+                "tools": [{"type": "web_search", "external_web_access": False}],
+                "tool_choice": "none",
+            },
+        ),
+        ("messages", {"tools": [{"type": "web_search_20250305", "name": "web_search"}]}),
+        ("chat.completions", {"web_search_options": {}}),
+    ],
+)
+@pytest.mark.parametrize("stream", [False, True])
+async def test_gateway_receives_hosted_search_unchanged(
+    resource: str, fields: Json, stream: bool
+) -> None:
+    body = _body(resource)
+    keywords = {"extra_body": fields} if resource == "chat.completions" else fields
+    sent = await _sent(resource, {**body, **keywords}, stream=stream)
+    assert sent == [{**body, **fields, **({"stream": True} if stream else {})}] * 2
+
+
 @pytest.mark.parametrize("resource", list(PATHS))
 @pytest.mark.parametrize("stream", [False, True])
 async def test_an_omitted_message_list_or_input_stays_omitted(resource: str, stream: bool) -> None:

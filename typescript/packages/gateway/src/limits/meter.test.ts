@@ -352,14 +352,17 @@ describe('the spend meter', () => {
     ]), 3_000_000 + 30_000_000);
     // Cut off before anything was seen: the one search the request allowed.
     assert.equal(run([{ stage: 'pre-submit', request: {} }]), 10_000_000);
-    // A search model searches on every call and records it nowhere: one each attempt.
-    const searched: SpendSettlement[] = [];
-    const recorded = createRequestMeter({
-      requestId: 'req-7', admittedAt: 0, scopes: [{ kind: 'org', id: 'org_default' }], pricer: searchPricer, settle: (entry) => searched.push(entry),
-      now: () => 0, inputEstimate: () => 0, outputBound: () => 0, hostedTools: () => ['web_search'], hostedToolsEveryCall: () => ['web_search'], warn: () => undefined,
-    });
-    chat(recorded.observer(), [{ stage: 'pre-submit', request: {} }, { stage: 'completion', durationMs: 1, response: { usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } } }]);
-    assert.equal(searched[0]?.costNanoUsd, 3_000_000 + 10_000_000);
+    // Only a native search model searches every time. A translated Chat
+    // request can instead run a client function without searching at all.
+    const usage = { inputTokens: 1, outputTokens: 1, totalTokens: 2 };
+    const completed = { stage: 'completion', durationMs: 1, response: { usage } };
+    const translated = { stage: 'pre-submit', request: { tools: [{ type: 'web_search' }] } };
+    assert.equal(run([{ stage: 'pre-submit', request: { web_search_options: {} } }, completed]), 3_000_000 + 10_000_000);
+    assert.equal(run([translated, completed]), 3_000_000);
+    assert.equal(run([translated, { ...completed, result: { responses: [{
+      usage, extensions: { 'anthropic.messages': {} }, output: [{ ...search('failed'), status: 'failed' }],
+    }] } }]), 3_000_000);
+    assert.equal(run([translated, { ...completed, result: { responses: [{ usage, output: [search('ok')] }] } }]), 3_000_000 + 10_000_000);
     // A canonical stream announcing two (one twice) before it was cut off.
     const canonical = (event: Record<string, unknown>) => ({ ...event, protocol: 'responses' });
     assert.equal(run([
@@ -368,6 +371,20 @@ describe('the spend meter', () => {
       canonical({ stage: 'chunk', event: { event: { type: 'response.output_item.done', item: search('a') } } }),
       canonical({ stage: 'chunk', event: { event: { type: 'response.output_item.done', item: search('b') } } }),
     ]), 20_000_000);
+  });
+
+  it('retains the search count and tokens for repricing when only token rates are known', () => {
+    const { meter, observer, settled } = harness();
+    const usage = { inputTokens: 10, outputTokens: 5, totalTokens: 15 };
+    const search = { type: 'web_search_call', id: 'search', status: 'completed' };
+    chat(observer, [
+      { stage: 'pre-submit', request: {} },
+      { stage: 'completion', durationMs: 1, response: { usage }, result: { responses: [{ output: [search], usage }] } },
+    ]);
+    meter.finish();
+    assert.equal(settled[0]?.pricing, 'unpriced');
+    assert.deepEqual(settled[0]?.usage, { inputTokens: 10, outputTokens: 5 });
+    assert.deepEqual(settled[0]?.usageDetail?.toolCalls, { web_search: 1 });
   });
 
   it('charges each Google Search or Maps query a Gemini response ran as a web search, once however often a stream repeats it', () => {
@@ -424,6 +441,19 @@ describe('the spend meter', () => {
       canonical({ stage: 'chunk', event: { event: { type: 'response.output_item.done', item: second } } }),
       canonical({ stage: 'chunk', event: { event: { type: 'response.completed', response: both } } }),
     ]), tokens + 42_000_000);
+    // A translated call records two queries, both also in grounding. They cost
+    // exactly two searches, even when a stream repeats the call.
+    const translated = {
+      type: 'web_search_call', id: 'translated', action: { type: 'search', query: 'a', queries: ['a', 'b'] },
+      extensions: { 'google.gemini': { toolType: 'GOOGLE_SEARCH_WEB' } },
+    };
+    const translatedAnswer = { ...grounded(['a', 'b']), output: [translated] };
+    assert.equal(run([
+      canonical({ stage: 'pre-submit', request: {} }),
+      canonical({ stage: 'chunk', event: { event: { type: 'response.output_item.added', item: translated } } }),
+      canonical({ stage: 'chunk', event: { event: { type: 'response.output_item.done', item: translated } } }),
+      canonical({ stage: 'chunk', event: { event: { type: 'response.completed', response: translatedAnswer } } }),
+    ]), tokens + 28_000_000);
   });
 
   it('records a provider-named model the spend store could not keep as it came in a form it keeps', () => {

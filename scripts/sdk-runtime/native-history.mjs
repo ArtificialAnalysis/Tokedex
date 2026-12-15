@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 
-/** Every native function-call ID, from either a buffered response or protocol stream, in order. */
+/** Every native tool call ID, from either a buffered response or protocol stream, in order. */
 export function nativeCallIds(operation, result) {
   let ids = [];
-  if (operation.includes('chat.completions')) ids = operation.endsWith('.stream')
+  if (operation.includes('responses')) {
+    const items = operation.endsWith('.stream')
+      ? result.flatMap((event) => event.item ? [event.item] : event.response?.output ?? [])
+      : result.output ?? [];
+    ids = items.filter((item) => item.type === 'function_call' || item.type === 'custom_tool_call').map((item) => item.call_id);
+  } else if (operation.includes('chat.completions')) ids = operation.endsWith('.stream')
     ? result.flatMap((event) => event.choices ?? []).flatMap((choice) => choice.delta?.tool_calls ?? []).map((call) => call.id)
     : (result.choices?.[0]?.message?.tool_calls ?? []).map((call) => call.id);
   else if (operation.includes('messages')) ids = operation.endsWith('.stream')
@@ -12,7 +17,7 @@ export function nativeCallIds(operation, result) {
   return [...new Set(ids.filter((id) => typeof id === 'string' && id !== ''))];
 }
 
-/** The first native function-call ID, from either a buffered response or protocol stream. */
+/** The first native tool call ID, from either a buffered response or protocol stream. */
 export function nativeCallId(operation, result) {
   return nativeCallIds(operation, result)[0];
 }

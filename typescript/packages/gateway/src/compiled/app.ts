@@ -93,7 +93,6 @@ import {
   type CompiledRouteTarget, type CompiledServingSession, type DisclosureIndex, type GatewayGroupInventory, type GatewayModelGroupInventory, type DialectBinding,
 } from '@tokedex/engine';
 import { compiledAnthropicErrorBody, compiledGoogleErrorBody, dialectErrorEncodings, type DialectErrorEncoding, type GatewayDialectBinding } from './standard-bindings.js';
-import { toolOnceChoice } from './tool-once.js';
 import { CompiledInputError, compiledErrorCause, compiledFailureMetadata, compiledOpenAiErrorBody, compiledPublicError, compiledUpstreamErrorBody, type CompiledFailureMetadata, type CompiledPublicError } from './errors.js';
 import { observabilityContextForRequest, type AuditSink, type ObservabilityBase, type SourceRecord } from '../observability/request-context.js';
 import { sessionFields, type GatewayObservability } from '../observability/observability-recorder.js';
@@ -118,6 +117,7 @@ import { createSettlementClock, isSettlementEvent } from '../pricing/price-usage
 import { createPricer, installedDeploymentPrices, takePriceSnapshot, type DeploymentPriceIndex, type DeploymentPriceInputs } from '../pricing/pricer.js';
 import type { ModelMetadataIndex } from '@tokedex/provider-configuration/model-metadata';
 import { groupAddedAt, type ModelAddedAtIndex } from './model-added-at.js';
+import { groupReleaseSlugs } from './model-releases.js';
 import type { ProviderNameIndex } from './provider-names.js';
 
 /** Authentication is deliberately a small gateway concern, separate from legacy routing configuration. */
@@ -162,6 +162,8 @@ export interface CompiledGatewaySnapshotInput {
   readonly operator?: CompiledOperatorServing;
   /** Addresses retained by operator configuration, including released or unavailable targets. */
   readonly claimedModelIds?: readonly string[];
+  /** Public addresses edited on any API, including aliases and repointed IDs. */
+  readonly editedAddresses?: ReadonlySet<string>;
   /** The catalogue's route prices; without them a compiled call is priced only by an operator override. */
   readonly modelMetadata?: ModelMetadataIndex;
   /** Each deployment's own price, by deployment id: priced ahead of an operator override and the catalogue. None by default. */
@@ -218,6 +220,7 @@ interface CompiledGatewaySnapshot {
   readonly modelMetadataContentDigest?: string;
   /** Each reviewed Group's catalogue `addedAt`, by Group id; undated Groups are absent. */
   readonly addedAt: ReadonlyMap<string, string>;
+  readonly releaseSlugs: ReadonlyMap<string, string>;
   readonly providerNames?: ProviderNameIndex;
   /** The compiled Groups whose provider order an operator set, by id, to the catalogue's default order where known. */
   readonly operatorRouted: ReadonlyMap<string, readonly string[] | undefined>;
@@ -684,12 +687,13 @@ export class CompiledGatewayRuntime {
       dialect_bindings_digest: snapshot.bindingsDigest,
       data: snapshot.plan.inventory().map((entry) => {
         const addedAt = snapshot.addedAt.get(entry.groupId);
+        const releaseSlug = snapshot.releaseSlugs.get(entry.groupId);
         // An operator's provider order, which the catalogue's routing otherwise sets, beside the
         // catalogue's own order, which a reset restores.
         const defaultProviderOrder = snapshot.operatorRouted.get(entry.groupId);
         const setBy = snapshot.operatorRouted.has(entry.groupId)
           ? { routingSetBy: 'operator' as const, ...(defaultProviderOrder === undefined ? {} : { defaultProviderOrder }) } : undefined;
-        return addedAt === undefined && setBy === undefined ? entry : { ...entry, ...setBy, ...(addedAt === undefined ? {} : { addedAt }) };
+        return { ...entry, ...setBy, ...(addedAt === undefined ? {} : { addedAt }), ...(releaseSlug === undefined ? {} : { releaseSlug }) };
       }),
       model_groups: modelGroupInventoryView(snapshot.plan),
       unreviewed: unreviewed.map((entry) => ({ ...entry, trust: 'unreviewed' as const })),
@@ -788,7 +792,8 @@ export class CompiledGatewayRuntime {
       ...input.claimedModelIds ?? [], ...statuses.map((status) => status.publicModelId),
       ...(input.compiled.composition.admittedPlan?.installedRouters ?? []).map((router) => router.publicModelId),
     ]);
-    return Object.freeze({ engine, plan, pickerAliases, errors, bindingsDigest, disclosure, prices, addedAt, operatorRouted, ...(input.providerNames === undefined ? {} : { providerNames: input.providerNames }), ...metadata,
+    return Object.freeze({ engine, plan, pickerAliases, errors, bindingsDigest, disclosure, prices, addedAt, releaseSlugs: groupReleaseSlugs(input.compiled.input, input.editedAddresses),
+      operatorRouted, ...(input.providerNames === undefined ? {} : { providerNames: input.providerNames }), ...metadata,
       ...(operator === undefined ? {} : { operator }), ...(routerDisclosure === undefined ? {} : { routerDisclosure }), closeOperator, customModels: statuses });
   }
 
@@ -2183,15 +2188,6 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
           // A metered stream always asks its upstream for usage; the audit keeps what the caller sent.
           if (admission !== undefined && counted === undefined) body = withUpstreamUsage(body);
           decoded = decodeCompiledRequest(binding, body, ingress, context.req.raw.headers, { countTokens: counted !== undefined });
-          const toolOnce = context.req.header('x-tokedex-tool-once');
-          if (toolOnce !== undefined && counted === undefined && typeof body === 'object' && body !== null) {
-            const choice = toolOnceChoice(decoded.request, binding.clientDialectId, toolOnce);
-            if (choice !== undefined) {
-              decoded.dispose();
-              body = { ...body, tool_choice: choice };
-              decoded = decodeCompiledRequest(binding, body, ingress, context.req.raw.headers);
-            }
-          }
           request = decoded.request;
           originalRequest = body === originalRequest ? decoded.redactedBody : decoded.redact(originalRequest);
         } catch (error) {
@@ -2336,7 +2332,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
                 const dispatched = dispatchedKey() ?? (servingReceipt === undefined ? undefined : dispatchedOf(servingReceipt));
                 return dispatched === undefined ? undefined : providerBilledAttempts(terminalResponse, dispatched.model);
               },
-              hostedCalls: () => responseHostedCalls(terminalResponse, hostedToolsEveryCall(originalRequest)),
+              hostedCalls: () => responseHostedCalls(terminalResponse, hostedToolsEveryCall(observation?.dispatchedRequest())),
               cacheTtlSeconds: () => {
                 const dispatched = observation?.dispatchedRequest();
                 return dispatched === undefined ? undefined : requestedCacheTtlSeconds(dispatched);

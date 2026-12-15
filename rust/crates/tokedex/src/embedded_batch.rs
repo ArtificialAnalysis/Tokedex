@@ -12,6 +12,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     time::Duration,
 };
+use tokedex_codecs::public_wire::web_search::{UNSUPPORTED_SEARCH, hosted_search_path};
 use tokedex_core::{
     errors::RouterError,
     transport::{HttpMethod, HttpResponse, RequestDeadline},
@@ -269,6 +270,10 @@ impl crate::router::EmbeddedHost {
         }
         let mut items = Vec::new();
         for item in &submission.items {
+            // No Native Batch operation has a reviewed hosted-search binding.
+            if hosted_search_path(&item.body).is_some() {
+                return Err(problem(422, "unsupported", UNSUPPORTED_SEARCH));
+            }
             if item.custom_id.trim_matches(js_whitespace).is_empty() || !ids.insert(&item.custom_id)
             {
                 return Err(error(

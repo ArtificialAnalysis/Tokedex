@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { agentSetupPresentation, shellQuote } from '../src/agent-configs.ts';
+import { CODEX_NONINTERACTIVE_ARGS } from '../../../integration/endpoint/clients/codex-egress.ts';
 import { FINAL_ANSWER } from './agent-client-provider.mjs';
 
 export const pins = JSON.parse(await readFile(new URL('./agent-clients.pins.json', import.meta.url), 'utf8')).clients;
@@ -97,6 +98,38 @@ export const AGENTS = {
       assert.match(lastLine(command), /^cline( --thinking \S+| --data-dir ~\/\.cline\/tokedex -P openai-codex)?$/);
       return `${command} --json ${shellQuote(prompt)}`;
     },
+  },
+};
+
+// Structured output separates the final reply from tool results and intermediate messages.
+export const clients = {
+  ...AGENTS,
+  copilot: {
+    ...AGENTS.copilot,
+    headless: (command, prompt) => AGENTS.copilot.headless(command, prompt) + ' --output-format json',
+  },
+  'grok-build': {
+    ...AGENTS['grok-build'],
+    headless: (command, prompt) => AGENTS['grok-build'].headless(command, prompt).replace('--output-format json', '--output-format stream-json'),
+    // Grok's tool inventory depends on the configured model.
+    shell: (command, tools) => tools.includes('run_terminal_command')
+      ? { name: 'run_terminal_command', arguments: { command, description: 'Run the proof program' } }
+      : AGENTS['grok-build'].shell(command),
+  },
+  codex: {
+    config: '.codex/config.toml',
+    shell: (command, tools) => ({ name: tools.includes('exec_command') ? 'exec_command' : 'functions.exec', arguments: { cmd: command } }),
+    headless: (command, prompt) => withLastLine(command, [
+      shellQuote(process.env.CODEX_BIN ?? 'codex'), '-a never -s workspace-write', ...CODEX_NONINTERACTIVE_ARGS.map(shellQuote),
+      'exec --json --skip-git-repo-check', shellQuote(prompt),
+    ].join(' ')),
+  },
+  'claude-code': {
+    config: '.claude/settings.json',
+    files: () => ({ '.claude/.claude.json': '{"hasCompletedOnboarding":true}' }),
+    shell: (command) => ({ name: 'Bash', arguments: { command } }),
+    headless: (command, prompt) => command.replace(/^claude\b/m, shellQuote(process.env.CLAUDE_BIN ?? 'claude')) +
+      ` --print ${shellQuote(prompt)} --output-format json --allowedTools 'Bash(python3 *)' --permission-mode dontAsk --no-session-persistence`,
   },
 };
 

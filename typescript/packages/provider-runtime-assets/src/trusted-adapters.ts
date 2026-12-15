@@ -14,6 +14,7 @@ import { companionReferences, type WorkloadIdentityProfile } from '@tokedex/core
 import { canonicalJson, type JsonValue } from '@tokedex/provider-configuration/strategy';
 import { bindsClassifiedResponsesControl } from '@tokedex/provider-configuration/behavior-coverage';
 import { createCompiledRequestGuard, type RawCarrierRule } from '@tokedex/codecs/internal/compiled-request-guard';
+import type { ResponsesStreamHost } from '@tokedex/codecs/responses';
 import { anthropicBlocksHave, geminiContentHas, responsesItemsHave, responsesPromptHas, type InputModality } from '@tokedex/codecs/internal/input-modalities';
 import {
   CompiledBindingError,
@@ -323,7 +324,7 @@ function explicitCachePolicy(input: CompiledProviderFactoryInput) {
   });
 }
 
-function openAiFactory(input: CompiledProviderFactoryInput): ProviderClient {
+function openAiFactory(input: CompiledProviderFactoryInput, streamHost: ResponsesStreamHost = {}): ProviderClient {
   const protocol = providerDialect(input);
   if (protocol !== 'openai.chat-completions' && protocol !== 'openai.responses') {
     throw new CompiledBindingError(`OpenAI implementation cannot execute ${protocol}`);
@@ -335,6 +336,7 @@ function openAiFactory(input: CompiledProviderFactoryInput): ProviderClient {
     providerId: input.deployment.providerId,
     api: protocol === 'openai.responses' ? 'responses' : 'chat_completions',
     ...(fetchDocument === undefined ? {} : { fetchDocument }),
+    streamHost,
   } as const;
   const cachePolicy = protocol === 'openai.responses' ? explicitCachePolicy(input) : undefined;
   if (cachePolicy !== undefined && input.deployment.providerId !== 'openai') {
@@ -426,7 +428,8 @@ function azureResponsesFactory(input: CompiledProviderFactoryInput): ProviderCli
 function responsesHostFactory(input: CompiledProviderFactoryInput): ProviderClient {
   const protocol = providerDialect(input);
   if (protocol !== 'openai.responses') throw new CompiledBindingError(`${input.deployment.trustedImplementationId} Responses implementation cannot execute ${protocol}`);
-  return openAiFactory(input);
+  const row = responsesHost(input.deployment.trustedImplementationId);
+  return openAiFactory(input, { streamsTextWithoutLogprobs: row?.streamsTextWithoutLogprobs === true });
 }
 
 // OpenAI's own client, not the OpenAI-compatible one: that client resolves its
@@ -631,9 +634,13 @@ export function workloadIdentityOf(deployment: { readonly trustedImplementationI
   return Object.freeze(profile);
 }
 
-/** Every binding that holds a workload identity principal, with its Provider. */
+/** Every binding that holds a workload identity principal, once, with its Provider; several implementations may share one. */
 export function workloadIdentityBindingCredentials(): readonly { readonly providerId: string; readonly credential: string; readonly exchange: WorkloadIdentityProfile['exchange'] }[] {
-  return Object.values(workloadIdentityBindings).map(({ providerId, reference, exchange }) => Object.freeze({ providerId, credential: reference, exchange }));
+  const byCredential = new Map<string, { readonly providerId: string; readonly credential: string; readonly exchange: WorkloadIdentityProfile['exchange'] }>();
+  for (const { providerId, reference, exchange } of Object.values(workloadIdentityBindings)) {
+    if (!byCredential.has(reference)) byCredential.set(reference, Object.freeze({ providerId, credential: reference, exchange }));
+  }
+  return [...byCredential.values()];
 }
 
 /** The Provider and credential name of every trusted binding, for hosts that must never hand those names to anything else. */

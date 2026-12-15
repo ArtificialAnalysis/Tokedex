@@ -15,7 +15,12 @@ from typing import Any, Literal, cast
 import httpx2
 import pytest
 from pydantic import BaseModel
-from tests.engine.support import ManagedEngine, grant_degradation, omit_installed_router_rows
+from tests.engine.support import (
+    ManagedEngine,
+    grant_degradation,
+    omit_installed_router_rows,
+    on_responses,
+)
 
 from tokedex import run_tools, stream_tools
 from tokedex.catalogue import content_digest, load_runtime
@@ -1816,7 +1821,7 @@ async def test_only_compiled_losses_are_admitted_and_reported(authority: Json) -
         ]
 
 
-async def test_custom_tool_string_carrier_stream_preserves_split_escapes(authority: Json) -> None:
+def grant_custom_carrier(authority: Json) -> None:
     group = authority["deploymentGroups"][0]
     group["clientDialectId"] = "openai.responses"
     grant_degradation(
@@ -1824,6 +1829,8 @@ async def test_custom_tool_string_carrier_stream_preserves_split_escapes(authori
         group,
         {
             "degradationId": "custom-tool-as-string-function",
+            "operationId": group["operation"]["operationId"],
+            "defaultEligible": False,
             "action": "approximate",
             "when": {"canonicalPath": "$.tools", "semanticFeatureId": "operational.custom-tool"},
             "resultContract": {
@@ -1833,6 +1840,10 @@ async def test_custom_tool_string_carrier_stream_preserves_split_escapes(authori
         },
         replace=True,
     )
+
+
+async def test_custom_tool_string_carrier_stream_preserves_split_escapes(authority: Json) -> None:
+    grant_custom_carrier(authority)
     arguments = ['{"input":"line', "\\n\\uD83D", '\\uDE00"}']
     chunks: list[Json] = [
         {
@@ -1902,7 +1913,160 @@ async def test_custom_tool_string_carrier_stream_preserves_split_escapes(authori
     assert terminal is not None
     call = next(item for item in terminal.output if item["type"] == "custom_tool_call")
     assert call["input"] == "line\n😀"
+    assert call["callId"] == "custom-fixture"
     assert not any(event.type == "response.function_call_arguments.delta" for event in events)
+
+
+@pytest.mark.parametrize("translated", [False, True])
+@pytest.mark.parametrize("provider_state", [False, True])
+@pytest.mark.parametrize("choice", ["named", "allowed"])
+async def test_responses_custom_carrier_follows_the_member_approval_on_both_turns(
+    authority: Json,
+    translated: bool,
+    provider_state: bool,
+    choice: str,
+) -> None:
+    group = authority["deploymentGroups"][0]
+    member = authority["deployments"][0]
+    group["clientDialectId"] = "openai.responses"
+    group["operation"] = on_responses(group["operation"])
+    member["operations"].append(on_responses(member["operations"][0]))
+    if provider_state:
+        for operation in [group["operation"], member["operations"][-1]]:
+            operation["continuationPolicyId"] = "preserve-provider-state"
+    if translated:
+        grant_custom_carrier(authority)
+    sent: list[Json] = []
+    text = 'A "note"\nΩ'
+    kind = "function" if translated else "custom"
+    tools: list[Json] = [{"type": "custom", "name": "save"}]
+    selector: Json = {"type": "custom", "name": "save"}
+    expected: Json = {"type": kind, "name": "save"}
+    if choice == "allowed":
+        lookup = {"type": "function", "name": "lookup"}
+        tools.append({**lookup, "parameters": {"type": "object", "properties": {}}})
+        selector = {"type": "allowed_tools", "mode": "auto", "tools": [lookup, selector]}
+        expected = {"type": "allowed_tools", "mode": "auto", "tools": [lookup, expected]}
+    native = {
+        "type": "function_call" if translated else "custom_tool_call",
+        "id": "fc_fixture",
+        "call_id": "call_fixture",
+        "name": "save",
+        **({"arguments": json.dumps({"input": text})} if translated else {"input": text}),
+        "status": "completed",
+    }
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(
+            200,
+            json={
+                "id": f"resp_{len(sent)}",
+                "object": "response",
+                "status": "completed",
+                "output": [native] if len(sent) == 1 else [],
+            },
+        )
+
+    options = CallOptions(fidelity="best_effort")
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
+        async with ManagedEngine(
+            credentials={"OPENAI_API_KEY": "fixture"}, http_client=client
+        ) as engine:
+            response = await engine.create(
+                {
+                    "model": "fixture-alpha",
+                    "input": "save",
+                    "tools": tools,
+                    "toolChoice": selector,
+                    "store": True,
+                },
+                options,
+            )
+            call = response.output[0]
+            assert call["type"] == "custom_tool_call"
+            assert call["input"] == text and call["callId"] == native["call_id"]
+            losses = [loss.code for loss in getattr(response, "_fidelity").degradations]
+            assert losses == (["provider.degradation.fixture.custom_tool"] if translated else [])
+            await engine.create(
+                {
+                    "model": "fixture-alpha",
+                    "previousResponseId": response.id,
+                    "store": False,
+                    "input": [
+                        {
+                            "type": "custom_tool_call_output",
+                            "callId": call["callId"],
+                            "output": "ok",
+                        }
+                    ],
+                },
+                options,
+            )
+    assert len(sent) == 2
+    assert not any(key.startswith("_") for body in sent for key in body)
+    assert sent[0]["tools"][0]["type"] == kind
+    assert sent[0]["tool_choice"] == expected
+    assert sent[1]["store"] is False
+    result = sent[1]["input"][-1]
+    assert result["call_id"] == native["call_id"]
+    assert result["type"] == native["type"] + "_output" and result["output"] == "ok"
+    if translated:
+        assert sent[0]["tools"][0]["parameters"]["required"] == ["input"]
+    if provider_state:
+        assert sent[0]["store"] is True
+        assert sent[1]["previous_response_id"] == "resp_1"
+        assert sent[1]["input"] == [result]
+        return
+    assert "store" not in sent[0] and "previous_response_id" not in sent[1]
+    replay = sent[1]["input"][-2]
+    assert replay["type"] == native["type"] and replay["name"] == native["name"]
+    assert replay["call_id"] == native["call_id"]
+    if translated:
+        assert json.loads(replay["arguments"]) == {"input": text}
+    else:
+        assert replay["input"] == text
+
+
+@pytest.mark.parametrize("case", ["strict", "implicit", "grammar", "excluded"])
+async def test_custom_carrier_requires_a_permitted_translation(authority: Json, case: str) -> None:
+    grant_custom_carrier(authority)
+    tool: Json = {"type": "custom", "name": "save"}
+    if case == "grammar":
+        tool["format"] = {"type": "grammar", "syntax": "regex", "definition": "[a-z]+"}
+    if case == "excluded":
+        # A policy shared with other Groups cannot restore an excluded binding.
+        group = authority["deploymentGroups"][0]
+        custom = {
+            row["behaviorContractId"]
+            for row in authority["behaviorContractDefinitions"]
+            if row["capabilityId"] == "tools.custom-roundtrip"
+        }
+        group["capabilities"].remove("tools.custom-roundtrip")
+        operation = group["operation"]
+        operation["effectiveBehaviorBindings"] = [
+            binding
+            for binding in operation["effectiveBehaviorBindings"]
+            if binding["behaviorContractId"] not in custom
+        ]
+    sent: list[httpx2.Request] = []
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request)
+        return httpx2.Response(200, json=completion())
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
+        async with ManagedEngine(
+            credentials={"OPENAI_API_KEY": "fixture"}, http_client=client
+        ) as engine:
+            options = CallOptions(fidelity="strict" if case == "strict" else "best_effort")
+            with pytest.raises(FidelityError) as error:
+                await engine.create(
+                    {"model": "fixture-alpha", "input": "save", "tools": [tool]},
+                    CallOptions() if case == "implicit" else options,
+                )
+    assert any(issue.path.startswith("$.tools") for issue in error.value.issues)
+    assert not sent
 
 
 async def test_tool_runs_forward_compiled_call_controls(

@@ -134,17 +134,26 @@ def _assertion(material: str, profile: Mapping[str, Any], issued: int) -> str:
         raise GatewayError("Configuration", _MATERIAL_ERROR) from None
 
 
+# What a refused answer's own documented error said, where its exchange reads one:
+# `temporarily-unavailable` is an OAuth `error` of `temporarily_unavailable` (RFC 6749 section 5.2).
+_CODE_MESSAGES = {"temporarily-unavailable": "temporarily unavailable"}
+
+
 class CredentialExchangeError(Exception):
     """A failed exchange with a token endpoint, by a closed reason.
 
     The reason is one of ``http status <code>``, ``redirect``, ``timeout``, ``network``,
     ``malformed response``, ``identity source unavailable`` and ``identity token already
-    exchanged``; the HTTP status is the only upstream value it carries.
+    exchanged``; the HTTP status and a closed ``code`` for an ``http status`` failure are the
+    only upstream values it carries.
     """
 
-    def __init__(self, reason: str) -> None:
-        super().__init__("credential exchange failed: " + reason)
+    def __init__(self, reason: str, code: str | None = None) -> None:
+        known = code if reason.startswith("http status ") and code in _CODE_MESSAGES else None
+        suffix = "" if known is None else f" ({_CODE_MESSAGES[known]})"
+        super().__init__("credential exchange failed: " + reason + suffix)
         self.reason = reason
+        self.code = known
 
     @property
     def answered(self) -> bool:
@@ -152,22 +161,25 @@ class CredentialExchangeError(Exception):
         return self.reason == "redirect" or self.reason.startswith("http status ")
 
 
-def exchange_failure(reason: str) -> RouterError:
+def exchange_failure(reason: str, code: str | None = None) -> RouterError:
     """The typed error for a failed credential exchange; it never carries a credential."""
-    message = "credential exchange failed: " + reason
+    failure = CredentialExchangeError(reason, code)
+    message = str(failure)
     base: dict[str, Any] = {"provider": "request-authorization", "model": "", "message": message}
     status = int(reason.removeprefix("http status ")) if reason.startswith("http status ") else 0
     if reason == "timeout" or status == 408:
         return NetworkError(NetworkErrorData(subkind="Timeout", **base))
     if reason == "network":
         return NetworkError(NetworkErrorData(subkind="Other", **base))
+    # A refusal whose own documented error says the issuer is briefly unavailable is transient,
+    # whatever its status.
+    if failure.code == "temporarily-unavailable":
+        data = ProviderErrorData(subkind="ServiceUnavailable", **base)
     # An identity source that yields no usable token leaves the credential unusable, as a
     # refused one does.
-    if reason in {"identity source unavailable", "identity token already exchanged"} or status in {
-        400,
-        401,
-        403,
-    }:
+    elif reason in {"identity source unavailable", "identity token already exchanged"} or (
+        status in {400, 401, 403}
+    ):
         data = ProviderErrorData(subkind="Authentication", credential_fault=True, **base)
     elif status == 402:
         data = ProviderErrorData(subkind="BadRequest", status_code=402, **base)
@@ -321,6 +333,50 @@ class OAuthTokens:
             raise exchange_failure("malformed response") from None
 
 
+# Only this much of a refused answer is read, for its documented error.
+_MAX_ERROR_BODY_BYTES = 4 * 1024
+_READ_REFUSALS = frozenset({400, 401, 403})
+
+CredentialExchangeErrorReader = Callable[[int, str], str | None]
+"""Reads a refused answer's documented error; only a 400, 401 or 403 answer is read."""
+
+
+def _no_constant(_: str) -> Any:
+    raise ValueError
+
+
+def oauth_error_code(_status: int, body: str) -> str | None:
+    """An OAuth error answer's ``temporarily_unavailable`` (RFC 6749 section 5.2); no other
+    field or value is read."""
+    try:
+        value: Any = json.loads(body, parse_constant=_no_constant)
+    except ValueError:
+        return None
+    if is_object(value) and value.get("error") == "temporarily_unavailable":
+        return "temporarily-unavailable"
+    return None
+
+
+async def _error_body(response: httpx2.Response, deadline: float) -> str | None:
+    """A refused answer's body, or ``None`` when it does not arrive whole, small and UTF-8
+    before the deadline."""
+    body = bytearray()
+    empty = 0
+    try:
+        async for chunk in response.aiter_bytes():
+            if time.monotonic() >= deadline:
+                return None
+            empty = empty + 1 if not chunk else 0
+            if empty > 1024 or len(body) + len(chunk) > _MAX_ERROR_BODY_BYTES:
+                return None
+            body.extend(chunk)
+        if time.monotonic() >= deadline:
+            return None
+        return body.decode("utf-8")
+    except Exception:
+        return None
+
+
 async def post_token_request(
     client: httpx2.AsyncClient,
     url: str,
@@ -329,13 +385,17 @@ async def post_token_request(
     timeout: float,
     data: Mapping[str, str] | None = None,
     content: bytes | None = None,
+    read_error: CredentialExchangeErrorReader | None = None,
 ) -> bytes:
     """POST one token request and return its whole body.
 
-    Redirects are never followed, a failed response's body is never read, and every failure
-    is a :class:`CredentialExchangeError`.
+    Redirects are never followed and every failure is a :class:`CredentialExchangeError`.
+    A failed response's body is read only with ``read_error``, only for a 400, 401 or 403,
+    bounded, and only for its closed code.
     """
     deadline = time.monotonic() + timeout
+    # A refused answer whose body is being read: past the deadline it is classed by status.
+    refused: int | None = None
     try:
         async with asyncio.timeout(timeout):
             async with client.stream(
@@ -350,7 +410,13 @@ async def post_token_request(
                 if 300 <= response.status_code < 400:
                     raise CredentialExchangeError("redirect")
                 if not 200 <= response.status_code < 300:
-                    raise CredentialExchangeError(f"http status {response.status_code}")
+                    status = f"http status {response.status_code}"
+                    if read_error is None or response.status_code not in _READ_REFUSALS:
+                        raise CredentialExchangeError(status)
+                    refused = response.status_code
+                    text = await _error_body(response, deadline)
+                    code = None if text is None else read_error(response.status_code, text)
+                    raise CredentialExchangeError(status, code)
                 body = bytearray()
                 empty = 0
                 async for chunk in response.aiter_bytes():
@@ -364,6 +430,8 @@ async def post_token_request(
     except CredentialExchangeError:
         raise
     except (TimeoutError, httpx2.TimeoutException):
+        if refused is not None:
+            raise CredentialExchangeError(f"http status {refused}") from None
         raise CredentialExchangeError("timeout") from None
     except Exception:
         raise CredentialExchangeError("network") from None

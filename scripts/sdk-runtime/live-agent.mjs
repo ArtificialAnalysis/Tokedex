@@ -160,6 +160,30 @@ function lookup(values, call) {
   return { text: Object.hasOwn(values, key) ? toolResult(values, key) : `no value is stored under ${JSON.stringify(key)}`, error: false };
 }
 
+// Mistral can return a list of chunks where the caller receives a string.
+// Compare the same visible text in tool turns, ordinary replies and deltas.
+export function chatContent(content) {
+  if (!Array.isArray(content)) {
+    assert.ok(content == null || typeof content === 'string', 'expected chat text');
+    return { text: content ?? '', reasoning: '' };
+  }
+  let text = '', reasoning = '';
+  for (const part of content) {
+    if (part.type === 'thinking') {
+      for (const fragment of part.thinking) {
+        assert.equal(fragment.type, 'text');
+        assert.equal(typeof fragment.text, 'string');
+        reasoning += fragment.text;
+      }
+    } else {
+      assert.equal(part.type, 'text');
+      assert.equal(typeof part.text, 'string');
+      text += part.text;
+    }
+  }
+  return { text, reasoning };
+}
+
 /**
  * Read one turn: the tool calls the model made, its text, whether it carried
  * signed reasoning, the transcript entries that send everything back, and
@@ -172,7 +196,7 @@ export function agentTurn(dialect, result, values, respond = (call) => lookup(va
     case 'openai.chat-completions': {
       const message = result?.choices?.[0]?.message ?? {};
       const calls = (message.tool_calls ?? []).map((call) => ({ id: call.id, name: call.function?.name, input: argumentsOf(call.function?.arguments) }));
-      return { calls, text: typeof message.content === 'string' ? message.content : '', signed: false, reply: [stripNulls(message)],
+      return { calls, text: chatContent(message.content).text, signed: false, reply: [stripNulls(message)],
         append: calls.length === 0 ? [] : [stripNulls(message), ...calls.map((call) => ({ role: 'tool', tool_call_id: call.id, content: answer(call).text }))] };
     }
     case 'anthropic.messages': {

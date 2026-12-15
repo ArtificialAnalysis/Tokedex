@@ -9,8 +9,8 @@ use crate::{reasoning_admission, tool_admission};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 use tokedex_codecs::canonical::{
-    MessagesThinkingOrigin, chat_reasoning_replay, encrypted_reasoning_requested, unsupported,
-    xai_reasoning_origin,
+    MessagesThinkingOrigin, binds_contract, chat_reasoning_replay, encrypted_reasoning_requested,
+    unsupported, xai_reasoning_origin,
 };
 use tokedex_core::errors::RouterError;
 use tokedex_core::ir::{
@@ -282,6 +282,11 @@ impl CompiledEngine {
             .flatten()
             .find(|operation| operation["operationId"] == target.group["operation"]["operationId"])
             .ok_or_else(|| config("compiled member has no selected operation"))?;
+        if target.group["clientDialectId"] != "openai.responses"
+            || operation["providerDialectId"] != "openai.responses"
+        {
+            tokedex_codecs::public_wire::web_search::refuse_hosted_search(request)?;
+        }
         let group_default = target.group["operation"]["defaultReasoningEffort"]
             .as_str()
             .filter(|effort| {
@@ -452,43 +457,61 @@ impl CompiledEngine {
                 take_betas(&mut effective, &target.group, decisions, best_effort)?,
             )
         };
-        let custom_approximated = self.inner.catalogue.facts()["toolFamilies"]
+        let custom_rule = self.inner.catalogue.facts()["toolFamilies"]
             .as_array()
             .into_iter()
             .flatten()
             .find(|family| family["id"] == "custom")
             .and_then(|family| family.pointer("/crossDialect/semanticFeatureId"))
-            .is_some_and(|feature| {
-                decisions.iter().any(|rule| {
-                    rule["action"] == "approximate"
+            .and_then(|feature| {
+                decisions.iter().find(|rule| {
+                    rule["degradationId"] == "custom-tool-as-string-function"
+                        && rule["action"] == "approximate"
+                        && rule["clientDialectId"] == target.group["clientDialectId"]
                         && rule["when"]["canonicalPath"] == "$.tools"
                         && rule["when"]["semanticFeatureId"] == *feature
                 })
             });
-        let custom_history = if operation["providerDialectId"] == "anthropic.messages" {
-            ["input", "instructions"].into_iter().find_map(|field| {
-                effective[field]
-                    .as_array()?
-                    .iter()
-                    .position(|item| {
-                        matches!(
-                            item["type"].as_str(),
-                            Some("custom_tool_call" | "custom_tool_call_output")
-                        )
+        // Same-dialect Responses normally carries custom tools natively. Only
+        // an explicitly reviewed member may instead use the function carrier.
+        let custom_requested = requests_tool_roundtrip(&effective, "custom")
+            && (operation["providerDialectId"] != "openai.responses"
+                || binds_contract(
+                    operation,
+                    "behavior.openai.responses.translated.custom-roundtrip.v1",
+                )
+                || binds_contract(operation, "behavior.xai.responses.custom-roundtrip.v1"));
+        let custom_loss = if custom_requested {
+            let path = if effective["tools"]
+                .as_array()
+                .is_some_and(|tools| tools.iter().any(|tool| tool["type"] == "custom"))
+            {
+                "$.tools".to_owned()
+            } else {
+                ["input", "instructions"]
+                    .into_iter()
+                    .find_map(|field| {
+                        effective[field]
+                            .as_array()?
+                            .iter()
+                            .position(|item| {
+                                matches!(
+                                    item["type"].as_str(),
+                                    Some("custom_tool_call" | "custom_tool_call_output")
+                                )
+                            })
+                            .map(|index| format!("$.{field}[{index}]"))
                     })
-                    .map(|index| format!("$.{field}[{index}]"))
-            })
-        } else {
-            None
-        };
-        let custom_history_loss = if let Some(path) = custom_history {
-            let rule = decisions
-                .iter()
-                .find(|rule| {
-                    rule["degradationId"] == "custom-tool-as-string-function"
-                        && rule["action"] == "approximate"
-                })
-                .ok_or_else(|| unsupported(&path, "unadmitted custom tool history"))?;
+                    .unwrap_or_else(|| "$.toolChoice".to_owned())
+            };
+            let rule = custom_rule.ok_or_else(|| unsupported(&path, "unadmitted custom tool"))?;
+            if preserved {
+                return Err(unsupported(
+                    "$.nativePreservation",
+                    "member transformation cannot preserve the admitted native request",
+                )
+                .into());
+            }
             let reason = "The target has no custom tool, so supported unconstrained or text custom tools use a function tool with one string input; this adaptation does not support custom grammars.";
             let code = rule["resultContract"]["reportCode"]
                 .as_str()
@@ -498,10 +521,11 @@ impl CompiledEngine {
                 issue.code = Some(code.into());
                 return Err(request_history_refusal(issue));
             }
+            let related_paths = (path != "$.tools").then(|| vec!["$.tools".into()]);
             Some(FidelityDegradation {
                 code: code.into(),
                 path,
-                related_paths: Some(vec!["$.tools".into()]),
+                related_paths,
                 feature: "custom tool".into(),
                 action: FidelityDegradationAction::Approximate,
                 source: "custom tool".into(),
@@ -522,7 +546,7 @@ impl CompiledEngine {
                     &CanonicalResponseRequest::from_value(effective.clone())?,
                 )
                 .is_empty()
-                || custom_approximated && requests_tool_roundtrip(&effective, "custom"))
+                || custom_loss.is_some())
         {
             let decision = decisions
                 .iter()
@@ -865,6 +889,14 @@ impl CompiledEngine {
         }
         self.admit(&effective, target, native_messages)
             .map_err(|error| namespaces.caller_position(error))?;
+        // Gemini's native codec owns the custom carrier and its signed-turn
+        // replay. Other approved members reuse their normal function codecs.
+        let dialect = operation["providerDialectId"].as_str().unwrap_or("");
+        if custom_loss.is_some() && dialect != "google.generate-content" {
+            tool_admission::string_functions(&mut effective, dialect)?;
+            self.admit(&effective, target, native_messages)
+                .map_err(|error| namespaces.caller_position(error))?;
+        }
         if (effective["fidelity"] != "best_effort" || !replay_admitted)
             && let Some(loss) = &replay_loss
         {
@@ -903,7 +935,7 @@ impl CompiledEngine {
                 return Err(unsupported(&loss.path, &loss.feature).into());
             }
         }
-        if let Some(custom) = custom_history_loss {
+        if let Some(custom) = custom_loss {
             fidelity.degradations.push(custom);
             fidelity.fidelity = Fidelity::LossyTransform;
         }
@@ -1772,6 +1804,62 @@ fn take_tool_deferral(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn custom_string_functions_require_the_member_binding_and_exact_approval() {
+        let engine = CompiledEngine::new(Default::default()).unwrap();
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../conformance/sdk-runtime/generic-authority.v1.json"
+        ))
+        .unwrap();
+        let mut target = Target {
+            deployment: fixture["deployments"][0].clone(),
+            group: fixture["deploymentGroups"][0].clone(),
+            custom: None,
+            fallback_path: vec![],
+            ranked_effort: Default::default(),
+        };
+        let rule = json!({
+            "degradationId":"custom-tool-as-string-function","action":"approximate",
+            "clientDialectId":"openai.responses","reportCarrierId":"fidelity-report-header",
+            "when":{"canonicalPath":"$.tools","semanticFeatureId":"operational.custom-tool"},
+            "resultContract":{"kind":"reported-degradation","reportCode":"fixture.custom"}
+        });
+        target.group["clientDialectId"] = json!("openai.responses");
+        target.group["operation"]["clientDialectId"] = json!("openai.responses");
+        target.group["projectionContract"]["fidelityCeiling"]["reportCarriers"][0]["clientDialectId"] =
+            json!("openai.responses");
+        let admission = json!({"defaultMode":"strict","requestModes":["strict","best_effort"],"degradationDecisions":[rule]});
+        target.group["operation"]["fidelityAdmission"] = admission.clone();
+        target.deployment["operations"][0]["fidelityAdmission"] = admission;
+        let request = json!({"model":"invented","input":"Edit.","fidelity":"best_effort",
+            "tools":[{"type":"custom","name":"patch"}]});
+        let prepare = |request: &Value, target: &Target| {
+            engine.prepare_member_request(request, target, false, false)
+        };
+        let (effective, fidelity) = prepare(&request, &target).unwrap();
+        assert_eq!(effective["tools"][0]["type"], "function");
+        assert_eq!(request["tools"][0]["type"], "custom");
+        assert_eq!(fidelity.degradations.len(), 1);
+        assert_eq!(fidelity.degradations[0].code, "fixture.custom");
+        let mut strict = request.clone();
+        strict["fidelity"] = json!("strict");
+        assert!(prepare(&strict, &target).is_err());
+        let mut unbound = target.clone();
+        unbound.deployment["operations"][0]["effectiveBehaviorBindings"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|binding| {
+                binding["behaviorContractId"]
+                    != "behavior.openai.chat-completions.custom-roundtrip.v1"
+            });
+        assert!(prepare(&request, &unbound).is_err());
+        target.deployment["operations"][0]["fidelityAdmission"]["degradationDecisions"] = json!([]);
+        assert!(
+            prepare(&request, &target).is_err(),
+            "Group permission alone cannot approve a member"
+        );
+    }
 
     #[test]
     fn unsigned_chat_echo_requires_projection_permission_or_a_replay_domain() {

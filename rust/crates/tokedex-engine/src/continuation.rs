@@ -463,7 +463,9 @@ pub(super) fn native_replay_state_types(domain: &str) -> Option<&'static [&'stat
         "meta.messages.conversation" => {
             Some(&["anthropic.thinking", "anthropic.redacted_thinking"])
         }
-        // Z.ai serves GLM on the Messages wire under its own signature custody.
+        // Z.ai's GLM thinking blocks are interchangeable with those of the other GLM
+        // Messages hosts (Baseten, Verda, FriendliAI, GMI Cloud), which share this
+        // domain: each accepts the others' blocks, and none checks a signature.
         "zai.messages.conversation" => Some(&["anthropic.thinking", "anthropic.redacted_thinking"]),
         "google.generate-content.conversation" => Some(&["google.thought_signature"]),
         // Gemini on Vertex holds its own domain; Claude on Vertex shares Anthropic's.
@@ -480,6 +482,7 @@ pub(super) fn native_replay_state_types(domain: &str) -> Option<&'static [&'stat
         "amazon-bedrock-runtime.responses.conversation" => Some(&["openai.reasoning"]),
         // Nebius's Responses API, under its own custody of OpenAI-shaped reasoning.
         "nebius.responses.conversation" => Some(&["openai.reasoning"]),
+        "upstage.responses.conversation" => Some(&["openai.reasoning"]),
         "bedrock.converse.conversation" => {
             Some(&["bedrock.reasoning", "bedrock.redacted_reasoning"])
         }

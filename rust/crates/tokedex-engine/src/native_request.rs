@@ -561,8 +561,12 @@ impl CompiledEngine {
             body["store"] = json!(false);
         } else if dialect == "openai.responses"
             && policy.provider != "xai"
-            && request.get("store").is_none()
+            && (request.get("store").is_none()
+                || operation["continuationPolicyId"] == "canonical-history"
+                    && request["store"] == true)
         {
+            // The public default asks the router to keep canonical history.
+            // A stateless provider receives the same body as for an omitted store.
             body.as_object_mut().expect("native body").remove("store");
         }
         if let Some(permit) = &permit {

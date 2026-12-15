@@ -285,6 +285,26 @@ const FIDELITY_RULES: readonly Readonly<FidelityRule>[] = Object.freeze([
     exactPaths: true,
     unservedOnly: true,
   }),
+  // The same on GLM-5.2's Chat route: only DeepInfra admits medium, and its
+  // string-function approximation of apply_patch is not approved on Chat.
+  // Z.ai and Novita are approved, but Z.ai refuses medium and Novita binds
+  // no effort; Together binds none and is not approved. No member takes both,
+  // so the turn is refused, as it was when no member's shared effort included
+  // medium; only the reason moved. The gateway reports DeepInfra's unapproved
+  // tool approximation before dispatch.
+  Object.freeze({
+    clients: ["copilot-cli"],
+    protocols: ["chat-completions"],
+    scenarios: ["agent-tool-turn"],
+    slugs: ["z-ai/glm-5.2"],
+    fidelities: ["best_effort"],
+    targets: ["gateway-compiled"],
+    refusalOnlyTargets: ["gateway-compiled"],
+    status: 422,
+    paths: ["$.tools"],
+    exactPaths: true,
+    unservedOnly: true,
+  }),
   // Copilot's compaction turn names a reasoning effort, and Sarvam's
   // sarvam-105b, Liquid's lfm3-1.7b and Celeris's celeris-1 bind none, so
   // strict refuses it at admission, before dispatch, naming

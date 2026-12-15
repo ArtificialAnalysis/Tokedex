@@ -21,6 +21,8 @@ mod policy_types;
 pub mod request_types;
 mod responses;
 mod types;
+#[doc(hidden)]
+pub mod web_search;
 #[cfg(feature = "openai-chat")]
 pub use chat::decode_chat_request;
 pub use chat::{ChatProjector, encode_chat_response};

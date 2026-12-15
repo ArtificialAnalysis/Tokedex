@@ -470,6 +470,7 @@ fn decode_native_messages_with_references(
     references: &[tokedex_core::ir::SensitiveReference],
 ) -> Result<CanonicalResponseRequest, RouterError> {
     object(value, "$")?;
+    super::web_search::refuse_hosted_search(value)?;
     super::messages_policy::validate_controls(value)?;
     let ids = tokedex_core::ir::create_canonical_id_generator();
     let mut input = Vec::new();

@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { nativeCallId, substituteNativeCallId } from './native-history.mjs';
+import { nativeCallId, nativeCallIds, substituteNativeCallId } from './native-history.mjs';
+
+test('Responses uses the tool call IDs once each, separate from output item IDs', () => {
+  const output = [
+    { type: 'custom_tool_call', id: 'item-1', call_id: 'custom' },
+    { type: 'function_call', id: 'item-2', call_id: 'function' },
+  ];
+  assert.deepEqual(nativeCallIds('native.responses.create', { output }), ['custom', 'function']);
+  assert.deepEqual(nativeCallIds('native.responses.stream', [
+    ...output.map((item) => ({ type: 'response.output_item.added', item })),
+    { type: 'response.completed', response: { output } },
+  ]), ['custom', 'function']);
+});
 
 test('native function IDs come from buffered messages or stream starts', () => {
   assert.equal(nativeCallId('native.chat.completions.create', { choices: [{ message: { tool_calls: [{ id: 'chat-call' }] } }] }), 'chat-call');

@@ -1759,6 +1759,41 @@ pub struct ChatReasoningDetail {
 }
 /// Native `type` values from the shared wire contract.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ChatUrlCitationType {
+    /// Native `url_citation`.
+    #[serde(rename = "url_citation")]
+    #[default]
+    UrlCitation,
+}
+/// Typed native `ChatUrlCitationUrlCitation` fields from the shared wire contract.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ChatUrlCitationUrlCitation {
+    /// Native `url` parameter.
+    pub url: String,
+    /// Native `title` parameter.
+    pub title: String,
+    /// Native `start_index` parameter.
+    pub start_index: u64,
+    /// Native `end_index` parameter.
+    pub end_index: u64,
+    /// Additional native fields, validated by the selected dialect.
+    #[serde(flatten)]
+    pub fields: Extra,
+}
+/// Typed native `ChatUrlCitation` fields from the shared wire contract.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ChatUrlCitation {
+    /// Native `type` parameter.
+    #[serde(rename = "type")]
+    pub kind: ChatUrlCitationType,
+    /// Native `url_citation` parameter.
+    pub url_citation: ChatUrlCitationUrlCitation,
+    /// Additional native fields, validated by the selected dialect.
+    #[serde(flatten)]
+    pub fields: Extra,
+}
+/// Native `type` values from the shared wire contract.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ChatToolCallKind {
     /// Native `function`.
     #[serde(rename = "function")]
@@ -1882,6 +1917,13 @@ pub struct ChatDelta {
         deserialize_with = "present"
     )]
     pub reasoning_details: Option<Vec<ChatReasoningDetail>>,
+    /// Native `annotations` parameter.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub annotations: Option<Vec<ChatUrlCitation>>,
     /// Native `tool_calls` parameter.
     #[serde(
         default,

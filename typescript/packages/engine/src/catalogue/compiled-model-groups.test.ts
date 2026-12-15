@@ -1,4 +1,4 @@
-import { validateFixtureCompiled as validateCompiledProviderConfiguration, compileFixtureProviderConfiguration as compileProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
+import { declareFixtureUpstreams, validateFixtureCompiled as validateCompiledProviderConfiguration, compileFixtureProviderConfiguration as compileProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { testCandidateAuthentication, testStaticAuthentication, type TestCredentialLog, type TestCredentialPool } from './compiled-authentication.fixtures.js';
 import type { CompiledAuthenticationResolver } from './compiled-bindings.js';
 import { describe, it } from 'vitest';
@@ -173,9 +173,9 @@ function modelGroupPlan(specs: readonly ModelGroupSpec[], edit?: TenantEdit, str
 }
 
 /** Compile fixture ModelGroups against the test catalogue's reviewed sources. */
-function compiledModelGroupPlan(specs: readonly ModelGroupSpec[], edit: TenantEdit, strategyRegistry: ModelGroupStrategyRegistrySnapshot, imageAuthority?: ReturnType<typeof imageFixtureAuthority>, modelMetadata?: ModelMetadataArtifact): CompiledProviderConfiguration {
+function compiledModelGroupPlan(specs: readonly ModelGroupSpec[], edit: TenantEdit, strategyRegistry: ModelGroupStrategyRegistrySnapshot, imageAuthority?: ReturnType<typeof imageFixtureAuthority>, modelMetadata?: ModelMetadataArtifact,
+  catalogue = testArtifact('catalogue.v1.json') as CatalogueArtifact): CompiledProviderConfiguration {
   const { revision: _revision, contentDigest: _digest, ...tenant } = imageAuthority?.tenantConfiguration ?? testArtifact('tenant.v1.json') as TenantConfiguration;
-  const catalogue = testArtifact('catalogue.v1.json') as CatalogueArtifact;
   const behaviorContractRegistry = testArtifact('behavior-contract-registry.v1.json') as BehaviorContractRegistrySnapshot;
   const modelGroups = specs.map((spec) => ({
     modelGroupId: spec.modelGroupId, publicModelId: spec.publicModelId, enabled: true, discovery: { listed: true },
@@ -352,6 +352,36 @@ function lastProviderFailure(provider: string) {
 }
 
 describe('compiled ModelGroup execution', () => {
+  it('offers automatic tool selection only when one ready candidate can serve the whole request', async () => {
+    const publicModelId = 'test/automatic-tools';
+    const dialect = 'openai.chat-completions';
+    const tools = 'fixture/fixture-multi-host';
+    const text = 'fixture/fixture-openai-responses-native';
+    const { revision: _revision, contentDigest: _digest, ...catalogue } = testArtifact('catalogue.v1.json') as CatalogueArtifact;
+    const endpoint = catalogue.endpoints.find((entry) => entry.modelId === testModelId(tools) && entry.providerApiId.startsWith('fireworks'))!;
+    for (const route of endpoint.routes) route.requiresExplicitToolChoice = true;
+    const source = sealArtifact('catalogue.v1', catalogue);
+    const plan = compiledModelGroupPlan([{ modelGroupId: 'automatic-tools', publicModelId, models: [text, tools], dialects: [dialect] }],
+      (tenant) => tenant, STRATEGY_REGISTRY, undefined, undefined, source);
+    const behaviorContract = declareFixtureUpstreams(source, AUTHORITY.registries.behaviorContract);
+    const { behaviors } = testCatalogueRegistries({ registries: { ...AUTHORITY.registries, behaviorContract } });
+    const provider = harness();
+    const compiled = engine(plan, provider.fetchImpl, { behaviors });
+    const target = address(dialect, publicModelId);
+    const request = chat({ tools: [{ type: 'function', function: { name: 'lookup', parameters: { type: 'object' } } }] }, publicModelId);
+    const pin = { providerConfinement: [{ source: 'request', providers: ['openai', 'fireworks'] }] };
+    const profile = (scope?: typeof pin) => compiled.modelGroups(scope).find((group) => group.publicModelId === publicModelId)!.clientProfile!;
+    assert.equal(profile(pin).requiresExplicitToolChoice, true);
+    assert.equal(profile().requiresExplicitToolChoice, undefined);
+    for (const fidelity of ['strict', 'best_effort'] as const) {
+      await assert.rejects(compiled.respond(target, { ...request, fidelity }, context(pin)));
+      assert.deepEqual(provider.models(), []);
+      await compiled.respond(target, { ...request, fidelity }, context());
+      assert.deepEqual(provider.models(), [plan.deployments.find((entry) => entry.providerId === 'deepinfra')!.upstreamModelId]);
+      provider.calls.length = 0;
+    }
+  });
+
   it('lists the namespace modes any available candidate admits', () => {
     const supported = 'fixture/fixture-openai-responses-native';
     const unsupported = 'fixture/fixture-openai-chat-only';
@@ -3753,6 +3783,28 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
     const capable = plan.deployments.find((entry) => entry.upstreamModelId === UPSTREAM[D])!;
     return { plan, model, capable };
   }
+
+  it('advertises an output budget the ranked effort can actually serve', async () => {
+    const { plan, model, capable } = multiHostEffortPlan();
+    const { revision: _revision, contentDigest: _digest, ...body } = structuredClone(plan);
+    for (const deployment of body.deployments) {
+      deployment.limits.maxOutputTokens = deployment.deploymentId === capable.deploymentId ? 2048 : 4096;
+    }
+    const config = sealArtifact('compiled-provider-configuration.v1', body);
+    const provider = harness();
+    const metadata = scores({ [model]: { high: 70, max: 95 } });
+    const compiled = engine(config, provider.fetchImpl, { modelMetadata: metadata });
+    const row = compiled.modelGroups().find((entry) => entry.modelGroupId === 'test-effort')!;
+    assert.equal(row.clientProfile!.maxOutputTokens, 2048);
+    assert.equal(compiled.routes().modelGroups.find((entry) => entry.modelGroupId === 'test-effort')!.clientProfile!.maxOutputTokens, 2048);
+    assert.equal(compiled.all().find((entry) => entry.publicModelId === model)!.clientProfile!.maxOutputTokens, 4096);
+    await compiled.respond(target, chat({ max_tokens: row.clientProfile!.maxOutputTokens }, target.publicModelId), context());
+    assert.deepEqual(provider.calls.map(sentEffort), ['max']);
+    await assert.rejects(() => compiled.respond(target, chat({ max_tokens: 4096 }, target.publicModelId), context()));
+    assert.equal(provider.calls.length, 1);
+    const other = engine(config, provider.fetchImpl, { modelMetadata: metadata, isReady: (id) => id !== capable.deploymentId });
+    assert.equal(other.modelGroups().find((entry) => entry.modelGroupId === 'test-effort')!.clientProfile!.maxOutputTokens, 4096);
+  });
 
   it('ranks a measured effort on the enabled deployment and preserves it across a retry', async () => {
     const { plan, model, capable } = multiHostEffortPlan();

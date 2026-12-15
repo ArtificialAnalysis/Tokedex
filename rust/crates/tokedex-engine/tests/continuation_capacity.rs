@@ -123,7 +123,9 @@ fn native_model() -> String {
 }
 fn options(upstream: Arc<Upstream>, store: Arc<Store>) -> RouterOptions {
     RouterOptions {
-        credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        })),
         custom_models: vec![RouterCustomModel::new(
             "fixture-local",
             "http://localhost:9",

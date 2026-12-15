@@ -496,10 +496,13 @@ export function assertCompiledOpenAiResponsesCustomTools(
     const record = customRecord(item, path);
     if (record.type === 'custom_tool_call') {
       exactCustomFields(record, ['type', 'id', 'idSource', 'assistantMessageId', 'callId', 'callIdSource', 'name', 'namespace', 'input', 'status'], path);
+      // A translated tool may come back without a provider ID. Stored Responses
+      // history then carries the ID the router returned to the caller.
+      const translatedId = !responsesTarget && request.fidelity === 'best_effort' && record.callIdSource === 'router';
       if (
         typeof record.assistantMessageId !== 'string'
         || typeof record.callId !== 'string'
-        || record.callIdSource !== 'provider'
+        || (record.callIdSource !== 'provider' && !translatedId)
         || typeof record.name !== 'string'
         || typeof record.input !== 'string'
         || record.namespace !== undefined && typeof record.namespace !== 'string'
@@ -1599,7 +1602,13 @@ export interface ResponsesStreamDecoder {
   finish(): readonly ModelStreamEvent[];
 }
 
-export function createResponsesStreamDecoder(context: ProviderIngressContext): ResponsesStreamDecoder {
+/** How a host's Responses stream departs from OpenAI's own. */
+export interface ResponsesStreamHost {
+  /** The host streams text events without the `logprobs` field OpenAI always sends; a missing field reads as none. */
+  readonly streamsTextWithoutLogprobs?: boolean;
+}
+
+export function createResponsesStreamDecoder(context: ProviderIngressContext, host: ResponsesStreamHost = {}): ResponsesStreamDecoder {
   const assistantMessageId = createCanonicalIdGenerator().next('message');
   const audioCarriers = new Map<string, ResponsesAudioCarrier>();
   const functionCallCarriers = new Map<string, ResponsesFunctionCallCarrier>();
@@ -1687,7 +1696,11 @@ export function createResponsesStreamDecoder(context: ProviderIngressContext): R
         && wire['name'] === undefined
         && functionCallCarrier !== undefined
         ? { ...wire, name: functionCallCarrier.name }
-        : raw;
+        : host.streamsTextWithoutLogprobs === true
+          && (wireType === 'response.output_text.delta' || wireType === 'response.output_text.done')
+          && wire['logprobs'] === undefined
+          ? { ...wire, logprobs: [] }
+          : raw;
       const events = decodeResponsesEvent(decoderInput, context, assistantMessageId, audioCarrier);
       for (const wrapped of events) {
         if (!isCandidateModelStreamEvent(wrapped)) throw new TypeError('OpenAI Responses stream cannot contain an invocation-level terminal');

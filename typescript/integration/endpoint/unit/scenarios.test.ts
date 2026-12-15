@@ -21,6 +21,7 @@ import {
   copilotAgentEvidence,
   answersToolPrompt,
   isPostToolAnswer,
+  toolTurnFailureEvidence,
 } from "../scenarios/agent-events.ts";
 
 test("matrix rejects compiled authority missing a canonical public group", async () => {
@@ -604,8 +605,83 @@ test("a real model's answer may word the statement its own way, but must make it
   }
 });
 
+test("inline reasoning cannot supply a missing live receipt or claim", () => {
+  const receipt = "524178392";
+  const answer = `${receipt}. 97 is prime.`;
+  const check = (text: string) => answersToolPrompt(text, "live", receipt);
+  assert.equal(check(`<reasoning>${receipt}</reasoning>97 is prime.`), false);
+  assert.equal(check(`<reasoning>97 is prime.</reasoning>${receipt}`), false);
+  assert.equal(check(`<reasoning>${answer}`), false);
+  assert.equal(check(`<reasoning>Checking</reasoning>${answer}`), true);
+});
+
+test("a text example of a tool call cannot establish a post-tool answer", () => {
+  const receipt = "739241852";
+  const text =
+    '```\n[bash(command="cat result.txt")]\n```\n' + receipt + " 97 is prime.";
+  assert.equal(answersToolPrompt(text, "live", receipt), true);
+  const responses = [
+    claudeAgentEvidence(
+      [{ type: "assistant", message: { content: [{ type: "text", text }] } }],
+      "live",
+      receipt,
+    ),
+    copilotAgentEvidence(
+      [{ type: "assistant.message", data: { content: text } }],
+      "live",
+      receipt,
+    ),
+    codexAgentEvidence(
+      [{ type: "item.completed", item: { type: "agent_message", text } }],
+      "live",
+      receipt,
+    ),
+  ];
+  for (const evidence of responses) {
+    assert.equal(evidence.toolObserved, false);
+    assert.equal(evidence.finalAnswerObserved, false);
+  }
+});
+
+test("tool failures report execution and answer evidence independently", () => {
+  for (const [toolObserved, finalAnswerObserved, message] of [
+    [false, false, /tool turn was missing or invalid/u],
+    [false, true, /final answer was correct/u],
+    [true, false, /subsequent answer was missing or incorrect/u],
+  ] as const) {
+    const evidence = JSON.parse(
+      toolTurnFailureEvidence("copilot-cli", [], {
+        toolObserved,
+        finalAnswerObserved,
+      }),
+    );
+    assert.deepEqual(evidence.completed, {
+      tool_turn: toolObserved,
+      final_answer: finalAnswerObserved,
+    });
+    assert.match(evidence.message, message);
+  }
+});
+
+test("Claude Code needs a Bash use before it can credit a tool result", () => {
+  const evidence = claudeAgentEvidence([
+    {
+      type: "user",
+      message: {
+        content: [{ type: "tool_result", content: "AA_MATRIX_TOOL_731" }],
+      },
+    },
+    {
+      type: "assistant",
+      message: { content: "AA_MATRIX_TOOL_731. 97 is prime." },
+    },
+  ]);
+  assert.equal(evidence.toolObserved, false);
+  assert.equal(evidence.finalAnswerObserved, false);
+});
+
 test("Copilot's shell readback requires the same receipt in the tool result and the subsequent answer", () => {
-  const receipt = "AA_MATRIX_TOOL_731_12345678";
+  const receipt = "739241852";
   const result = {
     type: "tool.execution_complete",
     data: { success: true, result: { content: receipt } },
@@ -618,6 +694,18 @@ test("Copilot's shell readback requires the same receipt in the tool result and 
     copilotAgentEvidence(events, "live", receipt);
   assert.equal(inspect([result, answer]).toolObserved, true);
   assert.equal(inspect([result, answer]).finalAnswerObserved, true);
+  assert.equal(
+    inspect([
+      result,
+      {
+        ...answer,
+        data: {
+          content: `<reasoning>${receipt}</reasoning>Wrong value. 97 is prime.`,
+        },
+      },
+    ]).finalAnswerObserved,
+    false,
+  );
   assert.equal(inspect([answer, result]).finalAnswerObserved, false);
   assert.equal(
     inspect([

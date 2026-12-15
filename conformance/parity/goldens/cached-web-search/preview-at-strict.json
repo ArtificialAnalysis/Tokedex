@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "cached-web-search/preview-at-strict",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "openai/gpt-4.1-mini",
+          "input": [
+            {
+              "type": "message",
+              "role": "user",
+              "content": "Find the example."
+            }
+          ],
+          "store": false,
+          "tools": [
+            {
+              "type": "web_search_preview",
+              "external_web_access": false
+            }
+          ],
+          "tool_choice": "auto"
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "tools[0] requires a different search mode. This model supports only web_search with external_web_access set to false and tool_choice omitted or \"auto\". Choose a compatible model or turn off web search in your client if it supports that option.",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "tools[0] requires a different search mode. This model supports only web_search with external_web_access set to false and tool_choice omitted or \"auto\". Choose a compatible model or turn off web search in your client if it supports that option.",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "fbf50ba9cd5905d210cdfb2141f6fba1db4c370cb9b4dc725f791a301e035cb0"
+}

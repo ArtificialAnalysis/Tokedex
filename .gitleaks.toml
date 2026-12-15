@@ -54,6 +54,15 @@ id = "generic-api-key"
   regexTarget = "secret"
   regexes = ['''^[0-9a-f]{64}$''']
 
+  # Gitleaks 8.30.1 can split a digest at a scan boundary. Match only the
+  # observed fragment of this case's SHA-256, never arbitrary shorter hashes.
+  [[rules.allowlists]]
+  description = "Truncated parity manifest checksum for the Google cache key case."
+  condition = "AND"
+  paths = ['''^conformance/parity/manifest\.v1\.json$''']
+  regexTarget = "match"
+  regexes = ['''^openai-responses-on-google-cache-key-without-a-carrier": "f0acbe1a81e369f7233$''']
+
 # Documented request examples such as a localhost curl against /v1/chat/completions.
 [[rules]]
 id = "curl-auth-header"

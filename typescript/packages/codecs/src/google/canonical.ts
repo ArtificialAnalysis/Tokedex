@@ -55,6 +55,7 @@ import {
   REVIEWED_GEMINI_THINKING_LEVELS,
 } from "./reviewed-google-facts.generated.js";
 import { videoMetadataProblem } from "./video-metadata.js";
+import { GeminiSearchCalls, withGeminiSearch } from "./translated-search.js";
 import {
   GEMINI_BUILT_IN_TOOLS,
   GEMINI_BUILT_IN_TOOLS_EXTENSION,
@@ -1141,13 +1142,14 @@ function summaryRepeatsReasoning(item: {
 }
 
 export function analyzeGeminiRequest(
-  request: CanonicalResponseRequest,
+  original: CanonicalResponseRequest,
   profile: ProviderProfile = GEMINI_PROFILE,
   policy: FidelityPolicy = "strict",
   options: GeminiRequestOptions = {},
 ): ProviderRequestAnalysis {
   const issues: FidelityIssue[] = [];
   const requestContract = requestContractOf(options);
+  const request = withGeminiSearch(original, policy, requestContract);
   const contextCompactionMarkerWithoutState =
     Array.isArray(request.input) &&
     request.input.some(
@@ -1652,18 +1654,19 @@ function canonicalGenerationConfigKeys(request: CanonicalResponseRequest): Reado
 }
 
 export function encodeGeminiRequest(
-  request: CanonicalResponseRequest,
+  original: CanonicalResponseRequest,
   context: ProviderEgressContext,
   options: GeminiRequestOptions = {},
 ): GeminiGenerateContentBody {
   const profile = context.profile;
   const report = analyzeGeminiRequest(
-    request,
+    original,
     profile,
     context.fidelity.policy,
     options,
   );
   if (report.fidelity === "unsupported") throw new FidelityError(report.issues);
+  const request = withGeminiSearch(original, context.fidelity.policy, requestContractOf(options));
   const content = encodeContents(
     request,
     context.fidelity.policy,
@@ -2170,10 +2173,15 @@ function claimCallId(callIds: Set<string>, providerId: string | undefined): void
   callIds.add(providerId);
 }
 
+export interface GeminiIngressContext extends ProviderIngressContext {
+  /** Translate Google Search pairs only for canonical search requests. */
+  readonly translateWebSearch?: boolean;
+}
+
 function decodeCandidate(
   raw: unknown,
   rawResponse: Record<string, unknown>,
-  context: ProviderIngressContext,
+  context: GeminiIngressContext,
   responseIndex: number,
   assistantMessageId = createCanonicalIdGenerator().next("message"),
 ): { response: CanonicalResponse; candidateIndex: number } {
@@ -2184,6 +2192,7 @@ function decodeCandidate(
     throw new TypeError("invalid Gemini candidate index");
   const parts = candidateParts(candidate, `$.candidates[${responseIndex}]`);
   const output: OutputItem[] = [];
+  const searches = context.translateWebSearch === true ? new GeminiSearchCalls() : undefined;
   const callIds = new Set<string>();
   let openText: Extract<OutputItem, { type: "message" }> | undefined;
   const closeText = (): void => {
@@ -2197,7 +2206,10 @@ function decodeCandidate(
     const payload = classifyGeminiPart(part, `$.candidates[${responseIndex}].content.parts[${partIndex}]`);
     if (isServerToolPart(payload)) {
       closeText();
-      output.push(serverToolItem(part, payload, assistantMessageId));
+      const item = searches === undefined
+        ? serverToolItem(part, payload, assistantMessageId)
+        : searches.accept(part, payload, assistantMessageId, output.length);
+      if (item !== undefined) output.push(item);
       return;
     }
     const state = signature(part);
@@ -2233,7 +2245,12 @@ function decodeCandidate(
         if (prior?.type === "output_text") {
           const updated: typeof openText = {
             ...openText,
-            content: [{ ...prior, text: prior.text + part["text"] }],
+            content: [{
+              ...prior, text: prior.text + part["text"],
+              annotations: [...prior.annotations, ...(searches?.annotations(
+                candidate["groundingMetadata"], part["text"], partIndex, prior.text.length,
+              ) ?? [])],
+            }],
           };
           output[output.length - 1] = updated;
           openText = updated;
@@ -2250,7 +2267,7 @@ function decodeCandidate(
             {
               type: "output_text",
               text: part["text"],
-              annotations: [],
+              annotations: searches?.annotations(candidate["groundingMetadata"], part["text"], partIndex) ?? [],
               ...(state !== undefined ? { providerState: state } : {}),
             },
           ],
@@ -2361,6 +2378,8 @@ function decodeCandidate(
       `unsupported populated Gemini part at index ${partIndex}`,
     );
   });
+  for (const { outputIndex, item } of searches?.finish(candidate["groundingMetadata"]) ?? [])
+    output[outputIndex] = item;
   const nativeId =
     typeof rawResponse["responseId"] === "string"
       ? rawResponse["responseId"]
@@ -2411,7 +2430,7 @@ function decodeCandidate(
 
 export function decodeGeminiResponse(
   raw: unknown,
-  context: ProviderIngressContext,
+  context: GeminiIngressContext,
 ): ModelInvocationResult {
   const value = object(raw, "$");
   const candidates = value["candidates"];
@@ -2486,6 +2505,7 @@ interface CandidateState {
   readonly accumulator: CanonicalStreamAccumulator;
   readonly assistantMessageId: string;
   readonly callIds: Set<string>;
+  readonly searches?: GeminiSearchCalls;
   sequence: number;
   nextOutputIndex: number;
   active?: { type: "text" | "reasoning"; outputIndex: number; itemId: string };
@@ -2499,7 +2519,7 @@ export interface GeminiStreamDecoder {
 }
 
 export function createGeminiStreamDecoder(
-  context: ProviderIngressContext,
+  context: GeminiIngressContext,
 ): GeminiStreamDecoder {
   const states = new Map<number, CandidateState>();
   let latestUsage: Usage | undefined;
@@ -2556,6 +2576,7 @@ export function createGeminiStreamDecoder(
       accumulator: new CanonicalStreamAccumulator(),
       assistantMessageId: createCanonicalIdGenerator().next("message"),
       callIds: new Set(),
+      ...(context.translateWebSearch === true ? { searches: new GeminiSearchCalls() } : {}),
       sequence: 0,
       nextOutputIndex: 0,
       model:
@@ -2580,11 +2601,23 @@ export function createGeminiStreamDecoder(
     );
     return state;
   };
-  const close = (state: CandidateState, out: ModelStreamEvent[]): void => {
-    if (state.active === undefined) return;
-    const item = state.accumulator.current()?.output[state.active.outputIndex];
+  const completePart = (state: CandidateState, outputIndex: number, out: ModelStreamEvent[]): void => {
+    let item = state.accumulator.current()?.output[outputIndex];
     if (item === undefined)
       throw new TypeError("Gemini accumulator lost active part");
+    if (state.searches && item.type === "message" && item.role === "assistant" && typeof item.content !== "string") {
+      const current = item.content[0];
+      if (current?.type === "output_text") {
+        const annotations = state.searches.closeText(outputIndex, state.metadata?.["groundingMetadata"], current.text);
+        for (const [annotationIndex, annotation] of annotations.entries()) {
+          out.push(emit(state, {
+            type: "response.output_text.annotation.added", ...common(state),
+            itemId: item.id, outputIndex, contentIndex: 0, annotationIndex, annotation,
+          }));
+        }
+        if (annotations.length) item = { ...item, content: [{ ...current, annotations }] };
+      }
+    }
     const part =
       item.type === "reasoning"
         ? item.content[0]
@@ -2600,7 +2633,7 @@ export function createGeminiStreamDecoder(
             type: "response.output_text.done",
             ...common(state),
             itemId: item.id,
-            outputIndex: state.active.outputIndex,
+            outputIndex,
             contentIndex: 0,
             text: part.text,
           }),
@@ -2611,7 +2644,7 @@ export function createGeminiStreamDecoder(
             type: "response.reasoning_text.done",
             ...common(state),
             itemId: item.id,
-            outputIndex: state.active.outputIndex,
+            outputIndex,
             contentIndex: 0,
             text: part.text,
           }),
@@ -2621,7 +2654,7 @@ export function createGeminiStreamDecoder(
           type: "response.content_part.done",
           ...common(state),
           itemId: item.id,
-          outputIndex: state.active.outputIndex,
+          outputIndex,
           contentIndex: 0,
           part,
         }),
@@ -2631,25 +2664,28 @@ export function createGeminiStreamDecoder(
       emit(state, {
         type: "response.output_item.done",
         ...common(state),
-        outputIndex: state.active.outputIndex,
+        outputIndex,
         item: { ...item, status: "completed" } as OutputItem,
       }),
     );
+  };
+  const close = (state: CandidateState, out: ModelStreamEvent[]): void => {
+    if (state.active === undefined) return;
+    const { type, outputIndex } = state.active;
     delete state.active;
+    if (type === "text" && state.searches?.deferText(outputIndex)) return;
+    completePart(state, outputIndex, out);
   };
   const text = (
     state: CandidateState,
     kind: "text" | "reasoning",
     delta: string,
     signed: string | undefined,
-    continueActive: boolean,
+    firstInFrame: boolean,
     out: ModelStreamEvent[],
   ): void => {
-    if (
-      !continueActive ||
-      signed !== undefined ||
-      state.active?.type !== kind
-    ) {
+    const continues = signed === undefined && state.active?.type === kind;
+    if (!continues) {
       close(state, out);
       const outputIndex = state.nextOutputIndex++;
       const itemId = createCanonicalIdGenerator().next(
@@ -2701,6 +2737,7 @@ export function createGeminiStreamDecoder(
         }),
       );
     }
+    state.searches?.streamPart(continues && firstInFrame, kind === "text" ? delta : undefined);
     const active = state.active;
     if (active === undefined) return;
     if (signed !== undefined)
@@ -2798,8 +2835,12 @@ export function createGeminiStreamDecoder(
           throw new TypeError("Gemini stream modelVersion changed");
         if (typeof wire["modelVersion"] === "string")
           state.model = wire["modelVersion"];
+        state.metadata = {
+          ...state.metadata,
+          ...candidateMetadata(candidate, "$.candidates[]"),
+        };
         const parts = candidateParts(candidate, "$.candidates[]");
-        for (const rawPart of parts) {
+        for (const [frameIndex, rawPart] of parts.entries()) {
           const part = object(rawPart, "$.parts[]");
           const payload = classifyGeminiPart(part, "$.parts[]");
           const carrier = part["text"] === "" && part["thought"] !== true;
@@ -2809,25 +2850,30 @@ export function createGeminiStreamDecoder(
             typeof part["thoughtSignature"] === "string"
               ? part["thoughtSignature"]
               : undefined;
-          if (typeof part["text"] === "string") {
-            if (part["text"] === "" && part["thought"] !== true) continue;
+          if (typeof part["text"] === "string" && !carrier) {
             text(
               state,
               part["thought"] === true ? "reasoning" : "text",
               part["text"],
               signed,
-              true,
+              frameIndex === 0,
               out,
             );
             continue;
           }
+          state.searches?.streamPart();
+          if (carrier) continue;
           close(state, out);
           if (isServerToolPart(payload)) {
             // Gemini sends each server-side tool Part whole, in one frame.
-            const item = serverToolItem(part, payload, state.assistantMessageId);
+            const item = state.searches === undefined
+              ? serverToolItem(part, payload, state.assistantMessageId)
+              : state.searches.accept(part, payload, state.assistantMessageId, state.nextOutputIndex);
+            if (item === undefined) continue;
             const outputIndex = state.nextOutputIndex++;
             out.push(emit(state, { type: "response.output_item.added", ...common(state), outputIndex, item }));
-            out.push(emit(state, { type: "response.output_item.done", ...common(state), outputIndex, item }));
+            if (state.searches === undefined)
+              out.push(emit(state, { type: "response.output_item.done", ...common(state), outputIndex, item }));
             continue;
           }
           if (
@@ -3015,10 +3061,6 @@ export function createGeminiStreamDecoder(
               .current()
               ?.output.some(isToolCall) ?? false,
           );
-        state.metadata = {
-          ...state.metadata,
-          ...candidateMetadata(candidate, "$.candidates[]"),
-        };
       }
       return out;
     },
@@ -3051,6 +3093,10 @@ export function createGeminiStreamDecoder(
         );
       for (const state of orderedStates) {
         close(state, out);
+        for (const outputIndex of state.searches?.pendingText ?? [])
+          completePart(state, outputIndex, out);
+        for (const { outputIndex, item } of state.searches?.finish(state.metadata?.["groundingMetadata"]) ?? [])
+          out.push(emit(state, { type: "response.output_item.done", ...common(state), outputIndex, item }));
         const output = state.accumulator.current()?.output ?? [];
         const term =
           state.termination ??

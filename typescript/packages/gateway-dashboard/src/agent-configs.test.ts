@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
+import { parseCatalogueModels } from './user-management/shared.js';
 import {
   CODING_AGENTS,
   CODING_AGENT_APIS,
@@ -192,6 +193,24 @@ describe('coding agent setups', () => {
     assert.match(method(codex, 'prompt').text, /The gateway can send low, medium, high. The provider model may reject some levels./);
   });
 
+  it('sets coding agents to an effort every member admits, not one only some members admit', () => {
+    const model = 'fixture-shared';
+    const clientProfile = {
+      providerDialectIds: ['openai.chat-completions'], reasoningModes: [], reasoningEfforts: ['low', 'medium', 'high'], sharedReasoningEfforts: ['high'],
+      fidelityModes: ['strict', 'best_effort'],
+    };
+    // The catalogue reaches the browser through the control API's parser, as the setup page reads it.
+    const catalogue = parseCatalogueModels({ data: [{
+      object: 'catalogue_model', id: model, kind: 'group', clientDialects: ['openai.chat-completions', 'openai.responses'],
+      clientProfiles: { 'openai.chat-completions': clientProfile, 'openai.responses': { ...clientProfile, toolNamespaceModes: ['best_effort'] } },
+    }] });
+    const context = { models: { chat: model, responses: model, messages: null }, catalogue };
+    const copilot = setup('copilot', context);
+    assert.match(method(copilot, 'command').text, /copilot --reasoning-effort high/);
+    assert.deepEqual(JSON.parse(method(copilot, 'settings').text).supportsReasoningEffort, ['high']);
+    assert.match(method(setup('codex', context), 'config').text, /model_reasoning_effort = "high"/);
+  });
+
   it('uses bundled Codex instructions and applies the gateway context limit without a catalogue', () => {
     const catalogue = [{ id: models.responses!, clientDialects: ['openai.responses'], clientProfiles: {
       'openai.responses': { providerDialectIds: ['openai.responses'], reasoningModes: [], reasoningEfforts: ['medium'], fidelityModes: ['strict'] as const, toolNamespaceModes: ['strict'] as const, contextWindowTokens: 32768 },
@@ -227,6 +246,22 @@ describe('coding agent setups', () => {
     assert.match(method(translatedSetup, 'config').text, /"x-tokedex-fidelity-policy" = "best_effort"/u);
   });
 
+  it('explains single-tool routes to Vibe users and keeps other routes selectable', () => {
+    const responses = 'openai.responses';
+    const profile = { providerDialectIds: [responses], reasoningModes: [], reasoningEfforts: [], fidelityModes: ['strict'] as const };
+    const single = { id: 'fixture-single', clientDialects: [responses], clientProfiles: { [responses]: { ...profile, maxToolDefinitions: 1 } } };
+    const normal = { id: 'fixture-normal', clientDialects: [responses], clientProfiles: { [responses]: profile } };
+    const catalogue = [single, normal];
+    assert.equal(codingAgentSupportsModel('mistral-vibe', single), false);
+    assert.equal(codingAgentSupportsModel('mistral-vibe', normal), true);
+    assert.deepEqual(agentModelCandidates('mistral-vibe', catalogue, null).map((row) => row.id), [normal.id]);
+    for (const selected of [single.id, null]) {
+      const guide = setup('mistral-vibe', { catalogue, allowedModels: [single.id], models: { chat: null, messages: null, responses: selected } });
+      assert.deepEqual(guide.methods.map((item) => item.kind), ['settings']);
+      assert.match(method(guide, 'settings').text, /accepts only one tool/);
+    }
+  });
+
   it('offers Codex only when its automatic tool choice can be served', () => {
     const responses = 'openai.responses';
     const base = {
@@ -237,7 +272,7 @@ describe('coding agent setups', () => {
       const automatic = { id: 'fixture-automatic', clientDialects: [responses], clientProfiles: { [responses]: { ...base, ...limit } } };
       const named = { ...automatic, id: 'fixture-explicit', clientProfiles: { [responses]: { ...base, ...limit, requiresExplicitToolChoice: true as const } } };
       const catalogue = [named, automatic];
-      assert.deepEqual(agentModelCandidates('codex', catalogue, null).map((row) => row.id), [automatic.id]);
+      assert.deepEqual(agentModelCandidates('codex', catalogue, null).map((row) => row.id), 'maxToolDefinitions' in limit ? [] : [automatic.id]);
       assert.equal(agentSetupModels('codex', catalogue, [named.id]).responses, null);
       const selected = setup('codex', { catalogue, models: { chat: null, messages: null, responses: named.id } });
       assert.deepEqual(selected.methods.map((item) => item.kind), ['settings']);
@@ -245,66 +280,88 @@ describe('coding agent setups', () => {
     }
   });
 
-  it('turns Codex sub-agents off on an OpenAI model without tool search', () => {
-    const native = { providerDialectIds: ['openai.responses'], reasoningModes: [], reasoningEfforts: ['medium'], fidelityModes: ['strict'] as const, toolNamespaceModes: ['strict'] as const };
-    for (const [id, toolSearch, off] of [
-      ['openai/fixture-without-search', {}, true],
-      ['openai/fixture-with-search', { toolSearch: true as const }, false],
-      ['fixture/fixture-without-search', {}, false],
+  it('preserves Codex search, tools and instructions on native and translated routes', () => {
+    for (const [id, provider, mode] of [
+      ['openai/fixture-without-search', 'openai.responses', 'strict'],
+      ['fixture/translated', 'openai.chat-completions', 'best_effort'],
     ] as const) {
-      const catalogue = [{ id, clientDialects: ['openai.responses'], clientProfiles: { 'openai.responses': { ...native, ...toolSearch } } }];
+      const profile = { providerDialectIds: [provider], reasoningModes: [], reasoningEfforts: ['medium'], fidelityModes: [mode], toolNamespaceModes: [mode] };
+      const catalogue = [{ id, clientDialects: ['openai.responses'], clientProfiles: { 'openai.responses': profile } }];
       const codex = setup('codex', { catalogue, models: { ...models, responses: id } });
-      assert.equal(method(codex, 'config').text.includes('features.multi_agent = false'), off, id);
-      assert.equal(method(codex, 'command').text.includes('features.multi_agent=false'), off, id);
+      for (const kind of ['config', 'command', 'desktop', 'prompt'] as const) {
+        const content = method(codex, kind).text;
+        assert.match(content, /model_reasoning_effort/);
+        assert.doesNotMatch(content, /web_search|features\.\w|tools\.\w|developer_instructions|unified_exec/u);
+      }
+      assert.match(method(codex, 'prompt').text, /Live web search requires/);
+      const guidance = method(codex, 'config').troubleshooting?.join(' ') ?? '';
+      assert.doesNotMatch(guidance, /omit cached search/);
+      assert.match(guidance, /rejects the request/);
+      assert.match(guidance, /choose a compatible model/i);
     }
   });
 
-  it('shows the explicit tool choice requirement only on routes that have it', () => {
-    for (const explicit of [true, false]) {
-      const catalogue = [{ id: models.chat!, clientDialects: ['openai.chat-completions'], clientProfiles: {
-        'openai.chat-completions': { providerDialectIds: ['openai.chat-completions'], reasoningEfforts: [],
-          reasoningModes: [], fidelityModes: ['strict'] as const, ...(explicit ? { requiresExplicitToolChoice: true as const } : {}) },
-      } }];
-      const messages = 'anthropic.messages';
-      const claude = setup('claude-code', { catalogue: [{ id: models.messages!, clientDialects: [messages],
-        clientProfiles: { [messages]: catalogue[0]!.clientProfiles['openai.chat-completions'] } }] });
-      assert.equal(claude.note?.includes('resume the session') ?? false, explicit);
-      const pi = setup('pi', { catalogue, models: { chat: models.chat, messages: null, responses: null } });
-      assert.equal(pi.note?.includes('requires an explicit tool choice') ?? false, explicit);
-      const openCode = setup('opencode', { catalogue, models: { chat: models.chat, messages: null, responses: null } });
-      const guide = '/docs/coding-agents#when-the-model-requires-a-named-tool';
-      assert.equal(openCode.note?.includes(guide), explicit);
-      assert.equal(method(openCode, 'prompt').text.includes(guide), explicit);
+  it('keeps the existing setup guides and distinguishes automatic selection from an explicit-only template', () => {
+    const chat = 'openai.chat-completions';
+    const dialects = [chat, 'anthropic.messages', 'openai.responses'];
+    const profiles = Object.fromEntries(dialects.map((dialect) => [dialect, {
+      providerDialectIds: [dialect], reasoningModes: [], reasoningEfforts: [], fidelityModes: ['strict'] as const,
+      toolNamespaceModes: ['strict'] as const,
+    }]));
+    const automatic = { id: 'fixture-auto', clientDialects: dialects, clientProfiles: profiles };
+    const explicit = { id: 'fixture-named', clientDialects: dialects,
+      clientProfiles: Object.fromEntries(dialects.map((dialect) => [dialect, { ...profiles[dialect]!, requiresExplicitToolChoice: true as const }])) };
+    const catalogue = [explicit, automatic];
+    for (const agent of CODING_AGENTS) {
+      const api = CODING_AGENT_APIS[agent];
+      assert.equal(codingAgentSupportsModel(agent, explicit), false, agent);
+      assert.equal(codingAgentSupportsModel(agent, automatic), true, agent);
+      assert.deepEqual(agentModelCandidates(agent, catalogue, null).map((row) => row.id),
+        agent === 'codex' ? [automatic.id] : [explicit.id, automatic.id], agent);
+      const allowedModels = [explicit.id];
+      const restricted = agentSetupModels(agent, catalogue, allowedModels);
+      const guide = setup(agent, { models: restricted, catalogue, allowedModels, token });
+      if (agent === 'codex') {
+        assert.equal(restricted[api], null);
+        assert.match(method(guide, 'settings').text, /automatic tool selection/u);
+        continue;
+      }
+      assert.equal(restricted[api], explicit.id, agent);
+      const tabs = agentSetupPresentation(guide, token).tabs;
+      const prompt = tabs[0]!.methods[0]!.text;
+      assert.equal(tabs[0]!.kind, 'prompt', agent);
+      assert.match(prompt, /automatic tool selection/u);
+      assert.match(prompt, /leave my settings unchanged/u);
+      assert.ok(!prompt.includes(token) && !prompt.includes(maskKey(token)), agent);
+      assert.ok(!prompt.includes(automatic.id), agent);
+      assert.doesNotMatch(prompt, /<model>|%3Cmodel%3E/u, agent);
+      for (const tab of tabs.slice(1)) for (const snippet of tab.methods) assert.ok(!snippet.text.includes(explicit.id), agent);
+      const selected = agentSetupModels(agent, catalogue, null, { chosen: { [api]: explicit.id } });
+      const help = setup(agent, { models: selected, catalogue });
+      assert.ok(method(help, 'prompt').text.includes(automatic.id), agent);
+      const normal = setup(agent, { models: agentSetupModels(agent, catalogue, [automatic.id]), catalogue });
+      assert.deepEqual(tabs.map((tab) => tab.kind), agentSetupPresentation(normal, null).tabs.map((tab) => tab.kind), agent);
+      for (const snippet of normal.methods) assert.ok(!snippet.text.includes(explicit.id), agent);
     }
+    const mixed = { ...explicit, clientProfiles: { ...explicit.clientProfiles, 'openai.responses': profiles['openai.responses']! } };
+    const selected = setup('pi', { catalogue: [mixed], models: agentSetupModels('pi', [mixed], null) });
+    assert.equal(selected.api, 'responses');
+    assert.equal(codingAgentSupportsModel('copilot', mixed), false);
   });
 
-  it('configures the managed one-shot Codex terminal on single-function routes', () => {
-    for (const limit of [1, 2, undefined]) {
-      const id = 'fixture/terminal';
-      const single = limit === 1;
-      const profile = {
-        providerDialectIds: ['openai.chat-completions'], reasoningEfforts: [], reasoningModes: [],
-        fidelityModes: ['strict'] as const, toolNamespaceModes: single ? [] : ['strict'] as const,
-        ...(limit === undefined ? {} : { maxToolDefinitions: limit }),
-      };
-      const row = { id, clientDialects: ['openai.responses'], clientProfiles: { 'openai.responses': profile } };
-      const codex = setup('codex', { models: { ...models, responses: id }, catalogue: [row] });
-      const config = method(codex, 'config').text;
-      const command = method(codex, 'command').text;
-      for (const feature of ['features.multi_agent', 'features.goals', 'features.view_image', 'features.image_generation', 'tools.experimental_request_user_input.enabled', 'tools.update_plan.enabled']) {
-        assert.equal(config.includes(feature + ' = false'), single);
-        assert.equal(command.includes(feature + '=false'), single);
-      }
-      const instructions = config.split('\n').find((line) => line.startsWith('developer_instructions = '));
-      assert.equal(instructions !== undefined, single);
-      if (instructions !== undefined) {
-        const guidance = JSON.parse(instructions.slice('developer_instructions = '.length)) as string;
-        assert.ok(guidance.includes('{"cmd":"pwd"}'));
-        assert.ok(command.includes(guidance.replaceAll('"', '\\"')));
-      }
-      assert.equal(codex.note?.includes('requirements.toml') ?? false, single);
-      assert.equal(method(codex, 'prompt').text.includes('administrator sets unified_exec = false'), single);
-      assert.ok(!config.includes('unified_exec'), 'The user configuration cannot enforce the machine policy');
+  it('declines a one-function Codex route even when it accepts namespaces', () => {
+    const id = 'fixture/terminal';
+    const profile = {
+      providerDialectIds: ['openai.chat-completions'], reasoningEfforts: [], reasoningModes: [],
+      fidelityModes: ['best_effort'] as const, toolNamespaceModes: ['best_effort'] as const, maxToolDefinitions: 1,
+    };
+    const row = { id, clientDialects: ['openai.responses'], clientProfiles: { 'openai.responses': profile } };
+    assert.equal(codingAgentSupportsModel('codex', row), false);
+    assert.deepEqual(agentModelCandidates('codex', [row], null), []);
+    for (const responses of [id, null]) {
+      const guide = setup('codex', { models: { ...models, responses }, catalogue: [row] });
+      assert.deepEqual(guide.methods.map((item) => item.kind), ['settings']);
+      assert.match(method(guide, 'settings').text, /Codex sends multiple tools/);
     }
   });
 
@@ -677,7 +734,7 @@ describe('coding agent setups', () => {
     }
   });
 
-  it('selects the DeepSeek Harness programmatic executor when the route limits tool definitions', () => {
+  it('preserves the native DeepSeek Harness executor even when the route limits tool definitions', () => {
     const id = 'fixture-tool-count';
     for (const maxToolDefinitions of [1, 2, undefined]) {
       const profile = { providerDialectIds: ['openai.chat-completions'], reasoningModes: [], reasoningEfforts: [], fidelityModes: ['strict'] as const,
@@ -685,8 +742,8 @@ describe('coding agent setups', () => {
       const row = { id, clientDialects: ['openai.chat-completions'], clientProfiles: { 'openai.chat-completions': profile } };
       const command = setup('deepseek-harness', { models: { chat: id, messages: null, responses: null }, catalogue: [row] });
       const config = method(command, 'config').text;
-      assert.equal(config.includes('- id: tool-executor-native\n  disabled: true'), maxToolDefinitions !== undefined);
-      assert.equal(config.includes('- id: tool-executor-ptc\n  disabled: false'), maxToolDefinitions !== undefined);
+      assert.doesNotMatch(config, /tool-executor/);
+      assert.equal(codingAgentSupportsModel('deepseek-harness', row), maxToolDefinitions !== 1);
     }
   });
 
@@ -832,10 +889,9 @@ describe('coding agent setups', () => {
     const config = method(small, 'config').text;
     assert.match(config, /contextWindow: 8192/);
     assert.match(config, /maxTokens: 4096/);
-    assert.deepEqual([...config.matchAll(/- id: (\S+)\n  disabled: true/g)].map((match) => match[1]), [
-      'tool-workflow', 'tool-subagent', 'tool-subagent-fork', 'tool-subagent-control', 'tool-goal',
-    ]);
-    assert.match(method(small, 'prompt').text, /Minimal preset/);
+    assert.doesNotMatch(config, /disabled: true|tool-subagent/);
+    assert.doesNotMatch(method(small, 'prompt').text, /Minimal preset/);
+    assert.match(method(small, 'prompt').text, /full tool list/);
     for (const size of [undefined, 32768]) {
       assert.doesNotMatch(method(setupFor(size), 'config').text, /disabled: true/);
     }

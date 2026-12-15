@@ -56,7 +56,7 @@ const usage = {
 };
 
 /** A reply of text or one tool call, in the API's own non-streamed shape and as its stream events. */
-function reply(api, model, { text, call, chatUsageDetails }) {
+export function agentProviderReply(api, model, { text, call, chatUsageDetails }) {
   if (api === 'chat') {
     const chatUsage = { ...usage.chat, ...chatUsageDetails };
     const message = call === undefined
@@ -169,7 +169,7 @@ export async function startAgentProvider({ model, command, marker, shellCall, fi
         else response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(served.body));
         return;
       }
-      const answer = reply(api, body.model ?? model, { text: final ?? 'Fixture title', call, chatUsageDetails });
+      const answer = agentProviderReply(api, body.model ?? model, { text: final ?? 'Fixture title', call, chatUsageDetails });
       if (body.stream === true) {
         response.writeHead(200, { 'content-type': 'text/event-stream' });
         response.end(answer.events.map(({ event, data }) => `${event === undefined ? '' : `event: ${event}\n`}data: ${JSON.stringify(data)}\n\n`).join('')

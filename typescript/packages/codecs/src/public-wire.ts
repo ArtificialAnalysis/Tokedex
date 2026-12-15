@@ -2,6 +2,7 @@
 import type { FidelityDecision, JsonObject, JsonValue } from '@tokedex/core/ir';
 import type { AnthropicUsageWire } from './anthropic/index.js';
 import type { ChatCompletionWire, ChatReasoningDetail, encodeOpenAiChatPublicResponse } from './openai-chat/index.js';
+import type { ChatUrlCitation } from './openai-chat/web-search.js';
 
 type Schema = Readonly<Record<string, JsonValue>>;
 type CacheControl = { readonly type: 'ephemeral'; readonly ttl?: string };
@@ -92,7 +93,7 @@ export interface ChatCompletionChunk {
   /** Addressed public model. */
   readonly model: string;
   /** Native choice deltas. */
-  readonly choices: readonly { readonly index: number; readonly delta: { readonly role?: 'assistant'; readonly content?: string | null; readonly refusal?: string; readonly reasoning_content?: string; readonly reasoning_details?: readonly ChatReasoningDetail[]; readonly tool_calls?: readonly { readonly index: number; readonly id?: string; readonly type?: 'function' | 'custom'; readonly function?: { readonly name?: string; readonly arguments?: string }; readonly custom?: { readonly name?: string; readonly input?: string } }[] }; readonly finish_reason: string | null; readonly logprobs?: JsonObject | null }[];
+  readonly choices: readonly { readonly index: number; readonly delta: { readonly role?: 'assistant'; readonly content?: string | null; readonly refusal?: string; readonly reasoning_content?: string; readonly reasoning_details?: readonly ChatReasoningDetail[]; readonly annotations?: readonly ChatUrlCitation[]; readonly tool_calls?: readonly { readonly index: number; readonly id?: string; readonly type?: 'function' | 'custom'; readonly function?: { readonly name?: string; readonly arguments?: string }; readonly custom?: { readonly name?: string; readonly input?: string } }[] }; readonly finish_reason: string | null; readonly logprobs?: JsonObject | null }[];
   /** Usage, when reported by the provider. */
   readonly usage?: ChatCompletionWire['usage'] | null;
   /** Reports a public projection that omitted provider output. */

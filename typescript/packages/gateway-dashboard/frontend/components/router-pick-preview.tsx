@@ -4,6 +4,7 @@ import * as client from '../../src/client.js';
 import { useGateway } from './gateway.js';
 import { apiFormatLabel } from './models-inventory.js';
 import { Drawer } from './common.js';
+import { OptimaAction, routerChoice } from './optima-review.js';
 import { CopyButton } from './user-management/copy-button.js';
 
 const STRATEGY_LABEL: Record<client.ModelGroupPreview['selection'], string> = {
@@ -87,6 +88,8 @@ export function RouterPickPreview({ result, enabled = true, inventory = [], save
       {current.selected !== undefined && <p className="rt-preview-label">{STRATEGY_LABEL[result.selection]}</p>}
       {enabled && alternatives.length > 0 && <div className="rt-preview-alternatives"><span>Also ready</span>{alternatives.map((row) => <span className="rt-preview-chip" key={row.member.modelId}>{row.member.displayName}</span>)}</div>}
     </div>
+    {current.selected && result.addressProblem === undefined && <OptimaAction source="router"
+      choices={[current.selected, ...alternatives].map(({ member }) => routerChoice(member))} />}
     <details className="rt-preview-details">
       <summary>{current.rows.length} {current.rows.length === 1 ? 'model' : 'models'}</summary>
       {!differing && apiChoices}

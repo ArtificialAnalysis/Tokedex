@@ -256,6 +256,30 @@ test("the anthropic and google wires normalize their volatile fields", () => {
   assert.equal(google.modelVersion, "gemini-2.5-flash");
 });
 
+test("a redacted thinking block keeps its place with a placeholder for its data", () => {
+  const messages = normalizeFixtureBody({
+    body: {
+      content: [
+        { data: "recorded-provider-ciphertext", type: "redacted_thinking" },
+        { text: "ACK", type: "text" },
+      ],
+      id: "msg_live",
+      model: "fixture-model",
+      role: "assistant",
+      stop_reason: "end_turn",
+      type: "message",
+      usage: { input_tokens: 9, output_tokens: 4 },
+    },
+    key: "one-shot",
+    model: "fixture-model",
+    provider: "anthropic",
+    wire: "messages",
+  });
+  assert.equal(messages.content[0].type, "redacted_thinking");
+  assert.match(messages.content[0].data as string, /^MOCKENC:[0-9a-f]{16}0$/u);
+  assert.equal(messages.content[1].text, "ACK");
+});
+
 test("an unknown wire fails closed rather than churning", () => {
   assert.throws(
     () =>

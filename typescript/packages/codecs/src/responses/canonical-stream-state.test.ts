@@ -108,6 +108,30 @@ describe('OpenAI Responses complete provider usage', () => {
   });
 });
 
+describe('OpenAI Responses text logprobs on the stream', () => {
+  const text = (sequenceNumber: number, type: 'response.output_text.delta' | 'response.output_text.done') => ({
+    type, sequence_number: sequenceNumber, item_id: 'msg_1', output_index: 0, content_index: 0,
+    ...(type === 'response.output_text.delta' ? { delta: 'hi' } : { text: 'hi' }),
+  });
+  const opened = (decoder: ResponsesStreamDecoder) => {
+    decodeOne(decoder, created());
+    decodeOne(decoder, { type: 'response.output_item.added', sequence_number: 1, output_index: 0, item: { type: 'message', id: 'msg_1', role: 'assistant', status: 'in_progress', content: [] } });
+    decodeOne(decoder, { type: 'response.content_part.added', sequence_number: 2, output_index: 0, item_id: 'msg_1', content_index: 0, part: { type: 'output_text', text: '', annotations: [] } });
+    return decoder;
+  };
+
+  it('refuses text events without logprobs from OpenAI, and reads them as none from a host that streams text without them', () => {
+    for (const [index, type] of (['response.output_text.delta', 'response.output_text.done'] as const).entries()) {
+      assert.throws(() => opened(createResponsesStreamDecoder(context())).decode(text(3, type)), /\$\.logprobs: expected array/);
+      const host = opened(createResponsesStreamDecoder(context(), { streamsTextWithoutLogprobs: true }));
+      if (index === 1) decodeOne(host, text(3, 'response.output_text.delta'));
+      const event = decodeOne(host, text(4, type));
+      assert.equal(event.type, type);
+      assert.deepEqual('logprobs' in event ? event.logprobs : undefined, []);
+    }
+  });
+});
+
 describe('OpenAI Responses function-call stream assembly', () => {
 
   it('accepts a matching native name and rejects name or call-id conflicts', () => {

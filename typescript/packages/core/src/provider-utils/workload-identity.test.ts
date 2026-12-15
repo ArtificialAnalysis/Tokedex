@@ -90,29 +90,47 @@ test('a principal is exchanged once with the reviewed request and sent as the on
   assert.equal(h.exchanges.length, 1);
 });
 
-test('an unchanged identity token is not exchanged again while the token it minted is held', async () => {
+test('past the soft deadline concurrent requests share one exchange of the unchanged identity token, and a transient failure keeps the held token', async () => {
   const h = harness();
   await h.headers();
-  // Past the soft deadline (1200 s before the hard one): the held token answers, and the unchanged source sends nothing.
+  h.respond = (n) => n === 2 ? new Response('{}', { status: 503 }) : hour(n, h.clock.now);
+  // Past the soft deadline (2370 s): three requests at once, one exchange behind them, and it fails.
   h.clock.now += 2_500_000;
+  const answers = await Promise.all([h.headers(), h.headers(), h.headers()]);
+  assert.deepEqual(answers.map((headers) => headers['authorization']), ['Bearer minted-1', 'Bearer minted-1', 'Bearer minted-1']);
+  await h.settled();
+  assert.deepEqual(h.exchanges.map((exchange) => exchange.body['subject_token']), [jwt(1), jwt(1)]);
+  // The held token still answers; ten seconds after the failure the same identity token is exchanged again, and recovers.
+  h.clock.now += 10_000;
   assert.equal((await h.headers())['authorization'], 'Bearer minted-1');
   await h.settled();
-  assert.equal(h.exchanges.length, 1);
-  // Five seconds before the hard deadline (3570 s) another check finds it unchanged; it does not hold back the exchange due at the deadline.
-  h.clock.now += 1_065_000;
-  assert.equal((await h.headers())['authorization'], 'Bearer minted-1');
-  await h.settled();
-  assert.equal(h.exchanges.length, 1);
-  h.clock.now += 6_000;
-  assert.equal((await h.headers())['authorization'], 'Bearer minted-2');
-  assert.equal(h.exchanges.length, 2);
-  // The source rotates; past the soft deadline the new token is exchanged behind the request.
-  h.assertion = jwt(2);
-  h.clock.now += 2_500_000;
-  assert.equal((await h.headers())['authorization'], 'Bearer minted-2');
-  await h.settled();
-  assert.equal(h.exchanges.at(-1)?.body['subject_token'], jwt(2));
+  assert.equal(h.exchanges.length, 3);
   assert.equal((await h.headers())['authorization'], 'Bearer minted-3');
+});
+
+test('Entra deployments share a token only when they ask for the same scope', async () => {
+  const exchanges: string[] = [];
+  const minter = createWorkloadIdentityMinter({
+    fetch: async (url, init) => {
+      exchanges.push(`${String(url)} ${new URLSearchParams(String(init?.body)).get('scope')}`);
+      return Response.json({ access_token: `entra-${exchanges.length}`, token_type: 'Bearer', expires_in: 3600 });
+    },
+    sources: { bound: () => true, read: async () => jwt(1) },
+  });
+  const entra = (scope: string): WorkloadIdentityProfile => ({ exchange: 'entra-client-assertion', tokenEndpoint: 'https://login.fixture.invalid/{tenantId}/oauth2/v2.0/token', scope, reference: 'AZURE_WORKLOAD_IDENTITY' });
+  const principal = JSON.stringify({ tenantId: '00000000-0000-4000-8000-00000000aaaa', clientId: '00000000-0000-4000-8000-00000000cccc', source: 'pod' });
+  const context = { signal: new AbortController().signal, registerSensitiveValues: () => undefined };
+  const scope = { tenantId: 'tenant', providerTenantId: 'azure-default', reference: 'AZURE_API_KEY' };
+  const tokens = [
+    await minter.token(entra('https://ai.azure.com/.default'), scope, 'AZURE_API_KEY', principal, context),
+    await minter.token(entra('https://ai.azure.com/.default'), scope, 'AZURE_API_KEY', principal, context),
+    await minter.token(entra('https://cognitiveservices.azure.com/.default'), scope, 'AZURE_API_KEY', principal, context),
+  ];
+  assert.deepEqual(tokens, ['entra-1', 'entra-1', 'entra-2']);
+  assert.deepEqual(exchanges, [
+    'https://login.fixture.invalid/00000000-0000-4000-8000-00000000aaaa/oauth2/v2.0/token https://ai.azure.com/.default',
+    'https://login.fixture.invalid/00000000-0000-4000-8000-00000000aaaa/oauth2/v2.0/token https://cognitiveservices.azure.com/.default',
+  ]);
 });
 
 test('a failed exchange is retried no sooner than ten seconds after it was sent, however long the source took', async () => {

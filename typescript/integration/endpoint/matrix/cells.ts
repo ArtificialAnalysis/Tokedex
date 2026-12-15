@@ -19,6 +19,7 @@ import {
   SCENARIOS,
   isHeadlessAgentClient,
 } from "./dimensions.ts";
+import { HEADLESS_AGENT_ROUTES } from "./coding-agent-proof-routes.ts";
 import { staticLimitation } from "./static-limitations.ts";
 import { ROUTER_SLUGS, routerSlugsWith } from "./router-coverage.ts";
 import type { Coordinates } from "../report/types.ts";
@@ -63,9 +64,8 @@ function isCompactionScenario(scenario: string) {
 // Copilot's tool turn on Responses, whose apply_patch is a custom tool, witnesses
 // the custom-tool policy these models share with Gemini 3.8 Flash; the Stirrup
 // agent's tool turn records the agent keys; curl's transcript replay records both
-// replay turns. Nothing else of the matrix runs on them.
+// replay turns. Vertex-only models cannot replay the credential exchange.
 const GEMINI_4_SLUGS = Object.freeze([
-  "google/gemini-4-argon",
   "google/gemini-4-carbon",
   "google/gemini-4-hydrogen",
   "google/gemini-4-neon",
@@ -109,15 +109,7 @@ const STATE_ROUTE_SLUGS = Object.freeze([
   "google/gemini-3.8-flash",
 ]);
 const COMPATIBLE_ROUTE_SLUGS = Object.freeze(["x-ai/grok-4.7"]);
-// One strict tool turn per API a headless agent's dashboard setup speaks, as
-// the dashboard configures them. The dashboard offers Chat only on a model
-// whose providers speak Chat themselves, so Chat runs on one.
-export const HEADLESS_AGENT_ROUTES: Readonly<Record<string, string>> =
-  Object.freeze({
-    responses: "openai/gpt-6-luna",
-    "chat-completions": "deepseek/deepseek-v4-flash",
-    messages: "anthropic/claude-haiku-5.5",
-  });
+export { HEADLESS_AGENT_ROUTES };
 const STIRRUP_AGENT_ROUTER_SLUGS = routerSlugsWith("stirrupAgentToolTurn");
 // Retain xAI Responses recording witnesses, including the Messages projection,
 // and Codex's strict refusals without restoring its client/model cross-product.

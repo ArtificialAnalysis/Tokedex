@@ -2,7 +2,9 @@
 // output budget decides what reaches the context, and a whole compaction cell
 // on the seed that states none. Synthetic padding; nothing leaves loopback.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { promisify } from "node:util";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import {
   createServer,
@@ -16,6 +18,7 @@ import { asArray, isRecord } from "@tokedex/llm-replay";
 import { beforeAll, test } from "vitest";
 
 import { executeCell } from "../clients/index.ts";
+import { observeExecution } from "../clients/ordinary-agent.ts";
 import { clientBinaries, enforceClientPinsForRun } from "../clients/pins.ts";
 import {
   CODEX_COMPACTION,
@@ -31,6 +34,45 @@ type Body = Record<string, unknown>;
 type Item = Record<string, unknown>;
 
 beforeAll(() => enforceClientPinsForRun(["codex-cli"], { record: true }));
+
+test("the UUID observer receives the executed file and output inside ordinary Codex workspace permissions", async ({
+  onTestFinished,
+}) => {
+  const root = await mkdtemp(join(tmpdir(), "codex-receipt-"));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const home = join(root, ".codex");
+  await mkdir(home);
+  await mkdir(join(root, "work"));
+  const witness = await observeExecution(root);
+  onTestFinished(witness.close);
+  const script = "import uuid; print(uuid.uuid4())";
+  await writeFile(join(witness.work, "proof.py"), script);
+  const { stdout } = await promisify(execFile)(
+    clientBinaries().codexBin,
+    [
+      "sandbox",
+      "-c",
+      'sandbox_mode="workspace-write"',
+      "--",
+      "python3",
+      "proof.py",
+    ],
+    {
+      cwd: witness.work,
+      env: {
+        PATH: process.env.PATH,
+        HOME: root,
+        CODEX_HOME: home,
+        PYTHONDONTWRITEBYTECODE: "1",
+        PYTHONPATH: witness.directory,
+      },
+    },
+  );
+  assert.deepEqual(await witness.read(), [
+    stdout.trim(),
+    createHash("sha256").update(script).digest("hex"),
+  ]);
+});
 
 const sse = (events: readonly Item[]) =>
   events

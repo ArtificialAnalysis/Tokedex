@@ -72,63 +72,6 @@
       },
       "status": 200
     },
-    "gemini-4-argon": {
-      "body": {
-        "candidates": [
-          {
-            "content": {
-              "parts": [
-                {
-                  "text": "AA_MATRIX_TOOL_731\n\n97 is prime."
-                },
-                {
-                  "text": "",
-                  "thoughtSignature": "MOCKENC:e727b4b49abfa8180"
-                }
-              ],
-              "role": "model"
-            },
-            "finishReason": "STOP"
-          }
-        ],
-        "modelVersion": "gemini-4-argon",
-        "responseId": "resp_mock_e727b4b49abfa818",
-        "usageMetadata": {
-          "cacheTokensDetails": [
-            {
-              "modality": "TEXT",
-              "tokenCount": 13382
-            }
-          ],
-          "cachedContentTokenCount": 0,
-          "candidatesTokenCount": 0,
-          "candidatesTokensDetails": [
-            {
-              "modality": "TEXT",
-              "tokenCount": 0
-            }
-          ],
-          "promptTokenCount": 0,
-          "promptTokensDetails": [
-            {
-              "modality": "TEXT",
-              "tokenCount": 0
-            }
-          ],
-          "serviceTier": "standard",
-          "totalTokenCount": 0
-        }
-      },
-      "request_parameters": {
-        "generationConfig": {
-          "maxOutputTokens": 16000,
-          "thinkingConfig": {
-            "thinkingLevel": "medium"
-          }
-        }
-      },
-      "status": 200
-    },
     "gemini-4-carbon": {
       "body": {
         "candidates": [

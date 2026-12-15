@@ -15,7 +15,7 @@ import { FIXTURE_PROVIDER_KEY } from './corpus.fixtures.js';
 import type { DifferentialFamily } from './differential-cases.fixtures.js';
 import type { ReferenceRun } from './gateway.fixtures.js';
 import { pickSpanningResponsesGroup } from './selection.js';
-import { nativeFixture } from './upstream.fixtures.js';
+import { nativeFixture, nativeToolFixture } from './upstream.fixtures.js';
 
 const chat = 'openai.chat-completions';
 const responses = 'openai.responses';
@@ -136,6 +136,33 @@ function routingCases(): RoutingCases {
     fixtures: [success(alternate), success(alternate)],
   }, true, [otherHost, otherHost], undefined, { credentials: otherCredentials });
 
+  // A stored turn keeps the transport that served it, whatever readiness would pick now, and only its own Groups take it.
+  const pinnedToOther = { providers: [otherHost.providerId], nativeHeaders: { 'x-tokedex-provider': otherHost.providerId } };
+  scenario('a stored turn on the alternate transport stays there while the primary is ready', {
+    steps: [{ ...respond(namedSource.publicModelId, { store: true }), ...pinnedToOther }, respond(namedSource.publicModelId, { previous_response_id: '$previous' })],
+    fixtures: [success(alternate), success(alternate)],
+  }, true, [otherHost, otherHost]);
+  // A tool handle belongs to the Group that issued it: another model's request carrying it is refused,
+  // even on the same provider, and never dispatched with the stored signature.
+  const chatSource = select(chat, (group) => group.routing.whenUnavailableGroupId !== undefined);
+  const chatOther = select(chat, (group) => group.routing.whenUnavailableGroupId !== undefined && group.publicModelId !== chatSource.publicModelId);
+  const alternateOf = (group: any) => compiled.deploymentGroups.find((row: any) => row.groupId === group.routing.whenUnavailableGroupId);
+  const [custodian] = hosts(alternateOf(chatSource));
+  const [otherCustodian] = hosts(alternateOf(chatOther));
+  retained.add(chatSource.groupId);
+  retained.add(chatOther.groupId);
+  const lookup = { type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'], additionalProperties: false } } };
+  const pinTo = (host: any) => ({ providers: [host.providerId], nativeHeaders: { 'x-tokedex-provider': host.providerId } });
+  const issued = { ...chatCall(chatOther.publicModelId, { tools: [lookup] }), ...pinTo(otherCustodian) };
+  const carried = chatCall(chatSource.publicModelId, { tools: [lookup], messages: [...issued.input.messages,
+    { role: 'assistant', content: null, tool_calls: [{ id: '$nativeCallId', type: 'function', function: { name: 'lookup', arguments: '{"key":"value"}' } }] },
+    { role: 'tool', tool_call_id: '$nativeCallId', content: 'fixture answer' }] });
+  scenario("a tool handle from another model's Group is refused before dispatch", {
+    steps: [issued, { ...carried, ...pinTo(custodian) }],
+    fixtures: [nativeToolFixture({ dialect: alternateOf(chatOther).operation.providerDialectId, upstreamModelId: otherCustodian.upstreamModelId }, false),
+      success(alternateOf(chatOther))],
+  }, false, [otherCustodian]);
+
   const multi = select(responses, (g, ds) => g.operation.providerDialectId === chat && ds.length >= 3
     && g.routingStrategy.routingStrategyId === 'routing.ordered.v1' && new Set(ds.map((d) => d.providerId)).size === ds.length);
   // Cross-group fallback is not combined with follow-up retries, so the siblings use a strategy without them.
@@ -230,6 +257,38 @@ function routingCases(): RoutingCases {
   scenario('provider filter excludes a deployment that cannot send the measured effort', {
     ...respond(rankedModel), providers: [denied.providerId], nativeHeaders: { 'x-tokedex-provider': denied.providerId }, fixtures: [],
   }, false, []);
+
+  // A Group offers every effort some member admits. When the only reachable member binds no effort,
+  // an effort is refused before dispatch, in both modes, naming what the reachable members admit.
+  const bindsEffort = (g: any, d: any): boolean => d.operations.find((op: any) => op.operationId === g.operation.operationId)?.effectiveBehaviorBindings
+    .flatMap((binding: any) => binding.parameterBindings).some((p: any) => p.parameterId === 'reasoning.effort');
+  const mixed = select(chat, (g, ds) => ds.some((d) => bindsEffort(g, d)) && ds.some((d) => !bindsEffort(g, d)));
+  const [unbound] = hosts(mixed).filter((d) => !bindsEffort(mixed, d));
+  const exactEffort = ['low', 'medium', 'high', 'max'].find((value) => hosts(mixed).some((d) => accepts(mixed, d, value)))!;
+  retained.add(mixed.groupId);
+  for (const fidelity of ['strict', 'best_effort']) {
+    scenario(`an effort no reachable member admits is refused under ${fidelity}`, {
+      ...chatCall(mixed.publicModelId, { reasoning_effort: exactEffort }), fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity }, fixtures: [],
+    }, false, [], (run) => assert.match(outcomeText(run), /reasoning-effort-value-unadmitted|reasoning effort/iu),
+    { credentials: { [unbound.credentialResolverRef.reference]: FIXTURE_PROVIDER_KEY } });
+  }
+
+  // The reachable member binds a narrower set of efforts: the refusal names that set.
+  const EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+  const narrowerOnly = (g: any, ds: any[]): [any, string] | undefined => {
+    for (const narrow of ds.filter((d) => bindsEffort(g, d))) {
+      const effort = EFFORTS.find((value) => !accepts(g, narrow, value) && ds.some((d) => d !== narrow && accepts(g, d, value)));
+      if (effort !== undefined) return [narrow, effort];
+    }
+    return undefined;
+  };
+  const narrowed = select(chat, (g, ds) => narrowerOnly(g, ds) !== undefined);
+  const [narrow, wider] = narrowerOnly(narrowed, hosts(narrowed))!;
+  retained.add(narrowed.groupId);
+  scenario('an effort only an unreachable member admits is refused, naming the reachable member\'s efforts', {
+    ...chatCall(narrowed.publicModelId, { reasoning_effort: wider }), fixtures: [],
+  }, false, [], (run) => assert.match(outcomeText(run), /reasoning effort/iu),
+  { credentials: { [narrow.credentialResolverRef.reference]: FIXTURE_PROVIDER_KEY } });
 
   const bestEffort = select(responses, (g) => g.operation.providerDialectId === google && g.operation.fidelityAdmission?.defaultMode === 'best_effort'
     && g.operation.fidelityAdmission.degradationDecisions.some((d: any) => d.degradationId === 'drop-reasoning-summary'));

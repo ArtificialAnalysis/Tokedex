@@ -69,6 +69,13 @@ struct RecordedTransport {
 }
 
 fn native_call_id(value: &Value) -> Option<Value> {
+    if matches!(
+        value["type"].as_str(),
+        Some("function_call" | "custom_tool_call")
+    ) && value["call_id"].is_string()
+    {
+        return Some(value["call_id"].clone());
+    }
     if value["type"] == "tool_use" && value["id"].is_string() {
         return Some(value["id"].clone());
     }

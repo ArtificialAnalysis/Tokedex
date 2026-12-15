@@ -9,12 +9,12 @@ const VECTOR = JSON.parse(readFileSync(new URL('../../../../../conformance/vecto
   readonly bindings: Readonly<Record<string, WorkloadIdentityProfile & { readonly providerId: string; readonly origin: string }>>;
   readonly principals: readonly { readonly name: string; readonly exchange: WorkloadIdentityExchange; readonly text: string; readonly expected: { readonly source: string; readonly ids: Record<string, string> } | { readonly refused: string } }[];
   readonly scripts: readonly {
-    readonly name: string; readonly binding: string; readonly singleUse: boolean; readonly profile: { readonly type: 'bearer' | 'api-key'; readonly header: string }; readonly principal: string;
+    readonly name: string; readonly binding: string; readonly origin: string; readonly tokenUrl: string; readonly singleUse: boolean; readonly profile: { readonly type: 'bearer' | 'api-key'; readonly header: string }; readonly principal: string;
     readonly startMs: number; readonly tokenPrefix: string; readonly expiresIn: number; readonly requestHeaders: Readonly<Record<string, string>>;
     readonly steps: readonly {
-      readonly advanceMs: number; readonly token?: string; readonly restart?: boolean; readonly issuerStatus?: number; readonly issuerFailure?: 'network'; readonly readMs?: number;
+      readonly advanceMs: number; readonly token?: string; readonly restart?: boolean; readonly issuerStatus?: number; readonly issuerBody?: string; readonly issuerFailure?: 'network'; readonly readMs?: number;
       readonly exchange: { readonly headers: Record<string, string>; readonly body: unknown } | null;
-      readonly sent?: Readonly<Record<string, string>>; readonly refused?: 'credential-fault';
+      readonly sent?: Readonly<Record<string, string>>; readonly refused?: 'credential-fault' | 'service-unavailable' | 'rate-limit';
     }[];
   }[];
 };
@@ -38,14 +38,16 @@ for (const script of VECTOR.scripts) {
     const accepted = new Set<string>();
     let exchanged: { headers: Record<string, string>; body: unknown } | null = null;
     const issuer: typeof fetch = async (url, init) => {
-      assert.equal(String(url), binding.tokenEndpoint);
+      assert.equal(String(url), script.tokenUrl);
       count++;
-      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      const headers = Object.fromEntries(new Headers(init?.headers));
+      const body = (headers['content-type'] === 'application/x-www-form-urlencoded'
+        ? Object.fromEntries(new URLSearchParams(String(init?.body))) : JSON.parse(String(init?.body))) as Record<string, unknown>;
       assert.equal(exchanged, null, 'one exchange per step');
-      exchanged = { headers: Object.fromEntries(new Headers(init?.headers)), body };
-      const assertion = String(body['subject_token'] ?? body['assertion']);
+      exchanged = { headers, body };
+      const assertion = String(body['subject_token'] ?? body['assertion'] ?? body['client_assertion']);
       if (step.issuerFailure === 'network') throw new TypeError('connection reset');
-      if (step.issuerStatus !== undefined) return new Response('{"error":"fixture"}', { status: step.issuerStatus });
+      if (step.issuerStatus !== undefined) return new Response(step.issuerBody ?? '{"error":"fixture"}', { status: step.issuerStatus, headers: { 'content-type': 'application/json' } });
       if (script.singleUse && accepted.has(assertion)) return new Response('{"error":"fixture"}', { status: 401 });
       accepted.add(assertion);
       return Response.json({ access_token: `${script.tokenPrefix}${count}`, token_type: 'Bearer', expires_in: script.expiresIn,
@@ -65,11 +67,12 @@ for (const script of VECTOR.scripts) {
       const authorize = process.registry.authorizer(script.profile, { tenantId: 'tenant', providerTenantId: 'default', reference: 'KEY' }, {
         candidateId: 'KEY', read: () => { throw new Error('unset'); }, readIfSet: () => undefined, readCompanion: (name) => name === binding.reference ? script.principal : undefined,
       }, profile);
-      const result = requestAuthorization(authorize, binding.origin).headers({ method: 'POST', url: `${binding.origin}/v1/fixture`, headers: script.requestHeaders, body: '{}' }, new AbortController().signal);
+      const result = requestAuthorization(authorize, script.origin).headers({ method: 'POST', url: `${script.origin}/v1/fixture`, headers: script.requestHeaders, body: '{}' }, new AbortController().signal);
       if (step.refused === undefined) assert.deepEqual(await result, step.sent, `step ${index}`);
       else {
-        await assert.rejects(result, (error) => error instanceof RouterError && error.data.kind === 'Provider' && error.data.subkind === 'Authentication'
-          && (error.data as { credentialFault?: boolean }).credentialFault === true, `step ${index}`);
+        const subkind = { 'credential-fault': 'Authentication', 'service-unavailable': 'ServiceUnavailable', 'rate-limit': 'RateLimit' }[step.refused];
+        await assert.rejects(result, (error) => error instanceof RouterError && error.data.kind === 'Provider' && error.data.subkind === subkind
+          && ((error.data as { credentialFault?: boolean }).credentialFault === true) === (step.refused === 'credential-fault'), `step ${index}`);
       }
       await process.minter.settled();
       assert.deepEqual(exchanged, step.exchange, `step ${index} exchange`);

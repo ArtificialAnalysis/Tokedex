@@ -38,6 +38,7 @@ import {
 import { assertWireRequestBounds, WireParseError } from '../shared/errors.js';
 import { AUDIO_FORMATS, audioFormatMediaType, openAiAudioFormat } from '../shared/audio-format.js';
 import { parseBase64DataUrl } from '../shared/data-url.js';
+import { base64FromUtf8, utf8FromBase64 } from '../shared/wire.js';
 import { assertResponsesInputReplay } from './input-replay.js';
 import { mergeExtension, textToWire, toolChoiceToWire } from './wire-common.js';
 
@@ -69,6 +70,10 @@ const BEDROCK_REDACTED_REASONING_ENVELOPE = 'tokedex.bedrock-redacted-reasoning.
 // the item into its next turn, so it gets this exact marker, which carries
 // nothing and is dropped when it comes back.
 const NO_REPLAY_STATE_MARKER = 'tokedex.no-replay-state.v1:';
+// Some Messages hosts return visible thinking without a signature. Responses
+// clients can echo only encrypted_content, losing both the text and the id.
+// Carry exactly that public history. It confers no provider state or trust.
+const UNSIGNED_THINKING = 'tokedex.unsigned-thinking.v1:';
 
 // Opaque encrypted content (OpenAI's, or any not in a router envelope) that
 // looks like a router envelope, or like this escape, rides in this escape and
@@ -76,7 +81,7 @@ const NO_REPLAY_STATE_MARKER = 'tokedex.no-replay-state.v1:';
 const OPAQUE_ENCRYPTED_CONTENT_ENVELOPE = 'tokedex.opaque-encrypted-content.v1:';
 const RESERVED_ENCRYPTED_CONTENT_NAMESPACES = [
   ANTHROPIC_THINKING_ENVELOPE, MINIMAX_THINKING_ENVELOPE, ANTHROPIC_REDACTED_THINKING_ENVELOPE, XAI_REASONING_ENVELOPE,
-  BEDROCK_REASONING_ENVELOPE, BEDROCK_REDACTED_REASONING_ENVELOPE, OPAQUE_ENCRYPTED_CONTENT_ENVELOPE, NO_REPLAY_STATE_MARKER,
+  BEDROCK_REASONING_ENVELOPE, BEDROCK_REDACTED_REASONING_ENVELOPE, OPAQUE_ENCRYPTED_CONTENT_ENVELOPE, NO_REPLAY_STATE_MARKER, UNSIGNED_THINKING,
 ].map((envelope) => envelope.slice(0, -'v1:'.length));
 
 function publicOpaqueEncryptedContent(value: string): string {
@@ -101,6 +106,35 @@ function withoutNoReplayStateMarker(encryptedContent: string | null | undefined,
   if (encryptedContent !== NO_REPLAY_STATE_MARKER) throw new WireParseError(`${path}.encrypted_content: malformed no-replay-state marker`);
   if (id === undefined || !isRouterReasoningId(id)) throw new WireParseError(`${path}.encrypted_content: no-replay-state marker on a reasoning item the router did not issue`);
   return undefined;
+}
+
+function unsignedThinkingEnvelope(id: string, text: string): string {
+  return UNSIGNED_THINKING + base64FromUtf8(JSON.stringify([id, text]));
+}
+
+function restoreUnsignedThinking(value: Record<string, unknown>, path: string): Record<string, unknown> {
+  const carrier = value['encrypted_content'];
+  if (value['type'] !== 'reasoning' || typeof carrier !== 'string' || !carrier.startsWith(UNSIGNED_THINKING.slice(0, -'v1:'.length))) return value;
+  const invalid = () => new WireParseError(`${path}.encrypted_content: invalid unsigned thinking echo`);
+  if (!carrier.startsWith(UNSIGNED_THINKING)) throw invalid();
+  let pair: unknown;
+  try { pair = JSON.parse(utf8FromBase64(carrier.slice(UNSIGNED_THINKING.length))); } catch { throw invalid(); }
+  if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || !isRouterReasoningId(pair[0])
+    || typeof pair[1] !== 'string' || pair[1] === '' || (value['id'] !== undefined && value['id'] !== pair[0])) throw invalid();
+  const [id, text] = pair;
+  if (unsignedThinkingEnvelope(id, text) !== carrier) throw invalid();
+  for (const [key, type] of [['content', 'reasoning_text'], ['summary', 'summary_text']] as const) {
+    const parts = value[key];
+    if (parts === undefined) continue;
+    if (!Array.isArray(parts)) throw invalid();
+    const echo = parts.map((part) => {
+      const item = object(part, `${path}.${key}`);
+      if (item['type'] !== type || typeof item['text'] !== 'string' || Object.keys(item).length !== 2) throw invalid();
+      return item['text'];
+    }).join('');
+    if (echo !== '' && echo !== text) throw invalid();
+  }
+  return { ...value, id, content: [{ type: 'reasoning_text', text }], summary: [], encrypted_content: undefined };
 }
 
 function envelopedReplayState(encryptedContent: string | null | undefined) {
@@ -582,7 +616,7 @@ function inputItemFromWire(
   secrets: SensitiveValueRegistry,
   path: string,
 ): InputItem {
-  const value = object(raw, path);
+  const value = restoreUnsignedThinking(object(raw, path), path);
   // OpenAI accepts input-message objects in the compact `{ role, content }`
   // form. Native SDK clients use that form for user messages. It is
   // semantically identical to `type: "message"`; synthesize only that
@@ -1040,6 +1074,7 @@ function toolToWire(tool: ToolDefinition, path: string): unknown {
 export interface ResponsesEgressOptions {
   /** The request's include named reasoning.encrypted_content. */
   readonly encryptedReasoningRequested?: boolean;
+  readonly providerDialectId?: string;
 }
 
 function outputItemToWire(item: OutputItem, path: string, options: ResponsesEgressOptions = {}): unknown {
@@ -1068,8 +1103,11 @@ function outputItemToWire(item: OutputItem, path: string, options: ResponsesEgre
     }
     const opaque = item.encryptedContent ?? (state?.type === 'openai.reasoning' ? state.encryptedContent : undefined);
     const stateless = options.encryptedReasoningRequested === true && state === undefined && item.encryptedContent == null && isRouterReasoningId(item.id);
+    const unsigned = stateless && options.providerDialectId === 'anthropic.messages' && item.summary.length === 0
+      && item.content.length === 1 && item.content[0]!.text !== '' && item.content[0]!.providerState === undefined;
     const encryptedContent = typeof opaque === 'string' ? publicOpaqueEncryptedContent(opaque)
       : opaque ?? (state !== undefined && state.type !== 'openai.reasoning' ? envelopedEncryptedContent(state)
+        : unsigned ? unsignedThinkingEnvelope(item.id, item.content[0]!.text)
         : stateless ? NO_REPLAY_STATE_MARKER : undefined);
     const summary = item.summary.length > 0
       ? item.summary
@@ -1135,6 +1173,7 @@ function outputItemToWire(item: OutputItem, path: string, options: ResponsesEgre
   const internal = item as unknown as Record<string, unknown>;
   const {
     assistantMessageId: _assistantMessageId,
+    idSource: _idSource,
     extensions: _extensions,
     providerState: replayState,
     ...rest

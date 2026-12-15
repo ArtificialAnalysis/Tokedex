@@ -104,9 +104,10 @@ fn fixture(budget: usize) -> Fixture {
         {
             return None;
         }
-        deployments
-            .iter()
-            .find(|d| d["deploymentId"] == member["deploymentIds"][0])
+        // Both endpoints must be ready with the fixture key alone.
+        deployments.iter().find(|d| {
+            d["deploymentId"] == member["deploymentIds"][0] && d["slotResolverRefs"].is_null()
+        })
     };
     // Installed public groups rank their members, so the witness rebinds one to the
     // installed ordered strategy and leads with two independently credentialed candidates.

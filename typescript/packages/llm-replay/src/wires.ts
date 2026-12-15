@@ -416,6 +416,7 @@ const PROVIDER_WIRES: readonly ProviderWireEntry[] = Object.freeze([
   bearerJsonWire("coreweave", "COREWEAVE_API_KEY", "https://api.inference.wandb.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("kimi", "MOONSHOT_API_KEY", "https://api.moonshot.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("baseten", "BASETEN_API_KEY", "https://inference.baseten.co", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
+  bearerMessagesWire("baseten", "BASETEN_API_KEY", "https://inference.baseten.co", "/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   bearerJsonWire("togetherai", "TOGETHERAI_API_KEY", "https://api.together.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   // MiniMax serves its own models on the Anthropic Messages wire, under /anthropic.
   messagesWire("minimax", "MINIMAX_API_KEY", "https://api.minimax.io", "/anthropic/v1/messages", /^(?!local-provider-stub$)\S{20,}$/u),
@@ -432,6 +433,7 @@ const PROVIDER_WIRES: readonly ProviderWireEntry[] = Object.freeze([
   bearerJsonWire("mistral", "MISTRAL_API_KEY", "https://api.mistral.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("parasail", "PARASAIL_API_KEY", "https://api.parasail.io", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("gmi", "GMI_API_KEY", "https://api.gmi-serving.com", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
+  bearerMessagesWire("gmi", "GMI_API_KEY", "https://api.gmi-serving.com", "/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   bearerJsonWire("makora", "MAKORA_API_KEY", "https://inference.makora.com", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("crusoe", "CRUSOE_API_KEY", "https://managed-inference-api-proxy.crusoecloud.com", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("alibaba", "DASHSCOPE_API_KEY", "https://dashscope-intl.aliyuncs.com", "/compatible-mode/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
@@ -447,16 +449,20 @@ const PROVIDER_WIRES: readonly ProviderWireEntry[] = Object.freeze([
   bearerJsonWire("agnes-ng", "AGNES_API_KEY", "https://apihub.agnes-ai.com", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("arcee", "ARCEE_API_KEY", "https://api.arcee.ai", "/api/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("friendli-ai", "FRIENDLI_AI_API_KEY", "https://api.friendli.ai", "/serverless/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
+  bearerMessagesWire("friendli-ai", "FRIENDLI_AI_API_KEY", "https://api.friendli.ai", "/serverless/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   bearerJsonWire("hyperbolic", "HYPERBOLIC_API_KEY", "https://api.hyperbolic.ai", "/inference/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("inco", "INCO_API_KEY", "https://api.inco.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("tencent", "TENCENT_API_KEY", "https://tokenhub-intl.tencentcloudmaas.com", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("liquid-ai", "LIQUID_API_KEY", "https://api.liquid.ai", "/openai/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("meta", "META_API_KEY", "https://api.meta.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
+  // And on the Anthropic Messages wire, at the same host, with the same bearer key.
+  bearerMessagesWire("meta", "META_API_KEY", "https://api.meta.ai", "/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   bearerJsonWire("modular", "MODULAR_API_KEY", "https://api.modular.com", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("reka-ai", "REKA_API_KEY", "https://api.reka.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("sarvam", "SARVAM_API_KEY", "https://api.sarvam.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("upstage", "UPSTAGE_API_KEY", "https://api.upstage.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("verda", "VERDA_API_KEY", "https://inference.verda.com", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
+  bearerMessagesWire("verda", "VERDA_API_KEY", "https://inference.verda.com", "/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   // Account-scoped hosts: the seed path keeps the template (URL-encoded, as a parsed URL holds it); the
   // compiled recorder replaces it with the validated runtime origin and exact path.
   bearerJsonWire("cloudflare", "CLOUDFLARE_WORKERS_AI_API_KEY", "https://api.cloudflare.com",

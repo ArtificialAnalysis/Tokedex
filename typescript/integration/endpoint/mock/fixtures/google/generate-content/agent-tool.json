@@ -88,63 +88,6 @@
       },
       "status": 200
     },
-    "gemini-4-argon": {
-      "body": {
-        "candidates": [
-          {
-            "content": {
-              "parts": [
-                {
-                  "functionCall": {
-                    "args": {
-                      "command": "printf AA_MATRIX_TOOL_731",
-                      "description": "Print AA_MATRIX_TOOL_731"
-                    },
-                    "id": "call_922162491384866649",
-                    "name": "bash"
-                  },
-                  "thoughtSignature": "MOCKENC:5547300ae37e391c0"
-                },
-                {
-                  "text": ""
-                }
-              ],
-              "role": "model"
-            },
-            "finishReason": "STOP"
-          }
-        ],
-        "modelVersion": "gemini-4-argon",
-        "responseId": "resp_mock_5547300ae37e391c",
-        "usageMetadata": {
-          "candidatesTokenCount": 0,
-          "candidatesTokensDetails": [
-            {
-              "modality": "TEXT",
-              "tokenCount": 0
-            }
-          ],
-          "promptTokenCount": 0,
-          "promptTokensDetails": [
-            {
-              "modality": "TEXT",
-              "tokenCount": 0
-            }
-          ],
-          "serviceTier": "standard",
-          "totalTokenCount": 0
-        }
-      },
-      "request_parameters": {
-        "generationConfig": {
-          "maxOutputTokens": 16000,
-          "thinkingConfig": {
-            "thinkingLevel": "medium"
-          }
-        }
-      },
-      "status": 200
-    },
     "gemini-4-carbon": {
       "body": {
         "candidates": [

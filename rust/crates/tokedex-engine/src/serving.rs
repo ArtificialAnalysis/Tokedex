@@ -298,11 +298,11 @@ impl CompiledEngine {
                             value = stopped;
                         }
                         tokedex_core::errors::redact_error_detail(&mut value, &sensitive_values);
-                        tokedex_codecs::canonical::project_native_response(
+                        tokedex_codecs::canonical::project_admitted_response(
                             &mut value,
-                            &policy.provider,
-                            &policy.dialect,
+                            &policy,
                             &prepared.request,
+                            &fidelity,
                         )?;
                         *response = CanonicalResponse::from_value(value)?;
                         if policy.dialect == "google.generate-content" {
@@ -333,11 +333,11 @@ impl CompiledEngine {
                     invalid_response(&native.provider, &native.model, "invalid response")
                 })?;
                 tokedex_core::errors::redact_error_detail(&mut response, &sensitive_values);
-                tokedex_codecs::canonical::project_native_response(
+                tokedex_codecs::canonical::project_admitted_response(
                     &mut response,
-                    &policy.provider,
-                    &policy.dialect,
+                    &policy,
                     &prepared.request,
+                    &fidelity,
                 )
                 .map_err(|error| canonical_decode_error(error, &native.provider, &native.model))?;
                 let mut response = CanonicalResponse::from_value(response).map_err(|error| {
@@ -396,6 +396,7 @@ impl CompiledEngine {
                         target,
                         prepared.native_client && !prepared.chat && tool_custody.is_none(),
                         &prepared.request,
+                        fidelity.policy,
                     );
                     for response in &mut result.responses {
                         projection.response(response);
@@ -637,10 +638,10 @@ impl CompiledEngine {
                     }
                 };
                 let mut decoder = NativeStreamDecoder::new(policy.clone(), policy.model.clone())
-                    .with_request(&prepared.request)
+                    .with_admitted_request(&prepared.request, &fidelity)
                     .for_google_serving(!chat && options.client_dialect.is_some());
                 let mut model_decoder = invocation.then(|| NativeModelStreamDecoder::new(policy.clone(), policy.model.clone()).for_google_serving());
-                let mut projection = ResponseProjection::new(&engine, target, prepared.native_client && !prepared.chat && tool_custody.is_none(), &prepared.request);
+                let mut projection = ResponseProjection::new(&engine, target, prepared.native_client && !prepared.chat && tool_custody.is_none(), &prepared.request, fidelity.policy);
                 let mut pending_invocation = Vec::new();
                 // Bedrock InvokeModel streams AWS event-stream chunks, each one Messages event.
                 let frames: futures::stream::BoxStream<'static, Result<tokedex_core::sse::SseEvent, RouterError>> =
@@ -929,7 +930,7 @@ impl CompiledEngine {
                 };
                 let response = match stop.as_ref().and_then(|stop| stop.finish(&response)) {
                     Some(mut stopped) => {
-                        tokedex_codecs::canonical::project_native_response(&mut stopped, &policy.provider, &policy.dialect, &prepared.request)
+                        tokedex_codecs::canonical::project_admitted_response(&mut stopped, &policy, &prepared.request, &fidelity)
                             .map_err(|error| canonical_decode_error(error, &native.provider, &native.model))?;
                         stopped
                     }

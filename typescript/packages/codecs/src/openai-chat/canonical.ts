@@ -1023,6 +1023,7 @@ function stateIssue(
 function contentPartProjectionIssues(
   part: OutputContentPart,
   path: string,
+  publicWire = false,
 ): FidelityIssue[] {
   if (hasForeignExtensions(part))
     return [unsupported(`${path}.extensions`, "content extensions")];
@@ -1032,7 +1033,7 @@ function contentPartProjectionIssues(
   // signed tool-call carrier is unaffected.
   if (part.type === "output_text") {
     const issues: FidelityIssue[] = [];
-    if (part.annotations.length > 0)
+    if (part.annotations.some((annotation) => !publicWire || annotation.type !== "url_citation"))
       issues.push(unsupported(`${path}.annotations`, "annotations"));
     // Token logprobs have an exact Chat carrier when the verbatim OpenAI
     // object rode along in the dialect extension, or when every token has
@@ -1054,6 +1055,14 @@ function contentPartProjectionIssues(
 
 function itemProjectionIssues(item: OutputItem, path: string, publicWire = false): FidelityIssue[] {
   const issues: FidelityIssue[] = [];
+  if (publicWire && item.type === "web_search_call") {
+    // The query-count marker is for billing, not client replay.
+    const google = item.extensions?.["google.gemini"];
+    if (hasExtensions(item) && !(google?.toolType === "GOOGLE_SEARCH_WEB"
+      && Object.keys(google).length === 1 && Object.keys(item.extensions ?? {}).length === 1))
+      issues.push(unsupported(`${path}.extensions`, "item extensions"));
+    return issues;
+  }
   if (hasExtensions(item))
     issues.push(unsupported(`${path}.extensions`, "item extensions"));
   if (publicWire && item.type === "custom_tool_call") {
@@ -1107,7 +1116,7 @@ function itemProjectionIssues(item: OutputItem, path: string, publicWire = false
       let hasRefusal = false;
       item.content.forEach((part, index) =>
         issues.push(
-          ...contentPartProjectionIssues(part, `${path}.content[${index}]`),
+          ...contentPartProjectionIssues(part, `${path}.content[${index}]`, publicWire),
         ),
       );
       for (const part of item.content) {
@@ -1173,6 +1182,7 @@ export function chatProjectionIssues(
     );
   let lane = 0;
   let signedReasoningItems = 0;
+  const searched = response.output.some((item) => item.type === "web_search_call" && item.status === "completed");
   response.output.forEach((item, outputIndex) => {
     const path = `$.responses[0].output[${outputIndex}]`;
     if (item.type === "reasoning") {
@@ -1198,6 +1208,10 @@ export function chatProjectionIssues(
           fidelity: "unsupported",
         });
       lane = 1;
+      if (publicWire && !searched && typeof item.content !== "string" && item.content.some((part) =>
+        part.type === "output_text" && part.annotations.some((annotation) => annotation.type === "url_citation"))) {
+        issues.push(unsupported(path, "URL citation without a completed hosted search"));
+      }
       issues.push(...itemProjectionIssues(item, path, publicWire));
       return;
     }
@@ -1206,7 +1220,9 @@ export function chatProjectionIssues(
       issues.push(...itemProjectionIssues(item, path, publicWire));
       return;
     }
-    issues.push(...itemProjectionIssues(item, path));
+    if (publicWire && item.type === "web_search_call" && item.status !== "completed" && item.status !== "failed")
+      issues.push(unsupported(path, "unfinished web search"));
+    issues.push(...itemProjectionIssues(item, path, publicWire));
   });
   if (signedReasoningItems > 1) {
     issues.push(
@@ -1249,10 +1265,9 @@ export function encodeChatSdkResponse(
 }
 
 /**
- * SDK-only projection. Unlike the public Chat projection it may carry an
- * ordered canonical replay turn, while the ordinary Chat fields stay the
- * familiar convenience views. HTTP codecs intentionally continue to call the
- * strict `encodeChatSdkResponse` above.
+ * The SDK can carry an ordered canonical replay turn beside the ordinary
+ * Chat fields. Public Chat validates its own wire projection first and
+ * uses only the shared fields, never the replay turn.
  */
 export function encodeReplayableChatSdkResponse(
   result: ModelInvocationResult,
@@ -1752,7 +1767,7 @@ function createChatStreamProjector(replayable: boolean, publicWire: boolean) {
             `$.stream.output[${event.outputIndex}].content[${event.contentIndex}]`,
           );
           const path = `$.stream.output[${event.outputIndex}].content[${event.contentIndex}]`;
-          const issues = contentPartProjectionIssues(event.part, path);
+          const issues = contentPartProjectionIssues(event.part, path, publicWire);
           if (issues.length > 0) throw new FidelityError(issues);
           if (event.part.type === "output_text") {
             if (
@@ -2155,6 +2170,20 @@ function createChatStreamProjector(replayable: boolean, publicWire: boolean) {
             state.toolArguments = true;
           break;
         }
+        // Chat returns citations with the answer, once every text part and
+        // source has arrived. Progress never becomes a client tool request.
+        case "response.output_text.annotation.added":
+          if (!publicWire || event.annotation.type !== "url_citation"
+            || stateFor(event.itemId, event.outputIndex, "$.stream").item.type !== "message")
+            return projectionError("$.stream", event.type, "Chat has no lossless carrier for this annotation");
+          deltas = [];
+          break;
+        case "response.hosted_tool.progress":
+          if (!publicWire || event.family !== "web_search_call"
+            || stateFor(event.itemId, event.outputIndex, "$.stream").item.type !== "web_search_call")
+            return projectionError("$.stream", event.type, "Chat has no lossless carrier for this hosted tool");
+          deltas = [];
+          break;
         case "response.mcp_call_arguments.delta":
         case "response.mcp_call_arguments.done":
         case "response.code_interpreter_call_code.delta":
@@ -2163,8 +2192,6 @@ function createChatStreamProjector(replayable: boolean, publicWire: boolean) {
         case "response.audio.done":
         case "response.audio.transcript.delta":
         case "response.audio.transcript.done":
-        case "response.output_text.annotation.added":
-        case "response.hosted_tool.progress":
         case "opaque":
         case "error":
           return projectionError(
@@ -2180,8 +2207,10 @@ function createChatStreamProjector(replayable: boolean, publicWire: boolean) {
             if (issues.length > 0) throw new FidelityError(issues);
             deltas = [];
             for (const state of items.values()) {
-              if (state.item.type !== "custom_tool_call") continue;
               const item = event.response.output[state.outputIndex];
+              if (state.item.type === "web_search_call" && (item?.type !== "web_search_call" || item.id !== state.item.id))
+                projectionError("$.stream.response.output", "search identity changed");
+              if (state.item.type !== "custom_tool_call") continue;
               if (item === undefined || item.type !== "custom_tool_call" ||
                   item.id !== state.item.id || item.callId !== state.item.callId ||
                   item.name !== state.item.name)

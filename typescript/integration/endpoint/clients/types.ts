@@ -27,10 +27,6 @@ export type ModelSettings = {
   /** The reasoning summary to ask for; `none` where the model takes none. */
   reasoningSummary: string;
   maxOutputTokens?: number;
-  /** Codex offers its sub-agents, which it lists behind a tool search on the models it knows. */
-  subAgents: boolean;
-  /** The deployment needs an explicit choice whenever tools are offered. */
-  requiresExplicitToolChoice?: true;
 };
 
 export type ExecutionContext = ClientTools & {
@@ -46,8 +42,6 @@ export type ExecutionContext = ClientTools & {
   reasoningEffort?: string;
   /** Only the live sweep's: a fixture's agents run with the suite's own. */
   modelSettings?: ModelSettings;
-  /** A missed live shell turn can retry by reading its output from a file. */
-  retryShellReadback?: true;
   /** Random value available only by reading the live smoke test’s workspace. */
   toolReceipt?: string;
   signal?: AbortSignal;

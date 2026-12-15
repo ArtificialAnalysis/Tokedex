@@ -95,59 +95,6 @@
       },
       "status": 200
     },
-    "gemini-4-argon": {
-      "body": {
-        "candidates": [
-          {
-            "content": {
-              "parts": [
-                {
-                  "functionCall": {
-                    "args": {
-                      "paths": [],
-                      "reason": "AA_MATRIX_TOOL_731"
-                    },
-                    "id": "call_10911095919713661432",
-                    "name": "finish"
-                  },
-                  "thoughtSignature": "MOCKENC:9cc77884074fe2fb0"
-                }
-              ],
-              "role": "model"
-            },
-            "finishMessage": "Model generated function call(s).",
-            "finishReason": "STOP",
-            "index": 0
-          }
-        ],
-        "modelVersion": "gemini-4-argon",
-        "responseId": "resp_mock_9cc77884074fe2fb",
-        "usageMetadata": {
-          "candidatesTokenCount": 0,
-          "candidatesTokensDetails": [
-            {
-              "modality": "TEXT",
-              "tokenCount": 0
-            }
-          ],
-          "promptTokenCount": 0,
-          "promptTokensDetails": [
-            {
-              "modality": "TEXT",
-              "tokenCount": 0
-            }
-          ],
-          "serviceTier": "standard",
-          "totalTokenCount": 0
-        }
-      },
-      "request_parameters": {
-        "generationConfig": {
-          "maxOutputTokens": 2048
-        }
-      },
-      "status": 200
-    },
     "gemini-4-carbon": {
       "body": {
         "candidates": [

@@ -1,13 +1,8 @@
-import { randomInt } from "node:crypto";
-import { chmod, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { TOOL_MARKER } from "../config/markers.ts";
-import {
-  COMPACTION_OUTPUT_LIMIT_BYTES,
-  PROCESS_TIMEOUT_MS,
-} from "../config/timeouts.ts";
+import { PROCESS_TIMEOUT_MS } from "../config/timeouts.ts";
 import { MatrixError } from "../errors.ts";
 import {
   HEADLESS_AGENT_CLIENTS,
@@ -15,7 +10,7 @@ import {
   type HeadlessAgentClient,
 } from "../matrix/dimensions.ts";
 import {
-  boundedClientEvidence,
+  toolTurnFailureEvidence,
   eventLabel,
   jsonEvents,
 } from "../scenarios/agent-events.ts";
@@ -256,29 +251,10 @@ const HEADLESS_AGENTS: Readonly<Record<HeadlessAgentClient, HeadlessAgent>> =
         ...(effortOf(setup) === undefined
           ? []
           : ["--thinking", effortOf(setup)!]),
-        ...(setup.context.modelSettings?.requiresExplicitToolChoice &&
-        openAiApi(setup) === "chat"
-          ? [
-              "--tools",
-              piShellReadback(setup) ? "bash,read" : "bash",
-              "--extension",
-              fileURLToPath(new URL("./pi-require-tool.mjs", import.meta.url)),
-              ...(piShellReadback(setup)
-                ? [
-                    "--tool-sequence",
-                    "bash,read",
-                    "--system-prompt",
-                    "Use bash to run the requested command. Read its output file with read, then copy its two lines verbatim as the final answer.",
-                  ]
-                : ["--answer-after-tool"]),
-            ]
-          : []),
         "--mode",
         "json",
         "-p",
-        piShellReadback(setup)
-          ? "Run this exact bash command: cat input.txt | tee output.txt. Then read output.txt. Answer with the four-digit code on the first line and the exact sentence on the second."
-          : prompt,
+        prompt,
       ],
       steps: piSteps,
     },
@@ -555,15 +531,6 @@ export async function makeTreeWritable(root: string) {
       await chmod(join(entry.parentPath, entry.name), 0o700);
 }
 
-function piShellReadback(setup: AgentSetup) {
-  return (
-    setup.cell.client === "pi" &&
-    setup.context.retryShellReadback === true &&
-    setup.context.modelSettings?.requiresExplicitToolChoice === true &&
-    openAiApi(setup) === "chat"
-  );
-}
-
 /**
  * Run one headless agent's tool turn against the cell's gateway. Its home
  * is the cell's throwaway one; outbound traffic outside loopback goes
@@ -589,14 +556,6 @@ async function executeHeadlessAgent(
     refusingBase: `${egress.environment.HTTP_PROXY}/v1`,
     alias: cell.slug.replace(/[^a-z0-9]+/giu, "-"),
   };
-  // A retry asks for a value absent from the prompt. Reading a guessed file
-  // or repeating the user's words cannot satisfy the final answer.
-  const receipt = piShellReadback(setup)
-    ? String(randomInt(1_000, 10_000))
-    : context.toolReceipt;
-  const shellAnswer = `${receipt ?? ""}\n97 is prime.\n`;
-  if (piShellReadback(setup))
-    await writeFile(join(workspace, "input.txt"), shellAnswer, { mode: 0o600 });
   for (const [file, contents] of Object.entries(agent.files?.(setup) ?? {})) {
     const path = join(home, file);
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
@@ -614,10 +573,6 @@ async function executeHeadlessAgent(
     cwd: workspace,
     env,
     processTimeoutMs: PROCESS_TIMEOUT_MS,
-    // Pi emits a JSON update for every token, including thinking tokens.
-    ...(client === "pi" && context.modelSettings?.requiresExplicitToolChoice
-      ? { maxOutputBytes: COMPACTION_OUTPUT_LIMIT_BYTES }
-      : {}),
     secrets: [context.apiKey],
     signal: context.signal,
   };
@@ -662,33 +617,20 @@ async function executeHeadlessAgent(
       clientOutput: escaped,
       gatewayAttempted: true,
     });
-  if (
-    piShellReadback(setup) &&
-    (await readFile(join(workspace, "output.txt"), "utf8").catch(() => "")) !==
-      shellAnswer
-  )
-    throw new MatrixError(
-      "Pi did not write the shell result it was asked to read back",
-    );
   const steps = agent.steps(output);
-  const { toolObserved, finalAnswerObserved } = headlessAgentEvidence(
+  const evidence = headlessAgentEvidence(
     steps,
     agent.accepts,
     evidenceReading(context),
-    receipt,
+    context.toolReceipt,
   );
   // The client's own events where it prints JSON lines; Vibe prints one
   // document, so its steps stand in.
   const printed = jsonEvents(output);
   const events = printed.length > 0 ? printed : stepEvents(steps);
-  if (!toolObserved || !finalAnswerObserved)
+  if (!evidence.toolObserved || !evidence.finalAnswerObserved)
     throw new MatrixError(`${client} did not complete the required tool turn`, {
-      clientOutput: boundedClientEvidence(
-        client,
-        "one successful marker tool run or its post-tool answer was absent",
-        events,
-        { tool_turn: toolObserved, final_answer: finalAnswerObserved },
-      ),
+      clientOutput: toolTurnFailureEvidence(client, events, evidence),
     });
   return {
     assertions: { tool_observed: true, compaction_observed: false },

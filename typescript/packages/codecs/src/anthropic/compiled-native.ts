@@ -37,6 +37,7 @@ import {
 } from './thinking-support.js';
 import { messagesWireSupport, type AnthropicMessagesWire } from './messages-wire.js';
 import { validateAnthropicFallbackBlock } from './response-validation.js';
+import { AnthropicSearches, citationAnnotation, publicCitation, publicSearchBlocks, validAnthropicSearchOptions, withRemainingSearchUses } from './web-search.js';
 import { openAiReasoningSignature, publicOpenAiReasoningCarrier, publicRedactedThinkingData, publicRedactedThinkingState, publicThinkingSignature, publicThinkingState, type MessagesThinkingOrigin, type OpenAiReasoningCarrier } from './thinking-origin.js';
 import { reasoningOrigin } from '../shared/reasoning-origin.js';
 
@@ -949,25 +950,45 @@ function userItems(content: unknown, path: string): InputItem[] {
   return output;
 }
 
-function assistantItems(content: unknown, path: string, ids: ReturnType<typeof createCanonicalIdGenerator>): InputItem[] {
+function assistantItems(content: unknown, path: string, ids: ReturnType<typeof createCanonicalIdGenerator>): (InputItem | undefined)[] {
   const assistantMessageId = ids.next('message');
   if (typeof content === 'string') {
     return [{ type: 'message', role: 'assistant', assistantMessageId, content: [{ type: 'output_text', text: content, annotations: [] }] }];
   }
   if (!Array.isArray(content)) bad(`${path}: expected a string or an array of content blocks`);
-  return content.map((entry, index) => {
+  const searches = new AnthropicSearches('history');
+  const hasSearch = content.some((entry) => (entry as NativeObject | null)?.type === 'web_search_tool_result');
+  const items = content.map((entry, index): InputItem | undefined => {
     const block = object(entry, `${path}[${index}]`);
     const itemId = ids.next('item');
+    if ((block.type === 'server_tool_use' && block.name === 'web_search') || block.type === 'web_search_tool_result') {
+      const at = `${path}[${index}]`;
+      onlyKeys(block, at, block.type === 'server_tool_use'
+        ? ['type', 'id', 'name', 'input', 'caller', 'cache_control']
+        : ['type', 'tool_use_id', 'content', 'caller', 'cache_control']);
+      cacheControl(block.cache_control, `${at}.cache_control`);
+      if (block.caller !== undefined && object(block.caller, `${at}.caller`).type !== 'direct') bad(`${at}: only direct web search is supported`);
+      try {
+        if (block.type === 'web_search_tool_result') return searches.result(block, assistantMessageId);
+        searches.capture(block);
+        // Keep the original block indices for signed thinking slots.
+        return undefined;
+      } catch { bad(`${at}: invalid web search history`); }
+    }
     if (block.type === 'text') {
       onlyKeys(block, `${path}[${index}]`, ['type', 'text', 'citations', 'cache_control']);
       cacheControl(block.cache_control, `${path}[${index}].cache_control`);
-      // A client sends back the citations Anthropic returned on its text. They
-      // stay the provider's own, which the Anthropic encoder replays.
+      // Only a search replay takes visible URLs out of native citations.
+      const text = string(block.text, `${path}[${index}].text`);
       if (block.citations !== undefined && block.citations !== null && !Array.isArray(block.citations)) bad(`${path}[${index}].citations: expected an array`);
       const annotations = Array.isArray(block.citations)
-        ? block.citations.map((citation, citationIndex) => ({ type: 'provider_citation' as const, dialect: 'anthropic.messages' as const, citation: finiteJson(citation, `${path}[${index}].citations[${citationIndex}]`) }))
+        ? block.citations.map((citation, citationIndex) => {
+          const at = `${path}[${index}].citations[${citationIndex}]`;
+          try { return citationAnnotation(finiteJson(citation, at), text, hasSearch); }
+          catch { bad(`${at}: invalid citation`); }
+        })
         : [];
-      return { type: 'message', id: itemId, idSource: 'router', role: 'assistant', assistantMessageId, content: [{ type: 'output_text', text: string(block.text, `${path}[${index}].text`), annotations }] };
+      return { type: 'message', id: itemId, idSource: 'router', role: 'assistant', assistantMessageId, content: [{ type: 'output_text', text, annotations }] };
     }
     if (block.type === 'thinking') {
       onlyKeys(block, `${path}[${index}]`, ['type', 'thinking', 'signature']);
@@ -1026,6 +1047,8 @@ function assistantItems(content: unknown, path: string, ids: ReturnType<typeof c
     }
     bad(`${path}[${index}]: unsupported assistant content block type "${String(block.type)}"`);
   });
+  try { searches.finish(); } catch { bad(`${path}: missing web search result`); }
+  return items;
 }
 
 const COMPILED_NATIVE_KEYS = new Set([
@@ -1047,8 +1070,19 @@ function nativeTools(value: unknown, preserved: boolean): readonly ToolDefinitio
   if (value === undefined) return undefined;
   if (!Array.isArray(value)) bad('$.tools: expected an array');
   if (value.length === 0) return undefined;
-  return value.map((entry, index) => {
+  const tools = value.map((entry, index): ToolDefinition => {
     const tool = object(entry, `$.tools[${index}]`);
+    if (tool.type === 'web_search_20250305' || tool.type === 'web_search_20260209' || tool.type === 'web_search_20260318') {
+      const path = `$.tools[${index}]`;
+      onlyKeys(tool, path, ['type', 'name', 'max_uses', 'allowed_domains', 'blocked_domains', 'cache_control']);
+      cacheControl(tool.cache_control, `${path}.cache_control`);
+      if (tool.name !== 'web_search') bad(`${path}.name: expected "web_search"`);
+      const { type: _type, name: _name, cache_control: _cache, ...options } = tool;
+      if (Object.keys(options).length === 0) return { type: 'web_search' };
+      const search: ToolDefinition = { type: 'web_search', extensions: { 'anthropic.messages': finiteJson(options, path) } };
+      if (!validAnthropicSearchOptions(search)) bad(`${path}: expected a positive max_uses and at most one non-empty domain list`);
+      return search;
+    }
     onlyKeys(tool, `$.tools[${index}]`, ['name', 'input_schema', 'description', 'strict', 'cache_control', ...(preserved ? ['eager_input_streaming', 'defer_loading'] : [])]);
     if (tool.eager_input_streaming !== undefined && typeof tool.eager_input_streaming !== 'boolean') bad(`$.tools[${index}].eager_input_streaming: expected a boolean`);
     if (tool.defer_loading !== undefined && typeof tool.defer_loading !== 'boolean') bad(`$.tools[${index}].defer_loading: expected a boolean`);
@@ -1063,6 +1097,11 @@ function nativeTools(value: unknown, preserved: boolean): readonly ToolDefinitio
       ...(tool.strict === undefined ? {} : { strict: tool.strict }),
     };
   });
+  if (tools.some((tool) => tool.type === 'web_search') && tools.filter((tool) =>
+    tool.type === 'web_search' || (tool.type === 'function' && tool.name === 'web_search')).length !== 1) {
+    bad('$.tools: ambiguous web_search declaration');
+  }
+  return tools;
 }
 
 function nativeToolChoice(value: unknown, tools: readonly ToolDefinition[] | undefined): { readonly choice?: ToolChoice; readonly parallel?: boolean } {
@@ -1079,6 +1118,9 @@ function nativeToolChoice(value: unknown, tools: readonly ToolDefinition[] | und
   if (choice.type === 'any') return { choice: 'required', ...(parallel === undefined ? {} : { parallel }) };
   if (choice.type === 'tool') {
     const name = string(choice.name, '$.tool_choice.name');
+    if (name === 'web_search' && tools?.some((tool) => tool.type === 'web_search')) {
+      return { choice: { type: 'web_search' }, ...(parallel === undefined ? {} : { parallel }) };
+    }
     if (!tools?.some((tool) => tool.type === 'function' && tool.name === name)) bad('$.tool_choice.name: must name a declared tool');
     return { choice: { type: 'function', name }, ...(parallel === undefined ? {} : { parallel }) };
   }
@@ -1212,8 +1254,11 @@ export function decodeCompiledAnthropicRequest(body: unknown, association?: Nati
     if (message.role === 'user') input.push(...userItems(message.content, `$.messages[${index}].content`));
     else if (message.role === 'assistant') {
       const items = assistantItems(message.content, `$.messages[${index}].content`, ids);
-      items.forEach((item, block) => { if (item.type === 'reasoning') reasoningSlots.push({ id: item.id!, message: index, block }); });
-      input.push(...items);
+      items.forEach((item, block) => {
+        if (item === undefined) return;
+        if (item.type === 'reasoning') reasoningSlots.push({ id: item.id!, message: index, block });
+        input.push(item);
+      });
     }
     // A mid-conversation instruction keeps its history position here. Only a
     // cross-dialect target without positional instructions hoists it, and that
@@ -1269,11 +1314,25 @@ export const ANTHROPIC_TOOL_DEFERRAL_DEGRADATION_PATH = '$.publicDialect.anthrop
 
 export interface CompiledCrossDialectAdmission {
   readonly policy: 'strict' | 'best_effort';
+  /** The admitted search destination also speaks Messages. */
+  readonly nativeSearch?: boolean;
   readonly degradationDecisions: readonly {
     readonly when: { readonly canonicalPath: string };
     readonly action: 'omit' | 'provider_default' | 'approximate' | 'forward_unhonoured';
     readonly resultContract: { readonly reportCode: string };
   }[];
+}
+
+// System and user content parts already have canonical cache carriers. Do
+// not silently ignore a native breakpoint on a block without a carrier.
+function carriedCacheBreakpoints(request: CanonicalResponseRequest): number {
+  if (!Array.isArray(request.input)) return 0;
+  let count = 0;
+  for (const item of request.input as readonly InputItem[]) {
+    const parts = item.type === 'message' ? item.content : item.type === 'function_call_output' ? item.output : undefined;
+    if (Array.isArray(parts)) for (const part of parts) if (part.promptCacheBreakpoint !== undefined) count++;
+  }
+  return count;
 }
 
 export interface CompiledCrossDialectRequest {
@@ -1313,8 +1372,11 @@ export function canonicalizeCompiledAnthropicRequest(
     throw new FidelityError([{ path: '$.messages.output_config', feature: 'Anthropic per-message effort on a cross-dialect Group', fidelity: 'unsupported' }], 'request');
   }
   const headers = headersByCapability.get(capability)!;
+  const nativeSearch = admission?.nativeSearch === true && admission.policy === 'best_effort'
+    && (request.tools?.some((tool) => tool.type === 'web_search')
+      || (Array.isArray(request.input) && request.input.some((item) => item.type === 'web_search_call')));
   const degradations: FidelityDegradation[] = [];
-  if (headers.betas !== undefined && headers.betas.length > 0) {
+  if (!nativeSearch && headers.betas !== undefined && headers.betas.length > 0) {
     const decision = approvedDrop(admission, ANTHROPIC_BETA_DEGRADATION_PATH);
     if (decision === undefined) {
       throw new FidelityError([{ path: '$.headers.anthropic-beta', feature: 'Anthropic beta semantics on a cross-dialect Group', fidelity: 'unsupported' }]);
@@ -1355,8 +1417,15 @@ export function canonicalizeCompiledAnthropicRequest(
     });
   }
   let canonical = structuredClone(request);
+  if (nativeSearch) {
+    canonical = withRemainingSearchUses(canonical);
+    if (headers.betas?.length) {
+      const options = canonical.providerOptions;
+      canonical = { ...canonical, providerOptions: { ...options, anthropic: { ...options?.anthropic, betas: headers.betas } } };
+    }
+  }
   const cached = cacheControlPaths(retained.originalBody, '$');
-  if (cached.length > 0) {
+  if (cached.length > 0 && !(nativeSearch && carriedCacheBreakpoints(canonical) === cached.length)) {
     const decision = approvedDrop(admission, ANTHROPIC_CACHE_CONTROL_DEGRADATION_PATH);
     if (decision === undefined) {
       throw new FidelityError(cached.map((path) => ({ path, feature: 'Anthropic prompt-cache breakpoint on a cross-dialect Group', fidelity: 'unsupported' as const })));
@@ -1416,16 +1485,11 @@ function responseBlocks(output: readonly OutputItem[], checkedNative = false): N
         // A Gemini text-part thought signature is optional replay state: Google
         // requires it back only on the first functionCall part of a step, so
         // omitting it here costs the client nothing it can be asked for.
-        // Anthropic's own citations go back as it sent them; any other annotation has no Messages carrier.
         // A Messages request cannot ask for logprobs, so any the provider sent go unanswered.
-        if (part.type !== 'output_text'
-          || part.annotations.some((annotation) => annotation.type !== 'provider_citation' || annotation.dialect !== 'anthropic.messages')) {
+        if (part.type !== 'output_text') {
           throw new FidelityError([{ path: `${path}.content[${partIndex}]`, feature: 'non-native Anthropic assistant content', fidelity: 'unsupported' }]);
         }
-        const citations = part.annotations.map((annotation) => {
-          if (annotation.type !== 'provider_citation' || annotation.dialect !== 'anthropic.messages') throw new FidelityError([{ path: `${path}.content[${partIndex}].annotations`, feature: 'non-native Anthropic citation', fidelity: 'unsupported' }], 'response');
-          return annotation.citation;
-        });
+        const citations = part.annotations.map((annotation) => publicCitation(annotation, `${path}.content[${partIndex}].annotations`));
         blocks.push({ type: 'text', text: part.text, ...(citations.length === 0 ? {} : { citations }) });
       });
       return;
@@ -1475,6 +1539,11 @@ function responseBlocks(output: readonly OutputItem[], checkedNative = false): N
         throw new FidelityError([{ path: `${path}.arguments`, feature: 'malformed function arguments', fidelity: 'unsupported' }]);
       }
       blocks.push({ type: 'tool_use', id: item.callId, name: item.name, input, ...(signature === undefined ? {} : { signature }) });
+      return;
+    }
+    if (!checkedNative && item.type === 'web_search_call') {
+      requireAssistantGroup(item.assistantMessageId, path);
+      blocks.push(...publicSearchBlocks(item));
       return;
     }
     if (checkedNative && item.type === 'opaque' && item.nativeType === 'fallback' && item.dialect === 'anthropic.messages') {

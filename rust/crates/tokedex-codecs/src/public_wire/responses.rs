@@ -296,7 +296,11 @@ fn items(
         let assistant = item["role"] == "assistant"
             || matches!(
                 kind,
-                "reasoning" | "function_call" | "custom_tool_call" | "context_compaction"
+                "reasoning"
+                    | "function_call"
+                    | "custom_tool_call"
+                    | "web_search_call"
+                    | "context_compaction"
             );
         if assistant && !in_assistant {
             assistant_group = format!("msg_input_{index}");

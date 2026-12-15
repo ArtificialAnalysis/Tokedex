@@ -6,13 +6,14 @@ use serde_json::{Value, json};
 use tokedex_core::errors::RouterError;
 use tokedex_core::ir::{
     CanonicalResponse, CanonicalStreamEvent, Fidelity, FidelityDecision, FidelityDegradation,
-    FidelityDegradationAction, ModelStreamEvent, OutputItem, OutputItemKind, Presence,
-    ProviderReplayState, StreamEvent,
+    FidelityDegradationAction, FidelityPolicy, ModelStreamEvent, OutputItem, OutputItemKind,
+    Presence, ProviderReplayState, StreamEvent,
 };
 
 const ECHO: &str = "provider.degradation.chat.reasoning_echo_omitted";
 const CIPHERTEXT: &str = "provider.degradation.response.encrypted_reasoning_omitted";
 const SIGNATURE: &str = "provider.degradation.anthropic.thinking_signature_omitted";
+const REDACTED: &str = "provider.degradation.anthropic.redacted_thinking_omitted";
 
 pub(super) fn reviews_echo_omission(group: &Value) -> bool {
     group["projectionContract"]["requestInputOmissions"]
@@ -46,6 +47,7 @@ pub(super) fn omits_reasoning_echo(group: &Value, request: &Value) -> bool {
 pub(super) struct ResponseProjection {
     ciphertext: bool,
     signature: bool,
+    redacted: bool,
     losses: Vec<FidelityDegradation>,
 }
 
@@ -55,6 +57,7 @@ impl ResponseProjection {
         target: &Target,
         native_public: bool,
         request: &Value,
+        policy: FidelityPolicy,
     ) -> Self {
         let root = match target.fallback_path.first() {
             None => Some(&target.group),
@@ -79,6 +82,9 @@ impl ResponseProjection {
         let mut view = Self {
             ciphertext: applies("encrypted-reasoning"),
             signature: applies("anthropic-thinking-signature"),
+            // Best effort only: under strict the state stays and the Chat encoder refuses it.
+            redacted: policy == FidelityPolicy::BestEffort
+                && applies("anthropic-redacted-thinking"),
             losses: Vec::new(),
         };
         if native_public && omits_reasoning_echo(&target.group, request) {
@@ -88,7 +94,7 @@ impl ResponseProjection {
         view
     }
     pub(super) fn projects_output(&self) -> bool {
-        self.ciphertext || self.signature
+        self.ciphertext || self.signature || self.redacted
     }
     fn record(
         &mut self,
@@ -119,6 +125,12 @@ impl ResponseProjection {
                 "Chat has no carrier for the signature on Anthropic thinking; visible thinking and summaries are preserved without signed replay state.");
         }
     }
+    fn observe_redacted(&mut self, data: &str) {
+        if !data.is_empty() {
+            self.record(REDACTED, "$.reasoning", "Anthropic redacted thinking", "anthropic.redacted_thinking", None,
+                "Chat has no carrier for redacted Anthropic thinking; the answer is returned without it and without its replay state.");
+        }
+    }
     fn item(&mut self, item: &mut OutputItem) {
         let OutputItemKind::Reasoning(reasoning) = &mut item.item else {
             return;
@@ -135,6 +147,13 @@ impl ResponseProjection {
                 &reasoning.provider_state
         {
             self.observe_signature(signature);
+            reasoning.provider_state = None;
+        }
+        if self.redacted
+            && let Some([ProviderReplayState::AnthropicRedactedThinking { data }]) =
+                &reasoning.provider_state
+        {
+            self.observe_redacted(data);
             reasoning.provider_state = None;
         }
     }
@@ -158,12 +177,17 @@ impl ResponseProjection {
                 | StreamEvent::ResponseCompleted(e)
                 | StreamEvent::ResponseFailed(e)
                 | StreamEvent::ResponseIncomplete(e) => self.response(&mut e.response),
-                StreamEvent::ProviderReplayStateAdded(e) if self.signature => {
-                    if let ProviderReplayState::AnthropicThinking { signature } = &e.state {
+                StreamEvent::ProviderReplayStateAdded(e) => match &e.state {
+                    ProviderReplayState::AnthropicThinking { signature } if self.signature => {
                         self.observe_signature(signature);
                         return false;
                     }
-                }
+                    ProviderReplayState::AnthropicRedactedThinking { data } if self.redacted => {
+                        self.observe_redacted(data);
+                        return false;
+                    }
+                    _ => {}
+                },
                 _ => {}
             }
         }
@@ -220,6 +244,7 @@ pub fn has_output_omission(report: &FidelityDecision) -> bool {
             (loss.code.as_str(), loss.path.as_str()),
             (CIPHERTEXT, "$.output[*].encryptedContent")
                 | (SIGNATURE, "$.reasoning")
+                | (REDACTED, "$.reasoning")
                 | (ECHO, "$.messages")
         )
     })

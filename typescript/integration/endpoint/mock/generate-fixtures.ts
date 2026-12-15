@@ -20,7 +20,6 @@ import {
   classifyExchange,
 } from "./classify.ts";
 import {
-  CLAUDE_SUMMARIZER_MARKER,
   CODEX_SUMMARIZER_MARKER,
   STIRRUP_SUMMARIZER_MARKER,
 } from "./client-markers.ts";
@@ -455,19 +454,19 @@ function rowServesKey(
   if (key === "agent-summarize") {
     // A client carries its summary into the next request, so a summary that
     // quotes a summarization request keys that request as another summary
-    // and the agent never reaches its finish turn. Claude Code drops its
-    // earlier user messages when it compacts, so its next turn is keyed by
-    // the tool marker only if the summary's answer text carries it; a
-    // client never carries reasoning forward.
+    // and the agent never reaches its finish turn. Claude Code's summary is
+    // the exception: it arrives under Claude Code's continuation literal,
+    // which the classifier reads past. Claude Code drops its earlier user
+    // messages when it compacts, so its next turn is keyed by the tool
+    // marker only if the summary's answer text carries it; a client never
+    // carries reasoning forward.
     return (
       visibleText(wire, body) &&
       !hasToolCall(wire, body) &&
       answerText(wire, body).includes(TOOL_MARKER) &&
-      ![
-        STIRRUP_SUMMARIZER_MARKER,
-        CLAUDE_SUMMARIZER_MARKER,
-        CODEX_SUMMARIZER_MARKER,
-      ].some((marker) => textOf(wire, body).includes(marker))
+      ![STIRRUP_SUMMARIZER_MARKER, CODEX_SUMMARIZER_MARKER].some((marker) =>
+        textOf(wire, body).includes(marker),
+      )
     );
   }
   if (key === "agent-seed-summarize") {

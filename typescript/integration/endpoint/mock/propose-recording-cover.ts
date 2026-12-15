@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile, stat } from "node:fs/promises";
 import { format } from "prettier";
+import { rankedToolGroups } from "../matrix/ranked-tool-groups.ts";
 import { readCatalogue } from "../config/catalogue.ts";
 import {
   cellRoute,
@@ -126,6 +127,36 @@ export async function protectedRecordingRetentions(resolve = resolveScope) {
   }
 }
 
+// Isolated agent replays explicitly enable signed deployments that the
+// ordinary endpoint scopes leave unready. In a single-member Group both
+// turns must come from that member, even when no other scope uses its wire.
+export async function shippedRecordingRetentions() {
+  const retained = await protectedRecordingRetentions();
+  const entries = new Map(retained.map((row) => [coordinateId(row), row]));
+  const deployments = new Map(
+    readCatalogue().compiled.deployments.map((row) => [row.deploymentId, row]),
+  );
+  for (const { router, group } of rankedToolGroups()) {
+    if (group.deploymentIds.length !== 1) continue;
+    const member = deployments.get(group.deploymentIds[0]!)!;
+    const wire = COMPILED_NATIVE_WIRES[group.operation.providerDialectId];
+    if (!wire) throw new Error(`No native replay wire for ${group.groupId}`);
+    for (const key of ["agent-tool", "agent-post-tool"]) {
+      const coordinate = {
+        provider: member.providerId,
+        wire,
+        model: member.upstreamModelId,
+        key,
+      };
+      const id = coordinateId(coordinate);
+      const entry = entries.get(id) ?? { ...coordinate, cells: [] as string[] };
+      entry.cells.push(`isolated ${router.publicModelId} / ${group.groupId}`);
+      entries.set(id, entry);
+    }
+  }
+  return [...entries.values()];
+}
+
 export async function loadRecordingCover() {
   const data = JSON.parse(
     await readFile(COVER_DATA_PATH, "utf8"),
@@ -133,7 +164,7 @@ export async function loadRecordingCover() {
   return recordingCoverPolicy(
     readCatalogue(),
     data,
-    await protectedRecordingRetentions(),
+    await shippedRecordingRetentions(),
   );
 }
 
@@ -148,7 +179,7 @@ export async function writeCoverProposal(
 
 export async function runCoverProposal(
   args: string[],
-  retain = protectedRecordingRetentions,
+  retain = shippedRecordingRetentions,
 ) {
   const bindingsIndex = args.indexOf("--basic-bindings");
   const bindingsPath =

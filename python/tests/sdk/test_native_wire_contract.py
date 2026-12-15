@@ -7,7 +7,13 @@ from pathlib import Path
 import pytest
 
 from tokedex.codecs.gemini import decode_request
-from tokedex.sdk.wire import MessageStreamEvent, Response, ResponseStreamEvent
+from tokedex.sdk.wire import (
+    ChatCompletionMessage,
+    ChatDelta,
+    MessageStreamEvent,
+    Response,
+    ResponseStreamEvent,
+)
 
 
 def test_packaged_native_wire_schema_matches_shared_schema() -> None:
@@ -29,6 +35,27 @@ def test_gemini_decodes_extra_high_thinking_level(level: str) -> None:
         v2=True,
     )
     assert request["reasoning"] == {"effort": "xhigh"}
+
+
+@pytest.mark.parametrize("model", [ChatCompletionMessage, ChatDelta])
+def test_chat_citation_offsets_can_slice_the_answer(
+    model: type[ChatCompletionMessage] | type[ChatDelta],
+) -> None:
+    annotation = {
+        "type": "url_citation",
+        "url_citation": {
+            "url": "https://example.org/",
+            "title": "Source",
+            "start_index": 4,
+            "end_index": 10,
+        },
+    }
+    message = model.model_validate(
+        {"role": "assistant", "content": "See Source.", "annotations": [annotation]}
+    )
+    assert message.annotations and message.content
+    citation = message.annotations[0].url_citation
+    assert message.content[citation.start_index : citation.end_index] == "Source"
 
 
 def test_response_model_preserves_numeric_control_echoes() -> None:

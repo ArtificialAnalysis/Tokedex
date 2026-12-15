@@ -98,6 +98,10 @@ export function reasoningInventory() {
     const selected = installed.deploymentGroups.find(group => group.enabled && group.addressable !== false
       && group.clientDialectId === 'openai.responses' && group.operation.providerDialectId === dialect
       && group.deploymentIds.length === 1 && group.capabilities.includes('conversation.history') && addressable(group)
+      // The native Responses boundary needs a route that refuses foreign state
+      // even at best effort. The sample selects a separate route for omission.
+      && (dialect !== 'openai.responses' || (group.operation.continuationDomainId === 'openai.responses.conversation'
+        && !group.operation.fidelityAdmission.requestModes.includes('best_effort')))
       // The Messages cases use Anthropic-owned signed and redacted thinking blocks.
       && (dialect !== 'anthropic.messages' || (group.operation.continuationDomainId === 'anthropic.messages.conversation'
         && group.capabilities.includes('reasoning.redacted-state') && group.capabilities.includes('reasoning.signed-state')))

@@ -216,6 +216,22 @@ test('offers a reader who changes nothing the models alone, and on each route on
 });
 
 
+test('carries a public release only when every API agrees and no local alias is involved', () => {
+  const first = source('fixture-group');
+  const other = { ...source('fixture-other', MESSAGES), publicModelId: first.publicModelId };
+  const compiled = group(first, { releaseSlug: 'fixture-release' });
+  const row = (second: client.CompiledGroupView) => buildModelsInventory(input({
+    view: null, groups: client.parseCompiledGroups({ data: [compiled, second] }),
+  })).models[0]!;
+  assert.equal(row(group(other, { releaseSlug: 'fixture-release' })).releaseSlug, 'fixture-release');
+  assert.equal(row(group(other, { releaseSlug: 'fixture-another' })).releaseSlug, undefined);
+  assert.equal(row(group(other)).releaseSlug, undefined);
+  const alias = address(first, 'fixture-local-alias');
+  assert.equal(buildModelsInventory(input({
+    view: view([first], [alias]), groups: [compiled],
+  })).models[0]!.releaseSlug, undefined);
+});
+
 test('parses a Group\'s catalogue day only as a real YYYY-MM-DD day', () => {
   const dated = group(source('fixture-source'), { addedAt: '2032-02-29' });
   assert.deepEqual(client.parseCompiledGroups({ data: [dated] }), [dated]);

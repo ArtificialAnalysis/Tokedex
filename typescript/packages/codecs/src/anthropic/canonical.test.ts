@@ -66,6 +66,33 @@ describe('Anthropic canonical stream decoding', () => {
     assert.equal(completed?.event.type === 'response.completed' ? completed.event.response.termination?.reason : undefined, 'stop');
   });
 
+  it('decodes unsigned thinking, buffered and streamed, as reasoning with no replay state', () => {
+    // Hosts serving open models on the Messages wire return thinking with no signature.
+    const wire = {
+      id: 'msg_unsigned', type: 'message', role: 'assistant', model: 'open-model-test',
+      content: [{ type: 'thinking', thinking: 'thought' }, { type: 'text', text: 'answer' }],
+      stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 2 },
+    };
+    for (const content of [wire.content, [{ ...wire.content[0], signature: '' }, wire.content[1]]]) {
+      const [reasoning] = decodeAnthropicResponse({ ...wire, content }, context()).responses[0]!.output;
+      assert.equal(reasoning?.type, 'reasoning');
+      assert.equal(reasoning?.type === 'reasoning' ? reasoning.providerState : 'not reasoning', undefined);
+    }
+
+    const decoder = createAnthropicStreamDecoder(context());
+    const events: ModelStreamEvent[] = [
+      ...decoder.decode('message_start', { type: 'message_start', message: { ...wire, content: [], stop_reason: null, usage: { input_tokens: 1, output_tokens: 0 } } }),
+      ...decoder.decode('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } }),
+      ...decoder.decode('content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'thought' } }),
+      ...decoder.decode('content_block_stop', { type: 'content_block_stop', index: 0 }),
+      ...decoder.decode('message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 2 } }),
+      ...decoder.decode('message_stop', { type: 'message_stop' }),
+    ];
+    assert.equal(events.some(({ event }) => event.type === 'response.provider_replay_state.added'), false);
+    const completed = events.find(({ event }) => event.type === 'response.completed')?.event;
+    assert.equal(completed?.type === 'response.completed' ? completed.response.output[0]?.type : undefined, 'reasoning');
+  });
+
   it('assembles signature deltas into one private reasoning replay state', () => {
     const decoder = createAnthropicStreamDecoder(context());
     const events: ModelStreamEvent[] = [];

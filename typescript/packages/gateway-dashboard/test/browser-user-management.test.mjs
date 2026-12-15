@@ -166,8 +166,9 @@ test('copy failures keep footer actions stable and offer an explicit, selectable
     await drawer.getByLabel('Name', { exact: true }).fill('Copy preview');
     const copy = drawer.getByRole('button', { name: 'Copy as curl', exact: true });
     const actions = [drawer.getByRole('button', { name: 'Cancel', exact: true }), drawer.getByRole('button', { name: 'Create workspace', exact: true })];
-    // Wait for the drawer's opening animation before recording its geometry.
-    await copy.click({ trial: true });
+    // Wait for the drawer's slide-in to end before recording its geometry. A
+    // trial click on Copy was not enough: it can look still while the drawer moves.
+    await drawer.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
     const before = await Promise.all(actions.map((action) => action.boundingBox()));
     assert.ok(before.every(Boolean), 'both footer actions are visible');
     const unchangedActions = async () => {
@@ -619,6 +620,48 @@ test('the quick start connects a provider, makes a ready-to-run command and clos
   const piDrawer = page.getByRole('dialog', { name: 'Connect Pi' });
   await piDrawer.getByText('Export your saved Quick start key as', { exact: false }).waitFor();
   await piDrawer.getByRole('button', { name: 'Lost it? Make a new key' }).waitFor();
+});
+
+test('Home and key setup keep a copyable prompt and manual instructions for an explicit-only model', async ({ t }) => {
+  const page = await openPage(t, browser, base);
+  const dialect = 'openai.chat-completions';
+  const row = {
+    id: 'fixture/explicit-tools', clientDialects: [dialect], kind: 'group',
+    clientProfiles: { [dialect]: { providerDialectIds: [dialect], reasoningEfforts: [], reasoningModes: [],
+      fidelityModes: ['strict'], requiresExplicitToolChoice: true } },
+  };
+  await page.route('**/control/v1/catalogue/models', (route) => route.fulfill({ json: { data: [row] } }));
+  await signInWithKey(page, base, key);
+  const check = async (drawer, name) => {
+    await drawer.locator('.notice').filter({ hasText: 'Copilot needs automatic tool selection' }).waitFor();
+    assert.equal(await drawer.getByLabel('Model', { exact: true }).inputValue(), row.id);
+    await shot(page, name);
+    await drawer.getByRole('button', { name: 'Copy setup prompt' }).click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    assert.match(copied, /Copilot needs automatic tool selection/);
+    assert.match(copied, /leave my settings unchanged/);
+    assert.doesNotMatch(copied, /<model>/);
+    await drawer.getByRole('button', { name: 'Preview prompt' }).click();
+    assert.equal(await drawer.getByLabel('Copilot prompt', { exact: true }).textContent(), copied);
+    await drawer.getByText('Manual instructions', { exact: true }).click();
+    await drawer.getByRole('tab', { name: 'CLI', exact: true }).click();
+    assert.doesNotMatch(await drawer.getByLabel('Copilot command', { exact: true }).textContent(), /fixture\/explicit-tools/);
+    await drawer.getByRole('tab', { name: 'Desktop app', exact: true }).click();
+    assert.doesNotMatch(await drawer.getByLabel('Copilot settings', { exact: true }).textContent(), /fixture\/explicit-tools/);
+  };
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+  await page.goto(`${base}/?agent=copilot`);
+  await check(page.getByRole('dialog', { name: 'Connect Copilot' }), 'explicit-home');
+  const created = await page.request.post(`${base}/control/v1/inference-keys`, {
+    headers: { authorization: `Bearer ${key}` },
+    data: { name: 'Coding agent tools', allowedModels: null, expiresIn: 'never' },
+  });
+  assert.equal(created.status(), 201);
+  const minted = await created.json();
+  await page.goto(`${base}/api-keys/?key=${minted.id}&keyTab=connect`);
+  const drawer = page.getByRole('dialog', { name: 'Coding agent tools' });
+  await drawer.getByRole('tab', { name: 'Copilot', exact: true }).click();
+  await check(drawer, 'explicit-key');
 });
 
 test('Copilot offers a model without a thinking effort and leaves its effort out of the command', async ({ t }) => {

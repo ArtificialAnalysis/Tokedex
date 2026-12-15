@@ -1,5 +1,5 @@
 import { restoreBuildValidatedCompiledGroups } from '@tokedex/engine/internal/build-validated-groups';
-import { admitCompiledGroups, CompiledBindingError, CompiledGroupError, type CompileCompiledGroupsOptions, type TrustedAdapterRegistry, type TrustedBehaviorRegistry, type TrustedModelGroupStrategyRegistry, type TrustedProjectionRegistry, type TrustedRoutingStrategyRegistry } from '@tokedex/engine';
+import { admitCompiledGroups, CompiledBindingError, CompiledGroupError, type AdmittedCompiledGroupPlan, type CompileCompiledGroupsOptions, type TrustedAdapterRegistry, type TrustedBehaviorRegistry, type TrustedModelGroupStrategyRegistry, type TrustedProjectionRegistry, type TrustedRoutingStrategyRegistry } from '@tokedex/engine';
 import type { TrustedModelMetadata } from '@tokedex/provider-configuration';
 import { assertArtifactDigest } from '@tokedex/provider-configuration/artifact-digests';
 import type { ModelMetadataIndex } from '@tokedex/provider-configuration/model-metadata';
@@ -25,7 +25,7 @@ import {
   deepFreeze,
 } from './trusted-registries.js';
 
-export { validateCompiledAuthority, createTrustedModelMetadata };
+export { validateCompiledAuthority, createTrustedModelMetadata, deepFreeze };
 export { attachInstalledRouters, installedRouterDefinitions, installedRouterStrategies } from './installed-routers.js';
 
 export { exchangeBindingCredentials, resolveAuthProfile, workloadIdentityBindingCredentials, workloadIdentityOf, signingBindingCredentials, trustedBindingCredentials, trustedChatPathPrefix } from './trusted-adapters.js';
@@ -112,6 +112,73 @@ export function getInstalledComposition(): InstalledComposition {
   return installedComposition = deepFreeze(composition);
 }
 
+function freezeValue<Value>(value: Value, seen: WeakSet<object>): Value {
+  if (value !== null && typeof value === 'object' && !seen.has(value)) {
+    seen.add(value);
+    for (const child of Object.values(value)) freezeValue(child, seen);
+    if (!Object.isFrozen(value)) Object.freeze(value);
+  }
+  return value;
+}
+
+const frozenMetadata = new WeakMap<ModelMetadataIndex, ModelMetadataIndex>();
+
+/**
+ * `metadata` behind a frozen facade whose every answer is deeply frozen, so a
+ * plan admitted once can be shared. One facade per metadata object: the facade
+ * over the installed metadata is the one a Group restore accepts.
+ */
+export function frozenModelMetadata(metadata: ModelMetadataIndex): ModelMetadataIndex {
+  const kept = frozenMetadata.get(metadata);
+  if (kept !== undefined) return kept;
+  const values = new WeakSet<object>();
+  const { price, sources, schedule, intelligence, costPerTask, timePerTask, variants } = metadata;
+  freezeValue(metadata, new WeakSet());
+  const facade: ModelMetadataIndex = Object.freeze({
+    modelMetadataContentDigest: metadata.modelMetadataContentDigest,
+    priceLedgerDigest: metadata.priceLedgerDigest,
+    publishedMetrics: freezeValue(structuredClone(metadata.publishedMetrics), values),
+    rankingAsOf: metadata.rankingAsOf,
+    price: (endpointId: string) => freezeValue(price.call(metadata, endpointId), values),
+    sources: (endpointId: string) => freezeValue(sources.call(metadata, endpointId), values),
+    schedule: (endpointId: string) => freezeValue(schedule.call(metadata, endpointId), values),
+    intelligence: (modelId: string, variantId: string) => freezeValue(intelligence.call(metadata, modelId, variantId), values),
+    costPerTask: (modelId: string, variantId: string) => freezeValue(costPerTask.call(metadata, modelId, variantId), values),
+    timePerTask: (modelId: string, variantId: string) => freezeValue(timePerTask.call(metadata, modelId, variantId), values),
+    variants: (modelId: string) => freezeValue(variants.call(metadata, modelId), values),
+  });
+  frozenMetadata.set(metadata, facade);
+  return facade;
+}
+
+/**
+ * The installed document's Group admission under a host's composition,
+ * restored from the Group index the package build admitted when its record
+ * names these bytes. The build admitted them under the installed registries
+ * and model metadata, so the composition must hold those (the metadata itself
+ * or its frozenModelMetadata facade), and its validator, which a restore
+ * otherwise skips, must approve the installed document as it is. Each
+ * registration is read once, and the restore runs on exactly what was checked.
+ * Undefined otherwise: the caller then admits the document itself.
+ */
+export function restoreInstalledGroupPlan(composition: CompileCompiledGroupsOptions): AdmittedCompiledGroupPlan | undefined {
+  const runtime = getInstalledRuntime();
+  const buildValidated = buildValidatedFor(runtime);
+  if (buildValidated === undefined) return undefined;
+  const installed = getInstalledComposition();
+  const { adapters, projections, routingStrategies, behaviors, modelGroupStrategies, modelMetadata, validator } = composition;
+  if (adapters !== installed.adapters || projections !== installed.projections || routingStrategies !== installed.routingStrategies
+    || behaviors !== installed.behaviors || modelGroupStrategies !== installed.modelGroupStrategies
+    || modelMetadata !== installed.modelMetadata && modelMetadata !== frozenModelMetadata(installed.modelMetadata)) return undefined;
+  // Ordinary admission refuses a mutable validator, whose policy could change after it approved.
+  if (!Object.isFrozen(validator)) return undefined;
+  const validate = validator.validate;
+  const checked: CompileCompiledGroupsOptions = Object.freeze({ adapters, projections, routingStrategies, behaviors, modelGroupStrategies, modelMetadata,
+    validator: Object.freeze({ validate: (input: unknown, authority: Parameters<typeof validate>[1]) => validate.call(validator, input, authority) }) });
+  if (checked.validator.validate(runtime.compiled, behaviors) !== runtime.compiled) return undefined;
+  return restoreBuildValidatedCompiledGroups(runtime.compiled, buildValidated.groups, checked);
+}
+
 let installedPlan: ReturnType<typeof attachInstalledRouters> | undefined;
 
 /**
@@ -125,8 +192,5 @@ export function getInstalledRouterPlan(): ReturnType<typeof attachInstalledRoute
   if (installedPlan !== undefined) return installedPlan;
   const runtime = getInstalledRuntime();
   const composition = getInstalledComposition();
-  const buildValidated = buildValidatedFor(runtime);
-  return installedPlan = attachInstalledRouters(buildValidated === undefined
-    ? admitCompiledGroups(runtime.compiled, composition)
-    : restoreBuildValidatedCompiledGroups(runtime.compiled, buildValidated.groups, composition));
+  return installedPlan = attachInstalledRouters(restoreInstalledGroupPlan(composition) ?? admitCompiledGroups(runtime.compiled, composition));
 }

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import { initializeAdminState, prepareAdminAliasEdit, preparedAdminConfiguration, resolveAdminState } from './admin-lifecycle.js';
+import { sealArtifact } from '@tokedex/provider-configuration';
+import { test, vi } from 'vitest';
+import { deriveAdmittedAdminConfiguration, initializeAdminState, prepareAdminAliasEdit, preparedAdminConfiguration, resolveAdminState, verifyAdminState } from './admin-lifecycle.js';
+import { authoringDigest, createAdminConfiguration, publicationBindingDigest, publicationsVerifiedInFull, verifyAdminPublication } from './admin-configuration.js';
 import { createAdminCustomModelManager } from './admin-custom-models.js';
 import { defaultTestAuthority } from './installed-authority.fixtures.js';
 import { nextStoreState } from '../config/store-state.js';
@@ -15,7 +17,7 @@ function fixture() {
   const groupId = source.initialAdminConfiguration.compiled.deploymentGroups.find((group) => group.discovery.listed)!.groupId;
   const candidate = prepareAdminAliasEdit(before, installed, { sourceEdits: { [groupId]: { listed: false } }, addresses: {} });
   const admitted = preparedAdminConfiguration(candidate, installed)!.authority;
-  return { before, candidate, installed, admitted, resolutions: () => resolutions };
+  return { before, candidate, installed, admitted, groupId, resolutions: () => resolutions };
 }
 
 test('publication spreads reuse the exact installed admission, with no persisted proof field', () => {
@@ -33,6 +35,148 @@ test('publication spreads reuse the exact installed admission, with no persisted
   assert.equal(resolveAdminState(unrelated, f.installed), f.admitted);
 });
 
+
+test('a publication this process derived or verified is verified again only when its content differs', () => {
+  const f = fixture();
+  const verified = publicationsVerifiedInFull();
+  // The store write, activation and the next edit each check the state an edit verified and the one it derived.
+  for (const state of [f.before, f.candidate, structuredClone(f.candidate)]) verifyAdminState(state, f.installed);
+  assert.equal(publicationsVerifiedInFull(), verified);
+  const altered = structuredClone(f.candidate);
+  (altered.adminConfiguration!.aliases.sourceEdits as Record<string, unknown>)[f.groupId] = { listed: true };
+  assert.throws(() => verifyAdminState(altered, f.installed), /publication binding digest does not match saved intent/);
+  assert.equal(publicationsVerifiedInFull(), verified + 1);
+  // The objects it verified, changed in place afterwards, are verified in full too.
+  const group = (f.candidate.compiledAuthoring as unknown as { tenantConfiguration: { deploymentGroups: { enabled: boolean }[] } }).tenantConfiguration.deploymentGroups[0]!;
+  group.enabled = !group.enabled;
+  assert.throws(() => verifyAdminState(f.candidate, f.installed));
+  group.enabled = !group.enabled;
+  (f.candidate.adminConfiguration!.aliases.sourceEdits as Record<string, unknown>)[f.groupId] = { listed: true };
+  assert.throws(() => verifyAdminState(f.candidate, f.installed), /publication binding digest does not match saved intent/);
+  assert.equal(publicationsVerifiedInFull(), verified + 3);
+});
+
+test('a kept publication is no answer for a copy whose shape full verification refuses', () => {
+  const f = fixture();
+  verifyAdminState(f.candidate, f.installed);
+  const hidden = structuredClone(f.candidate);
+  Object.defineProperty(hidden.compiledAuthoring, 'hidden', { value: 1, enumerable: false });
+  const accessor = structuredClone(f.candidate);
+  const catalogue = accessor.compiledAuthoring!.catalogue;
+  Object.defineProperty(accessor.compiledAuthoring, 'catalogue', { get: () => catalogue, enumerable: true });
+  for (const state of [hidden, accessor]) assert.throws(() => verifyAdminState(state, f.installed), /Canonical JSON rejects/);
+});
+
+test('a cold check proves the text it keeps, not a later read of the caller\'s values', () => {
+  const f = fixture();
+  const admin = f.candidate.adminConfiguration!;
+  const tampered = structuredClone(admin.aliases);
+  (tampered.sourceEdits as Record<string, unknown>)[f.groupId] = { listed: true };
+  // Canonical JSON reads the tampered intent; every later read sees the honest one.
+  let reads = 0;
+  const shifting = new Proxy(admin, {
+    getOwnPropertyDescriptor: (target, key) => key === 'aliases' ? { value: tampered, writable: true, enumerable: true, configurable: true } : Reflect.getOwnPropertyDescriptor(target, key),
+    get: (target, key, receiver) => key === 'aliases' && reads++ === 0 ? tampered : Reflect.get(target, key, receiver),
+  });
+  const verify = (candidate: typeof admin) => verifyAdminPublication(candidate, f.candidate.compiledAuthoring, f.installed.authoring, f.installed.memberRoots);
+  assert.throws(() => verify(shifting), /publication binding digest does not match saved intent/);
+  assert.throws(() => verify({ ...admin, aliases: tampered }), /publication binding digest does not match saved intent/);
+});
+
+test('a cold check proves the closure text it keeps, not a later read of the caller\'s closure', () => {
+  const f = fixture();
+  const admin = f.candidate.adminConfiguration!;
+  const saved = f.candidate.compiledAuthoring!;
+  // A closure whose tenant section no longer matches its seal, under a publication resealed over it.
+  const tampered = structuredClone(saved);
+  const group = (tampered as unknown as { tenantConfiguration: { deploymentGroups: { enabled: boolean }[] } }).tenantConfiguration.deploymentGroups[0]!;
+  group.enabled = !group.enabled;
+  const { bindingDigest: _binding, ...digests } = admin.publication;
+  const outputDigest = authoringDigest(tampered);
+  const forged = { ...admin, publication: { ...digests, outputDigest, bindingDigest: publicationBindingDigest({ ...digests, outputDigest, aliases: admin.aliases }) } };
+  // Canonical JSON reads the tampered section; every later read sees the honest one.
+  let reads = 0;
+  const shifting = new Proxy(saved, {
+    getOwnPropertyDescriptor: (target, key) => key === 'tenantConfiguration' ? { value: tampered.tenantConfiguration, writable: true, enumerable: true, configurable: true } : Reflect.getOwnPropertyDescriptor(target, key),
+    get: (target, key, receiver) => key === 'tenantConfiguration' && reads++ === 0 ? tampered.tenantConfiguration : Reflect.get(target, key, receiver),
+  });
+  assert.throws(() => verifyAdminPublication(forged, shifting));
+  assert.throws(() => verifyAdminPublication(forged, tampered));
+});
+
+/** createAdminConfiguration from a fresh module, which keeps no baseline yet. */
+async function freshCreate() {
+  vi.resetModules();
+  return (await import('./admin-configuration.js')).createAdminConfiguration;
+}
+
+test('the first publication a process creates refuses a baseline or custom models that verification refuses', async () => {
+  const baseline = structuredClone(defaultTestAuthority().authoring);
+  const hidden = structuredClone(baseline);
+  Object.defineProperty(hidden, 'hidden', { value: 1, enumerable: false });
+  const accessor = structuredClone(baseline);
+  Object.defineProperty(accessor, 'catalogue', { get: () => baseline.catalogue, enumerable: true });
+  for (const odd of [hidden, accessor]) assert.throws((await freshCreate()).bind(undefined, odd), /Canonical JSON rejects/);
+  const create = await freshCreate();
+  assert.throws(() => create(baseline, undefined, [Object.defineProperty({}, 'hidden', { value: 1, enumerable: false })]), /Canonical JSON rejects/);
+});
+
+test('a created publication is derived from private copies of its inputs, its baseline deep-frozen and shared across edits', async () => {
+  const create = await freshCreate();
+  const baseline = structuredClone(defaultTestAuthority().authoring);
+  const customModels = [{ note: 'kept as written' }];
+  const first = create(baseline, undefined, customModels);
+  const second = create(structuredClone(baseline));
+  assert.notEqual(first.compiledAuthoring.catalogue, baseline.catalogue, 'nothing is shared with the caller\'s baseline');
+  assert.equal(first.compiledAuthoring.catalogue, second.compiledAuthoring.catalogue, 'closures over one baseline share its unchanged sections');
+  const nested = Object.values(first.compiledAuthoring.catalogue as object).find((value) => typeof value === 'object' && value !== null) as Record<string, unknown>;
+  assert.throws(() => { nested['changed'] = true; }, TypeError, 'a shared section cannot be changed');
+  customModels[0]!.note = 'changed afterwards';
+  assert.deepEqual(first.adminConfiguration.customModels, [{ note: 'kept as written' }]);
+});
+
+test('a cold check against a baseline proves the baseline text it keeps', async () => {
+  const { authoring } = defaultTestAuthority();
+  // Another honestly sealed baseline: one Group's listing flipped.
+  const tenant = authoring.tenantConfiguration as { revision: unknown; contentDigest: string; deploymentGroups: { discovery: { listed: boolean } }[] };
+  const { revision: _revision, contentDigest: _digest, ...body } = tenant;
+  const deploymentGroups = body.deploymentGroups.map((group, index) => index === 0 ? { ...group, discovery: { ...group.discovery, listed: !group.discovery.listed } } : group);
+  const other = { ...authoring, tenantConfiguration: sealArtifact('tenant-configuration.v1', { ...body, deploymentGroups } as never) };
+  const { adminConfiguration, compiledAuthoring } = createAdminConfiguration(other);
+  // Canonical JSON reads the other baseline's tenant section; every later read sees the original one.
+  let reads = 0;
+  const shifting = new Proxy(structuredClone(authoring), {
+    getOwnPropertyDescriptor: (target, key) => key === 'tenantConfiguration' ? { value: other.tenantConfiguration, writable: true, enumerable: true, configurable: true } : Reflect.getOwnPropertyDescriptor(target, key),
+    get: (target, key, receiver) => key === 'tenantConfiguration' && reads++ === 0 ? other.tenantConfiguration : Reflect.get(target, key, receiver),
+  });
+  // A fresh module keeps no publication, so the check runs cold.
+  vi.resetModules();
+  const cold = (await import('./admin-configuration.js')).verifyAdminPublication;
+  cold(structuredClone(adminConfiguration), structuredClone(compiledAuthoring), shifting);
+  assert.throws(() => cold(structuredClone(adminConfiguration), structuredClone(compiledAuthoring), authoring), /installed catalogue does not match publication baseline/);
+});
+
+test('a publication checked against member roots is verified again once they change in place', () => {
+  const { authoring } = defaultTestAuthority();
+  const digestOf = (artifact: unknown) => (artifact as { contentDigest: string }).contentDigest;
+  const roots = { catalogueDigest: digestOf(authoring.catalogue), tenantDigest: digestOf(authoring.tenantConfiguration), members: [] as string[], copies: new Set<string>() };
+  const { adminConfiguration, compiledAuthoring } = createAdminConfiguration(authoring, undefined, [], roots);
+  const verified = publicationsVerifiedInFull();
+  verifyAdminPublication(adminConfiguration, compiledAuthoring, authoring, roots);
+  assert.equal(publicationsVerifiedInFull(), verified);
+  roots.members.push('another-member');
+  verifyAdminPublication(adminConfiguration, compiledAuthoring, authoring, roots);
+  assert.equal(publicationsVerifiedInFull(), verified + 1);
+});
+
+test('a copy of a replica\'s derivation carries what was admitted, whatever happens to the derivation afterwards', () => {
+  const f = fixture();
+  const derived = deriveAdmittedAdminConfiguration(f.installed, f.installed.authoring, f.candidate.adminConfiguration!.aliases, []);
+  const admitted = structuredClone(derived.generated.compiledAuthoring);
+  const group = (derived.generated.compiledAuthoring as unknown as { tenantConfiguration: { deploymentGroups: { enabled: boolean }[] } }).tenantConfiguration.deploymentGroups[0]!;
+  group.enabled = !group.enabled;
+  assert.deepEqual(derived.copy().compiledAuthoring, admitted);
+});
 
 test('a custom resolver rejects owned and copied candidates equally', () => {
   const f = fixture();

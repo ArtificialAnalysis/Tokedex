@@ -943,6 +943,103 @@ async function addressRoutes(page, view) {
   await previewRoute(page);
 }
 
+// Keep the popup, MessageChannel, CSP and form real. Answer its one external POST locally.
+async function interceptOptima(page) {
+  const intake = 'https://artificialanalysis.ai/optima/tokedex';
+  const requests = [];
+  const context = page.context();
+  context.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === '/optima-transfer' || url.origin === new URL(intake).origin) requests.push(request.url());
+  });
+  await context.route(intake, (route) => route.fulfill({ contentType: 'text/plain', body: 'Test intake' }));
+  return async (expected) => {
+    assert.deepEqual(requests, [], 'opening or canceling a review sends nothing');
+    const send = page.getByRole('button', { name: 'Send to Optima', exact: true });
+    const [request] = await Promise.all([
+      context.waitForEvent('request', (candidate) => candidate.url() === intake),
+      send.click(),
+    ]);
+    assert.equal(await send.isDisabled(), true, 'one send per confirmation');
+    assert.deepEqual(requests, [new URL('/optima-transfer', base).href, intake]);
+    assert.equal(request.method(), 'POST');
+    assert.equal(request.headers().referer, undefined);
+    assert.equal(request.headers().authorization, undefined);
+    const body = new URLSearchParams(request.postData());
+    assert.deepEqual([...body.keys()], ['payload']);
+    assert.deepEqual(JSON.parse(body.get('payload')), expected);
+  };
+}
+
+sessionShellTest('Optima model selection waits for the workspace and clears when it changes', async ({ t }) => {
+  const page = await session(t);
+  await managementRoutes(page);
+  await addressRoutes(page, ADDRESS_VIEW);
+  const held = Promise.withResolvers();
+  const workspaceList = (url) => url.pathname === '/control/v1/workspaces';
+  await page.route(workspaceList, async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  const model = page.getByRole('checkbox', { name: 'Select fixture-sol for comparison' });
+  try {
+    await Promise.all([
+      page.waitForRequest((request) => workspaceList(new URL(request.url()))),
+      page.goto(new URL('/models/?ws=ws_default', base).href),
+    ]);
+    assert.equal(await model.isDisabled(), true, 'a selection cannot be lost to the initial workspace read');
+  } finally {
+    held.resolve();
+  }
+  await model.check();
+  await page.getByRole('button', { name: 'Compare in Optima (1)' }).waitFor();
+  await page.getByRole('button', { name: 'Workspace: Default' }).click();
+  await page.getByRole('menuitemradio', { name: /All workspaces/ }).click();
+  await page.getByRole('button', { name: 'Workspace: All workspaces' }).waitFor();
+  const compare = page.getByRole('button', { name: 'Compare in Optima', exact: true });
+  assert.equal(await compare.isDisabled(), true);
+  assert.equal(await model.isChecked(), false);
+  assert.equal(await model.isEnabled(), true);
+});
+
+test('Optima model selection works without a workspace selector', async ({ t }) => {
+  const page = await session(t, {}, { masterKeyShell: true });
+  await managementRoutes(page);
+  await addressRoutes(page, ADDRESS_VIEW);
+  await page.goto(new URL('/models/', base).href);
+  await page.getByRole('checkbox', { name: 'Select fixture-sol for comparison' }).check();
+  await page.getByRole('button', { name: 'Compare in Optima (1)' }).click();
+  await page.getByRole('dialog', { name: 'Compare models in Optima' }).waitFor();
+});
+
+test('Optima compares checked models across pages and filters without sending aliases or duplicate releases', async ({ t }) => {
+  const page = await session(t);
+  const confirm = await interceptOptima(page);
+  await managementRoutes(page);
+  const sources = Array.from({ length: 51 }, (_, index) => ({
+    groupId: `fixture-source-${index}`, publicModelId: `fixture/model-${String(index).padStart(2, '0')}`,
+    clientDialectId: CHAT, enabled: true, listed: true, releaseSlug: index === 50 ? 'fixture-last' : 'fixture-first',
+  }));
+  await addressRoutes(page, {
+    ...ADDRESS_VIEW, sources, intent: { sourceEdits: {}, addresses: {} }, serving: { memberOnly: [], unaddressed: [] },
+    addresses: [...sources.map(reviewedRow), { ...reviewedRow(sources[0]), address: 'private-alias', groupId: 'alias-group', origin: 'added', reviewedHolder: null }],
+  });
+  await page.goto(new URL('/models/', base).href);
+  const region = page.getByRole('region', { name: 'Models', exact: true });
+  const select = (id) => region.getByRole('checkbox', { name: `Select ${id} for comparison`, exact: true }).check();
+  await select(sources[0].publicModelId);
+  await select(sources[1].publicModelId);
+  await region.getByRole('button', { name: 'Next', exact: true }).click();
+  await select(sources[50].publicModelId);
+  await region.getByLabel('Search models').fill('private-alias');
+  await select('private-alias');
+  await region.getByRole('button', { name: 'Compare in Optima (4)' }).click();
+  const review = page.getByRole('dialog', { name: 'Compare models in Optima' });
+  assert.equal(await review.getByRole('listitem').count(), 3);
+  await review.getByText(/Name stays private/).waitFor();
+  await confirm({ source: 'models', models: [{ releaseSlug: 'fixture-first' }, { releaseSlug: 'fixture-last' }, { releaseSlug: null }] });
+});
+
 async function reviewedToggleScenario(page) {
   await managementRoutes(page);
   const sources = Array.from({ length: 24 }, (_, index) => ({
@@ -2656,6 +2753,35 @@ test('the router drawer waits for the address preview and blocks incompatible pr
   await dialog.getByRole('button', { name: 'Add fixture-haiku', exact: true }).click();
   await dialog.getByRole('status').getByRole('heading', { name: 'Fixture Labs Sol', exact: true }).waitFor();
   assert.equal(await create.isEnabled(), true);
+});
+
+test('Optima compares the active router API’s pick and only its visible ready alternatives', async ({ t }) => {
+  const page = await session(t);
+  const confirm = await interceptOptima(page);
+  await managementRoutes(page);
+  await modelGroupGatewayRoutes(page);
+  await page.route('**/control/compiled/model-groups/preview', (route) => {
+    const preview = routerPreview(route.request().postDataJSON());
+    const members = preview.members.map((member, index) => ({ ...member, releaseSlug: `fixture-release-${index}`,
+      rankingVariantId: 'fixture-high', rankingVariants: ROUTER_FACTS['fixture-sol'].variants,
+      sourceGroupIds: { [CHAT]: `chat-${index}`, [MESSAGES]: `message-${index}` } }));
+    return route.fulfill({ json: { ...preview, members, readiness: [CHAT, MESSAGES].map((clientDialectId, api) => ({
+      clientDialectId, pick: members[api]?.modelId,
+      candidates: members.map(({ modelId, sourceGroupIds }, index) => candidate(modelId, sourceGroupIds[clientDialectId], index >= api)),
+    })) } });
+  });
+  await page.goto(new URL('/models/', base).href);
+  await modelsTab(page, 'Routing');
+  await page.getByRole('button', { name: '+ New router', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'New router' });
+  for (const model of ['fixture-sol', 'fixture-haiku']) await dialog.getByRole('button', { name: `Add ${model}`, exact: true }).click();
+  await dialog.getByRole('button', { name: 'Compare in Optima (2)' }).waitFor();
+  await dialog.getByRole('group', { name: 'Preview API' }).getByRole('button').nth(1).click();
+  await dialog.getByRole('button', { name: 'Compare in Optima (1)' }).click();
+  const effort = page.getByRole('checkbox', { name: 'Use the router’s high reasoning effort' });
+  assert.equal(await effort.isChecked(), false);
+  await effort.check();
+  await confirm({ source: 'router', models: [{ releaseSlug: 'fixture-release-1', effort: 'high' }] });
 });
 
 test('editing a disabled router keeps the drawer preview disabled', async ({ t }) => {
@@ -5884,6 +6010,15 @@ test('pending Chat tools are discarded when the conversation or API changes', as
   }
 });
 
+test('Playground has no Optima handoff after a completed turn or a draft edit', async ({ t }) => {
+  const page = await session(t);
+  await seedConversation(page);
+  const actions = page.getByRole('button', { name: /Optima/ });
+  assert.equal(await actions.count(), 0);
+  await page.locator('#test-prompt').fill('Another unsent question');
+  assert.equal(await actions.count(), 0);
+});
+
 async function assertPlaygroundCleared(page) {
   assert.equal(await page.locator('#test-output').innerText(), '');
   assert.equal(await page.locator('.pg-trace-link').count(), 0);
@@ -7224,6 +7359,108 @@ sessionShellTest('refused requests show their status, code, key and what to do, 
   await page.locator('.groupby').getByRole('button', { name: 'Model alias', exact: true }).click();
   await page.getByRole('link', { name: 'See why in Observability', exact: true }).click();
   await page.waitForURL(/\/observability\/\?.*status=error/);
+});
+
+async function openOptimaTrace(page) {
+  const source = { ...FIXTURE_SOURCES[0], releaseSlug: 'fixture-public' };
+  await routeInventory(page, (route) => route.fulfill({ json: {
+    data: [source],
+    deployments: [{ deploymentId: 'fixture-deploy', providerId: 'fixture', upstreamModelId: 'fixture-text', ready: true, groups: [source] }],
+  } }));
+  const trace = { id: 'trace-task', title: 'Fixture task', providers: ['fixture'], startedAt: '2026-10-30T09:00:00.000Z',
+    endedAt: '2026-10-30T09:00:01.000Z', status: 'ok', tags: [], callCount: 2, captureText: true };
+  const call = { trajectoryId: trace.id, kind: 'provider_call', endpoint: 'chat_completions', provider: 'fixture',
+    startedAt: trace.startedAt, endedAt: trace.endedAt, status: 'ok', tags: [] };
+  await page.route('**/observability/v1/status', (route) => route.fulfill({ json: { state: 'ok' } }));
+  await page.route('**/observability/v1/traces?*', (route) => route.fulfill({ json: { data: [trace] } }));
+  await page.route('**/observability/v1/traces/trace-task', (route) => route.fulfill({ json: { ...trace, events: [], calls: [
+    { ...call, id: 'summary-call', model: 'fixture-summary', captureText: false, requestSummary: { messageCount: 1 } },
+    { ...call, id: 'text-call', model: 'fixture-text', captureText: true, finishReason: 'stop',
+      request: { model: 'private-alias', reasoning: { effort: 'high' }, messages: [{ role: 'system', content: 'System prompt' }, { role: 'user', content: 'First task' },
+        { role: 'assistant', content: 'Reply' }, { role: 'user', content: 'Second task' }] },
+      response: { text: 'Recorded answer' } },
+  ] } }));
+  await page.goto(new URL('/observability/?view=sessions&trace=trace-task&request=summary-call', base).href);
+  const drawer = page.getByRole('dialog', { name: trace.title });
+  await drawer.getByText(/Text not captured/).first().waitFor();
+  const action = drawer.getByRole('button', { name: 'Add task in Optima' });
+  assert.equal(await action.count(), 0);
+  await drawer.getByRole('button', { name: /fixture-text/ }).click();
+  await action.click();
+  return page.getByRole('dialog', { name: 'Review task for Optima' });
+}
+
+test('Optima defaults to just one user message and resets extra fields on a change of turn', async ({ t }) => {
+  const page = await session(t);
+  const confirm = await interceptOptima(page);
+  const review = await openOptimaTrace(page);
+  const prompt = review.getByRole('textbox', { name: 'Prompt', exact: true });
+  assert.equal(await prompt.inputValue(), 'Second task');
+  const model = review.getByLabel(/Include original model/);
+  const system = review.getByLabel('Include system prompt');
+  const answer = review.getByLabel('Use response as correct answer');
+  for (const toggle of [model, system, answer]) {
+    assert.equal(await toggle.isChecked(), false);
+    await toggle.check();
+  }
+  await review.getByLabel(/Include reasoning effort/).check();
+  await review.getByLabel('User message').selectOption('0');
+  assert.equal(await prompt.inputValue(), 'First task');
+  assert.equal(await answer.count(), 0);
+  assert.equal(await system.isChecked(), false);
+  assert.equal(await model.isChecked(), false);
+  await confirm({ source: 'observability', prompt: 'First task' });
+});
+
+test('Optima sends only confirmed edits, the public model and optional effort, and a reviewed answer instead of criteria', async ({ t }) => {
+  const page = await session(t);
+  const confirm = await interceptOptima(page);
+  const review = await openOptimaTrace(page);
+  await review.getByLabel('Answer criteria (optional)').fill('Unused guidance');
+  await review.getByRole('textbox', { name: 'Prompt', exact: true }).fill('Approved question');
+  await review.getByLabel('Include system prompt').check();
+  const system = review.getByRole('textbox', { name: 'System prompt' });
+  assert.equal(await system.inputValue(), 'System prompt');
+  await system.fill('Approved instructions');
+  const model = review.getByLabel(/Include original model.*fixture-public/);
+  await model.check();
+  const effort = review.getByLabel(/Include reasoning effort.*high/);
+  assert.equal(await effort.isChecked(), false);
+  await effort.check();
+  await model.uncheck();
+  assert.equal(await effort.count(), 0);
+  await model.check();
+  assert.equal(await effort.isChecked(), false);
+  await effort.check();
+  await review.getByLabel('Use response as correct answer').check();
+  assert.equal(await review.getByLabel('Answer criteria (optional)').count(), 0);
+  const answer = review.getByRole('textbox', { name: /Correct answer/ });
+  assert.equal(await answer.inputValue(), 'Recorded answer');
+  await answer.fill(' ');
+  assert.equal(await review.getByRole('button', { name: 'Send to Optima' }).isDisabled(), true);
+  await answer.fill('Checked answer');
+  await confirm({
+    source: 'observability', prompt: 'Approved question', systemPrompt: 'Approved instructions',
+    model: { releaseSlug: 'fixture-public', effort: 'high' }, answer: 'Checked answer',
+  });
+});
+
+test('Optima cancellation discards the edited task and a blocked popup can be retried', async ({ t }) => {
+  const page = await session(t);
+  const confirm = await interceptOptima(page);
+  const review = await openOptimaTrace(page);
+  await review.getByLabel('Include system prompt').check();
+  await review.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Add task in Optima' }).click();
+  assert.equal(await review.getByLabel('Include system prompt').isChecked(), false);
+  await review.getByLabel('Answer criteria (optional)').fill('Keep it short');
+  await page.evaluate(() => {
+    const open = window.open;
+    window.open = () => { window.open = open; return null; };
+  });
+  await review.getByRole('button', { name: 'Send to Optima' }).click();
+  await review.getByRole('alert').filter({ hasText: 'Allow pop-ups' }).waitFor();
+  await confirm({ source: 'observability', prompt: 'Second task', criteria: 'Keep it short' });
 });
 
 test('the trace list and Usage count all of the input, cache included, name one trace, call or dropped event in the singular, and never say "0m ago"', async ({ t }) => {
