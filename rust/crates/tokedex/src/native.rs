@@ -137,6 +137,14 @@ impl<T: serde::Serialize + DeserializeOwned> wire::RequestBody<T> {
             }),
         }
     }
+    /// Check raw declarations before typed decoding can reject or discard them.
+    /// Typed requests go through the same check in the native codec.
+    fn typed_without_hosted_search(self) -> Result<T, Error> {
+        if let Self::Json(body) = &self {
+            codecs::web_search::refuse_hosted_search(body)?;
+        }
+        self.typed()
+    }
     /// The body a gateway receives: JSON as written, or the typed request's native JSON.
     fn native(self) -> Result<Value, Error> {
         match self {
@@ -449,7 +457,7 @@ impl MessagesResource<'_> {
                 });
             }
         };
-        let input = input.typed()?;
+        let input = input.typed_without_hosted_search()?;
         for key in ["fallbacks", "fallback_credit_token"] {
             if input.fields.get(key).is_some_and(|value| !value.is_null())
                 || (key == "fallbacks" && input.fallbacks.as_ref().is_some())
@@ -486,7 +494,7 @@ impl MessagesResource<'_> {
                     .await;
             }
         };
-        let input = input.typed()?;
+        let input = input.typed_without_hosted_search()?;
         let model = input.model.clone();
         let (request, options) = self.prepare(&input, false)?;
         let snapshot = options
@@ -517,7 +525,7 @@ impl MessagesResource<'_> {
                 );
             }
         };
-        let input = match input.typed() {
+        let input = match input.typed_without_hosted_search() {
             Ok(input) => input,
             Err(error) => return failed(error),
         };
@@ -566,7 +574,7 @@ impl ChatCompletionsResource<'_> {
                     .await;
             }
         };
-        let input = input.typed()?;
+        let input = input.typed_without_hosted_search()?;
         let model = input.model.clone();
         let request = request(&input, false, codecs::decode_chat_request)?;
         let response = engine
@@ -596,7 +604,7 @@ impl ChatCompletionsResource<'_> {
                 );
             }
         };
-        let input = match input.typed() {
+        let input = match input.typed_without_hosted_search() {
             Ok(input) => input,
             Err(error) => return failed(error),
         };
@@ -665,7 +673,7 @@ impl GenerateContentResource<'_> {
                     .await;
             }
         };
-        let body = provider_body(&input.typed()?)?;
+        let body = provider_body(&input.typed_without_hosted_search()?)?;
         let contract = engine.gemini_contract(model)?;
         let request = codecs::decode_gemini_request(&body, model, false, &contract)?;
         let response = engine
@@ -693,7 +701,9 @@ impl GenerateContentResource<'_> {
                 );
             }
         };
-        let body = input.typed().and_then(|input| provider_body(&input));
+        let body = input
+            .typed_without_hosted_search()
+            .and_then(|input| provider_body(&input));
         let request = body.and_then(|body| {
             let contract = engine.gemini_contract(model)?;
             Ok(codecs::decode_gemini_request(

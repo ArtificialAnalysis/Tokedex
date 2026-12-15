@@ -151,7 +151,8 @@ for (const router of plan.modelGroups.filter((row) => row.enabled)) {
             }),
         },
         continuationStore: createInMemoryContinuationLeaseStore(),
-        slotResolver: { resolve: () => "fixture" },
+        // The synthetic endpoint label must also be a valid region for signed hosts.
+        slotResolver: { resolve: () => "zz-synthetic-1" },
         fetchImpl: async (input, init) => {
           const outgoing = new Request(input, init);
           const headers = outgoing.headers;

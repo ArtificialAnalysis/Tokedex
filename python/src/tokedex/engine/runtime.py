@@ -67,6 +67,7 @@ from tokedex.codecs.custom_tools import (
     restore_custom_calls,
     xai_custom_tool_names,
 )
+from tokedex.codecs.hosted_search import UNSUPPORTED_SEARCH
 from tokedex.codecs.input_sources import (
     inline_data_urls,
     input_requirements,
@@ -3321,6 +3322,17 @@ class CompiledEngine:
         betas: tuple[list[str], list[str]] = ([], []),
     ) -> tuple[Json, FidelityDecision, bool]:
         request = copy.deepcopy(request)
+        # The router keeps canonical history by default. The explicit Responses
+        # default must not ask a stateless upstream to persist the turn too.
+        if (
+            request.get("store") is True
+            and group["clientDialectId"] == RESPONSES
+            and (
+                group["operation"]["continuationPolicyId"] == "canonical-history"
+                or self._model_group(request["model"]) is not None
+            )
+        ):
+            request.pop("store")
         # The mode is the Group's; the degradations a member may serve are its own.
         own = _scoped_group(group, deployment)
         group_default = group["operation"].get("defaultReasoningEffort")
@@ -3428,6 +3440,7 @@ class CompiledEngine:
             tool_capabilities, with_tools = required_tool_capabilities(
                 request,
                 self.facts["toolFamilies"],
+                capabilities=caps,
                 native_responses=group["clientDialectId"] == RESPONSES
                 and deployment["operation"]["providerDialectId"] == RESPONSES,
             )
@@ -3458,7 +3471,9 @@ class CompiledEngine:
             required["output." + fmt["type"].replace("_", "-")] = "$.text.format"
         issues = [
             FidelityIssue(
-                path=path, feature=capability, code=capability.replace(".", "-") + "-unsupported"
+                path=path,
+                feature=UNSUPPORTED_SEARCH if capability == "tools.web-search" else capability,
+                code=capability.replace(".", "-") + "-unsupported",
             )
             for capability, path in required.items()
             if capability not in caps

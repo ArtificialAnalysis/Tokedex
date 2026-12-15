@@ -72,6 +72,8 @@ function exchangeFailure(error: CredentialExchangeError): RouterError {
   let data: RouterErrorData;
   if (error.reason === 'timeout' || status === 408) data = { kind: 'Network', subkind: 'Timeout', ...base };
   else if (error.reason === 'network') data = { kind: 'Network', subkind: 'Other', ...base };
+  // A refusal whose own documented error says the issuer is briefly unavailable is transient, whatever its status.
+  else if (error.code === 'temporarily-unavailable') data = { kind: 'Provider', subkind: 'ServiceUnavailable', ...base };
   // An identity source that yields no usable token leaves this credential unusable, as a refused one does.
   else if (error.reason === 'source-unavailable' || error.reason === 'identity-token-spent' || status === 400 || status === 401 || status === 403) data = { kind: 'Provider', subkind: 'Authentication', ...base, credentialFault: true };
   else if (status === 402) data = { kind: 'Provider', subkind: 'BadRequest', ...base, statusCode: 402 };

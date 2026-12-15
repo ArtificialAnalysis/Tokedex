@@ -13,15 +13,21 @@ import { LOCAL_BYPASS } from "./process.ts";
  * - the update check covers the release lookup (api.github.com).
  * With all four, a run reaches only its provider.
  */
-const CODEX_QUIET_ARGS: readonly string[] = Object.freeze([
-  "--disable",
-  "plugins",
+export const CODEX_NONINTERACTIVE_ARGS: readonly string[] = Object.freeze([
   "-c",
   "analytics.enabled=false",
   "-c",
   'otel.metrics_exporter="none"',
   "-c",
   "check_for_update_on_startup=false",
+]);
+
+// Historical endpoint recordings also suppress plugin sync. Ordinary coding
+// proofs preserve the plugin inventory and guard network access separately.
+const CODEX_QUIET_ARGS: readonly string[] = Object.freeze([
+  "--disable",
+  "plugins",
+  ...CODEX_NONINTERACTIVE_ARGS,
 ]);
 
 const LOOPBACK_HOSTS = new Set(LOCAL_BYPASS.split(","));

@@ -10,6 +10,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator, ValidationError
 
+from tokedex.codecs.hosted_search import refuse_hosted_search
 from tokedex.codecs.openai_chat.decode_request import GENERATION_CONTROLS
 from tokedex.core._internal.json import is_array, is_object
 from tokedex.core._ir_validation import path_of
@@ -97,6 +98,8 @@ def provider_body(value: dict[str, Any]) -> dict[str, Any]:
 def admit_native_request(name: str, value: dict[str, Any]) -> dict[str, Any]:
     """Consume router metadata and validate present, protocol-owned input fields."""
     value = provider_body(value)
+    if name in ("ChatCompletionRequest", "MessageRequest"):
+        refuse_hosted_search(value)
     error: ValidationError | None = next(_request_validator(name).iter_errors(value), None)
     if error is not None:
         raise ValueError(

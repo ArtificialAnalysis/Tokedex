@@ -4,8 +4,9 @@ import { nativeFrames } from './live-support.mjs';
 
 const capacity = (reason) => ({ disposition: 'capacity', reason });
 const unavailable = (reason) => ({ disposition: 'provider-unavailable', reason });
+const accountUnavailable = (reason) => ({ ...unavailable(reason), accountUnavailable: true });
 
-export function providerSignal(provider, request, streamed) {
+export function providerSignal(provider, request, streamed, upstreamModelId) {
   if (!request) return undefined;
   const status = request.status ?? request.nativeResponse?.status;
   // RFC 9110: the selected gateway received an invalid response from its upstream.
@@ -29,6 +30,28 @@ export function providerSignal(provider, request, streamed) {
     }
     const error = frame?.error ?? (frame?.type === 'response.failed' ? frame.response?.error : undefined);
     if (!error) continue;
+    // Match the provider's own refusal, even when the gateway redacts it or another
+    // host served the request. A generic 402, 403, 404 or 529 remains ambiguous.
+    if (typeof error.message === 'string') {
+      const message = error.message;
+      if (provider === 'sambanova' && status === 402 && message.startsWith('You have run out of credits.')) {
+        return accountUnavailable('SambaNova reported that the account ran out of credits');
+      }
+      if (provider === 'agnes-ng' && status === 403
+        && message.startsWith("We've detected unusual activity on your account. Access has been temporarily restricted.")) {
+        return accountUnavailable('Agnes reported a temporary account restriction');
+      }
+      if (provider === 'nebius' && status === 529 && message === 'System is overloaded') return capacity('Nebius reported overload');
+      // https://developers.openai.com/api/docs/deprecations and https://ai.google.dev/gemini-api/docs/deprecations
+      if (status === 404 && upstreamModelId) {
+        if (provider === 'openai' && message.startsWith(`The model \`${upstreamModelId}\` has been deprecated,`)) {
+          return unavailable('OpenAI deprecated the requested model');
+        }
+        if (provider === 'google' && message.startsWith(`This model models/${upstreamModelId} is no longer available to new users.`)) {
+          return unavailable('Google no longer offers the requested model to new users');
+        }
+      }
+    }
     // https://console.groq.com/docs/changelog and https://console.groq.com/docs/tool-use
     if (status === 529 && error.type === 'overloaded_error') return capacity('the provider reported overload');
     if (status === 402 && error.type === 'billing_error') return unavailable('the provider reported a billing error');

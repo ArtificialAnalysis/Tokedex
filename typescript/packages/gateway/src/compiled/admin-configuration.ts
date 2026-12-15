@@ -5,7 +5,9 @@ import {
   ProviderIdSchema,
   RegistryIdSchema,
   TenantConfigurationSchema,
+  canonicalJson,
   contentDigest,
+  contentDigestOfCanonicalJson,
   retargetAddressRoutes,
   sealArtifact,
   parseStrategyTreeValue,
@@ -17,7 +19,7 @@ import {
   type StrategyTree,
 } from '@tokedex/provider-configuration';
 import { GatewayError, modelGroupProviderLayers, providerAllowed } from '@tokedex/engine';
-import { installedRouterDefinitions } from '@tokedex/provider-runtime-assets/trusted-composition';
+import { deepFreeze, installedRouterDefinitions } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { isObject } from '../config/parse.js';
 import type { VirtualKey } from '../config/types.js';
 import { parsePublicModelId } from './public-model-id.js';
@@ -207,26 +209,30 @@ export function createAdminConfiguration(
   installed: unknown,
   intent: AdminIntent = emptyAdminIntent(),
   customModels: readonly unknown[] = [],
-  roots?: InstalledMemberRoots,
+  memberRoots?: InstalledMemberRoots,
 ): CreatedAdminConfiguration {
-  const baseline = narrowCompiledGatewayAuthoring(installed);
+  const roots = ownRoots(memberRoots);
+  // Derived from private copies whose texts the memo keeps. A value canonical JSON refuses is refused, as verification refuses it.
+  narrowCompiledGatewayAuthoring(installed);
+  const { value: ownedBaseline, text: baselineText } = ownBaseline(installed);
+  const baseline = narrowCompiledGatewayAuthoring(ownedBaseline);
   assertStoredAuthoringIntegrity(baseline);
-  const aliases = normalizeAdminIntent(intent);
+  const [aliases, ownCustomModels] = ownedCopy([normalizeAdminIntent(intent), customModels] as const);
   const { authoring, compiled } = deriveAdminAuthoring(baseline, aliases, roots);
-  const baselineDigest = authoringDigest(baseline);
+  const outputText = canonicalText(authoring);
+  const baselineDigest = authoringDigestOf(baseline, baselineText);
   const inputsDigest = inputsDigestOf(baselineDigest, aliases);
-  const outputDigest = authoringDigest(authoring);
+  const outputDigest = authoringDigestOf(authoring, outputText);
   const publication = {
     baselineDigest,
     inputsDigest,
     outputDigest,
-    bindingDigest: publicationBindingDigest({ baselineDigest, inputsDigest, outputDigest, aliases, ...withCustomModels(customModels) }),
+    bindingDigest: publicationBindingDigest({ baselineDigest, inputsDigest, outputDigest, aliases, ...withCustomModels(ownCustomModels) }),
   };
-  return {
-    adminConfiguration: { schemaVersion: ADMIN_CONFIGURATION_SCHEMA_VERSION, aliases, ...withCustomModels(customModels), publication },
-    compiledAuthoring: authoring,
-    compiled,
-  };
+  const adminConfiguration: AdminConfiguration = { schemaVersion: ADMIN_CONFIGURATION_SCHEMA_VERSION, aliases, ...withCustomModels(ownCustomModels), publication };
+  // Verifying this publication against the same baseline would derive it again: it holds by construction.
+  rememberVerifiedPublication({ admin: canonicalText(adminConfiguration), saved: outputText, against: { installed: baselineText, roots: rootsText(roots) } });
+  return { adminConfiguration, compiledAuthoring: authoring, compiled };
 }
 
 /** Derive a complete sealed closure. The lifecycle performs installed-authority admission. */
@@ -479,11 +485,20 @@ function namedModelGroupError(error: unknown, labels: ModelGroupLabels): AdminIn
 
 /** Verify a saved envelope without reconstructing old defaults from its generated output. */
 export function verifyAdminPublication(
-  admin: AdminConfiguration,
-  savedAuthoring: unknown,
-  installed?: unknown,
-  roots?: InstalledMemberRoots,
+  givenAdmin: AdminConfiguration,
+  givenSaved: unknown,
+  givenInstalled?: unknown,
+  memberRoots?: InstalledMemberRoots,
 ): void {
+  const roots = ownRoots(memberRoots);
+  const texts = publicationTexts(givenAdmin, givenSaved, givenInstalled, roots);
+  if (wasVerified(texts)) return;
+  verifications += 1;
+  // A publication the memo can keep is proved on private copies of exactly the texts it keeps.
+  const kept = complete(texts);
+  const admin = kept ? parsed<AdminConfiguration>(texts.admin)! : givenAdmin;
+  const savedAuthoring = kept ? parsed(texts.saved) : givenSaved;
+  const installed = kept && texts.against !== undefined ? parsed(texts.against.installed) : givenInstalled;
   const saved = narrowCompiledGatewayAuthoring(savedAuthoring);
   assertStoredAuthoringIntegrity(saved);
   const expectedBinding = publicationBindingDigest({
@@ -495,12 +510,15 @@ export function verifyAdminPublication(
   });
   if (admin.publication.bindingDigest !== expectedBinding)
     throw invalid('publication binding digest does not match saved intent');
-  if (authoringDigest(saved) !== admin.publication.outputDigest)
+  if (authoringDigestOf(saved, kept ? texts.saved : undefined) !== admin.publication.outputDigest)
     throw invalid('publication output digest does not match saved generated output');
-  if (installed === undefined) return;
+  if (installed === undefined) {
+    rememberVerifiedPublication(texts);
+    return;
+  }
   const baseline = narrowCompiledGatewayAuthoring(installed);
   assertStoredAuthoringIntegrity(baseline);
-  const baselineDigest = authoringDigest(baseline);
+  const baselineDigest = authoringDigestOf(baseline, kept ? texts.against?.installed : undefined);
   if (baselineDigest !== admin.publication.baselineDigest)
     throw invalid('installed catalogue does not match publication baseline');
   const expected = deriveAdminClosure(baseline, admin.aliases, roots).authoring;
@@ -509,6 +527,111 @@ export function verifyAdminPublication(
     authoringDigest(expected) !== admin.publication.outputDigest
   )
     throw invalid('same reviewed inputs produced a different generated output');
+  rememberVerifiedPublication(texts);
+}
+
+/**
+ * Publications this process verified or derived, as the canonical JSON text
+ * full verification digests. Verifying is a pure function of that text and of
+ * the member roots' values, so a publication with equal text needs no second
+ * check. A value canonical JSON refuses has no text, and is verified in full.
+ */
+interface PublicationTexts {
+  readonly admin: string | undefined;
+  readonly saved: string | undefined;
+  /** The baseline and member roots it is checked against, when it is. */
+  readonly against?: { readonly installed: string | undefined; readonly roots: string };
+}
+
+/** The active state, the one an edit derives, and a few spare. */
+const VERIFIED_PUBLICATIONS = 4;
+
+const verifiedPublications = new Map<string, PublicationTexts>();
+let verifications = 0;
+
+/** How many publication verifications ran in full rather than from a kept result; tests read the difference. */
+export function publicationsVerifiedInFull(): number {
+  return verifications;
+}
+
+/** The member roots' values, read once, so a check and the memo see the same roots. */
+function ownRoots(roots: InstalledMemberRoots | undefined): InstalledMemberRoots | undefined {
+  return roots === undefined ? undefined : Object.freeze({ catalogueDigest: roots.catalogueDigest, tenantDigest: roots.tenantDigest,
+    members: Object.freeze([...roots.members]), copies: new Set(roots.copies) });
+}
+
+/** A private copy of `value`, refusing what canonical JSON refuses. */
+function ownedCopy<Value>(value: Value): Value {
+  canonicalJson(value as JsonValue);
+  return structuredClone(value);
+}
+
+// Edits derive over one baseline, so one deep-frozen private copy of it is
+// kept, and the closures derived from it share its unchanged sections.
+let keptBaseline: { readonly value: unknown; readonly text: string } | undefined;
+
+function ownBaseline(installed: unknown): { readonly value: unknown; readonly text: string } {
+  const text = canonicalJson(installed as JsonValue);
+  if (keptBaseline?.text === text) return keptBaseline;
+  const value = deepFreeze(structuredClone(installed));
+  return keptBaseline = { value, text: canonicalJson(value as JsonValue) };
+}
+
+/** A private copy of the value `text` encodes; undefined when there is no text. */
+function parsed<Value = unknown>(text: string | undefined): Value | undefined {
+  return text === undefined ? undefined : JSON.parse(text) as Value;
+}
+
+function canonicalText(value: unknown): string | undefined {
+  try {
+    return canonicalJson(value as JsonValue);
+  } catch {
+    return undefined;
+  }
+}
+
+function publicationTexts(admin: unknown, saved: unknown, installed: unknown, roots: InstalledMemberRoots | undefined): PublicationTexts {
+  return { admin: canonicalText(admin), saved: canonicalText(saved),
+    ...(installed === undefined ? {} : { against: { installed: canonicalText(installed), roots: rootsText(roots) } }) };
+}
+
+function rootsText(roots: InstalledMemberRoots | undefined): string {
+  return roots === undefined ? '' : JSON.stringify([roots.catalogueDigest, roots.tenantDigest, roots.members]);
+}
+
+function bindingDigestOf(texts: PublicationTexts): string | undefined {
+  if (texts.admin === undefined) return undefined;
+  const publication = (JSON.parse(texts.admin) as { readonly publication?: { readonly bindingDigest?: unknown } }).publication;
+  return typeof publication?.bindingDigest === 'string' ? publication.bindingDigest : undefined;
+}
+
+function complete(texts: PublicationTexts): boolean {
+  return texts.admin !== undefined && texts.saved !== undefined && (texts.against === undefined || texts.against.installed !== undefined);
+}
+
+function wasVerified(texts: PublicationTexts): boolean {
+  const key = bindingDigestOf(texts);
+  const entry = key === undefined ? undefined : verifiedPublications.get(key);
+  if (key === undefined || entry === undefined || !complete(texts) || entry.admin !== texts.admin || entry.saved !== texts.saved) return false;
+  const against = entry.against;
+  if (texts.against !== undefined && (against === undefined || against.installed !== texts.against.installed || against.roots !== texts.against.roots)) return false;
+  verifiedPublications.delete(key);
+  verifiedPublications.set(key, entry);
+  return true;
+}
+
+function rememberVerifiedPublication(texts: PublicationTexts): void {
+  const key = bindingDigestOf(texts);
+  if (key === undefined || !complete(texts)) return;
+  const kept = verifiedPublications.get(key);
+  // A check against a baseline also proves the check without one, never the reverse.
+  if (texts.against === undefined && kept?.against !== undefined && kept.admin === texts.admin && kept.saved === texts.saved) return;
+  // Edits share one baseline, so they keep one copy of its text.
+  const installed = texts.against === undefined ? undefined
+    : [...verifiedPublications.values()].find((entry) => entry.against?.installed === texts.against!.installed)?.against?.installed ?? texts.against.installed;
+  verifiedPublications.delete(key);
+  verifiedPublications.set(key, { admin: texts.admin, saved: texts.saved, ...(texts.against === undefined ? {} : { against: { installed, roots: texts.against.roots } }) });
+  if (verifiedPublications.size > VERIFIED_PUBLICATIONS) verifiedPublications.delete(verifiedPublications.keys().next().value!);
 }
 
 export function previewAdminTransition(input: {
@@ -777,8 +900,13 @@ function applySourceEdit(group: DeploymentGroup, edit: AdminSourceEdit | undefin
   const deploymentIds = [...group.deploymentIds].sort((left, right) => rank(left) - rank(right));
   return { ...toggled, deploymentIds };
 }
+const AUTHORING_DIGEST_DOMAIN = 'admin-configuration.v1/authoring';
 export function authoringDigest(authoring: CompiledGatewayAuthoring): string {
-  return contentDigest('admin-configuration.v1/authoring', authoring as unknown as JsonValue);
+  return contentDigest(AUTHORING_DIGEST_DOMAIN, authoring as unknown as JsonValue);
+}
+/** authoringDigest, from the canonical text when the caller holds it. */
+function authoringDigestOf(authoring: CompiledGatewayAuthoring, text: string | undefined): string {
+  return text === undefined ? authoringDigest(authoring) : contentDigestOfCanonicalJson(AUTHORING_DIGEST_DOMAIN, text);
 }
 function authoringDependencyDocument(authoring: CompiledGatewayAuthoring): unknown {
   const tenant = TenantConfigurationSchema.parse(authoring.tenantConfiguration);

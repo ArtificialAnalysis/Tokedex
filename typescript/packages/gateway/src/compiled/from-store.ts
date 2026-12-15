@@ -346,6 +346,7 @@ function compiledGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions, 
     .filter((router) => compiledRouters.has(`${router.modelGroupId}\0${router.clientDialectId}`)) : [];
   const operatorRouted = operatorRoutedGroups(options.state.catalogueAuthoring, options.state.adminConfiguration?.aliases);
   return { ...reviewed, claimedModelIds: reviewedAddresses, ...withOperator(operatorServing(options, reviewedAddresses, reviewed.compiled.ports.authentication, reviewed.compiled.ports.slotResolver, candidate)),
+    editedAddresses: new Set(adminClaimedAddresses([], options.state.adminConfiguration?.aliases)),
     ...(routers.length === 0 ? {} : { routerCustomMembers: routers }),
     ...(operatorRouted.length === 0 ? {} : { operatorRouted }) };
 }

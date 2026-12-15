@@ -60,6 +60,18 @@ test("Z.ai's Messages wire sends the key as a bearer only, and guards a bearer-s
   assert.equal(entry.credentialLike({ authorization: "Bearer fixture-credential-shaped-value-0123456789" }), true);
 });
 
+test("Meta's Messages wire is its own host's, sent a bearer key only, while an untagged /v1/messages stays Anthropic's", () => {
+  assert.equal(provider("/v1/messages", "api.meta.ai"), "meta");
+  assert.equal(provider("/v1/messages"), "anthropic");
+  const entry = matchProviderWire(new URL("/v1/messages", "http://localhost"), "api.meta.ai")!.entry;
+  assert.equal(entry.credential, "META_API_KEY");
+  assert.equal(entry.wire, "messages");
+  assert.deepEqual(entry.authHeaders("fixture-meta-key", { "anthropic-version": "2023-06-01", "x-api-key": "dropped", authorization: "Bearer dropped" }),
+    { authorization: "Bearer fixture-meta-key", "anthropic-version": "2023-06-01" });
+  assert.equal(entry.credentialLike({ authorization: "Bearer local-provider-stub" }), false);
+  assert.equal(entry.credentialLike({ authorization: "Bearer fixture-credential-shaped-value-0123456789" }), true);
+});
+
 test("the Foundry Messages recorder seed requires a resolved runtime wire and preserves x-api-key", () => {
   const entry = PROVIDER_WIRES.find((wire) => wire.provider === "azure")!;
   assert.equal(entry.wire, "messages");

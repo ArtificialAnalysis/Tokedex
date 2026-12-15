@@ -8,6 +8,7 @@ import {
   TOOL_MARKER,
 } from "../config/markers.ts";
 import {
+  CLAUDE_CONTINUATION_MARKER,
   CLAUDE_SUMMARIZER_MARKER,
   CODEX_SUMMARIZER_MARKER,
   CODEX_SUMMARY_MARKER,
@@ -24,15 +25,20 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function contentText(content: unknown) {
-  if (typeof content === "string") return content;
+type TextFilter = (text: string) => boolean;
+
+const everyText: TextFilter = () => true;
+
+function contentText(content: unknown, keep = everyText) {
+  if (typeof content === "string") return keep(content) ? content : "";
   if (!Array.isArray(content)) return "";
   return content
     .filter(
       (part) =>
         record(part) &&
         (part.type === "input_text" || part.type === "text") &&
-        typeof part.text === "string",
+        typeof part.text === "string" &&
+        keep(part.text),
     )
     .map((part) => part.text)
     .join("\n");
@@ -49,10 +55,13 @@ function isCopilotChatSummary(body: unknown): boolean {
   );
 }
 
-function googlePartsText(parts: unknown) {
+function googlePartsText(parts: unknown, keep = everyText) {
   if (!Array.isArray(parts)) return "";
   return parts
-    .filter((part) => record(part) && typeof part.text === "string")
+    .filter(
+      (part) =>
+        record(part) && typeof part.text === "string" && keep(part.text),
+    )
     .map((part) => part.text)
     .join("\n");
 }
@@ -63,28 +72,29 @@ function googlePartsText(parts: unknown) {
  * fixture-served earlier turn cannot perturb classification of the next
  * request.
  */
-function userText(wire: string, body: unknown) {
+function userText(wire: string, body: unknown, keep = everyText) {
   if (!record(body)) return "";
   if (wire === "responses") {
-    if (typeof body.input === "string") return body.input;
+    if (typeof body.input === "string")
+      return keep(body.input) ? body.input : "";
     if (!Array.isArray(body.input)) return "";
     return body.input
       .filter((item) => record(item) && item.role === "user")
-      .map((item) => contentText(item.content))
+      .map((item) => contentText(item.content, keep))
       .join("\n");
   }
   if (wire === "chat-completions" || wire === "messages") {
     if (!Array.isArray(body.messages)) return "";
     return body.messages
       .filter((message) => record(message) && message.role === "user")
-      .map((message) => contentText(message.content))
+      .map((message) => contentText(message.content, keep))
       .join("\n");
   }
   if (wire === "generate-content") {
     if (!Array.isArray(body.contents)) return "";
     return body.contents
       .filter((content) => record(content) && content.role === "user")
-      .map((content) => googlePartsText(content.parts))
+      .map((content) => googlePartsText(content.parts, keep))
       .join("\n");
   }
   throw new Error(`no request classifier for wire ${wire}`);
@@ -340,12 +350,20 @@ function exchangeKey(wire: string, body: unknown) {
   // outrank the tool marker that history carries. A client that compacts
   // itself keeps its tools advertised on that turn, and Codex compacts in the
   // middle of a tool turn with the tool's output in history, so only the
-  // literal separates it from the tool turns.
+  // literal separates it from the tool turns. Claude Code carries a summary
+  // into the continued session under its continuation literal, and a summary
+  // may quote the summarize request it answered: a literal there is the
+  // summary's, not a new request.
+  const requestText = userText(
+    wire,
+    body,
+    (part) => !part.includes(CLAUDE_CONTINUATION_MARKER),
+  );
   if (
-    text.includes(STIRRUP_SUMMARIZER_MARKER) ||
-    text.includes(CLAUDE_SUMMARIZER_MARKER) ||
-    text.includes(CODEX_SUMMARIZER_MARKER) ||
-    text.includes(COPILOT_SUMMARIZER_MARKER)
+    requestText.includes(STIRRUP_SUMMARIZER_MARKER) ||
+    requestText.includes(CLAUDE_SUMMARIZER_MARKER) ||
+    requestText.includes(CODEX_SUMMARIZER_MARKER) ||
+    requestText.includes(COPILOT_SUMMARIZER_MARKER)
   ) {
     // Codex's seed-turn compaction summarizes padding no other client sends;
     // its recordings stay apart from the summaries other clients replay.

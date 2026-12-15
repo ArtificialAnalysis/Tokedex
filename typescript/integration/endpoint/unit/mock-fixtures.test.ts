@@ -33,6 +33,11 @@ import {
   rowServesKey,
   truncatedResponse,
 } from "../mock/generate-fixtures.ts";
+import {
+  CLAUDE_SUMMARIZER_MARKER,
+  CODEX_SUMMARIZER_MARKER,
+  STIRRUP_SUMMARIZER_MARKER,
+} from "../mock/client-markers.ts";
 import type { FixtureBody } from "../mock/types.ts";
 
 const ONE_SHOT = { key: "one-shot", provider: "openai", wire: "responses" };
@@ -555,6 +560,34 @@ test("only the reviewed model-limitation coordinate keeps a summarize answer cal
     rowServesKey("agent-summarize", "chat-completions", finish),
     false,
   );
+});
+
+test("a summary may quote Claude Code's summarize request, never Stirrup's or Codex's", async () => {
+  const { TOOL_MARKER } = await import("../config/markers.ts");
+  const summary = (quoted: string) =>
+    ({
+      content: [
+        {
+          type: "text",
+          text: `<summary>Bash printed ${TOOL_MARKER}. Message 4: "${quoted}"</summary>`,
+        },
+      ],
+      stop_reason: "end_turn",
+    }) as FixtureBody;
+  assert.equal(
+    rowServesKey(
+      "agent-summarize",
+      "messages",
+      summary(CLAUDE_SUMMARIZER_MARKER),
+    ),
+    true,
+  );
+  for (const marker of [STIRRUP_SUMMARIZER_MARKER, CODEX_SUMMARIZER_MARKER])
+    assert.equal(
+      rowServesKey("agent-summarize", "messages", summary(marker)),
+      false,
+      marker,
+    );
 });
 
 test("a plain compaction seed rejects a reply that starts another tool turn", () => {

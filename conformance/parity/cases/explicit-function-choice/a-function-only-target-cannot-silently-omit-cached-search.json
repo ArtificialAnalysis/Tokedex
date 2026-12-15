@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "explicit-function-choice/a-function-only-target-cannot-silently-omit-cached-search",
+  "source": "Chat admits explicit function choice and replay on a member that cannot select functions automatically > a function-only target cannot silently omit cached search",
+  "authority": "differential-explicit-function-choice",
+  "credentials": {
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "google/gemma-3-4b-it",
+        "input": "Call lookup.",
+        "max_output_tokens": 64,
+        "tools": [
+          {
+            "type": "web_search",
+            "external_web_access": false
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "messageIncludes": "Choose a compatible model"
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

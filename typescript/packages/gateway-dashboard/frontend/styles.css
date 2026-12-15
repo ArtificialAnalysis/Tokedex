@@ -1073,7 +1073,11 @@ select.input {
 }
 
 /* Model browsing reuses the dashboard surfaces, controls, and semantic colors. */
-.models-browser-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 20px 0 16px; }
+.models-browser-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin: 20px 0 16px; }
+.models-name-row { display: flex; align-items: flex-start; gap: 10px; }
+.models-name-row > input { flex: none; }
+.models-name-row > div { min-width: 0; }
+.optima-models { margin: 0; padding-left: 24px; overflow-wrap: anywhere; }
 .models-browser-heading h3 { margin: 0 0 4px; font: var(--text-section); letter-spacing: -0.01em; }
 .models-browser-heading p { margin: 0; }
 .models-quick-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }

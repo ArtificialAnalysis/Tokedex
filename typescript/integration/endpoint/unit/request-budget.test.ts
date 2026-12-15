@@ -19,6 +19,7 @@ import {
   type TargetAnswer,
 } from "../run/request-budget.ts";
 import { admissionDigest } from "../run/model-group-admissions.ts";
+import { preservationFailure } from "../run/search-preservation.ts";
 import {
   budgetExhausted,
   cellTiming,
@@ -397,6 +398,44 @@ test("the budget proxy marks a refusal of the provider's answer, compressed or n
   }
 });
 
+test("the replay proxy witnesses an ordinary cached search declaration without retaining the request", async () => {
+  const target = await stubTarget();
+  onTestFinished(target.close);
+  const search = { type: "web_search", external_web_access: false };
+  const cases = [
+    [{ tools: [search] }, true],
+    [
+      {
+        input: [
+          { type: "additional_tools", role: "developer", tools: [search] },
+        ],
+      },
+      true,
+    ],
+    [{ tools: [{ type: "function", name: "web_search" }] }, false],
+    [{ tools: [{ ...search, external_web_access: true }] }, false],
+    [{ tools: [search], tool_choice: "none" }, false],
+    [{ tools: [search, search] }, false],
+  ] as const;
+  const budget = await openRequestBudget(target.origin, cases.length);
+  onTestFinished(budget.close);
+  for (const [body, expected] of cases) {
+    await (
+      await fetch(`${budget.baseUrl}/v1/responses`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      })
+    ).arrayBuffer();
+    const answer = budget.answers().at(-1);
+    assert.equal(
+      answer?.cachedWebSearch === true,
+      expected,
+      JSON.stringify(body),
+    );
+    assert.equal(answer?.agentRequest, undefined);
+  }
+});
+
 test("the budget proxy forwards a cell's requests unchanged and counts them", async () => {
   const target = await stubTarget();
   onTestFinished(target.close);
@@ -460,6 +499,158 @@ test("a provider-pinned cell's budget proxy sends its pin on every request, what
     "fixture-host, other-host",
     undefined,
   ]);
+});
+
+test("agent evidence pairs each request with its serving deployment in submission order", async () => {
+  const gotFirst = Promise.withResolvers<void>();
+  const finishFirst = Promise.withResolvers<void>();
+  const server = createServer((request, response) => {
+    const first = request.url === "/v1/responses";
+    response.setHeader("x-tokedex-request-id", first ? "one" : "two");
+    response.setHeader("x-tokedex-deployment", first ? "first" : "second");
+    if (first) {
+      gotFirst.resolve();
+      void finishFirst.promise.then(() => response.end("{}"));
+    } else response.end("{}");
+  });
+  const origin = await listenLoopback(server);
+  onTestFinished(() => closeServer(server));
+  const budget = await openRequestBudget(origin, 2, undefined, undefined, true);
+  onTestFinished(budget.close);
+  const send = async (path: string, input: unknown[] = []) =>
+    (
+      await fetch(budget.baseUrl + path, {
+        method: "POST",
+        body: JSON.stringify({ input }),
+      })
+    ).text();
+  const first = send("/v1/responses", [
+    {
+      type: "additional_tools",
+      role: "developer",
+      tools: [
+        {
+          type: "namespace",
+          name: "functions",
+          tools: [{ type: "custom", name: "exec" }],
+        },
+        { type: "web_search", external_web_access: false },
+      ],
+    },
+    { type: "additional_tools", role: "user", tools: [{ type: "web_search" }] },
+  ]);
+  await gotFirst.promise;
+  await send("/v1/messages");
+  finishFirst.resolve();
+  await first;
+  assert.deepEqual(
+    budget
+      .answers()
+      .map(({ agentRequest: turn }) => [
+        turn?.requestId,
+        turn?.deployment,
+        turn?.api,
+        turn?.tools,
+        turn?.search,
+      ]),
+    [
+      ["one", "first", "responses", 2, "cached"],
+      ["two", "second", "messages", 0, "absent"],
+    ],
+  );
+});
+
+test("search diagnostics report filter direction without recording the domains", async () => {
+  const target = await stubTarget();
+  onTestFinished(target.close);
+  const budget = await openRequestBudget(
+    target.origin,
+    2,
+    undefined,
+    undefined,
+    true,
+  );
+  onTestFinished(budget.close);
+  for (const key of ["allowed_domains", "blocked_domains"]) {
+    await (
+      await fetch(budget.baseUrl + "/v1/messages", {
+        method: "POST",
+        body: JSON.stringify({
+          tools: [
+            {
+              type: "web_search_20250305",
+              name: "web_search",
+              [key]: ["private.example"],
+            },
+          ],
+        }),
+      })
+    ).text();
+  }
+  const requests = budget.answers().map((turn) => turn.agentRequest);
+  assert.deepEqual(
+    requests.map((item) => item?.domainFilter),
+    ["allow", "block"],
+  );
+  assert.doesNotMatch(JSON.stringify(requests), /private/u);
+});
+
+test("nested search loss cannot be hidden by a retry or successful fallback", async () => {
+  const target = await stubTarget();
+  onTestFinished(target.close);
+  const cached = { type: "web_search", external_web_access: false };
+  const namespace = {
+    type: "namespace",
+    name: "research",
+    config: { tools: [cached] },
+  };
+  const cases = [
+    { tools: [namespace] },
+    { tools: [{ ...namespace, tools: [cached], config: { tools: [] } }] },
+    { tools: [{ type: "tool_search", config: { tools: [namespace] } }] },
+    { tools: [{ type: "deferred", tools: [namespace] }] },
+    {
+      input: [
+        { type: "additional_tools", role: "developer", tools: [namespace] },
+      ],
+    },
+    { instructions: [{ type: "tool_search_output", tools: [namespace] }] },
+    { tool_choice: { type: "allowed_tools", config: { tools: [cached] } } },
+    {
+      tool_choice: {
+        type: "allowed_tools",
+        tools: [cached],
+        config: { tools: [] },
+      },
+    },
+  ];
+  const budget = await openRequestBudget(
+    target.origin,
+    cases.length,
+    undefined,
+    undefined,
+    true,
+  );
+  onTestFinished(budget.close);
+  for (const body of cases) {
+    await (
+      await fetch(budget.baseUrl + "/v1/responses", {
+        method: "POST",
+        body: JSON.stringify(body),
+      })
+    ).text();
+    const request = budget.answers().at(-1)?.agentRequest;
+    assert.ok(request);
+    assert.equal(request.search, "cached");
+    const turn = { ...request, requestId: "turn", deployment: "example" };
+    const retry = { ...turn, requestId: "retry", search: "absent" };
+    for (const outgoingSearch of [["absent"], ["absent", "cached"]] as const) {
+      assert.match(
+        preservationFailure([{ ...turn, outgoingSearch }, retry]) ?? "",
+        /did not preserve/u,
+      );
+    }
+  }
 });
 
 test("the budget proxy records each forwarded request's admission digest and answer", async () => {

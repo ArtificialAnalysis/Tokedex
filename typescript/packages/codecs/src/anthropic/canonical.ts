@@ -1,3 +1,4 @@
+import { AnthropicSearches, citationAnnotation, validAnthropicSearchOptions } from './web-search.js';
 import { encodeMcpServers } from './mcp-servers.js';
 import {
   CanonicalStreamAccumulator,
@@ -435,6 +436,15 @@ function customToolInput(input: unknown, name: string): string {
   return value;
 }
 
+// The engine has already admitted the target and disclosed any change to
+// search access. Raw native requests keep their original response blocks.
+export function translatesAnthropicWebSearch(request: CanonicalResponseRequest, policy: FidelityPolicy): boolean {
+  if (policy !== 'best_effort' || hasNativeRequestEnvelope(request)) return false;
+  const searches = request.tools?.filter((tool) => tool.type === 'web_search' || tool.type === 'web_search_preview');
+  return searches?.length === 1 && searches[0]?.type === 'web_search'
+    && (Object.keys(searches[0]).length === 1 || validAnthropicSearchOptions(searches[0]) !== undefined);
+}
+
 function encodeTool(tool: ToolDefinition, index: number): unknown {
   if (tool.type === 'function') {
     if (tool.outputSchema != null || tool.allowedCallers != null || tool.deferLoading != null) throw new FidelityError([{ path: `$.tools[${index}]`, feature: 'Responses-only function tool controls', fidelity: 'unsupported' }]);
@@ -458,6 +468,11 @@ function encodeTool(tool: ToolDefinition, index: number): unknown {
     };
   }
   if (tool.type === 'web_search' || tool.type === 'web_search_preview') {
+    if (tool.extensions !== undefined) {
+      const options = validAnthropicSearchOptions(tool);
+      if (options === undefined) throw new FidelityError([{ path: `$.tools[${index}]`, feature: 'unsupported web search controls', fidelity: 'unsupported' }]);
+      return { type: 'web_search_20250305', name: 'web_search', ...options };
+    }
     const { type: _type, ...fields } = tool;
     return { ...(toWire(fields as unknown as JsonValue) as object), type: 'web_search_20250305', name: 'web_search' };
   }
@@ -470,10 +485,11 @@ const UNSUPPORTED: readonly (keyof CanonicalResponseRequest)[] = [
   'presencePenalty', 'logitBias', 'seed', 'maxToolCalls', 'include',
 ];
 
-function anthropicToolChoice(request: CanonicalResponseRequest): Record<string, unknown> | undefined {
+function anthropicToolChoice(request: CanonicalResponseRequest, policy: FidelityPolicy): Record<string, unknown> | undefined {
   let choice: Record<string, unknown> | undefined;
   if (request.toolChoice != null) {
     if (typeof request.toolChoice === 'string') choice = { type: request.toolChoice === 'required' ? 'any' : request.toolChoice };
+    else if (request.toolChoice.type === 'web_search' && translatesAnthropicWebSearch(request, policy)) choice = { type: 'tool', name: 'web_search' };
     else if ((request.toolChoice.type === 'function' || request.toolChoice.type === 'custom') && request.toolChoice.name !== undefined) choice = { type: 'tool', name: request.toolChoice.name };
     else throw new FidelityError([{ path: '$.toolChoice', feature: request.toolChoice.type, fidelity: 'unsupported' }]);
   }
@@ -772,6 +788,7 @@ function deriveAnthropicRequestFeatures(
   else if (choice === 'none' || extensionToolChoice?.['type'] === 'none') features.add('tool_choice.none');
   else if (
     (choice !== null && typeof choice === 'object' && choice.type === 'function' && 'name' in choice && choice.name !== undefined)
+    || (choice !== null && typeof choice === 'object' && choice.type === 'web_search')
     || extensionToolChoice?.['type'] === 'tool'
   ) features.add('tool_choice.named');
   else if (choice == null && extensionToolChoice === undefined && request.tools != null && request.tools.length > 0) {
@@ -960,12 +977,13 @@ export function analyzeAnthropicRequest(
     code: 'provider.degradation.anthropic.non_leading_instruction_hoisted', path: '$.input', feature: 'non-leading system or developer instruction', fidelity: 'unsupported',
     reason: 'Anthropic accepts instructions only in its top-level system field, so a later instruction is sent as text in the adjacent user turn.',
   });
+  const translatesSearch = translatesAnthropicWebSearch(request, policy);
   request.tools?.forEach((tool, index) => {
-    if (request.stream === true && (tool.type === 'web_search' || tool.type === 'web_search_preview')) issues.push({
+    if (request.stream === true && !translatesSearch && (tool.type === 'web_search' || tool.type === 'web_search_preview')) issues.push({
       path: `$.tools[${index}]`,
       feature: 'streamed Anthropic server tools',
       fidelity: 'unsupported',
-      reason: 'The reviewed Anthropic stream decoder supports client function tools, not server-tool result blocks.',
+      reason: 'Streaming server tools require a best-effort web search translation with supported controls.',
     });
   });
   if (request.reasoning?.mode != null && !['manual', 'adaptive'].includes(request.reasoning.mode)) issues.push({ path: '$.reasoning.mode', feature: request.reasoning.mode, fidelity: 'unsupported' });
@@ -1010,7 +1028,7 @@ export function analyzeAnthropicRequest(
   try { encodeHistory(request, origin); } catch (error) { if (error instanceof FidelityError) issues.push(...error.issues); else throw error; }
   request.tools?.forEach((entry, index) => { try { encodeTool(entry, index); } catch (error) { if (error instanceof FidelityError) issues.push(...error.issues); else throw error; } });
   issues.push(...duplicateToolNames(request.tools));
-  try { anthropicToolChoice(request); } catch (error) { if (error instanceof FidelityError) issues.push(...error.issues); else throw error; }
+  try { anthropicToolChoice(request, policy); } catch (error) { if (error instanceof FidelityError) issues.push(...error.issues); else throw error; }
   try { anthropicMetadata(request); } catch (error) { if (error instanceof FidelityError) issues.push(...error.issues); else throw error; }
   try { anthropicThinking(request, messagesWire); } catch (error) { if (error instanceof FidelityError) issues.push(...error.issues); else throw error; }
   issues.push(...originalImageDetailIssues(request, 'Anthropic Messages'));
@@ -1087,7 +1105,7 @@ export function encodeAnthropicRequest(
   request = rewriteThinking(request, messagesWire).request;
   const history = encodeHistory(request, origin);
   const synthetic = hasSyntheticStructuredOutput(request, profile) ? syntheticStructuredOutputPlan(request) : undefined;
-  const toolChoice = synthetic?.toolChoice ?? anthropicToolChoice(request);
+  const toolChoice = synthetic?.toolChoice ?? anthropicToolChoice(request, context.fidelity.policy);
   const metadata = anthropicMetadata(request);
   const thinking = anthropicThinking(request, messagesWire);
   const result: Record<string, unknown> = {
@@ -1169,13 +1187,15 @@ function usage(raw: unknown, profile: ProviderProfile): Usage {
   }, profile);
 }
 
-function block(raw: unknown, index: number, assistantMessageId: string, customToolNames: ReadonlySet<string> = new Set(), origin: MessagesThinkingOrigin = 'anthropic'): OutputItem {
+function block(raw: unknown, index: number, assistantMessageId: string, customToolNames: ReadonlySet<string> = new Set(), origin: MessagesThinkingOrigin = 'anthropic', searches?: AnthropicSearches): OutputItem {
   const value = object(raw, `$.content[${index}]`);
   const type = value['type'];
   const ids = createCanonicalIdGenerator();
+  if (searches && type === 'web_search_tool_result') return searches.result(value, assistantMessageId);
   if (type === 'text') {
-    const annotations = Array.isArray(value['citations']) ? value['citations'].map((citation) => ({ type: 'provider_citation' as const, dialect: 'anthropic.messages' as const, citation: canonicalJson(citation) as JsonObject })) : [];
-    return { type: 'message', id: ids.next('message'), idSource: 'router', assistantMessageId, status: 'completed', role: 'assistant', content: [{ type: 'output_text', text: typeof value['text'] === 'string' ? value['text'] : '', annotations }] };
+    const text = typeof value['text'] === 'string' ? value['text'] : '';
+    const annotations = Array.isArray(value['citations']) ? value['citations'].map((citation) => citationAnnotation(citation, text, searches !== undefined)) : [];
+    return { type: 'message', id: ids.next('message'), idSource: 'router', assistantMessageId, status: 'completed', role: 'assistant', content: [{ type: 'output_text', text, annotations }] };
   }
   if (type === 'thinking') {
     const thinking = typeof value['thinking'] === 'string' ? value['thinking'] : '';
@@ -1210,13 +1230,37 @@ function nativeUsageMetadata(effective: JsonObject, start?: JsonObject, delta?: 
   return canonicalJson({ effective, ...(start === undefined ? {} : { message_start: start }), ...(delta === undefined ? {} : { message_delta: delta }) }) as JsonObject;
 }
 
-export function decodeAnthropicResponse(raw: unknown, context: ProviderIngressContext, origin: MessagesThinkingOrigin = 'anthropic'): ModelInvocationResult {
+export function decodeAnthropicResponse(raw: unknown, context: ProviderIngressContext, origin: MessagesThinkingOrigin = 'anthropic', options: AnthropicDecoderOptions = {}): ModelInvocationResult {
   validateAnthropicMessageResponse(raw);
   const value = object(raw, '$');
   const providerResponseId = typeof value['id'] === 'string' ? value['id'] : '';
   const id = context.publicResponseIdFor({ inputIndex: 0, candidateIndex: 0 }, providerResponseId || undefined);
   const assistantMessageId = createCanonicalIdGenerator().next('message');
-  const output = Array.isArray(value['content']) ? value['content'].map((entry, index) => block(entry, index, assistantMessageId, context.customToolNames, origin)) : [];
+  const searches = options.translateWebSearch ? new AnthropicSearches() : undefined;
+  const output: OutputItem[] = [];
+  let answer: OutputContentPart[] | undefined;
+  if (Array.isArray(value['content'])) value['content'].forEach((entry, index) => {
+    const native = object(entry, '$.content[]');
+    if (searches && native['type'] === 'server_tool_use' && native['name'] === 'web_search') {
+      answer = undefined;
+      searches.capture(native);
+      return;
+    }
+    const item = block(entry, index, assistantMessageId, context.customToolNames, origin, searches);
+    // Messages splits a single answer at citation boundaries. Keep each
+    // part's citation offsets local, but publish one assistant message.
+    if (searches?.hasCompletedSearch && item.type === 'message' && typeof item.content !== 'string') {
+      if (!answer) {
+        answer = [];
+        output.push({ ...item, content: answer });
+      }
+      answer.push(...item.content);
+    } else {
+      answer = undefined;
+      output.push(item);
+    }
+  });
+  searches?.finish();
   const term = termination(value['stop_reason'], output.some((item) => item.type === 'function_call' || item.type === 'custom_tool_call'), value['stop_details']);
   const nativeUsage = selectedNativeUsage(object(value['usage'], '$.usage'));
   const response: CanonicalResponse = {
@@ -1230,10 +1274,11 @@ export function decodeAnthropicResponse(raw: unknown, context: ProviderIngressCo
 
 interface BlockState {
   readonly outputIndex: number;
+  readonly contentIndex: number;
   item: OutputItem;
   content?: OutputContentPart;
-  expectsSignature?: boolean;
   reasoningSignature?: string;
+  citations?: unknown[];
   /** A custom tool call's input JSON, held until its block stops. */
   customInputJson?: string;
 }
@@ -1242,7 +1287,12 @@ export interface AnthropicStreamDecoder {
   finish(): readonly ModelStreamEvent[];
 }
 
-export interface AnthropicStreamDecoderOptions {
+interface AnthropicDecoderOptions {
+  /** Convert paired native search blocks only for an admitted translation. */
+  readonly translateWebSearch?: boolean;
+}
+
+export interface AnthropicStreamDecoderOptions extends AnthropicDecoderOptions {
   /** Final usage once the stream is ready for `message_stop`. */
   readonly onUsage?: (usage: Usage) => void;
 }
@@ -1250,6 +1300,8 @@ export interface AnthropicStreamDecoderOptions {
 export function createAnthropicStreamDecoder(context: ProviderIngressContext, origin: MessagesThinkingOrigin = 'anthropic', options: AnthropicStreamDecoderOptions = {}): AnthropicStreamDecoder {
   const accumulator = new CanonicalStreamAccumulator();
   const blocks = new Map<number, BlockState>();
+  const searches = options.translateWebSearch ? new AnthropicSearches() : undefined;
+  let searchInput: { block: Record<string, unknown>; json: string } | undefined;
   const activeBlocks = new Set<number>();
   let sequenceNumber = 0;
   let responseId = '';
@@ -1269,10 +1321,27 @@ export function createAnthropicStreamDecoder(context: ProviderIngressContext, or
   let sawTerminalStopReason = false;
   let terminal = false;
   let nextContentIndex = 0;
+  let nextOutputIndex = 0;
+  let answer: { outputIndex: number; contentIndex: number; item: OutputItem } | undefined;
   const canStop = () => sawTerminalStopReason && activeBlocks.size === 0
     && (nextContentIndex > 0 || allowsEmptyAnthropicContent(currentTermination.nativeReason));
   const emit = (event: CanonicalStreamEvent): ModelStreamEvent => { accumulator.apply(event); return { responseIndex: 0, inputIndex: 0, candidateIndex: 0, event }; };
   const common = () => ({ sequenceNumber: sequenceNumber++, responseId });
+  const closeAnswer = (out: ModelStreamEvent[]) => {
+    if (!answer) return;
+    out.push(emit({ type: 'response.output_item.done', ...common(), outputIndex: answer.outputIndex, item: answer.item }));
+    answer = undefined;
+  };
+  const emitCitation = (state: BlockState, citation: unknown) => {
+    const { outputIndex, contentIndex } = state;
+    const current = accumulator.current()?.output[outputIndex];
+    if (current?.type !== 'message' || !Array.isArray(current.content) || current.content[contentIndex]?.type !== 'output_text') throw new TypeError('Anthropic citation delta does not address output text');
+    const part = current.content[contentIndex];
+    return emit({
+      type: 'response.output_text.annotation.added', ...common(), itemId: current.id, outputIndex, contentIndex,
+      annotationIndex: part.annotations.length, annotation: citationAnnotation(citation, part.text, searches !== undefined),
+    });
+  };
   return {
     decode(eventName, raw) {
       validateAnthropicStreamEvent(eventName, raw);
@@ -1304,14 +1373,25 @@ export function createAnthropicStreamDecoder(context: ProviderIngressContext, or
         out.push(emit({ type: 'response.created', ...common(), response: { id: responseId, ...(providerResponseId !== '' ? { providerResponseId } : {}), object: 'response', provider: context.profile.provider, model, createdAt: Math.floor(Date.now() / 1000), status: 'in_progress', output: [], usage: currentUsage, ...(sawNativeUsage ? { extensions: { 'anthropic.messages': { usage: nativeUsageMetadata(effectiveNativeUsage, initialNativeUsage) } } } : {}) } }));
       } else if (type === 'content_block_start') {
         if (messageDeltaPhase) throw new TypeError('Anthropic content block arrived after message_delta');
-        const nativeIndex = finite(value['index']) ?? blocks.size;
+        const nativeIndex = finite(value['index']) ?? nextContentIndex;
         if (nativeIndex !== nextContentIndex || activeBlocks.size !== 0 || activeBlocks.has(nativeIndex) || blocks.has(nativeIndex)) {
           throw new TypeError('Anthropic stream content block index is out of order');
         }
         nextContentIndex += 1;
         const rawBlock = object(value['content_block'], '$.content_block');
+        activeBlocks.add(nativeIndex);
+        if (rawBlock['type'] !== 'text') closeAnswer(out);
+        if (searches && rawBlock['type'] === 'server_tool_use' && rawBlock['name'] === 'web_search') {
+          searchInput = { block: rawBlock, json: '' };
+          return out;
+        }
+        // Only a new item advances the public index. Adjacent search answer
+        // blocks stream as successive content parts on the same message.
+        const outputIndex = answer?.outputIndex ?? nextOutputIndex++;
+        const contentIndex = answer ? answer.contentIndex + 1 : 0;
         const custom = rawBlock['type'] === 'tool_use' && typeof rawBlock['name'] === 'string' && context.customToolNames?.has(rawBlock['name']) === true;
-        const item = block({ ...rawBlock, ...(rawBlock['type'] === 'text' ? { text: '' } : {}), ...(rawBlock['type'] === 'thinking' ? { thinking: '' } : {}), ...(rawBlock['type'] === 'tool_use' ? { input: custom ? { [CUSTOM_TOOL_INPUT]: '' } : {} } : {}) }, nativeIndex, assistantMessageId, context.customToolNames, origin);
+        const decoded = block({ ...rawBlock, ...(rawBlock['type'] === 'text' ? { text: '' } : {}), ...(rawBlock['type'] === 'thinking' ? { thinking: '' } : {}), ...(rawBlock['type'] === 'tool_use' ? { input: custom ? { [CUSTOM_TOOL_INPUT]: '' } : {} } : {}) }, nativeIndex, assistantMessageId, context.customToolNames, origin, searches);
+        const item = answer ? { ...decoded, id: answer.item.id } : decoded;
         let inProgress = {
           ...item,
           ...(item.type === 'function_call' ? { arguments: '' } : {}),
@@ -1325,24 +1405,30 @@ export function createAnthropicStreamDecoder(context: ProviderIngressContext, or
           inProgress = withoutProviderState as OutputItem;
         }
         const state: BlockState = {
-          outputIndex: nativeIndex,
-          item: inProgress,
-          ...(rawBlock['type'] === 'thinking' ? { expectsSignature: true } : {}),
+          outputIndex,
+          contentIndex,
+          item,
           ...(openingSignature !== undefined ? { reasoningSignature: openingSignature } : {}),
           ...(custom ? { customInputJson: '' } : {}),
         };
         if (inProgress.type === 'message' && inProgress.role === 'assistant' && Array.isArray(inProgress.content) && inProgress.content[0] !== undefined) state.content = inProgress.content[0];
         if (inProgress.type === 'reasoning' && inProgress.content[0] !== undefined) state.content = inProgress.content[0];
         blocks.set(nativeIndex, state);
-        activeBlocks.add(nativeIndex);
-        out.push(emit({ type: 'response.output_item.added', ...common(), outputIndex: nativeIndex, item: inProgress }));
-        if (state.content !== undefined) out.push(emit({ type: 'response.content_part.added', ...common(), itemId: inProgress.id, outputIndex: nativeIndex, contentIndex: 0, part: state.content }));
+        if (!answer) out.push(emit({ type: 'response.output_item.added', ...common(), outputIndex, item: inProgress }));
+        answer = undefined;
+        if (state.content !== undefined) out.push(emit({ type: 'response.content_part.added', ...common(), itemId: inProgress.id, outputIndex, contentIndex, part: state.content }));
       } else if (type === 'content_block_delta') {
         if (messageDeltaPhase) throw new TypeError('Anthropic content delta arrived after message_delta');
         const nativeIndex = finite(value['index']) ?? 0;
         const state = blocks.get(nativeIndex);
         const delta = object(value['delta'], '$.delta');
+        if (searchInput && activeBlocks.has(nativeIndex)) {
+          if (delta['type'] !== 'input_json_delta' || typeof delta['partial_json'] !== 'string') throw new TypeError('Invalid Anthropic web search input delta');
+          searchInput.json += delta['partial_json'];
+          return [];
+        }
         if (state === undefined || !activeBlocks.has(nativeIndex)) throw new TypeError('Anthropic delta outside an active content block');
+        if (state.item.type === 'web_search_call') throw new TypeError('Unexpected Anthropic web search result delta');
         if (state.item.type === 'opaque' && state.item.nativeType === 'fallback') {
           throw new TypeError('Anthropic fallback content block must not contain deltas');
         }
@@ -1355,52 +1441,62 @@ export function createAnthropicStreamDecoder(context: ProviderIngressContext, or
           if (delta['type'] !== 'input_json_delta' || typeof delta['partial_json'] !== 'string') throw new TypeError('Anthropic custom tool call delta is not tool input');
           state.customInputJson += delta['partial_json'];
         }
-        else if (delta['type'] === 'text_delta' && typeof delta['text'] === 'string') out.push(emit({ type: 'response.output_text.delta', ...common(), itemId: state.item.id, outputIndex: state.outputIndex, contentIndex: 0, delta: delta['text'] }));
+        else if (delta['type'] === 'text_delta' && typeof delta['text'] === 'string') out.push(emit({ type: 'response.output_text.delta', ...common(), itemId: state.item.id, outputIndex: state.outputIndex, contentIndex: state.contentIndex, delta: delta['text'] }));
         else if (delta['type'] === 'thinking_delta' && typeof delta['thinking'] === 'string') out.push(emit({ type: 'response.reasoning_text.delta', ...common(), itemId: state.item.id, outputIndex: state.outputIndex, contentIndex: 0, delta: delta['thinking'] }));
         else if (delta['type'] === 'input_json_delta' && typeof delta['partial_json'] === 'string') out.push(emit({ type: 'response.function_call_arguments.delta', ...common(), itemId: state.item.id, outputIndex: state.outputIndex, delta: delta['partial_json'] }));
         else if (delta['type'] === 'signature_delta' && typeof delta['signature'] === 'string') state.reasoningSignature = (state.reasoningSignature ?? '') + delta['signature'];
         else if (delta['type'] === 'citations_delta' && delta['citation'] !== undefined) {
-          const current = accumulator.current()?.output[state.outputIndex];
-          if (current?.type !== 'message' || !Array.isArray(current.content) || current.content[0]?.type !== 'output_text') throw new TypeError('Anthropic citation delta does not address output text');
-          out.push(emit({ type: 'response.output_text.annotation.added', ...common(), itemId: state.item.id, outputIndex: state.outputIndex, contentIndex: 0, annotationIndex: current.content[0].annotations.length, annotation: { type: 'provider_citation', dialect: 'anthropic.messages', citation: canonicalJson(delta['citation']) as JsonObject } }));
+          // Search citations can precede the text they cover. Wait for
+          // the block's final length before publishing their URL ranges.
+          if (searches) (state.citations ??= []).push(delta['citation']);
+          else out.push(emitCitation(state, delta['citation']));
         }
       } else if (type === 'content_block_stop') {
         if (messageDeltaPhase) throw new TypeError('Anthropic content block stop arrived after message_delta');
         const nativeIndex = finite(value['index']) ?? 0;
         const state = blocks.get(nativeIndex);
-        if (state === undefined || !activeBlocks.delete(nativeIndex)) throw new TypeError('Anthropic block stop before start');
-        if (state.expectsSignature === true && (state.reasoningSignature ?? '') === '') {
-          throw new TypeError('Anthropic thinking block stopped before its signature');
+        if (searches && searchInput && activeBlocks.delete(nativeIndex)) {
+          searches.capture(searchInput.block, searchInput.json);
+          searchInput = undefined;
+          return [];
         }
+        if (state === undefined || !activeBlocks.delete(nativeIndex)) throw new TypeError('Anthropic block stop before start');
+        const { outputIndex, contentIndex } = state;
+        for (const citation of state.citations ?? []) out.push(emitCitation(state, citation));
         if (state.item.type === 'reasoning' && state.reasoningSignature !== undefined && state.reasoningSignature !== '') {
           out.push(emit({ type: 'response.provider_replay_state.added', ...common(), itemId: state.item.id, outputIndex: state.outputIndex, state: { type: origin === 'minimax' ? 'minimax.thinking' : 'anthropic.thinking', signature: state.reasoningSignature } }));
         }
-        const current = accumulator.current()?.output[nativeIndex];
+        const current = accumulator.current()?.output[outputIndex];
         if (current === undefined) throw new TypeError('Anthropic accumulator lost output block');
         let completedItem = current;
         if (current.type === 'custom_tool_call' && state.customInputJson !== undefined) {
           let parsed: unknown;
           try { parsed = JSON.parse(state.customInputJson === '' ? '{}' : state.customInputJson); } catch { throw new TypeError(`Anthropic custom tool ${current.name} call input is not JSON`); }
           const input = customToolInput(parsed, current.name);
-          if (input !== '') out.push(emit({ type: 'response.custom_tool_call_input.delta', ...common(), itemId: current.id, outputIndex: nativeIndex, delta: input }));
-          out.push(emit({ type: 'response.custom_tool_call_input.done', ...common(), itemId: current.id, outputIndex: nativeIndex, value: input }));
-          const updated = accumulator.current()?.output[nativeIndex];
+          if (input !== '') out.push(emit({ type: 'response.custom_tool_call_input.delta', ...common(), itemId: current.id, outputIndex, delta: input }));
+          out.push(emit({ type: 'response.custom_tool_call_input.done', ...common(), itemId: current.id, outputIndex, value: input }));
+          const updated = accumulator.current()?.output[outputIndex];
           if (updated?.type !== 'custom_tool_call') throw new TypeError('Anthropic accumulator lost completed custom tool input');
           completedItem = updated;
         }
         if (current.type === 'function_call') {
           const completeArguments = current.arguments === '' ? '{}' : current.arguments;
           validateCanonicalToolArguments(completeArguments);
-          out.push(emit({ type: 'response.function_call_arguments.done', ...common(), itemId: current.id, outputIndex: nativeIndex, name: current.name, value: completeArguments }));
-          const updated = accumulator.current()?.output[nativeIndex];
+          out.push(emit({ type: 'response.function_call_arguments.done', ...common(), itemId: current.id, outputIndex, name: current.name, value: completeArguments }));
+          const updated = accumulator.current()?.output[outputIndex];
           if (updated?.type !== 'function_call') throw new TypeError('Anthropic accumulator lost completed tool input');
           completedItem = updated;
         }
-        if (completedItem.type === 'message' && completedItem.role === 'assistant' && Array.isArray(completedItem.content) && completedItem.content[0] !== undefined) out.push(emit({ type: 'response.content_part.done', ...common(), itemId: completedItem.id, outputIndex: nativeIndex, contentIndex: 0, part: completedItem.content[0] }));
-        if (completedItem.type === 'reasoning' && completedItem.content[0] !== undefined) out.push(emit({ type: 'response.content_part.done', ...common(), itemId: completedItem.id, outputIndex: nativeIndex, contentIndex: 0, part: completedItem.content[0] }));
-        out.push(emit({ type: 'response.output_item.done', ...common(), outputIndex: nativeIndex, item: (completedItem.type === 'opaque' ? completedItem : { ...completedItem, status: 'completed' }) as OutputItem }));
+        if (completedItem.type === 'message' && completedItem.role === 'assistant' && Array.isArray(completedItem.content) && completedItem.content[contentIndex] !== undefined) out.push(emit({ type: 'response.content_part.done', ...common(), itemId: completedItem.id, outputIndex, contentIndex, part: completedItem.content[contentIndex] }));
+        if (completedItem.type === 'reasoning' && completedItem.content[0] !== undefined) out.push(emit({ type: 'response.content_part.done', ...common(), itemId: completedItem.id, outputIndex, contentIndex: 0, part: completedItem.content[0] }));
+        const done: OutputItem = state.item.type === 'web_search_call' ? state.item
+          : 'status' in completedItem ? { ...completedItem, status: 'completed' } : completedItem;
+        if (searches?.hasCompletedSearch && done.type === 'message') answer = { outputIndex, contentIndex, item: done };
+        else out.push(emit({ type: 'response.output_item.done', ...common(), outputIndex, item: done }));
       } else if (type === 'message_delta') {
         if (activeBlocks.size > 0) throw new TypeError('Anthropic message_delta arrived before content blocks stopped');
+        searches?.finish();
+        closeAnswer(out);
         if (sawTerminalStopReason) throw new TypeError('Anthropic stream repeated terminal message_delta');
         messageDeltaPhase = true;
         const delta = typeof value['delta'] === 'object' && value['delta'] !== null ? value['delta'] as Record<string, unknown> : {};

@@ -246,11 +246,10 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
           })),
           { name: 'answer after a tool', cell, operation, input: { ...input, tools, messages: history, tool_choice: 'none' },
             fixtures: [nativeFixture(cell, false)], accepted: true, calls: 1, upstreamBody: { tool_choice: 'none' } },
-          { name: 'closed web search is omitted before checking automatic choice', cell, operation: 'responses.create',
+          { name: 'a function-only target cannot silently omit cached search', cell, operation: 'responses.create',
             input: { ...responseInput, tools: [{ type: 'web_search', external_web_access: false }] },
             fidelity: 'best_effort', nativeHeaders: { 'x-tokedex-fidelity-policy': 'best_effort' },
-            fixtures: [nativeFixture(cell, false)], accepted: true, calls: 1,
-            checkGateway: ({ upstream }: ReferenceRun) => assert.deepEqual((upstream[0]!.body as any).tools ?? [], []) },
+            fixtures: [], accepted: false, calls: 0, errorStatus: 422, messagePath: 'Choose a compatible model' },
           { name: 'Responses automatic subset', cell, operation: 'responses.create',
             input: { ...responseInput, tool_choice: { type: 'allowed_tools', mode: 'auto', tools: [{ type: 'function', name: 'lookup' }] } },
             fixtures: [], accepted: false, calls: 0 },
@@ -282,7 +281,10 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       const limited = members[index];
       const alternate = members.slice(index + 1).find((member: any) => acceptsFunctions(member) && operation(member).maxToolDefinitions === undefined);
       assert.ok(alternate, 'a later member accepts both functions');
-      const authority = retainAuthorityClosure(source, [group.groupId]);
+      const responses = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
+        && row.publicModelId === group.publicModelId && row.clientDialectId === 'openai.responses' && row.deploymentIds.includes(limited.deploymentId));
+      assert.ok(responses, 'the limited member serves the same model on Responses');
+      const authority = retainAuthorityClosure(source, [group.groupId, responses.groupId]);
       const credentials = fixtureCredentials({ ...authority, deployments: [limited, alternate] }, 'obvious-tool-limit-fixture');
       const cell = { dialect: group.operation.providerDialectId, upstreamModelId: limited.upstreamModelId };
       const input = (names: string[]) => ({ model: group.publicModelId, messages: [{ role: 'user', content: 'Call lookup.' }],
@@ -305,6 +307,14 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
             fidelity, providers: [limited.providerId], nativeHeaders: { 'x-tokedex-provider': limited.providerId, 'x-tokedex-fidelity-policy': fidelity },
             fixtures: [], calls: 0, accepted: false,
           })),
+          {
+            name: 'one function and a closed web search on the limited member', cell, operation: 'responses.create',
+            input: { model: group.publicModelId, input: 'Call lookup.', tools: [
+              { type: 'function', name: 'lookup', parameters: { type: 'object', properties: {} } }, { type: 'web_search', external_web_access: false }] },
+            fidelity: 'best_effort', providers: [limited.providerId],
+            nativeHeaders: { 'x-tokedex-provider': limited.providerId, 'x-tokedex-fidelity-policy': 'best_effort' },
+            fixtures: [], accepted: false, calls: 0, errorStatus: 422, messagePath: 'Choose a compatible model',
+          },
         ],
       };
     },
@@ -476,13 +486,13 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
         return servingAlone(source, group, anthropicMember(group).deploymentId);
       };
       const preserved = direct(messages, (wire) => wire?.midConversationSystem === 'accepted',
-        (group) => !group.operation.fidelityAdmission.requestModes.includes('best_effort'));
+        (group) => group.operation.fidelityAdmission.defaultMode === 'strict');
       const manual = direct(messages, (wire) => wire?.midConversationSystem === 'absent' && wire.adaptiveThinking === 'absent'
         && wire.thinkingBlock === 'accepted' && wire.outputEffort === 'absent', permitsHoist);
       const translated = direct('openai.responses', (wire) => wire?.midConversationSystem === 'accepted', permitsHoist);
       const refused = direct('openai.chat-completions', (wire) => wire?.midConversationSystem === 'accepted', (group) => !permitsHoist(group));
       const rows: [string, any, string, Record<string, unknown>, boolean][] = [
-        ['effective strict policy preserves plain Messages', preserved, 'best_effort', { messages: history.slice(0, 1) }, true],
+        ['effective strict policy preserves plain Messages', preserved, 'strict', { messages: history.slice(0, 1) }, true],
         ['native instruction stays in history', preserved, 'strict', { messages: history }, true],
         ['manual deployment refuses a mid-conversation instruction', manual, 'strict', { messages: history }, false],
         ['manual deployment keeps tool results first and budgets adaptive thinking', manual, 'best_effort', { messages: toolHistory, thinking: { type: 'adaptive' } }, true],
@@ -1275,6 +1285,61 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
             name: `${echo.content === undefined ? 'a summary' : 'content'} of other work`, cell, operation: 'responses.create', input: input(echo), ...policy,
             accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: `$.input[${reasoningIndex}].encryptedContent`,
           })),
+        ],
+      };
+    },
+  },
+  {
+    family: 'cached-web-search', modes: ['embedded', 'gateway-client'],
+    test: 'native Responses preserves automatic cached search and stateless search history without admitting live or preview search',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false && row.deploymentIds.length === 1
+        && row.clientDialectId === 'openai.responses' && row.operation.providerDialectId === 'openai.responses'
+        && deployments.get(row.deploymentIds[0]).providerId === 'openai'
+        && row.capabilities.includes('tools.cached-web-search') && !row.capabilities.includes('tools.web-search')
+        && row.capabilities.includes('tools.function-roundtrip'));
+      assert.ok(group, 'a reviewed native OpenAI Responses Group with cached search only');
+      const cell = { dialect: group.operation.providerDialectId, upstreamModelId: deployments.get(group.deploymentIds[0]).upstreamModelId };
+      const policy = (fidelity: string) => ({ fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } });
+      const user = { type: 'message', role: 'user', content: 'Find the example.' };
+      const request = { model: group.publicModelId, input: [user], store: false };
+      const cached = { type: 'web_search', external_web_access: false };
+      const tools = [{ type: 'function', name: 'lookup', parameters: { type: 'object', properties: {} } }, cached];
+      const call = { type: 'web_search_call', id: 'ws_fixture', status: 'completed', action: { type: 'search', query: 'example' } };
+      const answer = nativeFixture(cell, false);
+      answer.json.output.unshift(call);
+      const history = [user, ...answer.json.output, { type: 'message', role: 'user', content: 'Summarize it.' }];
+      return {
+        authority: retainAuthorityClosure(source, [group.groupId]),
+        cases: [
+          { name: 'automatic cached search alongside a function', cell, operation: 'responses.stream', ...policy('best_effort'),
+            input: { ...request, tools, tool_choice: 'auto' }, accepted: true, fixtures: [nativeFixture(cell, true)],
+            upstreamBody: { tools, tool_choice: 'auto' } },
+          { name: 'strict cached search and replay without a current declaration', cell, ...policy('strict'), accepted: true, calls: 2,
+            steps: [
+              { operation: 'responses.create', input: { ...request, tools: [cached] } },
+              { operation: 'responses.create', input: { ...request, input: history } },
+            ],
+            fixtures: [answer, nativeFixture(cell, false)], upstreamBody: { tools: [cached] },
+            checkGateway: ({ upstream, results }: ReferenceRun) => {
+              assert.deepEqual((results[0] as any).output[0], call);
+              assert.deepEqual((upstream[1]!.body as any).input[1], call);
+            } },
+          ...['strict', 'best_effort'].map((fidelity) => ({
+            name: `none retains the declaration on an automatic-only route at ${fidelity}`,
+            cell, operation: 'responses.stream', ...policy(fidelity),
+            input: { ...request, tools, tool_choice: 'none' }, accepted: false, calls: 0, fixtures: [], errorStatus: 422,
+          })),
+          ...['strict', 'best_effort'].flatMap((fidelity) => [
+            { name: 'live', tool: { type: 'web_search', external_web_access: true } },
+            { name: 'access omitted', tool: { type: 'web_search' } },
+            { name: 'preview', tool: { type: 'web_search_preview', external_web_access: false } },
+          ].map(({ name, tool }) => ({
+            name: `${name} at ${fidelity}`, cell, operation: 'responses.create', ...policy(fidelity),
+            input: { ...request, tools: [tool], tool_choice: 'auto' }, accepted: false, calls: 0, fixtures: [], errorStatus: 422,
+          }))),
         ],
       };
     },

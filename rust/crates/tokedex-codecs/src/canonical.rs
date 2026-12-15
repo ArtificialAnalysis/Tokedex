@@ -2395,7 +2395,22 @@ fn native_control_issues(
                     break;
                 }
             }
-            if item["type"] == "function_call" {
+            if matches!(
+                item["type"].as_str(),
+                Some("custom_tool_call" | "custom_tool_call_output")
+            ) && (!item["namespace"].is_null() || !item["caller"].is_null())
+            {
+                issues.push(tokedex_core::ir::unsupported(
+                    &path,
+                    "custom tool replay",
+                    None,
+                ));
+                break;
+            }
+            if matches!(
+                item["type"].as_str(),
+                Some("function_call" | "custom_tool_call")
+            ) {
                 if let Err(RouterError::FidelityError(error)) = google_arguments(item, &path) {
                     issues.extend(error.issues);
                     break;
@@ -2424,8 +2439,10 @@ fn native_control_issues(
                     break;
                 }
                 names.insert(item["callId"].as_str().unwrap_or(""));
-            } else if item["type"] == "function_call_output"
-                && !item["name"].is_string()
+            } else if matches!(
+                item["type"].as_str(),
+                Some("function_call_output" | "custom_tool_call_output")
+            ) && !item["name"].is_string()
                 && !names.contains(item["callId"].as_str().unwrap_or(""))
             {
                 issues.push(tokedex_core::ir::unsupported(
@@ -2603,6 +2620,12 @@ pub fn analyze_native_request_with_policy(
         native_contract.is_some_and(|contract| contract.reviewed_chat),
         None,
     )?;
+    if dialect == "google.generate-content" {
+        controls.extend(google_custom_tool_issue(
+            &raw,
+            native_contract.map(|c| c.request_id),
+        ));
+    }
     if native_contract.is_some() && provider == "openai" && dialect == "openai.chat-completions" {
         if !raw["promptCache"].is_null() {
             controls.push(tokedex_core::ir::unsupported(
@@ -2901,10 +2924,12 @@ pub fn analyze_native_request_with_policy(
             .flatten()
             .enumerate()
             .filter(|(_, item)| {
-                item["type"] == "function_call_output"
-                    && item
-                        .pointer("/extensions/google.gemini/functionResponse")
-                        .is_none()
+                matches!(
+                    item["type"].as_str(),
+                    Some("function_call_output" | "custom_tool_call_output")
+                ) && item
+                    .pointer("/extensions/google.gemini/functionResponse")
+                    .is_none()
                     && text_after_attachment(&item["output"])
             })
             .map(|(index, _)| format!("$.input[{index}].output"))
@@ -2973,8 +2998,10 @@ pub fn analyze_native_request_with_policy(
         let unproven = all
             .iter()
             .filter(|item| {
-                item["type"] == "function_call"
-                    && !signed.contains(item["assistantMessageId"].as_str().unwrap_or(""))
+                matches!(
+                    item["type"].as_str(),
+                    Some("function_call" | "custom_tool_call")
+                ) && !signed.contains(item["assistantMessageId"].as_str().unwrap_or(""))
             })
             .count();
         if unproven > 0 {
@@ -3107,9 +3134,7 @@ pub fn analyze_native_request_with_policy(
     Ok(report)
 }
 
-/// xAI returns encrypted reasoning even when the caller did not request it.
-/// Keep internal continuation custody separate from the public response view.
-fn xai_custom_names(request: &Value) -> std::collections::BTreeSet<&str> {
+fn custom_names(request: &Value) -> std::collections::BTreeSet<&str> {
     request["tools"]
         .as_array()
         .into_iter()
@@ -3117,6 +3142,14 @@ fn xai_custom_names(request: &Value) -> std::collections::BTreeSet<&str> {
         .filter(|tool| tool["type"] == "custom")
         .filter_map(|tool| tool["name"].as_str())
         .collect()
+}
+// A namespace may declare an ordinary function with the same bare name.
+fn is_custom_carrier(item: &Value, names: &std::collections::BTreeSet<&str>) -> bool {
+    item["type"] == "function_call"
+        && item["namespace"].is_null()
+        && item["name"]
+            .as_str()
+            .is_some_and(|name| names.contains(name))
 }
 fn custom_input(arguments: &str) -> Result<String, RouterError> {
     let parsed: Value = serde_json::from_str(arguments)
@@ -3154,14 +3187,58 @@ pub fn project_native_response(
     dialect: &str,
     request: &Value,
 ) -> Result<(), RouterError> {
+    project_response(value, provider, dialect, request, false)
+}
+
+fn uses_string_functions(decision: &tokedex_core::ir::FidelityDecision) -> bool {
+    decision.policy == tokedex_core::ir::FidelityPolicy::BestEffort
+        && decision.degradations.iter().any(|loss| {
+            loss.action == tokedex_core::ir::FidelityDegradationAction::Approximate
+                && loss.target.as_deref() == Some("string_input_function_tool")
+        })
+}
+
+/// Project only calls from the admitted member, leaving native Responses tools intact.
+pub fn project_admitted_response(
+    value: &mut Value,
+    policy: &NativePolicy,
+    request: &Value,
+    decision: &tokedex_core::ir::FidelityDecision,
+) -> Result<(), RouterError> {
+    project_response(
+        value,
+        &policy.provider,
+        &policy.dialect,
+        request,
+        uses_string_functions(decision),
+    )
+}
+
+fn project_response(
+    value: &mut Value,
+    provider: &str,
+    dialect: &str,
+    request: &Value,
+    string_functions: bool,
+) -> Result<(), RouterError> {
     redact_unrequested_response_state(value, provider, dialect, request);
-    if provider != "xai" || dialect != "openai.responses" {
+    if !string_functions
+        && dialect != "google.generate-content"
+        && !(provider == "xai" && dialect == "openai.responses")
+    {
+        return Ok(());
+    }
+    let names = custom_names(request);
+    if names.is_empty() {
         return Ok(());
     }
     fn visit(
         value: &mut Value,
         names: &std::collections::BTreeSet<&str>,
     ) -> Result<(), RouterError> {
+        if is_custom_carrier(value, names) {
+            return custom_call(value, false);
+        }
         match value {
             Value::Array(values) => {
                 for value in values {
@@ -3172,28 +3249,19 @@ pub fn project_native_response(
                 if object.get("type").is_some_and(|kind| kind == "opaque") {
                     return Ok(());
                 }
-                if object
-                    .get("type")
-                    .is_some_and(|kind| kind == "function_call")
-                    && object
-                        .get("name")
-                        .and_then(Value::as_str)
-                        .is_some_and(|name| names.contains(name))
-                {
-                    custom_call(value, false)?;
-                } else {
-                    for child in object.values_mut() {
-                        visit(child, names)?;
-                    }
+                for child in object.values_mut() {
+                    visit(child, names)?;
                 }
             }
             _ => {}
         }
         Ok(())
     }
-    visit(value, &xai_custom_names(request))
+    visit(value, &names)
 }
 
+/// xAI returns encrypted reasoning even when the caller did not request it.
+/// Keep internal continuation custody separate from the public response view.
 pub fn redact_unrequested_response_state(
     value: &mut Value,
     provider: &str,
@@ -6750,7 +6818,12 @@ fn cache_messages_prefix(body: &mut Value) {
 fn google_signed_turns(items: &[Value], model: &str) -> std::collections::BTreeSet<String> {
     let mut seen = std::collections::BTreeSet::new();
     let mut signed = std::collections::BTreeSet::new();
-    for item in items.iter().filter(|item| item["type"] == "function_call") {
+    for item in items.iter().filter(|item| {
+        matches!(
+            item["type"].as_str(),
+            Some("function_call" | "custom_tool_call")
+        )
+    }) {
         let turn = item["assistantMessageId"].as_str().unwrap_or("").to_owned();
         if !seen.insert(turn.clone()) {
             continue;
@@ -6796,6 +6869,9 @@ fn text_after_attachment(output: &Value) -> bool {
 }
 
 fn google_arguments(item: &Value, path: &str) -> Result<Value, RouterError> {
+    if item["type"] == "custom_tool_call" {
+        return Ok(json!({"input":item["input"]}));
+    }
     let source = item["arguments"].as_str().unwrap_or("");
     let args: Value =
         serde_json::from_str(if source.is_empty() { "{}" } else { source }).map_err(|_| {
@@ -6813,7 +6889,74 @@ fn google_arguments(item: &Value, path: &str) -> Result<Value, RouterError> {
     Ok(args)
 }
 
+// The compiled v2 operation admits and reports this approximation. A bare
+// provider codec has no such admission, even for a replay without tools.
+fn google_custom_tool_issue(
+    request: &Value,
+    contract: Option<&str>,
+) -> Option<tokedex_core::ir::FidelityIssue> {
+    let allowed = contract == Some("google.generate-content.request.v2")
+        && request["fidelity"] == "best_effort";
+    let choice = &request["toolChoice"];
+    let custom = |tool: &Value| tool["type"] == "custom";
+    let refuse = || {
+        tokedex_core::ir::unsupported(
+            "$.tools",
+            "custom tool",
+            Some(
+                "Only a compiled Gemini operation can approximate free-form custom tools at best effort.",
+            ),
+        )
+    };
+    let mut tools = request["tools"].as_array().into_iter().flatten();
+    if !allowed {
+        let replay = ["input", "instructions"]
+            .into_iter()
+            .flat_map(|key| request[key].as_array().into_iter().flatten())
+            .any(|item| {
+                matches!(
+                    item["type"].as_str(),
+                    Some("custom_tool_call" | "custom_tool_call_output")
+                )
+            });
+        return (replay
+            || custom(choice)
+            || choice["tools"].as_array().into_iter().flatten().any(custom)
+            || tools.any(custom))
+        .then(refuse);
+    }
+    // The response identifies the carrier by name. Never reinterpret an
+    // ordinary call (and discard its signature) as a custom call.
+    let names = custom_names(request);
+    if names.is_empty() {
+        return None;
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for tool in tools {
+        if !custom(tool) && tool["type"] != "function" {
+            continue;
+        }
+        let Some(name) = tool["name"].as_str() else {
+            return Some(refuse());
+        };
+        if names.contains(name) && !seen.insert(name) {
+            return Some(tokedex_core::ir::unsupported(
+                "$.tools",
+                "ambiguous custom tool name",
+                None,
+            ));
+        }
+        if custom(tool) && !tool["format"].is_null() && tool["format"]["type"] != "text" {
+            return Some(refuse());
+        }
+    }
+    None
+}
+
 fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, RouterError> {
+    if let Some(issue) = google_custom_tool_issue(request, policy.request_contract_id.as_deref()) {
+        return Err(unsupported(&issue.path, &issue.feature));
+    }
     let mut contents: Vec<Value> = Vec::new();
     let mut system = Vec::new();
     let mut names = std::collections::BTreeMap::new();
@@ -6832,7 +6975,7 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
                 }
                 (if role == "assistant" { "model" } else { "user" }, parts)
             }
-            "function_call" => {
+            "function_call" | "custom_tool_call" => {
                 names.insert(
                     item["callId"].as_str().unwrap_or("").to_owned(),
                     item["name"].clone(),
@@ -6857,7 +7000,7 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
                 }
                 ("model", json!([part]))
             }
-            "function_call_output" => {
+            "function_call_output" | "custom_tool_call_output" => {
                 let call_id = item["callId"].as_str().unwrap_or("");
                 let name = item
                     .get("name")
@@ -6975,7 +7118,10 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
         let coalesce = if role == "model" {
             previous_assistant == assistant
         } else {
-            item["type"] == "function_call_output"
+            matches!(
+                item["type"].as_str(),
+                Some("function_call_output" | "custom_tool_call_output")
+            )
         };
         if let Some(last) = contents
             .last_mut()
@@ -7096,11 +7242,12 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
         .filter(|tools| !tools.is_empty())
     {
         body["tools"] = json!([{"functionDeclarations":tools.iter().map(|tool| {
-            if tool["type"] != "function" {
-                return Err(unsupported("$.tools", "unsupported Google tool"));
-            }
             let mut declaration = json!({"name":tool["name"]});
-            if let Some(parameters) = tool.get("parameters") {
+            if tool["type"] == "custom" {
+                declaration["parametersJsonSchema"] = json!({"type":"object","properties":{"input":{"type":"string"}},"required":["input"]});
+            } else if tool["type"] != "function" {
+                return Err(unsupported("$.tools", "unsupported Google tool"));
+            } else if let Some(parameters) = tool.get("parameters") {
                 let key = if tool.pointer("/extensions/google.gemini/functionParametersField").and_then(Value::as_str) == Some("parameters") { "parameters" } else { "parametersJsonSchema" };
                 declaration[key] = parameters.clone();
             }
@@ -7115,7 +7262,9 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
                     "auto" => "AUTO", "none" => "NONE", "required" => "ANY",
                     _ => return Err(unsupported("$.toolChoice", "unsupported Google tool choice")),
                 }})
-            } else if choice["type"] == "function" && choice["name"].is_string() {
+            } else if matches!(choice["type"].as_str(), Some("function" | "custom"))
+                && choice["name"].is_string()
+            {
                 json!({"mode":"ANY","allowedFunctionNames":[choice["name"]]})
             } else if choice["type"] == "allowed_tools"
                 && choice["mode"] == "required"
@@ -7125,7 +7274,10 @@ fn encode_google(request: &Value, policy: &NativePolicy) -> Result<Value, Router
                     .and_then(|tools| {
                         tools
                             .iter()
-                            .map(|tool| (tool["type"] == "function").then(|| tool["name"].clone()))
+                            .map(|tool| {
+                                matches!(tool["type"].as_str(), Some("function" | "custom"))
+                                    .then(|| tool["name"].clone())
+                            })
                             .collect::<Option<Vec<_>>>()
                     })
             {
@@ -7244,7 +7396,10 @@ fn google_parts(candidate: &Value) -> Result<&[Value], RouterError> {
     }
 }
 
-fn validate_google_part(part: &Value) -> Result<(), RouterError> {
+fn validate_google_part(
+    part: &Value,
+    call_ids: &mut std::collections::BTreeSet<String>,
+) -> Result<(), RouterError> {
     let invalid = || {
         unsupported(
             "$.candidates.content.parts",
@@ -7277,7 +7432,19 @@ fn validate_google_part(part: &Value) -> Result<(), RouterError> {
         }),
         _ => value.is_object(),
     };
-    if valid { Ok(()) } else { Err(invalid()) }
+    if !valid {
+        return Err(invalid());
+    }
+    if payload == "functionCall"
+        && let Some(id) = value["id"].as_str()
+        && !call_ids.insert(id.to_owned())
+    {
+        return Err(unsupported(
+            "$.candidates.content.parts",
+            "duplicate Gemini call ID",
+        ));
+    }
+    Ok(())
 }
 
 fn google_usage(raw: Option<&Value>, provider: &str) -> Result<Value, RouterError> {
@@ -8391,8 +8558,9 @@ pub fn decode_response(
                 .ok_or_else(|| {
                     unsupported("$.candidates", "expected one GenerateContent candidate")
                 })?;
+            let mut call_ids = Default::default();
             for part in google_parts(&candidates[0])? {
-                validate_google_part(part)?;
+                validate_google_part(part, &mut call_ids)?;
                 if part["text"] == ""
                     && part["thought"] != true
                     && part.get("thoughtSignature").is_none()
@@ -9056,7 +9224,9 @@ pub struct NativeStreamDecoder {
     xai_ids: std::collections::BTreeMap<usize, String>,
     xai_counts: std::collections::BTreeMap<String, u32>,
     request: Value,
+    string_functions: bool,
     custom_call_ids: std::collections::BTreeSet<String>,
+    google_call_ids: std::collections::BTreeSet<String>,
     public_sequence: u64,
     flat_chat: bool,
     responses_function_calls:
@@ -9124,7 +9294,9 @@ impl NativeStreamDecoder {
             xai_ids: Default::default(),
             xai_counts: Default::default(),
             request: Value::Null,
+            string_functions: false,
             custom_call_ids: Default::default(),
+            google_call_ids: Default::default(),
             public_sequence: 0,
             flat_chat: false,
             responses_function_calls: Default::default(),
@@ -9422,6 +9594,15 @@ impl NativeStreamDecoder {
         self
     }
 
+    pub fn with_admitted_request(
+        mut self,
+        request: &Value,
+        decision: &tokedex_core::ir::FidelityDecision,
+    ) -> Self {
+        self.string_functions = uses_string_functions(decision);
+        self.with_request(request)
+    }
+
     /// Use public Gemini stream item boundaries while retaining the complete provider turn.
     pub fn for_google_serving(mut self, serving: bool) -> Self {
         if serving && self.policy.dialect == "google.generate-content" {
@@ -9598,29 +9779,36 @@ impl NativeStreamDecoder {
         Ok(())
     }
     pub fn push(&mut self, raw: &Value) -> Result<Vec<Value>, RouterError> {
-        if let Some(converse) = &mut self.converse {
+        let events = if let Some(converse) = &mut self.converse {
             let packet = raw
                 .as_object()
                 .filter(|packet| packet.len() == 1)
                 .ok_or_else(|| malformed("$: expected one Converse event".into()))?;
             let (kind, payload) = packet.iter().next().expect("one event");
-            return converse.decode(kind, payload);
+            converse.decode(kind, payload)?
+        } else if let Some(cohere) = &mut self.cohere {
+            cohere.push(raw)?
+        } else {
+            self.push_native(raw)?
+        };
+        self.project_custom_events(events)
+    }
+
+    fn project_custom_events(&mut self, events: Vec<Value>) -> Result<Vec<Value>, RouterError> {
+        if !self.string_functions
+            && self.policy.provider != "xai"
+            && self.policy.dialect != "google.generate-content"
+        {
+            return Ok(events);
         }
-        if let Some(cohere) = &mut self.cohere {
-            return cohere.push(raw);
-        }
-        let events = self.push_native(raw)?;
-        if self.policy.provider != "xai" || xai_custom_names(&self.request).is_empty() {
+        let names = custom_names(&self.request);
+        if names.is_empty() {
             return Ok(events);
         }
         let mut projected = Vec::new();
         for mut event in events {
             let kind = event["type"].as_str().unwrap_or("").to_owned();
-            if kind == "response.output_item.added"
-                && event["item"]["type"] == "function_call"
-                && xai_custom_names(&self.request)
-                    .contains(event["item"]["name"].as_str().unwrap_or(""))
-            {
+            if kind == "response.output_item.added" && is_custom_carrier(&event["item"], &names) {
                 self.custom_call_ids
                     .insert(event["item"]["id"].as_str().unwrap_or("").to_owned());
                 custom_call(&mut event["item"], true)?;
@@ -9647,11 +9835,12 @@ impl NativeStreamDecoder {
                 event["type"] = json!("response.custom_tool_call_input.done");
                 event["value"] = json!(input);
             } else {
-                project_native_response(
+                project_response(
                     &mut event,
                     &self.policy.provider,
                     &self.policy.dialect,
                     &self.request,
+                    self.string_functions,
                 )?;
             }
             projected.push(event);
@@ -10036,6 +10225,20 @@ impl NativeStreamDecoder {
                             .and_then(Value::as_str)
                             .filter(|name| !name.is_empty())
                         {
+                            // The public item has already opened as either a custom
+                            // or an ordinary call. A later delta cannot switch it.
+                            if self.string_functions && self.output[index]["name"] != name {
+                                let names = custom_names(&self.request);
+                                if names.contains(name)
+                                    || names
+                                        .contains(self.output[index]["name"].as_str().unwrap_or(""))
+                                {
+                                    return Err(unsupported(
+                                        "$.choices[].delta.tool_calls[].function.name",
+                                        "a delta renames a custom tool call",
+                                    ));
+                                }
+                            }
                             self.output[index]["name"] = json!(name);
                         }
                         let fragment = if self.object_arguments {
@@ -10155,7 +10358,11 @@ impl NativeStreamDecoder {
                                 .and_then(Value::as_str)
                                 .unwrap_or("")
                                 .to_owned();
-                            self.output[index]["providerState"] = json!([{"type":self.policy.messages_thinking_origin.state_type(),"signature":previous+delta["signature"].as_str().unwrap_or("")}]);
+                            let signature = previous + delta["signature"].as_str().unwrap_or("");
+                            // Unsigned thinking arrives as an empty signature: reasoning with no replay state.
+                            if !signature.is_empty() {
+                                self.output[index]["providerState"] = json!([{"type":self.policy.messages_thinking_origin.state_type(),"signature":signature}]);
+                            }
                         }
                         "citations_delta" => {
                             self.add_anthropic_citation(&key, &delta["citation"], &mut events)?;
@@ -10289,7 +10496,7 @@ impl NativeStreamDecoder {
                         }
                     }
                     for part in parts {
-                        validate_google_part(part)?;
+                        validate_google_part(part, &mut self.google_call_ids)?;
                         let empty_text = part["text"] == "" && part["thought"] != true;
                         if empty_text {
                             match (&mut self.google_replay, part.get("thoughtSignature")) {
@@ -10476,6 +10683,21 @@ impl NativeStreamDecoder {
     }
 
     pub fn finish(&mut self) -> Result<(Vec<Value>, Value), RouterError> {
+        // Some providers close the final function call at EOF. Project those
+        // events and the response kept for continuation through the same path.
+        let (events, mut response) = self.finish_native()?;
+        let events = self.project_custom_events(events)?;
+        project_response(
+            &mut response,
+            &self.policy.provider,
+            &self.policy.dialect,
+            &self.request,
+            self.string_functions,
+        )?;
+        Ok((events, response))
+    }
+
+    fn finish_native(&mut self) -> Result<(Vec<Value>, Value), RouterError> {
         if let Some(converse) = &mut self.converse {
             let events = converse.finish()?;
             let response = events
@@ -10513,14 +10735,7 @@ impl NativeStreamDecoder {
             });
         }
         if self.policy.dialect == "openai.responses" {
-            let mut response = self.response("completed");
-            project_native_response(
-                &mut response,
-                &self.policy.provider,
-                &self.policy.dialect,
-                &self.request,
-            )?;
-            return Ok((Vec::new(), response));
+            return Ok((Vec::new(), self.response("completed")));
         }
         let mut events = Vec::new();
         let start = if self.google_replay.is_some() {

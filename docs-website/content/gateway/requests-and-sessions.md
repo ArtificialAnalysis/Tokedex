@@ -65,6 +65,14 @@ The request ID is in every response's `x-request-id` header, and the OpenAI and 
 
 A request sent to a router shows the model that answered, with the router ID as its **Model alias**. A request's text shows only if the gateway captured it; otherwise it reads **Text not captured**. See [What the gateway records](/gateway/recording-and-retention).
 
+### Add a task to Optima
+
+If you can read a captured user message, choose **Add task in Optima**. Only the selected user message is included by default.
+
+1. Review the message and remove secrets and personal data. If available, you can include the system prompt, the public model that served the request and its reasoning effort.
+2. Optionally, enter answer criteria or choose **Use response as correct answer**. Check the answer and edit it if needed. Only the final user message can use the recorded response.
+3. Choose **Send to Optima** to send the reviewed fields to Artificial Analysis. In [Optima](https://artificialanalysis.ai/optima), choose a new or existing Q&A draft. You decide when to run it.
+
 :::
 
 :::when interface=http

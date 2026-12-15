@@ -69,6 +69,97 @@ fn router_for_owner(protocol: &str, stream: bool, owner: Option<&str>) -> (Route
 }
 
 #[tokio::test]
+async fn unsupported_hosted_search_stops_before_transport() {
+    let (router, transport) = router("openai.responses", false);
+    let messages = json!([{"role":"user","content":"hi"}]);
+    let chat = json!({"model":"fixture-public","messages":messages,"web_search_options":{}});
+    let hosted = json!({"model":"fixture-public","messages":messages,"max_tokens":32,
+        "tools":[{"type":"web_search_20250305","name":"web_search"}]});
+    let responses = json!({"model":"fixture-public","input":"hi","tool_choice":"none",
+        "tools":[{"type":"web_search","external_web_access":false}]});
+    let api = router.chat().completions();
+    for error in [
+        api.create(chat.clone()).await.unwrap_err(),
+        api.stream(chat).next().await.unwrap().unwrap_err(),
+        router.messages().create(hosted.clone()).await.unwrap_err(),
+        router
+            .messages()
+            .stream(hosted)
+            .next()
+            .await
+            .unwrap()
+            .unwrap_err(),
+        router
+            .responses()
+            .create(responses.clone())
+            .await
+            .unwrap_err(),
+        router
+            .responses()
+            .stream(responses)
+            .next()
+            .await
+            .unwrap()
+            .unwrap_err(),
+    ] {
+        assert!(
+            error.to_string().contains("Choose a compatible model"),
+            "{error}"
+        );
+    }
+    assert!(transport.requests.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn embedded_batch_preflights_hosted_search_in_every_item_before_upload() {
+    use tokedex::{BatchClientError, BatchItem, BatchOperation, BatchSubmission};
+    let (router, transport) = router("openai.responses", false);
+    let search = json!([{"type":"web_search","external_web_access":false}]);
+    let nested = json!({"type":"namespace","name":"research","tools":search,"config":{"tools":[]}});
+    for body in [
+        json!({"input":"hi","tools":search,"tool_choice":"none"}),
+        json!({"input":"hi","tools":[{"type":"namespace","tools":search}]}),
+        json!({"input":"hi","tools":[{"type":"namespace","config":{"tools":search}}]}),
+        json!({"input":"hi","tools":[nested]}),
+        json!({"input":"hi","tools":[{"type":"namespace","tools":[],"config":{"tools":search}}]}),
+        json!({"input":"hi","tools":[{"type":"tool_search","config":{"tools":search}}]}),
+        json!({"input":"hi","tools":[{"type":"deferred","tools":search}]}),
+        json!({"input":"hi","tool_choice":{"type":"allowed_tools","tools":search,"config":{"tools":[]}}}),
+        json!({"input":"hi","tool_choice":{"type":"allowed_tools","tools":[],"config":{"tools":search}}}),
+        json!({"input":[{"type":"additional_tools","tools":[nested]}]}),
+        json!({"input":"hi","instructions":[{"type":"tool_search_output","tools":[nested]}]}),
+    ] {
+        let submission = BatchSubmission {
+            model: "fixture-public".into(),
+            operation: BatchOperation::Responses,
+            client_dialect_id: None,
+            items: vec![
+                BatchItem {
+                    custom_id: "first".into(),
+                    body: json!({"input":"hi"}),
+                },
+                BatchItem {
+                    custom_id: "last".into(),
+                    body,
+                },
+            ],
+        };
+        let error = router
+            .batches()
+            .create(&submission, Default::default())
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&error, BatchClientError::Response { status:422, code:Some(code), message }
+            if code=="unsupported" && message.contains("Choose a compatible model")),
+            "unexpected error for {}: {error}",
+            submission.items[1].body
+        );
+    }
+    assert!(transport.requests.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn native_messages_server_preserves_effort_with_disabled_thinking() {
     for streaming in [false, true] {
         let (router, transport) = router("anthropic.messages", streaming);

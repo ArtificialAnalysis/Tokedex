@@ -13,13 +13,19 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any, Literal, cast
+from urllib.parse import quote, quote_plus
 
 import httpx2
 
 from tokedex.core.errors import NetworkError, NetworkErrorData
 from tokedex.core.provider import CancelToken
 from tokedex.engine.errors import GatewayError
-from tokedex.engine.oauth import CredentialExchangeError, exchange_failure, post_token_request
+from tokedex.engine.oauth import (
+    CredentialExchangeError,
+    exchange_failure,
+    oauth_error_code,
+    post_token_request,
+)
 
 # Only a deployment of one of these trusted implementations, of that Provider, at that origin,
 # ever exchanges a principal for a token; a host that shares a key profile does not.
@@ -28,6 +34,19 @@ from tokedex.engine.oauth import CredentialExchangeError, exchange_failure, post
 # Anthropic: RFC 7523 JWT bearer, https://platform.claude.com/docs/en/manage-claude/wif-reference
 # Anthropic accepts each identity token with a `jti` once per issuer, and a minted token
 # needs the oauth beta on API calls.
+# Azure: Microsoft Entra client credentials with a federated client assertion. The v1 API and
+# Claude in Microsoft Foundry both take an Entra token for https://ai.azure.com/.default as a
+# Bearer token, so one token serves the Foundry resource's Chat, Responses and Messages routes:
+# https://learn.microsoft.com/en-us/azure/ai-foundry/openai/api-version-lifecycle,
+# https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry
+_ENTRA = {
+    "providerId": "azure",
+    "exchange": "entra-client-assertion",
+    "tokenEndpoint": "https://login.microsoftonline.com/{tenantId}/oauth2/v2.0/token",
+    "scope": "https://ai.azure.com/.default",
+    "reference": "AZURE_WORKLOAD_IDENTITY",
+}
+_FOUNDRY = "https://{resource}.services.ai.azure.com"
 WORKLOAD_IDENTITY_BINDINGS: Mapping[str, Mapping[str, str]] = MappingProxyType(
     {
         "openai.direct": MappingProxyType(
@@ -49,6 +68,9 @@ WORKLOAD_IDENTITY_BINDINGS: Mapping[str, Mapping[str, str]] = MappingProxyType(
                 "anthropicBeta": "oauth-2025-04-20",
             }
         ),
+        "azure.openai-compatible": MappingProxyType({**_ENTRA, "origin": f"{_FOUNDRY}/openai"}),
+        "azure.responses": MappingProxyType({**_ENTRA, "origin": f"{_FOUNDRY}/openai"}),
+        "azure.messages": MappingProxyType({**_ENTRA, "origin": f"{_FOUNDRY}/anthropic"}),
     }
 )
 
@@ -73,7 +95,23 @@ class AnthropicWorkloadIdentityProfile:
     exchange: Literal["anthropic-jwt-bearer"] = field(default="anthropic-jwt-bearer", init=False)
 
 
-WorkloadIdentityProfile = OpenAiWorkloadIdentityProfile | AnthropicWorkloadIdentityProfile
+@dataclass(frozen=True)
+class EntraWorkloadIdentityProfile:
+    """Microsoft Entra's client credentials with the identity token as a federated
+    ``client_assertion``. The token endpoint holds ``{tenantId}``, which the principal's tenant
+    id fills; deployments with one ``scope`` share a token."""
+
+    token_endpoint: str
+    scope: str
+    reference: str
+    exchange: Literal["entra-client-assertion"] = field(
+        default="entra-client-assertion", init=False
+    )
+
+
+WorkloadIdentityProfile = (
+    OpenAiWorkloadIdentityProfile | AnthropicWorkloadIdentityProfile | EntraWorkloadIdentityProfile
+)
 """A first-party Provider's exchange, reviewed token endpoint and principal binding."""
 
 
@@ -85,6 +123,10 @@ def workload_identity_profile(binding: Mapping[str, str]) -> WorkloadIdentityPro
     if exchange == "anthropic-jwt-bearer":
         return AnthropicWorkloadIdentityProfile(
             binding["tokenEndpoint"], binding["reference"], binding["anthropicBeta"]
+        )
+    if exchange == "entra-client-assertion":
+        return EntraWorkloadIdentityProfile(
+            binding["tokenEndpoint"], binding["scope"], binding["reference"]
         )
     raise ValueError(f"unknown workload identity exchange {exchange!r}")
 
@@ -141,8 +183,16 @@ _FIELDS: Mapping[str, tuple[Mapping[str, str], Mapping[str, str]]] = {
         {"organizationId": "organization_id", "federationRuleId": "federation_rule_id"},
         {"serviceAccountId": "service_account_id", "workspaceId": "workspace_id"},
     ),
+    # https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow;
+    # the tenant id goes in the token endpoint's path.
+    "entra-client-assertion": ({"tenantId": "tenant", "clientId": "client_id"}, {}),
 }
 _ID = re.compile(r"[\x21-\x7e]{1,256}")
+_GUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+# A field that goes into a URL has its own, narrower pattern.
+_FIELD_PATTERNS: Mapping[str, Mapping[str, re.Pattern[str]]] = {
+    "entra-client-assertion": {"tenantId": _GUID, "clientId": _GUID},
+}
 _SOURCE = re.compile(r"[a-z0-9][a-z0-9._-]{0,62}")
 _NOT_AN_OBJECT = "the workload identity principal is not one JSON object"
 
@@ -177,7 +227,7 @@ def parse_workload_identity_principal(
         if name not in record:
             continue
         field = record[name]
-        pattern = _SOURCE if name == "source" else _ID
+        pattern = _SOURCE if name == "source" else _FIELD_PATTERNS.get(exchange, {}).get(name, _ID)
         if not isinstance(field, str) or pattern.fullmatch(field) is None:
             return PrincipalRefusal(f"the workload identity principal's {name} is not valid")
         if name != "source":
@@ -188,13 +238,25 @@ def parse_workload_identity_principal(
 # The whole mint, the source read and the exchange together.
 _MINT_TIMEOUT_MS = 30_000
 # Refresh skew before the hard deadline, at most half the token's lifetime: OpenAI's own SDK
-# refreshes 1200 s early. Anthropic refreshes at half its token's life, so a failed refresh
-# still meets the next rotation of a single-use identity token.
-_REFRESH_SKEW_MS = {"openai-token-exchange": 1_200_000.0, "anthropic-jwt-bearer": math.inf}
-# OpenAI documents at most an hour.
-_MAX_LIFETIME_MS = {"openai-token-exchange": 3_600_000, "anthropic-jwt-bearer": 24 * 3_600_000}
+# refreshes 1200 s early, and Entra takes the same. Anthropic refreshes at half its token's life,
+# so a failed refresh still meets the next rotation of a single-use identity token.
+_REFRESH_SKEW_MS = {
+    "openai-token-exchange": 1_200_000.0,
+    "anthropic-jwt-bearer": math.inf,
+    "entra-client-assertion": 1_200_000.0,
+}
+# OpenAI documents at most an hour; Entra 60 to 90 minutes, so 24 h only bounds a bad answer.
+_MAX_LIFETIME_MS = {
+    "openai-token-exchange": 3_600_000,
+    "anthropic-jwt-bearer": 24 * 3_600_000,
+    "entra-client-assertion": 24 * 3_600_000,
+}
 # Anthropic accepts an identity token carrying a `jti` once per issuer.
-_SINGLE_USE = {"openai-token-exchange": False, "anthropic-jwt-bearer": True}
+_SINGLE_USE = {
+    "openai-token-exchange": False,
+    "anthropic-jwt-bearer": True,
+    "entra-client-assertion": False,
+}
 # Unexpired identity tokens a single-use source may have exchanged; past this it fails closed.
 _MAX_SPENT_PER_SOURCE = 64
 # A spent identity token is remembered this long past its `exp`, for the issuer's clock skew.
@@ -223,7 +285,33 @@ def _digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
 
 
-def _request(principal: WorkloadIdentityPrincipal, assertion: str) -> tuple[dict[str, str], bytes]:
+def _form(fields: list[tuple[str, str]]) -> bytes:
+    # As URLSearchParams serializes: `*` is kept and `~` is escaped.
+    def encoded(value: str) -> str:
+        return quote_plus(value, safe="*").replace("~", "%7E")
+
+    return "&".join(f"{encoded(name)}={encoded(value)}" for name, value in fields).encode()
+
+
+def _request(
+    profile: WorkloadIdentityProfile, principal: WorkloadIdentityPrincipal, assertion: str
+) -> tuple[str, dict[str, str], bytes]:
+    if isinstance(profile, EntraWorkloadIdentityProfile):
+        url = profile.token_endpoint.replace(
+            "{tenantId}", quote(principal.ids["tenantId"], safe=""), 1
+        )
+        form = [
+            ("client_id", principal.ids["clientId"]),
+            ("scope", profile.scope),
+            ("grant_type", "client_credentials"),
+            ("client_assertion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"),
+            ("client_assertion", assertion),
+        ]
+        headers = {
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+        }
+        return url, headers, _form(form)
     required, optional = _FIELDS[principal.exchange]
     wire = {**required, **optional}
     ids = {wire[name]: value for name, value in principal.ids.items()}
@@ -246,7 +334,8 @@ def _request(principal: WorkloadIdentityPrincipal, assertion: str) -> tuple[dict
             "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
             **ids,
         }
-    return headers, json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode()
+    encoded = json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode()
+    return profile.token_endpoint, headers, encoded
 
 
 def _spent_until(assertion: str) -> float:
@@ -333,7 +422,7 @@ class _Entry:
 def _again(failure: Exception) -> Exception:
     """A fresh error of the failure's class."""
     if isinstance(failure, CredentialExchangeError):
-        return CredentialExchangeError(failure.reason)
+        return CredentialExchangeError(failure.reason, failure.code)
     if isinstance(failure, GatewayError):
         return GatewayError(failure.kind, str(failure))
     return failure
@@ -343,8 +432,9 @@ class WorkloadIdentityMinter:
     """Mint and cache provider tokens for principals; one per Router.
 
     A token is served until its soft deadline; then the source is read again and its token
-    exchanged, behind the request while the held token is still valid. An unchanged identity
-    token is not exchanged again while the token it minted is held. Without a valid token,
+    exchanged, behind the request while the held token is still valid, even when the identity
+    token is unchanged. Only a single-use exchange keeps the held token while its identity
+    token is unchanged, since that identity token cannot be sent again. Without a valid token,
     every attempt exchanges, no sooner than ten seconds after the last, and until then the
     last attempt's failure is answered again. Concurrent requests share one exchange. An
     upstream refusal of a minted token never evicts it.
@@ -433,6 +523,7 @@ class WorkloadIdentityMinter:
                 candidate_id,
                 profile.exchange,
                 profile.token_endpoint,
+                profile.scope if isinstance(profile, EntraWorkloadIdentityProfile) else None,
                 profile.reference,
                 _digest(json.dumps([principal.exchange, principal.source, dict(principal.ids)])),
             ]
@@ -449,7 +540,7 @@ class WorkloadIdentityMinter:
                     raise _cancelled()
             issued = await work
         except CredentialExchangeError as error:
-            raise exchange_failure(error.reason) from None
+            raise exchange_failure(error.reason, error.code) from None
         finally:
             for task in tasks:
                 if not task.done():
@@ -597,8 +688,14 @@ class WorkloadIdentityMinter:
         sensitive.append(assertion)
         digest = _digest(assertion)
         held = entry.token
-        # The held token was minted from this identity token: nothing new to exchange.
-        if held is not None and held.source_digest == digest and self._now_ms() < held.hard_at:
+        # A single-use exchange cannot send this identity token again, so the token it minted
+        # is kept.
+        if (
+            _SINGLE_USE[profile.exchange]
+            and held is not None
+            and held.source_digest == digest
+            and self._now_ms() < held.hard_at
+        ):
             return held
         now = self._now_ms()
         sent_at.append(now)
@@ -615,14 +712,17 @@ class WorkloadIdentityMinter:
                 )
             # Reserved before it is sent, so no other principal on this source sends it meanwhile.
             used[digest] = _spent_until(assertion)
-        headers, body = _request(principal, assertion)
+        url, headers, body = _request(profile, principal, assertion)
         try:
             content = await post_token_request(
                 self._client,
-                profile.token_endpoint,
+                url,
                 headers=headers,
                 content=body,
                 timeout=(deadline - now) / 1000,
+                read_error=(
+                    oauth_error_code if isinstance(profile, EntraWorkloadIdentityProfile) else None
+                ),
             )
             return _minted(content, profile.exchange, digest, now, self._now_ms())
         except CredentialExchangeError as error:

@@ -425,12 +425,11 @@ test("compiled targets use only their own pins and exact refusal rules", async (
         ...(targetKind === "gateway-compiled"
           ? [
               "agent-tool-turn::copilot-cli::chat-completions::google/gemma-4-26b-a4b-it::best_effort",
+              "agent-tool-turn::copilot-cli::chat-completions::z-ai/glm-5.2::best_effort",
             ]
           : []),
         "agent-native-compaction::copilot-cli::responses::x-ai/grok-4.7::strict",
         "agent-tool-turn::copilot-cli::responses::x-ai/grok-4.7::strict",
-        "agent-native-compaction::codex-cli::responses::x-ai/grok-4.7::strict",
-        "agent-tool-turn::codex-cli::responses::x-ai/grok-4.7::strict",
       ].sort(),
       targetKind,
     );
@@ -467,6 +466,16 @@ test("compiled targets use only their own pins and exact refusal rules", async (
     }
     // Copilot requests a reasoning summary on both Responses scenarios.
     for (const slug of ["x-ai/grok-4.7"]) {
+      // Codex's cached search must be rejected before the historical
+      // reasoning refusal. It cannot translate to live search at strict.
+      for (const scenario of ["agent-native-compaction", "agent-tool-turn"]) {
+        const cell = `${scenario}::codex-cli::responses::${slug}::strict`;
+        assert.deepEqual(
+          [...fixtureValue(scope.families.get(cell))],
+          ["expected_public_contract_rejection"],
+          `${cell} ${targetKind}`,
+        );
+      }
       assert.deepEqual(
         [
           ...fixtureValue(

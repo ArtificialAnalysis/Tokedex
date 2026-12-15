@@ -5,8 +5,6 @@
   "authority": "differential-unlisted-provider-reasoning-controls",
   "reference": "typescript",
   "credentials": {
-    "AZURE_API_KEY": "obvious-offline-fixture-key",
-    "AZURE_RESOURCE_NAME": "fixture-tenant",
     "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
@@ -14,11 +12,11 @@
     "MINIMAX_API_KEY": "obvious-offline-fixture-key",
     "NEBIUS_API_KEY": "obvious-offline-fixture-key",
     "NOVITA_API_KEY": "obvious-offline-fixture-key",
-    "OPENAI_API_KEY": "obvious-offline-fixture-key",
     "PARASAIL_API_KEY": "obvious-offline-fixture-key",
     "SAMBANOVA_API_KEY": "obvious-offline-fixture-key",
     "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
     "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
+    "UPSTAGE_API_KEY": "obvious-offline-fixture-key",
     "VERTEX_SERVICE_ACCOUNT_JSON": "obvious-offline-fixture-key",
     "VERTEX_PROJECT": "fixture-tenant"
   },
@@ -27,7 +25,7 @@
     "customModels": [
       {
         "model": "fixture-provider-responses",
-        "provider": "openai",
+        "provider": "upstage",
         "upstreamModel": "fixture-unlisted-upstream",
         "protocol": "openai.responses"
       },

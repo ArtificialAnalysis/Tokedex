@@ -125,6 +125,18 @@ export interface ToolDeclaration {
   readonly index?: number;
 }
 
+function membersOf({ tool, path }: ToolDeclaration): ToolDeclaration[] {
+  if (tool.type !== 'namespace' && tool.type !== 'tool_search' && tool.type !== 'deferred') return [];
+  // The Responses decoder normalizes both tools and config.tools into config.
+  const members = tool.config['tools'];
+  if (!Array.isArray(members)) return [];
+  return members.flatMap((member, index) => (
+    member !== null && typeof member === 'object' && !Array.isArray(member) && typeof (member as { type?: unknown }).type === 'string'
+      ? [{ tool: member as unknown as ToolDefinition, path: `${path}.tools[${index}]` }]
+      : []
+  ));
+}
+
 /**
  * Every tool the request declares: its tools list, the tool lists that
  * additional_tools and tool_search_output items carry, and the members of a
@@ -139,15 +151,21 @@ export function toolDeclarations(request: CanonicalResponseRequest): readonly To
       item.tools.forEach((tool: ToolDefinition, index: number) => listed.push({ tool, path: `$.input[${itemIndex}].tools[${index}]` }));
     });
   }
-  return listed.flatMap((declaration) => {
-    const members = declaration.tool.type === 'namespace' ? declaration.tool.config['tools'] : undefined;
-    if (!Array.isArray(members)) return [declaration];
-    return [declaration, ...members.flatMap((member, index) => (
-      member !== null && typeof member === 'object' && !Array.isArray(member) && typeof (member as { type?: unknown }).type === 'string'
-        ? [{ tool: member as unknown as ToolDefinition, path: `${declaration.path}.tools[${index}]` }]
-        : []
-    ))];
-  });
+  return listed.flatMap((declaration) => declaration.tool.type === 'namespace'
+    ? [declaration, ...membersOf(declaration)] : [declaration]);
+}
+
+/** A tool lookup binding does not authorize hosted search inside its config.
+ * A tool_search_output item's own tools are regular declarations, checked above. */
+export function nestedLookupSearch(request: CanonicalResponseRequest): ToolDeclaration | undefined {
+  const pending = toolDeclarations(request).filter(({ tool }) => tool.type === 'tool_search' || tool.type === 'deferred');
+  for (const parent of pending) {
+    for (const member of membersOf(parent)) {
+      if (declaredToolFamily(member.tool.type)?.capabilityId === 'tools.web-search') return member;
+      pending.push(member);
+    }
+  }
+  return undefined;
 }
 
 const NESTABLE_TOOL_TYPES: ReadonlySet<string> = new Set(['function', 'custom']);

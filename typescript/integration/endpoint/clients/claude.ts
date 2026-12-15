@@ -10,6 +10,7 @@ import {
 import { MatrixError } from "../errors.ts";
 import {
   boundedClientEvidence,
+  toolTurnFailureEvidence,
   clientLimitationEvidence,
   claudeAgentEvidence,
   eventLabel,
@@ -214,27 +215,22 @@ async function executeClaude(
       ]);
       events = jsonEvents(result.output);
     }
-    const { compactionObserved, finalAnswerObserved, toolObserved } =
-      claudeAgentEvidence(
-        events,
-        evidenceReading(context),
-        context.toolReceipt,
-      );
+    const evidence = claudeAgentEvidence(
+      events,
+      evidenceReading(context),
+      context.toolReceipt,
+    );
     const providerUsageObserved = hasProviderUsage(events);
-    if (!toolObserved || !finalAnswerObserved)
+    if (!evidence.toolObserved || !evidence.finalAnswerObserved)
       throw new MatrixError(
         "Claude Code did not complete the required tool turn",
         {
-          clientOutput: boundedClientEvidence(
-            "claude-cli",
-            "native Bash use, successful tool result, or post-tool answer was absent",
-            events,
-          ),
+          clientOutput: toolTurnFailureEvidence("claude-cli", events, evidence),
           gatewayAttempted: providerUsageObserved,
           providerDispatched: providerUsageObserved,
         },
       );
-    if (compaction && !compactionObserved)
+    if (compaction && !evidence.compactionObserved)
       throw new MatrixError(
         "Claude Code native automatic compaction was not observed",
         {
@@ -253,7 +249,7 @@ async function executeClaude(
     return {
       assertions: {
         tool_observed: true,
-        compaction_observed: compactionObserved,
+        compaction_observed: evidence.compactionObserved,
       },
       client_events: events.map(eventLabel).filter(Boolean),
       ...(seedEvidence === undefined ? {} : { client_seed: seedEvidence }),

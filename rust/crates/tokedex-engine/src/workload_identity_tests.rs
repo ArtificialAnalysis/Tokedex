@@ -18,10 +18,14 @@ fn vector() -> Value {
 }
 
 fn exchange_named(name: &str) -> Exchange {
-    [Exchange::OpenAiTokenExchange, Exchange::AnthropicJwtBearer]
-        .into_iter()
-        .find(|exchange| exchange.name() == name)
-        .unwrap_or_else(|| panic!("unknown exchange {name}"))
+    [
+        Exchange::OpenAiTokenExchange,
+        Exchange::AnthropicJwtBearer,
+        Exchange::EntraClientAssertion,
+    ]
+    .into_iter()
+    .find(|exchange| exchange.name() == name)
+    .unwrap_or_else(|| panic!("unknown exchange {name}"))
 }
 
 fn binding_named(name: &str) -> &'static Binding {
@@ -45,15 +49,15 @@ type Respond = Box<dyn FnMut(usize, &Value) -> Result<HttpResponse, RouterError>
 
 /// A token endpoint: records each exchange and answers it with `respond(n, body)`, n counting from 1.
 struct Issuer {
-    endpoint: &'static str,
+    endpoint: String,
     exchanges: Mutex<Vec<Value>>,
     respond: Mutex<Respond>,
 }
 
 impl Issuer {
-    fn new(endpoint: &'static str, respond: Respond) -> Arc<Self> {
+    fn new(endpoint: impl Into<String>, respond: Respond) -> Arc<Self> {
         Arc::new(Self {
-            endpoint,
+            endpoint: endpoint.into(),
             exchanges: Mutex::default(),
             respond: Mutex::new(respond),
         })
@@ -76,12 +80,25 @@ impl HttpTransport for Issuer {
         _: RequestContext,
     ) -> Result<HttpResponse, RouterError> {
         assert_eq!(request.url, self.endpoint);
+        // A form body is recorded as its fields, in order.
+        let body = if request.headers.get("content-type").map(String::as_str)
+            == Some("application/x-www-form-urlencoded")
+        {
+            let form = request.body.as_str().expect("a form body is text");
+            Value::Object(
+                url::form_urlencoded::parse(form.as_bytes())
+                    .map(|(name, value)| (name.into_owned(), json!(value)))
+                    .collect(),
+            )
+        } else {
+            request.body
+        };
         let n = {
             let mut exchanges = self.exchanges.lock().unwrap();
-            exchanges.push(json!({"headers": request.headers, "body": request.body}));
+            exchanges.push(json!({"headers": request.headers, "body": body}));
             exchanges.len()
         };
-        (self.respond.lock().unwrap())(n, &request.body)
+        (self.respond.lock().unwrap())(n, &body)
     }
 }
 
@@ -90,7 +107,15 @@ fn json_response(body: &Value) -> Result<HttpResponse, RouterError> {
 }
 
 fn status(code: u16) -> Result<HttpResponse, RouterError> {
-    Ok(HttpResponse::bytes(code, r#"{"error":"fixture"}"#))
+    status_with(code, r#"{"error":"fixture"}"#)
+}
+
+fn status_with(code: u16, body: &str) -> Result<HttpResponse, RouterError> {
+    let mut response = HttpResponse::bytes(code, body.to_owned());
+    response
+        .headers
+        .insert("content-type".into(), "application/json".into());
+    Ok(response)
 }
 
 fn connection_reset() -> Result<HttpResponse, RouterError> {
@@ -119,13 +144,17 @@ fn source(
 }
 
 fn credential_fault(error: &RouterError) -> bool {
+    refused_as(error, ProviderErrorSubkind::Authentication, true)
+}
+
+fn refused_as(error: &RouterError, expected: ProviderErrorSubkind, fault: bool) -> bool {
     matches!(
         error,
         RouterError::Provider {
-            subkind: ProviderErrorSubkind::Authentication,
-            credential_fault: true,
+            subkind,
+            credential_fault,
             ..
-        }
+        } if *subkind == expected && *credential_fault == fault
     )
 }
 
@@ -143,6 +172,9 @@ fn the_reviewed_bindings_are_the_vectors() {
             });
             if let Federation::AnthropicJwtBearer { anthropic_beta } = binding.federation {
                 row["anthropicBeta"] = json!(anthropic_beta);
+            }
+            if let Some(scope) = binding.federation.scope() {
+                row["scope"] = json!(scope);
             }
             ((*implementation).to_owned(), row)
         })
@@ -181,6 +213,7 @@ fn principals_parse_as_the_vector_says() {
 #[derive(Default)]
 struct StepIssuer {
     status: Option<u16>,
+    body: Option<String>,
     network: bool,
 }
 
@@ -192,11 +225,24 @@ async fn every_script_mints_as_the_vector_says() {
     for script in scripts {
         let name = script["name"].as_str().unwrap();
         let binding = binding_named(script["binding"].as_str().unwrap());
+        // The resolved origin is the binding's, with any `{resource}` filled.
+        let origin = script["origin"].as_str().unwrap();
+        let (before, after) = binding
+            .origin
+            .split_once("{resource}")
+            .unwrap_or((binding.origin, ""));
+        assert!(
+            origin.len() > before.len() + after.len()
+                && origin.starts_with(before)
+                && origin.ends_with(after)
+                || origin == binding.origin,
+            "{name}: origin {origin}"
+        );
         let clock = Arc::new(AtomicU64::new(script["startMs"].as_u64().unwrap()));
         let token = Arc::new(Mutex::new(String::new()));
         let step_issuer = Arc::new(Mutex::new(StepIssuer::default()));
         let prefix = script["tokenPrefix"].as_str().unwrap().to_owned();
-        let issuer = Issuer::new(binding.token_endpoint, {
+        let issuer = Issuer::new(script["tokenUrl"].as_str().unwrap(), {
             let (clock, step_issuer, prefix) = (clock.clone(), step_issuer.clone(), prefix.clone());
             let single_use = script["singleUse"] == true;
             let expires_in = script["expiresIn"].as_u64().unwrap();
@@ -205,6 +251,7 @@ async fn every_script_mints_as_the_vector_says() {
                 let assertion = body
                     .get("subject_token")
                     .or_else(|| body.get("assertion"))
+                    .or_else(|| body.get("client_assertion"))
                     .and_then(Value::as_str)
                     .expect("the token request carries an identity token")
                     .to_owned();
@@ -213,7 +260,10 @@ async fn every_script_mints_as_the_vector_says() {
                     return connection_reset();
                 }
                 if let Some(code) = step.status {
-                    return status(code);
+                    return status_with(
+                        code,
+                        step.body.as_deref().unwrap_or(r#"{"error":"fixture"}"#),
+                    );
                 }
                 if single_use && accepted.contains(&assertion) {
                     return status(401);
@@ -274,6 +324,7 @@ async fn every_script_mints_as_the_vector_says() {
                 status: step["issuerStatus"]
                     .as_u64()
                     .map(|code| u16::try_from(code).unwrap()),
+                body: step["issuerBody"].as_str().map(str::to_owned),
                 network: match step.get("issuerFailure").map(Value::as_str) {
                     None => false,
                     Some(Some("network")) => true,
@@ -301,15 +352,20 @@ async fn every_script_mints_as_the_vector_says() {
                     assert!(minted, "{label}");
                     assert_eq!(headers, strings(&step["sent"]), "{label}");
                 }
-                Some("credential-fault") => {
+                Some(refusal) => {
+                    let (subkind, fault) = match refusal {
+                        "credential-fault" => (ProviderErrorSubkind::Authentication, true),
+                        "service-unavailable" => (ProviderErrorSubkind::ServiceUnavailable, false),
+                        "rate-limit" => (ProviderErrorSubkind::RateLimit, false),
+                        other => panic!("{label}: unknown refusal {other}"),
+                    };
                     let error = result.expect_err(&label);
-                    assert!(credential_fault(&error), "{label}: {error:?}");
+                    assert!(refused_as(&error, subkind, fault), "{label}: {error:?}");
                     let shown = format!("{error} {error:?}");
                     for secret in &secrets {
                         assert!(!shown.contains(secret.as_str()), "{label}: {shown}");
                     }
                 }
-                Some(other) => panic!("{label}: unknown refusal {other}"),
             }
             minter.settled().await;
             let exchanges = issuer.exchanges.lock().unwrap();
@@ -855,5 +911,90 @@ fn a_refresh_dropped_before_it_ran_is_settled_by_the_request_that_finds_it_and_t
     assert_eq!(
         later.block_on(h.bearer(OPENAI_PRINCIPAL)),
         "Bearer minted-2"
+    );
+}
+
+#[tokio::test]
+async fn past_the_soft_deadline_concurrent_requests_share_one_exchange_of_the_unchanged_identity_token_and_a_transient_failure_keeps_the_held_token()
+ {
+    let h = Harness::openai(
+        || Some(jwt(1)),
+        |n, now| if n == 2 { status(503) } else { hour(n, now) },
+    );
+    assert_eq!(h.bearer(OPENAI_PRINCIPAL).await, "Bearer minted-1");
+    // Past the soft deadline (2370 s): three requests at once, one exchange behind them, and it fails.
+    h.advance(2_500_000);
+    let answers = futures::future::join_all((0..3).map(|_| h.bearer(OPENAI_PRINCIPAL))).await;
+    assert_eq!(answers, ["Bearer minted-1"; 3]);
+    h.minter.settled().await;
+    let assertions: Vec<Value> = h
+        .issuer
+        .bodies()
+        .iter()
+        .map(|body| body["subject_token"].clone())
+        .collect();
+    assert_eq!(assertions, [json!(jwt(1)), json!(jwt(1))]);
+    // The held token still answers; ten seconds after the failure the same identity token is exchanged again, and recovers.
+    h.advance(10_000);
+    assert_eq!(h.bearer(OPENAI_PRINCIPAL).await, "Bearer minted-1");
+    h.minter.settled().await;
+    assert_eq!(h.issuer.exchanges.lock().unwrap().len(), 3);
+    assert_eq!(h.bearer(OPENAI_PRINCIPAL).await, "Bearer minted-3");
+}
+
+static ENTRA_COGNITIVE_SERVICES: Binding = Binding {
+    provider_id: "azure",
+    origin: "https://{resource}.services.ai.azure.com/openai",
+    token_endpoint: "https://login.microsoftonline.com/{tenantId}/oauth2/v2.0/token",
+    reference: "AZURE_WORKLOAD_IDENTITY",
+    federation: Federation::EntraClientAssertion {
+        scope: "https://cognitiveservices.azure.com/.default",
+    },
+};
+
+#[tokio::test]
+async fn entra_deployments_share_a_token_only_when_they_ask_for_the_same_scope() {
+    let issuer = Issuer::new(
+        "https://login.microsoftonline.com/00000000-0000-4000-8000-00000000aaaa/oauth2/v2.0/token",
+        Box::new(|n, _| {
+            json_response(
+                &json!({"access_token": format!("entra-{n}"), "token_type": "Bearer", "expires_in": 3600}),
+            )
+        }),
+    );
+    let foundry = binding_named("azure.responses");
+    let minter = Minter::new(
+        BTreeMap::from([("pod".to_owned(), source(foundry.reference, || Some(jwt(1))))]),
+        issuer.clone(),
+        Arc::new(|| 1_000_000_000_000),
+    );
+    let principal = r#"{"tenantId":"00000000-0000-4000-8000-00000000aaaa","clientId":"00000000-0000-4000-8000-00000000cccc","source":"pod"}"#;
+    let mut tokens = Vec::new();
+    for binding in [foundry, foundry, &ENTRA_COGNITIVE_SERVICES] {
+        tokens.push(
+            minter
+                .token(
+                    binding,
+                    ["tenant", "azure-default", "AZURE_API_KEY", "AZURE_API_KEY"],
+                    principal,
+                    &RequestContext::default(),
+                    &mut Vec::new(),
+                )
+                .await
+                .unwrap(),
+        );
+    }
+    assert_eq!(tokens, ["entra-1", "entra-1", "entra-2"]);
+    let scopes: Vec<Value> = issuer
+        .bodies()
+        .iter()
+        .map(|body| body["scope"].clone())
+        .collect();
+    assert_eq!(
+        scopes,
+        [
+            json!("https://ai.azure.com/.default"),
+            json!("https://cognitiveservices.azure.com/.default")
+        ]
     );
 }

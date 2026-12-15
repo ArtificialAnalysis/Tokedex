@@ -10,7 +10,7 @@ import type {
 type DeploymentFacts = Partial<
   Pick<
     CompiledRouteDeployment,
-    "capabilities" | "providerId" | "providerDialectId"
+    "capabilities" | "providerId" | "providerDialectId" | "degradationIds"
   >
 >;
 
@@ -34,6 +34,46 @@ function routeOf(...deployments: DeploymentFacts[]): CompiledRoute {
     ),
   };
 }
+
+test("Codex requires cached search on at least one eligible Responses member", () => {
+  const native = { capabilities: ["tools.web-search"] };
+  const cached = { capabilities: ["tools.cached-web-search"] };
+  const translated = {
+    providerDialectId: "anthropic.messages",
+    degradationIds: ["translate-cached-web-search"],
+  };
+  for (const scenario of ["agent-tool-turn", "agent-native-compaction"]) {
+    for (const fidelity of ["strict", "best_effort"]) {
+      const cell = {
+        client: "codex-cli",
+        protocol: "responses",
+        slug: "synthetic/model",
+        fidelity,
+        scenario,
+      };
+      const rejected = (...members: DeploymentFacts[]) =>
+        admissionRefusals(cell, routeOf(...members), "gateway").some(
+          (rule) => rule.publicReason === "web-search-unsupported",
+        );
+      assert.equal(rejected(), false);
+      assert.equal(rejected({}), true);
+      assert.equal(rejected({}, native), false);
+      assert.equal(rejected({}, cached), false);
+      assert.equal(
+        rejected({
+          ...native,
+          providerDialectId: translated.providerDialectId,
+        }),
+        true,
+      );
+      assert.equal(rejected({}, translated), fidelity === "strict");
+      assert.equal(
+        rejected({ degradationIds: ["translate-hosted-web-search"] }),
+        true,
+      );
+    }
+  }
+});
 
 const CONTINUATION = "continuation.provider-state";
 const stirrupReplay = {

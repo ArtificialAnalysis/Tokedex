@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "declared-tool-limit/one-function-and-a-closed-web-search-on-the-limited-member",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "azure",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "meta-llama/llama-3.3-70b-instruct",
+          "input": "Call lookup.",
+          "tools": [
+            {
+              "type": "function",
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            {
+              "type": "web_search",
+              "external_web_access": false
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "This route cannot preserve the requested web search. Choose a compatible model or turn off web search in your client if it supports that option.",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "This route cannot preserve the requested web search. Choose a compatible model or turn off web search in your client if it supports that option.",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "236ce0f0da41293ba1cca908828a4f09721fd61ff14f8b2a90a97f196428db3d"
+}

@@ -1,0 +1,38 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "baseten",
+  "responses": {
+    "zai-org/GLM-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:53444123511d9c910",
+            "thinking": "Simple recall test.",
+            "type": "thinking"
+          },
+          {
+            "text": "The project codename you mentioned is **violet-731**.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_53444123511d9c91",
+        "model": "zai-org/GLM-5.4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

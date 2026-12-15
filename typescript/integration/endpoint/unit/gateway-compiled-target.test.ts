@@ -11,6 +11,7 @@ import {
   TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
   type CompiledAuthenticationResolver,
 } from "@tokedex/engine";
+import { VERTEX_GENERATE_CONTENT_HOST } from "@tokedex/provider-configuration/vertex-hosts";
 
 import { catalogueSlugs, ASTRA_SLUG, GEMINI_4_SLUGS } from "../matrix/cells.ts";
 import { ROUTER_SLUGS } from "../matrix/router-coverage.ts";
@@ -167,6 +168,20 @@ test("the compiled gateway target passes the compiled preflight", async () => {
   }
 });
 
+const generateContentReply = {
+  candidates: [
+    {
+      content: { parts: [{ text: "STUB" }], role: "model" },
+      finishReason: "STOP",
+    },
+  ],
+  usageMetadata: {
+    candidatesTokenCount: 1,
+    promptTokenCount: 1,
+    totalTokenCount: 2,
+  },
+};
+
 test("compiled provider traffic reaches the loopback double through the fetch seam", async () => {
   const seen: {
     path: string;
@@ -183,19 +198,7 @@ test("compiled provider traffic reaches the loopback double through the fetch se
       response.end(
         JSON.stringify(
           request.url?.includes("/v1beta/")
-            ? {
-                candidates: [
-                  {
-                    content: { parts: [{ text: "STUB" }], role: "model" },
-                    finishReason: "STOP",
-                  },
-                ],
-                usageMetadata: {
-                  candidatesTokenCount: 1,
-                  promptTokenCount: 1,
-                  totalTokenCount: 2,
-                },
-              }
+            ? generateContentReply
             : {
                 content: [{ text: "STUB", type: "text" }],
                 id: "msg_stub",
@@ -265,6 +268,61 @@ test("compiled provider traffic reaches the loopback double through the fetch se
     await target.stop();
     await closeServer(provider);
   }
+});
+
+test("an isolated Vertex replay binds a synthetic project without a token exchange", async ({
+  onTestFinished,
+}) => {
+  const { group, deployment } = singleDeploymentGroup(
+    "openai.chat-completions",
+    VERTEX_GENERATE_CONTENT_HOST.providerDialectId,
+    VERTEX_GENERATE_CONTENT_HOST.providerId,
+  );
+  const selected = new Set([deployment.deploymentId]);
+  assert.ok(
+    replayUnready(deployment, selected),
+    "ordinary replay stays unready",
+  );
+  const seen: object[] = [];
+  const provider = createServer((request, response) => {
+    request.resume();
+    seen.push({
+      path: request.url,
+      deployment: request.headers["x-replay-deployment"],
+      authorized: request.headers.authorization !== undefined,
+    });
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify(generateContentReply));
+  });
+  const origin = await listenLoopback(provider);
+  onTestFinished(() => closeServer(provider));
+  const target = await startTarget("gateway-compiled", {
+    providerProxyOrigin: origin,
+    environment: {},
+    replayOnly: true,
+    isolatedReplayDeployments: selected,
+    replayReady: selected,
+  });
+  onTestFinished(() => target.stop());
+  const answer = await fetch(`${target.baseUrl}/v1/chat/completions`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${target.bearer}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      model: group.publicModelId,
+      messages: [{ role: "user", content: "hi" }],
+    }),
+  });
+  assert.equal(answer.status, 200, await answer.clone().text());
+  assert.deepEqual(seen, [
+    {
+      path: `/_upstream/aiplatform.googleapis.com/v1/projects/synthetic-resource/locations/global/publishers/google/models/${encodeURIComponent(deployment.upstreamModelId)}:generateContent`,
+      deployment: deployment.deploymentId,
+      authorized: false,
+    },
+  ]);
 });
 
 test("a fault run's compiled requests name the deployment that sent them", async () => {

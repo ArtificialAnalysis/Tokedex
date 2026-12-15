@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "redacted-thinking-omission/best-effort-buffered",
+  "source": "all SDK paths drop redacted thinking from a Chat answer under best effort and refuse it under strict > best_effort buffered",
+  "authority": "differential-redacted-thinking-omission",
+  "credentials": {
+    "META_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "fixture/redacted",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hi"
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "muse-ember-1.1",
+        "content": [
+          {
+            "type": "redacted_thinking",
+            "data": "fixture-redacted-thinking"
+          },
+          {
+            "type": "text",
+            "text": "ready λ"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

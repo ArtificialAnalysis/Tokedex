@@ -141,9 +141,13 @@ function projectionImplementation(contract: ProjectionContract): TrustedProjecti
         assertCompiledOpenAiResponsesNamespacedCustomTools(withoutChatIngress, sameNative);
         return withoutChatIngress;
       }
-      if (group.operation.providerDialectId === group.projectionContract.clientDialectId) return withoutChatIngress;
+      const hostedMessages = expected.clientDialectId === 'anthropic.messages' && request.fidelity === 'best_effort'
+        && (request.tools?.some((tool) => tool.type === 'web_search')
+          || (Array.isArray(request.input) && request.input.some((item) => item.type === 'web_search_call')));
+      if (!hostedMessages && group.operation.providerDialectId === group.projectionContract.clientDialectId) return withoutChatIngress;
       if (contract.trustedImplementationId === 'projection.gateway.anthropic-messages.v4') {
         return canonicalizeCompiledAnthropicRequest(request, {
+          nativeSearch: hostedMessages && group.operation.providerDialectId === 'anthropic.messages',
           policy: request.fidelity ?? group.operation.fidelityAdmission.defaultMode,
           degradationDecisions: group.operation.fidelityAdmission.degradationDecisions,
         });
@@ -200,7 +204,9 @@ function projectionImplementation(contract: ProjectionContract): TrustedProjecti
           fidelityPolicy: 'strict' as const,
         };
         return Object.freeze({
-          project: (event: ModelStreamEvent) => Object.freeze(encodeCanonicalResponsesEvent(event, ingress, { encryptedReasoningRequested: encryptedReasoningRequested === true }).map((wire) => {
+          project: (event: ModelStreamEvent) => Object.freeze(encodeCanonicalResponsesEvent(event, ingress, {
+            encryptedReasoningRequested: encryptedReasoningRequested === true, providerDialectId: group.operation.providerDialectId,
+          }).map((wire) => {
             const record = wire as Record<string, unknown>;
             const response = record.response;
             const publicWire = response !== null && typeof response === 'object' && !Array.isArray(response)

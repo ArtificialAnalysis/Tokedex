@@ -20,6 +20,7 @@ import httpx2
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from tokedex.codecs.hosted_search import UNSUPPORTED_SEARCH, hosted_search_path
 from tokedex.core._internal.json import is_object
 from tokedex.core.provider import CancelToken
 from tokedex.engine.batch_key import load_batch_secret
@@ -364,6 +365,10 @@ class EmbeddedBatches:
                     400, "Native Batch requires unique nonempty custom IDs", "invalid_request"
                 )
             body: Json = json.loads(_json(dict(item)))
+            # No Batch operation has a reviewed hosted-search binding. Check the
+            # whole submission before opening the receipt store or uploading a file.
+            if hosted_search_path(body) is not None:
+                raise BatchError(422, UNSUPPORTED_SEARCH, "unsupported")
             if (
                 body.get("stream", False) is not False
                 or body.get("background", False) is not False

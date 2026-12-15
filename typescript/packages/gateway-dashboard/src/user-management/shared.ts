@@ -1098,6 +1098,7 @@ export function parseCatalogueModels(json: unknown): readonly CatalogueModelView
           return [dialect, {
             providerDialectIds: strings(profile['providerDialectIds']),
             reasoningEfforts: strings(profile['reasoningEfforts']),
+            ...(profile['sharedReasoningEfforts'] === undefined ? {} : { sharedReasoningEfforts: strings(profile['sharedReasoningEfforts']) }),
             reasoningModes: strings(profile['reasoningModes']),
             ...(profile['reasoningSummaries'] === undefined ? {} : { reasoningSummaries: strings(profile['reasoningSummaries']) }),
             ...(profile['toolNamespaceModes'] === undefined ? {} : { toolNamespaceModes: fidelityModes(profile['toolNamespaceModes']) }),
@@ -2371,7 +2372,7 @@ export function buildKeySnippets(context: SnippetContext): readonly KeySnippet[]
     },
     // Four coding agents, as the key's Connect tab shows them, reading the key the Shell tab sets: the tab lists the rest.
     ...KEY_SNIPPET_AGENTS.map((id) => {
-      const setup = agentSetup(id, { origin: context.origin, models: agentModels(id, context), token: null, ...(context.catalogue === undefined ? {} : { catalogue: context.catalogue }) });
+      const setup = agentSetup(id, { origin: context.origin, models: agentModels(id, context), token: null, allowedModels: context.allowedModels ?? null, ...(context.catalogue === undefined ? {} : { catalogue: context.catalogue }) });
       const method = AGENT_SNIPPET_METHODS.map((kind) => setup.methods.find((candidate) => candidate.kind === kind)).find((found) => found !== undefined)!;
       return { id, label: setup.label, language: method.language, text: method.text, containsSecret: false };
     }),

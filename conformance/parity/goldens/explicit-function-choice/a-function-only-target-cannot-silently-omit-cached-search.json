@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "explicit-function-choice/a-function-only-target-cannot-silently-omit-cached-search",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "google/gemma-3-4b-it",
+          "input": "Call lookup.",
+          "max_output_tokens": 64,
+          "tools": [
+            {
+              "type": "web_search",
+              "external_web_access": false
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "This route cannot preserve the requested web search. Choose a compatible model or turn off web search in your client if it supports that option.",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "This route cannot preserve the requested web search. Choose a compatible model or turn off web search in your client if it supports that option.",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "544750b94e624750633f0f67cd312d6eefbf2b6ada109f981ac5d57159508c9a"
+}

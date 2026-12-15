@@ -7,6 +7,9 @@ import { testCatalogueModelMetadata, testCatalogueRegistries } from '../../../pr
 import { createEngine } from '../engine.js';
 import { TEST_CANDIDATE_HEADER, testCandidateAuthentication, testStaticAuthentication, type TestCredentialLog } from './compiled-authentication.fixtures.js';
 import type { CompiledAuthenticationResolver } from './compiled-bindings.js';
+import { classifyBatchFailure } from '../serving/batch-jobs.js';
+import { requestsBatchSearch } from '../serving/native-batch.js';
+import { CompiledGroupError } from './compiled-groups.js';
 import { ProviderPinError } from '../provider-pin.js';
 import { reviewedValidator } from './compiled-validator.fixtures.js';
 import { DialectRoutePlan, DialectRouteTable } from '../serving/dialect-bindings.js';
@@ -180,7 +183,10 @@ it('refuses a Batch submission whose order names no provider here, and passes ov
   assert.deepEqual([readinessChecks, authorizedDeployments, paths], [[], [], []], 'refused before any probe, read or call');
   // A provider here that this model's Group does not run is only a preference: the Group's own deployment takes the job.
   const elsewhere = catalogue.compiled.deployments.find((deployment) => deployment.providerId !== first.deployment.providerId)!.providerId;
-  const job = await engine.submitBatch(address, submission, { providerOrder: [elsewhere, first.deployment.providerId] });
+  const localTool = { type: 'function', function: { name: 'web_search', parameters: { type: 'object' } } };
+  const job = await engine.submitBatch(address, {
+    ...submission, items: submission.items.map((item) => ({ ...item, body: { ...item.body, tools: [localTool] } })),
+  }, { providerOrder: [elsewhere, first.deployment.providerId] });
   assert.equal(job.deploymentId, first.deployment.deploymentId);
 });
 
@@ -208,6 +214,70 @@ it('refuses missing, unsupported, unverified, aliased and wrong-operation deploy
 
   assert.deepEqual(authorizedDeployments, []);
   assert.equal(dispatches, 0);
+});
+
+it('rejects the entire native batch when any item needs hosted search, before readiness, signing or submission', async () => {
+  const { engine, readinessChecks, authorizedDeployments } = harness(compiled('supported'), async () => assert.fail('no batch may start'));
+  for (const [operation, body] of [
+    ['chat.completions', { web_search_options: {} }],
+    ['responses', { tools: [{ type: 'web_search', external_web_access: false }], tool_choice: 'none' }],
+    ['responses', { tool_choice: { type: 'allowed_tools', tools: [{ type: 'web_search_preview' }] } }],
+    ['responses', { input: [{ type: 'web_search_call' }] }],
+    ['responses', { input: [{ type: 'additional_tools', tools: [{ type: 'web_search' }] }] }],
+    ['responses', { instructions: [{ type: 'web_search_call' }] }],
+    ['responses', { instructions: [{ type: 'tool_search_output', tools: [{ type: 'web_search' }] }] }],
+    ['messages', { tools: [{ type: 'web_search_20250305', name: 'web_search' }] }],
+    ['messages', { messages: [{ role: 'assistant', content: [{ type: 'server_tool_use', name: 'web_search' }] }] }],
+    ['messages', { messages: [{ role: 'assistant', content: [{ type: 'web_search_tool_result', tool_use_id: 'search', content: [] }] }] }],
+    ['generateContent', { tools: [{ googleSearch: {} }] }],
+  ] as const) {
+    await assert.rejects(() => engine.submitBatch(address, {
+      operation, items: [submission.items[0], { customId: 'second', body }],
+    }), (error: unknown) => {
+      assert.ok(error instanceof CompiledGroupError && error.publicReason === 'web-search-unsupported');
+      assert.deepEqual(classifyBatchFailure(error, true), { status: 422, code: 'unsupported', message: 'This route cannot preserve the requested web search. Choose a compatible model or turn off web search in your client if it supports that option.' });
+      return true;
+    });
+  }
+  assert.deepEqual([readinessChecks, authorizedDeployments], [[], []]);
+});
+
+const searchTools = [{ type: 'web_search', external_web_access: false }];
+const namespace = { type: 'namespace', name: 'research', config: { tools: searchTools } };
+for (const [carrier, declarations] of [
+  ['namespace config', { tools: [namespace] }],
+  ['tool search members', { tools: [{ type: 'tool_search', tools: [namespace] }] }],
+  ['deferred config', { tools: [{ type: 'deferred', config: { tools: [namespace] } }] }],
+  ['allowed tools config', { tool_choice: { type: 'allowed_tools', config: { tools: searchTools } } }],
+  ['additional tools', { input: [{ type: 'additional_tools', tools: [namespace] }] }],
+  ['direct members alongside config', { tools: [{ ...namespace, tools: searchTools, config: { tools: [] } }] }],
+] as const) {
+  it(`refuses hosted search in a Responses batch (${carrier}) before choosing a provider`, async () => {
+    let dispatches = 0;
+    const { engine, readinessChecks, authorizedDeployments } = harness(compiled(undefined, 'supported'), async () => {
+      dispatches++;
+      assert.fail('no upload');
+    });
+    const { clientDialectId, publicModelId } = responses.group;
+    await assert.rejects(() => engine.submitBatch({ ...address, clientDialectId, publicModelId }, {
+      operation: 'responses',
+      items: [
+        { customId: 'plain', body: { input: 'Hello' } },
+        { customId: 'search', body: { input: 'Check', ...declarations } },
+      ],
+    }), (error: unknown) => error instanceof CompiledGroupError && error.publicReason === 'web-search-unsupported');
+    assert.deepEqual([readinessChecks, authorizedDeployments], [[], []]);
+    assert.equal(dispatches, 0);
+  });
+}
+
+it('keeps client functions and their schemas out of hosted search detection in batch namespaces', () => {
+  const clientTool = { type: 'function', name: 'web_search', parameters: { examples: [{ type: 'web_search' }] } };
+  const local = { type: 'namespace', name: 'local', config: { tools: [clientTool] } };
+  assert.equal(requestsBatchSearch({ customId: 'local', body: { tools: [local] } }), false);
+  assert.equal(requestsBatchSearch({ customId: 'lookup', body: {
+    tools: [{ type: 'tool_search' }, { type: 'deferred', config: { tools: [local] } }],
+  } }), false);
 });
 
 for (const [shape, conversation] of [['string', 'conv_fixture'], ['object', { id: 'conv_fixture' }]] as const) {

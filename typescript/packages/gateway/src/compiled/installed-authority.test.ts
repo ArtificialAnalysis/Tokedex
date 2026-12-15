@@ -21,6 +21,7 @@ const execFileAsync = promisify(execFile);
 const proofsUrl = new URL('../../../provider-configuration/dist/proof-cache.js', import.meta.url).href;
 const installedAuthorityUrl = new URL('../../dist/compiled/installed-authority.js', import.meta.url).href;
 const authoringUrl = new URL('../../dist/compiled/authoring.js', import.meta.url).href;
+const groupsUrl = new URL('../../../engine/dist/internal/build-validated-groups.js', import.meta.url).href;
 
 describe('installed compiled authority admission', () => {
   it('admits the installed sealed candidate without resolving credentials', () => {
@@ -109,6 +110,27 @@ describe('installed compiled authority admission', () => {
     const foreign = Object.freeze({ ...behaviors, getBehaviorContract: () => undefined });
     assert.throws(() => admitted.composition.validator.validate(COMPILED_PROVIDER_CONFIGURATION, foreign), /does not own/);
     assert.equal(provenInFull(), proofs + 1);
+  });
+
+  it('validates an edited closure once: its admission takes the proof its compile made', () => {
+    const installed = createInstalledCompiledGatewayAuthority();
+    const initial = initializeAdminState({
+      config: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier('synthetic-installed', testEnv()) } },
+    }, installed);
+    const proofs = provenInFull();
+    createAdminGroupManager(installed).mutate(initial, { kind: 'disable', groupId: COMPILED_PROVIDER_CONFIGURATION.deploymentGroups[1]!.groupId });
+    assert.equal(provenInFull() - proofs, 2, 'one compile, and one validation of its output');
+  });
+
+  it('starts from a full build without admitting the installed Groups at runtime', async () => {
+    await execFileAsync(process.execPath, ['--input-type=module', '-e', `
+      import assert from 'node:assert/strict';
+      import { compiledGroupAdmissions } from ${JSON.stringify(groupsUrl)};
+      ${await installedAsBuilt('built')}
+      const { createInstalledCompiledGatewayAuthority } = await import(${JSON.stringify(installedAuthorityUrl)});
+      void createInstalledCompiledGatewayAuthority().authority;
+      assert.equal(compiledGroupAdmissions(), 0, 'the package build admitted them');
+    `], { timeout: 120_000 });
   });
 
   it('starts from a full build with no complete validation and no compile, and from a build that proved nothing by compiling its authoring', async () => {

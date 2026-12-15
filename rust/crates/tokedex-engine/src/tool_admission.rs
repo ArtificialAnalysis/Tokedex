@@ -1,5 +1,5 @@
 //! Tool control admission follows the sealed projection of the reviewed family registry.
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use tokedex_codecs::canonical::unsupported;
 use tokedex_core::errors::RouterError;
@@ -8,6 +8,83 @@ fn contains(value: &Value, entry: &str) -> bool {
     value
         .as_array()
         .is_some_and(|items| items.iter().any(|item| item == entry))
+}
+
+/// Lower only the selected member's copy, after admitting the original custom
+/// tools. The caller's request keeps the names needed to restore the response.
+pub(super) fn string_functions(request: &mut Value, dialect: &str) -> Result<(), RouterError> {
+    let mut names = BTreeSet::new();
+    for tool in request
+        .get_mut("tools")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        if matches!(tool["type"].as_str(), Some("custom" | "function"))
+            && !names.insert(tool["name"].as_str().unwrap_or_default().to_owned())
+        {
+            return Err(unsupported("$.tools", "ambiguous custom tool name"));
+        }
+        if tool["type"] == "custom" {
+            if !tool["format"].is_null() && tool["format"]["type"] != "text" {
+                return Err(unsupported("$.tools", "custom tool grammar"));
+            }
+            tool.as_object_mut().expect("custom tool").remove("format");
+            tool["type"] = json!("function");
+            tool["parameters"] = json!({
+                "type":"object","properties":{"input":{"type":"string"}},
+                "required":["input"],"additionalProperties":false
+            });
+        }
+    }
+    if let Some(choice) = request.get_mut("toolChoice") {
+        if choice["type"] == "custom" {
+            choice["type"] = json!("function");
+        } else if choice["type"] == "allowed_tools"
+            && let Some(tools) = choice["tools"].as_array_mut()
+        {
+            for tool in tools {
+                if tool["type"] == "custom" {
+                    tool["type"] = json!("function");
+                }
+            }
+        }
+    }
+    for field in ["input", "instructions"] {
+        for (index, item) in request
+            .get_mut(field)
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            if !matches!(
+                item["type"].as_str(),
+                Some("custom_tool_call" | "custom_tool_call_output")
+            ) {
+                continue;
+            }
+            if !item["namespace"].is_null() || !item["caller"].is_null() {
+                return Err(unsupported(
+                    &format!("$.{field}[{index}]"),
+                    "custom tool replay metadata",
+                ));
+            }
+            // Messages counts custom results separately when placing cache
+            // markers, then encodes the call and result itself.
+            if dialect == "anthropic.messages" {
+                continue;
+            }
+            if item["type"] == "custom_tool_call" {
+                item["type"] = json!("function_call");
+                item["arguments"] = json!(json!({"input":item["input"]}).to_string());
+                item.as_object_mut().expect("custom call").remove("input");
+            } else {
+                item["type"] = json!("function_call_output");
+            }
+        }
+    }
+    Ok(())
 }
 
 fn exact(value: &Value, fields: &[&str], path: &str) -> Result<(), RouterError> {
@@ -140,6 +217,7 @@ pub(super) fn admit(
     native_responses: bool,
     supports: impl Fn(&str) -> bool,
 ) -> Result<(), RouterError> {
+    use tokedex_codecs::public_wire::web_search::{UNSUPPORTED_SEARCH, has_nested_search};
     additional_declarations(request, native_responses)?;
     let lookup = |kind: &str, keys: &[&str]| {
         families
@@ -159,6 +237,9 @@ pub(super) fn admit(
                     && family["admission"] == "native-responses"
                     && contains(&family["nativeControls"], kind));
         if !allowed {
+            if family["capabilityId"] == "tools.web-search" {
+                return Err(unsupported(path, UNSUPPORTED_SEARCH));
+            }
             return Err(unsupported(
                 path,
                 "unadmitted tool control or replay family",
@@ -233,6 +314,10 @@ pub(super) fn admit(
     let mut index = 0;
     while index < declarations.len() {
         let (tool, path) = &declarations[index];
+        // A search binding covers standalone declarations, never a configured tool's members.
+        if has_nested_search(tool) {
+            return Err(unsupported(path, UNSUPPORTED_SEARCH));
+        }
         if tool["type"] == "namespace" {
             let nested = tool.pointer("/config/tools").and_then(Value::as_array);
             let children: Vec<_> = nested
@@ -333,20 +418,163 @@ pub(super) fn admit(
         }
     }
     for capability in required {
-        if !supports(&capability) {
-            return Err(unsupported(
-                "$.tools",
-                "selected deployment does not bind the requested tool capability",
-            ));
+        if supports(&capability) {
+            continue;
         }
+        // Stateless calls can replay without a declaration. Every current or
+        // replayed search declaration must explicitly keep public access off.
+        if capability == "tools.web-search"
+            && native_responses
+            && supports("tools.cached-web-search")
+            && (choice.is_null() || choice == "auto")
+            && declarations
+                .iter()
+                .all(|(tool, _)| match tool["type"].as_str() {
+                    Some("web_search") => {
+                        tool.pointer("/extensions/openai.responses/external_web_access")
+                            == Some(&Value::Bool(false))
+                    }
+                    Some("web_search_preview") => false,
+                    _ => true,
+                })
+        {
+            continue;
+        }
+        if capability == "tools.web-search"
+            || capability == "tools.hosted-tool-choice"
+                && declarations.iter().any(|(tool, _)| {
+                    matches!(
+                        tool["type"].as_str(),
+                        Some("web_search" | "web_search_preview")
+                    )
+                })
+        {
+            return Err(unsupported("$.tools", UNSUPPORTED_SEARCH));
+        }
+        return Err(unsupported(
+            "$.tools",
+            "selected deployment does not bind the requested tool capability",
+        ));
     }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::additional_declarations;
+    use super::{additional_declarations, admit, string_functions};
     use serde_json::json;
+    use tokedex_catalogue::Catalogue;
+
+    #[test]
+    fn cached_search_requires_every_declaration_to_keep_web_access_off() {
+        let families = &Catalogue::bundled().unwrap().facts()["toolFamilies"];
+        let cached = json!({"type":"web_search","extensions":{"openai.responses":{"external_web_access":false}}});
+        let call = json!({"type":"web_search_call","action":{"type":"search","query":"fixture"}});
+        let supports = |capability: &str| {
+            matches!(
+                capability,
+                "tools.cached-web-search"
+                    | "tools.function-roundtrip"
+                    | "tools.tool-search"
+                    | "tools.hosted-tool-choice"
+            )
+        };
+        let request =
+            json!({"tools":[{"type":"function","name":"lookup"},cached],"toolChoice":"auto"});
+        let cached_only = |request: &serde_json::Value| admit(request, families, true, supports);
+        cached_only(&request).unwrap();
+        cached_only(&json!({"tools":[cached],"toolChoice":null})).unwrap();
+        admit(&request, families, false, supports).unwrap_err();
+        admit(&request, families, true, |cap| {
+            cap != "tools.cached-web-search" && cap != "tools.web-search"
+        })
+        .unwrap_err();
+        cached_only(&json!({"input":[call]})).unwrap();
+        cached_only(&json!({"input":[call],"tools":[cached]})).unwrap();
+        let output = |tool: &serde_json::Value| json!({"type":"tool_search_output","tools":[tool]});
+        cached_only(&json!({"input":[output(&cached)]})).unwrap();
+        for other in [
+            json!({"type":"web_search"}),
+            json!({"type":"web_search","extensions":{"openai.responses":{"external_web_access":true}}}),
+            json!({"type":"web_search","extensions":{"openai.responses":{"external_web_access":null}}}),
+            json!({"type":"web_search_preview","extensions":{"openai.responses":{"external_web_access":false}}}),
+        ] {
+            let mixed = json!({"tools":[other,cached]});
+            cached_only(&mixed).unwrap_err();
+            admit(&mixed, families, true, |cap| cap == "tools.web-search").unwrap();
+            cached_only(&json!({"input":[output(&other)],"tools":[cached]})).unwrap_err();
+        }
+        for choice in [
+            json!("none"),
+            json!("required"),
+            json!({"type":"web_search"}),
+            json!({"type":"allowed_tools","mode":"auto","tools":[{"type":"web_search"}]}),
+        ] {
+            let request = json!({"tools":[cached],"toolChoice":choice});
+            let error = cached_only(&request).unwrap_err();
+            assert!(error.to_string().contains("Choose a compatible model"));
+            admit(&request, families, true, |cap| {
+                matches!(cap, "tools.web-search" | "tools.hosted-tool-choice")
+            })
+            .unwrap();
+            cached_only(&json!({"input":[call],"toolChoice":choice})).unwrap_err();
+        }
+    }
+
+    #[test]
+    fn custom_string_functions_preserve_tool_choice_and_replay_identity() {
+        let text = "first line\n\"edit\" λ";
+        let mut request = json!({
+            "tools":[
+                {"type":"custom","name":"patch","description":"Edit.","format":{"type":"text"}},
+                {"type":"function","name":"lookup","parameters":{"type":"object"}}
+            ],
+            "toolChoice":{"type":"custom","name":"patch"},
+            "input":[
+                {"type":"custom_tool_call","assistantMessageId":"turn","callId":"id","callIdSource":"provider","name":"patch","input":text},
+                {"type":"custom_tool_call_output","callId":"id","output":"done"}
+            ]
+        });
+        let ordinary = request["tools"][1].clone();
+        let mut messages = request.clone();
+        string_functions(&mut messages, "anthropic.messages").unwrap();
+        assert_eq!(messages["input"], request["input"]);
+        string_functions(&mut request, "openai.chat-completions").unwrap();
+        assert_eq!(messages["tools"], request["tools"]);
+        assert_eq!(messages["toolChoice"], request["toolChoice"]);
+        assert_eq!(request["tools"][1], ordinary);
+        assert_eq!(
+            request["tools"][0],
+            json!({
+                "type":"function","name":"patch","description":"Edit.",
+                "parameters":{"type":"object","properties":{"input":{"type":"string"}},"required":["input"],"additionalProperties":false}
+            })
+        );
+        assert_eq!(
+            request["toolChoice"],
+            json!({"type":"function","name":"patch"})
+        );
+        assert_eq!(
+            request["input"],
+            json!([
+                {"type":"function_call","assistantMessageId":"turn","callId":"id","callIdSource":"provider","name":"patch","arguments":json!({"input":text}).to_string()},
+                {"type":"function_call_output","callId":"id","output":"done"}
+            ])
+        );
+    }
+
+    #[test]
+    fn custom_string_functions_refuse_grammar_ambiguous_names_and_unrepresentable_replay() {
+        for mut request in [
+            json!({"tools":[{"type":"custom","name":"patch","format":{"type":"grammar","syntax":"regex","definition":"a+"}}]}),
+            json!({"tools":[{"type":"custom","name":"patch"},{"type":"function","name":"patch"}]}),
+            json!({"input":[{"type":"custom_tool_call","name":"patch","namespace":"nested","input":"edit"}]}),
+            json!({"instructions":[{"type":"custom_tool_call_output","callId":"id","caller":{"type":"direct"},"output":"done"}]}),
+        ] {
+            assert!(string_functions(&mut request.clone(), "anthropic.messages").is_err());
+            assert!(string_functions(&mut request, "openai.chat-completions").is_err());
+        }
+    }
 
     #[test]
     fn admits_additional_tools_whose_id_the_router_minted() {

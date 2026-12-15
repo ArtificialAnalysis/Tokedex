@@ -5,7 +5,7 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.x.ai/v1/responses",
+      "url": "https://api.upstage.ai/v1/responses",
       "body": {
         "model": "fixture-unlisted-upstream",
         "input": [
@@ -19,9 +19,6 @@
         "reasoning": {
           "effort": "low"
         },
-        "include": [
-          "reasoning.encrypted_content"
-        ],
         "stream": false
       },
       "headers": {
@@ -58,5 +55,5 @@
       }
     }
   },
-  "caseDigest": "40c35e76e6fc2cf5e8eec3465c9ca0218b352a934f1a0c8de8cc4e5ed44c4479"
+  "caseDigest": "2b5aca0a4ca6e6d4be89affa421a8315f2300bc6f6711345b2392de14d2f4934"
 }

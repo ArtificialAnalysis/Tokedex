@@ -1,0 +1,42 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "verda",
+  "responses": {
+    "glm-5-4": {
+      "body": {
+        "content": [
+          {
+            "thinking": "The command output is AA_MATRIX_TOOL_731. Now call finish with reason containing AA_MATRIX_TOOL_731 and empty paths.",
+            "type": "thinking"
+          },
+          {
+            "id": "call_42d60e5f4fab43e3a9b83e21",
+            "input": {
+              "paths": [],
+              "reason": "The command output was AA_MATRIX_TOOL_731, confirming the expected result. The command changed no files, so the paths array is empty."
+            },
+            "name": "finish",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_124f41de5d026a20",
+        "model": "glm-5-4",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

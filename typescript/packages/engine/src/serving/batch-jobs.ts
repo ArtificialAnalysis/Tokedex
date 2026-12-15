@@ -1,4 +1,4 @@
-import { CompiledGroupError, CompiledProviderExcludedError, CompiledProviderNotServedError, type CompiledBatchContext } from '../catalogue/compiled-groups.js';
+import { WEB_SEARCH_UNSUPPORTED, CompiledGroupError, CompiledProviderExcludedError, CompiledProviderNotServedError, type CompiledBatchContext } from '../catalogue/compiled-groups.js';
 import { PROVIDER_PIN_HEADER, ProviderPinError } from '../provider-pin.js';
 import type { CompiledEngine } from '../engine.js';
 import { BATCH_CLIENT_DIALECTS, BATCH_RECEIPT_TTL_MS, openBatchReceipt, sealBatchReceipt } from './batch-receipt.js';
@@ -31,6 +31,7 @@ export function classifyBatchFailure(error: unknown, creating: boolean): {
   if (error instanceof CompiledProviderNotServedError) return { status: 422, code: 'provider_not_served', message: error.message, param: PROVIDER_PIN_HEADER, providers: error.providers };
   if (error instanceof ProviderPinError) return { status: 400, code: 'invalid_request', message: error.message, param: error.param };
   if (error instanceof CompiledGroupError && error.kind === 'UnsupportedRequest') {
+    if (error.publicReason === 'web-search-unsupported') return { status: 422, code: 'unsupported', message: WEB_SEARCH_UNSUPPORTED };
     return { status: 400, code: 'batch_unsupported', message: 'No available deployment supports Batch for this request.' };
   }
   return { status: 502, code: 'batch_provider_error', message: 'The Batch request could not be completed.' };

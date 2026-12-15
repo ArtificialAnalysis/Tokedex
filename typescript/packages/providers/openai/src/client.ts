@@ -37,6 +37,7 @@ import {
   analyzeResponsesRequest,
   assertCompiledResponsesCacheBreakpoints,
   createResponsesStreamDecoder,
+  type ResponsesStreamHost,
   decodeResponsesResponse,
   encodeCompiledResponsesRequest,
   encodeResponsesRequest,
@@ -140,9 +141,9 @@ export function openai(opts: OpenAiOptions = {}): ProviderClient {
   return createOpenAiClient(opts);
 }
 
-export function createCompiledOpenAiClient(opts: Omit<OpenAiOptions, 'apiKey'> & { readonly authorize: RequestAuthorizer; readonly providerId?: string; readonly statelessResponses?: boolean }, requestGuard: CompiledRequestGuard): ProviderClient {
+export function createCompiledOpenAiClient(opts: Omit<OpenAiOptions, 'apiKey'> & { readonly authorize: RequestAuthorizer; readonly providerId?: string; readonly statelessResponses?: boolean; readonly streamHost?: ResponsesStreamHost }, requestGuard: CompiledRequestGuard): ProviderClient {
   if (typeof opts.authorize !== 'function') throw new ConfigurationError({ kind: 'Configuration', subkind: 'InvalidConfig', message: 'Compiled requests require authorization' });
-  const client = createOpenAiClient(compiledClientOptions(opts, ['authorize', 'nativeTransport', 'modelPathSegments', 'baseUrl', 'headers', 'fetch', 'keepRaw', 'metadataNamespace', 'api', 'fetchDocument'], requestGuard), undefined, requestGuard, opts.providerId, opts.statelessResponses);
+  const client = createOpenAiClient(compiledClientOptions(opts, ['authorize', 'nativeTransport', 'modelPathSegments', 'baseUrl', 'headers', 'fetch', 'keepRaw', 'metadataNamespace', 'api', 'fetchDocument'], requestGuard), undefined, requestGuard, opts.providerId, opts.statelessResponses, opts.streamHost);
   if (opts.providerId === undefined || opts.providerId === 'openai') return client;
   return withProviderErrorOwner(client, opts.providerId);
 }
@@ -188,6 +189,7 @@ function createOpenAiClient(
   requestGuard?: CompiledRequestGuard,
   providerId = 'openai',
   statelessResponses = false,
+  streamHost: ResponsesStreamHost = {},
 ): ProviderClient {
   if (typeof opts.apiKey === 'string' && opts.apiKey.trim() === '') {
     throw new ConfigurationError({
@@ -583,7 +585,7 @@ function createOpenAiClient(
     const res = await postResponsesDirect(apiKey, body, request, ctx);
     if (!res.ok) throw await openAiHttpError(res, request.model, apiKey.secrets, true);
     if (res.body === null) throw new NetworkError({ kind: 'Network', subkind: 'Other', provider: 'openai', model: request.model, message: 'openai: streaming response has no body' });
-    const decoder = createResponsesStreamDecoder(providerIngressContext(profile, request.model));
+    const decoder = createResponsesStreamDecoder(providerIngressContext(profile, request.model), streamHost);
     let terminal = false;
     for await (const event of safeOpenAiSse(res.body, request.model, ctx)) {
       if (event.data === '[DONE]') {

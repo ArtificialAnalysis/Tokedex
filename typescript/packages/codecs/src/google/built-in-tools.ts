@@ -160,6 +160,13 @@ function queryCount(value: unknown): number {
  * `args.queries`; 0 for any other item. A call naming none ran one.
  */
 export function geminiToolCallQueries(item: unknown): number {
+  // A translated call and its Gemini grounding describe the same queries.
+  // Count it here so billing can take their maximum rather than charging both.
+  if (isObject(item) && item.type === 'web_search_call' && isObject(item.extensions)) {
+    const google = item.extensions['google.gemini'];
+    if (isObject(google) && google.toolType === 'GOOGLE_SEARCH_WEB' && isObject(item.action))
+      return Math.max(1, queryCount(item.action.queries));
+  }
   if (!isObject(item) || item.type !== 'opaque' || item.dialect !== 'google.gemini' || item.nativeType !== 'toolCall' || !isObject(item.data)) return 0;
   const call = item.data.toolCall;
   if (!isObject(call)) return 0;

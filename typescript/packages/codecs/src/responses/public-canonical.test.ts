@@ -676,13 +676,49 @@ describe('canonical Responses public egress', () => {
       assert.equal(providerId?.['encrypted_content'], undefined);
     });
 
+    it('recovers visible unsigned Messages thinking when the client keeps only the carrier or its summary', () => {
+      const options = { encryptedReasoningRequested: true, providerDialectId: 'anthropic.messages' };
+      const item = reasoningOut(encodeCanonicalResponsesResponse(result(stateless()), ingress, options))!;
+      const carrier = item['encrypted_content'];
+      assert.match(String(carrier), /^tokedex\.unsigned-thinking\.v1:/u);
+      const event: CanonicalStreamEvent = { type: 'response.output_item.done', responseId: 'resp_1', sequenceNumber: 1,
+        outputIndex: 0, item: stateless().output[0]! };
+      const [frame] = encodeCanonicalResponsesEvent({ responseIndex: 0, inputIndex: 0, candidateIndex: 0, event } as ModelStreamEvent,
+        { ...ingress, transport: 'sse' }, options);
+      assert.deepEqual(frame?.['item'], item);
+      for (const echo of [item, { summary: [{ type: 'summary_text', text: '' }] },
+        { id: ROUTER_ID, summary: [{ type: 'summary_text', text: 'a visible thought' }] }]) {
+        const replay = decode({ model: 'aa/any', store: false, include: ['reasoning.encrypted_content'],
+          input: [{ type: 'reasoning', encrypted_content: carrier, ...echo }] });
+        const thought = Array.isArray(replay.request.input) ? replay.request.input[0] : undefined;
+        assert.equal(thought?.type, 'reasoning');
+        assert.equal(thought.id, ROUTER_ID);
+        assert.equal(thought.providerState, undefined);
+        assert.equal(thought.encryptedContent, undefined);
+        assert.deepEqual(thought.summary, []);
+        assert.deepEqual(thought.content, [{ type: 'reasoning_text', text: 'a visible thought' }]);
+      }
+    });
+
+    it('rejects altered unsigned thinking echoes and malformed carriers', () => {
+      const options = { encryptedReasoningRequested: true, providerDialectId: 'anthropic.messages' };
+      const item = reasoningOut(encodeCanonicalResponsesResponse(result(stateless()), ingress, options))!;
+      for (const change of [
+        { id: 'rs_provider' }, { id: `rs_tokedex_${'b'.repeat(32)}` },
+        { summary: [{ type: 'summary_text', text: 'different' }] }, { content: [{ type: 'reasoning_text', text: 'different' }] },
+        { encrypted_content: 'tokedex.unsigned-thinking.v1:wrong' }, { encrypted_content: 'tokedex.unsigned-thinking.v2:' },
+      ]) assert.throws(() => decode({ model: 'aa/any', input: [{ ...item, ...change }] }), /invalid unsigned thinking echo/);
+      assert.equal(reasoningOut(encodeCanonicalResponsesResponse(result(stateless()), ingress,
+        { providerDialectId: 'anthropic.messages' }))?.['encrypted_content'], undefined);
+    });
+
     it('never replaces real replay state with the marker', () => {
       const signed = response([{
         type: 'reasoning', id: ROUTER_ID, assistantMessageId: 'msg_thought', status: 'completed',
         content: [{ type: 'reasoning_text', text: 'a visible thought' }], summary: [],
         providerState: [{ type: 'anthropic.thinking', signature: 'sig' }],
       }]);
-      const item = reasoningOut(encodeCanonicalResponsesResponse(result(signed), ingress, { encryptedReasoningRequested: true }));
+      const item = reasoningOut(encodeCanonicalResponsesResponse(result(signed), ingress, { encryptedReasoningRequested: true, providerDialectId: 'anthropic.messages' }));
       assert.equal(item?.['encrypted_content'], 'tokedex.anthropic-thinking.v1:sig');
     });
 
@@ -725,7 +761,7 @@ describe('canonical Responses public egress', () => {
     });
 
     it('round-trips provider bytes that look like a router envelope exactly, by escape', () => {
-      for (const id of ['rs_provider_fixture', ROUTER_ID]) for (const carried of [MARKER, 'tokedex.bedrock-reasoning.v1:provider-bytes']) {
+      for (const id of ['rs_provider_fixture', ROUTER_ID]) for (const carried of [MARKER, 'tokedex.bedrock-reasoning.v1:provider-bytes', 'tokedex.unsigned-thinking.v1:provider-bytes']) {
         const label = `${id} ${carried}`;
         const owned = response([{
           type: 'reasoning', id, idSource: 'provider', assistantMessageId: 'msg_thought', status: 'completed',
@@ -1157,6 +1193,18 @@ describe('canonical Responses public streaming egress', () => {
   });
 
 
+  it('keeps a translated search id without exposing its internal origin in buffered or streamed Responses', () => {
+    const search = { type: 'web_search_call', id: 'ws_public', status: 'completed', action: { type: 'search', query: 'topic' } } as const;
+    const item = { ...search, idSource: 'router', assistantMessageId: 'turn' } as const;
+    const canonical = response([item]);
+    assert.deepEqual(encodeCanonicalResponsesResponse(result(canonical), ingress).output, [search]);
+    const [wire] = encodeCanonicalResponsesEvent({
+      responseIndex: 0, inputIndex: 0, candidateIndex: 0,
+      event: { type: 'response.output_item.done', sequenceNumber: 1, responseId: canonical.id, outputIndex: 0, item },
+    }, ingress);
+    assert.deepEqual(wire?.item, search);
+  });
+
   it('emits schema-aligned SSE fields for lifecycle, item, content, delta, tool, hosted, and terminal events', () => {
     const canonical = response();
     const cases: readonly [CanonicalStreamEvent, readonly string[]][] = [
@@ -1435,6 +1483,21 @@ describe('canonical Responses public streaming egress', () => {
     );
   });
 
+
+  it('admits a router-issued custom call ID only for approved best-effort translation', () => {
+    const request = {
+      model: 'fixture', fidelity: 'best_effort',
+      input: [{ type: 'custom_tool_call', assistantMessageId: 'msg_1', callId: 'call_1', callIdSource: 'router', name: 'shell', input: 'echo ready' }],
+    } as const;
+    assert.doesNotThrow(() => assertCompiledOpenAiResponsesCustomTools(request, true, false));
+    const invalidReplay = (error: unknown) => error instanceof FidelityError && error.issues[0]?.path === '$.input[0]';
+    assert.throws(() => assertCompiledOpenAiResponsesCustomTools(request, true), invalidReplay);
+    assert.throws(() => assertCompiledOpenAiResponsesCustomTools({ ...request, fidelity: 'strict' }, true, false), invalidReplay);
+    assert.throws(
+      () => assertCompiledOpenAiResponsesCustomTools(request, false, false),
+      (error: unknown) => error instanceof FidelityError && error.issues[0]?.path === '$.tools',
+    );
+  });
 
   it('refuses a custom output file name that Responses cannot send beside a URL', () => {
     const request = {

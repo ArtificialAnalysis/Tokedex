@@ -600,6 +600,47 @@ async fn gateway_batch_policy_overrides_defaults_and_reports_public_headers() {
 }
 
 #[tokio::test]
+async fn gateway_receives_hosted_search_unchanged() {
+    use tokedex::StreamExt;
+    let transport = mock(|_| {
+        json_response(
+            422,
+            json!({"error":{"message":"refused by gateway","code":"unsupported"}}),
+        )
+    });
+    let router = Router::new(GatewayOptions {
+        transport: Some(transport.clone()),
+        ..GatewayOptions::new("https://gateway.example/proxy", "gateway-fixture-key")
+    })
+    .unwrap();
+    let messages = json!([{"role":"user","content":"hello"}]);
+    let chat = json!({"model":"fixture-model","messages":messages,"web_search_options":{}});
+    let hosted = json!({"model":"fixture-model","messages":messages,"max_tokens":32,"stream":true,
+        "tools":[{"type":"web_search_20250305","name":"web_search"}]});
+    let cached = json!({"model":"fixture-model","input":"hi","tool_choice":"none",
+        "tools":[{"type":"web_search","external_web_access":false}]});
+    router
+        .chat()
+        .completions()
+        .create(chat.clone())
+        .await
+        .unwrap_err();
+    router
+        .messages()
+        .stream(hosted.clone())
+        .next()
+        .await
+        .unwrap()
+        .unwrap_err();
+    router.responses().create(cached.clone()).await.unwrap_err();
+    let sent = transport.requests.lock().unwrap();
+    assert_eq!(sent.len(), 3);
+    for (request, expected) in sent.iter().zip([chat, hosted, cached]) {
+        assert_eq!(request.body.to_string(), expected.to_string());
+    }
+}
+
+#[tokio::test]
 async fn gateway_clients_send_native_bodies_as_written() {
     use tokedex::{StreamExt, wire};
     let transport = mock(|_| {

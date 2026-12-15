@@ -43,16 +43,6 @@ export type ClientEventMessage =
       usage?: ClientEventUsage;
     };
 
-export type ClientEventContentBlock = {
-  type?: string;
-  name?: string;
-  text?: string;
-  content?: unknown;
-  command?: string;
-  is_error?: boolean;
-  input?: JsonRecord & { command?: string };
-};
-
 export type ClientEventUsage = {
   input_tokens?: number;
   output_tokens?: number;
@@ -98,28 +88,6 @@ function optionalString(
 ): string | undefined {
   const value = record?.[key];
   return typeof value === "string" ? value : undefined;
-}
-
-function projectContentBlock(
-  value: unknown,
-): ClientEventContentBlock | undefined {
-  if (!isRecord(value)) return undefined;
-  const input = isRecord(value.input)
-    ? { command: optionalString(value.input, "command") }
-    : undefined;
-  return {
-    content: value.content,
-    input,
-    is_error:
-      value.is_error === true
-        ? true
-        : value.is_error === false
-          ? false
-          : undefined,
-    name: optionalString(value, "name"),
-    text: optionalString(value, "text"),
-    type: optionalString(value, "type"),
-  };
 }
 
 function projectMessage(value: unknown): ClientEventMessage | undefined {
@@ -319,6 +287,25 @@ function boundedClientEvidence(
   });
 }
 
+/** A repeated run can invalidate a scripted turn even when the answer is correct. */
+function toolTurnFailureEvidence(
+  client: string,
+  events: JsonValue[],
+  evidence: { toolObserved: boolean; finalAnswerObserved: boolean },
+) {
+  const { toolObserved, finalAnswerObserved } = evidence;
+  return boundedClientEvidence(
+    client,
+    toolObserved
+      ? "The tool returned the expected result, but the subsequent answer was missing or incorrect."
+      : finalAnswerObserved
+        ? "The final answer was correct, but the tool turn did not meet the execution requirements."
+        : "The required tool turn was missing or invalid.",
+    events,
+    { tool_turn: toolObserved, final_answer: finalAnswerObserved },
+  );
+}
+
 function hasCompletedUsage(events: JsonValue[]) {
   const projectedEvents = events.map(projectClientEvent);
   return projectedEvents.some(
@@ -363,9 +350,94 @@ function isPostToolAnswer(text: string) {
  * takes exactly one tool run and the prompt's own words. A real model
  * (`live`, the coding-agent sweep) may run the tool again, recover from a
  * failed call, or word its answer its own way: it must have printed the
- * marker and then answered with it, and that shows the pair works.
+ * marker and then answered with it. UUID evidence additionally needs
+ * an independent witness of the file contents and execution.
  */
-export type EvidenceReading = "scripted" | "live";
+export type EvidenceReading = "scripted" | "live" | "uuid";
+
+/** Some Chat hosts put a reasoning block in the assistant text. It can
+ * quote the receipt even when the final answer guesses a different value. */
+function visibleToolAnswer(text: string) {
+  const answer = text.split(/<\/(?:reasoning|think|thinking)>/iu).at(-1)!;
+  return /<(?:reasoning|think|thinking)\b/iu.test(answer) ? "" : answer.trim();
+}
+
+/** Only rendered text blocks can be credited to the assistant. In particular
+ * a thinking block may also have a text field, and tool inputs can quote it. */
+function renderedText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (!Array.isArray(value)) return "";
+  return value
+    .map((part) => {
+      if (typeof part === "string") return part;
+      if (
+        !isRecord(part) ||
+        (part.type !== undefined &&
+          part.type !== "text" &&
+          part.type !== "output_text")
+      )
+        return "";
+      return optionalString(part, "text") ?? "";
+    })
+    .join("");
+}
+
+/** A result event takes precedence over progress text. Usage events after
+ * the last message do not count as answers. Never inspect serialized events. */
+function finalClientAnswer(agent: string, events: readonly JsonValue[]) {
+  for (let index = events.length - 1; index >= 0; index--) {
+    const event = events[index];
+    if (!isRecord(event)) continue;
+    if (agent === "codex" && event.type === "turn.failed") return "";
+    if (
+      agent === "codex" &&
+      event.type === "item.completed" &&
+      isRecord(event.item) &&
+      event.item.type === "agent_message" &&
+      event.item.phase !== "commentary"
+    ) {
+      return visibleToolAnswer(
+        renderedText(event.item.text ?? event.item.content),
+      );
+    }
+    if (agent === "claude-code" && !event.parent_tool_use_id) {
+      if (event.type === "result") {
+        if (
+          event.is_error === true ||
+          (event.subtype !== undefined && event.subtype !== "success")
+        )
+          return "";
+        // A successful status-only footer leaves the last assistant message
+        // visible. Any supplied result, including an empty one, supersedes it.
+        if (
+          !Object.hasOwn(event, "result") &&
+          (event.is_error === false || event.subtype === "success")
+        )
+          continue;
+        return visibleToolAnswer(renderedText(event.result));
+      }
+      if (event.type === "assistant" && isRecord(event.message))
+        return visibleToolAnswer(renderedText(event.message.content));
+    }
+    if (
+      agent === "copilot" &&
+      (event.type === "assistant.message" || event.type === "result")
+    ) {
+      const data = isRecord(event.data) ? event.data : {};
+      if (data.parentToolCallId) continue;
+      if (
+        event.type === "result" &&
+        typeof event.exitCode === "number" &&
+        event.exitCode !== 0
+      )
+        return "";
+      const content = data.content ?? event.result;
+      if (event.type === "assistant.message" || typeof content === "string")
+        return visibleToolAnswer(renderedText(content));
+    }
+  }
+  return undefined;
+}
 
 function answersToolPrompt(
   text: string,
@@ -373,13 +445,41 @@ function answersToolPrompt(
   receipt?: string,
 ) {
   if (reading === "scripted") return isPostToolAnswer(text);
-  const plain = text.replace(/\\+_/gu, "_").replace(/[*`]/gu, "");
+  const plain = visibleToolAnswer(text)
+    .replace(/\\+_/gu, "_")
+    .replace(/[*`]/gu, "");
+  if (reading === "uuid") {
+    const ids = plain.match(
+      /(?<![\da-f])[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?![\da-f])/giu,
+    );
+    return (
+      receipt !== undefined &&
+      containsResult(plain, receipt) &&
+      ids?.every((id) => id === receipt) === true
+    );
+  }
+  if (receipt === undefined) {
+    if (!plain.includes(TOOL_MARKER)) return false;
+  } else {
+    // A model may format the random number with thousands separators.
+    // Quoting it and then giving a different answer must not pass.
+    const numbers = plain.match(
+      /(?<!\d)(?:\d{1,3}(?:,\d{3}){2,}|\d{6,})(?!\d)/gu,
+    );
+    if (!numbers?.every((number) => number.replaceAll(",", "") === receipt))
+      return false;
+  }
   return (
-    (receipt === undefined
-      ? plain.includes(TOOL_MARKER)
-      : plain.split(/\D+/u).includes(receipt)) &&
-    /(?<!\d)97\b(?:(?!\bnot\b|n['’]t\b)[^.]){0,60}\bprime\b/iu.test(plain)
+    /(?<!\d)97\b[^.]{0,60}\bprime\b/iu.test(plain) &&
+    !/(?<!\d)97\b[^.]{0,60}(?:(?:\bnot\b|n['’]t\b)[^.]{0,30}\bprime\b|\bcomposite\b|\bprime\b[^.]{0,20}\bfalse\b)/iu.test(
+      plain,
+    )
   );
+}
+
+/** Match a result token, never a tool argument or a fragment of a longer id. */
+function containsResult(output: string, receipt: string) {
+  return output.split(/[^a-z0-9_-]+/iu).includes(receipt);
 }
 
 /** Whether the marker's tool runs are the ones the reading takes. */
@@ -388,7 +488,7 @@ function tookToolTurn(
   otherRuns: number,
   reading: EvidenceReading,
 ) {
-  return reading === "live"
+  return reading !== "scripted"
     ? markerRuns > 0
     : markerRuns === 1 && otherRuns === 0;
 }
@@ -410,12 +510,11 @@ function codexAgentEvidence(
     // Codex can report empty event stdout for a successful marker printf.
     // Only that exact command can supply the missing output evidence.
     const markerObserved =
-      output?.includes(receipt ?? TOOL_MARKER) ||
-      (output === "" &&
-        event.item.command ===
-          (receipt === undefined
-            ? `/bin/bash -lc 'printf ${TOOL_MARKER}'`
-            : "/bin/bash -lc 'cat result.txt'"));
+      receipt !== undefined
+        ? containsResult(output ?? "", receipt)
+        : output?.includes(TOOL_MARKER) ||
+          (output === "" &&
+            event.item.command === `/bin/bash -lc 'printf ${TOOL_MARKER}'`);
     return markerObserved ? [index] : [];
   });
   const toolIndex = toolIndexes.at(-1) ?? -1;
@@ -432,18 +531,11 @@ function codexAgentEvidence(
     ),
     finalAnswerObserved:
       toolIndex >= 0 &&
-      projectedEvents
-        .slice(toolIndex + 1)
-        .some(
-          (event) =>
-            event.type === "item.completed" &&
-            event.item?.type === "agent_message" &&
-            answersToolPrompt(
-              String(event.item?.text ?? event.item?.content ?? ""),
-              reading,
-              receipt,
-            ),
-        ),
+      answersToolPrompt(
+        finalClientAnswer("codex", events.slice(toolIndex + 1)) ?? "",
+        reading,
+        receipt,
+      ),
   };
 }
 
@@ -459,50 +551,54 @@ function claudeAgentEvidence(
     Array.isArray(event.message.content)
       ? event.message.content
       : messageContent(event.data?.message);
-  const toolUseIndexes = projectedEvents.flatMap((event, index) =>
-    blocks(event).some((block) => {
-      const projected = projectContentBlock(block);
-      return (
-        projected?.type === "tool_use" &&
-        projected.name === "Bash" &&
-        String(projected.input?.command ?? "").includes(
-          receipt === undefined ? TOOL_MARKER : "cat result.txt",
+  const calls = new Set<string | undefined>();
+  let toolUses = 0;
+  const toolResultIndexes: number[] = [];
+  for (const [index, event] of projectedEvents.entries()) {
+    for (const block of blocks(event)) {
+      if (!isRecord(block)) continue;
+      if (event.type === "assistant" && block.type === "tool_use") {
+        if (
+          block.name !== "Bash" &&
+          !(reading === "live" && block.name === "Read")
         )
-      );
-    })
-      ? [index]
-      : [],
-  );
-  const toolUseIndex = toolUseIndexes.at(-1) ?? -1;
-  const toolResultIndexes = projectedEvents.flatMap((event, index) =>
-    index > toolUseIndex &&
-    blocks(event).some((block) => {
-      const projected = projectContentBlock(block);
-      return (
-        projected?.type === "tool_result" &&
-        projected.is_error !== true &&
-        JSON.stringify(projected.content ?? "").includes(receipt ?? TOOL_MARKER)
-      );
-    })
-      ? [index]
-      : [],
-  );
+          continue;
+        const command = isRecord(block.input)
+          ? optionalString(block.input, "command")
+          : undefined;
+        if (receipt === undefined && !command?.includes(TOOL_MARKER)) continue;
+        calls.add(optionalString(block, "id"));
+        toolUses++;
+      }
+      if (
+        event.type === "user" &&
+        block.type === "tool_result" &&
+        calls.delete(optionalString(block, "tool_use_id")) &&
+        block.is_error !== true
+      ) {
+        const value = renderedText(block.content);
+        if (
+          receipt === undefined
+            ? value.includes(TOOL_MARKER)
+            : containsResult(value, receipt)
+        )
+          toolResultIndexes.push(index);
+      }
+    }
+  }
   const toolResultIndex = toolResultIndexes.at(-1) ?? -1;
   return {
     toolObserved:
       toolResultIndexes.length > 0 &&
-      tookToolTurn(
-        toolUseIndexes.length,
-        toolResultIndexes.length - 1,
+      tookToolTurn(toolUses, toolResultIndexes.length - 1, reading),
+    finalAnswerObserved:
+      toolResultIndex >= 0 &&
+      answersToolPrompt(
+        finalClientAnswer("claude-code", events.slice(toolResultIndex + 1)) ??
+          "",
         reading,
+        receipt,
       ),
-    finalAnswerObserved: events.slice(toolResultIndex + 1).some((event) => {
-      const projected = projectClientEvent(event);
-      return (
-        ["assistant", "result"].includes(projected.type ?? "") &&
-        answersToolPrompt(JSON.stringify(event), reading, receipt)
-      );
-    }),
     compactionObserved: projectedEvents.some(
       (event) =>
         event.subtype === "compact_boundary" ||
@@ -540,37 +636,31 @@ function copilotAgentEvidence(
     return projectedEvents[index].type === "tool.execution_complete" &&
       projectedEvents[index].data?.success !== false &&
       typeof output === "string" &&
-      output.includes(receipt ?? TOOL_MARKER)
+      (receipt === undefined
+        ? output.includes(TOOL_MARKER)
+        : containsResult(output, receipt))
       ? [index]
       : [];
   });
   const toolIndex = toolIndexes.at(-1) ?? -1;
   return {
     toolObserved: tookToolTurn(toolIndexes.length, 0, reading),
-    finalAnswerObserved: events.slice(toolIndex + 1).some((event) => {
-      if (
-        !isRecord(event) ||
-        !["assistant.message", "result"].includes(String(event.type))
-      )
-        return false;
-      if (receipt === undefined)
-        return answersToolPrompt(JSON.stringify(event), reading);
-      const content = isRecord(event.data) ? event.data.content : undefined;
-      return (
-        typeof content === "string" &&
-        content.includes(receipt) &&
-        answersToolPrompt(
-          content,
-          reading,
-          /^\d+$/u.test(receipt) ? receipt : undefined,
-        )
-      );
-    }),
+    finalAnswerObserved:
+      toolIndex >= 0 &&
+      answersToolPrompt(
+        finalClientAnswer("copilot", events.slice(toolIndex + 1)) ?? "",
+        reading,
+        receipt,
+      ),
     compactionObserved: completedCopilotCompaction(events),
   };
 }
 
 export {
+  containsResult,
+  finalClientAnswer,
+  renderedText,
+  visibleToolAnswer,
   answersToolPrompt,
   boundedClientEvidence,
   clientLimitationEvidence,
@@ -584,4 +674,5 @@ export {
   isPostToolAnswer,
   jsonEvents,
   tookToolTurn,
+  toolTurnFailureEvidence,
 };

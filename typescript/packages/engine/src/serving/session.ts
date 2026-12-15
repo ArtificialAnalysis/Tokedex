@@ -323,9 +323,11 @@ export async function serveCompiled(input: CompiledServingInput): Promise<Compil
   // A ModelGroup's serving candidate decides how its turn is stored. Its
   // admitted row is enough, and reading current availability would probe the
   // credentials of providers this caller excludes.
+  const servingGroup = () => receipt === undefined ? undefined : plan.admittedGroup(
+    receipt.kind === 'provider-managed' ? receipt.dispatch.groupId : receipt.serving.groupId);
   const servingPolicy = (): ContinuationPolicy | undefined => {
     if (continuation !== 'model-group') return continuation;
-    const serving = receipt === undefined ? undefined : plan.admittedGroup(receipt.kind === 'provider-managed' ? receipt.dispatch.groupId : receipt.serving.groupId);
+    const serving = servingGroup();
     return serving === undefined ? undefined : continuationPolicy(serving, binding);
   };
   const commit = async (record: StoredResponseContinuation): Promise<void> => {
@@ -384,7 +386,8 @@ export async function serveCompiled(input: CompiledServingInput): Promise<Compil
         const record = servingPolicy() === 'canonical' && persists ? await persist(nativeResult.responses[0]) : undefined;
         const publicResult = record === undefined ? withoutOpaqueContentReplayState(projected) : projectStoredCanonicalResponse(nativeResult, record);
         const body = publicJson(finalizeNativeResponseObject === undefined
-          ? binding.codec.encode(publicResult, request.model, request)
+          ? binding.codec.encode(publicResult, request.model, request,
+            request.include?.includes('reasoning.encrypted_content') ? servingGroup()?.clientProfile?.providerDialectIds[0] : undefined)
           : await finalizeNativeResponseObject(publicResult));
         if (record === undefined) await persist(nativeResult.responses[0]);
         return Object.freeze({ get json() { return JSON.stringify(body); }, body, publicResult, nativeResult, finalized: finalizeNativeResponseObject !== undefined });

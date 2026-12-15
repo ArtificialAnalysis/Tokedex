@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 
 import {
-  protectedRecordingRetentions,
+  shippedRecordingRetentions,
   runCoverProposal,
 } from "../mock/propose-recording-cover.ts";
 import { writeStaleBaseline } from "./recording-cover-stale-baseline.ts";
@@ -20,8 +20,8 @@ test("proposal CLI explicitly repairs a stale baseline with --write", async () =
     const path = await writeStaleBaseline(root);
     // The baseline changes between calls. The retentions come from the same
     // catalogue, fixtures and scope definitions for both calls.
-    let retained: ReturnType<typeof protectedRecordingRetentions> | undefined;
-    const retain = () => (retained ??= protectedRecordingRetentions());
+    let retained: ReturnType<typeof shippedRecordingRetentions> | undefined;
+    const retain = () => (retained ??= shippedRecordingRetentions());
     const run = (...flags: string[]) =>
       runCoverProposal(["--baseline", path, ...flags], retain);
     const written = await run("--write");

@@ -5,7 +5,7 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.openai.com/v1/responses",
+      "url": "https://api.upstage.ai/v1/responses",
       "body": {
         "model": "fixture-unlisted-upstream",
         "input": "hello",
@@ -153,5 +153,5 @@
       }
     ]
   },
-  "caseDigest": "584a41df35c61ea81c08b330044333c3e7a64e499fcaa04c148096373bff4804"
+  "caseDigest": "6ed8474ce25ee25ec48177e397c6fe28b4238fc6a47ff40d3fd7651e46e57f93"
 }

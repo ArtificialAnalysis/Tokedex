@@ -127,8 +127,6 @@ export interface RequestEstimate {
   readonly maxOutputTokens?: number;
   /** Hosted tools the request lets the model call, each billed per call (`requestedHostedTools`). */
   readonly hostedTools?: readonly HostedTool[];
-  /** Of those, the ones every call makes, whose calls no output item records (`hostedToolsEveryCall`). */
-  readonly hostedToolsEveryCall?: readonly HostedTool[];
 }
 
 /** One target of a provider-managed fallback, as the meter charges it. */
@@ -371,13 +369,13 @@ export function requestedHostedTools(body: unknown): readonly HostedTool[] {
 }
 
 /**
- * The hosted tools a request makes on every call without recording them as
- * output items: a Chat Completions search model searches on each request its
- * `web_search_options` names, and its answer carries only citations.
+ * A native Chat search model searches on every call and returns only citations.
+ * Read the dispatched request, since public `web_search_options` can instead
+ * become an optional hosted tool whose actual calls are counted from output.
  */
-export function hostedToolsEveryCall(body: unknown): readonly HostedTool[] {
-  if (typeof body !== 'object' || body === null) return [];
-  const options = (body as Record<string, unknown>)['web_search_options'];
+export function hostedToolsEveryCall(dispatched: unknown): readonly HostedTool[] {
+  if (typeof dispatched !== 'object' || dispatched === null) return [];
+  const options = (dispatched as Record<string, unknown>)['web_search_options'];
   return options === undefined || options === null ? [] : ['web_search'];
 }
 
@@ -385,12 +383,10 @@ export function hostedToolsEveryCall(body: unknown): readonly HostedTool[] {
 export function requestEstimate(gate: Pick<LimitsGate, 'estimateInputTokens'>, body: unknown, bodyBytes: number): RequestEstimate {
   const maxOutputTokens = requestedMaxOutputTokens(body);
   const hostedTools = requestedHostedTools(body);
-  const everyCall = hostedToolsEveryCall(body);
   return {
     inputTokens: gate.estimateInputTokens(bodyBytes),
     ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
     ...(hostedTools.length === 0 ? {} : { hostedTools }),
-    ...(everyCall.length === 0 ? {} : { hostedToolsEveryCall: everyCall }),
   };
 }
 

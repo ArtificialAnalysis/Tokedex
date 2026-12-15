@@ -24,6 +24,19 @@ import { createCatalogueRecoveryApp, readCatalogueAtBoot } from '../runtime/cata
 import { fixture } from './split-store.fixtures.js';
 
 
+
+test('a replica resolves each copy of a publication it reads to the one admission its read derived', async (t) => {
+  const f = await fixture(t);
+  const before = (await f.store.read())!;
+  const groupId = f.installed.initialAdminConfiguration.compiled.deploymentGroups[0]!.groupId;
+  await f.store.write(nextStoreState(before, prepareAdminAliasEdit(before, f.installed, { sourceEdits: { [groupId]: { listed: false } }, addresses: {} })));
+  // Another replica over the same documents adopts the change.
+  const replica = createSplitConfigStore(f.raw, f.env, f.installed);
+  const [first, second] = [(await replica.read())!, (await replica.read())!];
+  assert.notEqual(first.adminConfiguration, second.adminConfiguration);
+  assert.equal(f.installed.resolve(first), f.installed.resolve(second), 'neither copy is compiled and admitted again');
+});
+
 test('operator key rotation preserves catalogue bytes and compiled revision', async (t) => {
   const f = await fixture(t);
   const before = (await f.store.read())!;

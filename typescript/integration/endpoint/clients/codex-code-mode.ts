@@ -133,6 +133,7 @@ function codeModeExecCall({
 export {
   CODE_MODE_EXEC,
   CODE_MODE_NAMESPACE,
+  additionalTools,
   codeModeExecCall,
   codeModeExecDeclared,
   codeModeExecInput,

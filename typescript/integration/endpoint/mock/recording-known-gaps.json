@@ -12,12 +12,6 @@
     "model": "gemma-4-31b-it"
   },
   {
-    "provider": "openai",
-    "wire": "responses",
-    "key": "one-shot",
-    "model": "o3-2025-04-16"
-  },
-  {
     "provider": "baseten",
     "wire": "chat-completions",
     "key": "agent-tool",

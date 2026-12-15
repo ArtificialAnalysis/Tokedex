@@ -9,6 +9,8 @@ import {
 } from "../mock/classify.ts";
 import { CODEX_CODE_MODE_DECLARATION } from "./codex-code-mode-declaration.ts";
 import {
+  CLAUDE_CONTINUATION_MARKER,
+  CLAUDE_SUMMARIZER_MARKER,
   CODEX_MARKER_VERSION,
   CODEX_SUMMARIZER_MARKER,
   COPILOT_SUMMARIZER_MARKER,
@@ -621,6 +623,42 @@ test("a resumed padding turn takes precedence over a tool marker in the summary"
       messages: [...messages, { role: "user", content: TOOL_MARKER }],
     }),
     "agent-tool",
+  );
+});
+
+test("a Claude Code summary quoting its summarize request leaves the continued session's turn to the tool marker", async () => {
+  const { TOOL_MARKER } = await import("../config/markers.ts");
+  const summarize = `CRITICAL: Respond with TEXT ONLY. ${CLAUDE_SUMMARIZER_MARKER}.`;
+  const continued = {
+    role: "user",
+    content: [
+      {
+        type: "text",
+        text: `${CLAUDE_CONTINUATION_MARKER} that ran out of context. <summary>Bash printed ${TOOL_MARKER}. Message 4: "${summarize}"</summary>`,
+      },
+    ],
+  };
+  assert.equal(
+    classifyExchange("messages", { messages: [continued] }),
+    "agent-tool",
+  );
+  // Compacting the continued session again is still a summarize request.
+  assert.equal(
+    classifyExchange("messages", {
+      messages: [
+        continued,
+        { role: "assistant", content: [{ type: "text", text: "Working." }] },
+        { role: "user", content: [{ type: "text", text: summarize }] },
+      ],
+    }),
+    "agent-summarize",
+  );
+  // Outside a continuation the literal opens a summary, as before.
+  assert.equal(
+    classifyExchange("messages", {
+      messages: [{ role: "user", content: `${TOOL_MARKER}\n${summarize}` }],
+    }),
+    "agent-summarize",
   );
 });
 

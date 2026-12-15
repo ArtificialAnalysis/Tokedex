@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 
 import { executeCodex } from "../clients/codex.ts";
+import { MatrixError } from "../errors.ts";
 import { buildMatrix } from "../matrix/cells.ts";
 import { codexAgentEvidence } from "../scenarios/agent-events.ts";
 
@@ -221,10 +222,20 @@ for (const [name, events, accepted] of [
       } else {
         const evidence = codexAgentEvidence([...events]);
         assert.ok(!evidence.toolObserved || !evidence.finalAnswerObserved);
-        await assert.rejects(
-          run,
-          /Codex did not complete the required tool turn/u,
-        );
+        await assert.rejects(run, (error: unknown) => {
+          assert.ok(error instanceof MatrixError);
+          assert.match(
+            error.message,
+            /Codex did not complete the required tool turn/u,
+          );
+          assert.ok(error.details.clientOutput);
+          const report = JSON.parse(error.details.clientOutput);
+          assert.deepEqual(report.completed, {
+            tool_turn: evidence.toolObserved,
+            final_answer: evidence.finalAnswerObserved,
+          });
+          return true;
+        });
       }
     } finally {
       await rm(root, { recursive: true, force: true });

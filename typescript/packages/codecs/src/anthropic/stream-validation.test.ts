@@ -107,6 +107,12 @@ describe('Anthropic stream event validation', () => {
     assert.throws(() => validateAnthropicStreamEvent('content_block_delta', {
       type: 'content_block_delta',
       index: 0,
+      delta: { type: 'signature_delta', signature: 7 },
+    }));
+    // A host that does not sign its thinking sends an empty signature.
+    assert.doesNotThrow(() => validateAnthropicStreamEvent('content_block_delta', {
+      type: 'content_block_delta',
+      index: 0,
       delta: { type: 'signature_delta', signature: '' },
     }));
     assert.throws(() => validateAnthropicStreamEvent('content_block_start', {

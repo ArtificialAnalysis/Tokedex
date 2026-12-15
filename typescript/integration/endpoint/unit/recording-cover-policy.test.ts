@@ -118,6 +118,29 @@ const retention: RecordingRetention = {
   cells: ["protected-synthetic-cell"],
 };
 
+test("a plain Messages tool recording needs a matching plain answer", () => {
+  const source = runtime();
+  const tool = { ...retention, wire: "messages" };
+  const answer = { ...tool, key: "agent-post-tool" };
+  const policy = recordingCoverPolicy(source, proposeCoverData(source), [
+    tool,
+    answer,
+  ]);
+  const present = new Set([
+    coordinateId(coordinate),
+    ...[tool, answer].map((entry) =>
+      coordinateId({ ...entry, model: entry.model + "+thinking" }),
+    ),
+  ]);
+  assert.deepEqual(policy.check(present).missing, []);
+  present.add(coordinateId(tool));
+  const missing = policy.check(present).missing;
+  assert.equal(missing.length, 1);
+  assert.ok(missing[0]!.includes(coordinateId(answer)));
+  present.add(coordinateId(answer));
+  assert.deepEqual(policy.check(present).missing, []);
+});
+
 test("known evidence debt stays required and visible, but a new missing coordinate remains fatal", () => {
   onTestFinished(() => {
     vi.restoreAllMocks();

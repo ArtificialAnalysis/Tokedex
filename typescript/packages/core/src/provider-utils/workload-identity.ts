@@ -1,6 +1,6 @@
 import { ConfigurationError } from '../errors.js';
 import { whileActive } from '../internal/cancellation.js';
-import { CredentialExchangeError, isCredentialExchangeError, postTokenRequest } from './oauth2-jwt-bearer.js';
+import { CredentialExchangeError, isCredentialExchangeError, oauthErrorCode, postTokenRequest } from './oauth2-jwt-bearer.js';
 import type { RequestAuthorizationContext } from './request-authorization.js';
 import type { CredentialScope } from './request-authorizers.js';
 
@@ -18,6 +18,8 @@ export interface OpenAiWorkloadIdentityProfile extends WorkloadIdentityProfileBa
   readonly exchange: 'openai-token-exchange';
   /** Only Anthropic's exchange needs a beta. */
   readonly anthropicBeta?: never;
+  /** Only Entra's exchange names a scope. */
+  readonly scope?: never;
 }
 
 /** Anthropic's federation: an RFC 7523 JWT bearer grant. */
@@ -26,6 +28,22 @@ export interface AnthropicWorkloadIdentityProfile extends WorkloadIdentityProfil
   readonly exchange: 'anthropic-jwt-bearer';
   /** The beta Anthropic requires on API calls made with a minted token, added to the `anthropic-beta` header. */
   readonly anthropicBeta: string;
+  /** Only Entra's exchange names a scope. */
+  readonly scope?: never;
+}
+
+/**
+ * Microsoft Entra's federation: client credentials with the identity token as
+ * a federated `client_assertion`. The token endpoint holds `{tenantId}`, which
+ * the principal's tenant id fills.
+ */
+export interface EntraWorkloadIdentityProfile extends WorkloadIdentityProfileBase {
+  /** The exchange the token endpoint runs. */
+  readonly exchange: 'entra-client-assertion';
+  /** The scope the minted token is for, such as `https://ai.azure.com/.default`. Deployments with one scope share a token. */
+  readonly scope: string;
+  /** Only Anthropic's exchange needs a beta. */
+  readonly anthropicBeta?: never;
 }
 
 /**
@@ -33,7 +51,7 @@ export interface AnthropicWorkloadIdentityProfile extends WorkloadIdentityProfil
  * runs, at which reviewed token endpoint, and the binding that holds the
  * principal. Only a reviewed trusted implementation carries one.
  */
-export type WorkloadIdentityProfile = OpenAiWorkloadIdentityProfile | AnthropicWorkloadIdentityProfile;
+export type WorkloadIdentityProfile = OpenAiWorkloadIdentityProfile | AnthropicWorkloadIdentityProfile | EntraWorkloadIdentityProfile;
 
 /** The reviewed exchanges a principal can name. */
 export type WorkloadIdentityExchange = WorkloadIdentityProfile['exchange'];
@@ -74,9 +92,16 @@ const PRINCIPAL_FIELDS: Readonly<Record<WorkloadIdentityExchange, { readonly req
     required: { organizationId: 'organization_id', federationRuleId: 'federation_rule_id' },
     optional: { serviceAccountId: 'service_account_id', workspaceId: 'workspace_id' },
   },
+  // https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow; the tenant id goes in the token endpoint's path.
+  'entra-client-assertion': { required: { tenantId: 'tenant', clientId: 'client_id' }, optional: {} },
 };
 
 const ID = /^[\x21-\x7e]{1,256}$/u;
+const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u;
+// A field that goes into a URL has its own, narrower pattern.
+const FIELD_PATTERNS: Readonly<Partial<Record<WorkloadIdentityExchange, Readonly<Record<string, RegExp>>>>> = {
+  'entra-client-assertion': { tenantId: GUID, clientId: GUID },
+};
 const SOURCE = /^[a-z0-9][a-z0-9._-]{0,62}$/u;
 
 /** Which credential a Provider with a first-party workload identity authorizes with. */
@@ -139,7 +164,7 @@ export function parseWorkloadIdentityPrincipal(exchange: WorkloadIdentityExchang
   for (const name of names) {
     const field = record[name];
     if (field === undefined) continue;
-    if (typeof field !== 'string' || !(name === 'source' ? SOURCE : ID).test(field)) return { refused: `the workload identity principal's ${name} is not valid` };
+    if (typeof field !== 'string' || !(name === 'source' ? SOURCE : FIELD_PATTERNS[exchange]?.[name] ?? ID).test(field)) return { refused: `the workload identity principal's ${name} is not valid` };
     if (name !== 'source') ids[name] = field;
   }
   return { principal: { exchange, source: record['source'] as string, ids } };
@@ -172,13 +197,13 @@ export interface WorkloadIdentityMinter {
 
 // The whole mint, the source read and the exchange together.
 const MINT_TIMEOUT_MS = 30_000;
-// Refresh skew before the hard deadline, at most half the token's lifetime: OpenAI's own SDK refreshes 1200 s early.
+// Refresh skew before the hard deadline, at most half the token's lifetime: OpenAI's own SDK refreshes 1200 s early, and Entra takes the same.
 // Anthropic refreshes at half its token's life, so a failed refresh still meets the next rotation of a single-use identity token.
-const REFRESH_SKEW_MS: Readonly<Record<WorkloadIdentityExchange, number>> = { 'openai-token-exchange': 1_200_000, 'anthropic-jwt-bearer': Infinity };
-// OpenAI documents at most an hour.
-const MAX_LIFETIME_MS: Readonly<Record<WorkloadIdentityExchange, number>> = { 'openai-token-exchange': 3600_000, 'anthropic-jwt-bearer': 24 * 3600_000 };
+const REFRESH_SKEW_MS: Readonly<Record<WorkloadIdentityExchange, number>> = { 'openai-token-exchange': 1_200_000, 'anthropic-jwt-bearer': Infinity, 'entra-client-assertion': 1_200_000 };
+// OpenAI documents at most an hour; Entra 60 to 90 minutes, so 24 h only bounds a bad answer.
+const MAX_LIFETIME_MS: Readonly<Record<WorkloadIdentityExchange, number>> = { 'openai-token-exchange': 3600_000, 'anthropic-jwt-bearer': 24 * 3600_000, 'entra-client-assertion': 24 * 3600_000 };
 // Anthropic accepts an identity token carrying a `jti` once per issuer.
-const SINGLE_USE: Readonly<Record<WorkloadIdentityExchange, boolean>> = { 'openai-token-exchange': false, 'anthropic-jwt-bearer': true };
+const SINGLE_USE: Readonly<Record<WorkloadIdentityExchange, boolean>> = { 'openai-token-exchange': false, 'anthropic-jwt-bearer': true, 'entra-client-assertion': false };
 // Unexpired identity tokens a single-use source may have exchanged; past this the source fails closed.
 const MAX_SPENT_PER_SOURCE = 64;
 // A spent identity token is remembered this long past its `exp`, for the issuer's clock skew.
@@ -229,14 +254,29 @@ function wireIds(principal: WorkloadIdentityPrincipal): Record<string, string> {
 const ANTHROPIC_OAUTH_BETA = 'oauth-2025-04-20';
 const ANTHROPIC_FEDERATION_BETA = 'oidc-federation-2026-04-01';
 
-function request(principal: WorkloadIdentityPrincipal, assertion: string): { readonly headers: Readonly<Record<string, string>>; readonly body: string } {
+function request(profile: WorkloadIdentityProfile, principal: WorkloadIdentityPrincipal, assertion: string): { readonly url: string; readonly headers: Readonly<Record<string, string>>; readonly body: string } {
+  if (profile.exchange === 'entra-client-assertion') {
+    return {
+      url: profile.tokenEndpoint.replace('{tenantId}', encodeURIComponent(principal.ids['tenantId']!)),
+      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+      body: new URLSearchParams({
+        client_id: principal.ids['clientId']!,
+        scope: profile.scope,
+        grant_type: 'client_credentials',
+        client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+        client_assertion: assertion,
+      }).toString(),
+    };
+  }
   if (principal.exchange === 'anthropic-jwt-bearer') {
     return {
+      url: profile.tokenEndpoint,
       headers: { 'content-type': 'application/json', accept: 'application/json', 'anthropic-beta': [ANTHROPIC_OAUTH_BETA, ANTHROPIC_FEDERATION_BETA].join(',') },
       body: JSON.stringify({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion, ...wireIds(principal) }),
     };
   }
   return {
+    url: profile.tokenEndpoint,
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({
       grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
@@ -297,8 +337,9 @@ function within<T>(work: Promise<T>, ms: number): Promise<T> {
 /**
  * The token minter. A token is served until its soft deadline; then the
  * source is read again and its token exchanged, in the background while the
- * held token is still valid. An unchanged identity token is not exchanged
- * again while the token it minted is held. Without a valid token, every
+ * held token is still valid, even when the identity token is unchanged. Only a
+ * single-use exchange keeps the held token while its identity token is
+ * unchanged, since that identity token cannot be sent again. Without a valid token, every
  * attempt exchanges, no sooner than ten seconds after the last, and until
  * then the last attempt's failure is answered again. Concurrent requests share
  * one exchange. An upstream refusal of a minted token never evicts it.
@@ -357,8 +398,8 @@ export function createWorkloadIdentityMinter(options: WorkloadIdentityMinterOpti
       context.registerSensitiveValues(assertion);
       const from = await digest(assertion);
       const held = entry.token;
-      // The held token was minted from this identity token: nothing new to exchange.
-      if (held !== undefined && held.from === from && now() < held.hardAt) return held;
+      // A single-use exchange cannot send this identity token again, so the token it minted is kept.
+      if (SINGLE_USE[profile.exchange] && held !== undefined && held.from === from && now() < held.hardAt) return held;
       sentAt = now();
       if (sentAt >= deadline) throw new CredentialExchangeError('timeout');
       const used = SINGLE_USE[profile.exchange] ? spentOf(principal.source) : undefined;
@@ -369,7 +410,8 @@ export function createWorkloadIdentityMinter(options: WorkloadIdentityMinterOpti
         used.set(from, spentUntil(assertion));
       }
       try {
-        const text = await postTokenRequest(options.fetch, profile.tokenEndpoint, request(principal, assertion), deadline - sentAt);
+        const { url, ...init } = request(profile, principal, assertion);
+        const text = await postTokenRequest(options.fetch, url, init, deadline - sentAt, profile.exchange === 'entra-client-assertion' ? oauthErrorCode : undefined);
         return minted(text, profile.exchange, from, sentAt, now());
       } catch (error) {
         // Only an answer that refused it leaves the identity token unused; a lost or accepted exchange used it up.
@@ -444,7 +486,7 @@ export function createWorkloadIdentityMinter(options: WorkloadIdentityMinterOpti
       const principal = parsed(profile, text);
       // A JSON array keeps every field's boundaries, whatever characters the fields hold.
       // The parsed principal, so one principal written compact or formatted is one entry.
-      const key = JSON.stringify([scope.tenantId, scope.providerTenantId, scope.reference, candidateId, profile.exchange, profile.tokenEndpoint, profile.reference, await digest(JSON.stringify(principal))]);
+      const key = JSON.stringify([scope.tenantId, scope.providerTenantId, scope.reference, candidateId, profile.exchange, profile.tokenEndpoint, profile.scope ?? null, profile.reference, await digest(JSON.stringify(principal))]);
       const issued = await whileActive(context.signal, () => token(profile, key, principal, context));
       context.registerSensitiveValues(issued.accessToken);
       return issued.accessToken;

@@ -22,6 +22,15 @@ function routePricer(providerApiId: string): Pricer {
 }
 
 describe('pricing a call recorded with no price', () => {
+  it('waits for a price covering hosted searches before repricing the whole attempt', () => {
+    const call = unpriced('search:1', { usageDetail: { providerApiId: 'acme.chat', toolCalls: { web_search: 2 } } });
+    const sources = { at: 3_000, deploymentOf: () => undefined, pricer: routePricer('acme.chat') };
+    assert.equal(repriceOf(call, sources), undefined);
+    const input = { input: '1', output: '2', toolCalls: { web_search: '0.01' } };
+    const pricer: Pricer = { prices: () => [{ input, card: compilePriceCard(input), source: 'override', version: 'override:test' }] };
+    assert.equal(repriceOf(call, { ...sources, pricer })?.costNanoUsd, 1_020_000_000);
+  });
+
   it('prices a fallback model\'s call on the ProviderApi it recorded, which it has no deployment to read from', () => {
     const sources: RepriceSources = {
       pricer: routePricer('acme.chat'),

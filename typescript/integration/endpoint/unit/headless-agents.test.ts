@@ -331,6 +331,44 @@ test("each headless agent runs one tool turn per API its setup speaks", async ()
   ]);
 });
 
+test("only the answer after inline reasoning can prove a live tool result", () => {
+  const receipt = "782691305";
+  const inspect = (text: string, cline = false) =>
+    headlessAgentEvidence(
+      [
+        { kind: "tool", ok: true, output: receipt },
+        { kind: "answer", text },
+      ],
+      cline ? (value) => value.includes(receipt) : undefined,
+      "live",
+      receipt,
+    ).finalAnswerObserved;
+  for (const cline of [false, true]) {
+    const correct = `${receipt}. 97 is prime.`;
+    assert.equal(
+      inspect(`<reasoning>${correct}</reasoning>Wrong.`, cline),
+      false,
+    );
+    assert.equal(inspect(`<reasoning>${correct}`, cline), false);
+    assert.equal(
+      inspect(
+        `<reasoning>Checking</reasoning>${receipt}. 97 is not prime.`,
+        cline,
+      ),
+      false,
+    );
+    assert.equal(
+      inspect(`<reasoning>97 is prime.</reasoning>${receipt}`, cline),
+      false,
+    );
+    assert.equal(inspect(`0${correct}`, cline), false);
+    assert.equal(
+      inspect(`<reasoning>Checking</reasoning>\n${correct}`, cline),
+      true,
+    );
+  }
+});
+
 test("a live shell readback proves the same fresh number in its output and answer", () => {
   const receipt = "1469852703";
   const check = (output: string, text: string) =>

@@ -20,3 +20,43 @@ test('each Messages host row names a registered Messages wire adapter, once', ()
   }
   assert.equal(messagesHost('anthropic.messages'), undefined);
 });
+
+// Literal on purpose: a row is the trust root for where its key is sent, and
+// whether the gateway reports a model's ignored controls rather than refusing them.
+test('Meta\'s and Z.ai\'s Messages rows send their own key, as a bearer, to their own origin', () => {
+  const row = (implementationId: string) => {
+    const { implementationId: _id, displayName: _name, continuationDomainId: _domain, ...pinned } = messagesHost(implementationId)!;
+    return pinned;
+  };
+  assert.deepEqual(row('meta.messages'), {
+    providerId: 'meta', providerApiId: 'meta-messages', origin: 'https://api.meta.ai',
+    providerTenantId: 'meta-default', credential: 'META_API_KEY', authProfileId: 'meta.bearer',
+  });
+  assert.deepEqual(row('zai.messages'), {
+    providerId: 'zai', providerApiId: 'zai-messages', origin: 'https://api.z.ai/api/anthropic',
+    providerTenantId: 'zai-default', credential: 'ZAI_API_KEY', authProfileId: 'zai.bearer', reportsUnhonouredControls: true,
+  });
+});
+
+test('the Baseten, Verda, FriendliAI and GMI rows bind each host account as its docs state', () => {
+  assert.deepEqual(messagesHost('baseten.messages'), {
+    implementationId: 'baseten.messages', providerId: 'baseten', providerApiId: 'baseten-messages', displayName: 'Baseten',
+    origin: 'https://inference.baseten.co', providerTenantId: 'baseten-default', credential: 'BASETEN_API_KEY',
+    authProfileId: 'baseten.bearer', continuationDomainId: 'zai.messages.conversation',
+  });
+  assert.deepEqual(messagesHost('verda.messages'), {
+    implementationId: 'verda.messages', providerId: 'verda', providerApiId: 'verda-messages', displayName: 'Verda',
+    origin: 'https://inference.verda.com', providerTenantId: 'verda-default', credential: 'VERDA_API_KEY',
+    authProfileId: 'verda.bearer', continuationDomainId: 'zai.messages.conversation', reportsUnhonouredControls: true,
+  });
+  assert.deepEqual(messagesHost('friendli-ai.messages'), {
+    implementationId: 'friendli-ai.messages', providerId: 'friendli-ai', providerApiId: 'friendli-ai-messages', displayName: 'FriendliAI',
+    origin: 'https://api.friendli.ai/serverless', providerTenantId: 'friendli-ai-default', credential: 'FRIENDLI_AI_API_KEY',
+    authProfileId: 'friendli-ai.bearer', continuationDomainId: 'zai.messages.conversation',
+  });
+  assert.deepEqual(messagesHost('gmi.messages'), {
+    implementationId: 'gmi.messages', providerId: 'gmi', providerApiId: 'gmi-messages', displayName: 'GMI Cloud',
+    origin: 'https://api.gmi-serving.com', providerTenantId: 'gmi-default', credential: 'GMI_API_KEY',
+    authProfileId: 'gmi.bearer', continuationDomainId: 'zai.messages.conversation',
+  });
+});

@@ -83,8 +83,8 @@ describe('Anthropic buffered response validation', () => {
     ['tool stop without tool block', (value: Record<string, unknown>) => {
       value['stop_reason'] = 'tool_use';
     }],
-    ['empty thinking signature', (value: Record<string, unknown>) => {
-      value['content'] = [{ type: 'thinking', thinking: 'thought', signature: '' }];
+    ['non-string thinking signature', (value: Record<string, unknown>) => {
+      value['content'] = [{ type: 'thinking', thinking: 'thought', signature: 42 }];
     }],
     ['non-object citation', (value: Record<string, unknown>) => {
       value['content'] = [{ type: 'text', text: 'hello', citations: ['unsafe'] }];

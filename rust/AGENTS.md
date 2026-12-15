@@ -4,6 +4,8 @@ The Cargo workspace for the Rust SDK: the `tokedex` crate family under `crates/`
 
 The shared tests in `conformance/` use TypeScript as the behavior reference. Record an intentional Rust difference as a `rust` skip in `typescript/packages/gateway/src/compiled/parity/skips.fixtures.ts`. `CHANGELOG.md` follows Keep a Changelog: changes collect under **Unreleased**, and a breaking change leads with **Breaking:**.
 
+Follow the [coding agent compatibility rule](../AGENTS.md#coding-agent-compatibility). The embedded SDK preserves hosted search on reviewed native Responses routes and rejects requests it cannot carry before dispatch, even in `best_effort`. Keep gateway requests intact so the gateway can translate search. Test both modes without changing the client's tools or defaults.
+
 ## Catalogue and Generated Files
 
 `crates/tokedex-catalogue/build.rs` copies `runtime.v1.json`, `provider-facts.v1.json`, `canonical-ir.v1.json` and, when present, `resolved-routers.v1.json` from `../typescript/catalogue/sdk-runtime/` into `OUT_DIR`. A packaged crate has no repository beside it, so `scripts/stage_catalogue.py` copies them into the git-ignored `crates/tokedex-catalogue/packaged/` before `cargo package`; a checkout build always uses the repository's copies. The catalogue itself is never edited here (root `AGENTS.md`, **The Model Catalogue**).

@@ -204,14 +204,14 @@ describe('anthropic chunk extractor', () => {
     assert.match(overlappingBlocks.error ?? '', /invalid or duplicate/);
   });
 
-  test('requires one final thinking signature and complete object tool input', () => {
-    const noSignature = feed([
+  test('takes at most one final thinking signature and requires complete object tool input', () => {
+    const unsigned = feed([
       { event: 'message_start', data: { type: 'message_start', message: { usage: { input_tokens: 1 } } } },
       { event: 'content_block_start', data: { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } } },
       { event: 'content_block_delta', data: { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'thought' } } },
       { event: 'content_block_stop', data: { type: 'content_block_stop', index: 0 } },
     ]);
-    assert.match(noSignature.error ?? '', /before its signature/);
+    assert.equal(unsigned.error, undefined, 'a host that does not sign its thinking closes the block without a signature');
 
     const postSignature = feed([
       { event: 'message_start', data: { type: 'message_start', message: { usage: { input_tokens: 1 } } } },

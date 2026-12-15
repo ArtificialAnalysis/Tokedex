@@ -1,0 +1,60 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "vertex",
+  "responses": {
+    "gemini-4-argon": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "functionCall": {
+                    "args": {
+                      "command": "printf AA_MATRIX_TOOL_731"
+                    },
+                    "id": "call_3957621120793288417",
+                    "name": "shell"
+                  },
+                  "thoughtSignature": "MOCKENC:076a00fe2986b88d0"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "createTime": "1970-01-01T00:00:00Z",
+        "modelVersion": "gemini-4-argon",
+        "responseId": "resp_mock_076a00fe2986b88d",
+        "usageMetadata": {
+          "candidatesTokenCount": 0,
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "totalTokenCount": 0,
+          "trafficType": "ON_DEMAND"
+        }
+      },
+      "request_parameters": {
+        "generationConfig": {
+          "maxOutputTokens": 2048
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "generate-content"
+}

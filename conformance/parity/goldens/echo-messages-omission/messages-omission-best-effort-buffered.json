@@ -34,11 +34,11 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "anthropic-messages--claude-haiku-4-5-20251001--default",
+          "x-tokedex-deployment": "meta-messages--muse-ember-1.1--default",
           "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.chat.reasoning_echo_omitted\",\"path\":\"$.messages\",\"feature\":\"unsigned assistant reasoning echo\",\"action\":\"omit\",\"source\":\"chat.unsigned-reasoning-echo\",\"reason\":\"The Chat history carries plain reasoning text without the state needed to replay it on this target; the assistant answer is retained and its unsigned reasoning echo is omitted.\"},{\"code\":\"provider.degradation.anthropic.thinking_signature_omitted\",\"path\":\"$.reasoning\",\"feature\":\"Anthropic thinking signature\",\"action\":\"omit\",\"source\":\"anthropic.thinking\",\"reason\":\"Chat has no carrier for the signature on Anthropic thinking; visible thinking and summaries are preserved without signed replay state.\"}],\"fidelity\":\"lossy_transform\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
-          "x-tokedex-model": "claude-haiku-4-5-20251001",
-          "x-tokedex-provider": "anthropic",
+          "x-tokedex-model": "muse-ember-1.1",
+          "x-tokedex-provider": "meta",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
@@ -70,9 +70,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.anthropic.com/v1/messages",
+      "url": "https://api.meta.ai/v1/messages",
       "body": {
-        "model": "claude-haiku-4-5-20251001",
+        "model": "muse-ember-1.1",
         "messages": [
           {
             "role": "user",
@@ -105,7 +105,7 @@
             ]
           }
         ],
-        "max_tokens": 64000,
+        "max_tokens": 524288,
         "stream": false
       },
       "headers": {
@@ -113,8 +113,8 @@
       },
       "headerNames": [
         "anthropic-version",
-        "content-type",
-        "x-api-key"
+        "authorization",
+        "content-type"
       ]
     }
   ],
@@ -144,5 +144,5 @@
       }
     }
   },
-  "caseDigest": "9bf8c8071662d98f47faa435ab8e00ce4667cc320b2b65f8054d2bb6eb0cc7a4"
+  "caseDigest": "93676b53ceede0382bd7901cea5d46205d527ef9e1b58d8dc2f0247c71ccff00"
 }

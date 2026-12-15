@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
 import type * as client from '../../src/client.js';
 import { Drawer, Empty, ErrorMessage, Field } from './common.js';
+import { useGateway } from './gateway.js';
 import {
   apiFormatLabel,
   availabilityFilters,
@@ -17,6 +18,7 @@ import {
 } from './models-inventory.js';
 import { modelToggleKey, type ModelToggleDrafts, type ModelToggleField, type ModelToggleKind } from './model-toggle-drafts.js';
 import { ModelNameCell } from './model-name-cell.js';
+import { MAX_OPTIMA_MODELS, OptimaAction } from './optima-review.js';
 import { dormantProviderOrders, modelProviderRouting, modelProviders, type DormantProviderOrder, type ModelProviderContext, type ProviderOrderChange } from './model-providers.js';
 import { ProvidersCell } from './model-provider-cells.js';
 import { ModelProvidersSection, ProviderPinSection, ProviderRoutingSection } from './model-provider-sections.js';
@@ -89,6 +91,16 @@ export function ModelsBrowser({ rows, deployments = [], query, onQueryChange, pr
   const [status, setStatus] = useState<(typeof STATUS_FILTERS)[number]>('all');
   const [dialect, setDialect] = useState('');
   const [requestedPage, setPage] = useState(0);
+  const [checked, setChecked] = useState<readonly string[]>([]);
+  const { authSignal } = useGateway();
+  const scope = useWorkspaceScope();
+  // Only the session shell has a workspace selector. Let it settle before accepting a selection.
+  const choosing = scope?.settled === false;
+  useEffect(() => setChecked([]), [authSignal, scope?.id]);
+  // Selections follow the full inventory, independent of search, filters and pagination.
+  const byId = new Map(rows.map((row) => [row.publicModelId, row]));
+  const selections = checked.map((name) => ({ name, releaseSlug: byId.get(name)?.releaseSlug }));
+  const atLimit = selections.length >= MAX_OPTIMA_MODELS;
   useEffect(() => setPage(0), [query, provider]);
   const dialects = [...new Set(rows.flatMap((row) => row.routes.map((route) => route.clientDialectId)))].sort();
   const activeDialect = dialects.includes(dialect) ? dialect : '';
@@ -105,7 +117,15 @@ export function ModelsBrowser({ rows, deployments = [], query, onQueryChange, pr
   const showsAccess = availability !== null && availability.accessOf(rows[0]?.publicModelId ?? '') !== undefined;
   const page = Math.min(requestedPage, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
   return <section aria-labelledby={titleId} className="models-browser">
-    <div className="models-browser-heading"><div><h3 id={titleId} className="sr-only">Models</h3><p className="muted">The model IDs clients send in their requests.</p></div>{onAdd && <button className="btn btn-primary" disabled={locked} onClick={onAdd}>+ Add model</button>}</div>
+    <div className="models-browser-heading">
+      <div><h3 id={titleId} className="sr-only">Models</h3><p className="muted">Select models to compare on your own tasks in Optima.</p></div>
+      <div className="row">
+        {atLimit && <span role="status">Limit of {MAX_OPTIMA_MODELS} models</span>}
+        {selections.length > 0 && <button type="button" className="btn btn-ghost" onClick={() => setChecked([])}>Clear selection</button>}
+        <OptimaAction source="models" choices={selections} />
+        {onAdd && <button className="btn btn-primary" disabled={locked} onClick={onAdd}>+ Add model</button>}
+      </div>
+    </div>
     <div className="models-quick-filters" role="group" aria-label="Filter model status">
       {FILTERS.map((label, index) => <button key={label} className={`btn ${status === STATUS_FILTERS[index] ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={status === STATUS_FILTERS[index]} onClick={() => { setStatus(STATUS_FILTERS[index]!); setPage(0); }}>{label}<span className="models-filter-count">{filterModelInventory(rows, { status: STATUS_FILTERS[index] }).length}</span></button>)}
     </div>
@@ -125,7 +145,12 @@ export function ModelsBrowser({ rows, deployments = [], query, onQueryChange, pr
           <tbody>{filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((row) => {
             const custom = row.routes.find((route) => route.customModel?.revision !== undefined)?.customModel;
             return <tr key={row.publicModelId} className={row.pending ? 'models-row-changed' : undefined}>
-            <ModelNameCell row={row} now={now} onSelect={onSelect} />
+            <ModelNameCell row={row} now={now} onSelect={onSelect} selection={
+              <input type="checkbox" aria-label={`Select ${row.publicModelId} for comparison`} checked={checked.includes(row.publicModelId)}
+                disabled={choosing || (atLimit && !checked.includes(row.publicModelId))} onChange={(event) => {
+                  setChecked(event.target.checked ? [...checked, row.publicModelId] : checked.filter((id) => id !== row.publicModelId));
+                }} />
+            } />
             <td><ProvidersCell row={row} providers={modelProviders(row, context)} place={availability?.place ?? null} /></td>
             <td><div className="models-api-labels">{[...new Set(row.routes.map((route) => route.clientDialectId))].map((value) => <span key={value} className="tag">{apiFormatLabel(value)}</span>)}</div></td>
             <td>{onQualifyCustom && custom && custom.provider === undefined ? <button type="button" className="btn btn-ghost" disabled={locked}

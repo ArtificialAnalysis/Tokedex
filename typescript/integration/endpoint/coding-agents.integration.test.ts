@@ -12,38 +12,42 @@
 //   CODING_AGENT_CONCURRENCY=8      agents running at once
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { afterAll, test } from "vitest";
 
 import { selectedSecrets } from "../../../scripts/sdk-runtime/live-support.mjs";
-import { clientBinaries } from "./clients/pins.ts";
-import {
-  CATALOGUE_PATH,
-  EPHEMERAL_REMOVE_OPTIONS,
-  RUNTIME_ROOT,
-  TYPESCRIPT_ROOT,
-} from "./config/paths.ts";
+import { CATALOGUE_PATH, TYPESCRIPT_ROOT } from "./config/paths.ts";
 import {
   codingAgentPairs,
+  searchTargets,
   pairCost,
   selectPairs,
   type CodingAgentPair,
 } from "./matrix/coding-agent-pairs.ts";
 import {
   runCodingAgentPair,
+  type AgentAttemptTrace,
+  type AgentReceipt,
   type GatewayRequest,
   type PairOutcome,
+  type SearchAssessment,
 } from "./run/coding-agent-pair.ts";
-import { codingAgentSetup } from "./run/coding-agent-setup.ts";
+import {
+  codingAgentSetup,
+  UnsupportedSetup,
+} from "./run/coding-agent-setup.ts";
 import { ProviderAwareScheduler } from "./run/scheduler.ts";
 import { SpendLimit } from "./run/spend-limit.ts";
 import { startCompiledGatewayTarget } from "./targets/gateway-compiled.ts";
+import { AgentProviderWire } from "./run/agent-provider-wire.ts";
 import type { Target } from "./targets/types.ts";
 
 declare module "vitest" {
   interface TaskMeta {
+    liveProof?: AgentReceipt;
+    liveSearch?: SearchAssessment;
+    liveDiagnostics?: AgentAttemptTrace[];
     liveOutcome?: string;
     liveReason?: string;
     liveProvider?: string;
@@ -64,9 +68,15 @@ type Shard = {
 const env = process.env;
 const json = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const catalogue = json(CATALOGUE_PATH);
+const mode = env.CODING_AGENT_MODE ?? "smoke";
+assert.ok(
+  mode === "smoke" || mode === "uuid" || mode === "search",
+  "Unknown coding-agent proof mode",
+);
 const every = codingAgentPairs(
   catalogue,
   json(join(TYPESCRIPT_ROOT, "catalogue/sdk-runtime/resolved-routers.v1.json")),
+  { isolatedRouters: true, mixedModels: true },
 );
 const shard: Shard =
   env.CODING_AGENT_SHARD === undefined
@@ -80,10 +90,11 @@ const shard: Shard =
       }
     : json(env.CODING_AGENT_SHARD);
 const byId = new Map(every.map((pair) => [pair.id, pair]));
+const targetsByMode = searchTargets(catalogue);
 const pairs = shard.pairs.map((id) => {
   const pair = byId.get(id);
   assert.ok(pair !== undefined, `no coding-agent pair ${id}`);
-  return pair;
+  return { pair, targetsByMode };
 });
 assert.ok(
   pairs.length > 0,
@@ -103,29 +114,28 @@ if (env.TOKEDEX_LIVE_SECRETS_FILE !== undefined) {
 const failures = new Map<string, GatewayRequest["error"]>();
 const spend = new SpendLimit(shard.budgetUsd);
 const estimate = pairCost(catalogue);
-const target: Target = await startCompiledGatewayTarget({
-  live: true,
-  environment,
-  onRequest: ({ id, error }) => {
-    if (error !== undefined) failures.set(id, error);
-  },
-  onCost: (usd) => {
-    spend.record(usd);
-  },
-});
-const { clientProfile } = target;
-assert.ok(clientProfile !== undefined);
-await mkdir(RUNTIME_ROOT, { mode: 0o700, recursive: true });
-const temporaryRoot = await mkdtemp(join(RUNTIME_ROOT, "coding-agents-"));
-const context = {
-  ...clientBinaries(env),
-  apiKey: target.bearer,
-  baseUrl: target.baseUrl,
-  requestHeaders: {},
-  routerTarget: true,
-  stirrupPython: "",
-  temporaryRoot,
-};
+// A pin alone would still expose the combined providers' profile to Connect.
+// Reuse one gateway per isolation scope in this shard.
+const agentWire = new AgentProviderWire();
+const targets = new Map<string | undefined, Promise<Target>>();
+function gateway(provider: string | undefined): Promise<Target> {
+  const existing = targets.get(provider);
+  if (existing) return existing;
+  const started = startCompiledGatewayTarget({
+    ...(provider === undefined ? {} : { liveProvider: provider }),
+    live: true,
+    agentWire,
+    environment,
+    onRequest: ({ id, error }) => {
+      if (error !== undefined) failures.set(id, error);
+    },
+    onCost: (usd) => {
+      spend.record(usd);
+    },
+  });
+  targets.set(provider, started);
+  return started;
+}
 const DEFAULT_PER_PROVIDER = 4;
 const scheduler = new ProviderAwareScheduler({
   maxConcurrent: shard.concurrency,
@@ -136,12 +146,13 @@ const hostOf = (pair: CodingAgentPair) => pair.provider ?? "router";
 const closedHosts = new Map<string, PairOutcome>();
 
 afterAll(async () => {
-  await target.stop();
-  await rm(temporaryRoot, EPHEMERAL_REMOVE_OPTIONS);
-  console.log(`Spent about $${spend.spentUsd.toFixed(2)}.`);
+  await Promise.all(
+    [...targets.values()].map(async (pending) => (await pending).stop()),
+  );
+  console.log(`Spent about $${spend.spentUsd.toFixed(6)}.`);
 });
 
-for (const pair of pairs) {
+for (const { pair, targetsByMode: support } of pairs) {
   test.concurrent(pair.id, async ({ task }) => {
     task.meta.liveProvider = hostOf(pair);
     const result = await scheduler.run(
@@ -151,9 +162,36 @@ for (const pair of pairs) {
         if (closed !== undefined) return closed;
         const outcome = await spend.run(estimate(pair), async () => {
           const started = performance.now();
+          const target = await gateway(pair.provider);
+          assert.ok(target.clientProfile);
+          let setup;
+          try {
+            setup = codingAgentSetup(pair, target.clientProfile);
+          } catch (error) {
+            if (!(error instanceof UnsupportedSetup)) throw error;
+            return {
+              outcome: "provider-unavailable",
+              reason: error.message,
+            } as PairOutcome;
+          }
           const ran = await runCodingAgentPair(pair, {
-            setup: codingAgentSetup(pair, clientProfile),
-            context,
+            setup,
+            mode,
+            assessSearch: (check) => {
+              task.meta.liveSearch = check;
+            },
+            diagnose: (trace) => {
+              (task.meta.liveDiagnostics ??= []).push(trace);
+            },
+            observe: (proof) => {
+              task.meta.liveProof = proof;
+            },
+            context: {
+              baseUrl: target.baseUrl,
+              apiKey: target.bearer,
+            },
+            outgoingFor: agentWire.forRequest,
+            ...support,
             failureOf: (requestId) => failures.get(requestId),
           });
           task.meta.ranSeconds = (performance.now() - started) / 1_000;

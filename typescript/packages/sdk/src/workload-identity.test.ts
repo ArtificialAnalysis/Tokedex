@@ -87,7 +87,7 @@ test('an identity source that yields no token, or a failing token endpoint, move
   }
 });
 
-test('at a token\'s hard deadline the due exchange runs even after a check found the source unchanged, and a failure there moves to the next provider', async () => {
+test('past the soft deadline an unchanged identity token is exchanged again, and a failure at the hard deadline moves to the next provider', async () => {
   const request = { model: 'fixture-unlisted', messages: [{ role: 'user' as const, content: 'hi' }] };
   // A 60-second token is served until 30 s; the third exchange fails.
   const stub = provider((n) => n === 3 ? 503 : 200, 60);
@@ -95,7 +95,7 @@ test('at a token\'s hard deadline the due exchange runs even after a check found
   const router = new Router({ fetch: stub.fetch, now: () => clock.now, providers: ['openai', 'groq'], credentials: { OPENAI_WORKLOAD_IDENTITY: PRINCIPAL, GROQ_API_KEY: 'gsk-fixture' },
     identitySources: { ci: { binding: 'OPENAI_WORKLOAD_IDENTITY', read: () => IDENTITY_TOKEN } } });
   await router.chat.completions.create(request);
-  // Past the soft deadline: the held token answers, and the check behind it finds the identity token unchanged.
+  // Past the soft deadline (15 s): the held token answers, and the unchanged identity token is exchanged behind it.
   clock.now += 29_000;
   await router.chat.completions.create(request);
   clock.now += 2_000;
@@ -141,4 +141,55 @@ test('an Anthropic principal reaches Messages as the only bearer, with the oauth
   assert.equal(sent[0]!['authorization'], 'Bearer sk-ant-oat01-minted-sdk');
   assert.equal(sent[0]!['x-api-key'], undefined);
   assert.ok(sent[0]!['anthropic-beta']?.split(',').includes('oauth-2025-04-20'), sent[0]!['anthropic-beta']);
+});
+
+test('an Azure principal mints one Entra token that Responses and Messages on the Foundry resource both send as the only bearer', async () => {
+  const exchanges: { url: string; body: Record<string, string> }[] = [];
+  const sent: { url: string; headers: Record<string, string> }[] = [];
+  const fetchStub = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    if (request.url.startsWith('https://login.microsoftonline.com/')) {
+      exchanges.push({ url: request.url, body: Object.fromEntries(new URLSearchParams(await request.text())) });
+      return Response.json({ access_token: 'entra-minted-sdk', token_type: 'Bearer', expires_in: 3600 });
+    }
+    sent.push({ url: request.url, headers: Object.fromEntries(request.headers) });
+    if (new URL(request.url).pathname.endsWith('/messages')) {
+      return Response.json({ id: 'msg_fixture', type: 'message', role: 'assistant', model: 'fixture-upstream', content: [{ type: 'text', text: 'hosted' }],
+        stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 3, output_tokens: 2 } });
+    }
+    return Response.json({ id: 'resp_fixture', object: 'response', created_at: 1, status: 'completed', model: 'fixture-upstream',
+      output: [{ type: 'message', id: 'msg_fixture', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'hosted', annotations: [] }] }],
+      usage: { input_tokens: 3, output_tokens: 2, total_tokens: 5 } });
+  }) as typeof fetch;
+  const tenantId = '00000000-0000-4000-8000-00000000aaaa';
+  const clientId = '00000000-0000-4000-8000-00000000cccc';
+  // The key's store is down: beside a principal it is never read.
+  const credentials = (name: string) => {
+    if (name === 'AZURE_WORKLOAD_IDENTITY') return JSON.stringify({ tenantId, clientId, source: 'ci' });
+    if (name === 'AZURE_RESOURCE_NAME') return 'fixture-resource';
+    if (name === 'AZURE_API_KEY') throw new Error('key store unavailable');
+    return undefined;
+  };
+  // Two deployments on the Foundry resource: one on its OpenAI route, one on its Anthropic route.
+  const router = new Router({ fetch: fetchStub, providers: ['azure'], credentials,
+    customModels: [
+      { model: 'team/azure-responses', provider: 'azure', upstreamModel: 'fixture-deployment', protocol: 'openai.responses' },
+      { model: 'team/azure-messages', provider: 'azure', upstreamModel: 'fixture-claude', protocol: 'anthropic.messages', messages: { maxOutputTokens: 1024 } },
+    ],
+    identitySources: { ci: { binding: 'AZURE_WORKLOAD_IDENTITY', read: () => IDENTITY_TOKEN } } });
+  await router.responses.create({ model: 'team/azure-responses', input: 'hi' } as Parameters<typeof router.responses.create>[0]);
+  await router.messages.create({ model: 'team/azure-messages', max_tokens: 16, messages: [{ role: 'user', content: 'hi' }] });
+  assert.deepEqual(exchanges, [{
+    url: `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
+    body: {
+      client_id: clientId, scope: 'https://ai.azure.com/.default', grant_type: 'client_credentials',
+      client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer', client_assertion: IDENTITY_TOKEN,
+    },
+  }]);
+  assert.deepEqual(sent.map(({ url }) => new URL(url).host), ['fixture-resource.services.ai.azure.com', 'fixture-resource.services.ai.azure.com']);
+  for (const { headers } of sent) {
+    assert.equal(headers['authorization'], 'Bearer entra-minted-sdk');
+    assert.equal(headers['api-key'], undefined);
+    assert.equal(headers['x-api-key'], undefined);
+  }
 });

@@ -3,11 +3,15 @@ use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use tokedex_codecs::canonical::{
     NativePolicy, NativeStreamDecoder, analyze_native_request, chat_request, chat_response,
-    decode_response, encode_request, native_client,
+    decode_response, encode_request, native_client, project_admitted_response,
+    project_native_response,
 };
 use tokedex_core::{
     errors::RouterError,
-    ir::{CanonicalResponseRequest, CanonicalStreamAccumulator, CanonicalStreamEvent, Fidelity},
+    ir::{
+        CanonicalResponseRequest, CanonicalStreamAccumulator, CanonicalStreamEvent, Fidelity,
+        FidelityDecision, FidelityPolicy,
+    },
     provider::RequestContext,
     transport::{HttpRequest, HttpResponse, HttpTransport},
 };
@@ -404,6 +408,301 @@ fn chat_refusal_and_text_roundtrip_through_returned_assistant() {
     assert_eq!(wire["messages"][0]["refusal"], "cannot comply");
     assert_eq!(wire["messages"][0]["content"], json!("explanation"));
     assert_eq!(wire["messages"][1]["content"], json!("another question"));
+}
+
+#[test]
+fn google_custom_tools_require_v2_best_effort_and_free_form_input() {
+    let mut policy = policy("vertex", "google.generate-content");
+    let mut request = json!({
+        "model":"invented","input":"Edit.","fidelity":"best_effort",
+        "tools":[{"type":"custom","name":"patch"}]
+    });
+    for contract in [None, Some("google.generate-content.request.v1")] {
+        policy.request_contract_id = contract.map(str::to_owned);
+        assert!(matches!(
+            encode_request(&request, &policy),
+            Err(RouterError::FidelityError(_))
+        ));
+    }
+    policy.request_contract_id = Some("google.generate-content.request.v2".into());
+    let body = encode_request(&request, &policy).unwrap();
+    assert_eq!(
+        body["tools"][0]["functionDeclarations"][0]["parametersJsonSchema"],
+        json!({"type":"object","properties":{"input":{"type":"string"}},"required":["input"]})
+    );
+    let mut strict = request.clone();
+    strict["fidelity"] = json!("strict");
+    for kind in ["function", "custom"] {
+        let mut ambiguous = request.clone();
+        ambiguous["tools"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"type":kind,"name":"patch"}));
+        assert!(matches!(
+            encode_request(&ambiguous, &policy),
+            Err(RouterError::FidelityError(_))
+        ));
+    }
+    request["tools"][0]["format"] =
+        json!({"type":"grammar","syntax":"regex","definition":"[a-z]+"});
+    for refused in [strict, request] {
+        let RouterError::FidelityError(error) = encode_request(&refused, &policy).unwrap_err()
+        else {
+            panic!("expected custom tool refusal")
+        };
+        assert_eq!(error.issues[0].path, "$.tools");
+    }
+}
+
+fn string_function_decision() -> FidelityDecision {
+    FidelityDecision {
+        policy: FidelityPolicy::BestEffort,
+        fidelity: Fidelity::LossyTransform,
+        provider_profile_id: "fixture".into(),
+        degradations: vec![serde_json::from_value(json!({
+            "code":"fixture.custom","path":"$.tools","feature":"custom tool",
+            "action":"approximate","source":"custom tool","target":"string_input_function_tool","reason":"fixture"
+        })).unwrap()],
+        issues: None,
+    }
+}
+
+fn same_named_tools() -> Value {
+    json!({"tools":[
+        {"type":"custom","name":"save"},
+        {"type":"namespace","config":{"name":"files","description":"File operations","tools":[
+            {"type":"function","name":"save","parameters":{"type":"object"}}
+        ]}}
+    ]})
+}
+
+#[test]
+fn buffered_responses_restore_only_the_unnamespaced_custom_tool() {
+    // An ordinary function can accept the exact same argument shape.
+    let arguments = json!({"input":"data"}).to_string();
+    let ordinary =
+        json!({"type":"function_call","namespace":"files","name":"save","arguments":arguments});
+    let mut response =
+        json!({"output":[ordinary,{"type":"function_call","name":"save","arguments":arguments}]});
+    project_admitted_response(
+        &mut response,
+        &policy("fixture-provider", "openai.responses"),
+        &same_named_tools(),
+        &string_function_decision(),
+    )
+    .unwrap();
+    assert_eq!(response["output"][0], ordinary);
+    assert_eq!(
+        response["output"][1],
+        json!({"type":"custom_tool_call","name":"save","input":"data"})
+    );
+}
+
+#[test]
+fn streamed_responses_preserve_namespaced_function_arguments_beside_a_custom_tool() {
+    let mut decoder = NativeStreamDecoder::new(
+        policy("fixture-provider", "openai.responses"),
+        "invented".into(),
+    )
+    .with_admitted_request(&same_named_tools(), &string_function_decision());
+    let arguments = json!({"path":"note.txt"}).to_string();
+    let mut call = json!({"type":"function_call","id":"item","call_id":"call","namespace":"files","name":"save","arguments":"","status":"in_progress"});
+    let added = decoder
+        .push(&json!({"type":"response.output_item.added","output_index":0,"item":call}))
+        .unwrap();
+    assert_eq!(added[0]["item"]["type"], "function_call");
+    assert_eq!(added[0]["item"]["namespace"], "files");
+    let delta = decoder.push(&json!({"type":"response.function_call_arguments.delta","output_index":0,"item_id":"item","delta":arguments})).unwrap();
+    assert_eq!(delta[0]["type"], "response.function_call_arguments.delta");
+    assert_eq!(delta[0]["delta"], arguments);
+    let done = decoder.push(&json!({"type":"response.function_call_arguments.done","output_index":0,"item_id":"item","arguments":arguments})).unwrap();
+    assert_eq!(done[0]["type"], "response.function_call_arguments.done");
+    assert_eq!(done[0]["value"], arguments);
+    call["arguments"] = json!(arguments);
+    call["status"] = json!("completed");
+    let item = decoder
+        .push(&json!({"type":"response.output_item.done","output_index":0,"item":call}))
+        .unwrap();
+    let completed = decoder.push(&json!({"type":"response.completed","response":{"id":"answer","model":"invented","status":"completed","output":[call]}})).unwrap();
+    let (_, stored) = decoder.finish().unwrap();
+    assert_eq!(item[0]["item"], stored["output"][0]);
+    assert_eq!(completed[0]["response"]["output"], stored["output"]);
+    assert_eq!(stored["output"][0]["type"], "function_call");
+    assert_eq!(stored["output"][0]["namespace"], "files");
+    assert_eq!(stored["output"][0]["arguments"], arguments);
+}
+
+#[test]
+fn only_admitted_string_functions_are_restored_in_buffered_and_streamed_calls() {
+    let policy = policy("fixture-provider", "openai.chat-completions");
+    let request =
+        json!({"tools":[{"type":"custom","name":"patch"},{"type":"function","name":"lookup"}]});
+    let decision = string_function_decision();
+    let unapproved = FidelityDecision {
+        fidelity: Fidelity::Native,
+        degradations: Vec::new(),
+        ..decision.clone()
+    };
+    let text = "first line\n\"edit\" λ";
+    let arguments = json!({"input":text}).to_string();
+    let ordinary = json!({"type":"function_call","name":"lookup","arguments":"{}"});
+    let mut response =
+        json!({"output":[{"type":"function_call","name":"patch","arguments":arguments},ordinary]});
+    let native = response.clone();
+    project_admitted_response(&mut response, &policy, &request, &unapproved).unwrap();
+    assert_eq!(response, native);
+    project_admitted_response(&mut response, &policy, &request, &decision).unwrap();
+    assert_eq!(
+        response["output"][0],
+        json!({"type":"custom_tool_call","name":"patch","input":text})
+    );
+    assert_eq!(response["output"][1], ordinary);
+
+    let mut decoder = NativeStreamDecoder::new(policy, "invented".into())
+        .with_admitted_request(&request, &decision);
+    let mut events = Vec::new();
+    for (index, fragment) in [&arguments[..5], &arguments[5..]].into_iter().enumerate() {
+        let mut call = json!({"index":0,"function":{"arguments":fragment}});
+        if index == 0 {
+            call["id"] = json!("fixture-call");
+            call["type"] = json!("function");
+            call["function"]["name"] = json!("patch");
+        }
+        events.extend(decoder.push(&json!({
+            "id":"answer","model":"invented","choices":[{"index":0,"delta":{"tool_calls":[call]},"finish_reason":(index == 1).then_some("tool_calls")}]
+        })).unwrap());
+    }
+    let (tail, stored) = decoder.finish().unwrap();
+    events.extend(tail);
+    let kinds: Vec<_> = events
+        .iter()
+        .map(|event| event["type"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "response.created",
+            "response.output_item.added",
+            "response.custom_tool_call_input.delta",
+            "response.custom_tool_call_input.done",
+            "response.output_item.done",
+            "response.completed"
+        ]
+    );
+    assert_eq!(events[1]["item"]["type"], "custom_tool_call");
+    assert_eq!(events[2]["delta"], text);
+    assert_eq!(events[3]["value"], text);
+    assert_eq!(events[4]["item"], stored["output"][0]);
+    assert_eq!(events[5]["response"]["output"], stored["output"]);
+    assert_eq!(stored["output"][0]["input"], text);
+    assert_eq!(stored["output"][0]["callId"], "fixture-call");
+    for (index, event) in events.iter().enumerate() {
+        assert_eq!(event["sequenceNumber"], index);
+    }
+}
+
+#[test]
+fn streamed_string_functions_cannot_switch_tool_kinds_after_the_first_delta() {
+    let request =
+        json!({"tools":[{"type":"custom","name":"patch"},{"type":"function","name":"lookup"}]});
+    let frame = |name: &str| {
+        json!({"id":"answer","model":"invented","choices":[{"index":0,"delta":{
+            "tool_calls":[{"index":0,"id":"call","type":"function","function":{"name":name,"arguments":""}}]
+        }}]})
+    };
+    for (first, second) in [("patch", "lookup"), ("lookup", "patch")] {
+        let mut decoder = NativeStreamDecoder::new(
+            policy("fixture-provider", "openai.chat-completions"),
+            "invented".into(),
+        )
+        .with_admitted_request(&request, &string_function_decision());
+        decoder.push(&frame(first)).unwrap();
+        assert!(decoder.push(&frame(second)).is_err());
+    }
+}
+
+#[test]
+fn google_rejects_caller_metadata_on_custom_tool_calls_and_results() {
+    let mut policy = policy("vertex", "google.generate-content");
+    policy.request_contract_id = Some("google.generate-content.request.v2".into());
+    let request = json!({
+        "model":"invented","fidelity":"best_effort",
+        "tools":[{"type":"custom","name":"patch"}],
+        "input":[
+            {"type":"custom_tool_call","assistantMessageId":"assistant","callId":"call","callIdSource":"provider","name":"patch","input":"edit"},
+            {"type":"custom_tool_call_output","callId":"call","output":"done"}
+        ]
+    });
+    encode_request(&request, &policy).expect("plain custom tool history can be replayed");
+    for index in [0, 1] {
+        let mut replay = request.clone();
+        replay["input"][index]["caller"] = json!({"type":"direct"});
+        let RouterError::FidelityError(error) = encode_request(&replay, &policy).unwrap_err()
+        else {
+            panic!("expected a refusal to discard custom tool caller metadata")
+        };
+        assert_eq!(error.issues[0].path, format!("$.input[{index}]"));
+        assert_eq!(error.issues[0].fidelity, Fidelity::Unsupported);
+    }
+}
+
+#[test]
+fn gemini_rejects_ambiguous_call_ids_within_one_turn() {
+    let policy = policy("vertex", "google.generate-content");
+    let patch = json!({"functionCall":{"id":"a","name":"patch","args":{"input":"edit"}}});
+    let lookup = json!({"functionCall":{"id":"a","name":"lookup","args":{"key":"x"}}});
+    let packet = |parts: Value| json!({"candidates":[{"content":{"role":"model","parts":parts}}]});
+    let both = packet(json!([patch, lookup]));
+    assert!(
+        decode_response(&both, &policy, "invented")
+            .unwrap_err()
+            .to_string()
+            .contains("duplicate Gemini call ID")
+    );
+    let mut decoder = NativeStreamDecoder::new(policy, "invented".into());
+    decoder.push(&packet(json!([patch]))).unwrap();
+    assert!(
+        decoder
+            .push(&packet(json!([lookup])))
+            .unwrap_err()
+            .to_string()
+            .contains("duplicate Gemini call ID")
+    );
+}
+
+#[test]
+fn google_projects_only_declared_custom_calls_and_requires_one_string() {
+    let policy = policy("vertex", "google.generate-content");
+    let request = json!({"fidelity":"best_effort","tools":[
+        {"type":"custom","name":"patch"},{"type":"function","name":"lookup"}
+    ]});
+    let project = |args: Value| -> Result<Value, RouterError> {
+        let packet = json!({"candidates":[{"content":{"role":"model","parts":[
+            {"functionCall":{"name":"patch","args":args},"thoughtSignature":"c2ln"},
+            {"functionCall":{"name":"lookup","args":{"key":"value"}},"thoughtSignature":"c2ln"}
+        ]},"finishReason":"STOP"}]});
+        let mut response = decode_response(&packet, &policy, "invented").unwrap();
+        let ordinary = response["output"][1].clone();
+        project_native_response(&mut response, &policy.provider, &policy.dialect, &request)?;
+        assert_eq!(response["output"][1], ordinary);
+        assert_eq!(ordinary["providerState"][0]["signature"], "c2ln");
+        Ok(response["output"][0].clone())
+    };
+    let call = project(json!({"input":"edit"})).unwrap();
+    assert_eq!(call["type"], "custom_tool_call");
+    assert_eq!(call["input"], "edit");
+    assert!(call.get("arguments").is_none());
+    assert!(call.get("providerState").is_none());
+    for args in [
+        json!({}),
+        json!({"input":3}),
+        json!({"input":"edit","extra":true}),
+    ] {
+        let RouterError::FidelityError(error) = project(args).unwrap_err() else {
+            panic!("expected custom call argument refusal")
+        };
+        assert_eq!(error.issues[0].path, "$.output.arguments");
+    }
 }
 
 #[test]

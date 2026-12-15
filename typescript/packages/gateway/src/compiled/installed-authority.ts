@@ -5,16 +5,16 @@ import { validateCompiledProviderConfiguration, assertCatalogueUpstreamCapabilit
 
 import { getInstalledRuntime } from '@tokedex/provider-runtime-assets/installed-runtime';
 import { getInstalledAuthoring, getSupportedCataloguePredecessors, isInstalledAuthoringBuildValidated } from '@tokedex/provider-runtime-assets/installed-authoring';
-import { getInstalledComposition, attachInstalledRouters, getInstalledRouterPlan, installedRouterDefinitions } from '@tokedex/provider-runtime-assets/trusted-composition';
+import { getInstalledComposition, attachInstalledRouters, frozenModelMetadata, getInstalledRouterPlan, installedRouterDefinitions, restoreInstalledGroupPlan } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { isDeepStrictEqual } from 'node:util';
 import { createAdminConfiguration, type CreatedAdminConfiguration } from './admin-configuration.js';
 import type { CompiledGatewayAuthority } from './from-store.js';
 import type { AdmittedCompiledGroupPlan, CompiledEngineOptions } from '@tokedex/engine';
 import type { ModelMetadataIndex } from '@tokedex/provider-configuration/model-metadata';
 import type { CompiledProviderConfiguration, UpstreamCapabilityAuthority } from '@tokedex/provider-configuration';
-import { compileStoredAuthoring, takeBuildCompiledAuthoring, type CompiledGatewayAuthoring, type InstalledMemberRoots } from './authoring.js';
+import { compileStoredAuthoring, takeBuildCompiledAuthoring, takeInstalledCapabilityAuthority, type CompiledGatewayAuthoring, type InstalledMemberRoots } from './authoring.js';
 import { isObject } from '../config/parse.js';
-import { preparedAdminConfiguration } from './admin-lifecycle.js';
+import { preparedAdminAuthority } from './admin-lifecycle.js';
 import { modelAddedAtIndex } from './model-added-at.js';
 import { providerNameIndex } from './provider-names.js';
 import type { StoreState } from '../config/store-state.js';
@@ -54,6 +54,8 @@ export interface InstalledCompiledGatewayAuthoritySources {
 
   /** Built on first admission, not when the authority is created. */
   readonly composition: () => InstalledComposition;
+  /** The Group admission of `compiled` itself under `composition`, when the package build recorded one for these bytes. */
+  readonly groups?: (composition: InstalledComposition) => AdmittedCompiledGroupPlan | undefined;
   /** The built-in routers served beside the catalogue's own Groups, when the authority has any. */
   readonly routers?: {
     readonly definitions: () => NonNullable<InstalledCompiledGatewayAuthority['detachedRouters']>;
@@ -94,10 +96,13 @@ export function createInstalledCompiledGatewayAuthority(): InstalledCompiledGate
   // The admission still derives the closure with no operator intent and compares what it compiles to with the
   // installed document; the build's proof stands only for the compile of a closure that is the authoring itself.
   if (isInstalledAuthoringBuildValidated()) takeBuildCompiledAuthoring({ authoring, compiled: runtime.compiled });
+  takeInstalledCapabilityAuthority({ behaviorRegistryDigest: runtime.registries.behaviorContract.contentDigest,
+    adapterRegistryDigest: runtime.registries.adapter.contentDigest, authority: () => getInstalledComposition().behaviors });
   installed = branded(composeInstalled({
     compiled: runtime.compiled,
     authoring,
     composition: getInstalledComposition,
+    groups: restoreInstalledGroupPlan,
     routers: { definitions: installedRouterDefinitions, plan: getInstalledRouterPlan, attach: attachInstalledRouters },
   }, true, getSupportedCataloguePredecessors()));
   return installed;
@@ -117,7 +122,7 @@ export function composeFixtureInstalledAuthority(sources: InstalledCompiledGatew
 function composeInstalled(sources: InstalledCompiledGatewayAuthoritySources, immutableRegistrations: boolean, cataloguePredecessors?: InstalledCompiledGatewayAuthority['cataloguePredecessors']): InstalledCompiledGatewayAuthority {
   const { routers } = sources;
   let admitted: ReturnType<typeof admitInstalledAuthority> | undefined;
-  const get = () => admitted ??= admitInstalledAuthority(sources.compiled, sources.authoring, sources.composition(), immutableRegistrations, routers);
+  const get = () => admitted ??= admitInstalledAuthority(sources.compiled, sources.authoring, sources.composition(), immutableRegistrations, routers, sources.groups);
   const admitInput = (input: unknown, authoring?: CompiledGatewayAuthoring) => get().admit(input, authoring);
   const authority = {
     ...(routers === undefined ? {} : { detachedRouters: freeze(routers.definitions()) }),
@@ -154,33 +159,8 @@ function freezeInstalledRegistrations(compiled: CompiledProviderConfiguration, c
     composition.validator, composition.modelGroupStrategies, composition.modelMetadata]) freeze(registry);
 }
 
-function freezeInstalledMetadata(metadata: ModelMetadataIndex): ModelMetadataIndex {
-  const values = new WeakSet<object>();
-  const readPrice = metadata.price;
-  const readSources = metadata.sources;
-  const readSchedule = metadata.schedule;
-  const readIntelligence = metadata.intelligence;
-  const readCostPerTask = metadata.costPerTask;
-  const readTimePerTask = metadata.timePerTask;
-  const readVariants = metadata.variants;
-  freeze(metadata);
-  return Object.freeze({
-    modelMetadataContentDigest: metadata.modelMetadataContentDigest,
-    priceLedgerDigest: metadata.priceLedgerDigest,
-    publishedMetrics: freeze(structuredClone(metadata.publishedMetrics)),
-    rankingAsOf: metadata.rankingAsOf,
-    price: (endpointId: string) => freeze(readPrice.call(metadata, endpointId), values),
-    sources: (endpointId: string) => freeze(readSources.call(metadata, endpointId), values),
-    schedule: (endpointId: string) => freeze(readSchedule.call(metadata, endpointId), values),
-    intelligence: (modelId: string, variantId: string) => freeze(readIntelligence.call(metadata, modelId, variantId), values),
-    costPerTask: (modelId: string, variantId: string) => freeze(readCostPerTask.call(metadata, modelId, variantId), values),
-    timePerTask: (modelId: string, variantId: string) => freeze(readTimePerTask.call(metadata, modelId, variantId), values),
-    variants: (modelId: string) => freeze(readVariants.call(metadata, modelId), values),
-  });
-}
-
 function admitInstalledAuthority(installedCompiled: CompiledProviderConfiguration, authoring: CompiledGatewayAuthoring, sourceComposition: InstalledComposition, immutableRegistrations: boolean,
-  routers: InstalledCompiledGatewayAuthoritySources['routers']) {
+  routers: InstalledCompiledGatewayAuthoritySources['routers'], installedGroups: InstalledCompiledGatewayAuthoritySources['groups']) {
   const memberRoots = routers === undefined ? undefined : (() => {
     const { catalogueDigest, tenantConfigurationDigest: tenantDigest } = installedCompiled.revisionInputs;
     const members = Object.freeze([...new Set(routers.plan().modelGroups.flatMap((router) =>
@@ -190,7 +170,7 @@ function admitInstalledAuthority(installedCompiled: CompiledProviderConfiguratio
   })();
   const behaviors = sourceComposition.behaviors;
   const reusePlans = immutableRegistrations && isImmutableUpstreamCapabilityAuthority(behaviors);
-  const modelMetadata = reusePlans ? freezeInstalledMetadata(sourceComposition.modelMetadata) : sourceComposition.modelMetadata;
+  const modelMetadata = reusePlans ? frozenModelMetadata(sourceComposition.modelMetadata) : sourceComposition.modelMetadata;
   const plans = new WeakMap<CompiledProviderConfiguration, AdmittedCompiledGroupPlan>();
   const validated = new WeakSet<CompiledProviderConfiguration>();
   const installedValidator = memberRoots !== undefined ? {
@@ -262,7 +242,8 @@ function admitInstalledAuthority(installedCompiled: CompiledProviderConfiguratio
       let plan = plans.get(compiled);
       if (plan === undefined) {
         freezeInstalledRegistrations(compiled, planComposition);
-        plan = admitCompiledGroups(compiled, planComposition);
+        // The installed document's Groups were admitted by the package build, under these same registries.
+        plan = (input === installedCompiled ? installedGroups?.(planComposition) : undefined) ?? admitCompiledGroups(compiled, planComposition);
         if (routers !== undefined) {
           if (compiled.contentDigest === installedCompiled.contentDigest) plan = routers.attach(plan);
           else {
@@ -334,8 +315,8 @@ function admitInstalledAuthority(installedCompiled: CompiledProviderConfiguratio
   // and choose their own returned authority, even for an owned preparation.
   const resolve = (state: StoreState, owner: InstalledCompiledGatewayAuthority['admit']): CompiledGatewayAuthority => {
     if (state.adminConfiguration !== undefined && state.compiledAuthoring !== undefined) {
-      const prepared = preparedAdminConfiguration({ adminConfiguration: state.adminConfiguration, compiledAuthoring: state.compiledAuthoring }, { authoring, admit: owner });
-      if (prepared !== undefined) return prepared.authority;
+      const prepared = preparedAdminAuthority({ adminConfiguration: state.adminConfiguration, compiledAuthoring: state.compiledAuthoring }, { authoring, admit: owner });
+      if (prepared !== undefined) return prepared;
     }
     return state.compiledAuthoring === undefined
       ? authority

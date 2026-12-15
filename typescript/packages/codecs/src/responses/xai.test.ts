@@ -226,6 +226,14 @@ describe('xAI Responses wire differences', () => {
   const base: CanonicalResponseRequest = { model: 'grok-4.6', input: 'hi' };
   const asked: CanonicalResponseRequest = { ...base, include: ['reasoning.encrypted_content'] };
 
+  it('encodes the approved automatic search alongside client tools without forwarding cache controls', () => {
+    const request = { ...base, fidelity: 'best_effort', tools: [{ type: 'function', name: 'shell' }, { type: 'web_search' }] } as const;
+    const report = analyzeXaiResponsesRequest(request, XAI_RESPONSES_PROFILE, 'best_effort');
+    assert.notEqual(report.fidelity, 'unsupported');
+    assert.deepEqual(encodeXaiResponsesRequest(request, egress('best_effort'))['tools'], request.tools);
+    assert.equal(analyzeXaiResponsesRequest({ ...request, toolChoice: 'required' }, XAI_RESPONSES_PROFILE, 'best_effort').fidelity, 'unsupported');
+  });
+
   // xAI returns encrypted reasoning without the include on some models, so
   // the router always asks and passes it on only when the client did.
   for (const [label, include, sent, disclosed] of [

@@ -93,7 +93,6 @@ test("ordinary and phased Copilot compaction retain the same output-token budget
           efforts: [],
           adaptiveThinking: false,
           reasoningSummary: "none",
-          subAgents: false,
         },
       },
       tool,

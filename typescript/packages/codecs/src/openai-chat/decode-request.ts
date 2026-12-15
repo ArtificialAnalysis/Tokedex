@@ -13,10 +13,11 @@ import {
   type ToolChoice,
   type ToolDef,
 } from '@tokedex/core';
-import type { CanonicalResponseRequest, JsonObject } from '@tokedex/core/ir';
+import type { CanonicalResponseRequest, JsonObject, WebSearchTool } from '@tokedex/core/ir';
 import { assertWireRequestBounds, parseWireRequestEnvelope, WireParseError } from '../shared/errors.js';
 import { CHAT_REASONING_ECHO_EXTENSION } from './provider-canonical.js';
 import { chatReasoningDetailItems } from './reasoning-details.js';
+import { chatCitationEcho } from './web-search.js';
 import { chatMessageItems } from './canonical.js';
 import { reasoningOrigin } from '../shared/reasoning-origin.js';
 import { createCanonicalIdGenerator, type InputItem } from '@tokedex/core/ir';
@@ -92,6 +93,9 @@ const CANONICAL_KEYS: ReadonlySet<string> = new Set([
   'stream_options',
   'tools',
   'tool_choice',
+  // The public canonical bridge consumes Chat's hosted tool separately from
+  // the flat SDK's function definitions.
+  'web_search_options',
   'response_format',
   'reasoning_effort',
   'prompt_cache_key',
@@ -181,7 +185,8 @@ export function hasUnrepresentableAssistantFields(body: unknown): boolean {
   const admittedFunction = new Set(['name', 'arguments']);
   return body['messages'].some((message) => {
     if (!isObject(message) || message['role'] !== 'assistant') return false;
-    if (Object.keys(message).some((key) => !admitted.has(key))) return true;
+    if (Object.keys(message).some((key) => !admitted.has(key)
+      && !(key === 'annotations' && chatCitationEcho(message[key], message['content'])))) return true;
     const content = message['content'];
     if (Array.isArray(content) && content.some((part) => {
       if (!isObject(part)) return true;
@@ -280,6 +285,25 @@ function customToolFormat(format: JsonObject): JsonObject {
   return rest['type'] === 'grammar' && isObject(grammar) ? { ...jsonObject(grammar, '$.grammar'), ...rest } : format;
 }
 
+function chatWebSearch(options: unknown): WebSearchTool {
+  if (!isObject(options) || Object.keys(options).some((key) => key !== 'search_context_size' && key !== 'user_location'))
+    bad('"web_search_options" must be an object with only search_context_size and user_location');
+  const size = options['search_context_size'];
+  if (size !== undefined && size !== 'low' && size !== 'medium' && size !== 'high')
+    bad('"web_search_options.search_context_size" must be low, medium or high');
+  const tool: WebSearchTool = { type: 'web_search', ...(size === undefined ? {} : { searchContextSize: size }) };
+  const location = options['user_location'];
+  if (location == null) return tool;
+  // Chat nests the location one level deeper than Responses. Keep every
+  // supplied option so unsupported controls never become unrestricted search.
+  if (!isObject(location) || location['type'] !== 'approximate'
+    || Object.keys(location).some((key) => key !== 'type' && key !== 'approximate')
+    || !isObject(location['approximate']) || Object.entries(location['approximate']).some(([key, value]) =>
+      !['city', 'region', 'country', 'timezone'].includes(key) || !isString(value)))
+    bad('"web_search_options.user_location" must specify an approximate location');
+  return { ...tool, userLocation: { type: 'approximate', ...jsonObject(location['approximate'], '$.web_search_options.user_location.approximate') } };
+}
+
 /**
  * A gateway's public Chat request: the request-level ingress fact, and
  * each reasoning item marked as the client's echo, which only a host that takes
@@ -346,6 +370,9 @@ export function withChatPublicIngress(request: CanonicalResponseRequest, body: u
     const choice = body['tool_choice'];
     if (isObject(choice) && choice['type'] === 'custom' && isObject(choice['custom']) && isString(choice['custom']['name'])) {
       request = { ...request, toolChoice: { type: 'custom', name: choice['custom']['name'] } };
+    }
+    if (body['web_search_options'] != null) {
+      request = { ...request, tools: [...(request.tools ?? []), chatWebSearch(body['web_search_options'])] };
     }
   }
   const ingress = chatPublicIngress(body);

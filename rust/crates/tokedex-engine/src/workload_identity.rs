@@ -4,8 +4,9 @@
 //! Held to `conformance/vectors/workload-identity/minting.json`, whose note
 //! states every rule. A token is served until its soft deadline; then the
 //! source is read again and its token exchanged, behind the request while the
-//! held token is still valid. An unchanged identity token is not exchanged
-//! again while the token it minted is held. Without a valid token, every
+//! held token is still valid, even when the identity token is unchanged. Only a
+//! single-use exchange keeps the held token while its identity token is
+//! unchanged, since that identity token cannot be sent again. Without a valid token, every
 //! attempt exchanges, no sooner than ten seconds after the last, and until
 //! then the last attempt's failure answers again. Concurrent requests share
 //! one exchange. An upstream refusal of a minted token never evicts it.
@@ -25,10 +26,13 @@ use tokio::task::JoinHandle;
 use zeroize::Zeroizing;
 
 /// The reviewed exchanges a principal can name.
+// Each variant is its exchange's wire name.
+#[allow(clippy::enum_variant_names)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Exchange {
     OpenAiTokenExchange,
     AnthropicJwtBearer,
+    EntraClientAssertion,
 }
 
 impl Exchange {
@@ -36,6 +40,7 @@ impl Exchange {
         match self {
             Self::OpenAiTokenExchange => "openai-token-exchange",
             Self::AnthropicJwtBearer => "anthropic-jwt-bearer",
+            Self::EntraClientAssertion => "entra-client-assertion",
         }
     }
     // Each id beside `source`, by its principal field name, and the token request field it is sent as.
@@ -51,6 +56,8 @@ impl Exchange {
                 ("organizationId", "organization_id"),
                 ("federationRuleId", "federation_rule_id"),
             ],
+            // https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow; the tenant id goes in the token endpoint's path.
+            Self::EntraClientAssertion => &[("tenantId", "tenant"), ("clientId", "client_id")],
         }
     }
     fn optional(self) -> &'static [(&'static str, &'static str)] {
@@ -61,26 +68,31 @@ impl Exchange {
                 ("serviceAccountId", "service_account_id"),
                 ("workspaceId", "workspace_id"),
             ],
+            Self::EntraClientAssertion => &[],
         }
+    }
+    // A field that goes into a URL has its own, narrower pattern.
+    fn guid_field(self, name: &str) -> bool {
+        matches!(self, Self::EntraClientAssertion) && matches!(name, "tenantId" | "clientId")
     }
     fn fields(self) -> impl Iterator<Item = &'static (&'static str, &'static str)> {
         self.required().iter().chain(self.optional())
     }
     // Refresh skew before the hard deadline, at most half the token's lifetime:
-    // OpenAI's own SDK refreshes 1200 s early. Anthropic refreshes at half its
+    // OpenAI's own SDK refreshes 1200 s early, and Entra takes the same. Anthropic refreshes at half its
     // token's life, so a failed refresh still meets the next rotation of a
     // single-use identity token.
     fn refresh_skew_ms(self) -> Option<i128> {
         match self {
-            Self::OpenAiTokenExchange => Some(1_200_000),
+            Self::OpenAiTokenExchange | Self::EntraClientAssertion => Some(1_200_000),
             Self::AnthropicJwtBearer => None,
         }
     }
-    // OpenAI documents at most an hour.
+    // OpenAI documents at most an hour; Entra 60 to 90 minutes, so 24 h only bounds a bad answer.
     fn max_lifetime_ms(self) -> i128 {
         match self {
             Self::OpenAiTokenExchange => 3_600_000,
-            Self::AnthropicJwtBearer => 24 * 3_600_000,
+            Self::AnthropicJwtBearer | Self::EntraClientAssertion => 24 * 3_600_000,
         }
     }
     // Anthropic accepts an identity token carrying a `jti` once per issuer.
@@ -109,6 +121,11 @@ pub(crate) enum Federation {
         /// The `anthropic-beta` value Anthropic requires on API calls made with a minted token.
         anthropic_beta: &'static str,
     },
+    /// The token endpoint holds `{tenantId}`, which the principal's tenant id fills.
+    EntraClientAssertion {
+        /// The scope the minted token is for. Deployments with one scope share a token.
+        scope: &'static str,
+    },
 }
 
 impl Federation {
@@ -116,12 +133,36 @@ impl Federation {
         match self {
             Self::OpenAiTokenExchange => Exchange::OpenAiTokenExchange,
             Self::AnthropicJwtBearer { .. } => Exchange::AnthropicJwtBearer,
+            Self::EntraClientAssertion { .. } => Exchange::EntraClientAssertion,
+        }
+    }
+    pub(crate) fn scope(self) -> Option<&'static str> {
+        match self {
+            Self::EntraClientAssertion { scope } => Some(scope),
+            Self::OpenAiTokenExchange | Self::AnthropicJwtBearer { .. } => None,
         }
     }
 }
 
-/// The reviewed bindings, by trusted implementation.
-pub(crate) const BINDINGS: [(&str, Binding); 2] = [
+// Microsoft Entra: client credentials with a federated client assertion. The v1 API and Claude in Microsoft Foundry
+// both take an Entra token for https://ai.azure.com/.default as a Bearer token:
+// https://learn.microsoft.com/en-us/azure/ai-foundry/openai/api-version-lifecycle,
+// https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry
+const fn entra(origin: &'static str) -> Binding {
+    Binding {
+        provider_id: "azure",
+        origin,
+        token_endpoint: "https://login.microsoftonline.com/{tenantId}/oauth2/v2.0/token",
+        reference: "AZURE_WORKLOAD_IDENTITY",
+        federation: Federation::EntraClientAssertion {
+            scope: "https://ai.azure.com/.default",
+        },
+    }
+}
+
+/// The reviewed bindings, by trusted implementation. Azure: one Entra token
+/// serves the Foundry resource's Chat, Responses and Messages routes.
+pub(crate) const BINDINGS: [(&str, Binding); 5] = [
     (
         "openai.direct",
         Binding {
@@ -143,6 +184,18 @@ pub(crate) const BINDINGS: [(&str, Binding); 2] = [
                 anthropic_beta: "oauth-2025-04-20",
             },
         },
+    ),
+    (
+        "azure.openai-compatible",
+        entra("https://{resource}.services.ai.azure.com/openai"),
+    ),
+    (
+        "azure.responses",
+        entra("https://{resource}.services.ai.azure.com/openai"),
+    ),
+    (
+        "azure.messages",
+        entra("https://{resource}.services.ai.azure.com/anthropic"),
     ),
 ];
 
@@ -170,6 +223,18 @@ pub(crate) struct Principal {
 
 fn valid_id(value: &str) -> bool {
     (1..=256).contains(&value.len()) && value.bytes().all(|b| (0x21..=0x7e).contains(&b))
+}
+
+fn valid_guid(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() == 36
+        && bytes.iter().enumerate().all(|(index, b)| {
+            if matches!(index, 8 | 13 | 18 | 23) {
+                *b == b'-'
+            } else {
+                b.is_ascii_hexdigit()
+            }
+        })
 }
 
 fn valid_source(value: &str) -> bool {
@@ -213,6 +278,8 @@ pub(crate) fn parse_principal(exchange: Exchange, text: &str) -> Result<Principa
             .filter(|value| {
                 if name == "source" {
                     valid_source(value)
+                } else if exchange.guid_field(name) {
+                    valid_guid(value)
                 } else {
                     valid_id(value)
                 }
@@ -428,6 +495,7 @@ impl Minter {
             scope,
             binding.federation.exchange().name(),
             binding.token_endpoint,
+            binding.federation.scope(),
             binding.reference,
             digest(&identity.to_string())
         ])
@@ -604,8 +672,10 @@ impl Minter {
         let assertion = Arc::new(Zeroizing::new(trimmed.to_owned()));
         drop(read);
         let from = digest(&assertion);
-        // The held token was minted from this identity token: nothing new to exchange.
-        if let Some(held) = lock(entry).token.clone()
+        let single_use = binding.federation.exchange().single_use();
+        // A single-use exchange cannot send this identity token again, so the token it minted is kept.
+        if single_use
+            && let Some(held) = lock(entry).token.clone()
             && held.from == from
             && self.now() < held.hard_at
         {
@@ -619,7 +689,6 @@ impl Minter {
         if sent_at >= deadline {
             return failed(ExchangeFailure::Timeout, Some(sent_at), Some(assertion));
         }
-        let single_use = binding.federation.exchange().single_use();
         if single_use {
             let mut state = lock(&self.0.state);
             let at = self.now() as f64;
@@ -645,13 +714,17 @@ impl Minter {
             // Reserved before it is sent, so no other principal on this source sends it meanwhile.
             used.insert(from.clone(), spent_until(&assertion));
         }
-        let (headers, body) = request(principal, &assertion);
+        let (url, headers, body) = request(binding, principal, &assertion);
         let result = match post_token_request(
             self.0.transport.clone(),
-            binding.token_endpoint,
+            &url,
             headers,
             body,
             remaining(sent_at),
+            matches!(
+                binding.federation.exchange(),
+                Exchange::EntraClientAssertion
+            ),
         )
         .await
         {
@@ -668,7 +741,7 @@ impl Minter {
         if single_use
             && matches!(
                 result,
-                Err(ExchangeFailure::Status(_) | ExchangeFailure::Redirect)
+                Err(ExchangeFailure::Status(..) | ExchangeFailure::Redirect)
             )
             && let Some(used) = lock(&self.0.state).spent.get_mut(&principal.source)
         {
@@ -708,20 +781,54 @@ fn spent_until(assertion: &str) -> f64 {
 const ANTHROPIC_OAUTH_BETA: &str = "oauth-2025-04-20";
 const ANTHROPIC_FEDERATION_BETA: &str = "oidc-federation-2026-04-01";
 
-fn request(principal: &Principal, assertion: &str) -> (BTreeMap<String, String>, Value) {
+fn request(
+    binding: &Binding,
+    principal: &Principal,
+    assertion: &str,
+) -> (String, BTreeMap<String, String>, Value) {
+    let id = |name: &str| {
+        principal
+            .ids
+            .iter()
+            .find(|(field, _)| *field == name)
+            .map_or("", |(_, id)| id.as_str())
+    };
     let mut headers = BTreeMap::from([
         ("content-type".to_owned(), "application/json".to_owned()),
         ("accept".to_owned(), "application/json".to_owned()),
     ]);
-    let mut body = match principal.exchange {
-        Exchange::AnthropicJwtBearer => {
+    let mut body = match binding.federation {
+        Federation::EntraClientAssertion { scope } => {
+            let tenant: String =
+                url::form_urlencoded::byte_serialize(id("tenantId").as_bytes()).collect();
+            headers.insert(
+                "content-type".into(),
+                "application/x-www-form-urlencoded".into(),
+            );
+            let form = url::form_urlencoded::Serializer::new(String::new())
+                .append_pair("client_id", id("clientId"))
+                .append_pair("scope", scope)
+                .append_pair("grant_type", "client_credentials")
+                .append_pair(
+                    "client_assertion_type",
+                    "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+                )
+                .append_pair("client_assertion", assertion)
+                .finish();
+            return (
+                binding.token_endpoint.replace("{tenantId}", &tenant),
+                headers,
+                Value::String(form),
+            );
+        }
+        Federation::AnthropicJwtBearer { .. } => {
             headers.insert(
                 "anthropic-beta".into(),
                 [ANTHROPIC_OAUTH_BETA, ANTHROPIC_FEDERATION_BETA].join(","),
             );
             json!({"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": assertion})
         }
-        Exchange::OpenAiTokenExchange => json!({
+        Federation::OpenAiTokenExchange => json!({
             "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
             "subject_token": assertion,
             "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
@@ -732,7 +839,7 @@ fn request(principal: &Principal, assertion: &str) -> (BTreeMap<String, String>,
             body[*wire] = Value::String(id.clone());
         }
     }
-    (headers, body)
+    (binding.token_endpoint.to_owned(), headers, body)
 }
 
 fn safe_integer(value: &Value) -> Option<i128> {

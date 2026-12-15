@@ -2,7 +2,8 @@
   "schemaVersion": "router-definitions.v1",
   "preferredAddresses": {
     "aa-release:deepseek-v4-1-flash-1017": "deepseek/deepseek-v4.1-flash-1017",
-    "aa-release:glm-5-3": "z-ai/glm-5.3"
+    "aa-release:glm-5-3": "z-ai/glm-5.3",
+    "aa-release:kimi-k3-1-pro": "moonshotai/kimi-k3.1-pro"
   },
   "heldModels": [
     { "modelId": "aa-release:claude-4-5-haiku", "reason": "Router membership derived before its own-cell recordings; recording follows." },
@@ -16,7 +17,8 @@
     { "modelId": "aa-release:gpt-6-2-sol", "reason": "Router membership derived before its own-cell recordings; recording follows." },
     { "modelId": "aa-release:gpt-6-astra", "reason": "Router membership derived before its own-cell recordings; recording follows." },
     { "modelId": "aa-release:gpt-6-sol", "reason": "Router membership waits for the protected agent and transcript recordings." },
-    { "modelId": "aa-release:mistral-large-4", "reason": "Router membership derived before its own-cell recordings; recording follows." }
+    { "modelId": "aa-release:mistral-large-4", "reason": "Router membership derived before its own-cell recordings; recording follows." },
+    { "modelId": "aa-release:muse-ember-1-1", "reason": "Strict Chat refuses every answer: Meta returns its thinking only as redacted_thinking, which Chat cannot carry until the gateway holds it for Chat clients." }
   ],
   "definitions": [
     {

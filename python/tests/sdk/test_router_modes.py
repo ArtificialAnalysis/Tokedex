@@ -73,6 +73,93 @@ def _address(provider_id: str, operation: str) -> tuple[str, Json]:
     raise AssertionError("Expected a reviewed native Batch route")
 
 
+async def test_embedded_batch_preflights_search_in_every_item_before_upload() -> None:
+    model, deployment = _address("anthropic", "anthropic.messages")
+    sent: list[str] = []
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request.url.path)
+        return httpx2.Response(200, json={"id": "batch_fixture", "processing_status": "ended"})
+
+    body: Json = {"max_tokens": 10, "messages": [{"role": "user", "content": "hi"}]}
+    search = {"type": "web_search_20250305", "name": "web_search"}
+    async with (
+        httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as http,
+        AsyncRouter(
+            credentials={deployment["credentialResolverRef"]["reference"]: "fixture-key"},
+            batch_receipt_secret="fixture-batch-receipt",
+            http_client=http,
+        ) as router,
+    ):
+        with pytest.raises(BatchClientError, match="Choose a compatible model") as error:
+            await router.batches.create(
+                model=model,
+                operation="messages",
+                items=[
+                    BatchItem(custom_id="first", body=body),
+                    BatchItem(custom_id="last", body={**body, "tools": [search]}),
+                ],
+            )
+        assert (error.value.status, error.value.code) == (422, "unsupported")
+    assert not sent
+
+
+async def test_responses_batch_inspects_direct_and_configured_tool_lists() -> None:
+    model, deployment = _address("openai", "openai.responses")
+    sent: list[str] = []
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request.url.path)
+        if request.url.path.endswith("/files"):
+            return httpx2.Response(200, json={"id": "fixture-file"})
+        return httpx2.Response(200, json={"id": "fixture-batch", "status": "validating"})
+
+    search = [{"type": "web_search", "external_web_access": False}]
+    nested: Json = {
+        "type": "namespace",
+        "name": "research",
+        "tools": search,
+        "config": {"tools": []},
+    }
+    declarations: list[Json] = [
+        {"tools": [{"type": "namespace", "tools": search}]},
+        {"tools": [{"type": "namespace", "config": {"tools": search}}]},
+        {"tools": [nested]},
+        {"tools": [{"type": "namespace", "tools": [], "config": {"tools": search}}]},
+        {"tools": [{"type": "tool_search", "config": {"tools": search}}]},
+        {"tools": [{"type": "deferred", "tools": search}]},
+        {"tool_choice": {"type": "allowed_tools", "tools": search, "config": {"tools": []}}},
+        {"tool_choice": {"type": "allowed_tools", "tools": [], "config": {"tools": search}}},
+        {"input": [{"type": "additional_tools", "tools": [nested]}]},
+        {"instructions": [{"type": "tool_search_output", "tools": [nested]}]},
+    ]
+    plain = BatchItem(custom_id="first", body={"input": "hi"})
+    async with (
+        httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as http,
+        AsyncRouter(
+            credentials={deployment["credentialResolverRef"]["reference"]: "fixture-key"},
+            batch_receipt_secret="fixture-batch-receipt",
+            http_client=http,
+        ) as router,
+    ):
+        for declaration in declarations:
+            last = BatchItem(custom_id="last", body={"input": "hi", **declaration})
+            with pytest.raises(BatchClientError, match="Choose a compatible model") as error:
+                await router.batches.create(model=model, operation="responses", items=[plain, last])
+            assert (error.value.status, error.value.code) == (422, "unsupported"), declaration
+        assert not sent
+
+        # Client function names and schema examples are never hosted declarations.
+        local = {"type": "function", "name": "web_search", "parameters": {"examples": search}}
+        tools: list[Json] = [
+            {"type": "tool_search"},
+            {"type": "namespace", "config": {"name": "local", "tools": [local]}},
+        ]
+        item = BatchItem(custom_id="client", body={"input": "hi", "tools": tools})
+        await router.batches.create(model=model, operation="responses", items=[plain, item])
+        assert sent == ["/v1/files", "/v1/batches"]
+
+
 async def test_embedded_batch_create_inherits_and_can_override_router_provider_pin() -> None:
     model, deployment = _address("anthropic", "anthropic.messages")
     sent: list[str] = []

@@ -3,6 +3,7 @@ import { test } from "vitest";
 
 import {
   assertFidelityRules,
+  cachedSearchRefusal,
   FIDELITY_RULES,
   isExpectedClientLimitation,
   isExpectedFidelityRejection,
@@ -80,6 +81,79 @@ const summaryRefused: DispositionRow = {
   target_kind: "gateway-compiled",
   target_runtime: "compiled",
 };
+
+test("search admission supersedes older refusals and requires the matching request, complete error and no provider exchange", () => {
+  const rules = [
+    SUMMARY_REFUSAL,
+    cachedSearchRefusal(
+      {
+        client: "codex-cli",
+        protocol: "responses",
+        scenario: "agent-tool-turn",
+        slug: summaryRefused.slug!,
+        fidelity: "strict",
+      },
+      "gateway-compiled",
+    ),
+  ];
+  const error = {
+    code: "unsupported",
+    type: "invalid_request_error",
+    message:
+      "This route cannot preserve the requested web search. Choose a compatible model or turn off web search in your client if it supports that option.",
+  };
+  const answer = {
+    path: "/v1/responses",
+    status: 422,
+    completed: true,
+    cachedWebSearch: true,
+    error_body: JSON.stringify({ error }),
+  } as const;
+  const row: DispositionRow = {
+    ...summaryRefused,
+    reason: error.message,
+    serving_deployment_answered: false,
+    provider_dispatched: false,
+    proxy_model_requests: 1,
+    proxy_answers: [answer],
+    proxy_error_status: 422,
+    proxy_error_code: error.code,
+  };
+  assert.equal(
+    integrationDisposition(row, rules).outcome,
+    "expected_public_contract_rejection",
+  );
+  assert.equal(integrationDisposition(summaryRefused, rules).green, false);
+  const changes: Partial<DispositionRow>[] = [
+    { provider_dispatched: true },
+    { provider_dispatched: "unknown" },
+    { serving_deployment_answered: true },
+    { proxy_model_requests: 2 },
+    { proxy_error_code: "wrong" },
+    { proxy_answers: [answer, answer] },
+    { proxy_answers: [{ ...answer, status: 400 }] },
+    { proxy_answers: [{ ...answer, path: "/v1/chat/completions" }] },
+    { proxy_answers: [{ ...answer, completed: false }] },
+    { proxy_answers: [{ ...answer, cachedWebSearch: undefined }] },
+    { proxy_answers: [{ ...answer, error_body: error.message }] },
+    ...[{ code: "wrong" }, { message: "other" }, { type: "other" }].map(
+      (change) => ({
+        proxy_answers: [
+          {
+            ...answer,
+            error_body: JSON.stringify({ error: { ...error, ...change } }),
+          },
+        ],
+      }),
+    ),
+  ];
+  for (const change of changes)
+    assert.equal(
+      integrationDisposition({ ...row, ...change }, rules).green,
+      false,
+      JSON.stringify(change),
+    );
+});
 
 test("a compiled admission refusal a public-reason rule names is an expected refusal, and nothing else is", () => {
   const rules = [SUMMARY_REFUSAL];

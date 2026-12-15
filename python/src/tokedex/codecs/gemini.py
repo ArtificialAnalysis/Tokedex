@@ -8,6 +8,7 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from tokedex.codecs.hosted_search import refuse_hosted_search
 from tokedex.codecs.native_wire import provider_body, validate_wire
 from tokedex.core._internal.json import is_array, is_object
 from tokedex.core.ir import (
@@ -250,6 +251,7 @@ def decode_request(body: Json, model: str, stream: bool, v2: bool) -> Json:
     """Admit the route's generateContent grammar and normalize its public controls."""
     assert_json_structure_bounds(body)
     body = provider_body(body)
+    refuse_hosted_search(body)
     validate_wire("GeminiRequest", body)
     result: Json = {
         "model": model,

@@ -1222,6 +1222,7 @@ class ChatCompletionMessage(WireModel):
     reasoning_content: Union[str, None] = None
     tool_calls: Union[list[WirePublicWireToolCall], None] = None
     reasoning_details: Union[list[WireChatReasoningDetail], None] = None
+    annotations: Union[list[WireChatUrlCitation], None] = None
 
 
 WirePublicWireToolCall: TypeAlias = Union["WireWireToolCall", "ChatCustomToolCall"]
@@ -1298,6 +1299,22 @@ class WireChatReasoningDetailTokedex(WireModel):
     model: str
 
 
+class WireChatUrlCitation(WireModel):
+    """Generated native ChatUrlCitation value."""
+
+    type: Literal["url_citation"]
+    url_citation: WireChatUrlCitationUrlCitation
+
+
+class WireChatUrlCitationUrlCitation(WireModel):
+    """Generated native ChatUrlCitationUrlCitation value."""
+
+    url: str
+    title: str
+    start_index: int
+    end_index: int
+
+
 class ChatCompletionChunk(WireModel):
     """Generated native ChatCompletionChunk value."""
 
@@ -1335,6 +1352,7 @@ class ChatDelta(WireModel):
     refusal: Union[str, None] = None
     reasoning_content: Union[str, None] = None
     reasoning_details: Union[list[WireChatReasoningDetail], None] = None
+    annotations: Union[list[WireChatUrlCitation], None] = None
     tool_calls: Union[list[WireChatCompletionChunkChoicesItemDeltaToolCallsItem], None] = None
 
 
@@ -2048,6 +2066,10 @@ CustomCall.model_rebuild()
 WireChatReasoningDetail.model_rebuild()
 
 WireChatReasoningDetailTokedex.model_rebuild()
+
+WireChatUrlCitation.model_rebuild()
+
+WireChatUrlCitationUrlCitation.model_rebuild()
 
 ChatCompletionChunk.model_rebuild()
 

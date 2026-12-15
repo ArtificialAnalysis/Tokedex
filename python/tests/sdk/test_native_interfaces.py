@@ -440,6 +440,66 @@ def _transport(protocol: str, sent: list[Json]) -> httpx2.MockTransport:
     return httpx2.MockTransport(respond)
 
 
+@pytest.mark.parametrize("streaming", [False, True])
+async def test_embedded_search_without_a_carrier_stops_before_transport(streaming: bool) -> None:
+    sent: list[Json] = []
+    protocol = "openai.responses"
+    async with (
+        httpx2.AsyncClient(transport=_transport(protocol, sent)) as client,
+        AsyncRouter(credentials={}, custom_models=[_model(protocol)], http_client=client) as router,
+    ):
+        messages = [{"role": "user", "content": "hi"}]
+        cases: tuple[tuple[Any, Json], ...] = (
+            (
+                router.chat.completions,
+                {"messages": messages, "extra_body": {"web_search_options": {}}},
+            ),
+            (
+                router.messages,
+                {
+                    "messages": messages,
+                    "max_tokens": 128,
+                    "tools": [{"type": "web_search_20250305", "name": "web_search"}],
+                },
+            ),
+            (
+                router.messages,
+                {
+                    "messages": [
+                        {
+                            "role": "assistant",
+                            "content": [
+                                {
+                                    "type": "server_tool_use",
+                                    "name": "web_search",
+                                    "id": "s",
+                                    "input": {},
+                                }
+                            ],
+                        }
+                    ],
+                    "max_tokens": 128,
+                },
+            ),
+            (
+                router.responses,
+                {
+                    "input": "hi",
+                    "tool_choice": "none",
+                    "tools": [{"type": "web_search", "external_web_access": False}],
+                },
+            ),
+        )
+        for api, params in cases:
+            with pytest.raises(ValueError, match="Choose a compatible model"):
+                if streaming:
+                    async with api.stream(model="native-test", **params) as result:
+                        await anext(result)
+                else:
+                    await api.create(model="native-test", **params)
+    assert not sent
+
+
 @pytest.mark.parametrize(
     "protocol", ["openai.responses", "anthropic.messages", "openai.chat-completions"]
 )

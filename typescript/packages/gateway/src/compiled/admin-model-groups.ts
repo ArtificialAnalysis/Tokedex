@@ -35,6 +35,7 @@ import { validateModelMetadataArtifact } from '@tokedex/provider-configuration/m
 import { isCustomMember, type AdminAddressRow, type AdminIntent, type AdminModelGroup } from './admin-configuration.js';
 import { AdminIntentError, AdminModelGroupAddressError, AdminModelGroupError, AdminReferencedGroupError, quote } from './admin-intent-errors.js';
 import type { CompiledGatewayAuthoring } from './authoring.js';
+import { releaseSlug } from './model-releases.js';
 import { isDeepStrictEqual } from 'node:util';
 
 /** Every class a pinned ModelGroup strategy may fall back on: what parsing admits and capabilities offer. */
@@ -158,6 +159,7 @@ export interface ModelGroupPreview {
     /** The model the member's Groups serve. */
     readonly modelId: string;
     readonly displayName: string;
+    readonly releaseSlug?: string | undefined;
     /** Currently addressable identities; filled by the publication projection, never from reviewed names. */
     readonly publicModelIds: Readonly<Record<string, string>>;
     readonly rankingVariants: readonly RankingVariant[];
@@ -193,7 +195,8 @@ export function previewOperatorModelGroup(context: OperatorModelGroupContext, au
           : sort !== undefined && 'time-per-task' in sort && sort['time-per-task'] === 'asc' ? 'time-per-task' : 'custom';
   return {
     selection,
-    members: members.map((member) => ({ modelId: member.modelId, displayName: context.displayName(member.modelId), rankingVariants: context.rankingVariants(member.modelId),
+    members: members.map((member) => ({ modelId: member.modelId, releaseSlug: releaseSlug(member.modelId),
+      displayName: context.displayName(member.modelId), rankingVariants: context.rankingVariants(member.modelId),
       publicModelIds: {},
       ...(member.rankingVariantId === undefined ? {} : { rankingVariantId: member.rankingVariantId }),
       sourceGroupIds: Object.fromEntries(member.deploymentGroups.map((entry) => [entry.clientDialectId, entry.groupId])),

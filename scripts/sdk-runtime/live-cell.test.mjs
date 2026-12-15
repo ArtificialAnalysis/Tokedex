@@ -603,17 +603,49 @@ function replayableHandoff() {
 }
 
 // Exercise the real consumer, then optionally corrupt its client reply or captured dispatch.
-function replayHandoff(job, thinking, inspect = () => {}) {
+function observedConsumers(inspect) {
   const observe = async (result) => {
     const output = await result;
     inspect(output);
     return output;
   };
+  return {
+    consume: (...args) => observe(consume(...args)),
+    consumeGateway: (command) => observe(consumeGateway(command)),
+  };
+}
+
+for (const surface of SURFACES) test(`${surface} Chat tool loop compares visible text across thinking and text chunks`, async () => {
+  onTestFinished(closeConsumers);
+  const facts = JSON.parse(await readFile(new URL('../../typescript/catalogue/sdk-runtime/provider-facts.v1.json', import.meta.url), 'utf8'));
+  const cell = agenticCells(authority, cells).find((candidate) => candidate.scenario === 'tool-loop' && candidate.dialect === 'openai.chat-completions'
+    && facts.openAiCompatibleHosts.some((host) => host.providerId === candidate.providerId && host.thinkingChunks));
+  assert.ok(cell, 'a Chat tool loop on a host that sends thinking chunks');
+  const recorded = () => {
+    const turns = agentFixtures(cell);
+    const thinking = { type: 'thinking', thinking: [{ type: 'text', text: 'internal' }] };
+    turns[0].json.choices[0].message.content = [thinking];
+    turns.at(-1).json.choices[0].message.content = [thinking, { type: 'text', text: 'First ' }, { type: 'text', text: 'second' }];
+    return turns;
+  };
+  const [job] = liveJobs([cell], { surfaces: [surface] });
+  const record = await runLiveCell(job, context(cell, { recorded }));
+  assert.equal(record.disposition, 'passed', `${job.id}: ${describeOutcome(record)}`);
+  assert.equal(record.attempts[0].outputTextLength, 'First second'.length);
+  const corrupt = observedConsumers(({ result }) => {
+    const message = result.choices[0].message;
+    if (!message.tool_calls?.length) message.content = 'First changed';
+  });
+  const changed = await runLiveCell(job, context(cell, { recorded, ...corrupt }));
+  assert.equal(changed.disposition, 'qualification-failure', job.id);
+  assert.match(changed.error.message, /receive the provider’s text/u);
+});
+
+function replayHandoff(job, thinking, inspect = () => {}) {
   return runLiveCell(job, {
     authority: pinnedQualificationAuthority(authority, job.cell), credentials, environment: process.env,
     timeoutMs: 60_000, maxOutputTokens: 2048, retryDelayMs: 0,
-    consume: (...args) => observe(consume(...args)),
-    consumeGateway: (command) => observe(consumeGateway(command)),
+    ...observedConsumers(inspect),
     recorded: () => agentFixtures(job.cell).map(({ json }, index) => ({
       json: { ...json, content: json.content.flatMap((block) => block.type === 'thinking' ? thinking(block, index) : [block]) },
     })),
@@ -636,6 +668,12 @@ test('a handoff passes with signed, mixed, absent or redacted thinking on every 
       assert.deepEqual(attempt.unsignedHandoffs ?? [], omissions.map((index) => ({
         providerId: senders[index].providerId, deploymentId: senders[index].deploymentId, hop: index + 1,
       })));
+    }
+    // A host that does not sign thinking returns it with an empty signature or none: reasoning, but no handoff proof.
+    for (const unsigned of [{ signature: '' }, {}]) {
+      const record = await replayHandoff(job, (block, index) => index === 0 ? [{ type: 'thinking', thinking: block.thinking, ...unsigned }] : [block]);
+      assert.equal(record.disposition, 'passed', `${job.id}: ${describeOutcome(record)}`);
+      assert.deepEqual(record.attempts[0].unsignedHandoffs, [{ providerId: senders[0].providerId, deploymentId: senders[0].deploymentId, hop: 1, unsignedThinking: true }]);
     }
     const redacted = (block) => ({ type: 'redacted_thinking', data: block.signature });
     for (const blocks of [(block) => [redacted(block)], (block) => [block, redacted(block)]]) {
@@ -660,17 +698,25 @@ test('a handoff fails on lost, altered or invented thinking and missing evidence
     const replyMismatch = /receive the provider’s signed thinking/u;
     const requestMismatch = /forward the earlier signed thinking/u;
     // Matching malformed evidence must fail even on the last turn, where no next request can expose it.
-    for (const malformed of [
-      { type: 'thinking', thinking: '', signature: '' },
-      { type: 'thinking', thinking: 'Missing signature' },
-      { type: 'redacted_thinking', data: '' },
-      { type: 'redacted_thinking', data: 123 },
+    // Unsigned thinking carries no proof, but its text must still reach the caller unchanged.
+    const unsigned = (block, index) => index === 0 ? [{ type: 'thinking', thinking: block.thinking }] : [block];
+    const altered = await replayHandoff(job, unsigned, ({ result }) => {
+      const block = result.content.find((part) => part.type === 'thinking' && part.signature === undefined);
+      if (block) block.thinking = `${block.thinking} altered`;
+    });
+    assert.equal(altered.disposition, 'qualification-failure', `${job.id}: ${describeOutcome(altered)}`);
+    assert.match(altered.error.message, replyMismatch);
+    // Unsigned thinking from the provider is allowed (the pass test above); malformed evidence is not.
+    for (const [malformed, message] of [
+      [{ type: 'thinking', thinking: 'Odd signature', signature: 7 }, /signature must be a string/u],
+      [{ type: 'redacted_thinking', data: '' }, /non-empty signature or redacted data/u],
+      [{ type: 'redacted_thinking', data: 123 }, /non-empty signature or redacted data/u],
     ]) {
       await fails((output) => {
         if (output.result.stop_reason !== 'end_turn') return;
         output.result.content.unshift(malformed);
         output.requests = withNativeJson(output).requests;
-      }, /non-empty signature or redacted data/u);
+      }, message);
     }
     await fails(({ result }) => { result.content = result.content.filter((block) => block.type !== 'thinking'); }, replyMismatch);
     await fails(({ result }) => { result.content.unshift(invented); }, replyMismatch);

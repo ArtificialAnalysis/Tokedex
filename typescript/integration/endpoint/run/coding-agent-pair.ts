@@ -1,14 +1,28 @@
-import { randomInt } from "node:crypto";
 // One coding-agent pair of the live sweep: the agent's tool turn on one
 // model, pinned to one host, through a gateway that calls the real provider.
-import { executeCell } from "../clients/index.ts";
-import type { ExecutionContext, MatrixCell } from "../clients/types.ts";
+import { randomInt } from "node:crypto";
+import { isPublicErrorCode } from "@tokedex/engine";
+import { pathApi } from "../../../packages/gateway-dashboard/test/agent-client-provider.mjs";
+import {
+  runOrdinaryAgent,
+  type ProofMode,
+  type ClientProof,
+} from "../clients/ordinary-agent.ts";
+
+import { preservationFailure, type SearchWire } from "./search-preservation.ts";
+import { officialRfc } from "./agent-search.ts";
+import { linkedSearch, lineageDiagnostics } from "./search-lineage.ts";
 import { cellRequestBudget } from "../config/request-budgets.ts";
-import { MatrixError } from "../errors.ts";
 import type { CodingAgentPair } from "../matrix/coding-agent-pairs.ts";
 import type { TargetOptions } from "../targets/types.ts";
 import type { CodingAgentSetup } from "./coding-agent-setup.ts";
-import { openRequestBudget, spendRequestBudget } from "./request-budget.ts";
+import {
+  openRequestBudget,
+  spendRequestBudget,
+  type AgentRequest,
+  type RequestBudget,
+  type TargetAnswer,
+} from "./request-budget.ts";
 
 const SCENARIO = "agent-tool-turn";
 /** A model may miss the tool turn and a provider may be busy; neither says the pair is broken until it happens every time. */
@@ -18,11 +32,82 @@ const BUSY_DELAY_MS = 20_000;
 const ATTEMPT_MS = 90_000;
 /** A pair this old starts no further attempt, so a slow host cannot hold a run. */
 const LAST_START_MS = 200_000;
-const REASON_LENGTH = 1_200;
 
 export type GatewayRequest = Parameters<
   NonNullable<TargetOptions["onRequest"]>
 >[0];
+
+export type SearchAssessment = {
+  execution: "completed" | "unverified";
+  answer: "correct" | "incorrect" | "unverified";
+  citation: "official" | "redirect" | "other" | "missing" | "unverified";
+};
+
+const googleRedirect = (url: string) =>
+  url.startsWith(
+    "https://vertexaisearch.cloud.google.com/grounding-api-redirect/",
+  );
+
+export type AgentReceipt = ClientProof & {
+  mode: ProofMode;
+  uuidToolRequestId?: string;
+  uuidResultRequestId?: string;
+  searchRequestId?: string;
+  answerRequestId?: string;
+  followingToolTurns?: number;
+  searchProof?: "same-response" | "trailing-search" | "linked-tool-result";
+  api: string;
+  effort?: string;
+  attempt: number;
+  requestIds: readonly string[];
+  deployments: string[];
+  requests: readonly AgentRequest[];
+};
+// A failed attempt is evidence for diagnosis only. Never export transcripts,
+// agent text, provider bodies, full tools, citations or generated commands.
+export function attemptTrace(
+  answers: readonly TargetAnswer[],
+  client?: ClientProof,
+) {
+  return answers.map(
+    ({
+      agentRequest,
+      status,
+      completed,
+      terminal,
+      searchSources,
+      searchFacts,
+      searchAnswerHash,
+      searchLineage,
+      resultUuids,
+    }) => ({
+      ...agentRequest,
+      status,
+      completed,
+      terminal,
+      searchCitations: searchSources?.length ?? 0,
+      ...(searchFacts && {
+        ...searchFacts,
+        officialCitation: searchSources?.some(officialRfc) ?? false,
+        googleRedirect: searchSources?.some(googleRedirect) ?? false,
+        ietfMirror:
+          searchSources?.some((url) =>
+            /^https:\/\/(?:datatracker\.)?ietf\.org\//iu.test(url),
+          ) ?? false,
+        ...lineageDiagnostics(searchLineage),
+        followingToolTurns: searchLineage?.trail?.length,
+        clientTitle: client?.hasTitle,
+        clientUrl: client?.hasUrl,
+        matchesClient:
+          !!client?.searchAnswerHash &&
+          searchAnswerHash === client.searchAnswerHash,
+      }),
+      returnedUuid: Boolean(resultUuids?.length),
+    }),
+  );
+}
+
+export type AgentAttemptTrace = ReturnType<typeof attemptTrace>;
 
 export type PairOutcome =
   | { outcome: "passed"; missed?: string }
@@ -33,7 +118,8 @@ export type PairOutcome =
    * every other pair on the host would meet too.
    */
   | {
-      outcome: "failed" | "capacity" | "provider-unavailable";
+      outcome:
+        "failed" | "capacity" | "provider-unavailable" | "unsupported-search";
       reason: string;
       accountClosed?: true;
     };
@@ -65,44 +151,198 @@ function providerOutcome(
     : "failed";
 }
 
+// Only fixed verifier labels belong in the Vitest report, including on a
+// recovered attempt. Client output and upstream errors can echo credentials.
+class ProofFailure extends Error {}
+const clientAssertions = new Set([
+  "Missing execution receipt",
+  "Executed and saved files must match",
+  "Expected a fresh UUID",
+  "Missing successful tool output",
+  "Missing or incorrect final UUID",
+  "Missing tool receipt or correct terminal answer",
+]);
+
+function failureReason(failure: unknown) {
+  if (failure instanceof ProofFailure) return failure.message;
+  if (failure instanceof Error) {
+    const { code, path } = failure as NodeJS.ErrnoException;
+    if (
+      code === "ENOENT" &&
+      typeof path === "string" &&
+      path.endsWith("/proof.py")
+    )
+      return "Missing saved proof.py";
+    if (code === "ETIMEDOUT" || failure.message.endsWith(" timed out"))
+      return "Agent timed out";
+    // An assertion can append a diff containing the actual and expected values.
+    const label = failure.message.split("\n", 1)[0]!;
+    if (clientAssertions.has(label)) return label;
+  }
+  return "Agent did not complete the proof";
+}
+
 function describe(
   failure: unknown,
   error: NonNullable<GatewayRequest["error"]> | undefined,
+  budget: RequestBudget,
+  timeoutMs: number | undefined,
 ) {
-  const message = failure instanceof Error ? failure.message : String(failure);
-  const output =
-    failure instanceof MatrixError ? failure.details.clientOutput : undefined;
-  return [
-    ...(error === undefined
-      ? []
-      : [
-          `gateway: ${error.code}: ${error.message}${
-            error.upstream === undefined
-              ? ""
-              : ` (provider HTTP ${String(error.upstream.status)}: ${error.upstream.body.slice(0, 400)})`
-          }`,
-        ]),
-    message,
-    ...(output === undefined ? [] : [output]),
-  ]
-    .join(" | ")
-    .replace(/\s+/gu, " ")
-    .slice(0, REASON_LENGTH);
+  const reasons: string[] = [];
+  const last = budget.lastError();
+  const code = error?.code ?? last?.code;
+  if (code && isPublicErrorCode(code)) reasons.push("gateway: " + code);
+  const status = error?.upstream?.status ?? last?.status;
+  if (
+    status !== undefined &&
+    Number.isInteger(status) &&
+    status >= 100 &&
+    status < 600
+  )
+    reasons.push(
+      (error?.upstream ? "provider HTTP " : "gateway HTTP ") + String(status),
+    );
+  reasons.push(
+    budget.exhausted()
+      ? "Agent exceeded the request budget"
+      : timeoutMs === undefined
+        ? failureReason(failure)
+        : "still running after " + String(timeoutMs / 1_000) + " s",
+  );
+  return reasons.join(" | ");
 }
 
-function pairCell(
-  pair: CodingAgentPair,
-  { route, settings }: CodingAgentSetup,
-): MatrixCell {
+function verifyGatewayTurns(
+  serving: readonly TargetAnswer[],
+  api: CodingAgentSetup["connection"]["api"],
+  { uuid, fileHash }: ClientProof,
+) {
+  if (!uuid || !fileHash) throw new ProofFailure("Missing execution receipt");
+  // A title or summary and a single request carrying both tools and the UUID
+  // cannot stand in for two separate turns on the configured client API.
+  const turns = serving.filter(
+    (answer) =>
+      !answer.copilotSummary &&
+      pathApi(answer.path) === api &&
+      answer.completed &&
+      answer.terminal === "success",
+  );
+  const result = turns.findIndex((answer) =>
+    answer.resultUuids?.includes(uuid),
+  );
+  if (result < 0)
+    throw new ProofFailure(
+      "Missing completed gateway turn with the UUID tool result",
+    );
+  const offersTools = (answer: TargetAnswer) =>
+    (answer.agentRequest?.tools ?? 0) > 0;
+  const uuidToolRequestId = turns.slice(0, result).find(offersTools)
+    ?.agentRequest?.requestId;
+  const uuidResultRequestId = turns[result]?.agentRequest?.requestId;
+  if (
+    !uuidToolRequestId ||
+    !uuidResultRequestId ||
+    uuidToolRequestId === uuidResultRequestId
+  )
+    throw new ProofFailure(
+      "Missing completed tool request before the UUID tool result",
+    );
+  if (
+    turns.some(
+      (answer) => offersTools(answer) && !answer.agentRequest?.automatic,
+    )
+  )
+    throw new ProofFailure("Tool choice was not automatic");
+  return { uuidToolRequestId, uuidResultRequestId };
+}
+
+function citationFidelity(
+  turn: TargetAnswer | undefined,
+): SearchAssessment["citation"] {
+  if (!turn) return "unverified";
+  const citations = turn.searchSources ?? [];
+  if (citations.some(officialRfc)) return "official";
+  if (citations.some(googleRedirect)) return "redirect";
+  if (citations.length) return "other";
+  return turn.searchFacts?.annotations ? "unverified" : "missing";
+}
+
+function verifySearchTurn(
+  serving: readonly TargetAnswer[],
+  api: CodingAgentSetup["connection"]["api"],
+  proof: ClientProof,
+  assess?: (check: SearchAssessment) => void,
+) {
+  // A tool-free background title can follow the answer. Never fall back to
+  // an earlier search if the last tool turn differs or repeats its answer.
+  const answer = serving.findLast(
+    (turn) =>
+      !turn.copilotSummary &&
+      pathApi(turn.path) === api &&
+      (turn.searchAnswerHash === proof.searchAnswerHash ||
+        (turn.agentRequest?.tools ?? 0) > 0 ||
+        turn.agentRequest?.search === "declared" ||
+        turn.agentRequest?.search === "cached"),
+  );
+  if (
+    !answer?.completed ||
+    answer.terminal !== "success" ||
+    !proof.searchAnswerHash ||
+    answer.searchAnswerHash !== proof.searchAnswerHash
+  ) {
+    throw new ProofFailure(
+      "The terminal answer does not match the final gateway answer",
+    );
+  }
+
+  function witnessed(turn: TargetAnswer) {
+    return (
+      turn.completed &&
+      turn.terminal === "success" &&
+      !turn.copilotSummary &&
+      pathApi(turn.path) === api &&
+      turn.route.deployment === answer?.route.deployment &&
+      (turn.agentRequest?.search === "declared" ||
+        turn.agentRequest?.search === "cached") &&
+      turn.agentRequest.searchTranslation !== "omitted" &&
+      turn.searchFacts?.searchForAnswer === true
+    );
+  }
+
+  const search = witnessed(answer) ? answer : linkedSearch(serving, answer);
+  const verified = search && witnessed(search);
+  assess?.({
+    execution: verified ? "completed" : "unverified",
+    answer: proof.searchAnswer ? "correct" : "incorrect",
+    citation: citationFidelity(verified ? search : undefined),
+  });
+  if (!verified) {
+    if ((search ?? answer).agentRequest?.searchTranslation === "omitted")
+      throw new ProofFailure("The gateway disclosed search omission");
+    const facts = (search ?? answer).searchFacts;
+    if (facts?.failedSearches && !facts.completedSearches)
+      throw new ProofFailure(
+        "The gateway reported a search attempt without confirmed completion",
+      );
+    if (!search && answer.agentRequest?.search === "absent")
+      throw new ProofFailure(
+        "No hosted search linked to the final tool result",
+      );
+    throw new ProofFailure("No completed hosted search on the answer");
+  }
+  if (!proof.searchAnswer)
+    throw new ProofFailure("Missing RFC title or official URL in final answer");
+  const searchProof: AgentReceipt["searchProof"] =
+    search !== answer
+      ? "linked-tool-result"
+      : search.searchFacts?.lateSearch
+        ? "trailing-search"
+        : "same-response";
   return {
-    id: pair.id,
-    scenario: SCENARIO,
-    client: pair.client,
-    protocol: route.protocol,
-    slug: pair.model,
-    fidelity: settings.fidelity ?? "strict",
-    static_limitation: undefined,
-    ...(pair.provider === undefined ? {} : { providers: [pair.provider] }),
+    searchProof,
+    searchRequestId: search.agentRequest?.requestId,
+    answerRequestId: answer.agentRequest?.requestId,
+    followingToolTurns: answer.searchLineage?.trail?.length,
   };
 }
 
@@ -117,20 +357,33 @@ export async function runCodingAgentPair(
     setup,
     context,
     failureOf,
-    execute = executeCell,
+    outgoingFor,
+    cachedTargets,
+    cachedOnlyTargets,
+    execute = runOrdinaryAgent,
+    mode = "smoke",
+    observe,
+    assessSearch,
+    diagnose,
     attemptMs = ATTEMPT_MS,
     wait = (ms: number) =>
       new Promise<void>((resolve) => setTimeout(resolve, ms)),
   }: {
     setup: CodingAgentSetup;
-    context: Omit<ExecutionContext, "contextWindow">;
+    context: { baseUrl: string; apiKey: string };
+    cachedTargets?: ReadonlySet<string>;
+    cachedOnlyTargets?: ReadonlySet<string>;
+    outgoingFor?: (id: string) => readonly SearchWire[] | undefined;
     failureOf: (requestId: string) => GatewayRequest["error"];
-    execute?: typeof executeCell;
+    execute?: typeof runOrdinaryAgent;
+    mode?: ProofMode;
+    observe?: (record: AgentReceipt) => void;
+    assessSearch?: (check: SearchAssessment) => void;
+    diagnose?: (trace: AgentAttemptTrace) => void;
     attemptMs?: number;
     wait?: (ms: number) => Promise<void>;
   },
 ): Promise<PairOutcome> {
-  const cell = pairCell(pair, setup);
   const started = Date.now();
   let missed: string | undefined;
   for (let attempt = 1; ; attempt += 1) {
@@ -138,24 +391,18 @@ export async function runCodingAgentPair(
       context.baseUrl,
       cellRequestBudget(SCENARIO),
       undefined,
-      cell.providers,
+      pair.provider ? [pair.provider] : undefined,
+      true,
     );
     const late = AbortSignal.timeout(attemptMs);
+    let clientProof: ClientProof | undefined;
     try {
-      await spendRequestBudget(budget, () =>
-        execute(cell, {
-          ...context,
-          contextWindow: setup.route.contextWindow,
-          modelSettings: setup.settings,
-          ...(attempt > 1 &&
-          (pair.client === "copilot-cli" || pair.client === "pi")
-            ? { retryShellReadback: true as const }
-            : {}),
-          toolReceipt: String(randomInt(100_000_000, 1_000_000_000)),
-          baseUrl: budget.baseUrl,
-          signal: AbortSignal.any([budget.signal, late]),
-        }),
+      const signal = AbortSignal.any([budget.signal, late]);
+      const receipt = String(randomInt(100_000_000, 1_000_000_000));
+      const proof = await spendRequestBudget(budget, () =>
+        execute(setup, mode, receipt, budget.baseUrl, context.apiKey, signal),
       );
+      if (mode === "search") clientProof = proof;
       const serving = budget
         .answers()
         .filter(
@@ -171,28 +418,145 @@ export async function runCodingAgentPair(
             !setup.route.deploymentIds.includes(answer.route.deployment!),
         )
       ) {
-        throw new MatrixError(
+        throw new ProofFailure(
           "the live turn has no matching gateway serving deployment",
         );
       }
+      // Include failed helper turns and client retries. Filtering to serving
+      // responses first would let a retry without search hide the original loss.
+      const requests = budget
+        .answers()
+        .flatMap(({ agentRequest }) => (agentRequest ? [agentRequest] : []));
+      for (const request of requests) {
+        const outgoing = request.requestId && outgoingFor?.(request.requestId);
+        if (outgoing) request.outgoingSearch = outgoing;
+      }
+      // Keep all model turns in submission order, including retries, without
+      // counting metadata requests such as model discovery as agent turns.
+      const modelTurns = budget
+        .observed()
+        .filter((turn) => turn.forwarded && pathApi(turn.path.split("?")[0]!));
+      const requestIds = requests.flatMap(({ requestId }) =>
+        requestId ? [requestId] : [],
+      );
+      if (
+        modelTurns.length !== requests.length ||
+        requestIds.length !== requests.length ||
+        new Set(requestIds).size !== requests.length ||
+        requests.some(
+          ({ status, deployment }) => !status || (status < 300 && !deployment),
+        )
+      )
+        throw new ProofFailure("Missing or duplicate model request evidence");
+      const uuidReceipt =
+        mode === "uuid"
+          ? verifyGatewayTurns(serving, setup.connection.api, proof)
+          : undefined;
+      const searchReceipt =
+        mode === "search"
+          ? verifySearchTurn(serving, setup.connection.api, proof, assessSearch)
+          : undefined;
+      const lost = preservationFailure(
+        requests,
+        pair.agent === "codex" && pair.router === true,
+      );
+      if (lost) throw new ProofFailure(lost);
+      observe?.({
+        ...proof,
+        ...uuidReceipt,
+        ...searchReceipt,
+        mode,
+        attempt,
+        api: setup.connection.api,
+        effort: setup.connection.effort,
+        requestIds,
+        deployments: [
+          ...new Set(serving.map((answer) => answer.route.deployment!)),
+        ],
+        requests,
+      });
       return {
         outcome: "passed",
         ...(missed === undefined ? {} : { missed }),
       };
     } catch (failure) {
+      const attempted = budget.answers().filter((turn) => turn.agentRequest);
+      for (const { agentRequest } of attempted) {
+        const outgoing =
+          agentRequest?.requestId && outgoingFor?.(agentRequest.requestId);
+        if (agentRequest && outgoing) agentRequest.outgoingSearch = outgoing;
+      }
       const error = budget
         .requestIds()
         .map(failureOf)
         .findLast((entry) => entry !== undefined);
       const outcome = providerOutcome(error);
+      diagnose?.(attemptTrace(budget.answers(), clientProof));
+      const ids = setup.route.deploymentIds;
+      const liveHelper =
+        mode === "search" &&
+        cachedOnlyTargets &&
+        ids.every((id) => cachedOnlyTargets.has(id)) &&
+        attempted.some((turn) => turn.agentRequest?.search === "declared");
+      const noCache =
+        setup.connection.api === "responses" &&
+        cachedTargets &&
+        !ids.some((id) => cachedTargets.has(id));
+      if (
+        (liveHelper || noCache) &&
+        ids.length &&
+        attempted.length &&
+        attempted.every(({ status, agentRequest }) => {
+          if (!agentRequest?.requestId) return false;
+          if (liveHelper && agentRequest.search === "absent")
+            return (
+              status >= 200 &&
+              status < 300 &&
+              !!agentRequest.deployment &&
+              ids.includes(agentRequest.deployment)
+            );
+          if (
+            status !== 422 ||
+            agentRequest.search !== (liveHelper ? "declared" : "cached") ||
+            !agentRequest.automatic ||
+            agentRequest.outgoingSearch?.length !== 0 ||
+            agentRequest.searchTranslation
+          )
+            return false;
+          const refusal = failureOf(agentRequest.requestId);
+          return (
+            refusal?.code === "unsupported" &&
+            !refusal.upstream &&
+            (refusal.message?.includes(
+              "cannot preserve the requested web search",
+            ) ||
+              (liveHelper &&
+                refusal.message?.includes("requires a different search mode")))
+          );
+        })
+      )
+        return {
+          outcome: "unsupported-search",
+          reason: liveHelper
+            ? "Live web search refused before dispatch on a cached-only route"
+            : "Cached web search refused before provider dispatch",
+        };
       missed = describe(
-        late.aborted
-          ? `still running after ${String(attemptMs / 1_000)} s`
-          : failure,
+        failure,
         error,
+        budget,
+        late.aborted ? attemptMs : undefined,
       );
       if (
+        (failure instanceof ProofFailure &&
+          budget
+            .answers()
+            .some(
+              ({ agentRequest }) =>
+                agentRequest && agentRequest.search !== "absent",
+            )) ||
         outcome === "provider-unavailable" ||
+        mode !== "smoke" ||
         attempt >= ATTEMPTS ||
         Date.now() - started > LAST_START_MS
       )

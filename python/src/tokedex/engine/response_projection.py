@@ -50,6 +50,19 @@ _THINKING_SIGNATURE = FidelityDegradation(
 )
 
 
+_REDACTED_THINKING = FidelityDegradation(
+    code="provider.degradation.anthropic.redacted_thinking_omitted",
+    path="$.reasoning",
+    feature="Anthropic redacted thinking",
+    action="omit",
+    source="anthropic.redacted_thinking",
+    reason=(
+        "Chat has no carrier for redacted Anthropic thinking; the answer is returned without "
+        "it and without its replay state."
+    ),
+)
+
+
 class ResponseProjection:
     """Keep a single served attempt's observed loss separate from request admission."""
 
@@ -86,7 +99,20 @@ class ResponseProjection:
             if state.get("signature"):
                 self._record(_THINKING_SIGNATURE)
             item = {key: value for key, value in item.items() if key != "providerState"}
+        if self._omits_redacted(state):
+            if state and state.get("data"):
+                self._record(_REDACTED_THINKING)
+            item = {key: value for key, value in item.items() if key != "providerState"}
         return item
+
+    def _omits_redacted(self, state: dict[str, Any] | None) -> bool:
+        # Best effort only: under strict the state stays and the Chat encoder refuses it.
+        return bool(
+            "anthropic-redacted-thinking" in self.omissions
+            and self.admitted.policy == "best_effort"
+            and state
+            and state["type"] == "anthropic.redacted_thinking"
+        )
 
     def response(self, native: CanonicalResponse) -> CanonicalResponse:
         """Copy the public output while keeping the provider's original reasoning intact."""
@@ -113,6 +139,12 @@ class ResponseProjection:
         ):
             if native.state.get("signature"):
                 self._record(_THINKING_SIGNATURE)
+            return None
+        elif native.type == "response.provider_replay_state.added" and self._omits_redacted(
+            cast(dict[str, Any] | None, native.state)
+        ):
+            if native.state and native.state.get("data"):
+                self._record(_REDACTED_THINKING)
             return None
         else:
             view = native

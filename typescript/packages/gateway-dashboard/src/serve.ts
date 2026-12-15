@@ -7,6 +7,17 @@ export interface DashboardAssets {
   readonly files?: Readonly<Record<string, Uint8Array>>;
 }
 
+// Only this fixed, empty page may submit a form outside the gateway. There
+// is no endpoint on the gateway that accepts or stores the reviewed text.
+const optimaIntake = "https://artificialanalysis.ai/optima/tokedex";
+const optimaPage = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Opening Optima · Tokedex | Artificial Analysis</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script defer src="/optima-transfer.js"></script></head>
+<body><p>Opening Optima… If this page stays open, return to the gateway and try again.</p>
+<form method="post" action="${optimaIntake}"></form></body></html>`;
+
 /**
  * How a gateway serves the dashboard beyond the bytes. Without options every
  * response carries its content type and nothing else.
@@ -46,6 +57,22 @@ export function createDashboardApp(
 ): Hono {
   const app = new Hono();
   const extra = Object.entries(options.headers ?? {});
+  if (assets.files?.["optima-transfer.js"]) {
+    app.get("/optima-transfer", (c) => {
+      const refusal = options.admit?.(c.req.raw);
+      const headers = new Headers(options.headers);
+      if (refusal) {
+        for (const [name, value] of extra) refusal.headers.set(name, value);
+        return refusal;
+      }
+      headers.set("Content-Type", dashboardContentType("index.html"));
+      headers.set("Cache-Control", "no-store");
+      headers.set("Referrer-Policy", "no-referrer");
+      headers.set("Content-Security-Policy",
+        `default-src 'none'; script-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action ${optimaIntake}`);
+      return new Response(optimaPage, { headers });
+    });
+  }
   const serve =
     (respond: () => Response) =>
     (c: { req: { raw: Request } }): Response => {

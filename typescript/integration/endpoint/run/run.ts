@@ -890,6 +890,10 @@ class EndpointIntegrationRun {
     let budget: RequestBudget | undefined;
     let row;
     const route = this.compiledCellRoute(cell, binding);
+    const verifySearchRefusal = this.admissionRefusals
+      .get(cell.id)
+      ?.some((rule) => rule.publicReason === "web-search-unsupported");
+    const modelHold = this.modelHold(cell, binding, route);
     const admittedPolicy = (deploymentId: string | undefined) =>
       route && admittedFidelityPolicy(route, deploymentId, cell.fidelity);
     const dispatchCell = async () => {
@@ -934,7 +938,10 @@ class EndpointIntegrationRun {
           );
         },
         {
-          modelHold: this.modelHold(cell, binding, route),
+          modelHold:
+            verifySearchRefusal && modelHold
+              ? { ...modelHold, exclusive: true }
+              : modelHold,
           maxPerProvider: [
             "non-agent-transcript-replay",
             "non-agent-native-continuation",
@@ -982,6 +989,20 @@ class EndpointIntegrationRun {
     try {
       row = await dispatchCell();
     } catch (caught) {
+      // A client cannot establish that the gateway refused before dispatch.
+      // Hold these models exclusively during the request and check the same
+      // replay ledger as the admission join. Missing evidence stays unknown.
+      const request = budget
+        ?.sent()
+        .find(({ path }) => path.startsWith("/v1/"));
+      const searchDispatch =
+        verifySearchRefusal && request && modelHold?.models.length
+          ? reachedProvider(
+              request,
+              await readProviderExchanges(exchangeLedgerFrom(this.environment)),
+              new Set(modelHold.models),
+            )
+          : undefined;
       const failureRow = (failure: unknown) => {
         const error =
           budget?.exhausted() === true
@@ -1023,7 +1044,10 @@ class EndpointIntegrationRun {
           gateway_attempted: details.gatewayAttempted,
           http_status: details.status,
           phase: "endpoint-integration",
-          provider_dispatched: dispatched,
+          provider_dispatched:
+            verifySearchRefusal && dispatched !== true
+              ? (searchDispatch ?? ("unknown" as const))
+              : dispatched,
           reason,
           run_id: this.runId,
           serving_routes: routeEvidence,

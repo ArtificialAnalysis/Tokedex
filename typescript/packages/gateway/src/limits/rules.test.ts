@@ -5,7 +5,7 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'vitest';
 import { applicableBudgets, chargedScopes, modelBudgets } from './budget-resolution.js';
 import { amountsDisclosed, windowEndMs } from './gate.js';
-import { hostedToolsEveryCall, requestedHostedTools, requestedMaxOutputTokens } from './port.js';
+import { hostedToolsEveryCall, requestEstimate, requestedHostedTools, requestedMaxOutputTokens } from './port.js';
 import { createRateLimiter } from './rate-limiter.js';
 import { DEFAULT_LIMITS_SETTINGS, EMPTY_LIMITS, scopeIndexKey, type DefaultBudgetRule, type ExplicitBudgetRule, type LimitsSnapshot } from './snapshot.js';
 
@@ -118,6 +118,12 @@ describe('what a request asks of its upstream', () => {
     assert.deepEqual(requestedHostedTools({ tools: [{ type: 'function', function: { name: 'web_search' } }], web_search_options: null }), []);
     assert.deepEqual(requestedHostedTools(null), []);
     assert.deepEqual([hostedToolsEveryCall({ web_search_options: {} }), hostedToolsEveryCall({ tools: [{ type: 'web_search' }] })], [['web_search'], []], 'only a search model searches on every call');
+  });
+
+  it('reserves Chat web search at admission without treating availability as a billed call', () => {
+    assert.deepEqual(requestEstimate({ estimateInputTokens: () => 5 }, { web_search_options: {} }, 100), {
+      inputTokens: 5, hostedTools: ['web_search'],
+    });
   });
 
 });

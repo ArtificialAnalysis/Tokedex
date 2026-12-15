@@ -117,12 +117,17 @@ fn authority() -> (Value, Value) {
     ] {
         group["operation"][field] = native[field].clone();
     }
-    group["operation"]["fidelityAdmission"] =
-        json!({"defaultMode":"strict","requestModes":["strict"],"degradationDecisions":[]});
-    group["operation"]
-        .as_object_mut()
-        .unwrap()
-        .remove("reviewedDegradationApprovals");
+    // The singleton inherits only the native member's decisions within this projection.
+    let exact = common::exact_features(catalogue, &native["effectiveBehaviorBindings"]);
+    let (admission, approvals) =
+        common::group_fidelity(&[native], &group["projectionContract"], &exact);
+    group["operation"]["fidelityAdmission"] = admission;
+    let operation = group["operation"].as_object_mut().unwrap();
+    if approvals.is_null() {
+        operation.remove("reviewedDegradationApprovals");
+    } else {
+        operation.insert("reviewedDegradationApprovals".into(), approvals);
+    }
     compiled["deploymentGroups"]
         .as_array_mut()
         .unwrap()
@@ -217,6 +222,9 @@ fn engine(
     let engine = CompiledEngine::new(EngineOptions {
         authority: Some(authority),
         credentials: Some(Arc::new(move |name| {
+            if name.ends_with("_WORKLOAD_IDENTITY") {
+                return None;
+            }
             if name == credential {
                 *count.lock().unwrap() += 1;
                 return Some("fixture-key".into());
@@ -298,6 +306,9 @@ async fn readiness_and_dispatch_use_distinct_slots_and_only_dispatch_is_scrubbed
             let engine = CompiledEngine::new(EngineOptions {
                 authority: Some(authority.clone()),
                 credentials: Some(Arc::new(move |name| {
+                    if name.ends_with("_WORKLOAD_IDENTITY") {
+                        return None;
+                    }
                     if name == reference {
                         let mut reads = lookup.lock().unwrap();
                         *reads += 1;
@@ -367,6 +378,9 @@ async fn continuation_pins_the_deployment_not_resolved_slot_or_credential_values
     let engine = CompiledEngine::new(EngineOptions {
         authority: Some(authority),
         credentials: Some(Arc::new(move |name| {
+            if name.ends_with("_WORKLOAD_IDENTITY") {
+                return None;
+            }
             Some(if name == reference {
                 lookup.lock().unwrap().0.clone()
             } else {
@@ -458,6 +472,9 @@ async fn tool_leases_pin_the_deployment_not_resolved_slot_or_credential_values()
     let engine = CompiledEngine::new(EngineOptions {
         authority: Some(authority),
         credentials: Some(Arc::new(move |name| {
+            if name.ends_with("_WORKLOAD_IDENTITY") {
+                return None;
+            }
             let value = lookup.lock().unwrap();
             Some(if name == reference { value.0 } else { value.1 }.into())
         })),
@@ -524,6 +541,9 @@ async fn a_resealed_slot_reference_remap_refuses_the_old_authority_record() {
         CompiledEngine::new(EngineOptions {
             authority: Some(authority),
             credentials: Some(Arc::new(move |name| {
+                if name.ends_with("_WORKLOAD_IDENTITY") {
+                    return None;
+                }
                 Some(
                     if name == "FIXTURE_REMAPPED_RESOURCE" {
                         "fixture-tenant"
@@ -686,6 +706,9 @@ async fn compiled_authority_cannot_add_slots_to_a_literal_origin() {
     let result = CompiledEngine::new(EngineOptions {
         authority: Some(authority),
         credentials: Some(Arc::new(move |reference| {
+            if reference.ends_with("_WORKLOAD_IDENTITY") {
+                return None;
+            }
             lookup.lock().unwrap().push(reference.to_owned());
             Some(
                 if reference == "FIXTURE_PRIVATE_NOTE" {
@@ -924,6 +947,9 @@ async fn omitted_installed_credentials_are_unready_before_slot_or_provider_looku
         let engine = CompiledEngine::new(EngineOptions {
             authority: Some(authority),
             credentials: Some(Arc::new(move |name| {
+                if name.ends_with("_WORKLOAD_IDENTITY") {
+                    return None;
+                }
                 lookups.lock().unwrap().push(name.to_owned());
                 Some(
                     if name == slot_reference {
@@ -1186,6 +1212,9 @@ async fn alias_slot_reference_is_unready_before_lookup_or_dispatch() {
     let engine = CompiledEngine::new(EngineOptions {
         authority: Some(authority),
         credentials: Some(Arc::new(move |reference| {
+            if reference.ends_with("_WORKLOAD_IDENTITY") {
+                return None;
+            }
             lookup.lock().unwrap().push(reference.to_owned());
             Some("fixture-tenant".into())
         })),

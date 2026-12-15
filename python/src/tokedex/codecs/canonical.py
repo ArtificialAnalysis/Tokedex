@@ -1392,6 +1392,10 @@ def encode_request(
         inline_data_urls,
     )
 
+    # Decoder context stays on the admitted request. It is neither a provider
+    # control nor a serializable field of the Responses body.
+    if "_customToolNames" in request:
+        request = {key: value for key, value in request.items() if key != "_customToolNames"}
     request = inline_data_urls(request)
     dialect = deployment["operation"]["providerDialectId"]
     if issue := _assistant_history_issue(request, dialect):
@@ -1612,7 +1616,11 @@ def _provider_options(options: Json) -> Json:
 
 def _responses_tool(tool: Json, depth: int = 0) -> Json:
     if tool["type"] not in {"namespace", "tool_search", "deferred"}:
-        return _wire_keys(tool)
+        native = _wire_keys(tool)
+        # Dropping external_web_access=false would reopen the public web.
+        if tool["type"] in {"web_search", "web_search_preview"}:
+            _merge_responses_fields(native, tool, "$.tools")
+        return native
     config = tool.get("config")
     if depth >= 8 or not is_object(config) or "type" in config:
         refuse("$.tools.config", "invalid configured tool declaration")
@@ -4244,7 +4252,8 @@ def decode_response(
                                     }
                                 ]
                             }
-                            if "signature" in block
+                            # Unsigned thinking (no key, null or "") has no replay state.
+                            if isinstance(block.get("signature"), str) and block["signature"]
                             else Json()
                         ),
                     }

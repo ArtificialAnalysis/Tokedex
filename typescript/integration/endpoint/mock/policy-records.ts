@@ -221,6 +221,38 @@ const COMPILED_PINNED_CELLS: readonly CellRecord[] = Object.freeze([
       "agent-native-compaction::copilot-cli::messages::aa/openai::best_effort",
     ],
   ),
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled"],
+      reason:
+        "Meta's Messages API returned Muse Ember 1.1's thinking as redacted_thinking on every recorded answer. Chat has no carrier for redacted thinking, so strict refuses each answer by design; best effort drops it and reports provider.degradation.anthropic.redacted_thinking_omitted, and those cells are judged. Revisit when the gateway can hold redacted thinking for a Chat client.",
+      evidence:
+        "Gateway-compiled record run endpoint-2026-12-11T00-52-14-130Z-48ddbff6: Meta returned HTTP 200 with redacted_thinking on every forwarded request, and every Chat cell, strict and best effort, failed as provider_output_projection_failure before the gateway dropped the block under best effort.",
+      since: "2026-12-11",
+    },
+    [
+      "agent-native-compaction::copilot-cli::chat-completions::meta/muse-ember-1.1::strict",
+      "agent-native-compaction::stirrup-agent::chat-completions::meta/muse-ember-1.1::strict",
+      "agent-tool-turn::stirrup-agent::chat-completions::meta/muse-ember-1.1::strict",
+      "non-agent-one-shot::curl::chat-completions::meta/muse-ember-1.1::strict",
+      "non-agent-one-shot::stirrup::chat-completions::meta/muse-ember-1.1::strict",
+      "non-agent-transcript-replay::curl::chat-completions::meta/muse-ember-1.1::strict",
+      "non-agent-transcript-replay::stirrup::chat-completions::meta/muse-ember-1.1::strict",
+    ],
+  ),
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled"],
+      reason:
+        "client_compaction_unavailable: the matrix caps Copilot's compaction cells at 512 output tokens, and Copilot asks for reasoning effort medium. Solar Mini 4.5 spends that cap on reasoning, so Copilot's summarize turn comes back with no text and Copilot reports an empty response and never compacts. The router answers every turn as sent; the tool turn and the final answer pass.",
+      evidence:
+        "Gateway-compiled record run endpoint-2026-12-13T05-13-59-421Z-d4f6c19d: all 11 Copilot turns answered 200, the summarize answer carried no text and no tool call, and Copilot ended with 'Compaction failed: received empty response from model'. A direct streamed probe of Upstage's Responses API on 2026-12-13, shaped like that turn (tool_choice none, max_output_tokens 512, a 2.7K-token conversation), ended incomplete on max_output_tokens with 489 of 512 output tokens spent on reasoning at effort medium, and 0 at effort none.",
+      since: "2026-12-13",
+    },
+    [
+      "agent-native-compaction::copilot-cli::chat-completions::upstage/solar-mini-4.5::best_effort",
+    ],
+  ),
 ]);
 
 /**

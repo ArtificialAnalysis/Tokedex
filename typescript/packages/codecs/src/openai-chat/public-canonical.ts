@@ -10,9 +10,10 @@ import {
 } from "@tokedex/core/ir";
 
 import { toolCallSignatureField } from "../shared/tool-call-signature.js";
-import { chatProjectionIssues, createChatPublicDeltaProjector, encodeChatSdkResponse } from "./canonical.js";
+import { chatProjectionIssues, createChatPublicDeltaProjector, encodeReplayableChatSdkResponse } from "./canonical.js";
 import { encodeResponse, serializeUsage, type ChatCompletionWire, type WireToolCall } from "./encode.js";
 import { chatReasoningCarrier, type ChatReasoningDetail } from "./reasoning-details.js";
+import { chatSearchOutput, type ChatUrlCitation } from "./web-search.js";
 
 export type PublicWireToolCall = WireToolCall | {
   readonly id: string;
@@ -24,6 +25,7 @@ export type PublicChatCompletionWire = Omit<ChatCompletionWire, "choices"> & {
     readonly message: Omit<ChatCompletionWire["choices"][number]["message"], "tool_calls"> & {
       readonly tool_calls?: readonly PublicWireToolCall[];
       readonly reasoning_details?: readonly ChatReasoningDetail[];
+      readonly annotations?: readonly ChatUrlCitation[];
     };
   })[];
 };
@@ -40,7 +42,11 @@ export function encodeOpenAiChatPublicResponse(result: ModelInvocationResult, me
   }) };
   const issues = chatProjectionIssues(response, true);
   if (issues.length > 0) throw new FidelityError(issues);
-  const ordinary = encodeResponse(encodeChatSdkResponse({ ...result, responses: [{ ...response, output: response.output.filter((item) => item.type !== "custom_tool_call") }] }), meta);
+  // The public wire checks above admit fields outside the flat SDK view.
+  // Use the view for shared fields, then add the public carriers below.
+  const { annotations, appendix } = chatSearchOutput(response);
+  const shared = encodeReplayableChatSdkResponse({ ...result, responses: [response] });
+  const ordinary = encodeResponse({ ...shared, text: shared.text + appendix }, meta);
   const functions = ordinary.choices[0]?.message.tool_calls ?? [];
   let functionIndex = 0;
   const calls: PublicWireToolCall[] = [];
@@ -51,7 +57,13 @@ export function encodeOpenAiChatPublicResponse(result: ModelInvocationResult, me
   return { ...ordinary, choices: ordinary.choices.map((choice) => ({
     ...choice,
     finish_reason: choice.finish_reason === "stop" && calls.length > 0 && response.termination?.reason !== "error" && response.termination?.reason !== "cancelled" ? "tool_calls" : choice.finish_reason,
-    message: { ...choice.message, content: choice.message.content === "" && calls.length > 0 ? null : choice.message.content, ...(calls.length > 0 ? { tool_calls: calls } : {}), ...(details.length > 0 ? { reasoning_details: details } : {}) },
+    message: {
+      ...choice.message,
+      content: choice.message.content === "" && calls.length > 0 ? null : choice.message.content,
+      ...(calls.length > 0 ? { tool_calls: calls } : {}),
+      ...(details.length > 0 ? { reasoning_details: details } : {}),
+      ...(annotations.length > 0 ? { annotations } : {}),
+    },
   })) };
 }
 
@@ -194,10 +206,20 @@ export function createOpenAiChatPublicEventProjector(
         const carried = chatReasoningCarrier(event.item, detailIndex);
         if (event.type === "response.output_item.done") details = carried.details;
         visible = { ...wrapped, event: { ...event, item: carried.item } } as ModelStreamEvent;
+      } else if (event.type === "response.output_item.added" && event.item.type === "opaque"
+        && event.item.dialect === "openai.responses" && event.item.nativeType === "web_search_call"
+        && event.item.assistantMessageId !== undefined) {
+        // Responses can announce the id before it knows the action. Track
+        // only the identity until the provider returns the actual result.
+        const item = {
+          type: "web_search_call", id: event.item.id, assistantMessageId: event.item.assistantMessageId,
+          status: "in_progress", action: {},
+        } as const;
+        visible = { ...wrapped, event: { ...event, item } };
       } else if ("response" in event) {
         // State a later turn must return in place cannot follow visible output.
         const held = event.response.output.findIndex((item, index, output) =>
-          chatReasoningCarrier(item, 0).details.length > 0 && output.slice(0, index).some((earlier) => earlier.type !== "reasoning"));
+          chatReasoningCarrier(item, 0).details.length > 0 && output.slice(0, index).some((earlier) => earlier.type !== "reasoning" && earlier.type !== "web_search_call"));
         if (held >= 0)
           throw new FidelityError([{ path: `$.responses[0].output[${held}]`, feature: "interleaved reasoning", fidelity: "unsupported" }]);
         visible = { ...wrapped, event: { ...event, response: { ...event.response, output: event.response.output.map((item) => chatReasoningCarrier(item, 0).item) } } } as ModelStreamEvent;
@@ -251,6 +273,11 @@ export function createOpenAiChatPublicEventProjector(
           if (delta.finishReason === "error") {
             terminal = true;
             throw streamError("error finish reason has no successful Chat terminal carrier");
+          }
+          if (event.type === "response.completed" || event.type === "response.incomplete") {
+            const { annotations, appendix } = chatSearchOutput(event.response);
+            if (appendix) frames.push(chunk(meta, { content: appendix }, null));
+            if (annotations.length > 0) frames.push(chunk(meta, { annotations }, null));
           }
           frames.push(chunk(meta, {}, delta.finishReason));
         }

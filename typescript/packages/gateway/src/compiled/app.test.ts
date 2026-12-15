@@ -3048,23 +3048,20 @@ test('suffix-changing public MODEL renames retire the exact dated addresses with
   const provider = providerHarness();
   const admitted = compiled(provider, undefined, undefined, productionGatewayTestAuthority());
   const { app } = createCompiledGatewayApp({ ...deps(provider), ...admitted });
-  // These are reviewed rename pairs, not a rule deriving old addresses from new ones.
-  for (const [retired, current] of [
-    ['claude-haiku-4-5-20251001', 'anthropic/claude-haiku-4.5'],
-    ['o3-2025-04-16', 'openai/o3'],
-  ]) {
-    const post = (model: string) => app.request('/v1/chat/completions', {
-      method: 'POST', headers: masterHeaders,
-      body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Hi' }] }),
-    });
-    const before = provider.calls.length;
-    const response = await post(current!);
-    assert.equal(response.status, 200, await response.clone().text());
-    assert.equal((await response.json() as { model: string }).model, current);
-    assert.equal(provider.calls.length, before + 1);
-    const missing = await post(retired!);
+  const post = (model: string) => app.request('/v1/chat/completions', {
+    method: 'POST', headers: masterHeaders,
+    body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Hi' }] }),
+  });
+  const current = 'anthropic/claude-haiku-4.5';
+  const response = await post(current);
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal((await response.json() as { model: string }).model, current);
+  assert.equal(provider.calls.length, 1);
+  // Haiku retained its public name. Both OpenAI models retired under both names.
+  for (const retired of ['claude-haiku-4-5-20251001', 'o3-2025-04-16', 'openai/o3', 'gpt-5-nano-2025-08-07', 'openai/gpt-5-nano']) {
+    const missing = await post(retired);
     assert.equal(missing.status, 404, await missing.clone().text());
-    assert.equal(provider.calls.length, before + 1, 'an exact retired address never dispatches');
+    assert.equal(provider.calls.length, 1, 'an exact retired address never dispatches');
   }
 });
 
@@ -5099,21 +5096,30 @@ test('a shipped Messages host approximations Group sends adaptive thinking as a 
   const original = validateCompiledProviderConfiguration(productionArtifact('compiled.v1.json'));
   const deployments = new Map(original.deployments.map((deployment) => [deployment.deploymentId, deployment]));
   const hosts = new Set(MESSAGES_HOSTS.map((host) => host.providerApiId));
-  const group = original.deploymentGroups.find((candidate) => {
-    const member = candidate.deploymentIds.length === 1 ? deployments.get(candidate.deploymentIds[0]!) : undefined;
-    const wire = member?.native !== undefined && 'messagesWire' in member.native ? member.native.messagesWire : undefined;
-    return servesCalls(candidate) && candidate.clientDialectId === 'anthropic.messages' && member !== undefined
-      && hosts.has(member.providerApiId)
-      && member.operations.some((operation) => operation.fidelityAdmission.degradationDecisions
-        .some((decision) => decision.degradationId === 'approximate-adaptive-thinking-manual-budget' && decision.clientDialectId === 'anthropic.messages'))
-      && wire?.adaptiveThinking === 'absent' && wire.outputEffort === 'accepted';
-  });
+  // The Group may span other hosts; the request is pinned to the approximating member.
+  const approximating = (candidate: (typeof original.deploymentGroups)[number]) => candidate.deploymentIds
+    .map((id) => deployments.get(id)).find((member) => {
+      const wire = member?.native !== undefined && 'messagesWire' in member.native ? member.native.messagesWire : undefined;
+      return member !== undefined && hosts.has(member.providerApiId)
+        && member.operations.some((operation) => operation.fidelityAdmission.degradationDecisions
+          .some((decision) => decision.degradationId === 'approximate-adaptive-thinking-manual-budget' && decision.clientDialectId === 'anthropic.messages'))
+        && wire?.adaptiveThinking === 'absent' && wire.outputEffort === 'accepted'
+        // The test asks for effort max, above the manual ladder.
+        && member.operations.some((operation) => operation.effectiveBehaviorBindings.some((binding) => binding.parameterBindings
+          .some((parameter) => {
+            const domain = original.parameterDomainDefinitions.find((row) => row.parameterDomainId === parameter.parameterDomainId)?.domain;
+            return parameter.parameterId === 'reasoning.effort' && domain?.kind === 'enum' && domain.values.includes('max');
+          })));
+    });
+  const group = original.deploymentGroups.find((candidate) => servesCalls(candidate)
+    && candidate.clientDialectId === 'anthropic.messages' && approximating(candidate) !== undefined);
   if (group === undefined) throw new Error('the shipped catalogue serves no Messages host Group on an approximations policy whose wire takes an effort but no adaptive thinking');
+  const pinned = approximating(group)!.providerId;
   const messages = [{ role: 'user', content: 'Hi' }];
   const send = async (fidelity: 'strict' | 'best_effort', effort?: string) => {
     const provider = providerHarness();
     const response = await createCompiledGatewayApp(depsWithCompiledInput(provider, original, shipped)).app.request('/v1/messages', {
-      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': fidelity },
+      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': fidelity, 'x-tokedex-provider': pinned },
       body: JSON.stringify({ model: group.publicModelId, max_tokens: 32_000, messages, thinking: { type: 'adaptive' }, ...(effort === undefined ? {} : { output_config: { effort } }) }),
     });
     return { response, text: await response.clone().text(), calls: provider.calls };
@@ -5131,6 +5137,119 @@ test('a shipped Messages host approximations Group sends adaptive thinking as a 
   const strict = await send('strict', 'max');
   assert.equal(strict.response.status, 422, strict.text);
   assert.equal(strict.calls.length, 0, 'strict sends nothing');
+});
+
+test('a shipped Messages host Group that binds redacted reasoning hands it to a Responses client and sends it back upstream unchanged', async () => {
+  const shipped = productionGatewayTestAuthority();
+  const original = validateCompiledProviderConfiguration(productionArtifact('compiled.v1.json'));
+  const deployments = new Map(original.deployments.map((deployment) => [deployment.deploymentId, deployment]));
+  const hosts = new Set(MESSAGES_HOSTS.map((host) => host.providerApiId));
+  const group = original.deploymentGroups.find((candidate) => {
+    const member = candidate.deploymentIds.length === 1 ? deployments.get(candidate.deploymentIds[0]!) : undefined;
+    return servesCalls(candidate) && candidate.clientDialectId === 'openai.responses' && member !== undefined && hosts.has(member.providerApiId)
+      && candidate.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.anthropic.messages.redacted-reasoning-state.v1');
+  });
+  if (group === undefined) throw new Error('the shipped catalogue serves no Responses Group on a Messages host that binds redacted reasoning state');
+  const member = deployments.get(group.deploymentIds[0]!)!;
+  const data = 'synthetic-redacted-thinking-data';
+  const answer = (text: string) => ({ id: 'msg_fixture', type: 'message', role: 'assistant', model: member.upstreamModelId, stop_reason: 'end_turn', stop_sequence: null,
+    content: [{ type: 'redacted_thinking', data }, { type: 'text', text }], usage: { input_tokens: 10, output_tokens: 10 } });
+  const provider = providerHarness({ anthropicMessagesResponses: [answer('first'), answer('second')] });
+  const app = createCompiledGatewayApp(depsWithCompiledInput(provider, original, shipped)).app;
+  const send = async (input: unknown) => app.request('/v1/responses', {
+    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'strict' },
+    body: JSON.stringify({ model: group.publicModelId, store: false, include: ['reasoning.encrypted_content'], input }),
+  });
+  const first = await send('Hi');
+  const firstText = await first.text();
+  assert.equal(first.status, 200, firstText);
+  const output = (JSON.parse(firstText) as { output: Record<string, unknown>[] }).output;
+  const reasoning = output.find((item) => item.type === 'reasoning')!;
+  assert.equal(reasoning.encrypted_content, `tokedex.anthropic-redacted-thinking.v1:${data}`);
+  const second = await send([{ role: 'user', content: 'Hi' }, ...output, { role: 'user', content: 'Again' }]);
+  assert.equal(second.status, 200, await second.text());
+  assert.equal(provider.calls.length, 2);
+  const replayed = provider.calls[1]!.body.messages as { role: string; content: unknown }[];
+  const assistant = replayed.find((message) => message.role === 'assistant')!;
+  assert.deepEqual((assistant.content as Record<string, unknown>[])[0], { type: 'redacted_thinking', data });
+});
+
+test('a shipped Chat Group over Messages drops redacted thinking with a report under best effort and refuses it under strict', async () => {
+  const shipped = productionGatewayTestAuthority();
+  const original = validateCompiledProviderConfiguration(productionArtifact('compiled.v1.json'));
+  const deployments = new Map(original.deployments.map((deployment) => [deployment.deploymentId, deployment]));
+  // Every shipped Chat projection contract lists the omission, so any Chat Group over Messages shows it.
+  const group = original.deploymentGroups.find((candidate) => servesCalls(candidate) && candidate.clientDialectId === 'openai.chat-completions'
+    && candidate.operation.providerDialectId === 'anthropic.messages' && candidate.deploymentIds.length === 1);
+  if (group === undefined) throw new Error('the shipped catalogue serves no single-member Chat Group over Messages');
+  const model = deployments.get(group.deploymentIds[0]!)!.upstreamModelId;
+  const data = 'synthetic-redacted-thinking-data';
+  const buffered = { id: 'msg_fixture', type: 'message', role: 'assistant', model, stop_reason: 'end_turn', stop_sequence: null,
+    content: [{ type: 'redacted_thinking', data }, { type: 'text', text: 'answer' }], usage: { input_tokens: 10, output_tokens: 10 } };
+  const frame = (event: Record<string, unknown>) => `event: ${String(event.type)}\ndata: ${JSON.stringify(event)}\n\n`;
+  const streamed = [
+    frame({ type: 'message_start', message: { id: 'msg_fixture', type: 'message', role: 'assistant', model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 0 } } }),
+    frame({ type: 'content_block_start', index: 0, content_block: { type: 'redacted_thinking', data } }),
+    frame({ type: 'content_block_stop', index: 0 }),
+    frame({ type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } }),
+    frame({ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'answer' } }),
+    frame({ type: 'content_block_stop', index: 1 }),
+    frame({ type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 10 } }),
+    frame({ type: 'message_stop' }),
+  ].join('');
+  for (const stream of [false, true]) {
+    const send = async (fidelity: 'strict' | 'best_effort') => {
+      const provider = providerHarness({ anthropicMessagesResponse: buffered, anthropicStreamBody: streamed });
+      const response = await createCompiledGatewayApp(depsWithCompiledInput(provider, original, shipped)).app.request('/v1/chat/completions', {
+        method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': fidelity },
+        body: JSON.stringify({ model: group.publicModelId, messages: [{ role: 'user', content: 'Hi' }], ...(stream ? { stream: true } : {}) }),
+      });
+      return { response, text: await response.clone().text() };
+    };
+    const lenient = await send('best_effort');
+    assert.equal(lenient.response.status, 200, `${String(stream)}: ${lenient.text}`);
+    assert.match(lenient.text, /answer/u);
+    assert.doesNotMatch(lenient.text, new RegExp(data, 'u'));
+    assert.ok(chatOutputReport(lenient.response, lenient.text, stream).degradations.some((entry) => entry.code === 'provider.degradation.anthropic.redacted_thinking_omitted'), `${String(stream)}: ${lenient.text}`);
+    const strict = await send('strict');
+    if (stream) assert.doesNotMatch(strict.text, /answer/u, strict.text);
+    else assert.equal(strict.response.status, 422, strict.text);
+  }
+});
+
+test('a shipped Messages route that refuses stop sequences drops a Chat client\'s under best effort and refuses a Messages client\'s in both modes', async () => {
+  const shipped = productionGatewayTestAuthority();
+  const original = validateCompiledProviderConfiguration(productionArtifact('compiled.v1.json'));
+  const refusing = new Set(original.deployments.filter((deployment) => deployment.operations.some((operation) => operation.stopSequencesRefused === true))
+    .map((deployment) => deployment.deploymentId));
+  const groups = original.deploymentGroups.filter((candidate) => servesCalls(candidate) && candidate.deploymentIds.length === 1 && refusing.has(candidate.deploymentIds[0]!));
+  const chat = groups.find((candidate) => candidate.clientDialectId === 'openai.chat-completions');
+  const native = groups.find((candidate) => candidate.clientDialectId === 'anthropic.messages' && candidate.publicModelId === chat?.publicModelId);
+  if (chat === undefined || native === undefined) throw new Error('the shipped catalogue serves no Chat and Messages Groups on a route that refuses stop sequences');
+  const send = async (path: string, fidelity: 'strict' | 'best_effort', body: Record<string, unknown>) => {
+    const provider = providerHarness();
+    const response = await createCompiledGatewayApp(depsWithCompiledInput(provider, original, shipped)).app.request(path, {
+      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': fidelity },
+      body: JSON.stringify({ messages: [{ role: 'user', content: 'Hi' }], ...body }),
+    });
+    return { response, text: await response.clone().text(), calls: provider.calls };
+  };
+  const dropped = await send('/v1/chat/completions', 'best_effort', { model: chat.publicModelId, stop: ['END'] });
+  assert.equal(dropped.response.status, 200, dropped.text);
+  assert.equal(dropped.calls.length, 1);
+  assert.equal(dropped.calls[0]!.body.stop_sequences, undefined);
+  assert.ok(fidelityReport(dropped.response).degradations.some((entry) => entry.code === 'provider.degradation.output.stop_sequences_omitted'), dropped.text);
+  const refusedChat = await send('/v1/chat/completions', 'strict', { model: chat.publicModelId, stop: ['END'] });
+  assert.equal(refusedChat.response.status, 422, refusedChat.text);
+  assert.equal(refusedChat.calls.length, 0);
+  // A native Messages request is sent as the client wrote it, so a field Meta refuses can't be dropped from it.
+  for (const fidelity of ['best_effort', 'strict'] as const) {
+    const refused = await send('/v1/messages', fidelity, { model: native.publicModelId, max_tokens: 1024, stop_sequences: ['END'] });
+    assert.equal(refused.response.status, 422, `${fidelity}: ${refused.text}`);
+    assert.equal(refused.calls.length, 0, fidelity);
+  }
+  const plain = await send('/v1/messages', 'best_effort', { model: native.publicModelId, max_tokens: 1024 });
+  assert.equal(plain.response.status, 200, plain.text);
 });
 
 test('a compiled manual-budget Anthropic model budgets each reviewed effort and keeps its exact manual route', async () => {
@@ -5374,7 +5493,10 @@ test('compiled gateway serves the model swaps Claude Code and Codex sent mid too
     },
   };
   const virtual = mintVirtualKey(0, ENV);
-  const input = deps(provider);
+  // The Codex session requests cached search on every turn. Give its
+  // Messages destination the reviewed cached-to-live translation.
+  const search = searchTranslationAuthority(false, HAIKU);
+  const input = depsWithCompiledInput(provider, search.input, search.on);
   const { app } = createCompiledGatewayApp({ ...input, auth: { ...input.auth, virtualKeys: [virtual.entry] } });
   const post = async (path: string, body: unknown, headers: Record<string, string> = {}) => {
     const response = await app.request(path, {
@@ -5455,6 +5577,21 @@ test('compiled gateway serves the model swaps Claude Code and Codex sent mid too
   };
   const openAiId = (prefix: string, n: number) => `${prefix}_${'0a'.repeat(24)}${String(n).padStart(2, '0')}`;
   const dropped = (report: string) => (JSON.parse(report) as { degradations: { code: string }[] }).degradations.map((loss) => loss.code);
+  const assertSearch = (model: string, report: string) => {
+    const tools = sent.at(-1)!.tools as Item[];
+    if (model === HAIKU) {
+      assert.ok(tools.some((tool) => tool.type === 'web_search_20250305' && tool.name === 'web_search'));
+      assert.match(report, /cached_search_as_live_search/u);
+    } else {
+      assert.deepEqual(tools.find((tool) => tool.type === 'web_search'), { type: 'web_search', external_web_access: false });
+      assert.doesNotMatch(report, /cached_search_as_live_search/u);
+    }
+  };
+  const beforeStrict = sent.length;
+  const strict = await post('/v1/responses', codexTurn(HAIKU, false, opening), { 'x-tokedex-fidelity-policy': 'strict' });
+  assert.equal(strict.status, 422, strict.text);
+  assert.equal((JSON.parse(strict.text) as { error: { message: string } }).error.message, SEARCH_REFUSAL);
+  assert.equal(sent.length, beforeStrict);
   const codexCells = [
     // OpenAI takes only the item ids it issued.
     { a: HAIKU, b: LUNA, refused: undefined, turns: [
@@ -5475,24 +5612,30 @@ test('compiled gateway serves the model swaps Claude Code and Codex sent mid too
     scripted.push(...turns);
     const call = await post('/v1/responses', codexTurn(a, false, opening));
     assert.equal(call.status, 200, call.text);
+    assertSearch(a, call.report);
     const called = outputOf(call.text).map(echo);
     const result = { type: 'function_call_output', id: 'fco_00000000-0000-4000-8000-000000000004', call_id: called.find((item) => item.type === 'function_call')!.call_id, output: '/fixture/workdir' };
     const answer = await post('/v1/responses', codexTurn(a, false, [...opening, ...called, result]));
     assert.equal(answer.status, 200, answer.text);
+    assertSearch(a, answer.report);
     const answered = outputOf(answer.text).map(echo);
     const history = [...opening, ...called, result, ...answered, ...closing];
+    const beforeSwap = sent.length;
     const swapped = await post('/v1/responses', codexTurn(b, true, history));
     const label = `Codex, ${a} to ${b}`;
     if (refused === undefined) {
       assert.equal(swapped.status, 200, `${label}: ${swapped.text}`);
+      assertSearch(b, swapped.report);
       const upstream = JSON.stringify(sent.at(-1));
       for (const item of [...called, ...answered]) assert.ok(!upstream.includes(String(item.id)), `${label}: A's item id ${String(item.id)} reaches B`);
       continue;
     }
     assert.equal(swapped.status, 422, `${label}: ${swapped.text}`);
     assert.match(swapped.text, refused, label);
+    assert.equal(sent.length, beforeSwap);
     const permitted = await post('/v1/responses', codexTurn(b, true, history), { 'x-tokedex-fidelity-policy': 'best_effort' });
     assert.equal(permitted.status, 200, `${label} at best_effort: ${permitted.text}`);
+    assertSearch(b, permitted.report);
     assert.ok(dropped(permitted.report).includes('provider.degradation.anthropic.foreign_reasoning_state_dropped'), permitted.report);
     assert.ok(!JSON.stringify(sent.at(-1)).includes('fixture-openai-encrypted-reasoning'), `${label}: the encrypted reasoning reaches B`);
   }
@@ -7897,91 +8040,86 @@ const APPLY_PATCH = '*** Begin Patch\n*** Add File: café.txt\n+"quoted" \\ tab\
 const BASH_TOOL = { type: 'function', name: 'bash', parameters: { type: 'object', properties: { command: { type: 'string' } } } } as const;
 const BASH_CHAT_TOOL = { type: 'function', function: { name: 'bash', parameters: BASH_TOOL.parameters } } as const;
 
-test('x-tokedex-tool-once selects a declared function, then disables tools after its result on each API', async () => {
-  const call = { id: 'call_probe', type: 'function', function: { name: 'bash', arguments: '{"command":"date"}' } };
-  const user = { role: 'user', content: 'Run date' };
-  for (const { path, common, first, second } of [
-    {
-      path: '/v1/chat/completions',
-      common: { tools: [BASH_CHAT_TOOL], tool_choice: 'auto' },
-      first: { messages: [user] },
-      second: { messages: [user, { role: 'assistant', content: null, tool_calls: [call] }, { role: 'tool', tool_call_id: call.id, content: 'Monday' }] },
-    },
-    {
-      path: '/v1/messages',
-      common: { max_tokens: 128, tools: [{ name: 'bash', description: 'Run a command', input_schema: BASH_TOOL.parameters }], tool_choice: { type: 'auto' } },
-      first: { messages: [user] },
-      second: { messages: [user,
-        { role: 'assistant', content: [{ type: 'tool_use', id: call.id, name: 'bash', input: { command: 'date' } }] },
-        { role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: 'Monday' }] },
-      ] },
-    },
-    {
-      path: '/v1/responses',
-      common: { tools: [BASH_TOOL], store: false },
-      first: { input: user.content },
-      second: { input: [
-        { type: 'message', ...user },
-        { type: 'function_call', call_id: call.id, name: 'bash', arguments: call.function.arguments },
-        { type: 'function_call_output', call_id: call.id, output: 'Monday' },
-      ] },
-    },
-  ]) {
-    const action = {
-      id: 'chatcmpl_first', object: 'chat.completion', created: 1, model: OPENAI_CHAT_ONLY,
-      choices: [{ index: 0, message: { role: 'assistant', content: null, tool_calls: [call] }, finish_reason: 'tool_calls' }],
-      usage: { prompt_tokens: 4, completion_tokens: 1, total_tokens: 5 },
-    };
-    const provider = providerHarness({ openAiChatResponses: [action, OPENAI_CHAT_RESPONSE, action] });
-    const { app } = createCompiledGatewayApp(deps(provider));
-    for (const turn of [first, second, first]) {
-      const response = await app.request(path, {
-        method: 'POST', headers: { ...masterHeaders, 'x-tokedex-tool-once': 'bash' },
-        body: JSON.stringify({ model: OPENAI_CHAT_ONLY, ...common, ...turn }),
-      });
-      assert.equal(response.status, 200, `${path}: ${await response.text()}`);
+test('shipped routes that require explicit tool choice reject automatic and omitted choices before dispatch', async () => {
+  const shipped = productionGatewayTestAuthority();
+  const explicit = new Set(shipped.input.deployments.filter((deployment) =>
+    deployment.operations.some((operation) => operation.requiresExplicitToolChoice)).map((deployment) => deployment.deploymentId));
+  const models = new Set(shipped.input.deploymentGroups.filter((group) => group.enabled && group.addressable !== false
+    && group.deploymentIds.length === 1 && explicit.has(group.deploymentIds[0]!)).map((group) => group.publicModelId));
+  assert.ok(models.size > 0);
+  const provider = providerHarness();
+  const { app } = createCompiledGatewayApp({ ...deps(provider), ...compiled(provider, undefined, undefined, shipped) });
+  const messages = [{ role: 'user', content: 'Check the date' }];
+  const requests = [
+    { path: '/v1/chat/completions', body: { messages, tools: [BASH_CHAT_TOOL] }, auto: 'auto' },
+    { path: '/v1/responses', body: { input: 'Check the date', store: false, tools: [BASH_TOOL] }, auto: 'auto' },
+    { path: '/v1/messages', body: { messages, max_tokens: 128, tools: [{ name: 'bash', input_schema: BASH_TOOL.parameters }] }, auto: { type: 'auto' } },
+  ];
+  for (const model of models) for (const { path, body, auto } of requests) {
+    for (const policy of ['strict', 'best_effort']) for (const stale of [false, true]) {
+      for (const tool_choice of [undefined, auto]) {
+        const response = await app.request(path, {
+          method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy, ...(stale ? { 'x-tokedex-tool-once': 'bash' } : {}) },
+          body: JSON.stringify({ model, ...body, tool_choice }),
+        });
+        const text = await response.text();
+        assert.equal(response.status, 422, `${model} ${path} ${policy}: ${text}`);
+        assert.match(text, /\$\.toolChoice/u);
+        assert.equal(provider.calls.length, 0);
+      }
     }
-    const named = { type: 'function', function: { name: 'bash' } };
-    assert.deepEqual(provider.calls.map(({ body }) => body.tool_choice), [named, 'none', named], path);
-    assert.ok(provider.calls.every(({ headers }) => !headers.has('x-tokedex-tool-once')));
   }
 });
 
-test('x-tokedex-tool-once sends a bare none choice to native Messages after a tool result', async () => {
-  const provider = providerHarness();
-  const { app } = createCompiledGatewayApp(deps(provider));
-  const response = await app.request('/v1/messages', {
-    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-tool-once': 'bash' },
-    body: JSON.stringify({
-      model: ANTHROPIC, max_tokens: 128,
-      tools: [{ name: 'bash', input_schema: BASH_TOOL.parameters }],
-      tool_choice: { type: 'auto', disable_parallel_tool_use: true },
-      messages: [
-        { role: 'user', content: 'Run date' },
-        { role: 'assistant', content: [{ type: 'tool_use', id: 'toolu_1', name: 'bash', input: { command: 'date' } }] },
-        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'Monday' }] },
-      ],
-    }),
-  });
-  assert.equal(response.status, 200, await response.text());
-  assert.deepEqual(provider.calls.map(({ body }) => body.tool_choice), [{ type: 'none' }]);
+test('automatic tool selection survives two consecutive tool rounds with a stale header on each API', async () => {
+  const user = { role: 'user', content: 'Check the date and time' };
+  const calls = ['date', 'time'].map((command) => ({
+    id: 'call_' + command, type: 'function', function: { name: 'bash', arguments: JSON.stringify({ command }) },
+  }));
+  const actions = calls.map((call) => ({
+    id: 'chatcmpl_' + call.id, object: 'chat.completion', created: 1, model: OPENAI_CHAT_ONLY,
+    choices: [{ index: 0, message: { role: 'assistant', content: null, tool_calls: [call] }, finish_reason: 'tool_calls' }],
+    usage: { prompt_tokens: 4, completion_tokens: 1, total_tokens: 5 },
+  }));
+  for (const path of ['/v1/chat/completions', '/v1/messages', '/v1/responses']) {
+    const answer = { ...actions[0], choices: [{ index: 0, message: { role: 'assistant', content: 'Both checks complete' }, finish_reason: 'stop' }] };
+    const provider = providerHarness({ openAiChatResponses: [...actions, answer] });
+    const { app } = createCompiledGatewayApp(deps(provider));
+    for (let turn = 0; turn <= calls.length; turn++) {
+      const history = calls.slice(0, turn);
+      const body = path === '/v1/responses' ? {
+        tools: [BASH_TOOL], store: false, tool_choice: 'auto',
+        input: [{ type: 'message', ...user }, ...history.flatMap(({ id, function: fn }) => [
+          { type: 'function_call', call_id: id, name: fn.name, arguments: fn.arguments },
+          { type: 'function_call_output', call_id: id, output: id },
+        ])],
+      } : path === '/v1/messages' ? {
+        max_tokens: 128, tools: [{ name: 'bash', input_schema: BASH_TOOL.parameters }], tool_choice: { type: 'auto' },
+        messages: [user, ...history.flatMap(({ id, function: fn }) => [
+          { role: 'assistant', content: [{ type: 'tool_use', id, name: fn.name, input: JSON.parse(fn.arguments) }] },
+          { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: id }] },
+        ])],
+      } : {
+        tools: [BASH_CHAT_TOOL], tool_choice: 'auto',
+        messages: [user, ...history.flatMap((call) => [
+          { role: 'assistant', content: null, tool_calls: [call] },
+          { role: 'tool', tool_call_id: call.id, content: call.id },
+        ])],
+      };
+      const response = await app.request(path, {
+        method: 'POST', headers: { ...masterHeaders, 'x-tokedex-tool-once': 'bash' },
+        body: JSON.stringify({ model: OPENAI_CHAT_ONLY, ...body }),
+      });
+      const result = await response.text();
+      assert.equal(response.status, 200, result);
+      assert.ok(result.includes(calls[turn]?.id ?? 'Both checks complete'), result);
+      const upstream = provider.calls[turn]!.body.messages as { role: string; tool_call_id?: string }[];
+      assert.deepEqual(upstream.filter((message) => message.role === 'tool').map((message) => message.tool_call_id), history.map((call) => call.id));
+    }
+    assert.deepEqual(provider.calls.map(({ body }) => body.tool_choice), ['auto', 'auto', 'auto'], path);
+    assert.ok(provider.calls.every(({ headers }) => !headers.has('x-tokedex-tool-once')));
+  }
 });
-
-test('x-tokedex-tool-once never overrides a restricted choice or invents a function', async () => {
-  const provider = providerHarness();
-  const { app } = createCompiledGatewayApp(deps(provider));
-  const post = (name: string | undefined, choice: unknown) => app.request('/v1/chat/completions', {
-    method: 'POST', headers: { ...masterHeaders, ...(name === undefined ? {} : { 'x-tokedex-tool-once': name }) },
-    body: JSON.stringify({ model: OPENAI_CHAT_ONLY, messages: [{ role: 'user', content: 'Hi' }], tools: [BASH_CHAT_TOOL], tool_choice: choice }),
-  });
-  for (const invalid of ['missing', 'bash,other', '']) assert.equal((await post(invalid, 'auto')).status, 400);
-  assert.equal(provider.calls.length, 0);
-  assert.equal((await post(undefined, 'auto')).status, 200);
-  const named = { type: 'function', function: { name: 'bash' } };
-  for (const choice of ['none', named]) assert.equal((await post('other', choice)).status, 200);
-  assert.deepEqual(provider.calls.map(({ body }) => body.tool_choice), ['auto', 'none', named]);
-});
-
 
 test('public Responses custom tools are refused under strict before credentials and roundtrip by default at best effort on every kind of member', async () => {
   const shipped = productionGatewayTestAuthority();
@@ -8413,24 +8551,380 @@ test('a cross-dialect Responses group reads an echoed namespace and flattened na
 });
 
 
-test('a Responses group drops a Codex web-search tool that is closed to the public web', async () => {
-  for (const [model, code] of [
-    [GOOGLE, 'provider.degradation.google.hosted_web_search_omitted'],
-    [ANTHROPIC, 'provider.degradation.anthropic.hosted_web_search_omitted'],
-  ] as const) {
+// Add the same narrow permission to one synthetic route that the production
+// generator adds after a search and function-tool coexistence check.
+function searchTranslationAuthority(hosted = false, model = ANTHROPIC, options: { translatedFirst?: boolean; maxToolDefinitions?: number } = {}) {
+  const base = structuredClone(testCatalogue());
+  const { catalogue, tenantConfiguration: tenant } = base;
+  const { adapter, projectionContract } = base.registries;
+  const group = tenant.deploymentGroups.find((entry) => entry.publicModelId === model && entry.clientDialectId === 'openai.responses')!;
+  if (options.translatedFirst) {
+    // Ordered candidates: Anthropic (translate), Gemini (incapable), OpenAI (native).
+    const fast = tenant.modelGroups!.find((entry) => entry.publicModelId === 'aa/fast')!;
+    fast.models.push(fast.models.shift()!);
+  }
+  const member = tenant.deployments.find((entry) => entry.deploymentId === group.deploymentIds[0])!;
+  const endpoint = catalogue.endpoints.find((entry) => entry.endpointId === member.endpointId)!;
+  const policy = structuredClone(tenant.fidelityPolicies.find((entry) => entry.policyId === member.fidelityPolicyId)!);
+  member.fidelityPolicyId = policy.policyId = 'search-translation';
+  tenant.fidelityPolicies.push(policy);
+  const api = catalogue.providerApis.find((entry) => entry.providerApiId === endpoint.providerApiId)!;
+  const manifest = adapter.manifests.find((entry) => entry.adapterId === api.adapterManifestRef.adapterId)!;
+  const projection = projectionContract.contracts.find((entry) => entry.projectionContractId === group.projectionContractRef.projectionContractId)!;
+  const id = 'translate-cached-web-search';
+  const operation = manifest.operations.find((entry) => entry.operationId === 'chat.completions')!;
+  const search = {
+    operationId: operation.operationId, semanticClass: 'operational',
+    when: { semanticFeatureId: 'operational.hosted-tool-access', canonicalPath: '$.tools' },
+  } as const;
+  operation.degradationRules.push({
+    ...search, degradationId: id, action: 'approximate',
+    resultContract: { kind: 'reported-degradation', reportCode: 'provider.degradation.responses.cached_search_as_live_search' },
+  });
+  projection.fidelityCeiling.allowedDegradationIds.push(id);
+  const route = endpoint.routes.find((entry) => entry.operationId === operation.operationId)!;
+  route.degradationIds.push(id);
+  if (options.maxToolDefinitions !== undefined) route.maxToolDefinitions = options.maxToolDefinitions;
+  assert.equal(policy.mode, 'best_effort');
+  policy.operationApprovals.find((entry) => entry.clientDialectId === 'openai.responses')!.approvedDegradationIds.push(id);
+  if (hosted) {
+    const live = 'translate-hosted-web-search';
+    operation.degradationRules.push({
+      ...search, degradationId: live, action: 'approximate',
+      resultContract: { kind: 'reported-degradation', reportCode: 'provider.degradation.hosted_web_search_translated' },
+    });
+    endpoint.routes.find((entry) => entry.operationId === operation.operationId)!.degradationIds.push(live);
+    for (const clientDialectId of ['openai.responses', 'anthropic.messages', 'openai.chat-completions'] as const) {
+      const row = tenant.deploymentGroups.find((entry) => entry.publicModelId === model && entry.clientDialectId === clientDialectId)!;
+      const target = projectionContract.contracts.find((entry) => entry.projectionContractId === row.projectionContractRef.projectionContractId)!;
+      target.fidelityCeiling.allowedDegradationIds.push(live);
+      if (!operation.reportCarriers.some((carrier) => carrier.clientDialectId === clientDialectId)) {
+        operation.reportCarriers.push({ clientDialectId, reportCarrierId: 'fidelity-report-header', contractVersion: 'degradation-report.v1' });
+      }
+      const scope = policy.operationApprovals.find((entry) => entry.operationId === operation.operationId && entry.clientDialectId === clientDialectId);
+      if (scope === undefined) policy.operationApprovals.push({
+        clientDialectId, operationId: operation.operationId, reportCarrierId: 'fidelity-report-header', approvedDegradationIds: [live],
+      });
+      else scope.approvedDegradationIds.push(live);
+    }
+  }
+  const { revision: _ar, contentDigest: _ad, ...adapters } = adapter;
+  const { revision: _pr, contentDigest: _pd, ...projections } = projectionContract;
+  const { revision: _cr, contentDigest: _cd, ...endpoints } = catalogue;
+  const { revision: _tr, contentDigest: _td, ...configuration } = tenant;
+  const registries = { ...base.registries, behaviorContract: declareFixtureUpstreams(catalogue, base.registries.behaviorContract), adapter: sealArtifact('adapter-registry-snapshot.v1', adapters),
+    projectionContract: sealArtifact('projection-contract-registry-snapshot.v1', projections) };
+  const input = compileProviderConfiguration({ ...defaultTestAuthority().authoring,
+    adapterRegistry: registries.adapter, projectionContractRegistry: registries.projectionContract, behaviorContractRegistry: registries.behaviorContract,
+    catalogue: sealArtifact('catalogue.v1', endpoints), tenantConfiguration: sealArtifact('tenant-configuration.v1', configuration) });
+  const behaviors = fixtureCapabilityAuthority(input);
+  const validator = { validate: (candidate: unknown) => validateCompiledProviderConfiguration(candidate, behaviors) };
+  const installed = testCatalogueRegistries({ registries }, input.deployments);
+  return { input, on: { ...authority, validator, createComposition: () => ({ ...authority.createComposition(), ...installed, behaviors, validator }) } };
+}
+
+const SEARCH_REFUSAL = 'This route cannot preserve the requested web search. Choose a compatible model or turn off web search in your client if it supports that option.';
+
+test('a Messages search can disable thinking on a reviewed manual-budget model without selecting an output effort', async () => {
+  const provider = providerHarness();
+  const { input, on } = searchTranslationAuthority(true, ANTHROPIC_LENIENT);
+  const { app } = createCompiledGatewayApp(depsWithCompiledInput(provider, input, on));
+  const tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 8 }];
+  const selected = { type: 'tool', name: 'web_search' };
+  const send = (policy: string) => app.request('/v1/messages', {
+    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy, 'anthropic-beta': 'interleaved-thinking-2025-05-14' },
+    body: JSON.stringify({ model: ANTHROPIC_LENIENT, max_tokens: 1024, messages: [{ role: 'user', content: 'Search for the title.' }],
+      tools, tool_choice: selected, thinking: { type: 'disabled' }, temperature: 1 }),
+  });
+  assert.equal((await send('strict')).status, 422);
+  assert.equal(provider.calls.length, 0);
+  const response = await send('best_effort');
+  assert.equal(response.status, 200, await response.text());
+  const body = provider.calls[0]!.body;
+  assert.deepEqual(body.thinking, { type: 'disabled' });
+  assert.equal(body.output_config, undefined);
+  assert.deepEqual(body.tools, tools);
+  assert.deepEqual(body.tool_choice, selected);
+});
+
+test('Messages web search carries domain restrictions to the reviewed provider or refuses before dispatch', async () => {
+  const provider = providerHarness();
+  const { input, on } = searchTranslationAuthority(true);
+  const { app } = createCompiledGatewayApp(depsWithCompiledInput(provider, input, on));
+  const declaration = { type: 'web_search_20250305', name: 'web_search', max_uses: 8 };
+  const send = (tool: object, policy = 'best_effort', model = ANTHROPIC) => app.request('/v1/messages', {
+    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy },
+    body: JSON.stringify({ model, max_tokens: 1024, messages: [{ role: 'user', content: 'Find the title.' }], tools: [tool] }),
+  });
+  const allowed = { ...declaration, allowed_domains: ['rfc-editor.org'] };
+  const blocked = { ...declaration, blocked_domains: ['example.org'] };
+  assert.equal((await send(allowed, 'strict')).status, 422);
+  assert.equal((await send(blocked, 'best_effort', GOOGLE)).status, 422);
+  assert.equal((await send({ ...allowed, ...blocked })).status, 400);
+  assert.equal((await send({ ...declaration, allowed_domains: [true] })).status, 400);
+  assert.equal(provider.calls.length, 0);
+  for (const tool of [allowed, blocked]) {
+    const response = await send(tool);
+    assert.equal(response.status, 200, await response.text());
+    assert.match(response.headers.get('x-tokedex-fidelity-v1')!, /hosted_web_search_translated/);
+    assert.deepEqual(provider.calls.at(-1)!.body.tools, [tool]);
+  }
+});
+
+test('Messages rejects an exhausted search limit and preserves the remaining allowance across a client tool result', async () => {
+  const provider = providerHarness();
+  const { input, on } = searchTranslationAuthority(true);
+  const { app } = createCompiledGatewayApp(depsWithCompiledInput(provider, input, on));
+  const search = { type: 'web_search_20250305', name: 'web_search', allowed_domains: ['example.org'] };
+  const client = { name: 'lookup', input_schema: { type: 'object', properties: {} } };
+  const messages = [
+    { role: 'user', content: 'Find a reference.' },
+    { role: 'assistant', content: [
+      { type: 'server_tool_use', name: 'web_search', id: 'srvtoolu_s', input: { query: 'reference' } },
+      { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_s', content: [
+        { type: 'web_search_result', url: 'https://example.org', title: 'Reference', encrypted_content: 'fixture-result' },
+      ] },
+      { type: 'tool_use', name: 'lookup', id: 'call', input: {} },
+    ] },
+    { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'call', content: 'done' }] },
+  ];
+  const send = (max_uses: number) => app.request('/v1/messages', {
+    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'best_effort' },
+    body: JSON.stringify({ model: ANTHROPIC, max_tokens: 1024, messages, tools: [{ ...search, max_uses }, client] }),
+  });
+  const refused = await send(1);
+  assert.equal(refused.status, 422);
+  assert.match(await refused.text(), /max_uses/);
+  assert.equal(provider.credentialFactoryAcquisitions(), 0);
+  assert.equal(provider.calls.length, 0);
+  const served = await send(2);
+  assert.equal(served.status, 200, await served.text());
+  assert.deepEqual(provider.calls[0]?.body.tools, [{ ...search, max_uses: 1 }, client]);
+  assert.doesNotMatch(JSON.stringify(provider.calls[0]?.body), /fixture-result/);
+});
+
+test('Messages verifies fallback against the caller contract before translating search to a different protocol', async () => {
+  const provider = providerHarness();
+  const { input, on } = searchTranslationAuthority(true, GOOGLE);
+  const { app } = createCompiledGatewayApp(depsWithCompiledInput(provider, input, on));
+  const send = (extra: Record<string, unknown>) => app.request('/v1/messages', {
+    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'best_effort' },
+    body: JSON.stringify({
+      model: GOOGLE, max_tokens: 128, messages: [{ role: 'user', content: 'Find a source.' }],
+      tools: [{ type: 'web_search_20250305', name: 'web_search' }], ...extra,
+    }),
+  });
+  const refusal = await send({ fallbacks: 'default' });
+  assert.equal(refusal.status, 422);
+  assert.equal((await refusal.json() as { error: { message: string } }).error.message, SEARCH_REFUSAL);
+  assert.equal(provider.credentialFactoryAcquisitions(), 0);
+  assert.equal(provider.calls.length, 0);
+  const translated = await send({});
+  assert.equal(translated.status, 200, await translated.text());
+  assert.match(translated.headers.get('x-tokedex-fidelity-v1')!, /hosted_web_search_translated/);
+  assert.deepEqual(provider.calls[0]?.body.tools, [{ googleSearch: {} }]);
+});
+
+test('reviewed hosted search preserves ordinary functions, Messages limits and caller choice across public dialects', async () => {
+  const provider = providerHarness();
+  const { input, on } = searchTranslationAuthority(true);
+  const { app } = createCompiledGatewayApp(depsWithCompiledInput(provider, input, on));
+  const messages = [{ role: 'user', content: 'find a source' }];
+  const declaration = { type: 'web_search_20250305', name: 'web_search', max_uses: 8 };
+  const schema = { type: 'object', properties: {} };
+  const send = (path: string, body: Record<string, unknown>, policy = 'best_effort') => app.request(path, {
+    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy },
+    body: JSON.stringify({ model: ANTHROPIC, ...body }),
+  });
+  const chat = { messages, max_tokens: 128, web_search_options: {}, tools: [{ type: 'function', function: { name: 'shell', parameters: schema } }] };
+  const anthropic = { messages, max_tokens: 128, tools: [{ name: 'shell', input_schema: schema }, declaration], tool_choice: { type: 'auto' } };
+  const preview = { input: 'find a source', max_output_tokens: 128, tools: [{ type: 'web_search_preview' }] };
+  const requests = [['/v1/chat/completions', chat], ['/v1/messages', anthropic], ['/v1/responses', preview]] as const;
+  for (const [path, body] of requests) {
+    const refusal = await send(path, body, 'strict');
+    assert.equal(refusal.status, 422);
+    assert.equal((await refusal.json() as { error: { message: string } }).error.message, SEARCH_REFUSAL);
+    const none = await send(path, { ...body, tool_choice: body === anthropic ? { type: 'none' } : 'none' });
+    assert.equal(none.status, 422, await none.clone().text());
+    assert.equal((await none.json() as { error: { message: string } }).error.message, SEARCH_REFUSAL);
+  }
+  assert.equal((await send('/v1/chat/completions', { ...chat, web_search_options: { search_context_size: 'high' } })).status, 422);
+  assert.equal((await send('/v1/messages', { ...anthropic, model: GOOGLE })).status, 422);
+  for (const fallbacks of ['default', [{ model: 'fixture-target' }]]) {
+    const refusal = await send('/v1/messages', { ...anthropic, fallbacks });
+    assert.equal(refusal.status, 422);
+    assert.equal((await refusal.json() as { error: { message: string } }).error.message, SEARCH_REFUSAL);
+  }
+  assert.equal(provider.calls.length, 0);
+  for (const [path, body] of requests) {
+    const response = await send(path, body);
+    assert.equal(response.status, 200, path + ' ' + await response.text());
+    assert.match(response.headers.get('x-tokedex-fidelity-v1')!, /hosted_web_search_translated/);
+    const native = provider.calls.at(-1)!.body;
+    assert.match(JSON.stringify(native), /web_search_20250305/);
+    if (body !== preview) assert.match(JSON.stringify(native), /shell/);
+    if (body === anthropic) assert.match(JSON.stringify(native), /"max_uses":8/);
+  }
+  const named = { type: 'tool', name: 'web_search' };
+  const selected = await send('/v1/messages', { ...anthropic, tools: [declaration], tool_choice: named, thinking: { type: 'disabled' } });
+  assert.equal(selected.status, 200, await selected.text());
+  assert.deepEqual(provider.calls.at(-1)!.body.tool_choice, named);
+  const local = await send('/v1/messages', { ...anthropic, tools: [{ name: 'web_search', input_schema: schema }] });
+  assert.equal(local.status, 200, await local.text());
+  assert.doesNotMatch(JSON.stringify(provider.calls.at(-1)?.body), /web_search_2025/);
+});
+
+test('Responses translates only automatic cached search on the reviewed member at effective best effort', async () => {
+  const provider = providerHarness();
+  const { input, on } = searchTranslationAuthority();
+  const { app } = createCompiledGatewayApp(depsWithCompiledInput(provider, input, on));
+  const cached = { type: 'web_search', external_web_access: false };
+  const shell = { type: 'function', name: 'shell', parameters: { type: 'object', properties: {} } };
+  const send = (policy: string, extra: Record<string, unknown> = {}) => app.request('/v1/responses', {
+    method: 'POST', headers: { ...masterHeaders, ...(policy ? { 'x-tokedex-fidelity-policy': policy } : {}) },
+    body: JSON.stringify({ model: ANTHROPIC, input: 'find a source', max_output_tokens: 32, store: false,
+      tools: [shell, cached], tool_choice: 'auto', ...extra }),
+  });
+  assert.equal((await send('strict')).status, 422);
+  assert.equal((await send('best_effort', { tools: [shell, { type: 'web_search' }] })).status, 422);
+  assert.equal(provider.calls.length, 0);
+  const defaulted = await send('');
+  assert.equal(defaulted.status, 200, await defaulted.text());
+  assert.match(defaulted.headers.get('x-tokedex-fidelity-v1')!, /cached_search_as_live_search/);
+  const calls = provider.calls.length;
+  for (const extra of [
+    { tools: [shell, { ...cached, filters: { allowed_domains: ['example.org'] } }] },
+    { tools: [shell, { ...cached, type: 'web_search_preview' }] },
+    { tools: [cached, cached] },
+    { instructions: [{ type: 'web_search_call', id: 'ws_source', status: 'completed', action: { type: 'search', query: 'reference' } }] },
+    { instructions: [{ type: 'additional_tools', role: 'developer', tools: [cached] }] },
+    { tool_choice: 'none' },
+    { tool_choice: 'required' },
+    { tool_choice: { type: 'function', name: 'shell' } },
+    { tools: [{ ...shell, name: 'web_search' }, cached] },
+  ]) {
+    const refused = await send('best_effort', extra);
+    assert.equal(refused.status, 422, JSON.stringify(extra));
+    assert.equal((await refused.json() as { error: { message: string } }).error.message, SEARCH_REFUSAL);
+    assert.equal(provider.calls.length, calls);
+  }
+  const result = await send('best_effort', { include: ['web_search_call.action.sources'] });
+  assert.equal(result.status, 200, await result.text());
+  const report = result.headers.get('x-tokedex-fidelity-v1')!;
+  assert.match(report, /cached_search_as_live_search/);
+  assert.equal(report.match(/cached_search_as_live_search/g)?.length, 1);
+  const body = JSON.stringify(provider.calls.at(-1)?.body);
+  assert.match(body, /web_search_20250305/);
+  assert.match(body, /shell/);
+  const replay = await send('best_effort', { tools: [shell], input: [
+    { type: 'web_search_call', id: 'ws_history', status: 'completed', action: {
+      type: 'search', query: 'a query', private: 'opaque-value',
+      sources: [{ type: 'url', url: 'https://example.org/source' }, { type: 'url', url: 'https://reader@private.example/' }],
+    } },
+    { type: 'web_search_call', id: 'ws_page', status: 'completed', action: { type: 'open_page', url: 'https://:placeholder@private.example/' } },
+    { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'report', annotations: [
+      { type: 'url_citation', url: 'https://example.org/cited', title: 'source', start_index: 0, end_index: 6 },
+      { type: 'url_citation', url: 'https://reader:placeholder@private.example/', title: 'other', start_index: 0, end_index: 6 },
+    ] }] },
+    { type: 'message', role: 'user', content: 'summarise' },
+  ] });
+  assert.equal(replay.status, 200, await replay.text());
+  const history = JSON.stringify(provider.calls.at(-1)?.body);
+  assert.match(history, /a query/);
+  assert.match(history, /example\.org\/source/);
+  assert.match(history, /example\.org\/cited/);
+  assert.doesNotMatch(history, /opaque-value|web_search_20250305|private\.example/);
+});
+
+test('a translated search counts against the deployment tool limit without displacing a client function', async () => {
+  const provider = providerHarness();
+  const { input, on } = searchTranslationAuthority(false, ANTHROPIC, { maxToolDefinitions: 1 });
+  const { app } = createCompiledGatewayApp(depsWithCompiledInput(provider, input, on));
+  const local = { type: 'function', name: 'lookup', parameters: { type: 'object', properties: {} } };
+  const cached = { type: 'web_search', external_web_access: false };
+  const send = (tools: object[]) => app.request('/v1/responses', {
+    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'best_effort' },
+    body: JSON.stringify({ model: ANTHROPIC, input: 'Find the source.', max_output_tokens: 128, store: false, tools }),
+  });
+  const refusal = await send([local, cached]);
+  assert.equal(refusal.status, 422, await refusal.clone().text());
+  assert.match(await refusal.text(), /tools/);
+  assert.equal(provider.credentialFactoryAcquisitions(), 0);
+  assert.equal(provider.calls.length, 0);
+  for (const tool of [local, cached]) {
+    const response = await send([tool]);
+    assert.equal(response.status, 200, await response.text());
+  }
+  assert.deepEqual(provider.calls.map(({ body }) => body.tools), [
+    [{ name: 'lookup', input_schema: local.parameters, cache_control: { type: 'ephemeral' } }], [{ name: 'web_search', type: 'web_search_20250305' }],
+  ]);
+});
+
+test('a router keeps its ranking, skips incapable fallbacks and refuses incompatible provider pins before dispatch', async () => {
+  const { input, on } = searchTranslationAuthority(false, ANTHROPIC_TWIN, { translatedFirst: true });
+  const cached = { type: 'web_search', external_web_access: false };
+  for (const stream of [false, true]) {
+    const provider = providerHarness();
+    let failTranslation = false;
+    const { app } = createCompiledGatewayApp(depsWithCompiledInput({
+      ...provider, fetch: async (url, init) => {
+        const response = await provider.fetch(url, init);
+        if (failTranslation && provider.calls.at(-1)?.body.model === memberUpstream(ANTHROPIC_TWIN)) {
+          return Response.json({ type: 'error', error: { type: 'overloaded_error', message: 'overloaded' } }, { status: 503 });
+        }
+        return response;
+      },
+    }, input, on));
+    const send = (policy: string, pin?: string) => app.request('/v1/responses', {
+      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy, ...(pin && { 'x-tokedex-provider': pin }) },
+      body: JSON.stringify({ model: 'aa/fast', input: 'Find the source.', store: false, max_output_tokens: 64, stream, tools: [cached] }),
+    });
+    const refused = await send('best_effort', 'google');
+    assert.equal(refused.status, 422, await refused.clone().text());
+    assert.equal((await refused.json() as { error: { message: string } }).error.message, SEARCH_REFUSAL);
+    assert.equal(provider.credentialFactoryAcquisitions(), 0);
+    assert.equal(provider.calls.length, 0);
+
+    const strict = await send('strict');
+    assert.equal(strict.status, 200, await strict.text());
+    assert.deepEqual(provider.calls.map(({ body }) => body.tools), [[cached]]);
+    const translated = await send('best_effort');
+    assert.equal(translated.status, 200, await translated.text());
+    assert.match(translated.headers.get('x-tokedex-fidelity-v1')!, /cached_search_as_live_search/);
+    assert.deepEqual(provider.calls.at(-1)?.body.tools, [{ type: 'web_search_20250305', name: 'web_search' }]);
+
+    failTranslation = true;
+    const fallback = await send('best_effort');
+    assert.equal(fallback.status, 200, await fallback.text());
+    assert.deepEqual(provider.calls.slice(2).map(({ body }) => body.tools), [[{ type: 'web_search_20250305', name: 'web_search' }], [cached]]);
+    assert.doesNotMatch(fallback.headers.get('x-tokedex-fidelity-v1') ?? '', /cached_search_as_live_search/);
+  }
+});
+
+test('a Responses group without search refuses even a cached declaration before a buffered or streaming dispatch', async () => {
+  for (const model of [GOOGLE, ANTHROPIC]) {
     const provider = providerHarness();
     const records: RequestLogEntry[] = [];
     const { app } = createCompiledGatewayApp({ ...deps(provider), logger: (entry) => records.push(entry) });
-    const response = await app.request('/v1/responses', {
-      method: 'POST', headers: masterHeaders,
-      body: JSON.stringify({
-        model, input: 'Hi', max_output_tokens: 32, store: false,
-        tools: [{ type: 'function', name: 'exec_command', parameters: { type: 'object', properties: {} } }, { type: 'web_search', external_web_access: false }],
-      }),
+    const local = { type: 'function', name: 'exec_command', parameters: { type: 'object', properties: {} } };
+    const hosted = { type: 'web_search', external_web_access: false };
+    const send = (policy: string, stream: boolean, tools: object[]) => app.request('/v1/responses', {
+      method: 'POST', headers: { ...masterHeaders, ...(policy ? { 'x-tokedex-fidelity-policy': policy } : {}) },
+      body: JSON.stringify({ model, input: 'Hi', max_output_tokens: 32, store: false, stream, tools }),
     });
-    assert.equal(response.status, 200, `${model}: ${await response.text()}`);
-    assert.doesNotMatch(JSON.stringify(provider.calls[0]?.body ?? {}), /web_search/, model);
-    assert.ok((records[0]?.fidelityDegradations ?? []).includes(code), `${model}: ${JSON.stringify(records[0]?.fidelityDegradations)}`);
+    for (const policy of ['', 'strict', 'best_effort']) {
+      for (const stream of [false, true]) {
+        const response = await send(policy, stream, [local, hosted]);
+        assert.equal(response.status, 422, model);
+        assert.deepEqual(await response.json(), { error: { code: 'unsupported', message: SEARCH_REFUSAL, type: 'invalid_request_error' } });
+        assert.equal(records.at(-1)?.error?.message, SEARCH_REFUSAL);
+        assert.equal(provider.calls.length, 0);
+      }
+    }
+    const disabled = await send('best_effort', false, [local]);
+    assert.equal(disabled.status, 200, await disabled.text());
+    assert.match(JSON.stringify(provider.calls[0]?.body), /exec_command/);
+    assert.doesNotMatch(JSON.stringify(provider.calls[0]?.body), /web_search/);
   }
 });
 
@@ -8477,8 +8971,8 @@ function crossDialectToolContract(provider: 'anthropic' | 'google' | 'openai', c
       ? `degraded:provider.degradation.${provider}.custom_tool_as_string_function`
       : 'refused:tools[1] of type "custom" is not supported by this model',
     namespace: `degraded:provider.degradation.${provider}.tool_namespace_flattened`,
-    closedWebSearch: `degraded:provider.degradation.${provider}.hosted_web_search_omitted`,
-    openWebSearch: 'refused:tools[1] of type "web_search" reaches the public web, which this model cannot host; set external_web_access to false to have it dropped',
+    closedWebSearch: `refused:${SEARCH_REFUSAL}`,
+    openWebSearch: `refused:${SEARCH_REFUSAL}`,
     localShell: 'refused:tools[1] of type "local_shell" is not supported by this model',
     fileSearch: 'refused:tools[1] of type "file_search" is not supported by this model',
     mcp: 'refused:tools[1] of type "mcp" is not supported by this model',
@@ -8523,7 +9017,8 @@ const RESPONSES_TOOL_CONTRACTS = new Map<string, (customRoundtrip: boolean) => T
     ...Object.fromEntries(Object.entries(RESPONSES_TOOL_FAMILIES).map(([family, tool]) => [
       family, `refused:tools[1] of type "${tool.type}" is not supported by this model`,
     ])) as Record<keyof typeof RESPONSES_TOOL_FAMILIES, ToolContract>,
-    openWebSearch: crossDialectToolContract('anthropic').openWebSearch,
+    closedWebSearch: `refused:${SEARCH_REFUSAL}`,
+    openWebSearch: `refused:${SEARCH_REFUSAL}`,
   })],
 ]);
 

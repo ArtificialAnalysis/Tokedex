@@ -2132,7 +2132,9 @@ describe('compiled member behavior admission', () => {
     const run = narrowerHost();
     for (const streamed of [false, true]) {
       const unready = run(undefined, (id) => id !== 'wide');
-      await assert.rejects(() => served(unready.engine, 'medium', streamed), (error: unknown) => error instanceof CompiledGroupError && error.kind === 'NotFound');
+      // The reachable host takes the rest of the request, so the refusal names the efforts it admits.
+      await assert.rejects(() => served(unready.engine, 'medium', streamed), (error: unknown) => error instanceof CompiledGroupError
+        && error.publicReason === 'reasoning-effort-value-unadmitted' && JSON.stringify(error.publicValues) === JSON.stringify(['low', 'high', 'max']));
       assert.deepEqual(unready.calls, []);
       assert.deepEqual(unready.factories, []);
       // The admitting host fails retryably and the Group has a second attempt
@@ -2193,8 +2195,9 @@ describe('compiled member behavior admission', () => {
       providerDialectIds: ['synthetic-one.chat'], functionTools: false, reasoningEfforts: ['low'], reasoningModes: [],
       fidelityModes: ['strict'], contextWindowTokens: 100_000, maxOutputTokens: 2_000,
     });
+    // The specialized member still offers its effort; the members without limits empty the advertised limits.
     assert.deepEqual(after.engine.all()[0]!.clientProfile, {
-      providerDialectIds: ['synthetic-one.chat'], functionTools: false, reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'],
+      providerDialectIds: ['synthetic-one.chat'], functionTools: false, reasoningEfforts: ['low'], sharedReasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'],
     });
     const isolated = run(expanded, (id) => id === 'specialized').engine.all()[0]!;
     assert.deepEqual(isolated.clientProfile, before.engine.all()[0]!.clientProfile);
@@ -2220,7 +2223,9 @@ describe('compiled member behavior admission', () => {
         assert.deepEqual(plain.calls, [member]);
       }
       const unready = run(expanded, (id) => id !== 'specialized');
-      await assert.rejects(send(unready.engine, true), (error: unknown) => error instanceof CompiledGroupError && error.kind === 'NotFound');
+      // The reachable members bind no effort: the effort is refused, naming none, and never dropped.
+      await assert.rejects(send(unready.engine, true), (error: unknown) => error instanceof CompiledGroupError
+        && error.publicReason === 'reasoning-effort-value-unadmitted' && error.publicValues === undefined);
       assert.deepEqual([unready.calls, unready.factories], [[], []]);
       const failingSpecialized = run(expanded, undefined, true);
       await assert.rejects(send(failingSpecialized.engine, true));
@@ -3123,8 +3128,15 @@ describe('CompiledGroupEngine', () => {
         await assert.rejects(() => engine.respond(address, { model: address.publicModelId, input } as unknown as CanonicalResponseRequest, executionContext()), (error: unknown) => {
           assert.ok(error instanceof CompiledGroupError);
           assert.equal(error.kind, 'UnsupportedRequest');
-          assert.ok(error.message.includes(capability), error.message);
-          assert.equal(compiledGroupPublicMessage(error), `${path} of type "${tool.type}" is not supported by this model; omit it`);
+          assert.deepEqual(error.publicValues, [path, tool.type]);
+          if (capability === 'tools.web-search') {
+            assert.equal(error.publicReason, 'web-search-unsupported');
+            assert.equal(error.message, 'This route cannot preserve the requested web search. Choose a compatible model or turn off web search in your client if it supports that option.');
+            assert.equal(compiledGroupPublicMessage(error), error.message);
+          } else {
+            assert.ok(error.message.includes(capability), error.message);
+            assert.equal(compiledGroupPublicMessage(error), `${path} of type "${tool.type}" is not supported by this model; omit it`);
+          }
           return true;
         });
       }
@@ -5544,14 +5556,17 @@ describe('compiled cross-dialect degradation admission', () => {
     reason: 'The target dialect has no carrier for this Anthropic transport convention.',
   };
 
-  function bestEffortCompiled(defaultMode: 'strict' | 'best_effort' = 'best_effort'): { readonly source: CompiledProviderConfiguration; readonly adapters: AdapterRegistrySnapshot } {
+  function bestEffortCompiled(
+    defaultMode: 'strict' | 'best_effort' = 'best_effort',
+    rule: AdapterRegistrySnapshot['manifests'][number]['operations'][number]['degradationRules'][number] = DEGRADATION,
+  ): { readonly source: CompiledProviderConfiguration; readonly adapters: AdapterRegistrySnapshot } {
     const catalogueSource = syntheticCatalogue();
     const { contentDigest: _catalogueDigest, revision: _catalogueRevision, ...catalogueBody } = catalogueSource;
     const catalogue = sealArtifact('catalogue.v1', {
       ...catalogueBody,
       endpoints: catalogueSource.endpoints.map((endpoint) => ({
         ...endpoint,
-        routes: endpoint.routes.map((route) => ({ ...route, degradationIds: [DEGRADATION.degradationId] })),
+        routes: endpoint.routes.map((route) => ({ ...route, degradationIds: [rule.degradationId] })),
       })),
     });
     const tenantSource = syntheticTenant();
@@ -5567,7 +5582,7 @@ describe('compiled cross-dialect degradation admission', () => {
           operationId: 'chat.completions',
           clientDialectId: CARRIER.clientDialectId,
           reportCarrierId: CARRIER.reportCarrierId,
-          approvedDegradationIds: [DEGRADATION.degradationId],
+          approvedDegradationIds: [rule.degradationId],
         }],
       }],
     }));
@@ -5578,7 +5593,7 @@ describe('compiled cross-dialect degradation admission', () => {
       manifests: adapterSource.manifests.map((manifest) => ({
         ...manifest,
         operations: manifest.operations.map((operation) => ({
-          ...operation, degradationRules: [DEGRADATION], reportCarriers: [CARRIER],
+          ...operation, degradationRules: [rule], reportCarriers: [CARRIER],
         })),
       })),
     }));
@@ -5590,7 +5605,7 @@ describe('compiled cross-dialect degradation admission', () => {
         ...contract,
         fidelityCeiling: {
           allowedRequestModes: ['strict', 'best_effort'],
-          allowedDegradationIds: [DEGRADATION.degradationId],
+          allowedDegradationIds: [rule.degradationId],
           reportCarriers: [CARRIER],
         },
       })),
@@ -5634,6 +5649,15 @@ describe('compiled cross-dialect degradation admission', () => {
     assert.equal(admission.defaultMode, 'best_effort');
     assert.deepEqual(admission.degradationDecisions.map((entry) => entry.degradationId), [DEGRADATION.degradationId]);
     assert.equal(admission.degradationDecisions[0]?.resultContract.reportCode, DEGRADATION.resultContract.reportCode);
+  });
+
+  it('can compare a historical catalogue but never serves a Group approving search omission', () => {
+    const { source, adapters } = bestEffortCompiled('best_effort', {
+      ...DEGRADATION, degradationId: 'unsafe-search', action: 'omit', semanticClass: 'operational',
+      when: { semanticFeatureId: 'operational.hosted-tool-access', canonicalPath: '$.tools' },
+    });
+    const registration = options(source, () => assert.fail('refuse before creating a provider'), adapters);
+    assert.throws(() => new CompiledGroupEngine(source, registration, enginePorts()), /may only translate hosted web search/u);
   });
 
   it('retained authority cannot borrow permission from only the selected static member', () => {

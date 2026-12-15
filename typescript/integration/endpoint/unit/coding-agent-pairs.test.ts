@@ -2,7 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import {
+  codingAgentApis,
+  CODING_AGENTS as CONNECT_AGENTS,
+} from "../../../packages/gateway-dashboard/src/agent-configs.ts";
+import { codingAgentSetup } from "../run/coding-agent-setup.ts";
+import {
+  CODING_AGENTS,
+  pairCost,
   codingAgentPairs,
+  cachedSearchTargets,
+  searchTargets,
   selectPairs,
   type PairCatalogue,
 } from "../matrix/coding-agent-pairs.ts";
@@ -30,7 +39,7 @@ function group(
     capabilities: tools
       ? ["tools.function-roundtrip"]
       : ["streaming.lifecycle"],
-    operation: { providerDialectId: speaks },
+    operation: { operationId: "chat.completions", providerDialectId: speaks },
   };
 }
 
@@ -55,6 +64,7 @@ function catalogue(
             : { limits: { contextWindowTokens: window } }),
           operations: [
             {
+              operationId: "chat.completions",
               effectiveBehaviorBindings: tools
                 ? [
                     {
@@ -85,6 +95,60 @@ const twoHosts = catalogue(
 
 const ids = (pairs: readonly { id: string }[]) => pairs.map(({ id }) => id);
 
+test("a mixed named selector preserves the whole deployment set without expanding wildcards", () => {
+  const pairs = codingAgentPairs(twoHosts, undefined, { mixedModels: true });
+  assert.deepEqual(ids(selectPairs(pairs, "codex/*")), [
+    "codex/acme/rocket@north",
+    "codex/acme/rocket@south",
+  ]);
+  const [mixed] = selectPairs(pairs, "codex/acme/rocket@all-providers");
+  assert.equal(mixed!.provider, undefined);
+  assert.deepEqual(mixed!.routes[0]!.deploymentIds, ["a", "b"]);
+});
+test("cached search needs native support or the Responses translation on an actual member", () => {
+  assert.deepEqual([...cachedSearchTargets(twoHosts)], []);
+  const restricted = twoHosts.compiled.deployments.map((d, i) => ({
+    ...d,
+    operations: d.operations.map((op) => ({
+      ...op,
+      effectiveBehaviorBindings: [
+        {
+          behaviorContractId: "behavior.openai.responses.cached-web-search.v1",
+        },
+      ],
+      fidelityAdmission: {
+        degradationDecisions: i ? [["translate-hosted-web-search", CHAT]] : [],
+      },
+    })),
+  }));
+  assert.deepEqual(
+    [
+      ...searchTargets({
+        compiled: { ...twoHosts.compiled, deployments: restricted },
+      }).cachedOnlyTargets,
+    ],
+    ["a"],
+  );
+  const deployments = twoHosts.compiled.deployments.map((d, i) => ({
+    ...d,
+    operations: d.operations.map((op) => ({
+      ...op,
+      fidelityAdmission: {
+        degradationDecisions: [
+          ["translate-cached-web-search", i ? CHAT : RESPONSES],
+        ],
+      },
+    })),
+  }));
+  assert.deepEqual(
+    [
+      ...cachedSearchTargets({
+        compiled: { ...twoHosts.compiled, deployments },
+      }),
+    ],
+    ["a"],
+  );
+});
 test("an agent is paired with each host that serves the model on one of its APIs", () => {
   const pairs = codingAgentPairs(twoHosts);
   assert.deepEqual(ids(selectPairs(pairs, "codex/*")), [
@@ -121,16 +185,27 @@ test("an agent that can speak a host's own API does", () => {
         ),
       ),
       "mirror/* pi/*",
-    ).map(({ agent, routes }) => [
-      agent,
-      ...routes.map(({ protocol }) => protocol),
-    ]);
+    ).map((pair) => {
+      assert.equal(pair.routes.length, 2);
+      // The planner keeps both candidates, and Connect chooses the actual API.
+      const { route } = codingAgentSetup(pair, (_, api) =>
+        api === MESSAGES
+          ? undefined
+          : {
+              providerDialectIds: [dialect],
+              reasoningEfforts: [],
+              reasoningModes: [],
+              fidelityModes: ["strict"],
+            },
+      );
+      return [pair.agent, route.protocol];
+    });
   assert.deepEqual(speaks(CHAT), [
-    ["pi", "chat-completions", "responses"],
+    ["pi", "chat-completions"],
     ["mirror", "chat-completions"],
   ]);
   assert.deepEqual(speaks(RESPONSES), [
-    ["pi", "chat-completions", "responses"],
+    ["pi", "chat-completions"],
     ["mirror", "responses"],
   ]);
 });
@@ -221,4 +296,226 @@ test("a selection names pairs by id, by wildcard, and without a host for every h
     () => selectPairs(pairs, "cline/* typo/*"),
     /no coding-agent pair matches typo\/\*/u,
   );
+});
+
+test("named hosts and routers need automatic tool selection on the serving operation", () => {
+  const groups = [
+    group("acme/limited", CHAT, ["text", "explicit"]),
+    group("acme/mixed", RESPONSES, ["explicit", "auto"]),
+  ];
+  const { compiled } = catalogue(groups, [
+    ["text", "north", 32_000, false],
+    ["explicit", "east"],
+    ["auto", "south"],
+  ]);
+  const deployments = compiled.deployments.map((deployment) => {
+    if (deployment.deploymentId !== "explicit") return deployment;
+    const [operation] = deployment.operations;
+    return {
+      ...deployment,
+      operations: [
+        { ...operation!, requiresExplicitToolChoice: true as const },
+        { ...operation!, operationId: "another.operation" },
+      ],
+    };
+  });
+  const pairs = codingAgentPairs(
+    { compiled: { ...compiled, deployments } },
+    {
+      routers: [
+        {
+          publicModelId: "acme/best",
+          row: { enabled: true, models: [{ deploymentGroups: groups }] },
+        },
+      ],
+    },
+  );
+  assert.throws(
+    () => selectPairs(pairs, "*/acme/limited"),
+    /no coding-agent pair/u,
+  );
+  assert.throws(() => selectPairs(pairs, "*/*@east"), /no coding-agent pair/u);
+  assert.deepEqual(
+    selectPairs(pairs, "cline/acme/best")[0]!.routes.map(
+      (r) => r.deploymentIds,
+    ),
+    [["auto"]],
+  );
+  assert.deepEqual(
+    selectPairs(pairs, "pi/*").map(({ id, routes }) => [
+      id,
+      ...routes.map(({ protocol, deploymentIds }) => [protocol, deploymentIds]),
+    ]),
+    [
+      ["pi/acme/mixed@south", ["responses", ["auto"]]],
+      ["pi/acme/best", ["responses", ["auto"]]],
+    ],
+  );
+});
+
+test("Vibe retains only hosts and router members that accept multiple tools", () => {
+  const groups = [
+    group("acme/mixed", RESPONSES, ["single", "wide"]),
+    group("acme/limited", RESPONSES, ["single"]),
+  ];
+  const { compiled } = catalogue(groups, [
+    ["single", "north"],
+    ["wide", "south"],
+  ]);
+  const deployments = compiled.deployments.map((member) => {
+    if (member.deploymentId !== "single") return member;
+    const [operation] = member.operations;
+    return {
+      ...member,
+      operations: [
+        { ...operation!, maxToolDefinitions: 1 },
+        { ...operation!, operationId: "other.operation" },
+      ],
+    };
+  });
+  const pairs = codingAgentPairs(
+    { compiled: { ...compiled, deployments } },
+    {
+      routers: [
+        {
+          publicModelId: "acme/best",
+          row: { enabled: true, models: [{ deploymentGroups: groups }] },
+        },
+        {
+          publicModelId: "acme/only",
+          row: {
+            enabled: true,
+            models: [{ deploymentGroups: groups.slice(1) }],
+          },
+        },
+      ],
+    },
+  );
+  for (const agent of ["mistral-vibe", "codex"]) {
+    assert.deepEqual(
+      selectPairs(pairs, `${agent}/*`).map(({ id, routes }) => [
+        id,
+        routes.flatMap((route) => route.deploymentIds),
+      ]),
+      [
+        [`${agent}/acme/mixed@south`, ["wide"]],
+        [`${agent}/acme/best`, ["wide"]],
+      ],
+    );
+  }
+  assert.ok(!pairs.some(({ id }) => id === "pi/acme/limited@north"));
+  assert.ok(
+    pairs.every(({ routes }) =>
+      routes.every((route) => !route.deploymentIds.includes("single")),
+    ),
+  );
+});
+
+test("the paid planner collects every client API Connect can select", () => {
+  const headless = CONNECT_AGENTS.filter((id) => id !== "cursor");
+  assert.deepEqual(Object.keys(CODING_AGENTS).sort(), [...headless].sort());
+  for (const id of headless) {
+    const { protocols, routerProtocols = [] } = CODING_AGENTS[id]!;
+    assert.deepEqual(
+      [...protocols, ...routerProtocols],
+      codingAgentApis(id).map((api) =>
+        api === "chat" ? "chat-completions" : api,
+      ),
+      id,
+    );
+  }
+});
+
+test("parallel Groups for one model and API reach every eligible host in either order", () => {
+  const groups = ["a", "b"].map((id) => ({
+    ...group("acme/rocket", MESSAGES, [id]),
+    groupId: id,
+  }));
+  const plan = (order: typeof groups) =>
+    selectPairs(
+      codingAgentPairs(
+        catalogue(order, [
+          ["a", "north", 16000],
+          ["b", "south", 32000],
+        ]),
+      ),
+      "claude-code/*",
+    ).map(({ id, routes: [route] }) => [
+      id,
+      route!.groupId,
+      route!.deploymentIds,
+      route!.contextWindow,
+    ]);
+  const expected = [
+    ["claude-code/acme/rocket@north", "a", ["a"], 16000],
+    ["claude-code/acme/rocket@south", "b", ["b"], 32000],
+  ];
+  assert.deepEqual(plan(groups), expected);
+  assert.deepEqual(plan([...groups].reverse()), expected);
+});
+
+test("router isolation keeps just the selected hosts and their limits without expanding other selections", () => {
+  const groups = [
+    group("acme/rocket", CHAT, ["a", "b"]),
+    group("acme/rocket", RESPONSES, ["c"]),
+    group("acme/rocket", MESSAGES, ["d"]),
+  ];
+  const inventory = catalogue(groups, [
+    ["a", "north", 32_000],
+    ["b", "south", 256_000],
+    ["c", "east", 128_000],
+    ["d", "west", 512_000],
+  ]);
+  const routers = {
+    routers: [
+      {
+        publicModelId: "aa/fixture",
+        row: { enabled: true, models: [{ deploymentGroups: groups }] },
+      },
+    ],
+  };
+  const ordinary = codingAgentPairs(inventory, routers);
+  const every = codingAgentPairs(inventory, routers, { isolatedRouters: true });
+  for (const selector of ["*", "cline/*@south", "*/aa/fixture", "cline/aa/*"]) {
+    assert.deepEqual(
+      selectPairs(every, selector),
+      selectPairs(ordinary, selector),
+    );
+  }
+  assert.deepEqual(
+    selectPairs(
+      every,
+      "cline/aa/*@east kimi-code/aa/fixture@south copilot/aa/*@west",
+    ).map(({ id, routes }) => [
+      id,
+      ...routes.map((route) => [
+        route.protocol,
+        route.deploymentIds,
+        route.contextWindow,
+      ]),
+    ]),
+    [
+      ["copilot/aa/fixture@west", ["messages", ["d"], 512_000]],
+      ["kimi-code/aa/fixture@south", ["chat-completions", ["b"], 256_000]],
+      ["cline/aa/fixture@east", ["responses", ["c"], 128_000]],
+    ],
+  );
+  assert.throws(
+    () => selectPairs(every, "codex/aa/*@south"),
+    /no coding-agent pair/u,
+  );
+  assert.throws(
+    () => selectPairs(ordinary, "copilot/aa/*@west"),
+    /no coding-agent pair/u,
+  );
+  const mixed = selectPairs(every, "cline/aa/fixture")[0]!;
+  assert.deepEqual(
+    mixed.routes.map((route) => route.contextWindow),
+    [32_000, 128_000],
+  );
+});
+
+test("an unpriced pair still reserves a positive share of the budget", () => {
+  const estimate = pairCost({ ...twoHosts, modelMetadata: { endpoints: [] } });
+  assert.ok(estimate(codingAgentPairs(twoHosts)[0]!) > 0);
 });

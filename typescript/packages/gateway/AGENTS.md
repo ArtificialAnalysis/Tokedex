@@ -47,6 +47,8 @@
 
 Store mode always runs user management; no variable turns it off.
 
+Follow the [coding agent policy](../../../AGENTS.md#coding-agent-compatibility). In `src/compiled/app.test.ts`, check the provider wire and disclosure on each eligible search route. For unsupported requests assert an actionable 422 and no incompatible dispatch, including on fallback and before a stream starts.
+
 ## Tests
 
 From `typescript/`, after `pnpm build:refs`:

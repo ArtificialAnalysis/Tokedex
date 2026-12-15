@@ -1,8 +1,15 @@
 import { TOOL_MARKER } from "../config/markers.ts";
 import {
   answersToolPrompt,
+  claudeAgentEvidence,
+  codexAgentEvidence,
+  containsResult,
+  copilotAgentEvidence,
   type EvidenceReading,
+  finalClientAnswer,
+  renderedText,
   tookToolTurn,
+  visibleToolAnswer,
   jsonEvents,
   type JsonValue,
 } from "../scenarios/agent-events.ts";
@@ -13,28 +20,13 @@ export type AgentStep =
   | { kind: "tool"; ok: boolean; output: string }
   | { kind: "answer"; text: string };
 
-/** A string, or the text parts of a content array, joined. */
-function text(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (!Array.isArray(value)) return "";
-  return value
-    .map((part) =>
-      typeof part === "string"
-        ? part
-        : isRecord(part) && typeof part.text === "string"
-          ? part.text
-          : "",
-    )
-    .join("");
-}
-
 const tool = (ok: boolean, output: unknown): AgentStep => ({
   kind: "tool",
   ok,
-  output: text(output) || (output === undefined ? "" : JSON.stringify(output)),
+  output: renderedText(output),
 });
 const answer = (value: unknown): AgentStep[] => {
-  const words = text(value);
+  const words = renderedText(value);
   return words === "" ? [] : [{ kind: "answer", text: words }];
 };
 const records = (output: string) =>
@@ -160,7 +152,7 @@ function mirrorSteps(output: string): AgentStep[] {
       );
     }
     if (update.sessionUpdate === "agent_message_chunk") {
-      const chunk = text([update.content]);
+      const chunk = renderedText([update.content]);
       const last = steps.at(-1);
       if (last?.kind === "answer") last.text += chunk;
       else steps.push(...answer(chunk));
@@ -188,10 +180,39 @@ function clineSteps(output: string): AgentStep[] {
     return [
       tool(
         results.length > 0 && results.every((result) => result.success),
-        results.map((result) => text(result.result)).join("\n"),
+        results.map((result) => renderedText(result.result)).join("\n"),
       ),
     ];
   });
+}
+
+const stepReaders = new Map<string, (output: string) => AgentStep[]>([
+  ["cline", clineSteps],
+  ["deepseek-harness", deepseekSteps],
+  ["grok-build", grokSteps],
+  ["kimi-code", kimiSteps],
+  ["mirror", mirrorSteps],
+  ["mistral-vibe", vibeSteps],
+  ["opencode", opencodeSteps],
+  ["pi", piSteps],
+]);
+
+/** Mirror exec prints only its answer. A structured ACP transcript never
+ * falls back to raw text, even if no answer was recorded. */
+function terminalAnswer(agent: string, stdout: string): string | undefined {
+  if (agent === "mirror" && !jsonEvents(stdout).some(isRecord)) {
+    return visibleToolAnswer(stdout) || undefined;
+  }
+  const read = stepReaders.get(agent);
+  if (!read) return finalClientAnswer(agent, jsonEvents(stdout)) || undefined;
+  const step = read(stdout).at(-1);
+  if (step?.kind !== "answer") return undefined;
+  const value = visibleToolAnswer(step.text);
+  return (
+    (agent === "cline"
+      ? value.replace(/^Submission recorded(?: \(verified\))?:\s*/u, "")
+      : value) || undefined
+  );
 }
 
 /**
@@ -204,8 +225,12 @@ function headlessAgentEvidence(
   reading: EvidenceReading = "scripted",
   receipt?: string,
 ) {
+  // Cline's scripted finish can carry just the marker. Live submissions
+  // must answer the same prompt as every other agent.
   const answers = (text: string) =>
-    accepts?.(text, receipt) ?? answersToolPrompt(text, reading, receipt);
+    reading === "scripted" && accepts
+      ? accepts(text, receipt)
+      : answersToolPrompt(text, reading, receipt);
   const tools = steps.flatMap((step, index) =>
     step.kind === "tool" ? [{ ...step, index }] : [],
   );
@@ -214,9 +239,10 @@ function headlessAgentEvidence(
       step.ok &&
       (receipt === undefined
         ? step.output.includes(TOOL_MARKER)
-        : step.output.split(/\s+/u).includes(receipt)),
+        : containsResult(step.output, receipt)),
   );
   const toolIndex = marked.at(-1)?.index ?? -1;
+  const last = steps.at(-1);
   return {
     toolObserved: tookToolTurn(
       marked.length,
@@ -225,10 +251,37 @@ function headlessAgentEvidence(
     ),
     finalAnswerObserved:
       toolIndex >= 0 &&
-      steps
-        .slice(toolIndex + 1)
-        .some((step) => step.kind === "answer" && answers(step.text)),
+      (reading === "scripted"
+        ? steps
+            .slice(toolIndex + 1)
+            .some((step) => step.kind === "answer" && answers(step.text))
+        : last?.kind === "answer" && answers(last.text)),
   };
+}
+
+/** Read only completed client events. The witness for a strict run must
+ * independently bind the UUID to the program the agent wrote and ran. */
+function ordinaryToolEvidence(
+  agent: string,
+  stdout: string,
+  receipt: string,
+  reading: "live" | "uuid" = "live",
+) {
+  const read = stepReaders.get(agent);
+  if (read)
+    return headlessAgentEvidence(read(stdout), undefined, reading, receipt);
+  const events = jsonEvents(stdout);
+  if (agent === "claude-code")
+    return claudeAgentEvidence(events, reading, receipt);
+  if (agent === "codex") return codexAgentEvidence(events, reading, receipt);
+  if (agent === "copilot")
+    return copilotAgentEvidence(events, reading, receipt);
+  throw new Error("Unknown coding agent: " + agent);
+}
+
+function ordinaryToolResult(agent: string, stdout: string, value: string) {
+  const evidence = ordinaryToolEvidence(agent, stdout, value, "uuid");
+  return evidence.toolObserved && evidence.finalAnswerObserved;
 }
 
 /** The steps as client events for the bounded failure evidence. */
@@ -241,6 +294,9 @@ function stepEvents(steps: readonly AgentStep[]): JsonValue[] {
 }
 
 export {
+  ordinaryToolEvidence,
+  ordinaryToolResult,
+  terminalAnswer,
   clineSteps,
   deepseekSteps,
   grokSteps,

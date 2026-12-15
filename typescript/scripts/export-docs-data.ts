@@ -285,9 +285,33 @@ function buildModelCatalog() {
     };
   });
 
-  const models = [...MODEL_METADATA_SNAPSHOT.models].sort((a, b) => a.modelId.localeCompare(b.modelId));
+  const publicModelIds = preferredPublicModelIds(COMPILED_PROVIDER_CONFIGURATION.deploymentGroups);
+  const models = [...MODEL_METADATA_SNAPSHOT.models].sort((a, b) => a.modelId.localeCompare(b.modelId)).map(({ modelId, ...rest }) => {
+    const publicModelId = publicModelIds.get(modelId);
+    return { modelId, ...(publicModelId === undefined ? {} : { publicModelId }), ...rest };
+  });
 
   return { providers, models };
+}
+
+/**
+ * The model ID to show for each catalogue model: of the IDs its enabled, listed Groups answer, the one with the
+ * most deployments, and on a tie the first in the groups' order. A model with no such Group has none.
+ */
+export function preferredPublicModelIds(groups: ReadonlyArray<{
+  readonly canonicalModelId: string; readonly publicModelId: string; readonly deploymentIds: ReadonlyArray<string>;
+  readonly enabled: boolean; readonly addressable?: false | undefined; readonly discovery: { readonly listed: boolean };
+}>): ReadonlyMap<string, string> {
+  const deployments = new Map<string, Map<string, Set<string>>>();
+  for (const group of groups) {
+    if (!group.enabled || !group.discovery.listed || group.addressable === false) continue;
+    const ids = deployments.get(group.canonicalModelId) ?? new Map<string, Set<string>>();
+    deployments.set(group.canonicalModelId, ids);
+    const served = ids.get(group.publicModelId) ?? new Set<string>();
+    ids.set(group.publicModelId, served);
+    for (const deploymentId of group.deploymentIds) served.add(deploymentId);
+  }
+  return new Map([...deployments].map(([modelId, ids]) => [modelId, [...ids].reduce((best, next) => (next[1].size > best[1].size ? next : best))[0]]));
 }
 
 // ── example models ──────────────────────────────────────────────────────────

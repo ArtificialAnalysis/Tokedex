@@ -1,0 +1,346 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "cached-web-search/strict-cached-search-and-replay-without-a-current-declaration",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "openai/gpt-4.1-mini",
+          "input": [
+            {
+              "type": "message",
+              "role": "user",
+              "content": "Find the example."
+            }
+          ],
+          "store": false,
+          "tools": [
+            {
+              "type": "web_search",
+              "external_web_access": false
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "openai-responses--gpt-4.1-mini-2025-04-14--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "gpt-4.1-mini-2025-04-14",
+          "x-tokedex-provider": "openai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1,
+          "model": "openai/gpt-4.1-mini",
+          "status": "completed",
+          "output": [
+            {
+              "type": "web_search_call",
+              "id": "ws_fixture",
+              "action": {
+                "type": "search",
+                "query": "example"
+              },
+              "status": "completed"
+            },
+            {
+              "type": "message",
+              "id": "msg_fixture",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "openai/gpt-4.1-mini",
+          "input": [
+            {
+              "type": "message",
+              "role": "user",
+              "content": "Find the example."
+            },
+            {
+              "type": "web_search_call",
+              "id": "ws_fixture",
+              "status": "completed",
+              "action": {
+                "type": "search",
+                "query": "example"
+              }
+            },
+            {
+              "type": "message",
+              "id": "msg_fixture",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            },
+            {
+              "type": "message",
+              "role": "user",
+              "content": "Summarize it."
+            }
+          ],
+          "store": false
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "openai-responses--gpt-4.1-mini-2025-04-14--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "gpt-4.1-mini-2025-04-14",
+          "x-tokedex-provider": "openai",
+          "x-tokedex-strategy": "routing.single.v1"
+        },
+        "body": {
+          "id": "$identity-1",
+          "object": "response",
+          "created_at": 1,
+          "model": "openai/gpt-4.1-mini",
+          "status": "completed",
+          "output": [
+            {
+              "type": "message",
+              "id": "msg_fixture",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "ready λ",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "body": {
+        "model": "gpt-4.1-mini-2025-04-14",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Find the example."
+          }
+        ],
+        "tools": [
+          {
+            "type": "web_search",
+            "external_web_access": false
+          }
+        ],
+        "store": false,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "body": {
+        "model": "gpt-4.1-mini-2025-04-14",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Find the example."
+          },
+          {
+            "type": "web_search_call",
+            "id": "ws_fixture",
+            "status": "completed",
+            "action": {
+              "type": "search",
+              "query": "example"
+            }
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "ready λ",
+                "annotations": []
+              }
+            ],
+            "id": "msg_fixture",
+            "status": "completed"
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": "Summarize it."
+          }
+        ],
+        "store": false,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": [
+      {
+        "created_at": 1,
+        "id": "$identity-0",
+        "model": "openai/gpt-4.1-mini",
+        "object": "response",
+        "output": [
+          {
+            "action": {
+              "query": "example",
+              "type": "search"
+            },
+            "id": "ws_fixture",
+            "status": "completed",
+            "type": "web_search_call"
+          },
+          {
+            "content": [
+              {
+                "annotations": [],
+                "text": "ready λ",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 3,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "output_tokens": 2,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 5
+        }
+      },
+      {
+        "created_at": 1,
+        "id": "$identity-1",
+        "model": "openai/gpt-4.1-mini",
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "text": "ready λ",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_fixture",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "status": "completed",
+        "usage": {
+          "input_tokens": 3,
+          "input_tokens_details": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0
+          },
+          "output_tokens": 2,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 5
+        }
+      }
+    ]
+  },
+  "caseDigest": "1902a0ef3f323cc88d90b706fac7adefac88150370d37e3e7f9aaea8693ca37b"
+}

@@ -379,7 +379,7 @@ async fn a_chat_caller_keeps_nothing_upstream_while_a_responses_caller_keeps_its
         );
     }
 
-    for store in [None, Some(false)] {
+    for store in [None, Some(false), Some(true)] {
         let fields = store.map_or_else(|| json!({}), |store| json!({"store":store}));
         engine
             .respond_with_fidelity(request(fields), neutral.clone(), false)
@@ -389,6 +389,41 @@ async fn a_chat_caller_keeps_nothing_upstream_while_a_responses_caller_keeps_its
         assert_eq!(bodies.len(), 1);
         assert_eq!(bodies[0].get("store").and_then(Value::as_bool), store);
     }
+}
+
+#[tokio::test]
+async fn canonical_history_keeps_store_true_local_and_replays_the_saved_turn() {
+    let replay = Arc::new(Replay::default());
+    let mut engine = engine(replay.clone());
+    reseal(&mut engine, |authority| {
+        let (index, member) = cut_to_member(authority, "openai.responses", |_| true);
+        let group = &mut authority["deploymentGroups"][index]["operation"];
+        group["continuationPolicyId"] = json!("canonical-history");
+        let operation_id = group["operationId"].clone();
+        member_operation(authority, &member, &operation_id)["continuationPolicyId"] =
+            json!("canonical-history");
+    });
+    let options = options(FidelityPolicy::Strict);
+    let (first, _) = engine
+        .respond_with_fidelity(request(json!({"store":true})), options.clone(), false)
+        .await
+        .unwrap();
+    let bodies = sent(&replay);
+    assert_eq!(bodies.len(), 1);
+    assert!(bodies[0].get("store").is_none());
+
+    let follow = request(json!({"previousResponseId":first.id,"input":"Continue.","store":false}));
+    engine
+        .respond_with_fidelity(follow, options, false)
+        .await
+        .unwrap();
+    let bodies = sent(&replay);
+    assert_eq!(bodies.len(), 1);
+    assert_eq!(bodies[0]["store"], false);
+    assert!(bodies[0].get("previous_response_id").is_none());
+    assert_eq!(bodies[0]["input"][0]["content"], "hello");
+    assert_eq!(bodies[0]["input"][1]["role"], "assistant");
+    assert_eq!(bodies[0]["input"][2]["content"], "Continue.");
 }
 
 fn classified(binding: &Value) -> bool {

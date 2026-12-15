@@ -9,7 +9,7 @@
         "headers": {
           "content-type": "application/json",
           "authorization": "Bearer $api-key",
-          "x-tokedex-fidelity-policy": "best_effort"
+          "x-tokedex-fidelity-policy": "strict"
         },
         "body": {
           "model": "anthropic/claude-fable-5.1",
@@ -28,7 +28,6 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "anthropic-messages--claude-fable-5-1--default",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"strict\",\"providerProfileId\":\"anthropic:messages\"}",
           "x-tokedex-model": "claude-fable-5-1",
           "x-tokedex-provider": "anthropic",
           "x-tokedex-strategy": "routing.single.v1"
@@ -99,5 +98,5 @@
       }
     }
   },
-  "caseDigest": "d1acd02e12a55d820b5e9add7e064d75a7a6b5412cba7f9977637aa97c1dead2"
+  "caseDigest": "9e50d8499aa6aa94f3b2cea716232c6dc80a6b8fa819224a68597fc7a7fdbb9e"
 }

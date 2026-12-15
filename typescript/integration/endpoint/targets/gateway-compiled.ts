@@ -215,6 +215,21 @@ function authorityCredentialNames(
   return [...names].sort();
 }
 
+function tokenEndpoints(authority: Authority) {
+  const { deployments } = authority.input as {
+    deployments: { operations?: Parameters<typeof resolveAuthProfile>[0][] }[];
+  };
+  const endpoints = new Set<string>();
+  for (const deployment of deployments) {
+    for (const operation of deployment.operations ?? []) {
+      const profile = operation.authProfile;
+      if (profile?.type === "oauth2-jwt-bearer")
+        endpoints.add(profile.tokenEndpoint);
+    }
+  }
+  return endpoints;
+}
+
 /**
  * The companion names each reviewed auth profile reads beside a deployment's
  * credential, such as an AWS access key id: required, then optional.
@@ -439,12 +454,21 @@ async function startCompiledGatewayTarget({
   memberProof,
   captureObserver,
   captureRequest,
+  agentWire,
   onRequest,
   onCost,
   credentialHosts,
+  liveProvider,
   replayReady = new Set(),
   isolatedReplayDeployments,
 }: TargetOptions) {
+  if (
+    liveProvider !== undefined &&
+    (!live || !liveProvider || providerProxyOrigin || credentialHosts)
+  )
+    throw new Error(
+      "Provider isolation requires a live gateway without a proxy",
+    );
   assertTargetOptions({
     providerProxyOrigin,
     live,
@@ -509,11 +533,15 @@ async function startCompiledGatewayTarget({
             authority.input as {
               deployments: CompiledBindingIdentity["deployment"][];
             }
-          ).deployments.filter(
-            (deployment) => !replayUnready(deployment, replayReady),
+          ).deployments.filter((deployment) =>
+            // Isolated proofs supply their own loopback replies and never
+            // exchange credentials. Even these routes need synthetic slots.
+            isolatedReplayDeployments
+              ? isolatedReplayDeployments.has(deployment.deploymentId)
+              : !replayUnready(deployment, replayReady),
           ),
           undefined,
-          replayReady,
+          isolatedReplayDeployments ?? replayReady,
         )
       : undefined;
   const bearer = mintDeveloperBearer();
@@ -535,6 +563,7 @@ async function startCompiledGatewayTarget({
         memberProof: memberProof !== undefined,
         replayReady,
         ...(credentialHosts === undefined ? {} : { hosts: credentialHosts }),
+        ...(liveProvider === undefined ? {} : { hosts: [liveProvider] }),
       },
     ),
   };
@@ -545,6 +574,43 @@ async function startCompiledGatewayTarget({
   const health = tagDeployments ? createHealthTracker() : undefined;
   const debug = environment.AA_ROUTER_TARGET_DEBUG === "1";
   const proofObservations: { host: string; pathname: string }[] = [];
+  const providerFetch =
+    providerProxyOrigin === undefined
+      ? fetch
+      : loopbackProviderFetch(providerProxyOrigin, fetch, {
+          tagDeployments,
+          origins: new Set(
+            (
+              authority.input as {
+                deployments: CompiledBindingIdentity["deployment"][];
+              }
+            ).deployments.flatMap((deployment) => {
+              // An endpoint this environment cannot resolve is unready, so
+              // the gateway never sends to it.
+              try {
+                return [
+                  new URL(
+                    resolveCompiledEndpoint(
+                      { tenantId: authority.tenantId, deployment },
+                      {
+                        resolve: (_identity, ref) =>
+                          env[ref.reference as keyof typeof env],
+                      },
+                    ).origin,
+                  ).origin,
+                ];
+              } catch {
+                return [];
+              }
+            }),
+          ),
+          ...(memberProof
+            ? {
+                observe: (value: { host: string; pathname: string }) =>
+                  proofObservations.push(value),
+              }
+            : {}),
+        });
   const compositionOptions: Parameters<
     typeof createCompiledGatewayDepsFromStore
   >[0] = {
@@ -552,43 +618,9 @@ async function startCompiledGatewayTarget({
     installed: authority,
     ...(health === undefined ? {} : { health }),
     baseEnv: env,
-    fetchImpl:
-      providerProxyOrigin === undefined
-        ? fetch
-        : loopbackProviderFetch(providerProxyOrigin, fetch, {
-            tagDeployments,
-            origins: new Set(
-              (
-                authority.input as {
-                  deployments: CompiledBindingIdentity["deployment"][];
-                }
-              ).deployments.flatMap((deployment) => {
-                // An endpoint this environment cannot resolve is unready, so
-                // the gateway never sends to it.
-                try {
-                  return [
-                    new URL(
-                      resolveCompiledEndpoint(
-                        { tenantId: authority.tenantId, deployment },
-                        {
-                          resolve: (_identity, ref) =>
-                            env[ref.reference as keyof typeof env],
-                        },
-                      ).origin,
-                    ).origin,
-                  ];
-                } catch {
-                  return [];
-                }
-              }),
-            ),
-            ...(memberProof
-              ? {
-                  observe: (value: { host: string; pathname: string }) =>
-                    proofObservations.push(value),
-                }
-              : {}),
-          }),
+    fetchImpl: agentWire
+      ? agentWire.instrument(providerFetch, tokenEndpoints(authority))
+      : providerFetch,
     logger: (entry) => {
       if (debug) console.error(`[gateway-compiled] ${JSON.stringify(entry)}`);
       onRequest?.(entry);
@@ -712,10 +744,12 @@ async function startCompiledGatewayTarget({
     (resolveOrigin: (origin: string) => void) => {
       server = serve(
         {
-          fetch: captureRequest
-            ? (request) =>
-                captureRequest(request, async () => app.fetch(request))
-            : app.fetch,
+          fetch: (request) => {
+            const next = async () => app.fetch(request);
+            const serveRequest = () =>
+              captureRequest ? captureRequest(request, next) : next();
+            return agentWire ? agentWire.observe(serveRequest) : serveRequest();
+          },
           hostname: "127.0.0.1",
           port,
         },

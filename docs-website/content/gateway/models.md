@@ -201,6 +201,8 @@ A router is a model ID that chooses a model for each request. You send it like a
 
 Send a fixed model ID when you need the same model every time, such as for an evaluation or a prompt tuned to one model. [Routers and fallback](/gateway/router) explains fallback and how your organisation adds its own router.
 
+To compare models on your own tasks, select them in **Models & Routing** and choose **Compare in Optima**. In [Optima](https://artificialanalysis.ai/optima), choose a new or existing benchmark and replace or remove any unavailable models. You decide when to start the run.
+
 ## Find the model that answered
 
 :::when client=openai
@@ -574,5 +576,29 @@ Most models approximate unsupported fields by default (`best_effort`) and report
 | `x-tokedex-fidelity-v1` | Sent when you ask for `best_effort` or the gateway changed the request: a JSON report in which `fidelity` is `native` when the model received the request as sent, and each entry in `degradations` names a field the gateway dropped or approximated |
 
 Four higher-impact approximations happen only when you send `x-tokedex-fidelity-policy: best_effort` explicitly, and otherwise return `422` `unsupported`: dropping another model's reasoning from history (such as thinking blocks or Gemini thought signatures), dropping unsupported stop sequences, turning off reasoning for a required or named `tool_choice` on models that cannot combine both, and mapping a thinking budget to the nearest effort level. A router skips any model that would refuse and returns `422` only when no model can serve the request.
+
+## Check web search support
+
+Tokedex keeps the web search you request or returns an error before contacting an incompatible provider. Choose a compatible model or turn off search in your client if it supports that option. Declaring the tool with `tool_choice: "none"` still requires the provider to accept it and prevent calls on that turn. Functions your client runs itself are unaffected.
+
+Use `strict` when you need the exact search behaviour you requested. With `best_effort`, the gateway can use a provider's own search and reports `provider.degradation.hosted_web_search_translated` in `x-tokedex-fidelity-v1`. It checks each fallback separately and leaves functions that your client runs under your control. Live queries can reach the public web and incur fees.
+
+:::when client=openai,curl,tokedex
+
+On **OpenAI Responses**, the gateway can translate `web_search` or `web_search_preview` with automatic tool selection and no extra options. Check for a completed `web_search_call` with a search action.
+
+**Use `strict` if search must stay within a cache.** A provider that supports cached search receives `external_web_access: false`. Under `best_effort`, including a model's default, a provider can use live search for an automatic `web_search` with this flag (`cached_search_as_live_search`). The router keeps its normal ranking among compatible providers. The gateway never translates cached preview search to live search.
+
+On **OpenAI Chat Completions**, send `"web_search_options": {}` at the top level. Look for source URLs in the answer's `annotations`. Translation requires the default search settings.
+
+:::
+
+:::when client=anthropic,curl,tokedex
+
+On **Anthropic Messages**, declare `web_search` with type `web_search_20250305`, `web_search_20260209` or `web_search_20260318`. Translation uses basic search, so dynamic filtering and citations can differ. Check for a `server_tool_use` paired with a successful `web_search_tool_result`.
+
+Only providers that support search through Anthropic Messages can honour `max_uses`, a named search choice or a domain filter. To restrict a search, set either `allowed_domains` or `blocked_domains` on the tool. The gateway refuses the request if it cannot preserve your restrictions.
+
+:::
 
 Next: [Errors, limits and request IDs](/gateway/errors-and-limits) or [Routers and fallback](/gateway/router).

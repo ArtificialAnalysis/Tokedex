@@ -337,16 +337,47 @@ because those are AA Router contracts, not provider API contracts.
 ## Coding agents on every model
 
 `coding-agents.integration.test.ts` runs each coding agent's real client on
-every host of every model, through the self-host gateway with real provider
+every eligible host of each model, through the self-host gateway with real provider
 keys. It makes paid calls, so run it only with authorization, and only in a
 container or on a throwaway runner, because it starts the real agents.
 
-Each test is one pair, named `<agent>/<model>@<host>`, or `<agent>/<router>`
-for a router. The paid smoke test pins the host for a named model. The agent reads a fresh
-number from its workspace and reports it. A pass also needs a gateway receipt
-from a deployment on the selected route. With no inputs, the workflow selects
-changes to a route or its agent pin. A change confined to shared gateway or
-test code can be checked with explicit pairs. `full=true` remains available.
+Each test uses the same setup as Connect, with an isolated home and workspace.
+Headless flags handle approvals and structured output. The gateway enables
+only the selected provider for a named model or an explicit
+`<agent>/aa/<router>@<host>` pair. A router without a host keeps all providers.
+The runner validates every serving deployment and reports the client API,
+reasoning, declared tools, search setting and request IDs in the run artifact.
+A missing credential or unavailable setup cannot earn a pass.
+
+Choose one proof per run of `coding-agents.yml` with `mode`. For a local
+run, use `CODING_AGENT_MODE`. Keep provider credentials outside the client
+workspace. Run real agents only on disposable, isolated runners.
+
+| Mode              | Required evidence                                                                                                                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `smoke` (default) | Read a fresh number from a file. Return that number and the requested fact in the final visible answer.                                                                                                   |
+| `uuid`            | Write and execute a Python file. A Python startup hook observes the file hash, fresh UUID and stdout. Require the same UUID in tool output sent back through the gateway and in the final visible answer. |
+| `search`          | Complete a hosted web search and return the correct title and official RFC Editor URL in the visible answer. A URL fetch alone cannot pass.                                                               |
+
+UUID and search require explicit pairs in the workflow and run once each.
+Only a live UUID proof establishes coding compatibility. Search is separate.
+For RFC 9110, the official link can point to the document, its RFC Editor
+record or the [STD 97 record](https://www.rfc-editor.org/info/std97/), which
+lists HTTP Semantics as its only RFC. The visible answer must include the
+title and an official link even when the provider supplies an annotation.
+The search check ties the completed operation to the client’s answer, including
+a search handed back through a matching tool result. An assistant resuming
+after a tool call is insufficient evidence of success. The workflow summary
+and `results.json` report execution, answer correctness and structured citation
+fidelity separately. Only the first two determine the search result. Citations
+may point to the official document, a Google redirect (destination unverified)
+or another source. Missing or unverifiable citations are reported explicitly.
+
+Use `offline=true` for recorded provider replies without paid traffic.
+Without selectors, the paid plan checks changed routes or pins and adds a
+small representative set when shared harness code changes. `full=true`
+covers the standard named pairs and mixed routers. Select provider-isolated
+routers explicitly.
 
 The credential-free coding proof runs with
 `pnpm -C packages/gateway-dashboard test:clients` after building the references
@@ -370,9 +401,15 @@ runs the full matrix without provider keys and uploads the per-cell Vitest repor
 For a single case, pass `-t '<agent> / <router> / <group>'` to the local command.
 
 `matrix/coding-agent-pairs.ts` derives the pairs from the compiled catalogue:
-it leaves out a model or host that takes no function tools, and a host that
-serves the model on none of the agent's APIs. `run/coding-agent-setup.ts` sets
-each agent up as the dashboard's Connect panel would.
+a deployment must accept both function calls and automatic tool selection
+on the same operation, on an API the agent uses. This applies to router
+candidates too. A pair without such a route is unsupported and stays out of
+the sweep. `run/coding-agent-setup.ts` also checks the gateway profile.
+
+Pi's optional `pi-require-tool.mjs` extension forces a sequence of tools.
+The sweep never loads it. Treat results with that extension as workaround
+evidence only. The same applies to a diagnostic that restricts Copilot to
+the shell. Keep the ordinary setup failure visible in either case.
 
 Name the pairs to run. `*` matches anything, and a pair without its host runs
 on every host:
@@ -383,9 +420,13 @@ CODING_AGENT_PAIRS='codex/openai/gpt-6-luna@azure cline/*@groq' \
 ```
 
 It starts no pair that could take it past `CODING_AGENT_BUDGET_USD` (default
-5). A pair gets three attempts of up to 90 seconds each. Two outcomes are warnings, not failures:
+5). Smoke tests get up to three attempts of 90 seconds each. Each attempt uses
+the same provider setup, tools and task with a fresh number. A diagnostic
+run that changes the tool menu or forces a tool choice cannot earn a pass.
+
+Two outcomes are warnings, not failures:
 `capacity`, when the host stays too busy, and `provider-unavailable`, when the
-host's account is closed or it has withdrawn the model.
+host's account is closed, it has withdrawn the model, or Connect has no available setup. Read the reason in the report before classifying the limitation.
 
 ## Layout
 
@@ -974,6 +1015,10 @@ Bedrock InvokeModelWithResponseStream answers in AWS event-stream frames:
 the recorder reads the Messages events they carry, and the replay double
 serves a fixture in the same framing. The scope replays on the gateway
 alone, since the managed Worker installs no SigV4 authorizer.
+On Azure and Bedrock, the GPT-OSS 120B pins check two separate outcomes.
+Codex requests cached search and must receive a 422 before either host is
+called. Pi exercises the recorded Chat Completions tool and post-tool turns
+on both hosts. A correct search refusal gives no credit for tool execution.
 `matrix/provider-pin-cells.ts` says why a client or host is missing from it.
 
 ### Continuation loss

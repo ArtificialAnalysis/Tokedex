@@ -4,7 +4,7 @@
 // arithmetic in provider-configuration.
 
 import type { RouterLifecycleEvent } from '@tokedex/core';
-import { nanoFromPicoCeil, priceUsage, type PricedUsage } from '@tokedex/provider-configuration/pricing';
+import { HOSTED_TOOLS, nanoFromPicoCeil, priceUsage, type PricedUsage } from '@tokedex/provider-configuration/pricing';
 
 import type { CallCost, PriceFacts, PriceKey, PriceSourceKind, Pricer, ResolvedPrice } from './types.js';
 
@@ -89,6 +89,11 @@ export function costCall(input: CallCostInput, pricer: Pricer): CallCost {
 }
 
 function priced(price: ResolvedPrice, usage: PricedUsage, pricing: 'priced' | 'estimated'): CallCost {
+  // A budget may allow an unknown price. Do not settle a tool the provider
+  // ran as free just because we know its token rates. Keep the whole attempt
+  // available for repricing once a card covers both.
+  if (usage.toolCalls !== undefined && HOSTED_TOOLS.some((tool) => (usage.toolCalls?.[tool] ?? 0) > 0 && price.card.toolCalls[tool] === undefined))
+    return { costNanoUsd: 0, pricing: 'unpriced' };
   return { costNanoUsd: safeNano(priceUsage(usage, price.card)), pricing, source: price.source, version: price.version };
 }
 

@@ -40,6 +40,14 @@ export interface OAuth2JwtBearerExchanger {
 /** Why an exchange with the token endpoint failed. */
 export type CredentialExchangeFailure = 'http-status' | 'network' | 'timeout' | 'redirect' | 'malformed-response' | 'source-unavailable' | 'identity-token-spent';
 
+/**
+ * What a refused answer's own documented error said, where its exchange reads one.
+ * `temporarily-unavailable`: an OAuth `error` of `temporarily_unavailable` (RFC 6749 section 5.2).
+ */
+export type CredentialExchangeCode = 'temporarily-unavailable';
+
+const CODE_MESSAGES: Readonly<Record<CredentialExchangeCode, string>> = { 'temporarily-unavailable': 'temporarily unavailable' };
+
 const FAILURE_MESSAGES: Readonly<Record<Exclude<CredentialExchangeFailure, 'http-status'>, string>> = {
   network: 'network',
   timeout: 'timeout',
@@ -57,21 +65,27 @@ const EXCHANGE_ERRORS = new WeakSet<object>();
 
 /**
  * A failed exchange with the token endpoint. Its message is one of a closed
- * set, and the HTTP status is the only upstream value it may carry.
+ * set, and the HTTP status and a closed code are the only upstream values it may carry.
  */
 export class CredentialExchangeError extends Error {
   /** Why the exchange failed. */
   readonly reason: CredentialExchangeFailure;
   /** The token endpoint's HTTP status, for an `http-status` failure. */
   readonly status: number | undefined;
-  constructor(reason: 'http-status', status: number);
+  /** The refused answer's documented error, for an `http-status` failure whose exchange reads one. */
+  readonly code: CredentialExchangeCode | undefined;
+  constructor(reason: 'http-status', status: number, code?: CredentialExchangeCode);
   constructor(reason: Exclude<CredentialExchangeFailure, 'http-status'>);
-  constructor(reason: CredentialExchangeFailure, status?: number) {
-    const code = reason === 'http-status' && Number.isSafeInteger(status) ? status : undefined;
-    super(reason === 'http-status' ? `credential exchange failed: http status ${code ?? 'unknown'}` : `credential exchange failed: ${FAILURE_MESSAGES[reason]}`);
+  constructor(reason: CredentialExchangeFailure, status?: number, code?: CredentialExchangeCode) {
+    const httpStatus = reason === 'http-status' && Number.isSafeInteger(status) ? status : undefined;
+    const known = reason === 'http-status' && code !== undefined && Object.hasOwn(CODE_MESSAGES, code) ? code : undefined;
+    super(reason === 'http-status'
+      ? `credential exchange failed: http status ${httpStatus ?? 'unknown'}${known === undefined ? '' : ` (${CODE_MESSAGES[known]})`}`
+      : `credential exchange failed: ${FAILURE_MESSAGES[reason]}`);
     this.name = 'CredentialExchangeError';
     this.reason = reason;
-    this.status = code;
+    this.status = httpStatus;
+    this.code = known;
     EXCHANGE_ERRORS.add(this);
   }
 }
@@ -86,6 +100,8 @@ const MAX_MATERIAL_BYTES = 64 * 1024;
 const MAX_PRIVATE_KEY_LENGTH = 16 * 1024;
 const MAX_TOKEN_RESPONSE_BYTES = 64 * 1024;
 const MAX_EMPTY_CHUNKS = 1024;
+// Only this much of a refused answer is read, for its documented error.
+const MAX_ERROR_BODY_BYTES = 4 * 1024;
 const GRANT_TYPE = 'urn:ietf:params:oauth:grant-type:jwt-bearer';
 const PEM_BEGIN = '-----BEGIN PRIVATE KEY-----';
 const PEM_END = '-----END PRIVATE KEY-----';
@@ -227,12 +243,47 @@ async function tokenBody(reader: ReadableStreamDefaultReader<Uint8Array>, deadli
   try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { throw new CredentialExchangeError('malformed-response'); }
 }
 
+// A refused answer's body, or undefined when it does not arrive whole, small and UTF-8 before the deadline.
+async function errorBody(reader: ReadableStreamDefaultReader<Uint8Array>, deadlineAt: number): Promise<string | undefined> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (let reads = 0; reads <= MAX_EMPTY_CHUNKS; reads++) {
+      if (Date.now() >= deadlineAt) return undefined;
+      const next = await reader.read();
+      if (next.done) {
+        const bytes = new Uint8Array(size);
+        let offset = 0;
+        for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      }
+      size += next.value.byteLength;
+      if (size > MAX_ERROR_BODY_BYTES) return undefined;
+      chunks.push(next.value);
+    }
+  } catch { /* unreadable: classed by its status alone */ }
+  return undefined;
+}
+
+/** Reads a refused answer's documented error; only a 400, 401 or 403 answer is read. */
+export type CredentialExchangeErrorReader = (status: number, body: string) => CredentialExchangeCode | undefined;
+
+/** An OAuth error answer's `temporarily_unavailable` (RFC 6749 section 5.2); no other field or value is read. */
+export const oauthErrorCode: CredentialExchangeErrorReader = (_status, body) => {
+  try {
+    const value = JSON.parse(body) as unknown;
+    if (typeof value === 'object' && value !== null && (value as { error?: unknown }).error === 'temporarily_unavailable') return 'temporarily-unavailable';
+  } catch { /* not JSON */ }
+  return undefined;
+};
+
 /**
  * Posts one token request and returns the whole response body text. Redirects,
  * a non-2xx status, an oversized or non-UTF-8 body and the deadline each fail
- * with a closed CredentialExchangeError; the body of a failed response is never read.
+ * with a closed CredentialExchangeError. The body of a failed response is read
+ * only with `readError`, only for a 400, 401 or 403, bounded, and only for its closed code.
  */
-export async function postTokenRequest(fetchImpl: typeof fetch, url: string, init: { readonly headers: Readonly<Record<string, string>>; readonly body: string }, timeoutMs: number): Promise<string> {
+export async function postTokenRequest(fetchImpl: typeof fetch, url: string, init: { readonly headers: Readonly<Record<string, string>>; readonly body: string }, timeoutMs: number, readError?: CredentialExchangeErrorReader): Promise<string> {
   const deadlineAt = Date.now() + timeoutMs;
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -261,8 +312,13 @@ export async function postTokenRequest(fetchImpl: typeof fetch, url: string, ini
       throw new CredentialExchangeError('redirect');
     }
     if (response.status < 200 || response.status >= 300) {
-      void response.body?.cancel().catch(() => undefined);
-      throw new CredentialExchangeError('http-status', response.status);
+      if (readError === undefined || ![400, 401, 403].includes(response.status) || response.body === null) {
+        void response.body?.cancel().catch(() => undefined);
+        throw new CredentialExchangeError('http-status', response.status);
+      }
+      try { reader = response.body.getReader(); } catch { throw new CredentialExchangeError('http-status', response.status); }
+      const body = await bounded(errorBody(reader, deadlineAt)).catch(() => undefined);
+      throw new CredentialExchangeError('http-status', response.status, body === undefined ? undefined : readError(response.status, body));
     }
     if (response.body === null) throw new CredentialExchangeError('malformed-response');
     try { reader = response.body.getReader(); } catch { throw new CredentialExchangeError('network'); }

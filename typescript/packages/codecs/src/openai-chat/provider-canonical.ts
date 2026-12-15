@@ -39,6 +39,7 @@ import { REASONING_EFFORTS } from '@tokedex/core';
 import { extractToolCallSignature, toolCallSignatureField } from '../shared/tool-call-signature.js';
 import { base64FromUtf8, finite as number, object, string, utf8FromBase64 } from '../shared/wire.js';
 import { responseStatus } from '../shared/termination.js';
+import { ChatWebSearch, isHostedName } from './web-search.js';
 import { foreignAnthropicBetaDegradation, foreignAnthropicBetaFeature, foreignAnthropicBetaIssue, hasForeignAnthropicBetas, hasOtherAnthropicOptions } from '../shared/foreign-anthropic-beta.js';
 import { foreignCacheBreakpointDegradation, foreignCacheBreakpointFeature, foreignCacheBreakpointIssue, hasForeignCacheBreakpoints, withoutBreakpointParts } from '../shared/foreign-cache-breakpoint.js';
 import { unsupportedPdfDetailIssues } from '../shared/file-detail.js';
@@ -217,6 +218,8 @@ function toolAttachmentContent(pending: readonly ToolAttachments[], conventions:
  * text replays as null.
  */
 export interface OpenAiChatHostConventions {
+  /** Provider-run search for a deployment that admits the best-effort translation. */
+  readonly webSearchTool?: 'deepseek_web_search' | 'web_search' | 'orchestrated';
   /** Take one copy of reasoning carried in both fields, and refuse a response whose two copies differ. */
   readonly exactReasoningAliases?: boolean;
   /** Replay an explicit empty assistant text as `""`, so a host continuing a reasoning or tool-call turn sees what it sent. */
@@ -874,7 +877,10 @@ function encodeItems(items: readonly InputItem[], basePath: string, conventions:
   return messages;
 }
 
-function encodeTool(tool: ToolDefinition, index: number, conventions: OpenAiChatHostConventions = {}): unknown {
+function encodeTool(tool: ToolDefinition, index: number, conventions: OpenAiChatHostConventions, policy: FidelityPolicy): unknown {
+  if (tool.type === 'web_search' && policy === 'best_effort' && conventions.webSearchTool !== undefined && Object.keys(tool).length === 1) {
+    return { type: conventions.webSearchTool === 'orchestrated' ? 'web_search' : conventions.webSearchTool };
+  }
   if (tool.type === 'custom' && conventions.customToolsAsStringFunctions === true) {
     return {
       type: 'function',
@@ -1102,7 +1108,12 @@ export function analyzeOpenAiChatRequest(
     fidelity: 'unsupported',
     reason: 'This host refuses a "none" tool_choice; send the request without tools instead.',
   });
-  request.tools?.forEach((tool, index) => { try { encodeTool(tool, index, conventions); } catch (error) { if (error instanceof FidelityError) issues.push(...error.issues); else throw error; } });
+  request.tools?.forEach((tool, index) => { try { encodeTool(tool, index, conventions, policy); } catch (error) { if (error instanceof FidelityError) issues.push(...error.issues); else throw error; } });
+  if (conventions.webSearchTool === 'orchestrated' && request.tools?.some((tool) => tool.type === 'web_search')) {
+    if (request.tools.some((tool) => (tool.type === 'function' || tool.type === 'custom') && isHostedName(tool.name))) {
+      issues.push({ path: '$.tools', feature: 'client and hosted search tool names collide', fidelity: 'unsupported' });
+    }
+  }
   // A custom tool's calls come back as function calls, told apart by name.
   if (conventions.customToolsAsStringFunctions === true && openAiChatCustomToolNames(request).size > 0) {
     const seen = new Set<string>();
@@ -1231,7 +1242,7 @@ export function encodeOpenAiChatRequest(request: CanonicalResponseRequest, conte
     ...(request.streamOptions?.includeUsage != null && conventions.omitStreamOptions !== true
       ? { stream_options: { include_usage: request.streamOptions.includeUsage } }
       : {}),
-    ...(request.tools != null ? { tools: request.tools.flatMap((tool, index) => forced === undefined || ((tool.type === 'function' || tool.type === 'custom') && tool.name === forced) ? [encodeTool(tool, index, conventions)] : []) } : {}),
+    ...(request.tools != null ? { tools: request.tools.flatMap((tool, index) => forced === undefined || ((tool.type === 'function' || tool.type === 'custom') && tool.name === forced) ? [encodeTool(tool, index, conventions, context.fidelity.policy)] : []) } : {}),
     ...(request.toolChoice != null ? { tool_choice: forced === undefined ? encodeToolChoice(request.toolChoice, conventions) : 'required' } : {}),
     ...(request.text?.format != null ? { response_format: encodeTextFormat(request.text.format) } : {}),
     ...(conventions.separateReasoningField === undefined ? {} : { [conventions.separateReasoningField]: true }),
@@ -1465,6 +1476,9 @@ function decodeChoice(
   const output: OutputItem[] = [];
   const ids = createCanonicalIdGenerator();
   const assistantMessageId = ids.next('message');
+  const search = conventions.webSearchTool === undefined ? undefined : new ChatWebSearch(conventions.webSearchTool);
+  search?.observe(message);
+  if (search !== undefined) output.push(...search.takeCalls(assistantMessageId));
   const reasoning = reasoningText(message, `$.choices[${responseIndex}].message`, conventions);
   if (reasoning !== undefined) output.push({
     type: 'reasoning', id: ids.next('reasoning'), idSource: 'router', assistantMessageId, status: 'completed', content: [{ type: 'reasoning_text', text: reasoning }], summary: [],
@@ -1497,7 +1511,7 @@ function decodeChoice(
     const logprobs = tokenLogprobs(choice['logprobs']);
     const rawLogprobs = rawLogprobsObject(choice['logprobs']);
     content.push({
-      type: 'output_text', text: message['content'], annotations: [],
+      type: 'output_text', text: message['content'], annotations: search?.annotations(message['content']) ?? [],
       ...(logprobs !== undefined ? { logprobs } : {}),
       // The verbatim OpenAI logprobs object rides the dialect extension so a
       // Chat egress can pass it through unchanged.
@@ -1585,6 +1599,7 @@ export function decodeOpenAiChatResponse(raw: unknown, context: ProviderIngressC
 }
 
 interface ChoiceStreamState {
+  readonly search?: ChatWebSearch;
   readonly responseIndex: number;
   readonly candidateIndex: number;
   readonly responseId: string;
@@ -1639,7 +1654,11 @@ function choiceUsage(state: ChoiceStreamState, profile: ProviderProfile): Usage 
 export function createOpenAiChatStreamDecoder(context: ProviderIngressContext, conventions: OpenAiChatHostConventions = {}): OpenAiChatStreamDecoder {
   const states = new Map<number, ChoiceStreamState>();
   let latestUsage: Usage | undefined;
-  const usageAccumulator = completeUsageAccumulator(context.profile);
+  // DigitalOcean sends one complete usage report per server-side tool round,
+  // all under the same completion id. These are per-round totals.
+  const usageAccumulator = completeUsageAccumulator(conventions.webSearchTool === 'orchestrated'
+    ? { ...context.profile, usage: { ...context.profile.usage, streaming: 'delta' } }
+    : context.profile);
   let providerResponseId: string | undefined;
 
   const wrap = (state: ChoiceStreamState, event: CanonicalStreamEvent): ModelStreamEvent => {
@@ -1659,6 +1678,7 @@ export function createOpenAiChatStreamDecoder(context: ProviderIngressContext, c
     providerResponseId = nativeId;
     const responseIndex = states.size;
     const state: ChoiceStreamState = {
+      ...(conventions.webSearchTool === undefined ? {} : { search: new ChatWebSearch(conventions.webSearchTool) }),
       responseIndex, candidateIndex, providerResponseId: nativeId,
       responseId: context.publicResponseIdFor({ inputIndex: 0, candidateIndex }, nativeId),
       accumulator: new CanonicalStreamAccumulator(), assistantMessageId: createCanonicalIdGenerator().next('message'), sequence: 0, nextOutputIndex: 0, tools: new Map(), toolKeys: new Map(),
@@ -1672,6 +1692,15 @@ export function createOpenAiChatStreamDecoder(context: ProviderIngressContext, c
   const closeActive = (state: ChoiceStreamState, out: ModelStreamEvent[]): void => {
     const active = state.active;
     if (active === undefined) return;
+    if (state.search !== undefined && active.content.type === 'output_text' && active.item.type === 'message' && active.item.role === 'assistant') {
+      const annotations = state.search.annotations(active.content.text);
+      active.content = { ...active.content, annotations };
+      active.item = { ...active.item, content: [active.content] };
+      annotations.forEach((annotation, annotationIndex) => out.push(wrap(state, {
+        type: 'response.output_text.annotation.added', ...base(state), itemId: active.item.id,
+        outputIndex: active.outputIndex, contentIndex: 0, annotationIndex, annotation,
+      })));
+    }
     out.push(wrap(state, { type: active.type === 'text' ? 'response.output_text.done' : active.type === 'refusal' ? 'response.refusal.done' : 'response.reasoning_text.done', ...base(state), itemId: active.item.id, outputIndex: active.outputIndex, contentIndex: 0, ...(active.type === 'refusal' ? { refusal: (active.content as Extract<OutputContentPart, { type: 'refusal' }>).refusal } : { text: (active.content as Extract<OutputContentPart, { type: 'output_text' | 'reasoning_text' }>).text }) }));
     out.push(wrap(state, { type: 'response.content_part.done', ...base(state), itemId: active.item.id, outputIndex: active.outputIndex, contentIndex: 0, part: active.content }));
     // Reasoning whose latest thinking chunk was left open ends unfinished, as buffered.
@@ -1682,6 +1711,18 @@ export function createOpenAiChatStreamDecoder(context: ProviderIngressContext, c
     }
     out.push(wrap(state, { type: 'response.output_item.done', ...base(state), outputIndex: active.outputIndex, item: active.item }));
     delete state.active;
+  };
+  const emitSearches = (state: ChoiceStreamState, out: ModelStreamEvent[], final: boolean): void => {
+    for (const item of state.search?.takeCalls(state.assistantMessageId, final) ?? []) {
+      const outputIndex = state.nextOutputIndex++;
+      out.push(wrap(state, { type: 'response.output_item.added', ...base(state), outputIndex, item: { ...item, status: 'in_progress' } }));
+      out.push(wrap(state, { type: 'response.output_item.done', ...base(state), outputIndex, item }));
+    }
+  };
+  const finishSearchRound = (state: ChoiceStreamState, out: ModelStreamEvent[]): void => {
+    for (const { item, outputIndex } of state.search?.finishRound() ?? []) {
+      out.push(wrap(state, { type: 'response.output_item.done', ...base(state), outputIndex, item }));
+    }
   };
   // An object is a call's whole arguments, so it can neither follow nor precede string fragments.
   const streamedArguments = (tool: { argumentShape?: 'fragments' | 'object' }, value: unknown): string | undefined => {
@@ -1733,6 +1774,13 @@ export function createOpenAiChatStreamDecoder(context: ProviderIngressContext, c
         keepChoiceUsage(state, choice['usage'], conventions);
         const delta = typeof choice['delta'] === 'object' && choice['delta'] !== null ? choice['delta'] as Record<string, unknown> : {};
         assertAssistantDelta(delta, '$.choices[].delta', conventions);
+        for (const item of state.search?.resume(delta, state.assistantMessageId, state.nextOutputIndex) ?? []) {
+          out.push(wrap(state, { type: 'response.output_item.added', ...base(state), outputIndex: state.nextOutputIndex++, item }));
+        }
+        state.search?.observe(delta);
+        // A confirmed server round precedes its resumed answer. A summary
+        // received after the text stays after it, even if it cites the text.
+        if (state.search && state.active?.type !== 'text') emitSearches(state, out, false);
         const reasoning = reasoningText(delta, '$.choices[].delta', conventions);
         if (reasoning !== undefined && reasoning !== '') textDelta(state, 'reasoning', reasoning, out);
         if (Array.isArray(delta['content'])) {
@@ -1752,10 +1800,12 @@ export function createOpenAiChatStreamDecoder(context: ProviderIngressContext, c
           }
         } else if (typeof delta['content'] === 'string' && delta['content'] !== '') textDelta(state, 'text', delta['content'], out, rawLogprobsObject(choice['logprobs']));
         if (typeof delta['refusal'] === 'string' && delta['refusal'] !== '') textDelta(state, 'refusal', delta['refusal'], out);
-        const calls = delta['tool_calls'];
+        const calls = state.search?.clientCalls(delta['tool_calls']) ?? delta['tool_calls'];
         // Some hosts send an empty call list beside each text delta.
         if (Array.isArray(calls) && calls.length > 0) {
-          closeActive(state, out);
+          // A provider can send citations for this same turn after the
+          // client function. Keep the text open until they can be attached.
+          if (!state.search || state.active?.type !== 'text') closeActive(state, out);
           for (const rawCall of calls) {
             const call = object(rawCall, '$.choices[].delta.tool_calls[]');
             assertFunctionToolCall(call, '$.choices[].delta.tool_calls[]');
@@ -1816,7 +1866,14 @@ export function createOpenAiChatStreamDecoder(context: ProviderIngressContext, c
             if (args !== undefined && args !== '') out.push(wrap(state, { type: 'response.function_call_arguments.delta', ...base(state), itemId: tool.item.id, outputIndex: tool.outputIndex, delta: args }));
           }
         }
-        if (choice['finish_reason'] !== undefined && choice['finish_reason'] !== null) state.termination = termination(choice['finish_reason'], state.tools.size > 0, conventions);
+        const finish = choice['finish_reason'];
+        if (finish != null) {
+          if (state.search?.endRound(finish, state.tools.size > 0)) {
+            closeActive(state, out);
+            finishSearchRound(state, out);
+          }
+          else state.termination = termination(finish, state.tools.size > 0, conventions);
+        }
       }
       return out;
     },
@@ -1827,6 +1884,8 @@ export function createOpenAiChatStreamDecoder(context: ProviderIngressContext, c
       if (orderedStates.some((state) => state.termination === undefined)) throw new TypeError('OpenAI Chat stream ended before every candidate had a finish reason');
       for (const state of orderedStates) {
         closeActive(state, out);
+        finishSearchRound(state, out);
+        emitSearches(state, out, true);
         for (const tool of [...state.tools.values()].sort((a, b) => a.outputIndex - b.outputIndex)) {
           if ('arguments' in tool && tool.item.type === 'custom_tool_call') {
             const input = customToolInput(tool.arguments, tool.item.name);

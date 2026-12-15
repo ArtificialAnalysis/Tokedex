@@ -709,6 +709,70 @@ test('every Responses host row serves OpenAI\'s Responses client on its own acco
   }
 });
 
+test('only a Responses host row that streams text without logprobs gets a decoder that reads them as none', async () => {
+  const catalogue = testCatalogue();
+  const template = selectGroup(catalogue, traits.onProviderApi('openai-responses')).deployments[0];
+  assert.ok(template !== undefined);
+  const manifest = catalogue.registries.adapter.manifests.find((entry) => entry.adapterId === template.adapterManifestRef.adapterId);
+  assert.ok(manifest !== undefined);
+  const bearerHosts = RESPONSES_HOSTS.filter((host) => host.authProfiles === undefined && host.slots === undefined);
+  assert.ok(bearerHosts.some((host) => host.streamsTextWithoutLogprobs === true), 'a row with the fact is exercised');
+  assert.ok(bearerHosts.some((host) => host.streamsTextWithoutLogprobs !== true), 'a row without the fact is exercised');
+  // A text answer whose delta and done events carry no logprobs, as Upstage streams it.
+  const frames = [
+    { type: 'response.created', response: { object: 'response', id: 'resp_fixture', created_at: 1, model: 'fixture', status: 'in_progress', output: [], usage: null } },
+    { type: 'response.output_item.added', output_index: 0, item: { type: 'message', id: 'msg_fixture', role: 'assistant', status: 'in_progress', content: [] } },
+    { type: 'response.content_part.added', output_index: 0, item_id: 'msg_fixture', content_index: 0, part: { type: 'output_text', text: '', annotations: [] } },
+    { type: 'response.output_text.delta', output_index: 0, item_id: 'msg_fixture', content_index: 0, delta: 'ok' },
+    { type: 'response.output_text.done', output_index: 0, item_id: 'msg_fixture', content_index: 0, text: 'ok' },
+    { type: 'response.content_part.done', output_index: 0, item_id: 'msg_fixture', content_index: 0, part: { type: 'output_text', text: 'ok', annotations: [] } },
+    { type: 'response.output_item.done', output_index: 0, item: { type: 'message', id: 'msg_fixture', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'ok', annotations: [] }] } },
+    { type: 'response.completed', response: { object: 'response', id: 'resp_fixture', created_at: 1, model: 'fixture', status: 'completed', output: [{ type: 'message', id: 'msg_fixture', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'ok', annotations: [] }] }], usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } } },
+  ];
+  const sse = frames.map((frame, index) => `event: ${frame.type}\ndata: ${JSON.stringify({ ...frame, sequence_number: index })}\n\n`).join('');
+  for (const host of bearerHosts) {
+    const authProfileId = responsesHostAuthProfileId(host);
+    const { nativeBatchTransport: _batch, ...realtime } = template;
+    const deployment: CompiledDeployment = {
+      ...realtime,
+      deploymentId: `${host.providerId}-responses-fixture-deployment`,
+      endpointId: `${host.providerId}-responses-fixture-endpoint`,
+      providerId: host.providerId,
+      providerApiId: host.providerApiId,
+      providerApiOrigin: host.origin,
+      adapterManifestRef: { ...template.adapterManifestRef, adapterId: host.implementationId },
+      trustedImplementationId: host.implementationId,
+      providerTenantId: host.providerTenantId,
+      credentialResolverRef: { kind: 'environment' as const, reference: host.credential },
+      operations: template.operations.map((operation) => ({ ...operation, authProfileId, effectiveBehaviorBindings: operation.effectiveBehaviorBindings.filter((binding) => !binding.behaviorContractId.includes('explicit-cache')) })),
+    };
+    const implementation = installTrustedAdapters({
+      ...catalogue.registries.adapter,
+      manifests: [{ ...manifest, adapterId: host.implementationId, trustedImplementationId: host.implementationId, operations: manifest.operations.map((operation) => ({ ...operation, authProfileId })) }],
+    }, []).get(host.implementationId);
+    assert.ok(implementation !== undefined, host.implementationId);
+    const [operation] = deployment.operations;
+    assert.ok(operation !== undefined);
+    const provider = implementation.createProvider({
+      deployment, operation, capabilityIds: [], parameterDomains: [],
+      endpoint: () => ({ origin: deployment.providerApiOrigin, headers: {} }),
+      requestGuard: implementation.resolveRequestGuard(operation, []),
+      authorize: createRequestAuthorizerRegistry({ kinds: ['static-header'] }).authorizer(resolveAuthProfile(operation), { tenantId: 'fixture-tenant', providerTenantId: 'fixture-account', reference: 'FIXTURE_KEY' }, { candidateId: 'fixture', read: () => 'fixture-host-key' }),
+      fetchImpl: async () => new Response(sse, { headers: { 'content-type': 'text/event-stream' } }),
+    });
+    const drain = async () => {
+      const types: string[] = [];
+      for await (const event of provider.streamEvents!(
+        { model: deployment.upstreamModelId, input: 'Hello.', maxOutputTokens: 64, stream: true },
+        { signal: new AbortController().signal, fidelity: { policy: 'strict', providerProfileId: provider.profile?.id ?? '', fidelity: 'native', degradations: [] } },
+      )) types.push(event.event.type);
+      return types;
+    };
+    if (host.streamsTextWithoutLogprobs === true) assert.ok((await drain()).includes('response.completed'), host.implementationId);
+    else await assert.rejects(drain(), Error, host.implementationId);
+  }
+});
+
 test('the MiniMax Messages binding serves the Anthropic client at its own origin, account and key', async () => {
   const catalogue = testCatalogue();
   const template = selectGroup(catalogue, traits.onProviderApi('anthropic-messages')).deployments[0];
@@ -824,6 +888,71 @@ test('the xAI Messages binding serves the Anthropic client at xAI\'s origin with
   assert.equal(sent[0]!.headers.get('anthropic-version'), '2023-06-01');
 });
 
+// Each row is literal on purpose: a host row is the trust root for where its
+// key is sent, so a wrong origin, tenant, credential or auth profile must fail here.
+for (const host of [
+  { implementationId: 'meta.messages', providerId: 'meta', providerApiId: 'meta-messages', origin: 'https://api.meta.ai', url: 'https://api.meta.ai/v1/messages', tenant: 'meta-default', credential: 'META_API_KEY', authProfileId: 'meta.bearer' },
+  { implementationId: 'zai.messages', providerId: 'zai', providerApiId: 'zai-messages', origin: 'https://api.z.ai/api/anthropic', url: 'https://api.z.ai/api/anthropic/v1/messages', tenant: 'zai-default', credential: 'ZAI_API_KEY', authProfileId: 'zai.bearer' },
+] as const) {
+  test(`the ${host.providerId} Messages binding serves the Anthropic client at its own origin with its bearer key, not Anthropic's x-api-key`, async () => {
+    const catalogue = testCatalogue();
+    const template = selectGroup(catalogue, traits.onProviderApi('anthropic-messages')).deployments[0];
+    assert.ok(template !== undefined);
+    const manifest = catalogue.registries.adapter.manifests.find((entry) => entry.trustedImplementationId === template.trustedImplementationId);
+    assert.ok(manifest !== undefined);
+    const implementation = installTrustedAdapters({
+      ...catalogue.registries.adapter,
+      manifests: [{ ...manifest, adapterId: host.implementationId, trustedImplementationId: host.implementationId }],
+    }, []).get(host.implementationId);
+    assert.ok(implementation !== undefined);
+    assert.equal(implementation.providerId, host.providerId);
+    const { nativeBatchTransport: _batch, ...realtime } = template;
+    const deployment: CompiledDeployment = {
+      ...realtime,
+      deploymentId: `${host.providerId}-fixture-deployment`,
+      endpointId: `${host.providerId}-fixture-endpoint`,
+      providerId: host.providerId,
+      providerApiId: host.providerApiId,
+      providerApiOrigin: host.origin,
+      adapterManifestRef: { ...template.adapterManifestRef, adapterId: host.implementationId },
+      trustedImplementationId: host.implementationId,
+      providerTenantId: host.tenant,
+      credentialResolverRef: { kind: 'environment', reference: host.credential },
+    };
+    assert.doesNotThrow(() => implementation.assertBinding({ tenantId: 'production', deployment }));
+    for (const forged of [
+      { providerApiOrigin: 'https://api.anthropic.com' },
+      { providerTenantId: 'anthropic-default' },
+      { credentialResolverRef: { kind: 'environment' as const, reference: 'ANTHROPIC_API_KEY' } },
+    ]) {
+      assert.throws(() => implementation.assertBinding({ tenantId: 'production', deployment: { ...deployment, ...forged } }), CompiledBindingError, JSON.stringify(forged));
+    }
+    const [inherited] = deployment.operations;
+    assert.ok(inherited !== undefined);
+    const operation = { ...inherited, authProfileId: host.authProfileId };
+    assert.deepEqual(resolveAuthProfile(operation), { type: 'bearer', header: 'authorization' });
+    const sent: { url: string; headers: Headers }[] = [];
+    const provider = implementation.createProvider({
+      deployment, operation, capabilityIds: [], parameterDomains: [],
+      endpoint: () => ({ origin: deployment.providerApiOrigin, headers: {} }),
+      requestGuard: implementation.resolveRequestGuard(operation, []),
+      authorize: createRequestAuthorizerRegistry({ kinds: ['static-header'] }).authorizer(resolveAuthProfile(operation), { tenantId: 'fixture-tenant', providerTenantId: 'fixture-account', reference: 'FIXTURE_KEY' }, { candidateId: 'fixture', read: () => 'fixture-host-key' }),
+      fetchImpl: async (input, init) => {
+        sent.push({ url: String(input), headers: new Headers(init?.headers) });
+        return Response.json({ id: 'msg_host', type: 'message', role: 'assistant', model: deployment.upstreamModelId, content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } });
+      },
+    });
+    await provider.invoke!(
+      { model: deployment.upstreamModelId, input: 'Hello.', maxOutputTokens: 64 },
+      { signal: new AbortController().signal, fidelity: { policy: 'strict', providerProfileId: provider.profile?.id ?? '', fidelity: 'native', degradations: [] } },
+    );
+    assert.deepEqual(sent.map((request) => request.url), [host.url]);
+    assert.equal(sent[0]!.headers.get('authorization'), 'Bearer fixture-host-key');
+    assert.equal(sent[0]!.headers.get('x-api-key'), null);
+    assert.equal(sent[0]!.headers.get('anthropic-version'), '2023-06-01');
+  });
+}
+
 test('Bedrock InvokeModel Messages host: its signing profile resolves by id, and its secret and companions are signing-only credentials', async () => {
   const { BEDROCK_MESSAGES_HOST: host } = await import('@tokedex/provider-configuration/messages-hosts');
   const { signingBindingCredentials, trustedBindingCredentials } = await import('./trusted-adapters.js');
@@ -895,7 +1024,15 @@ test('only a first-party implementation at its own origin has a workload identit
   });
   assert.equal(workloadIdentityOf({ ...openai, providerApiOrigin: 'https://other.fixture.invalid' }), undefined);
   assert.equal(workloadIdentityOf({ ...openai, providerId: 'azure' }), undefined);
+  // Azure's three routes share one Entra federation, each at its own templated origin only.
+  const entra = { exchange: 'entra-client-assertion', tokenEndpoint: 'https://login.microsoftonline.com/{tenantId}/oauth2/v2.0/token', scope: 'https://ai.azure.com/.default', reference: 'AZURE_WORKLOAD_IDENTITY' };
+  const foundry = 'https://{resource}.services.ai.azure.com';
+  for (const [trustedImplementationId, path] of [['azure.openai-compatible', '/openai'], ['azure.responses', '/openai'], ['azure.messages', '/anthropic']] as const) {
+    assert.deepEqual(workloadIdentityOf({ trustedImplementationId, providerId: 'azure', providerApiOrigin: `${foundry}${path}` }), entra);
+    assert.equal(workloadIdentityOf({ trustedImplementationId, providerId: 'azure', providerApiOrigin: `${foundry}${path === '/openai' ? '/anthropic' : '/openai'}` }), undefined);
+  }
   for (const host of [...OPENAI_COMPATIBLE_HOSTS, ...MESSAGES_HOSTS] as readonly { readonly providerId: string; readonly origin: string }[]) {
+    if (host.providerId === 'azure') continue;
     assert.equal(workloadIdentityOf({ trustedImplementationId: `${host.providerId}.openai-compatible`, providerId: host.providerId, providerApiOrigin: host.origin }), undefined);
     assert.equal(workloadIdentityOf({ trustedImplementationId: `${host.providerId}.messages`, providerId: host.providerId, providerApiOrigin: host.origin }), undefined);
   }

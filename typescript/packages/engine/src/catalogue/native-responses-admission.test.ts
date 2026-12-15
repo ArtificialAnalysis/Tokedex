@@ -5,10 +5,13 @@ import { describe, it } from 'vitest';
 
 import { FidelityError, createInvocationSecretRegistry, createInMemoryContinuationLeaseStore, type CanonicalResponse, type FidelityDecision } from '@tokedex/core/ir';
 import { decodeCanonicalResponsesRequest, encodeCanonicalResponsesResponse } from '@tokedex/codecs/responses';
+import { sealArtifact, type TenantConfiguration } from '@tokedex/provider-configuration';
 import { testCatalogueModelMetadata, testCatalogueRegistries } from '../../../provider-runtime-assets/src/trusted-registries.fixtures.js';
-import { CompiledGroupEngine, CompiledGroupError } from './compiled-groups.js';
+import { CompiledGroupEngine, CompiledGroupError, compiledRequestBehaviorBindings } from './compiled-groups.js';
 import { compiledGroupPublicMessage, compiledRequestRefusalMessage } from './compiled-public-reasons.js';
-import { testArtifact, testCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
+import { testCatalogue } from '../../../provider-configuration/src/catalogue-file.fixtures.js';
+import { testInputsWithGroups } from '../../../provider-configuration/src/capability-routes.fixtures.js';
+import { compileFixtureProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { modelGroupTraits, selectGroup, selectGroups, selectModelGroup, traits, type GroupView } from '../../../provider-configuration/src/catalogue-traits.fixtures.js';
 import { reviewedValidator } from './compiled-validator.fixtures.js';
 
@@ -22,11 +25,15 @@ function refused(message: string, publicReason?: CompiledGroupError['publicReaso
   };
 }
 
+const SEARCH_REFUSAL = 'This route cannot preserve the requested web search. Choose a compatible model or turn off web search in your client if it supports that option.';
+
 function refusedToolControl(message: string, path: string, type: string) {
   return (error: unknown): boolean => {
-    refused(message, 'unadmitted-tool-control')(error);
+    const search = type.startsWith('web_search');
+    refused(search ? SEARCH_REFUSAL : message, search ? 'web-search-unsupported' : 'unadmitted-tool-control')(error);
     assert.ok(error instanceof CompiledGroupError);
-    assert.equal(compiledGroupPublicMessage(error), `${path} of type "${type}" is not supported by this model; omit it`);
+    assert.deepEqual(error.publicValues, [path, type]);
+    assert.equal(compiledGroupPublicMessage(error), search ? SEARCH_REFUSAL : `${path} of type "${type}" is not supported by this model; omit it`);
     return true;
   };
 }
@@ -62,8 +69,40 @@ const MODEL_GROUP_DEFAULTS = ['model-group.quality.v1', 'model-group.ordered.v1'
   return [view.modelGroup.publicModelId, native.deployments[0]!.upstreamModelId] as const;
 });
 
-function artifact(name: string): unknown {
-  return testArtifact(name);
+// Give the test catalogue's Responses search contract only the cached
+// capability. The Google built-in keeps its own independent contract.
+function cachedSearchCatalogue(mode: 'bound' | 'unbound-group' | 'mixed' | 'alternate' | 'both' = 'bound') {
+  const { contentDigest: _digest, revision: _revision, ...registry } = authority.registries.behaviorContract;
+  const search = registry.behaviorContracts.find((entry) => entry.semanticOperationId === 'responses' && entry.capabilityId === 'tools.web-search')!;
+  const behaviorContract = sealArtifact('behavior-contract-registry-snapshot.v1', {
+    ...registry,
+    behaviorContracts: registry.behaviorContracts.map((entry) => entry === search ? { ...entry, capabilityId: 'tools.cached-web-search' } : entry),
+  });
+  const inputs = testInputsWithGroups((groups) => groups);
+  const { contentDigest: _tenantDigest, revision: _tenantRevision, ...tenant } = inputs.tenantConfiguration as TenantConfiguration;
+  const group = tenant.deploymentGroups.find((entry) => entry.publicModelId === FULL && entry.clientDialectId === 'openai.responses')!;
+  const keep = (binding: { behaviorContractId: string }) => binding.behaviorContractId !== search.behaviorContractId;
+  if (mode === 'unbound-group') group.behaviorSelections = group.behaviorSelections.filter(keep);
+  if (mode === 'mixed' || mode === 'alternate' || mode === 'both') {
+    // The first deployment lacks the second one's binding unless both are capable.
+    const copy = structuredClone(tenant.deployments.find((member) => member.deploymentId === group.deploymentIds[0])!);
+    copy.deploymentId = mode === 'both' ? 'bound-search-primary' : 'unbound-search-member';
+    if (mode !== 'both') for (const selection of copy.behaviorSelections) selection.bindings = selection.bindings.filter(keep);
+    tenant.deployments.push(copy);
+    if (mode !== 'mixed') {
+      const alternate = { ...structuredClone(group), groupId: 'search-transport', addressable: false as const, discovery: { listed: false } };
+      tenant.deploymentGroups.push(alternate);
+      group.deploymentIds = [copy.deploymentId];
+      if (mode !== 'both') group.behaviorSelections = group.behaviorSelections.filter(keep);
+      group.routing.whenUnavailableGroupId = alternate.groupId;
+    } else {
+      group.deploymentIds.unshift(copy.deploymentId);
+      const { routingStrategyId, routingStrategyVersion } = authority.compiled.routingStrategies.find((strategy) => strategy.routingStrategyId === 'routing.ordered.v1')!;
+      group.routing.routingStrategyRef = { routingStrategyId, routingStrategyVersion };
+    }
+  }
+  const compiled = compileFixtureProviderConfiguration({ ...inputs, tenantConfiguration: sealArtifact('tenant-configuration.v1', tenant), behaviorContractRegistry: behaviorContract });
+  return { ...authority, compiled, registries: { ...authority.registries, behaviorContract } };
 }
 
 function scopedCacheKey(model: string, key: string): string {
@@ -77,13 +116,13 @@ function scopedCacheKey(model: string, key: string): string {
   return hash.digest('hex');
 }
 
-function harness(seedOutput: readonly Record<string, unknown>[] = []) {
+function harness(seedOutput: readonly Record<string, unknown>[] = [], catalogue = authority, ready: (id: string) => boolean = () => true) {
   const calls: Record<string, unknown>[] = [];
-  let credentials = 0;
+  const signed: string[] = [];
   let factories = 0;
-  const registries = testCatalogueRegistries(authority);
+  const registries = testCatalogueRegistries(catalogue);
   const adapters = registries.adapters;
-  const engine = new CompiledGroupEngine(reviewedValidator.validate(artifact('compiled.v1.json')), {
+  const engine = new CompiledGroupEngine(reviewedValidator.validate(catalogue.compiled), {
     adapters: { adapterRegistryContentDigest: adapters.adapterRegistryContentDigest, get(id) {
       const adapter = adapters.get(id);
       return adapter === undefined ? undefined : { ...adapter, createProvider(input) { factories += 1; return adapter.createProvider(input); } };
@@ -95,7 +134,7 @@ function harness(seedOutput: readonly Record<string, unknown>[] = []) {
     modelMetadata: testCatalogueModelMetadata(authority),
     validator: reviewedValidator,
   }, {
-    authentication: testStaticAuthentication(() => () => { credentials += 1; return 'test-key'; }),
+    authentication: testStaticAuthentication(({ deployment }) => () => { signed.push(deployment.deploymentId); return 'test-key'; }, ({ deployment }) => ready(deployment.deploymentId)),
     continuationStore: createInMemoryContinuationLeaseStore(),
     fetchImpl: async (url, init) => {
       assert.equal(String(url), 'https://api.openai.com/v1/responses');
@@ -140,7 +179,7 @@ function harness(seedOutput: readonly Record<string, unknown>[] = []) {
       });
     } finally { secrets.dispose(); }
   };
-  return { run, calls, engine, credentials: () => credentials, factories: () => factories };
+  return { run, calls, engine, signed, credentials: () => signed.length, factories: () => factories };
 }
 
 // Each native Responses model's admitted reasoning controls and tool posture, as its Group binds them.
@@ -350,11 +389,13 @@ describe('native Responses admission', () => {
           const body = { tools: [{ type: 'function', name: 'lookup', parameters: { type: 'object' } }, tool], tool_choice: choice };
           if (model.hostedChoices) {
             await h.run(model.model, body);
+            assert.deepEqual(h.calls.at(-1)?.['tools'], body.tools);
             assert.deepEqual(h.calls.at(-1)?.['tool_choice'], choice);
           } else {
             await assert.rejects(h.run(model.model, body), (error: unknown) => {
-              refused('does not admit requested behavior tools.hosted-tool-choice', 'hosted-tool-choice-auto-only')(error);
-              assert.equal(compiledGroupPublicMessage(error as CompiledGroupError), `tools[1] of type "${tool.type}" is served by this model only with tool_choice "auto"; send "auto" or omit tool_choice`);
+              const search = tool.type.startsWith('web_search');
+              refused(search ? SEARCH_REFUSAL : 'does not admit requested behavior tools.hosted-tool-choice', search ? 'web-search-unsupported' : 'hosted-tool-choice-auto-only')(error);
+              assert.equal(compiledGroupPublicMessage(error as CompiledGroupError), search ? SEARCH_REFUSAL : `tools[1] of type "${tool.type}" is served by this model only with tool_choice "auto"; send "auto" or omit tool_choice`);
               return true;
             });
           }
@@ -403,6 +444,143 @@ describe('native Responses admission', () => {
       await h.run(model.model, { tools: [tool], input });
       assert.deepEqual(h.calls.at(-1)?.['tools'], [tool]);
       assert.deepEqual(h.calls.at(-1)?.['input'], input);
+    }
+  });
+
+  it('forwards automatic cached search unchanged alongside function tools and replays the result without tools', async () => {
+    const catalogue = cachedSearchCatalogue();
+    const item = { type: 'web_search_call', id: 'search_1', status: 'completed', action: { type: 'search', query: 'test' } };
+    const h = harness([item], catalogue);
+    const tools = [{ type: 'function', name: 'shell', parameters: { type: 'object' } }, { type: 'web_search', external_web_access: false }];
+    const first = await h.run(FULL, { tools, tool_choice: 'auto' });
+    assert.deepEqual(first.output, [item]);
+    assert.deepEqual(h.calls[0]?.['tools'], tools);
+    await h.run(FULL, { input: first.output });
+    assert.deepEqual(h.calls[1]?.['input'], [item]);
+    const input = [
+      { type: 'tool_search_call', id: 'tsc_1', call_id: 'call_search', arguments: {}, execution: 'client', status: 'completed' },
+      { type: 'tool_search_output', call_id: 'call_search', execution: 'client', tools, status: 'completed' },
+    ];
+    await h.run(FULL, { input });
+    assert.deepEqual(h.calls[2]?.['input'], input);
+    for (const body of [{ tools }, { tools, tool_choice: null }, { tools, stream: true, tool_choice: 'auto' }]) {
+      await h.run(FULL, body, 'best_effort');
+      assert.deepEqual(h.calls.at(-1)?.['tools'], tools);
+    }
+  });
+
+  it('requires the Group and its member to bind cached search and records the exercised member contract', async () => {
+    const catalogue = cachedSearchCatalogue('unbound-group');
+    const group = catalogue.compiled.deploymentGroups.find((entry) => entry.publicModelId === FULL && entry.clientDialectId === 'openai.responses')!;
+    const member = catalogue.compiled.deployments.find((entry) => group.deploymentIds.includes(entry.deploymentId))!;
+    const operation = member.operations.find((entry) => entry.operationId === group.operation.operationId)!;
+    const definitions = new Map(catalogue.compiled.behaviorContractDefinitions.map((definition) => [definition.behaviorContractId, definition]));
+    const bindings = compiledRequestBehaviorBindings({
+      model: FULL, input: 'hello', tools: [{ type: 'web_search', extensions: { 'openai.responses': { external_web_access: false } } }],
+    }, operation, definitions);
+    assert.deepEqual(bindings.map((binding) => definitions.get(binding.behaviorContractId)?.capabilityId), ['tools.cached-web-search']);
+    const h = harness([], catalogue);
+    await assert.rejects(h.run(FULL, { tools: [{ type: 'web_search', external_web_access: false }] }), refused(SEARCH_REFUSAL, 'web-search-unsupported'));
+    assert.equal(h.credentials(), 0);
+    const mixed = harness([], cachedSearchCatalogue('mixed'));
+    await mixed.run(FULL, {});
+    await mixed.run(FULL, { tools: [{ type: 'web_search', external_web_access: false }] });
+    assert.deepEqual(mixed.signed, ['unbound-search-member', member.deploymentId]);
+  });
+
+  it('an unavailable search member cannot conceal a refusal from the enabled member or authorize its dispatch', async () => {
+    const catalogue = cachedSearchCatalogue('mixed');
+    const isolated = harness([], catalogue, (id) => id === 'unbound-search-member');
+    const tools = [{ type: 'web_search', external_web_access: false }];
+    for (const policy of ['strict', 'best_effort'] as const) {
+      for (const stream of [true, false]) {
+        await assert.rejects(isolated.run(FULL, { tools, stream }, policy), refused(SEARCH_REFUSAL, 'web-search-unsupported'));
+      }
+    }
+    assert.equal(isolated.credentials(), 0);
+    assert.equal(isolated.calls.length, 0);
+    assert.equal(isolated.factories(), 0);
+    const unavailable = harness([], catalogue, () => false);
+    await assert.rejects(unavailable.run(FULL, { tools }), (error: unknown) => error instanceof CompiledGroupError && error.kind === 'NotFound');
+    await isolated.run(FULL, {});
+    assert.deepEqual(isolated.signed, ['unbound-search-member']);
+  });
+
+  it('selects a ready alternate search transport before dispatch without changing ordinary routing or provider isolation', async () => {
+    const catalogue = cachedSearchCatalogue('alternate');
+    const alternate = catalogue.compiled.deploymentGroups.find((group) => group.groupId === 'search-transport')!.deploymentIds[0]!;
+    const mixed = harness([], catalogue);
+    const primary = harness([], catalogue, (id) => id !== alternate);
+    const tools = [{ type: 'web_search', external_web_access: false }];
+    await mixed.run(FULL, {});
+    for (const stream of [true, false]) {
+      await mixed.run(FULL, { tools, stream });
+      assert.deepEqual(mixed.calls.at(-1)?.tools, tools);
+      await assert.rejects(primary.run(FULL, { tools, stream }), refused(SEARCH_REFUSAL, 'web-search-unsupported'));
+    }
+    await assert.rejects(mixed.run(FULL, { tools: [{ type: 'web_search' }] }), refused(SEARCH_REFUSAL, 'web-search-unsupported'));
+    assert.deepEqual(mixed.signed, ['unbound-search-member', alternate, alternate]);
+    assert.equal(primary.credentials(), 0);
+    assert.equal(primary.calls.length, 0);
+    const both = harness([], cachedSearchCatalogue('both'));
+    await both.run(FULL, { tools }, 'best_effort');
+    assert.deepEqual(both.signed, ['bound-search-primary']);
+  });
+
+  it('refuses live, preview, mixed and targeted search on a cached-only member before credentials', async () => {
+    const h = harness([], cachedSearchCatalogue());
+    const cached = { type: 'web_search', external_web_access: false };
+    const live = { type: 'web_search', external_web_access: true };
+    for (const policy of ['strict', 'best_effort'] as const) {
+      for (const [body, path] of [
+        [{ tools: [live] }, 'tools[0]'],
+        [{ tools: [{ type: 'web_search' }] }, 'tools[0]'],
+        [{ tools: [{ ...cached, type: 'web_search_preview' }] }, 'tools[0]'],
+        [{ tools: [cached, live] }, 'tools[1]'],
+        [{ tools: [cached], input: [{ type: 'additional_tools', role: 'developer', tools: [live] }] }, '$.input[0].tools[0]'],
+        [{ tools: [cached], input: [{ type: 'tool_search_output', call_id: 'search_1', execution: 'client', tools: [live] }] }, '$.input[0].tools[0]'],
+        [{ tools: [cached], tool_choice: 'required' }, '$.tool_choice'],
+        [{ tools: [cached], tool_choice: 'none' }, '$.tool_choice'],
+        [{ tools: [cached], tool_choice: { type: 'web_search' } }, '$.tool_choice'],
+        [{ input: [{ type: 'additional_tools', role: 'developer', tools: [cached] }], tool_choice: 'none' }, '$.tool_choice'],
+        [{ tools: [cached], tool_choice: { type: 'allowed_tools', mode: 'auto', tools: [{ type: 'web_search' }] } }, '$.tool_choice'],
+      ] as const) {
+        await assert.rejects(h.run(FULL, body, policy), (error: unknown) => {
+          assert.ok(error instanceof CompiledGroupError, `${JSON.stringify(body)}: ${String(error)}`);
+          assert.equal(error.publicReason, 'cached-web-search-only');
+          assert.deepEqual(error.publicValues, [path]);
+          assert.match(compiledGroupPublicMessage(error)!, /external_web_access set to false/);
+          return true;
+        });
+      }
+    }
+    assert.equal(h.credentials(), 0);
+    assert.equal(h.calls.length, 0);
+  });
+
+  it('refuses unverified hosted search nested in tool lookup or deferred declarations before dispatch', async () => {
+    const live = { type: 'web_search' };
+    const lookup = { type: 'tool_search', config: { tools: [{ type: 'deferred', tools: [live] }] } };
+    for (const h of [harness([], cachedSearchCatalogue()), harness()]) {
+      for (const policy of ['strict', 'best_effort'] as const) {
+        for (const type of ['tool_search', 'deferred']) {
+          for (const tools of [[live], [{ ...live, external_web_access: false }]]) {
+            for (const wrapper of [{ type, tools }, { type, config: { tools } }]) {
+              await assert.rejects(h.run(FULL, { tools: [wrapper] }, policy), refusedToolControl(SEARCH_REFUSAL, 'tools[0].tools[0]', 'web_search'));
+            }
+          }
+        }
+        const input = [{ type: 'tool_search_output', call_id: 'search_1', execution: 'client', tools: [lookup] }];
+        await assert.rejects(h.run(FULL, { input, stream: true }, policy), refusedToolControl(SEARCH_REFUSAL, '$.input[0].tools[0].tools[0].tools[0]', 'web_search'));
+        await assert.rejects(h.run(FULL, { instructions: input }, policy), refused(SEARCH_REFUSAL, 'web-search-unsupported'));
+        const namespace = { type: 'namespace', config: { name: 'agents', tools: [live] } };
+        await assert.rejects(h.run(FULL, { tools: [namespace] }, policy), refused('nests a tool that only the top level can declare', 'unnestable-tool'));
+      }
+      assert.equal(h.credentials(), 0);
+      assert.equal(h.calls.length, 0);
+      const tools = [{ type: 'tool_search', tools: [{ type: 'function', name: 'web_search', parameters: { type: 'object', examples: [live] } }] }];
+      await h.run(FULL, { tools });
+      assert.deepEqual(h.calls[0]?.tools, tools);
     }
   });
 

@@ -72,51 +72,6 @@
       },
       "status": 200
     },
-    "gemini-4-argon": {
-      "body": {
-        "candidates": [
-          {
-            "content": {
-              "parts": [
-                {
-                  "text": "The project codename you mentioned earlier is violet-731.",
-                  "thoughtSignature": "MOCKENC:3c710806a980922e0"
-                }
-              ],
-              "role": "model"
-            },
-            "finishReason": "STOP",
-            "index": 0
-          }
-        ],
-        "modelVersion": "gemini-4-argon",
-        "responseId": "resp_mock_3c710806a980922e",
-        "usageMetadata": {
-          "candidatesTokenCount": 0,
-          "candidatesTokensDetails": [
-            {
-              "modality": "TEXT",
-              "tokenCount": 0
-            }
-          ],
-          "promptTokenCount": 0,
-          "promptTokensDetails": [
-            {
-              "modality": "TEXT",
-              "tokenCount": 0
-            }
-          ],
-          "serviceTier": "standard",
-          "totalTokenCount": 0
-        }
-      },
-      "request_parameters": {
-        "generationConfig": {
-          "maxOutputTokens": 2048
-        }
-      },
-      "status": 200
-    },
     "gemini-4-carbon": {
       "body": {
         "candidates": [

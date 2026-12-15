@@ -137,6 +137,8 @@ export interface AgentSetup {
   readonly tagged: boolean;
   /** The prompt first where there is one: the quickest way in. */
   readonly methods: readonly SetupMethod[];
+  /** The manual settings are a template. The prompt must first find an automatic alternative. */
+  readonly requiresExplicitToolChoice?: true;
   /** Said beside it: a limit of this harness with this gateway. */
   readonly note: string | null;
 }
@@ -268,7 +270,7 @@ export function agentSetupPresentation(setup: AgentSetup, token: string | null):
   const prompt = plain('prompt', 'Paste into a coding agent on this computer.', 'text', [
     ...(originalPrompt?.text.includes('ask me whether') === true || desktopMethods.length === 0 || cliMethods.length === 0 ? [] : ['Before making changes, ask whether to configure the CLI, desktop app, or both. Wait for my answer.']),
     originalPrompt?.text ?? fallback,
-    ...(setup.id !== 'codex' && setup.id !== 'claude-code' ? desktopMethods.flatMap((method) => [method.where, method.containsSecret ? method.masked.split(maskKey(token ?? KEY_PLACEHOLDER)).join(`<the value of ${KEY_VARIABLE}>`) : method.text]) : []),
+    ...(!setup.requiresExplicitToolChoice && setup.id !== 'codex' && setup.id !== 'claude-code' ? desktopMethods.flatMap((method) => [method.where, method.containsSecret ? method.masked.split(maskKey(token ?? KEY_PLACEHOLDER)).join(`<the value of ${KEY_VARIABLE}>`) : method.text]) : []),
     '', 'Documentation', 'https://tokedex.artificialanalysis.ai/gateway/coding-agents', ...docs,
   ].join('\n'));
   return {
@@ -310,42 +312,41 @@ function usesRankedEffort(id: CodingAgentId, row: CatalogueModelRow | undefined,
   if (api !== 'responses' || row?.kind !== 'model-group' || !profile) return false;
   const hasChat = row.clientDialects.includes(CLIENT_DIALECTS.chat);
   if (id === 'cline') {
-    const chatEfforts = row.clientProfiles?.[CLIENT_DIALECTS.chat]?.reasoningEfforts ?? [];
+    const chatEfforts = setupEfforts(row.clientProfiles?.[CLIENT_DIALECTS.chat]);
     return (!hasChat || lacksSupportedEffort(id, chatEfforts))
       && profile.providerDialectIds.length > 0 && profile.providerDialectIds.every((dialect) => dialect === CLIENT_DIALECTS.chat);
   }
-  return id === 'deepseek-harness' && !hasChat && thinkingEffort(profile.reasoningEfforts) !== undefined
+  return id === 'deepseek-harness' && !hasChat && thinkingEffort(setupEfforts(profile)) !== undefined
     && profile.providerDialectIds.some((dialect) => dialect !== CLIENT_DIALECTS.responses);
 }
 
-function compatibleAgentApi(id: CodingAgentId, row: CatalogueModelRow | undefined, api: ClientApi): boolean {
+function compatibleAgentApi(id: CodingAgentId, row: CatalogueModelRow | undefined, api: ClientApi, purpose: 'run' | 'guide' = 'run'): boolean {
   const profile = row?.clientProfiles?.[CLIENT_DIALECTS[api]];
   if (profile?.functionTools === false) return false;
+  // Both clients declare multiple tools even for a single shell command.
+  if (profile?.maxToolDefinitions === 1 && (purpose === 'run' || id === 'mistral-vibe' || id === 'codex')) return false;
+  // Preserve the existing picker, including Codex's exclusion. A setup guide alone never establishes support.
+  if (profile?.requiresExplicitToolChoice && (purpose === 'run' || id === 'codex')) return false;
   if (id === 'copilot' && api === 'messages') return usesRankedEffort(id, row, api);
   if (id === 'cline' && api === 'responses') return usesRankedEffort(id, row, api);
   // Kimi Chat always sends a cache key. Use its native reasoning replay on default-only
   // routers whose serving members all accept that key.
   if (id === 'kimi-code' && api === 'chat') return row?.kind === 'model-group' && profile?.supportsScopedChatCaching === true
-    && profile.reasoningEfforts.length === 0 && row.clientProfiles?.[CLIENT_DIALECTS.messages]?.reasoningEfforts.length === 0;
+    && setupEfforts(profile).length === 0 && row.clientProfiles?.[CLIENT_DIALECTS.messages] !== undefined && setupEfforts(row.clientProfiles[CLIENT_DIALECTS.messages]).length === 0;
   if (profile === undefined) return row === undefined || (id !== 'codex' && row.clientDialects.includes(CLIENT_DIALECTS[api]));
-  if (id === 'codex') {
-    // Codex asks for automatic selection even when it only exposes its shell.
-    if (profile.requiresExplicitToolChoice) return false;
-    // The single-function setup disables Codex's subagent namespace.
-    if (profile.maxToolDefinitions !== 1 && !profile.toolNamespaceModes?.includes(agentFidelityMode(id, profile))) return false;
-  }
+  if (id === 'codex' && !profile.toolNamespaceModes?.includes(agentFidelityMode(id, profile))) return false;
   // With thinking off, Kimi sends an explicit disabled request on Messages. A router
   // without a ranked effort only accepts the default, which Kimi leaves unset on Responses.
-  if (id === 'kimi-code' && api === 'messages' && row?.kind === 'model-group' && profile.reasoningEfforts.length === 0) return false;
+  if (id === 'kimi-code' && api === 'messages' && row?.kind === 'model-group' && setupEfforts(profile).length === 0) return false;
   if (usesRankedEffort(id, row, api)) return true;
-  if (lacksSupportedEffort(id, profile.reasoningEfforts)) return false;
+  if (lacksSupportedEffort(id, setupEfforts(profile))) return false;
   const providers = profile.providerDialectIds;
   // These Pi-based Responses adapters add an automatic reasoning summary; translated
   // routes do not offer that control. Their Chat setup can retain effort without it.
-  if ((id === 'pi' || id === 'deepseek-harness') && api === 'responses' && thinkingEffort(profile.reasoningEfforts) !== undefined
+  if ((id === 'pi' || id === 'deepseek-harness') && api === 'responses' && thinkingEffort(setupEfforts(profile)) !== undefined
     && providers.some((dialect) => dialect !== CLIENT_DIALECTS.responses)) return false;
-  if (id === 'cline' && thinkingEffort(profile.reasoningEfforts) === undefined
-    && thinkingEffort(row?.clientProfiles?.[CLIENT_DIALECTS.responses]?.reasoningEfforts ?? []) !== undefined) return false;
+  if (id === 'cline' && thinkingEffort(setupEfforts(profile)) === undefined
+    && thinkingEffort(setupEfforts(row?.clientProfiles?.[CLIENT_DIALECTS.responses])) !== undefined) return false;
   return true;
 }
 
@@ -354,7 +355,7 @@ function nativeAgentApi(id: CodingAgentId, profile: CatalogueClientProfile | und
   const providers = profile?.providerDialectIds ?? [];
   if (id === 'kimi-code') {
     // With thinking enabled, Kimi's Responses adapter also requests an automatic reasoning summary.
-    if (api === 'responses' && thinkingEffort(profile?.reasoningEfforts ?? []) !== undefined && !profile?.reasoningSummaries?.includes('auto')) return false;
+    if (api === 'responses' && thinkingEffort(setupEfforts(profile)) !== undefined && !profile?.reasoningSummaries?.includes('auto')) return false;
     return providers.length === 1 && providers[0] === CLIENT_DIALECTS[api];
   }
   if (id === 'grok-build' || id === 'mirror') return providers.length > 0 && providers.every((dialect) => api === 'chat' ? dialect === CLIENT_DIALECTS.chat : dialect !== CLIENT_DIALECTS.chat);
@@ -373,9 +374,13 @@ export function agentNoAuthorizedModel(id: CodingAgentId): string {
   return `${label} calls ${apis}, and this key may call no model there that ${label} supports. Allow this key a model on ${apis}, or choose another agent, such as Pi or OpenCode.`;
 }
 
-/** The authorized models an agent's setup runs, on every API the agent speaks, in gateway order. */
+function hasAgentGuide(id: CodingAgentId, row: CatalogueModelRow): boolean {
+  return codingAgentApis(id).some((api) => row.clientDialects.includes(CLIENT_DIALECTS[api]) && compatibleAgentApi(id, row, api, 'guide'));
+}
+
+/** Authorized models with setup instructions on an API the agent speaks, in gateway order. */
 export function agentModelCandidates(id: CodingAgentId, rows: readonly CatalogueModelRow[], allowed: readonly string[] | null): readonly ModelCandidate[] {
-  const compatible = rows.filter((row) => codingAgentSupportsModel(id, row));
+  const compatible = rows.filter((row) => hasAgentGuide(id, row));
   return [...new Map(codingAgentApis(id).flatMap((api) => catalogueCandidates(compatible, api, allowed)).map((candidate) => [candidate.id, candidate])).values()];
 }
 
@@ -391,7 +396,7 @@ export function agentSetupModels(
   allowed: readonly string[] | null,
   { chosen = {}, desktop = false }: { readonly chosen?: Partial<Record<ClientApi, string>>; readonly desktop?: boolean } = {},
 ): Record<ClientApi, string | null> {
-  const compatible = rows.filter((row) => codingAgentSupportsModel(id, row));
+  const compatible = rows.filter((row) => hasAgentGuide(id, row));
   const union = agentModelCandidates(id, rows, allowed);
   const modelFor = (api: ClientApi): string | null => {
     const list = api === CODING_AGENT_APIS[id] ? union : catalogueCandidates(compatible, api, allowed);
@@ -412,6 +417,15 @@ function agentThinkingEfforts(id: CodingAgentId, efforts: readonly string[]): re
   return efforts.filter((effort) => effort !== 'none'
     && (id !== 'cline' || ['low', 'medium', 'high', 'xhigh'].includes(effort))
     && ((id !== 'claude-code' && id !== 'mirror') || effort !== 'minimal'));
+}
+
+/**
+ * The efforts a setup may send on a route: those every member admits, so
+ * failover keeps every member. The Group may offer more, each reaching only
+ * the members that admit it.
+ */
+function setupEfforts(profile: CatalogueClientProfile | undefined): readonly string[] {
+  return profile?.sharedReasoningEfforts ?? profile?.reasoningEfforts ?? [];
 }
 
 function lacksSupportedEffort(id: CodingAgentId, efforts: readonly string[]): boolean {
@@ -497,54 +511,86 @@ export function agentSetups(context: AgentSetupContext): readonly AgentSetup[] {
   return CODING_AGENTS.map((id) => agentSetup(id, context));
 }
 
-/** One harness's setup for this gateway. */
-export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue, allowedModels }: AgentSetupContext): AgentSetup {
-  const base = origin.replace(/\/+$/, '');
+/** Choose once for Connect and for the ordinary client checks. */
+export function agentConnection(id: CodingAgentId, { models, catalogue }: Pick<AgentSetupContext, 'models' | 'catalogue'>) {
   const defaultApi = CODING_AGENT_APIS[id];
   const selectedApi = models[defaultApi] === null ? codingAgentApis(id).find((candidate) => models[candidate] !== null) ?? defaultApi : defaultApi;
-  const model = models[selectedApi] ?? MODEL_PLACEHOLDER;
-  const row = catalogue?.find((candidate) => candidate.id === model);
+  const selectedModel = models[selectedApi] ?? MODEL_PLACEHOLDER;
+  const row = catalogue?.find((candidate) => candidate.id === selectedModel);
   const profiles = row?.clientProfiles;
-  const servedApis = codingAgentApis(id).filter((candidate) => compatibleAgentApi(id, row, candidate));
+  const guideApis = codingAgentApis(id).filter((candidate) => compatibleAgentApi(id, row, candidate, 'guide'));
+  const automatic = guideApis.filter((candidate) => compatibleAgentApi(id, row, candidate));
+  const servedApis = automatic.length > 0 ? automatic : guideApis;
   const nativeApis = servedApis.filter((candidate) => row?.clientDialects.includes(CLIENT_DIALECTS[candidate]) && nativeAgentApi(id, profiles?.[CLIENT_DIALECTS[candidate]], candidate));
   const compatibleApis = nativeApis.length > 0 ? nativeApis : servedApis;
-  const api = compatibleApis.find((candidate) => thinkingEffort(agentThinkingEfforts(id, profiles?.[CLIENT_DIALECTS[candidate]]?.reasoningEfforts ?? [])) !== undefined)
+  const api = compatibleApis.find((candidate) => thinkingEffort(agentThinkingEfforts(id, setupEfforts(profiles?.[CLIENT_DIALECTS[candidate]]))) !== undefined)
     ?? compatibleApis.find((candidate) => row?.clientDialects.includes(CLIENT_DIALECTS[candidate])) ?? selectedApi;
-  const profile = profiles?.[CLIENT_DIALECTS[api]];
+  const explicitOnly = profiles?.[CLIENT_DIALECTS[api]]?.requiresExplicitToolChoice === true;
+  // The guide is a template until the user has a model that works with the agent's normal tools.
+  const model = explicitOnly ? MODEL_PLACEHOLDER : selectedModel;
+  const profile = explicitOnly ? undefined : profiles?.[CLIENT_DIALECTS[api]];
   const singleTool = profile?.maxToolDefinitions === 1;
   const rankedEffort = usesRankedEffort(id, row, api);
-  const efforts = rankedEffort ? [] : agentThinkingEfforts(id, profile?.reasoningEfforts ?? []);
+  const efforts = rankedEffort ? [] : agentThinkingEfforts(id, setupEfforts(profile));
   const effort = thinkingEffort(efforts);
+  return { selectedApi, selectedModel, row, profiles, api, explicitOnly, model, profile, singleTool, rankedEffort, efforts, effort, fidelity: agentFidelityMode(id, profile) };
+}
+
+/** One harness's setup for this gateway. */
+export function agentSetup(id: CodingAgentId, context: AgentSetupContext): AgentSetup {
+  const { origin, models, token, catalogue, allowedModels } = context;
+  const base = origin.replace(/\/+$/, '');
+  const { selectedApi, selectedModel, row, profiles, api, explicitOnly, model, profile, singleTool, rankedEffort, efforts, effort, fidelity } = agentConnection(id, context);
   const label = CODING_AGENT_LABELS[id];
   const tag = agentTag(id);
-  const fidelity = agentFidelityMode(id, profile);
   const headers = { [TAGS_HEADER]: tag, ...(fidelity === 'strict' ? {} : { 'x-tokedex-fidelity-policy': fidelity }) };
   const thinking = rankedEffort ? 'The model router selects its ranked reasoning effort for each request.' : effort === undefined
     ? 'This route does not advertise a supported thinking effort. Choose another model or agent to set an explicit effort.'
     : row?.kind === 'custom'
       ? `Thinking starts at ${effort}. The gateway can send ${efforts.join(', ')}. The provider model may reject some levels.`
       : `Thinking starts at ${effort}. Supported efforts: ${efforts.join(', ')}.`;
-  const choiceNote = id === 'claude-code' && profile?.requiresExplicitToolChoice
-    ? `For a single shell command, name Bash on the first turn and resume the session with tool choice disabled to report its output. See ${base}/docs/coding-agents#when-the-model-requires-a-named-tool.`
-    : id !== 'codex' && profile?.requiresExplicitToolChoice
-    ? 'This route requires an explicit tool choice. Configure the client to require a tool or name one when it needs a tool, and to disable tool selection when it should answer.'
-    : null;
-  const setup = (tagged: boolean, methods: readonly SetupMethod[], note: string | null = null): AgentSetup => ({
-    id, label, api, tagged, methods, note: [note, choiceNote].filter(Boolean).join(' ') || null,
-  });
   const promptWhere = `Paste into ${label}, or any coding agent on this computer: it sets ${label} up for you`;
-  // A read catalogue, even an empty one, that offers this key no model the agent runs gets a refusal,
-  // never a config naming a placeholder. Without a catalogue the setup names one to fill in.
-  if (catalogue !== undefined && models[selectedApi] === null) {
-    return setup(false, [plain('settings', 'Choose another model or agent', 'text', agentNoAuthorizedModel(id))]);
-  }
-  if (row !== undefined && !codingAgentSupportsModel(id, row)) {
+  const setup = (tagged: boolean, methods: readonly SetupMethod[], note: string | null = null): AgentSetup => {
+    if (!explicitOnly || row === undefined || !hasAgentGuide(id, row)) return { id, label, api, tagged, methods, note };
+    const reason = `${label} needs automatic tool selection. ${selectedModel} requires an explicit choice.`;
+    const alternative = catalogue?.find((candidate) => (allowedModels == null || allowedModels.includes(candidate.id))
+      && candidate.clientDialects.includes(CLIENT_DIALECTS[api]) && compatibleAgentApi(id, candidate, api));
+    const prompt = plain('prompt', promptWhere, 'text', [
+      `Help me set up ${label} with my Tokedex gateway at ${base}.`,
+      reason,
+      `Read ${KEY_VARIABLE} locally. Never print it or ask me to paste it into chat.`,
+      `Before editing anything, check ${base}/v1/models with that key. Check automatic tool selection on ${API_NAMES[api]} before recommending a model. Listing a model alone does not prove support.`,
+      ...(alternative === undefined ? [] : [`Connect lists ${alternative.id} as a possible alternative. Confirm it is still available to this key.`]),
+      'Ask me to approve a compatible model. If none is available, explain which access I need and leave my settings unchanged.',
+      'Use the approved model’s own configuration. Never save a placeholder or force a tool call.',
+      'After approval, follow the gateway and client guides below. Preserve unrelated settings, tools and approval rules. Verify a tool result and a final answer.',
+    ].join('\n'));
+    return {
+      id, label, api, tagged, requiresExplicitToolChoice: true, methods: [prompt, ...methods.filter((method) => method.kind !== 'prompt')],
+      note: `${label} needs automatic tool selection. Choose another model before applying the template or copy the prompt for help.`,
+    };
+  };
+  // Keep the existing refusal for keys with no setup guide on the agent’s APIs.
+  if (catalogue !== undefined && (models[selectedApi] === null || (row !== undefined && !hasAgentGuide(id, row)))) {
+    const rows = row === undefined ? catalogue.filter((candidate) => allowedModels == null || allowedModels.includes(candidate.id)) : [row];
+    const availableProfiles = rows.flatMap((candidate) => codingAgentApis(id)
+      .filter((api) => candidate.clientDialects.includes(CLIENT_DIALECTS[api]))
+      .map((api) => candidate.clientProfiles?.[CLIENT_DIALECTS[api]]));
+    if (availableProfiles.some((profile) => profile?.requiresExplicitToolChoice)
+      && availableProfiles.every((profile) => profile?.functionTools === false || profile?.requiresExplicitToolChoice)) {
+      return setup(false, [plain('settings', 'Choose another model', 'text',
+        `${label} needs automatic tool selection. Choose a model that can decide when to call a tool, or allow one on this key.`)]);
+    }
+    if ((id === 'mistral-vibe' || id === 'codex') && availableProfiles.some((entry) => entry?.maxToolDefinitions === 1)
+      && availableProfiles.every((entry) => entry?.functionTools === false || entry?.maxToolDefinitions === 1)) {
+      return setup(false, [plain('settings', 'Choose another model', 'text',
+        `${label} sends multiple tools. This route accepts only one tool per request. Choose a model that accepts multiple tools.`)]);
+    }
+    if (row === undefined) return setup(false, [plain('settings', 'Choose another model or agent', 'text', agentNoAuthorizedModel(id))]);
     if (row.clientDialects.length > 0 && row.clientDialects.every((dialect) => profiles?.[dialect]?.functionTools === false)) {
       return setup(false, [plain('settings', 'Choose another model', 'text', 'This model cannot call the tools a coding agent needs. Choose another model.')]);
     }
-    const reason = id === 'codex' && profile?.requiresExplicitToolChoice
-      ? 'Codex requests automatic tool selection. This route requires the client to name or require a tool.'
-      : id === 'codex' ? 'Codex requires support for tool namespaces and compatible thinking settings on OpenAI Responses.'
+    const reason = id === 'codex' ? 'Codex requires support for tool namespaces and compatible thinking settings on OpenAI Responses.'
       : `${label} has no supported setup that preserves this model’s thinking and stateless requests through the gateway.`;
     return setup(false, [plain('settings', 'Choose another model or agent', 'text', `${reason} Choose another listed model, or use Pi or OpenCode for ${model}.`)]);
   }
@@ -625,7 +671,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
         ? 'Remove model_reasoning_effort and plan_mode_reasoning_effort from your existing config and any active profile before using this route. It accepts requests without an effort setting.'
         : `Replace existing model_reasoning_effort and plan_mode_reasoning_effort values in your config and any active profile with ${effort}.`;
       const defaultInstructionsSetup = 'Remove any model_catalog_json and model_instructions_file overrides from the config and active profile used for this connection so Codex loads its bundled instructions.';
-      const managedShell = 'This route accepts one function. Use a dedicated Codex installation where the administrator sets unified_exec = false under [features] in requirements.toml. This machine-wide policy makes exec_command run to completion without advertising write_stdin. When merging config.toml, append the shell guidance to any existing developer_instructions for this connection.';
+      const searchSetup = 'Keep your Codex search and tool settings. If a previous Tokedex setup disabled search or sub-agents, review those overrides with me before changing them. Live web search requires a model that can host it. With best_effort, the gateway can translate cached search into live web queries on verified providers. This can send queries outside the cache and incur search fees. If the route cannot preserve search, Tokedex rejects the request. Choose a compatible model or explicitly disable search in your client if supported. Use strict if you require cached search. A successful shell command does not verify web search.';
       const providerSetup = 'Replace the complete [model_providers.tokedex] section, including child tables. With env_key, remove any existing auth, aws or experimental_bearer_token settings from that provider.';
       const contextWindow = profile?.contextWindowTokens;
       const modelSettings = [
@@ -636,17 +682,6 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
           `plan_mode_reasoning_effort = ${JSON.stringify(effort)}`,
         ]),
         `model_reasoning_summary = ${JSON.stringify(reasoningSummary)}`,
-        'web_search = "disabled"',
-        // Codex lists its sub-agents behind a tool search on the OpenAI models it knows, and not all of them run one.
-        ...(singleTool || (profile !== undefined && model.startsWith('openai/') && profile.toolSearch !== true) ? ['features.multi_agent = false'] : []),
-        ...(singleTool ? [
-          'features.goals = false',
-          'features.view_image = false',
-          'features.image_generation = false',
-          'tools.experimental_request_user_input.enabled = false',
-          'tools.update_plan.enabled = false',
-          `developer_instructions = ${JSON.stringify('For an ordinary shell command in the current directory, call exec_command with exactly one JSON property named cmd. Its value is the shell command. Example: {"cmd":"pwd"}. Leave all optional properties out, including workdir, shell and sandbox_permissions. When the command succeeds, use its stdout to answer. Do not run it again.')}`,
-        ] : []),
       ];
       const providerSettings = [
         'name = "Tokedex"',
@@ -667,7 +702,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
         ...modelSettings.map((setting) => setting.replace(' = ', '=')),
         `model_providers.tokedex={ ${providerSettings.join(', ')} }`,
       ];
-      const troubleshooting = [defaultInstructionsSetup, providerSetup, effortSetup];
+      const troubleshooting = [defaultInstructionsSetup, providerSetup, effortSetup, searchSetup];
       const command = [`codex -m ${shellQuote(model)}`, ...overrides.map((override) => `  -c ${shellQuote(override)}`)].join(' \\\n');
       return setup(true, [
         plain('prompt', promptWhere, 'text', setupPrompt({
@@ -679,7 +714,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
             docs: ['https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway?gateway-auth=api-key', 'https://developers.openai.com/codex/config-reference/'],
           },
           steps: [{
-            text: `${singleTool ? managedShell + ' ' : ''}Merge this into ~/.codex/config.toml, creating it if needed. Set the top-level values before any table heading, and replace matching values in any active profile. ${defaultInstructionsSetup} ${providerSetup} ${effortSetup} Codex reads the key from ${KEY_VARIABLE} itself, so never write the key into the file.`,
+            text: `Merge this into ~/.codex/config.toml, creating it if needed. Set the top-level values before any table heading, and replace matching values in any active profile. ${defaultInstructionsSetup} ${providerSetup} ${effortSetup} ${searchSetup} Codex reads the key from ${KEY_VARIABLE} itself, so never write the key into the file.`,
             language: 'toml',
             snippet: toml,
           }],
@@ -698,7 +733,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
           ],
           troubleshooting: [...troubleshooting, 'If a model is absent from the app’s picker, use the model set in config.toml.'],
         },
-      ], singleTool ? managedShell : null);
+      ]);
     }
     case 'copilot':
       if (api === 'messages') {
@@ -707,7 +742,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
         // With an unknown router alias, Copilot's environment-only provider turns an
         // explicit effort into a manual token budget. Native adaptive routes need the named effort.
         const nativeEfforts = profile?.providerDialectIds.includes(CLIENT_DIALECTS.messages) && profile.reasoningModes.includes('adaptive')
-          ? agentThinkingEfforts(id, profile.reasoningEfforts) : [];
+          ? agentThinkingEfforts(id, setupEfforts(profile)) : [];
         const nativeEffort = thinkingEffort(nativeEfforts);
         if (nativeEffort !== undefined) {
           const modelKey = modelConfigKey(model);
@@ -784,9 +819,6 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
         : 'Use these settings in the Cursor editor with a public HTTPS gateway URL.'}`);
     case 'opencode': {
       const key = modelConfigKey(model);
-      const shellGuide = api === 'chat' && profile?.requiresExplicitToolChoice
-        ? ` For a single shell command, set up the tokedex-shell-action agent and plugin using ${base}/docs/coding-agents#when-the-model-requires-a-named-tool.`
-        : '';
       const config = json({
         $schema: 'https://opencode.ai/config.json',
         model: `tokedex/${key}`,
@@ -828,10 +860,10 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
             language: 'json',
             snippet: config,
           }],
-          finish: `Tell me to restart OpenCode 2 (@opencode/cli) from a shell where ${KEY_VARIABLE} is set. ${thinking} Use the model's variants to change effort.${shellGuide}`,
+          finish: `Tell me to restart OpenCode 2 (@opencode/cli) from a shell where ${KEY_VARIABLE} is set. ${thinking} Use the model's variants to change effort.`,
         })),
         plain('config', singleTool ? 'In opencode.json in this project. Disable extra plugin and MCP tools for this model.' : 'In ~/.config/opencode/opencode.json, or opencode.json in your project', 'json', config),
-      ], 'Requires OpenCode 2 (@opencode/cli).' + shellGuide);
+      ], 'Requires OpenCode 2 (@opencode/cli).');
     }
     case 'pi': {
       const config = json({
@@ -985,7 +1017,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
       // The pinned Pi adapter reserves 4,096 tokens in addition to the estimated prompt.
       // At 8K its full headless tool list leaves one output token on the first coding turn.
       const smallWindow = profile?.contextWindowTokens !== undefined && profile.contextWindowTokens <= 8192;
-      const webPreset = smallWindow ? ' Select the Minimal preset in the Web UI to leave room for the model’s answer.' : '';
+      const webPreset = smallWindow ? ' If the full tool list exceeds this model’s context window, choose a model with a larger one.' : '';
       const yaml = [
         '- id: llm-pi-ai',
         '  config:',
@@ -1013,10 +1045,6 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
         '    provider: tokedex',
         `    model: ${JSON.stringify(model)}`,
         ...(effort === undefined ? [] : [`    reasoningEffort: ${effort}`]),
-        // The programmatic executor presents the local coding tools as one run_code function.
-        ...(profile?.maxToolDefinitions !== undefined ? ['- id: tool-executor-native', '  disabled: true', '- id: tool-executor-ptc', '  disabled: false'] : []),
-        ...(smallWindow ? ['tool-workflow', 'tool-subagent', 'tool-subagent-fork', 'tool-subagent-control', 'tool-goal']
-          .flatMap((id) => [`- id: ${id}`, '  disabled: true']) : []),
       ].join('\n');
       const file = '~/.dsh/tokedex.patch.yml';
       const command = `npx @deepseek-ai/dsh@0.2.2-rc.5 web --patch ${file}`;
@@ -1056,12 +1084,12 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
       const compatible = catalogue?.filter((candidate) => {
         const target = candidate.clientProfiles?.[CLIENT_DIALECTS[api]];
         return compatibleAgentApi(id, candidate, api) && target?.maxToolDefinitions !== 1
-          && (effort === undefined || target?.reasoningEfforts.includes(effort))
+          && (effort === undefined || (target !== undefined && setupEfforts(target).includes(effort)))
           && maxTokens <= (outputCap(target, 64000) ?? 64000)
           && (profile?.contextWindowTokens ?? 0) <= (target?.contextWindowTokens ?? Infinity);
       }) ?? [];
       const picker = catalogueCandidates(compatible, api, allowedModels);
-      const ids = catalogue === undefined ? [model] : picker.map((candidate) => candidate.id);
+      const ids = catalogue === undefined || explicitOnly ? [model] : picker.map((candidate) => candidate.id);
       const file = '~/.mirror/tokedex-models.json';
       return setup(false, [
         plain('config', `Save as ${file}`, 'json', json(ids.map((id) => ({ id, label: id, api: nativeApi, base_url: base + '/v1' })))),
@@ -1107,7 +1135,7 @@ export function agentSetup(id: CodingAgentId, { origin, models, token, catalogue
           `Model ID: ${model}`,
           `Custom Headers: add ${TAGS_HEADER} with the value ${tag}`,
           ...(effort === undefined
-            ? profile?.reasoningEfforts.includes('none') ? ['Reasoning Effort: none (this route has no positive thinking effort)'] : []
+            ? profile !== undefined && setupEfforts(profile).includes('none') ? ['Reasoning Effort: none (this route has no positive thinking effort)'] : []
             : [`Reasoning Effort: ${effort} (choose this explicitly; Default does not enable it)`]),
         ].join('\n'))]),
         keyed('command', 'In a terminal, in your project: configures Cline and starts it with the selected thinking effort', 'shell', token, shellQuote, ENV_KEY, (apiKey) => `${command(apiKey)}\n${launch}`),

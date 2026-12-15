@@ -106,6 +106,8 @@ async function fixture(agent) {
       let events;
       if (agent === 'codex') {
         assert.equal(body.store, false);
+        const search = body.tools.find((tool) => tool.type === 'web_search');
+        assert.equal(search?.external_web_access, false, 'ordinary sandboxed Codex requests cached search');
         const instructions = [
           body.instructions,
           ...body.input.filter((item) => item.type === 'message' && item.role === 'developer')

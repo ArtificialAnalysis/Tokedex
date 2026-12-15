@@ -11,6 +11,7 @@ import {
   TenantConfigurationSchema,
   type CompiledProviderConfiguration,
 } from '@tokedex/provider-configuration/schemas';
+import type { UpstreamCapabilityAuthority } from '@tokedex/provider-configuration';
 import { GatewayError } from '@tokedex/engine';
 import { isDeepStrictEqual } from 'node:util';
 import { isObject } from '../config/parse.js';
@@ -75,6 +76,33 @@ export function takeBuildCompiledAuthoring(proved: BuildCompiledAuthoring): void
   buildCompiled = Object.freeze({ ...proved });
 }
 
+interface InstalledCapabilities {
+  readonly behaviorRegistryDigest: string;
+  readonly adapterRegistryDigest: string;
+  readonly authority: () => UpstreamCapabilityAuthority;
+}
+
+let installedCapabilities: InstalledCapabilities | undefined;
+
+/**
+ * Take the installed capability authority. It is built from the installed
+ * behavior and adapter registries exactly as the compiler builds one from a
+ * closure's own, so a closure sealing those same registries compiles to the
+ * same document under it, and the compiler's validation of that document is
+ * then the proof installed admission asks for: one validation, not two. Only
+ * the installed authority calls this.
+ */
+export function takeInstalledCapabilityAuthority(capabilities: InstalledCapabilities): void {
+  installedCapabilities = Object.freeze({ ...capabilities });
+}
+
+// The compiler verifies each sealed registry against its declared digest before it reads one.
+function capabilitiesFor(authoring: CompiledGatewayAuthoring): UpstreamCapabilityAuthority | undefined {
+  const declared = (document: unknown) => isObject(document) ? document['contentDigest'] : undefined;
+  return installedCapabilities !== undefined && declared(authoring.behaviorContractRegistry) === installedCapabilities.behaviorRegistryDigest
+    && declared(authoring.adapterRegistry) === installedCapabilities.adapterRegistryDigest ? installedCapabilities.authority() : undefined;
+}
+
 /**
  * Parse the durable source closure, then prove it by compiling it from
  * scratch. A closure whose whole content is the one the package build
@@ -87,7 +115,7 @@ export function compileStoredAuthoring(value: unknown, roots?: InstalledMemberRo
   if (buildCompiled !== undefined && isDeepStrictEqual(authoring, buildCompiled.authoring)) return structuredClone(buildCompiled.compiled);
   // The compiler is the schema authority for every nested source document;
   // this boundary intentionally receives JSON-shaped unknown values from disk.
-  return compileProviderConfiguration(authoring as Parameters<typeof compileProviderConfiguration>[0], undefined,
+  return compileProviderConfiguration(authoring as Parameters<typeof compileProviderConfiguration>[0], capabilitiesFor(authoring),
     roots !== undefined && CatalogueArtifactSchema.parse(authoring.catalogue).contentDigest === roots.catalogueDigest ? roots.copies : undefined);
 }
 

@@ -9,13 +9,45 @@ import pytest
 
 import tokedex.core
 import tokedex.providers.openai
-from tokedex.codecs.canonical import CHAT, RESPONSES, ChatStreamProjector, NativeModelStream
+from tokedex.codecs.canonical import (
+    CHAT,
+    GOOGLE,
+    RESPONSES,
+    ChatStreamProjector,
+    NativeModelStream,
+    NativeStream,
+)
+from tokedex.codecs.custom_tools import CustomToolStreamProjection
 from tokedex.codecs.public import responses_event
 from tokedex.core._ir_stream import ModelInvocationAccumulator
 from tokedex.core.ir import CanonicalStreamEvent, FidelityPolicy, ModelStreamEvent
 from tokedex.core.responses import ResponseCallOptions
 
 Json = dict[str, Any]
+
+
+def test_google_stream_keeps_signatures_only_on_native_function_calls() -> None:
+    decoder = NativeStream(GOOGLE, "vertex", "invented-upstream")
+    projection = CustomToolStreamProjection({"_customToolNames": {"patch"}})
+    parts = [
+        {"functionCall": {"name": name, "args": {"input": "text"}}, "thoughtSignature": "c2ln"}
+        for name in ("patch", "lookup")
+    ]
+    packet = {"content": {"role": "model", "parts": parts}, "finishReason": "STOP"}
+    events = decoder.feed({"candidates": [packet]}) + decoder.finish()
+    for stage, text in (("added", ""), ("done", "text")):
+        custom, native = [
+            projection.project(event)
+            for event in events
+            if event["type"] == f"response.output_item.{stage}"
+        ]
+        assert custom is not None and native is not None
+        CanonicalStreamEvent.model_validate(custom)
+        assert custom["item"]["type"] == "custom_tool_call"
+        assert custom["item"]["input"] == text
+        assert "providerState" not in custom["item"]
+        assert native["item"]["type"] == "function_call"
+        assert native["item"]["providerState"][0]["signature"] == "c2ln"
 
 
 def _response(status: str = "in_progress", output: list[Json] | None = None) -> Json:

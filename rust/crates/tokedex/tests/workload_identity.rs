@@ -3,7 +3,9 @@
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
-use tokedex::{Router, RouterCredentials, RouterIdentitySource, wire};
+use tokedex::{
+    Router, RouterCredentials, RouterCustomModel, RouterCustomProtocol, RouterIdentitySource, wire,
+};
 use tokedex_core::errors::RouterError;
 use tokedex_core::provider::RequestContext;
 use tokedex_core::transport::{HttpRequest, HttpResponse, HttpTransport};
@@ -374,4 +376,146 @@ async fn an_upstream_refusal_that_names_the_oauth_beta_shows_it_unredacted() {
         "{shown}"
     );
     assert!(!shown.contains("minted-sdk"), "{shown}");
+}
+
+// The Foundry resource and its Entra token endpoint, each call recorded.
+#[derive(Default)]
+struct Foundry {
+    exchanges: Mutex<Vec<(String, Value)>>,
+    upstream: Mutex<Vec<HttpRequest>>,
+}
+
+#[async_trait]
+impl HttpTransport for Foundry {
+    async fn send(
+        &self,
+        request: HttpRequest,
+        _: RequestContext,
+    ) -> Result<HttpResponse, RouterError> {
+        let body = if request
+            .url
+            .starts_with("https://login.microsoftonline.com/")
+        {
+            // Parsed as a query, by the URL parser this crate already has.
+            let mut form = reqwest::Url::parse("https://form.invalid/").unwrap();
+            form.set_query(request.body.as_str());
+            let fields: serde_json::Map<String, Value> = form
+                .query_pairs()
+                .map(|(name, value)| (name.into_owned(), json!(value)))
+                .collect();
+            self.exchanges
+                .lock()
+                .unwrap()
+                .push((request.url, Value::Object(fields)));
+            json!({"access_token":"entra-minted-sdk","token_type":"Bearer","expires_in":3600})
+        } else if request.url.ends_with("/messages") {
+            self.upstream.lock().unwrap().push(request);
+            json!({"id":"msg_fixture","type":"message","role":"assistant","model":"fixture-upstream",
+                "content":[{"type":"text","text":"hosted"}],"stop_reason":"end_turn","stop_sequence":null,
+                "usage":{"input_tokens":3,"output_tokens":2}})
+        } else {
+            self.upstream.lock().unwrap().push(request);
+            json!({"id":"resp_fixture","object":"response","created_at":1,"model":"fixture-upstream","status":"completed",
+                "output":[{"type":"message","id":"msg_fixture","role":"assistant","status":"completed",
+                    "content":[{"type":"output_text","text":"hosted","annotations":[]}]}],
+                "usage":{"input_tokens":3,"output_tokens":2,"total_tokens":5}})
+        };
+        let mut response = HttpResponse::bytes(200, body.to_string());
+        response
+            .headers
+            .insert("content-type".into(), "application/json".into());
+        Ok(response)
+    }
+}
+
+#[tokio::test]
+async fn an_azure_principal_mints_one_entra_token_that_responses_and_messages_on_the_foundry_resource_both_send_as_the_only_bearer()
+ {
+    const TENANT_ID: &str = "00000000-0000-4000-8000-00000000aaaa";
+    const CLIENT_ID: &str = "00000000-0000-4000-8000-00000000cccc";
+    let foundry = Arc::new(Foundry::default());
+    let read = Arc::new(Mutex::new(Vec::<String>::new()));
+    let credentials: RouterCredentials = {
+        let read = read.clone();
+        Arc::new(move |name| {
+            read.lock().unwrap().push(name.to_owned());
+            match name {
+                "AZURE_WORKLOAD_IDENTITY" => Some(
+                    json!({"tenantId": TENANT_ID, "clientId": CLIENT_ID, "source": "ci"})
+                        .to_string(),
+                ),
+                "AZURE_RESOURCE_NAME" => Some("fixture-resource".to_owned()),
+                // Beside a principal, the key is never read.
+                "AZURE_API_KEY" => Some("azure-key-fixture".to_owned()),
+                _ => None,
+            }
+        })
+    };
+    // Two deployments on the Foundry resource: one on its OpenAI route, one on its Anthropic route.
+    let router = Router::builder()
+        .providers(["azure"])
+        .credentials(credentials)
+        .transport(foundry.clone())
+        .custom_model(
+            RouterCustomModel::on_provider("team/azure-responses", "azure", "fixture-deployment")
+                .with_protocol(RouterCustomProtocol::Responses),
+        )
+        .custom_model(
+            RouterCustomModel::on_provider("team/azure-messages", "azure", "fixture-claude")
+                .with_protocol(RouterCustomProtocol::Messages {
+                    api_version: "2023-06-01".into(),
+                    max_output_tokens: 1024,
+                }),
+        )
+        .identity_source(
+            "ci",
+            identity_source("AZURE_WORKLOAD_IDENTITY", Some(IDENTITY_TOKEN)),
+        )
+        .build()
+        .unwrap();
+    let responses: wire::ResponsesRequest =
+        serde_json::from_value(json!({"model": "team/azure-responses", "input": "hi"})).unwrap();
+    router.responses().create(responses).await.unwrap();
+    let messages: wire::MessagesRequest = serde_json::from_value(json!({
+        "model": "team/azure-messages", "max_tokens": 16,
+        "messages": [{"role": "user", "content": "hi"}],
+    }))
+    .unwrap();
+    router.messages().create(messages).await.unwrap();
+    assert_eq!(
+        *foundry.exchanges.lock().unwrap(),
+        [(
+            format!("https://login.microsoftonline.com/{TENANT_ID}/oauth2/v2.0/token"),
+            json!({
+                "client_id": CLIENT_ID, "scope": "https://ai.azure.com/.default", "grant_type": "client_credentials",
+                "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer", "client_assertion": IDENTITY_TOKEN,
+            })
+        )]
+    );
+    let upstream = foundry.upstream.lock().unwrap();
+    let hosts: Vec<String> = upstream
+        .iter()
+        .map(|request| {
+            reqwest::Url::parse(&request.url)
+                .unwrap()
+                .host_str()
+                .unwrap()
+                .to_owned()
+        })
+        .collect();
+    assert_eq!(hosts, ["fixture-resource.services.ai.azure.com"; 2]);
+    for request in upstream.iter() {
+        let headers = &request.headers;
+        assert_eq!(headers["authorization"], "Bearer entra-minted-sdk");
+        assert!(!headers.contains_key("api-key"), "{headers:?}");
+        assert!(!headers.contains_key("x-api-key"), "{headers:?}");
+    }
+    assert!(
+        !read
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|name| name == "AZURE_API_KEY"),
+        "the key beside a principal was read"
+    );
 }

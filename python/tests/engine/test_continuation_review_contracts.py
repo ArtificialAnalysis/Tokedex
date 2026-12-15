@@ -230,8 +230,8 @@ async def test_incomplete_stored_turn_can_resume(native_responses: bool, streami
             )
             model: str = selected["publicModelId"]
 
-            def credential(_: str) -> str:
-                return "obvious-fixture-key"
+            def credential(name: str) -> str | None:
+                return None if name.endswith("_WORKLOAD_IDENTITY") else "obvious-fixture-key"
 
             router = ManagedEngine(
                 credentials=credential,

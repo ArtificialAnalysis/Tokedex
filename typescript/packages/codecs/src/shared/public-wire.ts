@@ -1,5 +1,12 @@
 import { canonicalJson, isSensitiveReference, type JsonValue } from '@tokedex/core/ir';
 
+/** Only credential-free web links may become translated citations or search history. */
+export function isPublicSearchUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^https?:\/\//iu.test(value)) return false;
+  const url = URL.parse(value);
+  return url !== null && !url.username && !url.password;
+}
+
 /** A projected public event before an HTTP host applies SSE framing. */
 export type PublicStreamRecord =
   | { readonly kind: 'event'; readonly data: JsonValue; readonly event?: string }

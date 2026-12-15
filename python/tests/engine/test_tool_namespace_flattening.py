@@ -25,7 +25,11 @@ from tokedex.codecs.public import responses_request
 from tokedex.core.ir import FidelityDecision, FidelityError, FidelityPolicy
 from tokedex.engine.errors import GatewayError
 from tokedex.engine.runtime import CallOptions
-from tokedex.engine.tool_namespace import flatten_item, replayed_declarations
+from tokedex.engine.tool_namespace import (
+    flatten_item,
+    flatten_tool_namespaces,
+    replayed_declarations,
+)
 
 Json = dict[str, Any]
 
@@ -36,6 +40,24 @@ CROSSED = "fixture-crossed"
 SAME_PROTOCOL = "fixture-same-protocol"
 NATIVE = "fixture-native"
 UNREVIEWED = "fixture-unreviewed"
+
+
+def test_search_rules_preserve_native_namespaces_and_search() -> None:
+    decision = {
+        "when": {"canonicalPath": "$.tools", "semanticFeatureId": "operational.hosted-tool-access"},
+    }
+    group = {
+        "clientDialectId": RESPONSES,
+        "operation": {
+            "providerDialectId": RESPONSES,
+            "fidelityAdmission": {"degradationDecisions": [decision]},
+        },
+    }
+    namespace = {"type": "namespace", "config": {"name": "helpers", "tools": [_function("read")]}}
+    cached = {"type": "web_search", "extensions": {RESPONSES: {"external_web_access": False}}}
+    request = {"tools": copy.deepcopy([namespace, cached])}
+    assert not flatten_tool_namespaces(request, group, "best_effort").degradations
+    assert request["tools"] == [namespace, cached]
 
 
 def _decision(group: Json) -> Json | None:

@@ -1,7 +1,7 @@
 {
   "authoring": {
     "catalogue": {
-      "contentDigest": "sha256:424062012f3905cca0be13fbc563382199f9bdb07fe13efedd34d25cd3daa979",
+      "contentDigest": "sha256:c43eb7ffede6f9421b6b15b8a2d53aff42ea0425d789b76568fc2e02aefe0c26",
       "endpoints": [
         {
           "contextWindowTokens": 1000000,
@@ -81,7 +81,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
                 "custom-tool-as-string-function"
@@ -220,7 +219,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
                 "custom-tool-as-string-function"
@@ -345,7 +343,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
                 "custom-tool-as-string-function"
@@ -484,7 +481,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
                 "approximate-adaptive-thinking-manual-budget",
@@ -604,7 +600,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
                 "custom-tool-as-string-function"
@@ -729,7 +724,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
                 "custom-tool-as-string-function"
@@ -836,7 +830,6 @@
                 "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint"
               ],
@@ -913,7 +906,6 @@
                 "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint"
               ],
@@ -991,7 +983,6 @@
                 "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint"
               ],
@@ -1099,7 +1090,6 @@
                 "drop-prompt-cache-hint",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "substitute-expired-tool-signature",
                 "drop-foreign-reasoning-replay",
                 "noop-omitted-reasoning-display",
@@ -1215,7 +1205,6 @@
                 "drop-prompt-cache-hint",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "substitute-expired-tool-signature",
                 "drop-foreign-reasoning-replay",
                 "noop-omitted-reasoning-display",
@@ -1342,7 +1331,6 @@
                 "drop-prompt-cache-hint",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "substitute-expired-tool-signature",
                 "drop-foreign-reasoning-replay",
                 "noop-omitted-reasoning-display",
@@ -2583,7 +2571,6 @@
                 "drop-document-citations",
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint"
               ],
@@ -2680,7 +2667,6 @@
                 "drop-reasoning-summary",
                 "drop-prompt-cache-hint",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-unsupported-seed"
               ],
@@ -2786,7 +2772,6 @@
                 "drop-reasoning-summary",
                 "drop-prompt-cache-hint",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-unsupported-seed"
               ],
@@ -3106,17 +3091,17 @@
           "providerId": "xai"
         }
       ],
-      "revision": "sha256:0c7b2e082fd087f98a7052a373122e3d208ab61c6978ecf72a7e4400b9017e72",
+      "revision": "sha256:d9ac8694ba839623ede793d2a5bd6d1c29d37f160300836f17d10b4cd160753d",
       "revisionInputs": {
         "generatorContractVersion": "provider-catalogue-generator.v1",
         "kind": "source-projection",
-        "selectorDigest": "sha256:492f536531432b1989f779c76281ba2ea5229397c57b6900a61c4215aacaa08f",
-        "sourceSnapshotDigest": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
+        "selectorDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95",
+        "sourceSnapshotDigest": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
       },
       "schemaVersion": "catalogue.v1"
     },
     "tenantConfiguration": {
-      "contentDigest": "sha256:db17e127fd60d759600fa8f20214a5a115ca8d64c0a421b4f293ab14567ddf22",
+      "contentDigest": "sha256:e20e5046ce656fc95f659b7636e4c9b662f2850b5d52d27e77be4fe613977141",
       "deploymentGroups": [
         {
           "behaviorSelections": [
@@ -3140,7 +3125,7 @@
               "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
               "parameterBindings": [
                 {
-                  "parameterDomainId": "domain.fireworks.fixture-fireworks-chat.chat.reasoning-effort.v1",
+                  "parameterDomainId": "domain.deepinfra.fixture-deepinfra-chat.chat.reasoning-effort.v1",
                   "parameterId": "reasoning.effort"
                 }
               ]
@@ -10371,7 +10356,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -10412,7 +10396,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -10454,7 +10437,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -10571,7 +10553,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "custom-tool-as-string-function",
                 "drop-foreign-reasoning-replay",
@@ -10633,7 +10614,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -10675,7 +10655,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -10727,7 +10706,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -10778,7 +10756,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -10819,7 +10796,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -10861,7 +10837,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -10916,7 +10891,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "substitute-expired-tool-signature",
                 "drop-foreign-reasoning-replay",
                 "drop-unbound-reasoning-effort"
@@ -11040,7 +11014,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -11072,7 +11045,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "custom-tool-as-string-function",
                 "drop-foreign-reasoning-replay"
@@ -11149,7 +11121,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -11200,7 +11171,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -11241,7 +11211,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -11283,7 +11252,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -11334,7 +11302,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -11376,7 +11343,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -11428,7 +11394,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -11479,7 +11444,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -11520,7 +11484,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -11565,7 +11528,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "substitute-expired-tool-signature",
                 "drop-foreign-reasoning-replay",
                 "drop-unbound-reasoning-effort",
@@ -11617,7 +11579,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -11668,7 +11629,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -11709,7 +11669,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -11750,7 +11709,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -11791,7 +11749,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -11832,7 +11789,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -11873,7 +11829,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -11914,7 +11869,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -11936,7 +11890,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "custom-tool-as-string-function",
                 "drop-foreign-reasoning-replay",
@@ -12006,7 +11959,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -12047,7 +11999,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -12088,7 +12039,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -12130,7 +12080,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -12182,7 +12131,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -12326,7 +12274,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -12377,7 +12324,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -12418,7 +12364,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -12460,7 +12405,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -12511,7 +12455,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -12552,7 +12495,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -12594,7 +12536,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -12645,7 +12586,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -12686,7 +12626,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -12727,7 +12666,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -12769,7 +12707,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -12820,7 +12757,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -12861,7 +12797,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -12903,7 +12838,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay",
@@ -12954,7 +12888,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -12995,7 +12928,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -13040,7 +12972,6 @@
                 "drop-reasoning-summary",
                 "drop-prompt-cache-hint",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function"
               ],
               "clientDialectId": "openai.responses",
@@ -13089,7 +13020,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -13130,7 +13060,6 @@
                 "drop-unbound-reasoning-effort",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
                 "drop-foreign-reasoning-replay"
@@ -13514,9 +13443,9 @@
           "providerTenantId": "xai-default"
         }
       ],
-      "revision": "sha256:b2c63542e34057ce509a64ed0ff487c9c07323538601cc0dc72a2e31c008434b",
+      "revision": "sha256:baf42d34161ee26044db18f5a8256add9dca2aa67a671bde452492199a05ad73",
       "revisionInputs": {
-        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
+        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
       },
       "schemaVersion": "tenant-configuration.v1",
       "tenantId": "production"
@@ -13699,7 +13628,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:b31d962e5f645be5a762c6b10b828550cf504a57c75a149b9e2e285384ca2c14",
+    "contentDigest": "sha256:d928c55fb587f3b3c2cd91a454aa928e0ebfc8febf77122ef909c369ae766539",
     "deploymentGroups": [
       {
         "canonicalModelId": "aa-release:fixture-release-7",
@@ -14009,11 +13938,6 @@
                 "fidelity-report-header"
               ],
               [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-foreign-reasoning-replay",
                 "openai.responses",
                 "fidelity-report-header"
@@ -14053,11 +13977,6 @@
           "reviewedDegradationApprovalRefs": [
             [
               "custom-tool-as-string-function",
-              "openai.responses",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-closed-hosted-web-search",
               "openai.responses",
               "fidelity-report-header"
             ],
@@ -14495,11 +14414,6 @@
                 "fidelity-report-header"
               ],
               [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-foreign-reasoning-replay",
                 "openai.responses",
                 "fidelity-report-header"
@@ -14544,11 +14458,6 @@
           "reviewedDegradationApprovalRefs": [
             [
               "custom-tool-as-string-function",
-              "openai.responses",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-closed-hosted-web-search",
               "openai.responses",
               "fidelity-report-header"
             ],
@@ -15077,11 +14986,6 @@
                 "fidelity-report-header"
               ],
               [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-encrypted-reasoning-request",
                 "openai.responses",
                 "fidelity-report-header"
@@ -15137,11 +15041,6 @@
           "reviewedDegradationApprovalRefs": [
             [
               "custom-tool-as-string-function",
-              "openai.responses",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-closed-hosted-web-search",
               "openai.responses",
               "fidelity-report-header"
             ],
@@ -16173,11 +16072,6 @@
                 "fidelity-report-header"
               ],
               [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-foreign-reasoning-replay",
                 "openai.responses",
                 "fidelity-report-header"
@@ -16217,11 +16111,6 @@
           "reviewedDegradationApprovalRefs": [
             [
               "custom-tool-as-string-function",
-              "openai.responses",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-closed-hosted-web-search",
               "openai.responses",
               "fidelity-report-header"
             ],
@@ -18865,7 +18754,7 @@
               "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
               "parameterBindings": [
                 {
-                  "parameterDomainId": "domain.fireworks.fixture-fireworks-chat.chat.reasoning-effort.v1",
+                  "parameterDomainId": "domain.deepinfra.fixture-deepinfra-chat.chat.reasoning-effort.v1",
                   "parameterId": "reasoning.effort"
                 }
               ]
@@ -21377,11 +21266,6 @@
                 "fidelity-report-header"
               ],
               [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-foreign-reasoning-replay",
                 "openai.responses",
                 "fidelity-report-header"
@@ -21421,11 +21305,6 @@
           "reviewedDegradationApprovalRefs": [
             [
               "custom-tool-as-string-function",
-              "openai.responses",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-closed-hosted-web-search",
               "openai.responses",
               "fidelity-report-header"
             ],
@@ -21571,11 +21450,6 @@
                 "fidelity-report-header"
               ],
               [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-foreign-reasoning-replay",
                 "openai.responses",
                 "fidelity-report-header"
@@ -21615,11 +21489,6 @@
           "reviewedDegradationApprovalRefs": [
             [
               "custom-tool-as-string-function",
-              "openai.responses",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-closed-hosted-web-search",
               "openai.responses",
               "fidelity-report-header"
             ],
@@ -21765,11 +21634,6 @@
                 "fidelity-report-header"
               ],
               [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-foreign-reasoning-replay",
                 "openai.responses",
                 "fidelity-report-header"
@@ -21809,11 +21673,6 @@
           "reviewedDegradationApprovalRefs": [
             [
               "custom-tool-as-string-function",
-              "openai.responses",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-closed-hosted-web-search",
               "openai.responses",
               "fidelity-report-header"
             ],
@@ -21982,11 +21841,6 @@
                 "fidelity-report-header"
               ],
               [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-foreign-reasoning-replay",
                 "openai.responses",
                 "fidelity-report-header"
@@ -22031,11 +21885,6 @@
             ],
             [
               "custom-tool-as-string-function",
-              "openai.responses",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-closed-hosted-web-search",
               "openai.responses",
               "fidelity-report-header"
             ],
@@ -22181,11 +22030,6 @@
                 "fidelity-report-header"
               ],
               [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-foreign-reasoning-replay",
                 "openai.responses",
                 "fidelity-report-header"
@@ -22225,11 +22069,6 @@
           "reviewedDegradationApprovalRefs": [
             [
               "custom-tool-as-string-function",
-              "openai.responses",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-closed-hosted-web-search",
               "openai.responses",
               "fidelity-report-header"
             ],
@@ -22375,11 +22214,6 @@
                 "fidelity-report-header"
               ],
               [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-foreign-reasoning-replay",
                 "openai.responses",
                 "fidelity-report-header"
@@ -22419,11 +22253,6 @@
           "reviewedDegradationApprovalRefs": [
             [
               "custom-tool-as-string-function",
-              "openai.responses",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-closed-hosted-web-search",
               "openai.responses",
               "fidelity-report-header"
             ],
@@ -22550,11 +22379,6 @@
             "defaultMode": "best_effort",
             "degradationDecisions": [
               [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-encrypted-reasoning-request",
                 "openai.responses",
                 "fidelity-report-header"
@@ -22608,11 +22432,6 @@
           "requestContractId": "google.generate-content.request.v2",
           "responseContractId": "google.generate-content.response.v1",
           "reviewedDegradationApprovalRefs": [
-            [
-              "drop-closed-hosted-web-search",
-              "openai.responses",
-              "fidelity-report-header"
-            ],
             [
               "drop-encrypted-reasoning-request",
               "openai.responses",
@@ -22760,11 +22579,6 @@
             "defaultMode": "best_effort",
             "degradationDecisions": [
               [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-encrypted-reasoning-request",
                 "openai.responses",
                 "fidelity-report-header"
@@ -22818,11 +22632,6 @@
           "requestContractId": "google.generate-content.request.v2",
           "responseContractId": "google.generate-content.response.v1",
           "reviewedDegradationApprovalRefs": [
-            [
-              "drop-closed-hosted-web-search",
-              "openai.responses",
-              "fidelity-report-header"
-            ],
             [
               "drop-encrypted-reasoning-request",
               "openai.responses",
@@ -23187,11 +22996,6 @@
                 "fidelity-report-header"
               ],
               [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-foreign-reasoning-replay",
                 "openai.responses",
                 "fidelity-report-header"
@@ -23231,11 +23035,6 @@
           "reviewedDegradationApprovalRefs": [
             [
               "custom-tool-as-string-function",
-              "openai.responses",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-closed-hosted-web-search",
               "openai.responses",
               "fidelity-report-header"
             ],
@@ -23376,11 +23175,6 @@
                 "fidelity-report-header"
               ],
               [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
                 "drop-foreign-reasoning-replay",
                 "openai.responses",
                 "fidelity-report-header"
@@ -23420,11 +23214,6 @@
           "reviewedDegradationApprovalRefs": [
             [
               "custom-tool-as-string-function",
-              "openai.responses",
-              "fidelity-report-header"
-            ],
-            [
-              "drop-closed-hosted-web-search",
               "openai.responses",
               "fidelity-report-header"
             ],
@@ -23588,11 +23377,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-closed-hosted-web-search",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-foreign-reasoning-replay",
                   "openai.responses",
                   "fidelity-report-header"
@@ -23632,11 +23416,6 @@
             "reviewedDegradationApprovalRefs": [
               [
                 "custom-tool-as-string-function",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-closed-hosted-web-search",
                 "openai.responses",
                 "fidelity-report-header"
               ],
@@ -23835,11 +23614,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-closed-hosted-web-search",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-foreign-reasoning-replay",
                   "openai.responses",
                   "fidelity-report-header"
@@ -23879,11 +23653,6 @@
             "reviewedDegradationApprovalRefs": [
               [
                 "custom-tool-as-string-function",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-closed-hosted-web-search",
                 "openai.responses",
                 "fidelity-report-header"
               ],
@@ -24068,11 +23837,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-closed-hosted-web-search",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-foreign-reasoning-replay",
                   "openai.responses",
                   "fidelity-report-header"
@@ -24112,11 +23876,6 @@
             "reviewedDegradationApprovalRefs": [
               [
                 "custom-tool-as-string-function",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-closed-hosted-web-search",
                 "openai.responses",
                 "fidelity-report-header"
               ],
@@ -24335,11 +24094,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-closed-hosted-web-search",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-foreign-reasoning-replay",
                   "openai.responses",
                   "fidelity-report-header"
@@ -24414,11 +24168,6 @@
               ],
               [
                 "custom-tool-as-string-function",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-closed-hosted-web-search",
                 "openai.responses",
                 "fidelity-report-header"
               ],
@@ -24611,11 +24360,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-closed-hosted-web-search",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-foreign-reasoning-replay",
                   "openai.responses",
                   "fidelity-report-header"
@@ -24655,11 +24399,6 @@
             "reviewedDegradationApprovalRefs": [
               [
                 "custom-tool-as-string-function",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-closed-hosted-web-search",
                 "openai.responses",
                 "fidelity-report-header"
               ],
@@ -24844,11 +24583,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-closed-hosted-web-search",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-foreign-reasoning-replay",
                   "openai.responses",
                   "fidelity-report-header"
@@ -24888,11 +24622,6 @@
             "reviewedDegradationApprovalRefs": [
               [
                 "custom-tool-as-string-function",
-                "openai.responses",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-closed-hosted-web-search",
                 "openai.responses",
                 "fidelity-report-header"
               ],
@@ -25063,11 +24792,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-closed-hosted-web-search",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-cross-dialect-cache-control",
                   "anthropic.messages",
                   "fidelity-report-header"
@@ -25188,11 +24912,6 @@
               [
                 "drop-anthropic-tool-deferral",
                 "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
                 "fidelity-report-header"
               ],
               [
@@ -25398,11 +25117,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-closed-hosted-web-search",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-cross-dialect-cache-control",
                   "anthropic.messages",
                   "fidelity-report-header"
@@ -25523,11 +25237,6 @@
               [
                 "drop-anthropic-tool-deferral",
                 "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
                 "fidelity-report-header"
               ],
               [
@@ -25733,11 +25442,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-closed-hosted-web-search",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-cross-dialect-cache-control",
                   "anthropic.messages",
                   "fidelity-report-header"
@@ -25858,11 +25562,6 @@
               [
                 "drop-anthropic-tool-deferral",
                 "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
                 "fidelity-report-header"
               ],
               [
@@ -26100,11 +25799,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-closed-hosted-web-search",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-cross-dialect-cache-control",
                   "anthropic.messages",
                   "fidelity-report-header"
@@ -26241,11 +25935,6 @@
               [
                 "drop-anthropic-tool-deferral",
                 "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
                 "fidelity-report-header"
               ],
               [
@@ -26497,11 +26186,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-closed-hosted-web-search",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-cross-dialect-cache-control",
                   "anthropic.messages",
                   "fidelity-report-header"
@@ -26633,11 +26317,6 @@
               [
                 "drop-anthropic-tool-deferral",
                 "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
                 "fidelity-report-header"
               ],
               [
@@ -26901,11 +26580,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-closed-hosted-web-search",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-cross-dialect-cache-control",
                   "anthropic.messages",
                   "fidelity-report-header"
@@ -27037,11 +26711,6 @@
               [
                 "drop-anthropic-tool-deferral",
                 "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
                 "fidelity-report-header"
               ],
               [
@@ -30439,11 +30108,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-closed-hosted-web-search",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-cross-dialect-cache-control",
                   "anthropic.messages",
                   "fidelity-report-header"
@@ -30544,11 +30208,6 @@
               [
                 "drop-anthropic-tool-deferral",
                 "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
                 "fidelity-report-header"
               ],
               [
@@ -30754,11 +30413,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-closed-hosted-web-search",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-cross-dialect-cache-control",
                   "anthropic.messages",
                   "fidelity-report-header"
@@ -30884,11 +30538,6 @@
               [
                 "drop-anthropic-tool-deferral",
                 "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
                 "fidelity-report-header"
               ],
               [
@@ -31128,11 +30777,6 @@
                   "fidelity-report-header"
                 ],
                 [
-                  "drop-closed-hosted-web-search",
-                  "openai.responses",
-                  "fidelity-report-header"
-                ],
-                [
                   "drop-cross-dialect-cache-control",
                   "anthropic.messages",
                   "fidelity-report-header"
@@ -31258,11 +30902,6 @@
               [
                 "drop-anthropic-tool-deferral",
                 "anthropic.messages",
-                "fidelity-report-header"
-              ],
-              [
-                "drop-closed-hosted-web-search",
-                "openai.responses",
                 "fidelity-report-header"
               ],
               [
@@ -32006,28 +31645,28 @@
         "strategySource": "reviewed"
       }
     ],
-    "revision": "sha256:f96740db2cb4c04372d040ee14545cc15d888442828923361a30b5dbb553b4fd",
+    "revision": "sha256:0b62a725e906f105e378baca94b74b66e92d9d61fed07966bdb801e8d3d18480",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:ec4ded60ac260de704edaab05976607b6afa6bb030eb5ae95d695a6cb7ce82e9",
+      "adapterRegistryDigest": "sha256:a495366fedce3ef6d0dad158894fc6e934faceed7d2858e97061aadd94c83f8c",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:e0d0d9143a43b6d1819485a8179b878d939bea2a9b543897aba43a94ed1bbac6",
-        "revision": "sha256:e2c71843bdc86b9ed77d47aa209598d1aa7d4565e1c272e36888959935ba1978"
+        "contentDigest": "sha256:124a85268fa424229efb60e3ba11487767291a42e372c7db3c4033b570fb555f",
+        "revision": "sha256:70e71caffb9178bb0867ed0fd0d60a79b30ad0afaa7da10b893e5663328ce379"
       },
-      "catalogueDigest": "sha256:424062012f3905cca0be13fbc563382199f9bdb07fe13efedd34d25cd3daa979",
+      "catalogueDigest": "sha256:c43eb7ffede6f9421b6b15b8a2d53aff42ea0425d789b76568fc2e02aefe0c26",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "modelGroupStrategyRegistryDigest": "sha256:7f16ae4c5e021b44d747809925fcb2c191d9d0047bea6e8cb39d3a4013c1e2a6",
-      "projectionContractRegistryDigest": "sha256:87fb8c6c6c90167fb28407396a6678aab3d3a4cdf6d6d4b2d9f9de6a096a23f7",
-      "reviewedSourceDigest": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0",
-      "routingStrategyRegistryDigest": "sha256:94fcbf948e12a844f04ec69d5347e438d6c3b8ac426199f62acc2bf2603418c0",
+      "modelGroupStrategyRegistryDigest": "sha256:5a606a4b8bcf71500f794db90088b1e5bd85bb55c5d32ca90bf41e7e1b56c789",
+      "projectionContractRegistryDigest": "sha256:d75b591a9d9839b36a3072bb09cadee25bdd76da19c0aa13233c138f2ab5b19f",
+      "reviewedSourceDigest": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef",
+      "routingStrategyRegistryDigest": "sha256:57d02a1a5b28fe3b2d09c13421bba377b96fb1514e69a0714c8659b9a79ef380",
       "schemaContractVersion": "provider-configuration-schema.v1",
-      "selectorDigest": "sha256:492f536531432b1989f779c76281ba2ea5229397c57b6900a61c4215aacaa08f",
-      "tenantConfigurationDigest": "sha256:db17e127fd60d759600fa8f20214a5a115ca8d64c0a421b4f293ab14567ddf22"
+      "selectorDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95",
+      "tenantConfigurationDigest": "sha256:e20e5046ce656fc95f659b7636e4c9b662f2850b5d52d27e77be4fe613977141"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
   },
   "modelMetadata": {
-    "contentDigest": "sha256:19b039f2b9daf41dde1c013776fb55e8ea2f034ebb712acbcf5cfda42ef9563f",
+    "contentDigest": "sha256:e76f74843dca5f98b1240be239c4992800109502a90c3dced434fb6282af3fbc",
     "endpoints": [
       {
         "endpointId": "anthropic-messages--fixture-anthropic-adaptive",
@@ -33859,18 +33498,18 @@
     "priceUnit": "usd-per-million-tokens",
     "qualityMetric": "aa-intelligence-index.v5",
     "rankingAsOf": "2026-10-16T23:59:59.999Z",
-    "revision": "sha256:9db814f51b918df08fbad351c5fa687fa6e3fabb526d579cf361ae18bcbd81e0",
+    "revision": "sha256:c0ec6a866b833070ecbc7dff11241b9b28c002b608cd05608dbf13c9f3c47110",
     "revisionInputs": {
       "generatorContractVersion": "model-metadata-generator.v5",
       "metadataSnapshotDigest": "sha256:665c51df2fa35f793b4e395ef4f04f4d82ffde3037f6a8a7b909eb6730af2464",
       "priceLedgerDigest": "sha256:04239cc4286b6c0f75086853f6ce6647124df1fdee119394d9325d13069fb64b",
-      "projectionDigest": "sha256:492f536531432b1989f779c76281ba2ea5229397c57b6900a61c4215aacaa08f"
+      "projectionDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95"
     },
     "schemaVersion": "model-metadata.v3"
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:ec4ded60ac260de704edaab05976607b6afa6bb030eb5ae95d695a6cb7ce82e9",
+      "contentDigest": "sha256:a495366fedce3ef6d0dad158894fc6e934faceed7d2858e97061aadd94c83f8c",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -34136,20 +33775,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -34492,20 +34117,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -35570,20 +35181,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -36103,20 +35700,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.anthropic.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "provider_default",
                   "degradationId": "drop-unbound-reasoning-effort",
                   "operationId": "chat.completions",
@@ -36381,20 +35964,6 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.anthropic.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -36768,20 +36337,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -37132,20 +36687,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -37383,20 +36924,6 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.anthropic.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -38165,20 +37692,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -38535,20 +38048,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -38888,20 +38387,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -39248,20 +38733,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -39626,20 +39097,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -40296,20 +39753,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -40666,20 +40109,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -41019,20 +40448,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -41407,20 +40822,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -41777,20 +41178,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -42134,20 +41521,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -42520,20 +41893,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -42890,20 +42249,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -43243,20 +42588,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -43618,20 +42949,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.google.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -44059,20 +43376,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.google.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "substitute-expired-tool-signature",
                   "operationId": "chat.completions",
@@ -44482,20 +43785,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -44852,20 +44141,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -45205,20 +44480,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -45568,20 +44829,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -45921,20 +45168,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -46280,20 +45513,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -46633,20 +45852,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -46992,20 +46197,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -47229,20 +46420,6 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.anthropic.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -47672,20 +46849,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -48028,20 +47191,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -48381,20 +47530,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -48741,20 +47876,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -49115,20 +48236,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -50218,20 +49325,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -50588,20 +49681,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -50941,20 +50020,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -51301,20 +50366,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -51674,20 +50725,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -52027,20 +51064,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -52387,20 +51410,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -52760,20 +51769,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -53116,20 +52111,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -53469,20 +52450,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -53829,20 +52796,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -54202,20 +53155,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -54555,20 +53494,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -54918,20 +53843,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -55169,20 +54080,6 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.anthropic.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -55556,20 +54453,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -55918,20 +54801,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -56333,20 +55202,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "responses",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "responses",
@@ -56679,20 +55534,6 @@
                   "when": {
                     "canonicalPath": "$.tools",
                     "semanticFeatureId": "operational.tool-namespace"
-                  }
-                },
-                {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 },
                 {
@@ -57038,20 +55879,6 @@
                   }
                 },
                 {
-                  "action": "omit",
-                  "degradationId": "drop-closed-hosted-web-search",
-                  "operationId": "chat.completions",
-                  "resultContract": {
-                    "kind": "reported-degradation",
-                    "reportCode": "provider.degradation.openai.hosted_web_search_omitted"
-                  },
-                  "semanticClass": "operational",
-                  "when": {
-                    "canonicalPath": "$.tools",
-                    "semanticFeatureId": "operational.hosted-tool-access"
-                  }
-                },
-                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -57128,9 +55955,9 @@
           "trustedImplementationId": "zai.openai-compatible"
         }
       ],
-      "revision": "sha256:f79a4e851a29431b6d8ecf6cf66bccaf858857caee5a621e560f46ae7cf09e5a",
+      "revision": "sha256:d294b7bdbe3f8e8a48d2cc0fee8590bde97196facdd7d8e575a4bdb22af4b30b",
       "revisionInputs": {
-        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
+        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -58089,7 +56916,7 @@
           "semanticOperationId": "responses"
         }
       ],
-      "contentDigest": "sha256:e0d0d9143a43b6d1819485a8179b878d939bea2a9b543897aba43a94ed1bbac6",
+      "contentDigest": "sha256:124a85268fa424229efb60e3ba11487767291a42e372c7db3c4033b570fb555f",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -59502,9 +58329,9 @@
           "parameterId": "reasoning.summary"
         }
       ],
-      "revision": "sha256:e2c71843bdc86b9ed77d47aa209598d1aa7d4565e1c272e36888959935ba1978",
+      "revision": "sha256:70e71caffb9178bb0867ed0fd0d60a79b30ad0afaa7da10b893e5663328ce379",
       "revisionInputs": {
-        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
+        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -59588,7 +58415,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
                 "custom-tool-as-string-function"
@@ -59692,7 +58518,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
                 "custom-tool-as-string-function"
@@ -59787,7 +58612,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
                 "custom-tool-as-string-function"
@@ -59896,7 +58720,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
                 "approximate-adaptive-thinking-manual-budget",
@@ -60006,7 +58829,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
                 "custom-tool-as-string-function"
@@ -60101,7 +58923,6 @@
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
                 "hoist-non-leading-instruction",
-                "drop-closed-hosted-web-search",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
                 "custom-tool-as-string-function"
@@ -60179,7 +59000,6 @@
                 "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint"
               ],
@@ -60252,7 +59072,6 @@
                 "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint"
               ],
@@ -60325,7 +59144,6 @@
                 "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint"
               ],
@@ -60430,7 +59248,6 @@
                 "drop-prompt-cache-hint",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "substitute-expired-tool-signature",
                 "drop-foreign-reasoning-replay",
                 "noop-omitted-reasoning-display",
@@ -60531,7 +59348,6 @@
                 "drop-prompt-cache-hint",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "substitute-expired-tool-signature",
                 "drop-foreign-reasoning-replay",
                 "noop-omitted-reasoning-display",
@@ -60655,7 +59471,6 @@
                 "drop-prompt-cache-hint",
                 "drop-reasoning-summary",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "substitute-expired-tool-signature",
                 "drop-foreign-reasoning-replay",
                 "noop-omitted-reasoning-display",
@@ -61749,7 +60564,6 @@
                 "drop-document-citations",
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint"
               ],
@@ -61830,7 +60644,6 @@
                 "drop-reasoning-summary",
                 "drop-prompt-cache-hint",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-unsupported-seed"
               ],
@@ -61920,7 +60733,6 @@
                 "drop-reasoning-summary",
                 "drop-prompt-cache-hint",
                 "flatten-tool-namespace",
-                "drop-closed-hosted-web-search",
                 "custom-tool-as-string-function",
                 "drop-unsupported-seed"
               ],
@@ -61933,10 +60745,10 @@
       ]
     },
     "modelGroupStrategy": {
-      "contentDigest": "sha256:7f16ae4c5e021b44d747809925fcb2c191d9d0047bea6e8cb39d3a4013c1e2a6",
-      "revision": "sha256:3dbdd29a93a9ec804962a2af78aa1e5199b333157e4495c557dca6cc066b5194",
+      "contentDigest": "sha256:5a606a4b8bcf71500f794db90088b1e5bd85bb55c5d32ca90bf41e7e1b56c789",
+      "revision": "sha256:4697d819486afc5146c06e24c6828f54f712e09f1c141d37386a2be6662a0401",
       "revisionInputs": {
-        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
+        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
       },
       "schemaVersion": "model-group-strategy-registry-snapshot.v1",
       "strategies": [
@@ -62022,7 +60834,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:87fb8c6c6c90167fb28407396a6678aab3d3a4cdf6d6d4b2d9f9de6a096a23f7",
+      "contentDigest": "sha256:d75b591a9d9839b36a3072bb09cadee25bdd76da19c0aa13233c138f2ab5b19f",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -62636,6 +61448,11 @@
               "kind": "anthropic-thinking-signature",
               "providerDialectId": "anthropic.messages",
               "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
+            },
+            {
+              "kind": "anthropic-redacted-thinking",
+              "providerDialectId": "anthropic.messages",
+              "reportCarrierId": "fidelity-report-header-and-terminal-metadata"
             }
           ],
           "semanticOperationId": "chat.completions",
@@ -62991,7 +61808,6 @@
               "drop-reasoning-summary",
               "flatten-tool-namespace",
               "hoist-non-leading-instruction",
-              "drop-closed-hosted-web-search",
               "custom-tool-as-string-function",
               "substitute-expired-tool-signature",
               "drop-foreign-reasoning-replay",
@@ -63027,17 +61843,17 @@
           "trustedImplementationVersion": "2.0.0"
         }
       ],
-      "revision": "sha256:aa0eb34288b119c93ad08408a2a64aef455db730fed70dc4d87366c0d37e3fa8",
+      "revision": "sha256:0b05610bbbc6d53269a821dd0ff4fcd14d0e67e85b02edbb212f968bcdc3125b",
       "revisionInputs": {
-        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
+        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:94fcbf948e12a844f04ec69d5347e438d6c3b8ac426199f62acc2bf2603418c0",
-      "revision": "sha256:f4f49a2dc03bc53cac34b4d621a28ff6c556ff3ddeaf435abb1fe93772fc90b8",
+      "contentDigest": "sha256:57d02a1a5b28fe3b2d09c13421bba377b96fb1514e69a0714c8659b9a79ef380",
+      "revision": "sha256:8f5773ae55e65cd48c9fad1c7e4b744a68a84e308203f3802b8c1d0a37a3f720",
       "revisionInputs": {
-        "authorityRevision": "sha256:7f9bf728486347d4a29dba74cf44855a0879ba54ba2334b9b2b38e7962dc44a0"
+        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [

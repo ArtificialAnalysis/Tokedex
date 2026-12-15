@@ -1,0 +1,55 @@
+{
+  "key": "agent-post-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "upstage",
+  "responses": {
+    "solar-mini-4-5": {
+      "body": {
+        "created_at": 1700000000,
+        "id": "resp_mock_3711ba61931a18c5",
+        "model": "solar-mini-4-5",
+        "object": "response",
+        "output": [
+          {
+            "content": [
+              {
+                "annotations": [],
+                "text": "AA_MATRIX_TOOL_731 — and 97 is prime.",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_3711ba61931a18c5_0",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "status": "completed",
+        "text": {
+          "format": {
+            "type": "text"
+          }
+        },
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "responses"
+}

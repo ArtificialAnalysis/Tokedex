@@ -11,7 +11,7 @@ export const nativeResources: Record<string, string> = {
 export const frame = (data: unknown, event?: string): string => `${event === undefined ? '' : `event: ${event}\n`}data: ${JSON.stringify(data)}\n\n`;
 
 /** A JSON or SSE answer of `cell.dialect` saying `text`, with token usage. */
-export function nativeFixture(cell: { readonly dialect: string; readonly upstreamModelId: string }, streamed: boolean, text = 'ready λ'): any {
+export function nativeFixture(cell: { readonly dialect: string; readonly upstreamModelId: string; readonly streamsTextWithoutLogprobs?: true }, streamed: boolean, text = 'ready λ'): any {
   const model = cell.upstreamModelId;
   switch (cell.dialect) {
     case 'openai.chat-completions': {
@@ -27,12 +27,14 @@ export function nativeFixture(cell: { readonly dialect: string; readonly upstrea
       const message = { type: 'message', id: 'msg_fixture', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text, annotations: [] }] };
       const response = { object: 'response', id: 'resp_fixture', created_at: 1, model, status: 'completed', output: [message], usage: { input_tokens: 3, output_tokens: 2, total_tokens: 5 } };
       const event = (data: { type: string } & Record<string, unknown>) => frame({ response_id: response.id, ...data }, data.type);
+      // A host that streams text without logprobs omits the field OpenAI always sends.
+      const logprobs = cell.streamsTextWithoutLogprobs === true ? {} : { logprobs: [] };
       return streamed ? { text: [
         event({ type: 'response.created', sequence_number: 0, response: { ...response, status: 'in_progress', output: [], usage: null } }),
         event({ type: 'response.output_item.added', sequence_number: 1, output_index: 0, item: { ...message, status: 'in_progress', content: [] } }),
         event({ type: 'response.content_part.added', sequence_number: 2, output_index: 0, item_id: message.id, content_index: 0, part: { type: 'output_text', text: '', annotations: [] } }),
-        event({ type: 'response.output_text.delta', sequence_number: 3, output_index: 0, item_id: message.id, content_index: 0, delta: text, logprobs: [] }),
-        event({ type: 'response.output_text.done', sequence_number: 4, output_index: 0, item_id: message.id, content_index: 0, text, logprobs: [] }),
+        event({ type: 'response.output_text.delta', sequence_number: 3, output_index: 0, item_id: message.id, content_index: 0, delta: text, ...logprobs }),
+        event({ type: 'response.output_text.done', sequence_number: 4, output_index: 0, item_id: message.id, content_index: 0, text, ...logprobs }),
         event({ type: 'response.content_part.done', sequence_number: 5, output_index: 0, item_id: message.id, content_index: 0, part: message.content[0] }),
         event({ type: 'response.output_item.done', sequence_number: 6, output_index: 0, item: message }),
         event({ type: 'response.completed', sequence_number: 7, response }),

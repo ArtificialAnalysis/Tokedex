@@ -30,6 +30,8 @@ These tests check committed files rather than write them:
 - `conformance/sdk-runtime/generic-authority.v1.json` must equal what `generic-authority.mjs` writes; `effort-ranking.v1.json` is checked the same way.
 - `native-wire-schema.test.mjs` verifies Responses input and output semantics against the committed `conformance/native-wire.v1.json`. The upstream repository checks the schema and generated SDK files for drift.
 
+Follow the [coding agent policy](../../AGENTS.md#coding-agent-compatibility). Test unsupported search without credentials using zero-dispatch controls. For an authorized hosted search check, isolate the provider, verify execution and the correct answer, and report citation quality separately. A UUID pass alone cannot prove search execution.
+
 ## Live Runs
 
 `live/providers.test.mjs` runs through `vitest.live.config.mts`. Set `TOKEDEX_LIVE=live` to call providers. The default run replays recorded answers. Local paid runs and full-matrix paid runs need separate authorization.

@@ -23,9 +23,9 @@
         ]
       },
       "headers": {
-        "x-tokedex-fidelity-policy": "best_effort"
+        "x-tokedex-fidelity-policy": "strict"
       },
-      "fidelity": "best_effort"
+      "fidelity": "strict"
     }
   ],
   "upstream": [

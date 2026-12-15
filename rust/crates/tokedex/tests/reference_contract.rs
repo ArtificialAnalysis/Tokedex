@@ -392,7 +392,9 @@ async fn chat_landing_on_the_responses_dialect_stores_its_turn() {
     let store = Arc::new(RecordingStore::default());
     let upstream = Arc::new(Upstream::default());
     let router = Router::new(RouterOptions {
-        credentials: Some(Arc::new(|_| Some("fixture-key".into()))),
+        credentials: Some(Arc::new(|name: &str| {
+            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-key".into())
+        })),
         transport: Some(upstream.clone()),
         continuation: recording_continuation(store.clone()),
         now: Some(Arc::new(|| 1_000)),

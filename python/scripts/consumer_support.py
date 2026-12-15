@@ -87,6 +87,10 @@ def native_call_id(value: Any) -> str | None:
     """Find the first native tool identity in a buffered result or event transcript."""
     if isinstance(value, dict):
         node = cast(dict[str, Any], value)
+        if node.get("type") in ("function_call", "custom_tool_call") and isinstance(
+            node.get("call_id"), str
+        ):
+            return node["call_id"]
         if node.get("type") == "tool_use" and isinstance(node.get("id"), str):
             return node["id"]
         for call in node.get("tool_calls", []):

@@ -4,15 +4,20 @@ import type { SpanDetail } from '../../../src/observability-dto.js';
 import { providerFailureGuide, type FixKey, type FixReader } from '../../../src/failure-guide.js';
 import { tokenBreakdown } from '../../../src/token-breakdown.js';
 import { Stats } from '../common.js';
+import { OptimaAction } from '../optima-review.js';
+import { useUserManagement } from '../user-management/features.js';
 import { WhatToDo } from '../failure-help.js';
 import { RefusedSpan } from '../refusals.js';
 import { TokenBreakdownCard } from '../token-breakdown.js';
 import { CopyButton } from '../user-management/copy-button.js';
+import { capturedTasks } from './optima-task.js';
 import { costStat } from './columns.js';
 import { KeyValues, Raw } from './parts.js';
 
 export function SpanPane({ span, keyName, fixKey, reader, moneyHidden = false }: { span: SpanDetail; keyName: ReactNode; fixKey: FixKey | null | 'pending'; reader: FixReader | null; moneyHidden?: boolean }) {
+  const um = useUserManagement();
   if (client.isRefusal(span)) return <RefusedSpan span={span} keyName={keyName} fixKey={fixKey} reader={reader} />;
+  const tasks = span.captureText && (um === null || um.canInstallWide('traces.read')) ? capturedTasks(span) : [];
   const guide = providerFailureGuide(span.error);
   return (
     <div className="obs-tabpane">
@@ -55,7 +60,10 @@ export function SpanPane({ span, keyName, fixKey, reader, moneyHidden = false }:
       )}
       <h4>Request summary</h4>
       <Raw value={span.requestSummary} />
-      <h4>Request</h4>
+      <div className="row-between">
+        <h4>Request</h4>
+        {tasks.length > 0 && <OptimaAction key={span.id} source="observability" tasks={tasks} span={span} />}
+      </div>
       {span.request === undefined ? (
         <p>
           Text not captured. Enable server text capture and opt in on each

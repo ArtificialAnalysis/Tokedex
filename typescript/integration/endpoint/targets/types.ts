@@ -5,6 +5,7 @@ import type {
 import type { CompiledClientProfile } from "@tokedex/engine";
 import type { CatalogueRuntime } from "@tokedex/provider-configuration/catalogue-file";
 import type { ImageFact } from "../clients/compiled-client-review-witness.ts";
+import type { AgentProviderWire } from "../run/agent-provider-wire.ts";
 
 export type TargetKind =
   | "worker"
@@ -13,6 +14,7 @@ export type TargetKind =
   | "worker-compiled"
   | "compiled-client";
 export type TargetOptions = {
+  agentWire?: AgentProviderWire;
   /** Local recorder request boundary; absent from ordinary targets. */
   captureRequest?: (
     request: Request,
@@ -41,6 +43,8 @@ export type TargetOptions = {
   providerProxyOrigin?: string;
   /** Record runs only: the hosts whose deployments get a credential. */
   credentialHosts?: readonly string[];
+  /** Live agent checks scope credential discovery before building the model list. */
+  liveProvider?: string;
   /** Offline coding proofs: only these deployments may serve, with native wire identity sent to the loopback fixture. */
   isolatedReplayDeployments?: ReadonlySet<string>;
   /**

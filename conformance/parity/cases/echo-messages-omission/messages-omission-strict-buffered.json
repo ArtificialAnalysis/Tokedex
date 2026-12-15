@@ -4,7 +4,7 @@
   "source": "all SDK paths follow the selected Group’s unsigned Chat reasoning echo contract > Messages omission strict buffered",
   "authority": "differential-echo-messages-omission",
   "credentials": {
-    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key"
+    "META_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -42,7 +42,7 @@
         "id": "msg_fixture",
         "type": "message",
         "role": "assistant",
-        "model": "claude-haiku-4-5-20251001",
+        "model": "muse-ember-1.1",
         "content": [
           {
             "type": "thinking",

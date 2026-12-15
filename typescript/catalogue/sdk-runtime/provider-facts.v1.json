@@ -1,16 +1,16 @@
 {
   "schemaVersion": "sdk-provider-facts.v1",
   "revisionInputs": {
-    "runtimeDigest": "sha256:75bd2b3e3131be2225a3cfc5282db6b9e7b5032aa58c24a17067d554dadb2a5f",
-    "catalogueRevision": "sha256:7b23a1c4d5f56454c22a4d7d3c267e4ca4a9db6b5f0896f595f052d14e34058f",
-    "resolvedRoutersDigest": "sha256:aacbd090f62531e7734ad0748008f03314a6728d03353767968b8eaeb83cf74f",
-    "reviewedSupplementDigest": "sha256:0254fd5b41926d03e960058619f9821d2499024d20d81f095c223633cea06403",
-    "compatibleHostsDigest": "sha256:f1b13ca1503275ac539028910ed995c5a97469ce1d5df633c5147bad3a3fd006",
+    "runtimeDigest": "sha256:014b0aabae87f63db93f361f6e6f9d3d3e39f152f4b4302ac7270dc0682eada7",
+    "catalogueRevision": "sha256:3a59f1884f92c25eba982c24f72b359f594131164ef501d8ceb5c0c6009343f7",
+    "resolvedRoutersDigest": "sha256:99f5ab7e6a9c041e079528b5da7620d2fad49882a7f766c49ccd7fe99a9c149c",
+    "reviewedSupplementDigest": "sha256:c5c1bfeac5ce252ab88f8127584550408d5653ff64d4a1fdd379a064b1dcdb09",
+    "compatibleHostsDigest": "sha256:646b31fff9f39d6206b5527a54607348cc3d7e0011d9663c6e803cd77a4a4728",
     "staticAuthProfilesDigest": "sha256:8b6b697595b42da713f58f215f0257db86dfc9b1c9d4cffae0b2d5f0d0d65209",
-    "reservedCredentialsDigest": "sha256:81e1758e7c8ff5a76d766058d9141b818180c41f696d8c07cdcd19df521e4f5e",
+    "reservedCredentialsDigest": "sha256:e7a98c2a1d6c146cb63f714d37142f8558a97113d2da3e704a77d284a24ac8c0",
     "protocolProfilesDigest": "sha256:0ce541946f98c5bf662f1aff39124031a148e2afe280186fa2a39ae0ff6b6db8",
     "anthropicThinkingDigest": "sha256:b77ff13619a0a31a1cf27c2f4c8561500f3cdea6f91bde5745e213115d20ff4f",
-    "toolFamiliesSourceDigest": "sha256:8784c55d66ac8d2cf22743d1b5433c12b7ecc03d55785bc5a4b0c65a8ef9a6ba"
+    "toolFamiliesSourceDigest": "sha256:216da5cf5dd149ce9c77e62bae9c7b79866d378c89a9fd3d15b14d245c924348"
   },
   "anthropic": {
     "ceilings": [
@@ -444,6 +444,7 @@
     },
     {
       "providerId": "deepseek",
+      "webSearchTool": "deepseek_web_search",
       "displayName": "DeepSeek",
       "catalogueAdmission": true,
       "origin": "https://api.deepseek.com",
@@ -464,6 +465,7 @@
     },
     {
       "providerId": "xiaomi",
+      "webSearchTool": "web_search",
       "displayName": "Xiaomi",
       "catalogueAdmission": true,
       "origin": "https://api.xiaomimimo.com",
@@ -542,10 +544,13 @@
       "origin": "https://pass.wafer.ai",
       "pathPrefix": "/v1",
       "credential": "WAFER_API_KEY",
+      "instructionsRole": "system",
+      "systemMessages": "merge-leading",
       "reasoningReplayField": "reasoning_content"
     },
     {
       "providerId": "digitalocean",
+      "webSearchTool": "orchestrated",
       "displayName": "DigitalOcean",
       "catalogueAdmission": true,
       "origin": "https://inference.do-ai.run",
@@ -2735,6 +2740,13 @@
     },
     {
       "providerId": "baseten",
+      "trustedImplementationId": "baseten.messages",
+      "origin": "https://inference.baseten.co",
+      "providerTenantId": "baseten-default",
+      "credential": "BASETEN_API_KEY"
+    },
+    {
+      "providerId": "baseten",
       "trustedImplementationId": "baseten.openai-compatible",
       "origin": "https://inference.baseten.co",
       "providerTenantId": "baseten-default",
@@ -2882,6 +2894,13 @@
     },
     {
       "providerId": "meta",
+      "trustedImplementationId": "meta.messages",
+      "origin": "https://api.meta.ai",
+      "providerTenantId": "meta-default",
+      "credential": "META_API_KEY"
+    },
+    {
+      "providerId": "meta",
       "trustedImplementationId": "meta.openai-compatible",
       "origin": "https://api.meta.ai",
       "providerTenantId": "meta-default",
@@ -3007,6 +3026,20 @@
       "credential": "UPSTAGE_API_KEY"
     },
     {
+      "providerId": "upstage",
+      "trustedImplementationId": "upstage.responses",
+      "origin": "https://api.upstage.ai",
+      "providerTenantId": "upstage-default",
+      "credential": "UPSTAGE_API_KEY"
+    },
+    {
+      "providerId": "verda",
+      "trustedImplementationId": "verda.messages",
+      "origin": "https://inference.verda.com",
+      "providerTenantId": "verda-default",
+      "credential": "VERDA_API_KEY"
+    },
+    {
       "providerId": "verda",
       "trustedImplementationId": "verda.openai-compatible",
       "origin": "https://inference.verda.com",
@@ -3103,6 +3136,10 @@
     {
       "providerId": "azure",
       "credential": "AZURE_API_KEY"
+    },
+    {
+      "providerId": "azure",
+      "credential": "AZURE_WORKLOAD_IDENTITY"
     },
     {
       "providerId": "baseten",
@@ -3313,6 +3350,6 @@
       "credential": "ZAI_API_KEY"
     }
   ],
-  "revision": "sha256:b69f331fd713887c3e5cb5dc6cc83f07ee0290f074b32d6a442467b5f6938d21",
-  "contentDigest": "sha256:95b7d45843c7e87036be87d6784eb3d7caf3bf1b7fdb8e4ee516ab6252756a4f"
+  "revision": "sha256:c5563ab8770dd319f66adc98a436fc68181be043c0addab51ac7c1596d52fe8f",
+  "contentDigest": "sha256:ff4774342dc1039152ec01f82ed63f54a2a5d294c822228036f325758c38bec1"
 }

@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack
 from dataclasses import replace
 from typing import Any
+from urllib.parse import parse_qsl
 
 import httpx2
 import pytest
@@ -20,6 +21,7 @@ from tokedex.engine import workload_identity
 from tokedex.engine.errors import GatewayError
 from tokedex.engine.workload_identity import (
     WORKLOAD_IDENTITY_BINDINGS,
+    EntraWorkloadIdentityProfile,
     IdentitySource,
     PrincipalRefusal,
     WorkloadIdentityMinter,
@@ -39,6 +41,21 @@ TRANSPORT_HEADERS = {"host", "content-length", "accept-encoding", "connection", 
 
 def sent_headers(request: httpx2.Request) -> dict[str, str]:
     return {name: value for name, value in request.headers.items() if name not in TRANSPORT_HEADERS}
+
+
+def sent_body(request: httpx2.Request) -> dict[str, Any]:
+    """The exchange body: form fields for a form-encoded request, otherwise JSON."""
+    if request.headers.get("content-type") == "application/x-www-form-urlencoded":
+        return dict(parse_qsl(request.content.decode(), keep_blank_values=True))
+    return json.loads(request.content)
+
+
+# Each vector refusal: its Provider subkind, and whether it is a credential fault.
+REFUSALS = {
+    "credential-fault": ("Authentication", True),
+    "service-unavailable": ("ServiceUnavailable", False),
+    "rate-limit": ("RateLimit", False),
+}
 
 
 def test_the_reviewed_bindings_are_the_vectors() -> None:
@@ -105,19 +122,25 @@ async def test_workload_identity_script(script: dict[str, Any]) -> None:
     accepted: set[str] = set()
 
     def issuer(request: httpx2.Request) -> httpx2.Response:
-        assert str(request.url) == binding["tokenEndpoint"]
+        assert str(request.url) == script["tokenUrl"]
         state["count"] += 1
-        body = json.loads(request.content)
+        body = sent_body(request)
         assert state["exchanged"] is None, "one exchange per step"
         state["exchanged"] = {"headers": sent_headers(request), "body": body}
-        assertion = body.get("subject_token", body.get("assertion"))
+        assertion = str(
+            body.get("subject_token", body.get("assertion", body.get("client_assertion")))
+        )
         step = state["step"]
         failure = step.get("issuerFailure")
         assert failure in (None, "network"), f"unknown issuerFailure {failure}"
         if failure == "network":
             raise httpx2.ConnectError("connection reset")
         if "issuerStatus" in step:
-            return httpx2.Response(step["issuerStatus"], json={"error": "fixture"})
+            return httpx2.Response(
+                step["issuerStatus"],
+                content=step.get("issuerBody", '{"error":"fixture"}').encode(),
+                headers={"content-type": "application/json"},
+            )
         if script["singleUse"] and assertion in accepted:
             return httpx2.Response(401, json={"error": "fixture"})
         accepted.add(assertion)
@@ -164,8 +187,11 @@ async def test_workload_identity_script(script: dict[str, Any]) -> None:
             else:
                 with pytest.raises(ProviderError) as fault:
                     await result
-                assert fault.value.data.subkind == "Authentication", f"step {index}"
-                assert fault.value.data.credential_fault is True, f"step {index}"
+                subkind, credential_fault = REFUSALS[step["refused"]]
+                assert fault.value.data.subkind == subkind, f"step {index}"
+                assert (fault.value.data.credential_fault is True) is credential_fault, (
+                    f"step {index}"
+                )
                 for secret in (script["principal"], script["tokenPrefix"], "eyJ"):
                     assert secret not in str(fault.value)
             await minter.settled()
@@ -370,23 +396,101 @@ async def test_a_token_lives_until_the_earliest_of_its_expiries_and_an_openai_ho
     harness: Callable[[], Harness], expires_in: int, expires_at_s: int, served_ms: int
 ) -> None:
     h = harness()
-    h.respond = lambda n: httpx2.Response(
-        200,
-        json={
-            "access_token": f"minted-{n}",
-            "token_type": "Bearer",
-            "expires_in": expires_in,
-            "expires_at": int(h.clock // 1000) + expires_at_s,
-        },
+    h.respond = lambda n: (
+        httpx2.Response(
+            200,
+            json={
+                "access_token": f"minted-{n}",
+                "token_type": "Bearer",
+                "expires_in": expires_in,
+                "expires_at": int(h.clock // 1000) + expires_at_s,
+            },
+        )
+        if n == 1
+        else httpx2.Response(503, json={})
     )
     await h.headers()
-    # Served until 30 s before the earliest expiry; the unchanged source is not exchanged.
+    # Served until 30 s before the earliest expiry, while the refresh behind it fails.
     h.clock += served_ms - 1
     assert await h.bearer() == "Bearer minted-1"
     await h.minter.settled()
+    # Then no longer served: the refresh's failure answers until its retry is due.
     h.clock += 1
-    assert await h.bearer() == "Bearer minted-2"
+    with pytest.raises(RouterError) as expired:
+        await h.headers()
+    assert_fails(expired.value, ProviderError, "ServiceUnavailable")
     assert len(h.exchanges) == 2
+
+
+async def test_past_the_soft_deadline_concurrent_requests_share_one_exchange_of_the_unchanged_identity_token_and_a_transient_failure_keeps_the_held_token(  # noqa: E501
+    harness: Callable[[], Harness],
+) -> None:
+    h = harness()
+    await h.headers()
+    h.respond = lambda n: httpx2.Response(503, json={}) if n == 2 else hour(n, h.clock)
+    # Past the soft deadline (2370 s): three requests at once, one exchange behind them, and it
+    # fails.
+    h.clock += 2_500_000
+    assert await asyncio.gather(h.bearer(), h.bearer(), h.bearer()) == ["Bearer minted-1"] * 3
+    await h.minter.settled()
+    assert [exchange["body"]["subject_token"] for exchange in h.exchanges] == [jwt(1), jwt(1)]
+    # The held token still answers; ten seconds after the failure the same identity token is
+    # exchanged again, and recovers.
+    h.clock += 10_000
+    assert await h.bearer() == "Bearer minted-1"
+    await h.minter.settled()
+    assert len(h.exchanges) == 3
+    assert await h.bearer() == "Bearer minted-3"
+
+
+async def test_entra_deployments_share_a_token_only_when_they_ask_for_the_same_scope() -> None:
+    exchanges: list[str] = []
+
+    def issuer(request: httpx2.Request) -> httpx2.Response:
+        exchanges.append(f"{request.url} {sent_body(request)['scope']}")
+        return httpx2.Response(
+            200,
+            json={
+                "access_token": f"entra-{len(exchanges)}",
+                "token_type": "Bearer",
+                "expires_in": 3600,
+            },
+        )
+
+    def entra(scope: str) -> EntraWorkloadIdentityProfile:
+        return EntraWorkloadIdentityProfile(
+            "https://login.fixture.invalid/{tenantId}/oauth2/v2.0/token",
+            scope,
+            "AZURE_WORKLOAD_IDENTITY",
+        )
+
+    principal = json.dumps(
+        {
+            "tenantId": "00000000-0000-4000-8000-00000000aaaa",
+            "clientId": "00000000-0000-4000-8000-00000000cccc",
+            "source": "pod",
+        }
+    )
+    scope = ("tenant", "azure-default", "AZURE_API_KEY")
+    sources = {"pod": IdentitySource(binding="AZURE_WORKLOAD_IDENTITY", read=lambda: jwt(1))}
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(issuer)) as client:
+        minter = WorkloadIdentityMinter(client, sources, lambda: START_MS / 1000)
+        tokens = [
+            await minter.token(entra(audience), scope, "AZURE_API_KEY", principal, [])
+            for audience in (
+                "https://ai.azure.com/.default",
+                "https://ai.azure.com/.default",
+                "https://cognitiveservices.azure.com/.default",
+            )
+        ]
+    assert tokens == ["entra-1", "entra-1", "entra-2"]
+    endpoint = (
+        "https://login.fixture.invalid/00000000-0000-4000-8000-00000000aaaa/oauth2/v2.0/token"
+    )
+    assert exchanges == [
+        f"{endpoint} https://ai.azure.com/.default",
+        f"{endpoint} https://cognitiveservices.azure.com/.default",
+    ]
 
 
 async def test_concurrent_requests_share_one_exchange(harness: Callable[[], Harness]) -> None:

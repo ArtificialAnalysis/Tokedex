@@ -54,6 +54,8 @@ export interface OpenAiCompatibleHost {
    * `tool_calls`.
    */
   readonly reasoningReplayField: NonNullable<OpenAiChatHostConventions['reasoningReplayField']>;
+  /** Host wire convention only. The selected deployment must separately admit search. */
+  readonly webSearchTool?: NonNullable<OpenAiChatHostConventions['webSearchTool']>;
   /** The request field sent `true` so reasoning arrives in its own carrier, never inside the answer text. */
   readonly separateReasoningField?: NonNullable<OpenAiChatHostConventions['separateReasoningField']>;
   /** The request header the host's documentation names for keeping a conversation on one cache. */
@@ -179,6 +181,7 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
   }),
   Object.freeze({
     providerId: 'deepseek',
+    webSearchTool: 'deepseek_web_search',
     displayName: 'DeepSeek',
     catalogueAdmission: true,
     origin: 'https://api.deepseek.com',
@@ -199,6 +202,7 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
   }),
   Object.freeze({
     providerId: 'xiaomi',
+    webSearchTool: 'web_search',
     displayName: 'Xiaomi',
     catalogueAdmission: true,
     origin: 'https://api.xiaomimimo.com',
@@ -280,10 +284,15 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     origin: 'https://pass.wafer.ai',
     pathPrefix: '/v1',
     credential: 'WAFER_API_KEY',
+    // On 2026-12-14 Qwen3.8 refused developer turns and a second system
+    // message. All three Wafer deployments accepted one leading system turn.
+    instructionsRole: 'system',
+    systemMessages: 'merge-leading',
     reasoningReplayField: 'reasoning_content',
   }),
   Object.freeze({
     providerId: 'digitalocean',
+    webSearchTool: 'orchestrated',
     displayName: 'DigitalOcean',
     catalogueAdmission: true,
     origin: 'https://inference.do-ai.run',
@@ -799,6 +808,7 @@ export function reviewedHostConventions(host: OpenAiCompatibleHost | undefined):
     ...(host?.promptCacheKeyBody === undefined ? {} : { promptCacheKeyBody: host.promptCacheKeyBody }),
     ...(host?.promptCacheKeyHeader === undefined ? {} : { promptCacheKeyHeader: host.promptCacheKeyHeader }),
     ...(host?.reasoningReplayField === undefined ? {} : { reasoningReplayField: host.reasoningReplayField }),
+    ...(host?.webSearchTool === undefined ? {} : { webSearchTool: host.webSearchTool }),
     ...(host?.instructionsRole === undefined ? {} : { instructionsRole: host.instructionsRole }),
     ...(host?.systemMessages === undefined ? {} : { systemMessages: host.systemMessages }),
     ...(host?.seedField === undefined ? {} : { seedField: host.seedField }),
