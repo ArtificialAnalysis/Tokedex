@@ -34,7 +34,7 @@ import { DocumentationLink } from '../documentation-link.js';
 import { HighlightedCode } from '../highlighted-code.js';
 import { Icon } from '../nav-icon.js';
 import { CopyButton } from './copy-button.js';
-import { useCatalogue } from './features.js';
+import { useCatalogue, type CatalogueState } from './features.js';
 
 /** Where the harness last picked is kept: this browser, so a returning person finds theirs. */
 const AGENT_PREFERENCE = 'tokedex-agent-setup';
@@ -95,7 +95,9 @@ function remembered(): CodingAgentId {
 }
 
 /** Pick a harness, then its setup: a key's Connect tab, where the key is fixed. */
-export function AgentSetup({ token, allowedModels, keyPanel, exportHint }: {
+export function AgentSetup({ keyId, token, allowedModels, keyPanel, exportHint }: {
+  /** The inference key the setup is for, when there is one: its setups default from what it can reach. */
+  keyId: string | null;
   /** The key while the page holds it: commands and configs carry it, masked until shown. */
   token: string | null;
   /** The models the key may call, or null for every model. */
@@ -105,6 +107,8 @@ export function AgentSetup({ token, allowedModels, keyPanel, exportHint }: {
   /** How to export the key for a setup to read; left out when there is no setup to run. */
   exportHint?: ReactNode;
 }) {
+  // One read for the view: switching harness keeps it, a new key reads again.
+  const catalogue = useCatalogue(keyId);
   const [agent, setAgentState] = useState<CodingAgentId>(remembered);
   const setAgent = (id: CodingAgentId) => {
     setAgentState(id);
@@ -138,7 +142,7 @@ export function AgentSetup({ token, allowedModels, keyPanel, exportHint }: {
         </label>
       </div>
       {/* A new harness starts on its own first method and model. */}
-      <AgentSetupFor key={agent} agent={agent} token={token} allowedModels={allowedModels} keyPanel={keyPanel} exportHint={exportHint} />
+      <AgentSetupFor key={agent} agent={agent} catalogue={catalogue} token={token} allowedModels={allowedModels} keyPanel={keyPanel} exportHint={exportHint} />
     </div>
   );
 }
@@ -160,14 +164,15 @@ export function AgentTiles({ onOpen }: { onOpen(agent: CodingAgentId): void }) {
 }
 
 /** One harness's setup: the model, the key, then what to copy. */
-export function AgentSetupFor({ agent, token, allowedModels, keyPanel, exportHint }: {
+export function AgentSetupFor({ agent, catalogue, token, allowedModels, keyPanel, exportHint }: {
   agent: CodingAgentId;
+  /** The catalogue as the view read it for its key (`useCatalogue`), shared by every harness the view shows. */
+  catalogue: CatalogueState;
   token: string | null;
   allowedModels: readonly string[] | null;
   keyPanel: ReactNode;
   exportHint?: ReactNode;
 }) {
-  const catalogue = useCatalogue();
   // While loading, or when the catalogue could not be read, the setup names a placeholder to fill in.
   const rows = catalogue.status === 'loaded' ? catalogue.rows : null;
   const modelId = useId();

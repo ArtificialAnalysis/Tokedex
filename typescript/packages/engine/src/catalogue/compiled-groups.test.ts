@@ -2078,9 +2078,9 @@ describe('compiled member behavior admission', () => {
   // the Group binds the wide domain, and the narrow member is skipped, not
   // approximated, for the effort it lacks. The narrow member is authored
   // first, so a skip that spent an attempt would leave the wide one unreached.
-  function narrowerHost() {
+  function narrowerHost(hosts: Readonly<Record<string, readonly string[]>> = { narrow: ['low', 'high', 'max'], wide: ['low', 'medium', 'high', 'max'] }) {
     const wide = 'test.reasoning.wide';
-    const narrow = 'test.reasoning.narrow';
+    const domainOf = (id: string) => id === 'wide' ? wide : `test.reasoning.${id}`;
     const registry = behaviorRegistry(wide);
     const { contentDigest: _behaviorDigest, revision: _behaviorRevision, ...behavior } = registry;
     const behaviors = BehaviorContractRegistrySnapshotSchema.parse(sealArtifact('behavior-contract-registry-snapshot.v1', {
@@ -2088,7 +2088,8 @@ describe('compiled member behavior admission', () => {
       parameterDomains: [
         ...registry.parameterDomains.filter((domain) => domain.parameterDomainId !== wide),
         { parameterDomainId: wide, parameterId: 'reasoning.effort', bindingScope: { kind: 'unscoped' }, domain: { kind: 'enum', values: ['low', 'medium', 'high', 'max'] } },
-        { parameterDomainId: narrow, parameterId: 'reasoning.effort', bindingScope: { kind: 'unscoped' }, domain: { kind: 'enum', values: ['low', 'high', 'max'] } },
+        ...Object.entries(hosts).filter(([id]) => id !== 'wide').map(([id, values]) => (
+          { parameterDomainId: domainOf(id), parameterId: 'reasoning.effort', bindingScope: { kind: 'unscoped' as const }, domain: { kind: 'enum' as const, values: [...values] } })),
       ],
     }));
     const tenant = syntheticTenant(true, wide);
@@ -2097,10 +2098,10 @@ describe('compiled member behavior admission', () => {
       catalogue: syntheticCatalogue(wide),
       tenantConfiguration: TenantConfigurationSchema.parse(sealArtifact('tenant-configuration.v1', {
         ...configuration,
-        deployments: [['narrow', narrow], ['wide', wide]].map(([deploymentId, domain]) => ({ ...tenant.deployments[0]!, deploymentId,
-          behaviorSelections: [{ operationId: 'chat.completions', bindings: behaviorBindings(true, domain) }],
+        deployments: Object.keys(hosts).map((deploymentId) => ({ ...tenant.deployments[0]!, deploymentId,
+          behaviorSelections: [{ operationId: 'chat.completions', bindings: behaviorBindings(true, domainOf(deploymentId)) }],
         })),
-        deploymentGroups: tenant.deploymentGroups.map((group) => ({ ...group, deploymentIds: ['narrow', 'wide'] })),
+        deploymentGroups: tenant.deploymentGroups.map((group) => ({ ...group, deploymentIds: Object.keys(hosts) })),
       })),
       adapterRegistry: adapterRegistry(wide), behaviorContractRegistry: behaviors,
       projectionContractRegistry: projectionRegistry(wide), routingStrategyRegistry: routingRegistry(),
@@ -2127,6 +2128,26 @@ describe('compiled member behavior admission', () => {
 
 
 
+
+  it('offers a setup default the efforts the members not fixed at max share, and keeps the shared efforts', () => {
+    const profile = (hosts: Readonly<Record<string, readonly string[]>>, isReady?: (id: string) => boolean) =>
+      narrowerHost(hosts)(undefined, isReady).engine.all()[0]!.clientProfile!;
+    const mixed = { first: ['low', 'high', 'max'], second: ['low', 'medium', 'high', 'max'], fixed: ['max'] };
+    const all = profile(mixed);
+    assert.deepEqual([all.reasoningEfforts, all.sharedReasoningEfforts, all.setupReasoningEfforts], [['low', 'medium', 'high', 'max'], ['max'], ['low', 'high', 'max']]);
+    // With only the member fixed at max enabled, there is nothing else to pick from.
+    const alone = profile(mixed, (id) => id === 'fixed');
+    assert.deepEqual([alone.reasoningEfforts, alone.sharedReasoningEfforts, alone.setupReasoningEfforts], [['max'], undefined, undefined]);
+    // The other members share only max, so the setup keeps the shared efforts.
+    const onlyMax = profile({ first: ['low', 'medium', 'max'], second: ['high', 'max'], fixed: ['max'] });
+    assert.deepEqual([onlyMax.sharedReasoningEfforts, onlyMax.setupReasoningEfforts], [['max'], undefined]);
+    // A member fixed at another effort keeps its shared effort for setups.
+    const fixedMedium = profile({ first: ['low', 'medium', 'high', 'max'], fixed: ['medium'] });
+    assert.deepEqual([fixedMedium.sharedReasoningEfforts, fixedMedium.setupReasoningEfforts], [['medium'], undefined]);
+    // Members that share nothing narrow nothing to max: the setup has no shared effort to replace.
+    const disjoint = profile({ first: ['low', 'medium', 'high'], fixed: ['max'] });
+    assert.deepEqual([disjoint.sharedReasoningEfforts, disjoint.setupReasoningEfforts], [[], undefined]);
+  });
 
   it('fails an effort the only admitting host cannot serve, with no approximation and no dispatch to the narrower host', async () => {
     const run = narrowerHost();
@@ -9592,6 +9613,8 @@ describe('provider key pools', () => {
         const { engine, built } = keyedEngine(keyedGroups(), testCandidateAuthentication(pool, log));
         await engine.respond(ADDRESS, REQUEST, executionContext());
         assert.deepEqual(log.signed, ['B:k1']);
+        assert.deepEqual(engine.admittingDeploymentIds(ADDRESS, REQUEST), ['A', 'B']);
+        assert.deepEqual(engine.admittingDeploymentIds(ADDRESS, REQUEST, {}), ['B']);
         assert.deepEqual(built, ['B'], 'no provider is built for the deployment without a usable key');
         everywhere.value = true;
         await assert.rejects(() => engine.respond(ADDRESS, REQUEST, executionContext()), (error: unknown) => error instanceof CompiledGroupError

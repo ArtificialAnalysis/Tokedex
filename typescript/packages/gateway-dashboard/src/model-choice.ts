@@ -92,6 +92,8 @@ export interface CatalogueClientProfile {
   readonly reasoningEfforts: readonly string[];
   /** The efforts every member admits, where fewer than `reasoningEfforts`: what a setup sends. */
   readonly sharedReasoningEfforts?: readonly string[];
+  /** What the members other than those fixed at max share, where those narrow the shared efforts. */
+  readonly setupReasoningEfforts?: readonly string[];
   readonly reasoningSummaries?: readonly string[];
   readonly reasoningModes: readonly string[];
   readonly toolNamespaceModes?: readonly ('strict' | 'best_effort')[];

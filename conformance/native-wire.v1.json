@@ -767,6 +767,9 @@
                     "$ref": "#/$defs/ResponseMcpTool"
                   },
                   {
+                    "$ref": "#/$defs/ResponseWebSearchTool"
+                  },
+                  {
                     "type": "object",
                     "properties": {
                       "type": {
@@ -776,9 +779,6 @@
                           },
                           {
                             "const": "file_search"
-                          },
-                          {
-                            "const": "web_search"
                           },
                           {
                             "const": "web_search_preview"
@@ -1887,6 +1887,9 @@
                     "$ref": "#/$defs/ResponseMcpTool"
                   },
                   {
+                    "$ref": "#/$defs/ResponseWebSearchTool"
+                  },
+                  {
                     "type": "object",
                     "properties": {
                       "type": {
@@ -1896,9 +1899,6 @@
                           },
                           {
                             "const": "file_search"
-                          },
-                          {
-                            "const": "web_search"
                           },
                           {
                             "const": "web_search_preview"
@@ -6186,6 +6186,33 @@
       "required": [
         "type",
         "server_label"
+      ],
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      }
+    },
+    "ResponseWebSearchTool": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "web_search"
+        },
+        "external_web_access": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": false
+            },
+            {
+              "const": true
+            }
+          ]
+        }
+      },
+      "required": [
+        "type"
       ],
       "additionalProperties": {
         "$ref": "#/$defs/JsonValue"

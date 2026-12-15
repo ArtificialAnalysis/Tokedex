@@ -1571,6 +1571,12 @@
         [
           "chat.completions",
           "google.generate-content.create",
+          "behavior.google.generate-content.google-search.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "google.generate-content.create",
           "basic-response",
           {}
         ],

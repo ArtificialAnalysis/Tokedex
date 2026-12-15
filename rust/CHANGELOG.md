@@ -5,10 +5,14 @@ This changelog tracks notable changes to the Tokedex Rust SDK. It follows
 
 ## [Unreleased]
 
-- **Breaking:** Embedded routing now refuses requests when a route cannot
-  preserve hosted web search, including cached search in `best_effort`. Use
-  a compatible model, connect to a gateway that can translate the request,
-  or turn off search in the client if it offers that option.
+- **Breaking:** Embedded routing refuses hosted search before dispatch when
+  a route cannot preserve or translate it. Under `best_effort`, approved
+  Gemini routes can translate automatic Responses searches to Google Search.
+  This can send queries to the public web and incur fees. The fidelity report
+  discloses when cached search becomes live. Use `strict` for cache-only search.
+- Embedded Chat Completions now preserves custom tools, named choices and
+  matching results through buffered and streaming requests. Translating a
+  custom tool to a string-input function requires best-effort fidelity.
 - Workload identity federation for OpenAI, Anthropic and Azure. Declare an identity
   source with `RouterBuilder::identity_source` (a name, the binding it serves
   and an async `read` of the current identity token), and set a principal in

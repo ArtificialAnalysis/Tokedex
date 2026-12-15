@@ -945,7 +945,7 @@ async function addressRoutes(page, view) {
 
 // Keep the popup, MessageChannel, CSP and form real. Answer its one external POST locally.
 async function interceptOptima(page) {
-  const intake = 'https://artificialanalysis.ai/optima/tokedex';
+  const intake = 'https://artificialanalysis.ai/optima-tokedex';
   const requests = [];
   const context = page.context();
   context.on('request', (request) => {

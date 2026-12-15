@@ -355,16 +355,18 @@ export function createLimitsGate(options: LimitsGateOptions): LimitsGateRuntime 
     };
     open.add(entry);
 
+    const blocksUnknownPrice = () => budgets.some((budget) => budget.unknownPrice === 'block');
+
     /** The budget refusals a request's candidates and estimate earn before dispatch. */
     function refuseUnaffordable(candidates: readonly CandidatePrice[], estimate: RequestEstimate): void {
       if (budgets.length === 0) return;
       const best = candidates.map((candidate) => pricesFor(candidate.key, pricer, { at: now })[0]);
-      if (best.some((price) => price === undefined) && budgets.some((budget) => budget.unknownPrice === 'block')) {
+      if (best.some((price) => price === undefined) && blocksUnknownPrice()) {
         throw new LimitRefusal('price_unavailable', 'this model has no known price, and a budget that applies to this key refuses unpriced models; ask the gateway operator to set its price');
       }
       // A hosted tool is billed per call beside the tokens: one a candidate's
       // price does not cover is an unknown price like an unpriced model's.
-      if (hostedTools.length > 0 && best.some((price) => price !== undefined && !pricesHostedTools(price.card, hostedTools)) && budgets.some((budget) => budget.unknownPrice === 'block')) {
+      if (hostedTools.length > 0 && best.some((price) => price !== undefined && !pricesHostedTools(price.card, hostedTools)) && blocksUnknownPrice()) {
         throw new LimitRefusal('price_unavailable', 'a hosted tool this request allows has no known price for this model, and a budget that applies to this key refuses unpriced calls; ask the gateway operator to set its price');
       }
       // Soft: only the output the request asked to allow is priced, at the
@@ -413,6 +415,7 @@ export function createLimitsGate(options: LimitsGateOptions): LimitsGateRuntime 
         take(more);
         slots = [...slots, ...more];
       },
+      get blocksUnknownPrice() { return blocksUnknownPrice(); },
       checkCandidates(candidates: readonly CandidatePrice[], estimate: RequestEstimate): void {
         inputEstimate = Math.max(0, Math.trunc(estimate.inputTokens));
         outputBound = estimate.maxOutputTokens;

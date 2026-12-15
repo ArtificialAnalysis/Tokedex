@@ -39,7 +39,7 @@ import { REASONING_EFFORTS } from '@tokedex/core';
 import { extractToolCallSignature, toolCallSignatureField } from '../shared/tool-call-signature.js';
 import { base64FromUtf8, finite as number, object, string, utf8FromBase64 } from '../shared/wire.js';
 import { responseStatus } from '../shared/termination.js';
-import { ChatWebSearch, isHostedName } from './web-search.js';
+import { chatSearchUsage, ChatWebSearch, isHostedName } from './web-search.js';
 import { foreignAnthropicBetaDegradation, foreignAnthropicBetaFeature, foreignAnthropicBetaIssue, hasForeignAnthropicBetas, hasOtherAnthropicOptions } from '../shared/foreign-anthropic-beta.js';
 import { foreignCacheBreakpointDegradation, foreignCacheBreakpointFeature, foreignCacheBreakpointIssue, hasForeignCacheBreakpoints, withoutBreakpointParts } from '../shared/foreign-cache-breakpoint.js';
 import { unsupportedPdfDetailIssues } from '../shared/file-detail.js';
@@ -1554,10 +1554,12 @@ function decodeChoice(
   const id = context.publicResponseIdFor({ inputIndex: 0, candidateIndex }, providerResponseId);
   const term = termination(choice['finish_reason'], output.some((item) => item.type === 'function_call' || item.type === 'custom_tool_call'), conventions);
   const decodedUsage = usage(rawResponse['usage'], context.profile, conventions);
+  const searchUsage = chatSearchUsage(rawResponse['usage'], conventions);
   const providerExtras = chatProviderExtras(rawResponse, choice);
+  const extensions = providerExtras === undefined ? searchUsage : { ...searchUsage, 'openai.chat': { provider_extras: providerExtras } };
   return {
     response: {
-      ...(providerExtras !== undefined ? { extensions: { 'openai.chat': { provider_extras: providerExtras } } } : {}),
+      ...(extensions !== undefined ? { extensions } : {}),
       id, providerResponseId, object: 'response', provider: context.profile.provider,
       model: typeof rawResponse['model'] === 'string' && rawResponse['model'] !== '' ? rawResponse['model'] : (context.requestModel ?? ''),
       createdAt: number(rawResponse['created']) ?? Math.floor(Date.now() / 1000),
@@ -1654,6 +1656,7 @@ function choiceUsage(state: ChoiceStreamState, profile: ProviderProfile): Usage 
 export function createOpenAiChatStreamDecoder(context: ProviderIngressContext, conventions: OpenAiChatHostConventions = {}): OpenAiChatStreamDecoder {
   const states = new Map<number, ChoiceStreamState>();
   let latestUsage: Usage | undefined;
+  let searchUsage: CanonicalResponse['extensions'];
   // DigitalOcean sends one complete usage report per server-side tool round,
   // all under the same completion id. These are per-round totals.
   const usageAccumulator = completeUsageAccumulator(conventions.webSearchTool === 'orchestrated'
@@ -1764,6 +1767,7 @@ export function createOpenAiChatStreamDecoder(context: ProviderIngressContext, c
       const out: ModelStreamEvent[] = [];
       if (wire['usage'] !== undefined && wire['usage'] !== null) {
         latestUsage = usageAccumulator.apply(rawUsage(object(wire['usage'], '$.usage'), conventions));
+        searchUsage = chatSearchUsage(wire['usage'], conventions) ?? searchUsage;
       }
       const choices = wire['choices'];
       if (!Array.isArray(choices)) return out;
@@ -1908,6 +1912,7 @@ export function createOpenAiChatStreamDecoder(context: ProviderIngressContext, c
         const response: CanonicalResponse = {
           id: state.responseId, providerResponseId: state.providerResponseId, object: 'response', provider: context.profile.provider,
           model: state.model, createdAt: state.createdAt, completedAt: Math.floor(Date.now() / 1000), status, output,
+          ...(searchUsage !== undefined ? { extensions: searchUsage } : {}),
           ...(responseUsage !== undefined ? { usage: responseUsage } : {}), termination: finalTermination,
         };
         const type = status === 'failed' ? 'response.failed' : status === 'incomplete' ? 'response.incomplete' : 'response.completed';

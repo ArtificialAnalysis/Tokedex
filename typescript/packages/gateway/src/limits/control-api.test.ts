@@ -868,6 +868,66 @@ async function settleUnpriced(harness: AccessHarness, requestId: string, admitte
 }
 
 describe('control API: pricing calls made with no price', () => {
+  it('refuses to preview or apply a token-only price when all the calls used hosted search', async () => {
+    const harness = await accessHarness();
+    try {
+      await settleUnpriced(harness, 'search', T0, { usageDetail: { toolCalls: { web_search: 2 } } });
+      const price = { input: '1', output: '2' };
+      const set = await call(harness, 'POST', '/control/v1/pricing/overrides', MASTER, { ...UNPRICED_MODEL, price, applyToUnpriced: true });
+      assert.equal(set.status, 201);
+      const saved = set.body['repriced'] as Body;
+      assert.deepEqual([saved['calls'], saved['unpricedCalls']], [0, 1]);
+      const [row] = (await call(harness, 'GET', '/control/v1/pricing/unpriced', MASTER)).body['data'] as Body[];
+      const reprice = (dryRun: boolean) => call(harness, 'POST', '/control/v1/pricing/unpriced/reprice', MASTER, { ...UNPRICED_MODEL, dryRun });
+      const preview = await reprice(true);
+      const apply = await reprice(false);
+      assert.deepEqual([row?.['uncoveredCalls'], preview.status, apply.status], [1, 400, 400]);
+      assert.deepEqual([row?.['price'], code(preview), code(apply)], [null, 'validation_failed', 'validation_failed']);
+      assert.deepEqual(await actions(harness), ['price_override.set']);
+
+      const updated = await call(harness, 'POST', '/control/v1/pricing/overrides', MASTER, { ...UNPRICED_MODEL, price: { ...price, toolCalls: { web_search: '0.01' } } });
+      assert.equal(updated.status, 200);
+      for (const dryRun of [true, false]) {
+        const result = await reprice(dryRun);
+        assert.deepEqual([result.status, result.body['calls'], result.body['unpricedCalls'], (result.body['cost'] as Body)['amount']], [200, 1, 0, '2.020000']);
+      }
+    } finally {
+      await harness.close();
+    }
+  });
+
+  it('counts coverage separately for calls on the same route with different hosted tools or missing usage', async () => {
+    const harness = await accessHarness();
+    try {
+      harness.runtime.limits.ledger.settle({
+        settlementId: 'missing:1', kind: 'attempt', admittedAt: T0, settledAt: T0, scopes: [{ kind: 'org', id: 'org_default' }],
+        costNanoUsd: 0, pricing: 'unpriced', ...UNPRICED_MODEL,
+      });
+      await settleUnpriced(harness, 'text', T0 - DAY);
+      await settleUnpriced(harness, 'zero', T0, { usageDetail: { toolCalls: { web_search: 0 } } });
+      await settleUnpriced(harness, 'search', T0, { usageDetail: { toolCalls: { web_search: 1 } } });
+      await settleUnpriced(harness, 'both', T0, { usageDetail: { toolCalls: { web_search: 1, file_search: 2 } } });
+      const price = { input: '1', output: '2' };
+      const set = await call(harness, 'POST', '/control/v1/pricing/overrides', MASTER, { ...UNPRICED_MODEL, price });
+      assert.equal(set.status, 201);
+      const [row] = (await call(harness, 'GET', `/control/v1/pricing/unpriced?since=${new Date(T0).toISOString()}`, MASTER)).body['data'] as Body[];
+      assert.deepEqual([row?.['calls'], row?.['uncoveredCalls'], row?.['price'] === null], [4, 3, false]);
+      for (const dryRun of [true, false]) {
+        const result = await call(harness, 'POST', '/control/v1/pricing/unpriced/reprice', MASTER, { ...UNPRICED_MODEL, dryRun });
+        assert.deepEqual([result.status, result.body['calls'], result.body['unpricedCalls'], (result.body['cost'] as Body)['amount']], [200, 2, 3, '4.000000']);
+      }
+      const updated = await call(harness, 'POST', '/control/v1/pricing/overrides', MASTER, {
+        ...UNPRICED_MODEL, price: { ...price, toolCalls: { web_search: '0' } }, applyToUnpriced: true,
+      });
+      const repriced = updated.body['repriced'] as Body;
+      assert.deepEqual([repriced['calls'], repriced['unpricedCalls'], (repriced['cost'] as Body)['amount']], [1, 2, '2.000000']);
+      const [left] = (await call(harness, 'GET', '/control/v1/pricing/unpriced', MASTER)).body['data'] as Body[];
+      assert.deepEqual([left?.['calls'], left?.['uncoveredCalls'], left?.['price']], [2, 2, null]);
+    } finally {
+      await harness.close();
+    }
+  });
+
   it('lists calls made with no price by upstream model, and prices them once at the price set later, in the windows they were made', async () => {
     const harness = await accessHarness();
     try {

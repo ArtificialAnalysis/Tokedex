@@ -9,7 +9,7 @@ export interface DashboardAssets {
 
 // Only this fixed, empty page may submit a form outside the gateway. There
 // is no endpoint on the gateway that accepts or stores the reviewed text.
-const optimaIntake = "https://artificialanalysis.ai/optima/tokedex";
+const optimaIntake = "https://artificialanalysis.ai/optima-tokedex";
 const optimaPage = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Opening Optima · Tokedex | Artificial Analysis</title>

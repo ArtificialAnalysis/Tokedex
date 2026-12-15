@@ -59,7 +59,7 @@ describe("createDashboardApp", () => {
     assert.equal(page.headers.get("cross-origin-opener-policy"), "same-origin");
     assert.equal(page.headers.get("cache-control"), "no-store");
     assert.equal(page.headers.get("referrer-policy"), "no-referrer");
-    const target = "https://artificialanalysis.ai/optima/tokedex";
+    const target = "https://artificialanalysis.ai/optima-tokedex";
     assert.equal(page.headers.get("content-security-policy")?.split("form-action ")[1], target);
     assert.ok((await page.text()).includes(`method="post" action="${target}"`));
     for (const route of ["/", "/playground/", "/optima-transfer.js"]) {

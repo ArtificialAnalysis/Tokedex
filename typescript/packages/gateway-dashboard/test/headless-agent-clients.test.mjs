@@ -65,10 +65,15 @@ async function runGeneratedSetup(agent, client, api, efforts, rankedRouter = fal
   const dialect = CLIENT_DIALECTS[api];
   const profile = { maxToolDefinitions: client.maxToolDefinitions, providerDialectIds: [rankedRouter ? CLIENT_DIALECTS.chat : dialect], reasoningEfforts: efforts, reasoningModes: [], fidelityModes: ['strict'], maxOutputTokens: MAX_OUTPUT_TOKENS, contextWindowTokens: 32768, ...profileOverrides };
   const kimiChat = agent === 'kimi-code' && api === 'chat';
-  const catalogue = [{ id: MODEL, ...(rankedRouter || kimiChat ? { kind: 'model-group' } : {}),
-    clientDialects: kimiChat ? [dialect, CLIENT_DIALECTS.messages] : [dialect],
-    clientProfiles: kimiChat ? { [dialect]: { ...profile, supportsScopedChatCaching: true }, [CLIENT_DIALECTS.messages]: profile } : { [dialect]: profile },
-  }];
+  // Pi selects Messages on translated routers with no Chat route and no
+  // support for automatic summaries on the sibling Responses route.
+  const piMessages = agent === 'pi' && api === 'messages';
+  const translated = { ...profile, providerDialectIds: [CLIENT_DIALECTS.chat] };
+  const clientProfiles = piMessages ? { [dialect]: translated, [CLIENT_DIALECTS.responses]: translated }
+    : kimiChat ? { [dialect]: { ...profile, supportsScopedChatCaching: true }, [CLIENT_DIALECTS.messages]: profile }
+      : { [dialect]: profile };
+  const catalogue = [{ id: MODEL, ...(rankedRouter || kimiChat || piMessages ? { kind: 'model-group' } : {}),
+    clientDialects: Object.keys(clientProfiles), clientProfiles }];
   const models = { chat: null, responses: null, messages: null, [api]: MODEL };
   // Without the key on the page, as a key's Connect tab shows it: every setup reads TOKEDEX_API_KEY.
   const setup = agentSetup(agent, { origin: provider.origin, models, token: null, catalogue });
@@ -130,6 +135,14 @@ for (const [agent, client] of Object.entries(AGENTS)) {
       const efforts = agent === 'kimi-code' && api === 'chat' ? [] : EFFORTS;
       const { toolTurns } = await runGeneratedSetup(agent, client, api, efforts, rankedRouter);
       for (const { body } of toolTurns) assert.equal(requestedEffort(api, body), rankedRouter || efforts.length === 0 ? undefined : EFFORT);
+      if (agent === 'pi' && api === 'messages') {
+        for (const { body, headers } of toolTurns) {
+          assert.equal(body.thinking.type, 'adaptive');
+          assert.ok(offeredTools(body).length > 1);
+          assert.match(headers['anthropic-beta'], /fine-grained-tool-streaming/);
+          assert.ok(body.tools.every(tool => !('eager_input_streaming' in tool)));
+        }
+      }
       if (agent === 'opencode') assert.ok(toolTurns.every(({ body }) => offeredTools(body).length > 1), 'the default agent retains its coding tools');
     });
   }

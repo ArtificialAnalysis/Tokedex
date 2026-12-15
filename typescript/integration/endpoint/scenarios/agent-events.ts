@@ -439,25 +439,29 @@ function finalClientAnswer(agent: string, events: readonly JsonValue[]) {
   return undefined;
 }
 
+function plainAnswer(text: string) {
+  return visibleToolAnswer(text).replace(/\\+_/gu, "_").replace(/[*`]/gu, "");
+}
+
+function uuidAnswer(text: string, receipt: string) {
+  const plain = plainAnswer(text);
+  const ids = plain.match(
+    /(?<![\da-f])[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?![\da-f])/giu,
+  );
+  if (!ids?.includes(receipt) || !containsResult(plain, receipt))
+    return "missing";
+  return ids.every((id) => id === receipt) ? "match" : "conflict";
+}
+
 function answersToolPrompt(
   text: string,
   reading: EvidenceReading,
   receipt?: string,
 ) {
   if (reading === "scripted") return isPostToolAnswer(text);
-  const plain = visibleToolAnswer(text)
-    .replace(/\\+_/gu, "_")
-    .replace(/[*`]/gu, "");
-  if (reading === "uuid") {
-    const ids = plain.match(
-      /(?<![\da-f])[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?![\da-f])/giu,
-    );
-    return (
-      receipt !== undefined &&
-      containsResult(plain, receipt) &&
-      ids?.every((id) => id === receipt) === true
-    );
-  }
+  if (reading === "uuid")
+    return receipt !== undefined && uuidAnswer(text, receipt) === "match";
+  const plain = plainAnswer(text);
   if (receipt === undefined) {
     if (!plain.includes(TOOL_MARKER)) return false;
   } else {
@@ -662,6 +666,7 @@ export {
   renderedText,
   visibleToolAnswer,
   answersToolPrompt,
+  uuidAnswer,
   boundedClientEvidence,
   clientLimitationEvidence,
   claudeAgentEvidence,

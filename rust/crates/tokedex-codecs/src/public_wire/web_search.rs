@@ -74,7 +74,7 @@ pub fn hosted_search_path(body: &Value) -> Option<String> {
     None
 }
 
-/// Embedded codecs can currently carry hosted search only on native Responses.
+/// Refuse hosted search on paths without an admitted native binding or translation.
 pub fn refuse_hosted_search(body: &Value) -> Result<(), RouterError> {
     if let Some(path) = hosted_search_path(body) {
         return Err(crate::canonical::unsupported(&path, UNSUPPORTED_SEARCH));

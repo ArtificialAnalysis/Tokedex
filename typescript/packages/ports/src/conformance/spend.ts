@@ -381,18 +381,38 @@ export function describeSpendStoreConformance(label: string, factory: SpendStore
         conformanceAttempt('u5:0', { ...unpriced, model: 'gamma-1', usageDetail: { providerApiId: 'acme.chat' } }),
         conformanceAttempt('u6:0', { ...unpriced, model: 'gamma-1' }),
       ]);
-      const zero = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheCreationInputTokens: 0, cacheCreationLongInputTokens: 0, reasoningOutputTokens: 0 };
+      const zero = { tools: [], inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheCreationInputTokens: 0, cacheCreationLongInputTokens: 0, reasoningOutputTokens: 0 };
       const settled = ADMITTED + 2_000;
       assert.deepEqual(await store.unpricedUsage({}), [
-        { provider: 'acme', model: 'alpha-1', deploymentId: 'acme-alpha', calls: 1, estimatedCalls: 0, ...zero, firstSettledAt: settled, lastSettledAt: settled },
-        { provider: 'acme', model: 'beta-1', calls: 1, estimatedCalls: 0, ...zero, outputTokens: 4, firstSettledAt: settled, lastSettledAt: settled },
-        { provider: 'acme', model: 'beta-1', deploymentId: 'acme-beta', calls: 2, estimatedCalls: 1, ...zero, inputTokens: 15, outputTokens: 2, cachedInputTokens: 1, firstSettledAt: settled, lastSettledAt: ADMITTED + 9_000 },
-        { provider: 'acme', model: 'gamma-1', calls: 1, estimatedCalls: 0, ...zero, firstSettledAt: settled, lastSettledAt: settled },
-        { provider: 'acme', model: 'gamma-1', providerApiId: 'acme.chat', calls: 1, estimatedCalls: 0, ...zero, firstSettledAt: settled, lastSettledAt: settled },
+        { provider: 'acme', model: 'alpha-1', deploymentId: 'acme-alpha', hasUsage: false, calls: 1, estimatedCalls: 0, ...zero, firstSettledAt: settled, lastSettledAt: settled },
+        { provider: 'acme', model: 'beta-1', hasUsage: true, calls: 1, estimatedCalls: 0, ...zero, outputTokens: 4, firstSettledAt: settled, lastSettledAt: settled },
+        { provider: 'acme', model: 'beta-1', deploymentId: 'acme-beta', hasUsage: true, calls: 2, estimatedCalls: 1, ...zero, inputTokens: 15, outputTokens: 2, cachedInputTokens: 1, firstSettledAt: settled, lastSettledAt: ADMITTED + 9_000 },
+        { provider: 'acme', model: 'gamma-1', hasUsage: false, calls: 1, estimatedCalls: 0, ...zero, firstSettledAt: settled, lastSettledAt: settled },
+        { provider: 'acme', model: 'gamma-1', providerApiId: 'acme.chat', hasUsage: false, calls: 1, estimatedCalls: 0, ...zero, firstSettledAt: settled, lastSettledAt: settled },
       ]);
       assert.deepEqual((await store.unpricedUsage({ model: 'alpha-1' })).map((group) => group.model), ['alpha-1']);
       assert.deepEqual((await store.unpricedUsage({ provider: 'other' })), []);
       assert.deepEqual((await store.unpricedUsage({ since: ADMITTED + 5_000 })).map((group) => group.calls), [1]);
+    }));
+
+    it('groups unpriced calls by the hosted tools used, regardless of order and count', () => withStore(async (store) => {
+      const unpriced = { pricing: 'unpriced' as const, costNanoUsd: 0, provider: 'acme', model: 'beta-1' };
+      const attempt = { ...unpriced, usage: { inputTokens: 10 } };
+      await store.apply([
+        conformanceAttempt('missing:0', unpriced),
+        conformanceAttempt('plain:0', attempt),
+        conformanceAttempt('zero:0', { ...attempt, usageDetail: { toolCalls: { web_search: 0 } } }),
+        conformanceAttempt('web:0', { ...attempt, usageDetail: { toolCalls: { web_search: 1 } } }),
+        conformanceAttempt('both:0', { ...attempt, usageDetail: { toolCalls: { web_search: 1, file_search: 2 } } }),
+        conformanceAttempt('both:1', { ...attempt, usageDetail: { toolCalls: { file_search: 1, web_search: 3 } } }),
+      ]);
+      const groups = await store.unpricedUsage({});
+      assert.deepEqual(groups.map((group) => [group.hasUsage, group.tools, group.calls, group.inputTokens]), [
+        [false, [], 1, 0],
+        [true, [], 2, 20],
+        [true, ['file_search', 'web_search'], 2, 20],
+        [true, ['web_search'], 1, 10],
+      ]);
     }));
 
     it('sums long cache writes from complete TTL breakdowns without counting the same call twice', () => withStore(async (store) => {

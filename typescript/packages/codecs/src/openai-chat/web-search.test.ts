@@ -78,7 +78,7 @@ const mimo = { annotations: [{ type: 'url_citation', title, url, summary: 'priva
 function publicChatAnnotations(stream: readonly ModelStreamEvent[], hasClientCall = false) {
   const projector = createOpenAiChatPublicEventProjector(completion);
   const frames = stream.flatMap((event) => projector.project(event));
-  assert.doesNotMatch(JSON.stringify(frames), /private|server_tool_calls/);
+  assert.doesNotMatch(JSON.stringify(frames), /private|server_tool_calls|tokedex\.usage|web_search_usage/);
   assert.equal(JSON.stringify(frames).includes('"tool_calls":'), hasClientCall);
   return frames.flatMap((frame) => 'data' in frame && typeof frame.data === 'object'
     ? (frame.data as { choices: { delta: { annotations?: unknown[] } }[] }).choices.flatMap((choice) => choice.delta.annotations ?? []) : []);
@@ -159,6 +159,43 @@ const firstRound = [
   chunk({ tool_calls: [{ index: 0, function: { arguments: 'ument"}' } }] }),
   chunk({}, 'tool_calls'), usage(10, 11),
 ];
+
+test('MiMo reports search calls independently of pages and citations, without changing public responses', () => {
+  const conventions = { webSearchTool: 'web_search' } as const;
+  const message = { role: 'assistant', content, ...mimo };
+  const report = { ...usage(10, 11).usage, web_search_usage: { tool_usage: 3, page_usage: 7 } };
+  const raw = { ...completion, choices: [{ message, finish_reason: 'stop' }], usage: report };
+  const buffered = decodeOpenAiChatResponse(raw, ingress, conventions);
+  const withExtras = decodeOpenAiChatResponse({ ...raw, provider: 'fixture' }, ingress, conventions);
+  assert.deepEqual(withExtras.responses[0]!.extensions, {
+    'openai.chat': { provider_extras: { provider: 'fixture' } }, 'tokedex.usage': { web_search: 3 },
+  });
+  const decoder = createOpenAiChatStreamDecoder(ingress, conventions);
+  const usageFrame = { ...completion, choices: [], usage: report };
+  const stream = [chunk(message, 'stop'), usageFrame, usageFrame].flatMap((frame) => decoder.decode(frame)).concat(decoder.finish());
+  const terminal = stream.at(-1)!.event;
+  assert.equal(terminal.type, 'response.completed');
+  for (const response of [buffered.responses[0]!, terminal.response]) {
+    assert.deepEqual(response.extensions?.['tokedex.usage'], { web_search: 3 });
+    assert.equal(response.output.filter((item) => item.type === 'web_search_call').length, 1);
+    assert.equal(response.usage?.totalTokens, 21);
+  }
+  const events = stream.flatMap((event) => encodeCanonicalResponsesEvent(event, {
+    dialect: 'openai.responses', clientProfile: 'openai-sdk', endpoint: '/v1/responses', transport: 'sse', fidelityPolicy: 'best_effort',
+  }));
+  assert.doesNotMatch(JSON.stringify([events, encodeOpenAiChatPublicResponse(buffered, completion)]), /tokedex\.usage|web_search_usage/);
+  assert.equal(publicChatAnnotations(stream).length, 1);
+  assert.equal(decodeOpenAiChatResponse(raw, ingress).responses[0]!.extensions, undefined);
+});
+
+test('MiMo preserves zero and ignores absent or malformed search counts', () => {
+  const read = (count: unknown) => decodeOpenAiChatResponse({
+    ...completion, choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }],
+    usage: { web_search_usage: { tool_usage: count, page_usage: 5 } },
+  }, ingress, { webSearchTool: 'web_search' }).responses[0]!.extensions?.['tokedex.usage'];
+  assert.deepEqual(read(0), { web_search: 0 });
+  for (const invalid of [undefined, null, '2', -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) assert.equal(read(invalid), undefined);
+});
 
 test('a resumed assistant alone never confirms an orchestrated search', () => {
   for (const text of [content, 'Search failed.']) {

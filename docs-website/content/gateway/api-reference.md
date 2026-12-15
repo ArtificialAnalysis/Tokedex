@@ -252,7 +252,8 @@ The body must be JSON, or it gets `400` `invalid_json`, and at most 12,000,000 b
 | `background` | `true` returns `400` |
 | `text` | Its `format` is `text`, `json_object`, `json_schema` with `name` and `schema` and optionally `description` and `strict`, `grammar` with `syntax` (`lark` or `regex`) and `definition`, or `python`; another key returns `400` |
 | `top_logprobs` | A number asks for log probabilities; `null` asks for none; another value returns `400` |
-| The other fields of the OpenAI Responses API, such as `instructions`, `tools`, `tool_choice`, `reasoning`, `include` and `max_output_tokens` | Sent to the model |
+| `tools` with `web_search` or `web_search_preview` | `strict` requires native support for the requested [search settings](/gateway/models#check-web-search-support). Under `best_effort`, the gateway can translate automatic search and may use live search for a cached `web_search` request |
+| The other fields of the OpenAI Responses API, such as `instructions`, `tool_choice`, `reasoning`, `include` and `max_output_tokens` | Sent to the model |
 
 A field of the wrong type, such as a string in `temperature`, returns `400`, except a `stream`, `tools` or `instructions` of the wrong type, which the gateway ignores. The operator sets how long responses are kept with `TOKEDEX_CONTINUATION_TTL_SECONDS`.
 
@@ -271,6 +272,7 @@ A field of the wrong type, such as a string in `temperature`, returns `400`, exc
 | `top_logprobs` | Sent to the model with `logprobs: true`; without it, dropped |
 | `stop` | A string or an array of strings; anything else returns `400` |
 | `tools` | `function` and `custom` tools; another type returns `400` |
+| `web_search_options` | Send `{}` at the top level for [web search](/gateway/models#check-web-search-support) with `best_effort` and automatic tool selection. Translation requires the default search settings |
 | `tool_choice` | `auto`, `none`, `required`, or one named function or custom tool; another form returns `400` |
 | `response_format` | `text`, `json_object`, or `json_schema` with a `json_schema.schema`; another type returns `400` |
 | `reasoning_effort` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`; another value returns `400` |
@@ -289,7 +291,7 @@ The gateway ignores a value of the wrong type in `temperature`, `top_p`, `seed`,
 | `stream` | `true` streams the message; a value that is not a boolean returns `400` |
 | `temperature`, `top_p` | Numbers; anything else returns `400` |
 | `stop_sequences` | An array of strings; anything else returns `400` |
-| `tools` | Client tools (`name`, `input_schema`, `description`, `strict`, `cache_control`, `defer_loading`, `eager_input_streaming`). Other providers drop `defer_loading` under `best_effort` (or return `422` under `strict`) and return `422` for `eager_input_streaming`. A tool with a `type`, such as Anthropic's web search, returns `400` |
+| `tools` | Client tools (`name`, `input_schema`, `description`, `strict`, `cache_control`, `defer_loading`, `eager_input_streaming`). Other providers drop `defer_loading` under `best_effort` (or return `422` under `strict`) and return `422` for `eager_input_streaming`. [Supported web search versions](/gateway/models#check-web-search-support) require `best_effort` on a compatible model and return `422` under `strict`. Other `type` values return `400` |
 | `system`, `tool_choice`, `thinking`, `output_config`, `metadata`, `context_management` | Sent to the model. A key inside them that the gateway does not know returns `400` |
 | Any other field, such as `top_k` or `service_tier` | Sent unchanged to a model the gateway reaches over Anthropic's own API. Another model returns `400` |
 

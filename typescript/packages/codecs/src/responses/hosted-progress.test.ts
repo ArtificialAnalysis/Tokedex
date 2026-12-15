@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { IngressRequestContext, ProviderIngressContext } from '@tokedex/core/ir';
 import { createResponsesStreamDecoder, decodeResponsesEvent, decodeResponsesResponse, OPENAI_RESPONSES_PROFILE } from './canonical.js';
-import { encodeCanonicalResponsesEvent } from './public-canonical.js';
+import { encodeCanonicalResponsesEvent, encodeCanonicalResponsesResponse } from './public-canonical.js';
 
 const ingress: ProviderIngressContext = {
   profile: OPENAI_RESPONSES_PROFILE, publicResponseIdFor: () => 'resp_placeholder',
@@ -11,6 +11,29 @@ const publicIngress: IngressRequestContext = {
   dialect: 'openai.responses', clientProfile: 'openai-sdk', endpoint: '/v1/responses',
   transport: 'sse', fidelityPolicy: 'strict', apiVersion: '2026-08-01',
 };
+
+it('keeps provider search totals for billing across buffered and streamed Responses', () => {
+  const base = {
+    id: 'resp_placeholder', object: 'response', created_at: 1, model: 'fixture', status: 'completed',
+    output: [{ id: 'ws_one', type: 'web_search_call', status: 'completed', action: { type: 'search', query: 'example' } }],
+    usage: { input_tokens: 4, output_tokens: 2, total_tokens: 6 },
+  };
+  const publicResponse = encodeCanonicalResponsesResponse(decodeResponsesResponse(base, ingress), publicIngress);
+  for (const count of [0, 3, -1, 0.5, '3', null, Number.MAX_SAFE_INTEGER + 1]) {
+    for (const response of [
+      { ...base, tool_usage: { web_search: { num_requests: count } } },
+      { ...base, usage: { ...base.usage, server_side_tool_usage_details: { web_search_calls: count, x_search_calls: 7 } } },
+    ]) {
+      const expected = count === 0 || count === 3 ? count : undefined;
+      const result = decodeResponsesResponse(response, ingress);
+      assert.equal(result.responses[0]?.extensions?.['tokedex.usage']?.['web_search'], expected);
+      assert.deepEqual(encodeCanonicalResponsesResponse(result, publicIngress), publicResponse);
+      const [event] = decodeResponsesEvent({ type: 'response.completed', sequence_number: 1, response }, ingress);
+      assert.ok(event && 'event' in event && event.event.type === 'response.completed');
+      assert.equal(event.event.response.extensions?.['tokedex.usage']?.['web_search'], expected);
+    }
+  }
+});
 
 it('round-trips recorded web-search progress before action arrives and preserves terminal usage', () => {
   const response = {

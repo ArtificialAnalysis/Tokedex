@@ -78,21 +78,29 @@ Amounts are the gateway's calculation from reported usage and its prices, so rec
 
 ## Prices
 
-A price belongs to one provider's model, in US dollars per million tokens. It is the catalogue price that ships with the gateway release, which changes only when you upgrade; a price set on this gateway, which wins over the catalogue's; or the price of [your own model server](/gateway/custom-models), set with it.
+The gateway prices each provider's model in US dollars per million tokens and adds a fee for each billable use of a hosted tool. For example, two searches on the [direct Claude API](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool#usage-and-pricing) add $0.02 to the token cost. One search can return several results.
+
+One answer can also use several searches. For Azure OpenAI, xAI and Xiaomi MiMo, the gateway uses the provider's reported search count when available. If the provider omits the count, the gateway uses the search actions it can see. MiMo's catalogue fee uses its [overseas rate](https://mimo.mi.com/docs/en-US/price/pay-as-you-go).
+
+For Gemini, the gateway applies the paid rate to the distinct search queries it can see. Your invoice can differ because Google includes a [shared monthly allowance](https://aistudio.google.com/docs/pricing#pricing-for-tools) and can [bill for queries omitted from the response](https://aistudio.google.com/docs/google-search#counting-billed-search-queries).
+
+The gateway uses the catalogue price that ships with your release unless you set your own price. A price you set replaces the **whole** catalogue price, including hosted tool fees.
 
 :::when interface=dashboard
+
+For a model that uses hosted search, switch to the HTTP API instructions to include the search fee. The dashboard price editor sets token and cache rates only.
 
 1. Open **Pricing**, find the model and provider, and choose **Set price** on its row.
 2. Enter **Input ($ per 1M tokens)** and **Output ($ per 1M tokens)**. Under **Prompt caching (optional)**, enter **Cache read**, **Cache write** and **Cache write, 1 hour** where the provider prices them apart; the drawer starts with the model's current rates. Add a **Note (optional)** such as where the price comes from.
 3. Choose **Save price**.
 
-**Price from** on the row now reads **Your price**, and the rates apply from the next request. **Mark as free** makes the model's calls cost nothing, for a model you do not pay per token for, and **Use the default** goes back to the catalogue price. Each needs an organisation Owner or Admin.
+**Price from** on the row now reads **Your price**, and the rates apply from the next request. **Mark as free** sets token rates to zero and removes any hosted tool fees. **Use the default** goes back to the catalogue price. Each needs an organisation Owner or Admin.
 
 :::
 
 :::when interface=http
 
-Pricing overrides use the provider's native model ID, not the public `maker/model` selector sent to inference endpoints. The provider and native model together identify the price being overridden.
+Identify an override by provider and the provider's native model ID. Copy the rates you want to keep from `GET /control/v1/pricing`. Include `price.toolCalls.web_search` as a decimal string in USD per search. Use `"0"` only when the provider charges nothing for search.
 
 ```bash
 curl -sS "$TOKEDEX_URL/control/v1/pricing/overrides" \
@@ -101,16 +109,20 @@ curl -sS "$TOKEDEX_URL/control/v1/pricing/overrides" \
   -d '{
     "provider": "openai",
     "model": "gpt-6-luna",
-    "price": { "input": "0.08", "output": "0.40" },
+    "price": { "input": "0.08", "output": "0.40", "toolCalls": { "web_search": "0.01" } },
     "note": "Negotiated rate"
   }'
 ```
 
-The gateway answers `201` with the `price_override`, and the rates apply from the next request. `price` also takes `cachedInput` (a cache read), `cacheWrite` and `cacheWriteLong` (a cache write kept for an hour). This needs an admin key with the `admin` preset. Send `"free": true` in place of `price` to make the model's calls cost nothing, for a model you do not pay per token for. `DELETE /control/v1/pricing/overrides/openai:gpt-6-luna` goes back to the catalogue price, and `GET /control/v1/pricing` lists each model's `price` and its `source`: `catalogue`, `override`, `deployment`, or `null` when no price is known.
+The gateway answers `201` with the `price_override`, and the rates apply from the next request. `price` also takes `cachedInput` (a cache read), `cacheWrite` and `cacheWriteLong` (a cache write kept for an hour). This needs an admin key with the `admin` preset.
+
+Sending `"free": true` in place of `price` sets token rates to zero and leaves hosted tools unpriced. For free tokens with paid search, set `input` and `output` to `"0"` and include `toolCalls.web_search`.
+
+`DELETE /control/v1/pricing/overrides/openai:gpt-6-luna` goes back to the catalogue price. `GET /control/v1/pricing` lists each model's `price` and its `source` (`catalogue`, `override`, `deployment`, or `null` when no price is known).
 
 :::
 
-Your price replaces the whole catalogue price: a cache read or write rate you leave out is charged at the input rate (an hour-long write at the cache write rate), and tool-call rates you leave out are no longer charged. Spend already recorded keeps the price it was charged at, except calls made with no price: you can [price those](#price-calls-made-with-no-price) once their model has one. Set a price only where your rate differs from the catalogue's, such as a negotiated rate, since it drops the rates you leave out, and record its source in the note so others can check it.
+If you omit a cache rate, the gateway uses the input rate for reads and writes and the ordinary write rate for one-hour writes. If you omit a hosted tool fee and the provider runs that tool, the **entire call** stays unpriced, including its tokens. You can [price those calls](#price-calls-made-with-no-price) once you add the fee.
 
 After an upgrade, check your prices against the new catalogue, because yours keeps winning when the catalogue's changes.
 
@@ -118,13 +130,22 @@ Some catalogue prices vary by time of day (checked in UTC when the request finis
 
 When you add a [model from a provider](/gateway/custom-models#a-model-a-catalogue-provider-serves), set rates or mark it free. The price declared on that model takes precedence over an override for its provider model ID.
 
-While a budget that refuses unknown prices (the default) applies to a key, the key's requests to a model with no price are refused with `403` `price_unavailable` until you set a price or mark it free.
+By default, a budget blocks requests when the model or a hosted tool the request allows has no known price. The gateway returns `403` `price_unavailable` before contacting the provider, even if the model could answer without using the tool. Set the missing rates or remove the tool from the request.
 
 :::when interface=dashboard
 
 A banner on **Pricing** says how many models have no price.
 
 :::
+
+### Assumed search fees
+
+The gateway uses two estimates for budgets and spend reports where the provider hasn't confirmed the search fee for the model.
+
+- **Claude on Azure Foundry** uses $7 per 1,000 searches, based on [Microsoft's Web IQ rate](https://learn.microsoft.com/en-us/web-iq/resources/pricing).
+- **Gemma 4 26B A4B and 31B on Google AI Studio** use $14 per 1,000 distinct search queries visible in the response, based on [Gemini's grounding rate](https://aistudio.google.com/docs/pricing#pricing-for-tools). Input and output tokens remain free. This estimate applies to native GenerateContent `googleSearch` and to search translated from other APIs.
+
+If your invoice shows a different rate, [set your own price](#prices) with both the token rates and the search fee.
 
 ## Price calls made with no price
 
@@ -143,15 +164,15 @@ A model with no price can serve keys whose budgets permit unpriced calls. This i
 2. Choose **Set price** on its row, enter the rates, and keep **Also price the earlier calls with no price** ticked. The drawer uses the rate for one-hour cache writes when the usage records them. Cache writes without a recorded duration use the ordinary cache write rate.
 3. Choose **Save price**. The page says how many calls were priced and what they added to spend.
 
-A model that already has a price, set after its calls were made, shows **Price these calls** instead. It says what they will cost before it charges them. The details of a [model from a provider](/gateway/custom-models#a-model-a-catalogue-provider-serves) also count its calls with no price, and setting its own price there can charge them too.
+When the current price covers all the calls, the row shows **Price these calls** instead. It says what they will cost before it charges them. The details of a [model from a provider](/gateway/custom-models#a-model-a-catalogue-provider-serves) also count its calls with no price, and setting its own price there can charge them too.
 
 :::
 
 :::when interface=http
 
-`GET /control/v1/pricing/unpriced` lists the calls by provider model ID, with `calls`, `usage`, `firstSeenAt`, `lastSeenAt`, the gateway `models` that served them, and the `price` that covers them now, or `null`. In `usage`, `cacheCreationLongInputTokens` counts the subset of `cacheCreationInputTokens` known to have a cache duration of at least one hour. Add `?since=<ISO time>` to list only later calls.
+`GET /control/v1/pricing/unpriced` lists the calls by provider model ID, with `calls`, `usage`, `firstSeenAt`, `lastSeenAt`, the gateway `models` that served them, and a covering `price` or `null`. `uncoveredCalls` counts calls the current rates cannot price. For example, if only the search fee is missing, repricing charges the text-only calls and leaves the calls that used search unpriced. In `usage`, `cacheCreationLongInputTokens` counts the subset of `cacheCreationInputTokens` known to have a cache duration of at least one hour. Add `?since=<ISO time>` to list only later calls.
 
-Send `"applyToUnpriced": true` with an override to price the model's calls with it:
+Send `"applyToUnpriced": true` with an override to price the calls it covers.
 
 ```bash
 curl -sS "$TOKEDEX_URL/control/v1/pricing/overrides" \

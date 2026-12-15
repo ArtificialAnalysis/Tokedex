@@ -10,6 +10,7 @@ import {
 } from "../clients/ordinary-agent.ts";
 
 import { preservationFailure, type SearchWire } from "./search-preservation.ts";
+import { uuidFailureReasons } from "../clients/uuid-rejections.ts";
 import { officialRfc } from "./agent-search.ts";
 import { linkedSearch, lineageDiagnostics } from "./search-lineage.ts";
 import { cellRequestBudget } from "../config/request-budgets.ts";
@@ -50,6 +51,7 @@ const googleRedirect = (url: string) =>
 
 export type AgentReceipt = ClientProof & {
   mode: ProofMode;
+  uuidCallMatched?: true;
   uuidToolRequestId?: string;
   uuidResultRequestId?: string;
   searchRequestId?: string;
@@ -79,7 +81,8 @@ export function attemptTrace(
       searchFacts,
       searchAnswerHash,
       searchLineage,
-      resultUuids,
+      results,
+      calls,
     }) => ({
       ...agentRequest,
       status,
@@ -102,7 +105,14 @@ export function attemptTrace(
           !!client?.searchAnswerHash &&
           searchAnswerHash === client.searchAnswerHash,
       }),
-      returnedUuid: Boolean(resultUuids?.length),
+      toolCalls: calls?.keys.length ?? 0,
+      malformedToolCalls: calls?.malformed ?? 0,
+      toolResults: results?.length ?? 0,
+      returnedUuid: results?.some((r) => r.uuids.length) ?? false,
+      ...(client?.uuid && {
+        matchesExecutedUuid:
+          results?.some((r) => r.uuids.includes(client.uuid!)) === true,
+      }),
     }),
   );
 }
@@ -155,11 +165,7 @@ function providerOutcome(
 // recovered attempt. Client output and upstream errors can echo credentials.
 class ProofFailure extends Error {}
 const clientAssertions = new Set([
-  "Missing execution receipt",
-  "Executed and saved files must match",
-  "Expected a fresh UUID",
-  "Missing successful tool output",
-  "Missing or incorrect final UUID",
+  ...uuidFailureReasons,
   "Missing tool receipt or correct terminal answer",
 ]);
 
@@ -228,7 +234,7 @@ function verifyGatewayTurns(
       answer.terminal === "success",
   );
   const result = turns.findIndex((answer) =>
-    answer.resultUuids?.includes(uuid),
+    answer.results?.some((r) => r.uuids.includes(uuid)),
   );
   if (result < 0)
     throw new ProofFailure(
@@ -236,8 +242,25 @@ function verifyGatewayTurns(
     );
   const offersTools = (answer: TargetAnswer) =>
     (answer.agentRequest?.tools ?? 0) > 0;
-  const uuidToolRequestId = turns.slice(0, result).find(offersTools)
-    ?.agentRequest?.requestId;
+  // Later requests often repeat the full history. Bind the first observed
+  // execution output to one earlier call on this API, never to a tool list.
+  const matching = turns[result]!.results!.filter((r) =>
+    r.uuids.includes(uuid),
+  );
+  const id = matching[0]?.key;
+  const prior = turns.slice(0, result);
+  const calls = prior.flatMap(
+    (turn) => turn.calls?.keys.filter((k) => k === id).map(() => turn) ?? [],
+  );
+  const uuidToolRequestId =
+    id &&
+    matching.length === 1 &&
+    calls.length === 1 &&
+    offersTools(calls[0]!) &&
+    !prior.some((turn) => turn.results?.some((r) => r.key === id)) &&
+    turns[result]!.results!.filter((r) => r.key === id).length === 1
+      ? calls[0]!.agentRequest?.requestId
+      : undefined;
   const uuidResultRequestId = turns[result]?.agentRequest?.requestId;
   if (
     !uuidToolRequestId ||
@@ -245,7 +268,7 @@ function verifyGatewayTurns(
     uuidToolRequestId === uuidResultRequestId
   )
     throw new ProofFailure(
-      "Missing completed tool request before the UUID tool result",
+      "Missing unique matching call before the UUID tool result",
     );
   if (
     turns.some(
@@ -253,7 +276,11 @@ function verifyGatewayTurns(
     )
   )
     throw new ProofFailure("Tool choice was not automatic");
-  return { uuidToolRequestId, uuidResultRequestId };
+  return {
+    uuidToolRequestId,
+    uuidResultRequestId,
+    uuidCallMatched: true as const,
+  };
 }
 
 function citationFidelity(
@@ -358,6 +385,7 @@ export async function runCodingAgentPair(
     context,
     failureOf,
     outgoingFor,
+    searchUnitsFor,
     cachedTargets,
     cachedOnlyTargets,
     execute = runOrdinaryAgent,
@@ -374,6 +402,7 @@ export async function runCodingAgentPair(
     cachedTargets?: ReadonlySet<string>;
     cachedOnlyTargets?: ReadonlySet<string>;
     outgoingFor?: (id: string) => readonly SearchWire[] | undefined;
+    searchUnitsFor?: (id: string) => number | undefined;
     failureOf: (requestId: string) => GatewayRequest["error"];
     execute?: typeof runOrdinaryAgent;
     mode?: ProofMode;
@@ -392,7 +421,7 @@ export async function runCodingAgentPair(
       cellRequestBudget(SCENARIO),
       undefined,
       pair.provider ? [pair.provider] : undefined,
-      true,
+      pair.agent,
     );
     const late = AbortSignal.timeout(attemptMs);
     let clientProof: ClientProof | undefined;
@@ -402,7 +431,7 @@ export async function runCodingAgentPair(
       const proof = await spendRequestBudget(budget, () =>
         execute(setup, mode, receipt, budget.baseUrl, context.apiKey, signal),
       );
-      if (mode === "search") clientProof = proof;
+      clientProof = proof;
       const serving = budget
         .answers()
         .filter(
@@ -461,6 +490,13 @@ export async function runCodingAgentPair(
         pair.agent === "codex" && pair.router === true,
       );
       if (lost) throw new ProofFailure(lost);
+      if (searchReceipt?.searchRequestId && searchUnitsFor) {
+        const turn = requests.find(
+          (r) => r.requestId === searchReceipt.searchRequestId,
+        );
+        const observed = searchUnitsFor(searchReceipt.searchRequestId);
+        if (turn && observed !== undefined) turn.observedSearchUnits = observed;
+      }
       observe?.({
         ...proof,
         ...uuidReceipt,

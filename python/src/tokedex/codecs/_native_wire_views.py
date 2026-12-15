@@ -275,7 +275,8 @@ NativeResponseRequest = TypedDict(
                 Union[
                     "NativeFunctionTool",
                     "NativeResponseMcpTool",
-                    "NativeResponseRequestToolsVariant1ItemVariant2",
+                    "NativeResponseWebSearchTool",
+                    "NativeResponseRequestToolsVariant1ItemVariant3",
                 ]
             ],
         ],
@@ -333,14 +334,13 @@ NativeResponseRequestConversationVariant2 = TypedDict(
     total=False,
 )
 
-NativeResponseRequestToolsVariant1ItemVariant2 = TypedDict(
-    "NativeResponseRequestToolsVariant1ItemVariant2",
+NativeResponseRequestToolsVariant1ItemVariant3 = TypedDict(
+    "NativeResponseRequestToolsVariant1ItemVariant3",
     {
         "type": Required[
             Union[
                 Literal["custom"],
                 Literal["file_search"],
-                Literal["web_search"],
                 Literal["web_search_preview"],
                 Literal["computer"],
                 Literal["computer_use_preview"],
@@ -494,7 +494,8 @@ NativeResponseObject = TypedDict(
                 Union[
                     "NativeFunctionTool",
                     "NativeResponseMcpTool",
-                    "NativeResponseObjectToolsVariant1ItemVariant2",
+                    "NativeResponseWebSearchTool",
+                    "NativeResponseObjectToolsVariant1ItemVariant3",
                 ]
             ],
         ],
@@ -776,14 +777,13 @@ NativeResponseObjectIncompleteDetailsVariant1 = TypedDict(
     total=False,
 )
 
-NativeResponseObjectToolsVariant1ItemVariant2 = TypedDict(
-    "NativeResponseObjectToolsVariant1ItemVariant2",
+NativeResponseObjectToolsVariant1ItemVariant3 = TypedDict(
+    "NativeResponseObjectToolsVariant1ItemVariant3",
     {
         "type": Required[
             Union[
                 Literal["custom"],
                 Literal["file_search"],
-                Literal["web_search"],
                 Literal["web_search_preview"],
                 Literal["computer"],
                 Literal["computer_use_preview"],
@@ -2423,6 +2423,15 @@ NativeResponseMcpTool = TypedDict(
         "connector_id": str,
         "authorization": str,
         "headers": "NativeReadonly4",
+    },
+    total=False,
+)
+
+NativeResponseWebSearchTool = TypedDict(
+    "NativeResponseWebSearchTool",
+    {
+        "type": Required[Literal["web_search"]],
+        "external_web_access": Union[None, Literal[False], Literal[True]],
     },
     total=False,
 )

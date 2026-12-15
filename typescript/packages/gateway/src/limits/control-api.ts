@@ -12,7 +12,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Context, Hono } from 'hono';
 import { GatewayError } from '@tokedex/engine';
-import { SpendFloorError, spendWindowStart, type ObservabilityWriteStore, type SpendCounter, type SpendCountersRequest, type SpendModelCounter, type SpendModelCountersRequest, type SpendScope, type SpendSettlement } from '@tokedex/ports';
+import { SpendFloorError, spendWindowStart, type ObservabilityWriteStore, type SpendCounter, type SpendCountersRequest, type SpendModelCounter, type SpendModelCountersRequest, type SpendScope, type SpendSettlement, type SpendUnpricedGroup } from '@tokedex/ports';
 import {
   AccessApiError,
   BUDGET_WINDOWS,
@@ -54,10 +54,9 @@ import type { AccessService } from '../access/service.js';
 import type { AccessTx } from '../access/contract/tx.js';
 import { budgetReadResource, budgetResource, deniedModelsIn, keyWorkspace, personalKeyHolder, redactMoney, workspaceRolesOf, type DeploymentPrice } from '../access/workspaces/index.js';
 import type { ControllerCatalogue } from '../control-plane/controller.js';
-import { FREE_PRICE, compilePriceCard, isFreeCard, parsePriceCardInput, type PriceCardInput } from '@tokedex/provider-configuration/pricing';
+import { FREE_PRICE, HOSTED_TOOLS, compilePriceCard, isFreeCard, parsePriceCardInput, pricesHostedTools, type PriceCardInput } from '@tokedex/provider-configuration/pricing';
 import { modelDenied } from '../auth/access-types.js';
 import { pricesFor } from '../pricing/price-usage.js';
-import type { PriceKey } from '../pricing/types.js';
 import { budgetScope, creditBeyondCounted } from './limits-tx.js';
 import {
   BUDGET_KIND,
@@ -812,8 +811,12 @@ export function createLimitsControlApi(options: LimitsControlOptions): LimitsCon
       await Promise.race([ledger.flush(), new Promise<void>((resolve) => { timer = setTimeout(resolve, QUEUED_WAIT_MS); })]).finally(() => clearTimeout(timer));
     }
 
-    /** The price that covers a group of unpriced calls now, as a call of it would be priced. */
-    const priceNow = (group: PriceKey, sources: RepriceSources) => pricesFor(repriceKey(group, sources), sources.pricer, { at: sources.at })[0];
+    /** As at settlement, only the winning card can cover the tools actually used. */
+    const priceNow = (group: SpendUnpricedGroup, sources: RepriceSources) => {
+      if (!group.hasUsage) return undefined;
+      const best = pricesFor(repriceKey(group, sources), sources.pricer, { at: sources.at })[0];
+      return best !== undefined && pricesHostedTools(best.card, HOSTED_TOOLS.filter((tool) => group.tools.includes(tool))) ? best : undefined;
+    };
 
     // Calls recorded with no price, by upstream model: what a price set now
     // could still charge. Counts and tokens only, so `pricing.read` reads them.
@@ -832,7 +835,7 @@ export function createLimitsControlApi(options: LimitsControlOptions): LimitsCon
         const reached = (catalogue?.reach ?? []).filter((entry) => entry.deploymentIds.some((id) => deploymentIds.includes(id))).map((entry) => entry.id);
         const sum = (field: 'calls' | 'estimatedCalls' | 'inputTokens' | 'outputTokens' | 'cachedInputTokens' | 'cacheCreationInputTokens' | 'cacheCreationLongInputTokens' | 'reasoningOutputTokens') =>
           held.reduce((total, group) => total + group[field], 0);
-        // A deployment, or ProviderApi, of the model may have a price while another has none: the calls of each are told apart.
+        // Coverage can differ by route and by the hosted tools each call used.
         const prices = held.map((group) => priceNow(group, sources));
         const price = prices.find((found) => found !== undefined);
         const uncoveredCalls = held.reduce((total, group, index) => total + (prices[index] === undefined ? group.calls : 0), 0);
@@ -863,20 +866,21 @@ export function createLimitsControlApi(options: LimitsControlOptions): LimitsCon
      * now, as one audited change whose ledger write is its durable part. A
      * preview prices nothing.
      */
-    async function reprice(principal: ControlPrincipal, provider: string, model: string, dryRun: boolean): Promise<RepriceOutcome> {
+    async function reprice(principal: ControlPrincipal, provider: string, model: string, mode: 'preview' | 'apply' | 'afterOverride'): Promise<RepriceOutcome> {
       // Calls this replica settled a moment ago may still be queued: write them
       // first, waiting at most a couple of seconds, so they are found and priced.
       await settleQueued();
       const sources = repriceSources(options.catalogue());
-      const run = () => repriceUnpriced({ store: spend, ledger, sources, provider, model, dryRun, onRepriced: fillTraceCosts });
+      const run = () => repriceUnpriced({ store: spend, ledger, sources, provider, model, dryRun: mode === 'preview', onRepriced: fillTraceCosts });
       // Nothing to price is no change, and a model no price covers yet is refused before one is journaled.
       const groups = await spend.unpricedUsage({ provider, model });
-      if (groups.length === 0) return { calls: 0, estimatedCalls: 0, costNanoUsd: 0, unpricedCalls: 0, workspaceIds: [] };
       if (groups.every((group) => priceNow(group, sources) === undefined)) {
         const calls = groups.reduce((total, group) => total + group.calls, 0);
-        throw invalid('model', `no price covers ${provider} ${model} yet, so none of its ${calls} calls with no price were priced; set a price first`);
+        // An override has already committed. Report what it left uncovered without rejecting the save.
+        if (calls === 0 || mode === 'afterOverride') return { calls: 0, estimatedCalls: 0, costNanoUsd: 0, unpricedCalls: calls, workspaceIds: [] };
+        throw invalid('model', `no price covers any of the ${calls} unpriced calls to ${provider} ${model}. Check the rates for tokens and any hosted tools used.`);
       }
-      if (dryRun) return run();
+      if (mode === 'preview') return run();
       let outcome: RepriceOutcome | undefined;
       await service.mutate(principal, {
         action: 'price_override.reprice',
@@ -909,7 +913,7 @@ export function createLimitsControlApi(options: LimitsControlOptions): LimitsCon
       if (typeof provider !== 'string' || provider === '' || typeof model !== 'string' || model === '') throw invalid('provider', 'name the provider and upstream model whose calls to price');
       if (body['dryRun'] !== undefined && typeof body['dryRun'] !== 'boolean') throw invalid('dryRun', 'dryRun is true or false');
       const dryRun = body['dryRun'] === true;
-      const outcome = await reprice(principal, provider, model, dryRun);
+      const outcome = await reprice(principal, provider, model, dryRun ? 'preview' : 'apply');
       return send(c, { object: 'unpriced_reprice', provider, model, dryRun, ...repricedView(principal, outcome) });
     });
 
@@ -932,7 +936,7 @@ export function createLimitsControlApi(options: LimitsControlOptions): LimitsCon
         plan: (tx) => tx.pricing.setPriceOverride({ provider: target.provider as string, model: target.model as string, price, ...(body['note'] === undefined ? {} : { note: parseNote(body['note']) }) }),
       }, mutateOptions());
       // The calls this model served with no price, priced now at the price it has from here on.
-      const repriced = body['applyToUnpriced'] === true ? repricedView(principal, await reprice(principal, target.provider as string, target.model as string, false)) : undefined;
+      const repriced = body['applyToUnpriced'] === true ? repricedView(principal, await reprice(principal, target.provider as string, target.model as string, 'afterOverride')) : undefined;
       return send(c, { ...overrideView(override), ...(repriced === undefined ? {} : { repriced }) }, existed ? 200 : 201);
     };
 

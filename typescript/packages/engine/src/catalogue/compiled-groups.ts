@@ -787,6 +787,12 @@ export interface CompiledClientProfile {
    * a failover; one of the others reaches only the members that admit it.
    */
   readonly sharedReasoningEfforts?: readonly string[];
+  /**
+   * For a coding-agent setup's default only: the efforts the members other
+   * than those fixed at `max` share, where members fixed at `max` narrow
+   * `sharedReasoningEfforts`. Routing never reads it.
+   */
+  readonly setupReasoningEfforts?: readonly string[];
   readonly reasoningModes: readonly string[];
   /** Summary values admitted by every serving member, omitted when none are shared. */
   readonly reasoningSummaries?: readonly string[];
@@ -1463,9 +1469,15 @@ function computedGroupClientProfile(group: CompiledPublicGroup, profileMembers: 
     && !routing.whenUnavailableGroupId && !routing.fallbackRules.length;
   const reasoningSummaries = sharedParameterValues('reasoning.summary');
   // The Group offers every effort some member admits; a request goes only to the members that admit its effort.
-  const memberEfforts = new Set(operations.flatMap((entry) => deploymentEfforts(approved, entry)));
+  const memberEffortSets = operations.map((entry) => deploymentEfforts(approved, entry));
+  const memberEfforts = new Set(memberEffortSets.flat());
   const reasoningEfforts = parameterValues(operation.effectiveBehaviorBindings, 'reasoning.effort').filter((effort) => memberEfforts.has(effort));
   const sharedEfforts = sharedParameterValues('reasoning.effort');
+  // Where members fixed at max narrow the shared efforts to max, a setup's default may pick from what the others share.
+  const fixedAtMax = (efforts: readonly string[]) => efforts.length === 1 && efforts[0] === 'max';
+  const setupEfforts = fixedAtMax(sharedEfforts) && memberEffortSets.some(fixedAtMax) && !memberEffortSets.every(fixedAtMax)
+    ? sharedValues([parameterValues(operation.effectiveBehaviorBindings, 'reasoning.effort'), ...memberEffortSets.filter((efforts) => !fixedAtMax(efforts))])
+    : sharedEfforts;
   const providerHosted = profileMembers.some(({ binding }) => approvedProviderHosted(binding));
   const toolSearch = members.every((member) => member.operations.find((entry) => entry.operationId === operation.operationId)!.effectiveBehaviorBindings
     .some(({ behaviorContractId }) => approved.behaviorContracts.get(behaviorContractId)?.capabilityId === 'tools.tool-search'));
@@ -1474,6 +1486,7 @@ function computedGroupClientProfile(group: CompiledPublicGroup, profileMembers: 
     ...(noFunctionTools ? { functionTools: false as const } : {}),
     reasoningEfforts: clientEffortValues(reasoningEfforts, group.group.clientDialectId, providerHosted),
     ...(sharedEfforts.length === reasoningEfforts.length ? {} : { sharedReasoningEfforts: clientEffortValues(sharedEfforts, group.group.clientDialectId, providerHosted) }),
+    ...(setupEfforts.length === 0 || sameJson(setupEfforts, sharedEfforts) ? {} : { setupReasoningEfforts: clientEffortValues(setupEfforts, group.group.clientDialectId, providerHosted) }),
     reasoningModes: sharedParameterValues('reasoning.mode'),
     ...(reasoningSummaries.length === 0 ? {} : { reasoningSummaries }),
     ...toolNamespaceProfile(groupToolNamespaceModes(group, profileMembers)),
@@ -5629,7 +5642,7 @@ function projectUnsupportedToolFamilies(
           feature: 'hosted web search', source: translateCache ? 'cached_search' : group.group.clientDialectId,
           target: translateCache ? 'live_search' : 'provider_web_search',
           reason: translateCache
-            ? 'The provider may query the live web instead of a cache. Only available queries and sources can be returned.'
+            ? 'The provider may query the public web instead of a cache and incur fees. Only available queries and sources can be returned.'
             : 'The provider runs its own web search. Dynamic filtering, rankings, citations and available source details may differ.',
         };
         degradations.push(loss);
@@ -6472,11 +6485,12 @@ export class CompiledGroupConfiguration {
   /**
    * The members of the DeploymentGroup serving a request (a capability route
    * may change it) whose own bindings admit it, by the predicate routing uses,
-   * before credential readiness and health. It dispatches nothing. A request
+   * before health checks. Passing a scope also checks credential readiness
+   * and provider access. It dispatches nothing. A request
    * the Group itself refuses admits none.
    */
-  admittingDeploymentIds(address: CompiledPublicAddress, request: CanonicalResponseRequest): readonly string[] {
-    const target = this.resolve(address, request);
+  admittingDeploymentIds(address: CompiledPublicAddress, request: CanonicalResponseRequest, scope?: CompiledDiscoveryContext): readonly string[] {
+    const target = this.resolve(address, request, scope);
     if (!(target instanceof CompiledPublicGroup)) throw new CompiledGroupError('member admission reads a DeploymentGroup, not a ModelGroup');
     let prepared: CanonicalResponseRequest;
     try {
@@ -6485,7 +6499,9 @@ export class CompiledGroupConfiguration {
       if (!admissionRefusal(error)) throw error;
       return Object.freeze([]);
     }
-    return Object.freeze(this.#capableMembers(target, prepared).map((member) => member.deploymentId));
+    return Object.freeze(this.#capableMembers(target, prepared)
+      .filter((member) => scope === undefined || this.#discoverable(scope, target.tenantId, member.binding.deployment))
+      .map((member) => member.deploymentId));
   }
 
   #pinnedProviders: ReadonlySet<string> | undefined;
@@ -9671,8 +9687,8 @@ export class CompiledGroupEngine {
     return this.#configuration.resolve(address, request, scope);
   }
 
-  admittingDeploymentIds(address: CompiledPublicAddress, request: CanonicalResponseRequest): readonly string[] {
-    return this.#configuration.admittingDeploymentIds(address, request);
+  admittingDeploymentIds(address: CompiledPublicAddress, request: CanonicalResponseRequest, scope?: CompiledDiscoveryContext): readonly string[] {
+    return this.#configuration.admittingDeploymentIds(address, request, scope);
   }
 
   modelGroups(scope?: CompiledDiscoveryContext): readonly CompiledModelGroupInventory[] {

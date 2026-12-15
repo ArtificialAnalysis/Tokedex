@@ -58,7 +58,10 @@ class Response(WireModel):
         None,
         list[
             Union[
-                WireFunctionTool, WireResponseMcpTool, WireResponseObjectToolsVariant1ItemVariant2
+                WireFunctionTool,
+                WireResponseMcpTool,
+                WireResponseWebSearchTool,
+                WireResponseObjectToolsVariant1ItemVariant3,
             ]
         ],
     ] = None
@@ -528,13 +531,19 @@ class WireResponseMcpTool(WireModel):
 WireReadonly4: TypeAlias = dict[str, str]
 
 
-class WireResponseObjectToolsVariant1ItemVariant2(WireModel):
-    """Generated native ResponseObjectToolsVariant1ItemVariant2 value."""
+class WireResponseWebSearchTool(WireModel):
+    """Generated native ResponseWebSearchTool value."""
+
+    type: Literal["web_search"]
+    external_web_access: Union[None, Literal[False], Literal[True]] = None
+
+
+class WireResponseObjectToolsVariant1ItemVariant3(WireModel):
+    """Generated native ResponseObjectToolsVariant1ItemVariant3 value."""
 
     type: Union[
         Literal["custom"],
         Literal["file_search"],
-        Literal["web_search"],
         Literal["web_search_preview"],
         Literal["computer"],
         Literal["computer_use_preview"],
@@ -1913,7 +1922,9 @@ WireFunctionTool.model_rebuild()
 
 WireResponseMcpTool.model_rebuild()
 
-WireResponseObjectToolsVariant1ItemVariant2.model_rebuild()
+WireResponseWebSearchTool.model_rebuild()
+
+WireResponseObjectToolsVariant1ItemVariant3.model_rebuild()
 
 WireResponseObjectToolChoiceVariant4.model_rebuild()
 

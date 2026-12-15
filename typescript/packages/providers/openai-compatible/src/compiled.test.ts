@@ -257,11 +257,11 @@ describe('compiled OpenAI-compatible client', () => {
   });
 
   it('sends one leading system message only for an operation that binds it', async () => {
-    const run = async (effectiveBehaviorBindings: readonly { behaviorContractId: string }[]) => {
+    const run = async (effectiveBehaviorBindings: readonly { behaviorContractId: string }[], providerId = 'parasail') => {
       const bodies: Record<string, unknown>[] = [];
       const provider = createCompiledOpenAiCompatibleClient({
         requestGuard: () => {},
-        providerId: 'parasail', baseUrl: 'https://host.test', authorize: staticRequestAuthorizer({ type: 'bearer', header: 'Authorization' }, () => 'test-placeholder'),
+        providerId, baseUrl: 'https://host.test', authorize: staticRequestAuthorizer({ type: 'bearer', header: 'Authorization' }, () => 'test-placeholder'),
         reviewedHost: true,
         operation: { operationId: 'chat.completions', effectiveBehaviorBindings },
         fetch: async (_input, init) => {
@@ -273,14 +273,19 @@ describe('compiled OpenAI-compatible client', () => {
         model: 'host-model', instructions: 'Be brief.',
         input: [{ type: 'message', role: 'user', content: 'Hi' }, { type: 'message', role: 'system', content: 'Use the tools.' }],
       };
+      if (effectiveBehaviorBindings.length > 0) assert.equal(provider.analyzeRequest!(request, 'strict').fidelity, 'unsupported');
       const codes = provider.analyzeRequest!(request, 'best_effort').degradations.map((loss) => loss.code);
       await provider.invoke!(request, { ...context(provider), fidelity: { ...context(provider).fidelity, policy: 'best_effort' } });
       return { codes, messages: bodies[0]!['messages'] };
     };
-    assert.deepEqual(await run([{ behaviorContractId: 'behavior.chat.leading-system-message.v1' }]), {
+    const expected = {
       codes: ['provider.degradation.openai.non_leading_instruction_hoisted'],
       messages: [{ role: 'system', content: 'Be brief.' }, { role: 'user', content: 'Hi\n\nUse the tools.' }],
-    });
+    };
+    const binding = [{ behaviorContractId: 'behavior.chat.leading-system-message.v1' }];
+    assert.deepEqual(await run(binding), expected);
+    // A route-specific template overrides the host default of merging only the initial instructions.
+    assert.deepEqual(await run(binding, 'wafer'), expected);
     assert.deepEqual(await run([]), {
       codes: [],
       messages: [{ role: 'system', content: 'Be brief.' }, { role: 'user', content: 'Hi' }, { role: 'system', content: 'Use the tools.' }],

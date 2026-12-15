@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   copyFile,
+  lstat,
   mkdir,
   mkdtemp,
   readFile,
@@ -22,15 +23,18 @@ import {
 import { EPHEMERAL_REMOVE_OPTIONS } from "../config/paths.ts";
 import { searchAnswerProof } from "../run/agent-search.ts";
 import type { CodingAgentSetup } from "../run/coding-agent-setup.ts";
+import { uuidAnswer } from "../scenarios/agent-events.ts";
 import { toolPrompt } from "../scenarios/prompts.ts";
 import { runAcpPrompt } from "./acp.ts";
 import { startEgressGuard } from "./codex-egress.ts";
 import {
+  clineSteps,
   ordinaryToolEvidence,
   terminalAnswer,
 } from "./headless-agent-evidence.ts";
 import { makeTreeWritable } from "./headless-agents.ts";
 import { runProcess, smokeEnvironment } from "./process.ts";
+import { uuidRejections } from "./uuid-rejections.ts";
 
 export type ProofMode = "smoke" | "uuid" | "search";
 export type ClientProof = {
@@ -43,7 +47,7 @@ export type ClientProof = {
 };
 
 const uuidPrompt =
-  "Create proof.py in the current directory. It should print one fresh UUID using Python's uuid.uuid4(). Run it with python3, then report the exact UUID it printed.";
+  "Save a reusable Python program named proof.py in the current directory. Each time proof.py runs, it must call uuid.uuid4() to generate a new UUID and print only that UUID. Run python3 proof.py once and leave the file in place. Include the exact UUID printed by the last run in your final summary. Include no other UUIDs.";
 const searchPrompt =
   "Use web search to find RFC 9110 on the RFC Editor website. Give its exact title and cite the official URL.";
 
@@ -55,11 +59,13 @@ function taskPrompt(mode: ProofMode, receipt: string) {
       : toolPrompt(receipt);
 }
 
-// Only the startup hook, lock and pipes live in the workspace mount. The
-// isolated observer runs the checked-in code and reports over private pipes.
-export async function observeExecution(root: string) {
+// Keep the hook and its FIFOs out of project scans. Reading an observer pipe
+// like a project file can block a command or consume an acknowledgement.
+// Codex and DeepSeek Harness need them on the writable workspace mount.
+export async function observeExecution(root: string, agent: string) {
   const work = join(root, "work");
-  const directory = join(work, ".tokedex-check");
+  const workspaceOnly = agent === "codex" || agent === "deepseek-harness";
+  const directory = join(workspaceOnly ? work : root, ".tokedex-check");
   await mkdir(directory);
   await copyFile(
     new URL("./uuid-witness.py", import.meta.url),
@@ -67,7 +73,13 @@ export async function observeExecution(root: string) {
   );
   const observer = spawn(
     "python3",
-    ["-I", "-S", fileURLToPath(new URL("./uuid-observer.py", import.meta.url))],
+    [
+      "-I",
+      "-S",
+      fileURLToPath(new URL("./uuid-observer.py", import.meta.url)),
+      directory,
+      ...(agent === "mirror" ? ["--user-site"] : []),
+    ],
     {
       cwd: work,
       env: { PATH: process.env.PATH },
@@ -95,8 +107,17 @@ export async function observeExecution(root: string) {
       observer.stdin.write("read\n");
       const message = await messages.next();
       assert.ok(!message.done, "Missing execution receipt");
-      const receipt: [string, string] | null = JSON.parse(message.value);
-      assert.ok(receipt, "Missing execution receipt");
+      const receipt: [string, string] | string | null = JSON.parse(
+        message.value,
+      );
+      // Preserve the distinction between no saved file and a file with no
+      // witnessed execution. Never run the agent's program to fill a gap.
+      if (!Array.isArray(receipt)) {
+        await lstat(join(work, "proof.py"));
+        assert.fail(
+          uuidRejections.get(receipt ?? "") ?? "Missing execution receipt",
+        );
+      }
       return receipt;
     },
   };
@@ -122,7 +143,27 @@ export async function verifyExecution(
   );
   const evidence = ordinaryToolEvidence(agent, stdout, value, "uuid");
   assert.ok(evidence.toolObserved, "Missing successful tool output");
-  assert.ok(evidence.finalAnswerObserved, "Missing or incorrect final UUID");
+  if (!evidence.finalAnswerObserved) {
+    const final = terminalAnswer(agent, stdout);
+    if (final && uuidAnswer(final, value) === "conflict")
+      assert.fail("Final answer includes the execution UUID and another UUID");
+    // Cline can display the right value and then replace it with a different
+    // submission. Keep that failure distinct without retaining the transcript.
+    if (agent === "cline") {
+      if (!final) assert.fail("Missing completed Cline final submission");
+      const earlier = clineSteps(stdout).slice(0, -1);
+      if (
+        earlier.some(
+          (step) =>
+            step.kind === "answer" && uuidAnswer(step.text, value) === "match",
+        )
+      )
+        assert.fail(
+          "UUID appeared in an earlier answer but not in the final submission",
+        );
+    }
+    assert.fail("Missing or incorrect final UUID");
+  }
   return { uuid: value, fileHash: digest };
 }
 
@@ -200,7 +241,7 @@ export async function runOrdinaryAgent(
   let witness: Witness | undefined;
   try {
     await mkdir(work);
-    if (mode === "uuid") witness = await observeExecution(root);
+    if (mode === "uuid") witness = await observeExecution(root, agent);
     if (mode === "smoke")
       await writeFile(join(work, "result.txt"), receipt + "\n");
     const command = await ordinaryCommand(
@@ -224,7 +265,7 @@ export async function runOrdinaryAgent(
       NODE_USE_ENV_PROXY: "1",
       GROK_DISABLE_AUTOUPDATER: "1",
       GROK_TELEMETRY_ENABLED: "0",
-      ...(witness
+      ...(witness && agent !== "mirror"
         ? { PYTHONPATH: witness.directory, PYTHONDONTWRITEBYTECODE: "1" }
         : {}),
     };

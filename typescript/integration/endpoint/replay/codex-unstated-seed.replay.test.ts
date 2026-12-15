@@ -43,7 +43,7 @@ test("the UUID observer receives the executed file and output inside ordinary Co
   const home = join(root, ".codex");
   await mkdir(home);
   await mkdir(join(root, "work"));
-  const witness = await observeExecution(root);
+  const witness = await observeExecution(root, "codex");
   onTestFinished(witness.close);
   const script = "import uuid; print(uuid.uuid4())";
   await writeFile(join(witness.work, "proof.py"), script);

@@ -869,3 +869,54 @@ fn responses_carry_bedrock_reasoning_in_named_envelopes_and_read_them_back() {
         assert!(decode_responses_request(&replay).is_err(), "{empty}");
     }
 }
+
+#[test]
+fn chat_custom_tools_keep_their_choice_grammar_and_history_by_call_id() {
+    let body = json!({
+        "model":"fixture",
+        "tools":[{"type":"custom","custom":{"name":"edit","format":{"type":"grammar","grammar":{"syntax":"lark","definition":"start: WORD"}}}}],
+        "tool_choice":{"type":"custom","custom":{"name":"edit"}},
+        "messages":[
+            {"role":"assistant","content":null,"tool_calls":[
+                {"id":"a","type":"custom","custom":{"name":"previous","input":"  one\nλ"}},
+                {"id":"b","type":"function","function":{"name":"edit","arguments":"{}"}}
+            ]},
+            {"role":"tool","tool_call_id":"b","content":"second"},
+            {"role":"tool","tool_call_id":"a","content":"first"}
+        ]
+    });
+    let request = serde_json::to_value(decode_chat_request(&body).unwrap()).unwrap();
+    assert_eq!(
+        request["toolChoice"],
+        json!({"type":"custom","name":"edit"})
+    );
+    assert_eq!(
+        request["tools"][0],
+        json!({"type":"custom","name":"edit","format":{"type":"grammar","syntax":"lark","definition":"start: WORD"}})
+    );
+    let input = &request["input"];
+    assert_eq!(input[0]["type"], "custom_tool_call");
+    assert_eq!(input[0]["name"], "previous");
+    assert_eq!(input[0]["input"], "  one\nλ");
+    assert_eq!(input[1]["type"], "function_call");
+    assert_eq!(input[2]["type"], "function_call_output");
+    assert_eq!(input[3]["type"], "custom_tool_call_output");
+    assert_eq!(input[3]["callId"], "a");
+}
+
+#[test]
+fn chat_refuses_malformed_custom_calls_and_ambiguous_or_reversed_results() {
+    let call = json!({"role":"assistant","content":null,"tool_calls":[{"id":"a","type":"custom","custom":{"name":"edit","input":"hello"}}]});
+    let result = json!({"role":"tool","tool_call_id":"a","content":"done"});
+    let function = json!({"role":"assistant","content":null,"tool_calls":[{"id":"a","type":"function","function":{"name":"other","arguments":"{}"}}]});
+    let mut malformed = call.clone();
+    malformed["tool_calls"][0]["custom"]["input"] = json!({});
+    for messages in [
+        json!([call, function]),
+        json!([function, call]),
+        json!([result, call]),
+        json!([malformed]),
+    ] {
+        assert!(decode_chat_request(&json!({"model":"fixture","messages":messages})).is_err());
+    }
+}

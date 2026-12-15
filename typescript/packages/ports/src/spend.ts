@@ -175,13 +175,17 @@ export interface SpendUnpricedQuery {
   readonly model?: string;
 }
 
-/** The unpriced attempts of one upstream model on one deployment (or none) and ProviderApi (or none). */
+/** Unpriced attempts on the same route that need the same rates to be priced. */
 export interface SpendUnpricedGroup extends SpendTokenSums {
   readonly provider: string;
   readonly model: string;
   readonly deploymentId?: string;
   /** `SpendUsageDetail.providerApiId`. */
   readonly providerApiId?: string;
+  /** An attempt without recorded usage cannot be priced. */
+  readonly hasUsage: boolean;
+  /** Hosted tools with positive call counts, sorted by id. */
+  readonly tools: readonly string[];
   readonly calls: number;
   /** Those whose usage is the meter's estimate. */
   readonly estimatedCalls: number;
@@ -291,7 +295,8 @@ export interface SpendStore {
   }): Promise<readonly SpendSettlement[]>;
   /**
    * Attempts held as unpriced that name their upstream provider and model,
-   * summed by provider, model, deployment and ProviderApi, in that order.
+   * summed by provider, model, deployment, ProviderApi, usage presence and
+   * hosted tools used, in that order.
    */
   unpricedUsage(query: SpendUnpricedQuery): Promise<readonly SpendUnpricedGroup[]>;
   /** One upstream model's unpriced attempts, by settlement id. */

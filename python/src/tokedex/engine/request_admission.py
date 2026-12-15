@@ -189,7 +189,12 @@ def is_cached_search(tool: Json) -> bool:
 
 
 def required_tool_capabilities(
-    request: Json, families: Sequence[Json], *, native_responses: bool, capabilities: Set[str]
+    request: Json,
+    families: Sequence[Json],
+    *,
+    native_responses: bool,
+    capabilities: Set[str],
+    translated_search: bool = False,
 ) -> tuple[dict[str, str], bool]:
     """Admit tool families and collect capabilities plus the function-tool requirement."""
     required: dict[str, str] = {}
@@ -244,6 +249,9 @@ def required_tool_capabilities(
 
     declared: list[Json] = request.get("tools") or []
     for index, tool in enumerate(declared):
+        # A reviewed translation carries this declaration without a native Responses binding.
+        if translated_search and tool == {"type": "web_search"}:
+            continue
         admit_declaration(tool, f"$.tools[{index}]")
     for index, item in enumerate(items(request)):
         kind = item["type"]

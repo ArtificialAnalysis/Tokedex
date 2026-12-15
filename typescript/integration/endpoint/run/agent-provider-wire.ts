@@ -1,5 +1,9 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { isRecord } from "../clients/types.ts";
+import {
+  observeProviderSearch,
+  type SearchObservation,
+} from "./provider-search-units.ts";
 import type { SearchWire } from "./search-preservation.ts";
 
 type Tool = Record<string, unknown>;
@@ -110,27 +114,43 @@ function tokenExchange(
 // Bind every transport attempt (including fallback) to its inbound request.
 // Helpers can overlap and complete out of order. Keep only fixed labels,
 // never provider URLs, headers, prompts, function arguments or search terms.
+type Observation = {
+  outgoing: SearchWire[];
+  billing?: SearchObservation;
+};
+
 export class AgentProviderWire {
-  private readonly active = new AsyncLocalStorage<SearchWire[]>();
-  private readonly observations = new Map<string, SearchWire[]>();
+  private readonly active = new AsyncLocalStorage<Observation>();
+  private readonly observations = new Map<string, Observation>();
+  private readonly observeBilling: boolean;
+
+  constructor({ observeBilling = false } = {}) {
+    this.observeBilling = observeBilling;
+  }
 
   observe = async (next: () => Promise<Response>): Promise<Response> => {
-    const outgoing: SearchWire[] = [];
-    const response = await this.active.run(outgoing, next);
+    const turn: Observation = { outgoing: [] };
+    const response = await this.active.run(turn, next);
     const id = response.headers.get("x-tokedex-request-id");
-    if (id) this.observations.set(id, outgoing);
+    if (id) this.observations.set(id, turn);
     return response;
   };
 
-  forRequest = (id: string) => this.observations.get(id);
+  forRequest = (id: string) => this.observations.get(id)?.outgoing;
+  searchUnitsFor = (id: string) => {
+    const billing = this.observations.get(id)?.billing;
+    billing?.finish?.();
+    return billing?.units;
+  };
 
   instrument(
     transport: typeof fetch,
     tokenEndpoints: ReadonlySet<string> = new Set(),
   ): typeof fetch {
     return async (input, init) => {
-      const outgoing = this.active.getStore();
-      if (outgoing && !tokenExchange(input, init, tokenEndpoints)) {
+      const turn = this.active.getStore();
+      if (turn && !tokenExchange(input, init, tokenEndpoints)) {
+        let mode: SearchWire = "unknown";
         try {
           const body: unknown =
             typeof init?.body === "string"
@@ -139,10 +159,24 @@ export class AgentProviderWire {
                   input instanceof Request ? input.clone() : input,
                   init,
                 ).json();
-          outgoing.push(providerSearch(body));
+          mode = providerSearch(body);
         } catch {
-          outgoing.push("unknown");
+          // An unreadable request cannot establish preservation.
         }
+        const attempt = turn.outgoing.push(mode);
+        delete turn.billing;
+        const response = await transport(input, init);
+        // A superseded fallback attempt must never certify the serving one.
+        if (
+          this.observeBilling &&
+          response.ok &&
+          attempt === turn.outgoing.length &&
+          (mode === "cached" || mode === "live")
+        ) {
+          turn.billing = {};
+          return observeProviderSearch(response, turn.billing);
+        }
+        return response;
       }
       return transport(input, init);
     };

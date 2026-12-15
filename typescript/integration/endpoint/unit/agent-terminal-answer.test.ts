@@ -86,6 +86,7 @@ const clients: Record<
         i === answers.length - 1
           ? {
               type: "run_result",
+              finishReason: "completed",
               text: "Submission recorded (verified): " + text,
             }
           : {
@@ -226,6 +227,45 @@ for (const [agent, transcript] of Object.entries(clients)) {
     },
   );
 }
+
+test("Cline cannot promote a progress message or a submission attempt to a completed answer", () => {
+  const progress = clients.cline(uuid, uuid, "final").split("\n").slice(0, -1);
+  const attempt = {
+    type: "agent_event",
+    event: {
+      type: "content_end",
+      contentType: "tool",
+      toolName: "submit_and_exit",
+      output: "Submission recorded: " + uuid,
+    },
+  };
+  const result = { type: "run_result", finishReason: "completed", text: uuid };
+  for (const ending of [
+    [],
+    [{ ...result, text: "" }],
+    [{ ...result, text: { text: uuid } }],
+    [{ ...result, finishReason: "aborted" }],
+    [{ ...result, error: "failed" }],
+    [result, result],
+    [result, attempt],
+  ]) {
+    const output = [...progress, lines(attempt, ...ending)].join("\n");
+    assert.equal(terminalAnswer("cline", output), undefined);
+    assert.equal(ordinaryToolResult("cline", output, uuid), false);
+  }
+  const valid = clients.cline(uuid, uuid);
+  for (const batch of [
+    [null],
+    [{ success: true }],
+    [{ success: true, result: [uuid] }],
+    [{ success: false, result: uuid }],
+    [{ success: "false", result: uuid }],
+  ]) {
+    const tool = JSON.parse(valid.split("\n")[0]!);
+    tool.event.output.push(...batch);
+    assert.equal(ordinaryToolResult("cline", lines(tool, result), uuid), false);
+  }
+});
 
 test("Claude Code ignores reasoning blocks, unrelated results and nested assistant messages", () => {
   const events = clients["claude-code"](number);

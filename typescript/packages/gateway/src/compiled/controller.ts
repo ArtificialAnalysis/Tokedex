@@ -4,10 +4,10 @@
 import { OPERATOR_PROVIDER_ID } from '@tokedex/custom-models';
 import type { CatalogueArtifact } from '@tokedex/provider-configuration';
 import { GatewayError, type CompiledClientProfile } from '@tokedex/engine';
-import type { CatalogueModel, CatalogueModelKind, CatalogueProvider, CatalogueReach, ControllerCatalogue, GatewayController, PreparedMutation } from '../control-plane/controller.js';
+import type { CatalogueModel, CatalogueModelKind, CatalogueProvider, CatalogueReach, CatalogueSetupEfforts, ControllerCatalogue, GatewayController, PreparedMutation } from '../control-plane/controller.js';
 import type { StoreState } from '../config/store-state.js';
 import { providerDisplayNames } from '../control-plane/credential-bindings.js';
-import { createCompiledGatewayApp, trackClose, type CompiledGatewayApp, type CompiledGatewayDeps } from './app.js';
+import { createCompiledGatewayApp, keyAdmitsModel, keyDiscoveryScope, trackClose, type CompiledGatewayApp, type CompiledGatewayDeps, type KeyDiscoveryScope } from './app.js';
 
 /** What the Providers page and a workspace's availability call `operator`: every custom model no reviewed provider's API serves. */
 const CUSTOM_ENDPOINTS = 'Custom endpoints';
@@ -115,6 +115,7 @@ export function createCompiledGatewayController(
         deploymentPrices: fixed.deploymentPrices,
         get reach() { return reach(); },
         get providers() { return providers(); },
+        setupEfforts: (key) => catalogueSetupEfforts(runtime, keyDiscoveryScope(key)).filter((row) => keyAdmitsModel(key, row.id)),
       };
     },
     close: async () => {
@@ -195,12 +196,30 @@ function catalogueModels(runtime: CompiledRuntime): CatalogueModel[] {
       if (!model.clientDialects.includes(entry.clientDialectId)) model.clientDialects.push(entry.clientDialectId);
       const providerHosted = entry.deploymentIds?.some((id) => hostedProviders.has(id));
       if ((kind !== 'custom' || providerHosted === true) && entry.clientProfile !== undefined) {
-        model.clientProfiles[entry.clientDialectId] = entry.clientProfile;
+        model.clientProfiles[entry.clientDialectId] = withoutSetupEfforts(entry.clientProfile);
       }
       models.set(entry.publicModelId, model);
     }
   }
   return [...models].map(([id, { clientDialects, kind, clientProfiles }]) => ({ id, clientDialects, kind, ...(Object.keys(clientProfiles).length === 0 ? {} : { clientProfiles }) }));
+}
+
+/**
+ * Without a key, a setup cannot tell which members its calls reach, so it
+ * keeps the efforts they all share: only a key's view carries the others'.
+ */
+function withoutSetupEfforts(profile: CompiledClientProfile): CompiledClientProfile {
+  if (profile.setupReasoningEfforts === undefined) return profile;
+  const { setupReasoningEfforts: _keyed, ...shared } = profile;
+  return shared;
+}
+
+/** Each reviewed model's setup efforts on each dialect, read under one key's scope, where it has any. */
+function catalogueSetupEfforts(runtime: CompiledRuntime, scope: KeyDiscoveryScope): CatalogueSetupEfforts[] {
+  return [...runtime.discovery(scope), ...runtime.modelGroupDiscovery(scope)].flatMap((entry) => {
+    const efforts = entry.clientProfile?.setupReasoningEfforts;
+    return efforts === undefined ? [] : [{ id: entry.publicModelId, clientDialect: entry.clientDialectId, setupReasoningEfforts: efforts }];
+  });
 }
 
 /** Each enabled, listed model a key may name, served now or not, and what serves it. */

@@ -293,6 +293,18 @@ It never changes a function tool, a tool call's arguments or result, or an ID.
 
 Under `best_effort`, pass [[onFidelityDecision|on_fidelity_decision|on_fidelity_decision]] as the opening sample does and log what it reports, so a dropped field shows in your logs and not only as a different answer.
 
+:::when api=responses
+
+## Web search on Gemini
+
+With `best_effort`, the TypeScript, Python and Rust SDKs can translate OpenAI Responses web search directly to Google Search on supported Gemini models. Use automatic tool selection and `"tools": [{"type": "web_search"}]`. The same request works [through the gateway](/gateway/models#check-web-search-support).
+
+**Use `strict` if search must stay within a cache.** With `best_effort`, even `"external_web_access": false` can become a live search. The SDK reports `provider.degradation.responses.cached_search_as_live_search`. Queries can reach the public web and incur fees. With `strict`, the SDK refuses this translation before sending the request.
+
+To check whether the model searched, look for a completed `web_search_call` with a `search` action in `output`. Check the answer's `url_citation` annotations for sources. The fidelity report tells you how the SDK translated the request.
+
+:::
+
 ## Stop sequences on the Responses API
 
 :::when api=responses

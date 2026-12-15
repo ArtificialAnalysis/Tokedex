@@ -5,6 +5,7 @@ import type {
 import type { CompiledClientProfile } from "@tokedex/engine";
 import type { CatalogueRuntime } from "@tokedex/provider-configuration/catalogue-file";
 import type { ImageFact } from "../clients/compiled-client-review-witness.ts";
+import type { AgentCharge } from "../run/agent-cost.ts";
 import type { AgentProviderWire } from "../run/agent-provider-wire.ts";
 
 export type TargetKind =
@@ -30,8 +31,8 @@ export type TargetOptions = {
   onRequest?: NonNullable<
     Parameters<typeof createCompiledGatewayDepsFromStore>[0]["logger"]
   >;
-  /** Called with what each provider call cost, in USD, where its price is known. */
-  onCost?: (usd: number) => void;
+  /** One terminal provider attempt, including calls without a price or usage. */
+  onCost?: (charge: AgentCharge) => void;
   /** Internal, proxy-only proof projection; not a client routing option. */
   memberProof?: {
     expected: CatalogueRuntime;

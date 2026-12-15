@@ -66,6 +66,9 @@ export interface SpendUnpricedGroupRowValues extends SpendTokenColumns {
   readonly model: string;
   readonly deployment_id: string | null;
   readonly provider_api_id: string | null;
+  readonly has_usage: boolean;
+  /** Comma-separated positive-count tool ids. The id grammar excludes commas. */
+  readonly tools: string;
   readonly calls: number;
   readonly estimated_calls: number;
   readonly cache_creation_long_input_tokens: number;
@@ -228,6 +231,8 @@ export function spendUnpricedGroupFromRow(row: RowAsRead<SpendUnpricedGroupRowVa
     model: String(row.model),
     ...(row.deployment_id === null || row.deployment_id === undefined ? {} : { deploymentId: String(row.deployment_id) }),
     ...(row.provider_api_id === null || row.provider_api_id === undefined ? {} : { providerApiId: String(row.provider_api_id) }),
+    hasUsage: Boolean(row.has_usage),
+    tools: row.tools === '' ? [] : String(row.tools).split(','),
     calls: Number(row.calls),
     estimatedCalls: Number(row.estimated_calls),
     cacheCreationLongInputTokens: Number(row.cache_creation_long_input_tokens),

@@ -405,6 +405,8 @@ const VERSIONED_CONTROL_ROWS: readonly RowInput[] = [
   // checks no permission a personal access token's grants could narrow, so a
   // token, however narrow, would otherwise claim the offer and its one reveal.
   revealing(gated('POST', `${V1}/inference-keys/:keyId/pickup`, 'authenticated', 'inference_key_offer', { principalKinds: ['user'], sessionOnly: true })),
+  // A key's own coding-agent setup efforts: read as the key itself is.
+  gated('GET', `${V1}/inference-keys/:keyId/setup-efforts`, 'inference_keys.read', 'inference_key'),
   {
     method: 'POST',
     pattern: `${V1}/management-keys`,

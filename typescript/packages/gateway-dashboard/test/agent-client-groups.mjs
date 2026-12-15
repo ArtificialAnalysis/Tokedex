@@ -46,8 +46,10 @@ export function replayCases(agent, row, groups, profiles) {
         const declared = profiles.get(groupId);
         assert.ok(declared, groupId);
         // Setups read a Group's shared efforts first, so narrow those to the router's levels.
-        const { sharedReasoningEfforts, ...rest } = declared;
-        setupRow = singleApi(row.id, dialect, { ...rest, reasoningEfforts: (sharedReasoningEfforts ?? declared.reasoningEfforts).filter(level => levels.includes(level)) });
+        const { sharedReasoningEfforts, setupReasoningEfforts, ...rest } = declared;
+        const ranked = efforts => efforts.filter(level => levels.includes(level));
+        setupRow = singleApi(row.id, dialect, { ...rest, reasoningEfforts: ranked(sharedReasoningEfforts ?? declared.reasoningEfforts),
+          ...(setupReasoningEfforts === undefined ? {} : { setupReasoningEfforts: ranked(setupReasoningEfforts) }) });
         if (!codingAgentSupportsModel(agent, setupRow)) continue;
         coverage = 'Group controls';
       }

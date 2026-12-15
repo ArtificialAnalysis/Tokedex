@@ -515,7 +515,13 @@ test("agent evidence pairs each request with its serving deployment in submissio
   });
   const origin = await listenLoopback(server);
   onTestFinished(() => closeServer(server));
-  const budget = await openRequestBudget(origin, 2, undefined, undefined, true);
+  const budget = await openRequestBudget(
+    origin,
+    2,
+    undefined,
+    undefined,
+    "codex",
+  );
   onTestFinished(budget.close);
   const send = async (path: string, input: unknown[] = []) =>
     (
@@ -568,7 +574,7 @@ test("search diagnostics report filter direction without recording the domains",
     2,
     undefined,
     undefined,
-    true,
+    "codex",
   );
   onTestFinished(budget.close);
   for (const key of ["allowed_domains", "blocked_domains"]) {
@@ -629,7 +635,7 @@ test("nested search loss cannot be hidden by a retry or successful fallback", as
     cases.length,
     undefined,
     undefined,
-    true,
+    "codex",
   );
   onTestFinished(budget.close);
   for (const body of cases) {

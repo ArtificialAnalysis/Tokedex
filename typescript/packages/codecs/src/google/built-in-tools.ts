@@ -150,43 +150,96 @@ export function builtInToolOfPart(item: { readonly nativeType: GeminiServerToolP
   return isObject(body) ? builtInToolOfType(body.toolType) : undefined;
 }
 
-function queryCount(value: unknown): number {
-  return Array.isArray(value) ? value.filter((query) => typeof query === 'string' && query !== '').length : 0;
+function searchCall(item: Record<string, unknown>) {
+  if (item.type === 'web_search_call' && isObject(item.extensions)) {
+    const google = item.extensions['google.gemini'];
+    if (isObject(google) && google.toolType === 'GOOGLE_SEARCH_WEB' && isObject(item.action))
+      return { maps: false, queries: item.action.queries };
+  }
+  if (item.type !== 'opaque' || item.dialect !== 'google.gemini' || item.nativeType !== 'toolCall' || !isObject(item.data)) return undefined;
+  const call = item.data.toolCall;
+  if (!isObject(call)) return undefined;
+  const tool = builtInToolOfType(call.toolType);
+  if (tool !== 'googleSearch' && tool !== 'googleMaps') return undefined;
+  return { maps: tool === 'googleMaps', queries: isObject(call.args) ? call.args.queries : undefined };
+}
+
+function nonEmptyQueries(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((query): query is string => typeof query === 'string' && query.trim() !== '') : [];
 }
 
 /**
- * The Google Search or Maps queries one server-side `toolCall` item ran, which
- * a request setting `includeServerSideToolInvocations` gets as its
- * `args.queries`; 0 for any other item. A call naming none ran one.
+ * Google Search bills each distinct non-empty query per request. Grounding
+ * can repeat calls or reveal more queries, and neither source is guaranteed
+ * to show every billed query. Keep the text local to this attempt.
  */
+export function createGeminiQueryTally() {
+  const searched = new Set<string>();
+  const grounded = new Set<string>();
+  const otherCalls = new Map<string, readonly string[]>();
+  let groundedMaps = 0;
+  return {
+    note(item: unknown): boolean {
+      if (!isObject(item)) return false;
+      const call = searchCall(item);
+      if (!call) return false;
+      const id = typeof item.id === 'string' && item.id !== '' ? item.id : `#${otherCalls.size}`;
+      const queries = nonEmptyQueries(call.queries);
+      // Keep the per-call count for Maps and a one-query estimate when
+      // a tool invocation lacks its query list.
+      if (call.maps || !Array.isArray(call.queries) || call.queries.length === 0) {
+        otherCalls.set(id, queries);
+      } else {
+        otherCalls.delete(id);
+        for (const query of queries) searched.add(query);
+      }
+      return true;
+    },
+    noteResponse(response: Pick<CanonicalResponse, 'extensions'>): void {
+      const metadata = response.extensions?.['google.gemini']?.['groundingMetadata'];
+      if (!isObject(metadata)) return;
+      const queries = nonEmptyQueries(metadata.webSearchQueries);
+      const chunks = metadata.groundingChunks;
+      if (Array.isArray(chunks) && chunks.length && chunks.every((chunk) => isObject(chunk) && isObject(chunk.maps))) {
+        groundedMaps = Math.max(groundedMaps, queries.length);
+      }
+      for (const query of queries) grounded.add(query);
+    },
+    count(): number {
+      // Grounding can repeat both Search and Maps queries. The remaining
+      // queries can also account for calls that supplied no query details.
+      const extra = new Set(grounded);
+      for (const query of searched) extra.delete(query);
+      let maps = 0;
+      let unnamed = 0;
+      for (const queries of otherCalls.values()) {
+        if (!queries.length) unnamed++;
+        maps += queries.length;
+        for (const query of queries) extra.delete(query);
+      }
+      return Math.max(groundedMaps, searched.size + maps + Math.max(unnamed, extra.size));
+    },
+  };
+}
+
+/** The query count for a single native or translated Gemini call. */
 export function geminiToolCallQueries(item: unknown): number {
-  // A translated call and its Gemini grounding describe the same queries.
-  // Count it here so billing can take their maximum rather than charging both.
-  if (isObject(item) && item.type === 'web_search_call' && isObject(item.extensions)) {
-    const google = item.extensions['google.gemini'];
-    if (isObject(google) && google.toolType === 'GOOGLE_SEARCH_WEB' && isObject(item.action))
-      return Math.max(1, queryCount(item.action.queries));
-  }
-  if (!isObject(item) || item.type !== 'opaque' || item.dialect !== 'google.gemini' || item.nativeType !== 'toolCall' || !isObject(item.data)) return 0;
-  const call = item.data.toolCall;
-  if (!isObject(call)) return 0;
-  const tool = builtInToolOfType(call.toolType);
-  if (tool !== 'googleSearch' && tool !== 'googleMaps') return 0;
-  return Math.max(1, queryCount(isObject(call.args) ? call.args.queries : undefined));
+  const tally = createGeminiQueryTally();
+  tally.note(item);
+  return tally.count();
 }
 
 /** The Google Search and Maps queries a Gemini response's grounding lists in `webSearchQueries`, whichever tool ran them. */
 export function geminiGroundedQueries(response: Pick<CanonicalResponse, 'extensions'>): number {
-  const metadata = response.extensions?.['google.gemini']?.['groundingMetadata'];
-  return isObject(metadata) ? queryCount(metadata.webSearchQueries) : 0;
+  const tally = createGeminiQueryTally();
+  tally.noteResponse(response);
+  return tally.count();
 }
 
-/**
- * The Google Search and Maps queries a Gemini response ran, which Google
- * bills one by one: those its grounding lists, or those its `toolCall` items
- * name, whichever is more, so a response reporting both is not charged twice.
- */
+/** The visible Google Search and Maps query count for a complete response. */
 export function geminiGroundingQueries(response: Pick<CanonicalResponse, 'output' | 'extensions'>): number {
-  const called = (Array.isArray(response.output) ? response.output : []).reduce((sum, item) => sum + geminiToolCallQueries(item), 0);
-  return Math.max(geminiGroundedQueries(response), called);
+  const tally = createGeminiQueryTally();
+  for (const item of response.output) tally.note(item);
+  tally.noteResponse(response);
+  return tally.count();
 }

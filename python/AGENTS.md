@@ -6,7 +6,7 @@ One `tokedex` distribution with subpackages under `src/tokedex/`: `catalogue`, `
 
 The shared tests in `conformance/` use TypeScript as the behavior reference. A change to shared behavior lands in TypeScript first (root `AGENTS.md`, **Testing Guidelines**); a difference this port keeps on purpose is a `python` skip in `typescript/packages/gateway/src/compiled/parity/skips.fixtures.ts`, not a silent divergence.
 
-Follow the [coding agent compatibility rule](../AGENTS.md#coding-agent-compatibility). The embedded SDK preserves hosted search on reviewed native Responses routes and rejects requests it cannot carry before dispatch, even in `best_effort`. Keep gateway requests intact so the gateway can translate search. Test both modes without changing the client's tools or defaults.
+Follow the [coding agent compatibility rule](../AGENTS.md#coding-agent-compatibility). The embedded SDK preserves hosted search on reviewed native Responses routes. Under `best_effort` it also translates unrestricted Responses search to Google Search when the selected deployment approves that translation. Report cached-to-live conversion and reject requests the route cannot carry before dispatch. Keep gateway requests intact so the gateway can translate search. Test both modes without changing the client's tools or defaults.
 
 ## Catalogue and Generated Files
 

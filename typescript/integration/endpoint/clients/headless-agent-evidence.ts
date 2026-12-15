@@ -13,6 +13,7 @@ import {
   jsonEvents,
   type JsonValue,
 } from "../scenarios/agent-events.ts";
+import { clineCommandResults } from "./cline-command-results.ts";
 import { isRecord } from "./types.ts";
 
 /** What a headless agent's output shows it did, in order. */
@@ -162,28 +163,32 @@ function mirrorSteps(output: string): AgentStep[] {
 }
 
 /**
- * Cline's `--json` events. Cline ends its run with its finish tool,
- * submit_and_exit. A model may answer in that tool's submission or in a text
- * turn before it.
+ * Cline's scripted checks can read a text turn before submit_and_exit.
+ * For ordinary checks only the completed run_result is authoritative.
  */
 function clineSteps(output: string): AgentStep[] {
-  return records(output).flatMap((line) => {
-    if (line.type === "run_result") return answer(line.text);
+  const lines = records(output);
+  const steps = lines.flatMap((line) => {
     const event = isRecord(line.event) ? line.event : {};
     if (event.type !== "content_end") return [];
     if (event.contentType === "text") return answer(event.text);
     if (event.contentType !== "tool") return [];
     if (event.toolName === "submit_and_exit") return answer(event.output);
-    const results = (Array.isArray(event.output) ? event.output : []).filter(
-      isRecord,
-    );
-    return [
-      tool(
-        results.length > 0 && results.every((result) => result.success),
-        results.map((result) => renderedText(result.result)).join("\n"),
-      ),
-    ];
+    const results = clineCommandResults(event.output);
+    return [tool(!event.error && results.length > 0, results.join("\n"))];
   });
+  // A missing or empty result must never leave a progress message or
+  // submission attempt in the final answer slot.
+  const last = lines.at(-1);
+  const text =
+    last?.type === "run_result" &&
+    lines.find((line) => line.type === "run_result") === last &&
+    last.finishReason === "completed" &&
+    !last.error &&
+    typeof last.text === "string"
+      ? last.text
+      : "";
+  return [...steps, { kind: "answer", text }];
 }
 
 const stepReaders = new Map<string, (output: string) => AgentStep[]>([
@@ -210,7 +215,7 @@ function terminalAnswer(agent: string, stdout: string): string | undefined {
   const value = visibleToolAnswer(step.text);
   return (
     (agent === "cline"
-      ? value.replace(/^Submission recorded(?: \(verified\))?:\s*/u, "")
+      ? value.replace(/^Submission recorded(?: \((?:un)?verified\))?:\s*/u, "")
       : value) || undefined
   );
 }

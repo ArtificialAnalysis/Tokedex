@@ -6,19 +6,21 @@ import os
 import select
 import fcntl
 import struct
+import subprocess
 import sys
 import uuid
 from pathlib import Path
 
 work = Path.cwd()
 script = work / "proof.py"
-directory = Path(".tokedex-check")
+directory = Path(sys.argv[1])
 hook = Path(__file__).with_name("uuid-witness.py").read_bytes()
 
 # A login shell can reset PATH to the system Python while the observer runs
 # under the CI toolchain. Pin both file identities before starting the agent.
 # Never resolve an executable from the peer's PATH or from its argv.
 interpreters = [Path(sys.executable).stat()]
+trusted_commands = {sys.executable}
 if sys.platform == "linux":
     try:
         system_python = Path("/usr/bin/python3").stat()
@@ -27,10 +29,13 @@ if sys.platform == "linux":
     else:
         if system_python.st_uid == 0 and not system_python.st_mode & 0o022:
             interpreters.append(system_python)
+            trusted_commands.add("/usr/bin/python3")
 elif sys.platform == "darwin":
     import ctypes
 
     lib = ctypes.CDLL("/usr/lib/libproc.dylib")
+    PROC_PIDVNODEPATHINFO = 9
+    MAXPATHLEN = 1024
 
     def executable(process):
         path = ctypes.create_string_buffer(4096)
@@ -38,10 +43,21 @@ elif sys.platform == "darwin":
             raise OSError("Unknown executable")
         return path.value
 
+    def working_directory(process):
+        # PROC_PIDVNODEPATHINFO returns two vnode_info_path records (cwd, root).
+        # Each ends with vip_path[MAXPATHLEN]. Never rely on the caller's PWD.
+        info = ctypes.create_string_buffer(4096)
+        size = lib.proc_pidinfo(process, PROC_PIDVNODEPATHINFO, 0, info, len(info))
+        end = size // 2
+        if end < MAXPATHLEN:
+            raise OSError("Unknown working directory")
+        path = info.raw[end - MAXPATHLEN : end].partition(b"\0")[0]
+        if not path.startswith(b"/"):
+            raise OSError("Unknown working directory")
+        return Path(os.fsdecode(path))
+
     # The Apple shim runs the selected developer toolchain's framework
     # executable, not /usr/bin/python3 itself. Resolve it before the agent runs.
-    import subprocess
-
     trusted_paths = {executable(os.getpid())}
     try:
         native = subprocess.check_output(
@@ -55,8 +71,29 @@ elif sys.platform == "darwin":
             stat = os.stat(native)
             if stat.st_uid == 0 and not stat.st_mode & 0o022:
                 trusted_paths.add(native)
+                trusted_commands.add("/usr/bin/python3")
     except (OSError, subprocess.SubprocessError):
         pass
+
+
+# Mirror forwards the disposable HOME to its worker but drops PYTHONPATH.
+# Load the very same hook after system sitecustomize, including when a
+# login shell resolves python3 to the trusted system interpreter.
+if sys.argv[2:] == ["--user-site"]:
+    home = work.parent
+    sites = set()
+    for python in trusted_commands:
+        site = subprocess.check_output(
+            [python, "-I", "-S", "-c", "import site; print(site.getusersitepackages())"],
+            env={"HOME": str(home)}, text=True, timeout=5,
+        )
+        path = Path(site.strip()).resolve()
+        if home not in path.parents:
+            raise ValueError("Python user site must be inside the disposable home")
+        sites.add(path)
+    for path in sites:
+        path.mkdir(parents=True, exist_ok=True)
+        (path / "usercustomize.py").symlink_to(directory / "sitecustomize.py")
 
 
 def direct_launch(args):
@@ -89,7 +126,9 @@ def running_proof(pid):
         raw = data.raw[:size.value]
         count = int.from_bytes(raw[:4], sys.byteorder)
         args = raw[4:].partition(b"\0")[2].lstrip(b"\0").split(b"\0", count)[:count]
-        return direct_launch(args) and os.fsdecode(args[-1]) in ("proof.py", "./proof.py", str(script))
+        return direct_launch(args) and (
+            working_directory(pid) / os.fsdecode(args[-1])
+        ).resolve(strict=True) == script
     return False
 
 
@@ -142,18 +181,23 @@ def pipe(name):
 lock = os.open(directory / "proof.lock", os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
 events = pipe("events")
 ack = pipe("ack")
-receipt = started = None
+receipt = started = rejection = None
 print("ready", flush=True)
 while True:
     readable, _, _ = select.select([events, sys.stdin], [], [])
     if events in readable:
         data = os.read(events, 64)
-        receipt = None
+        receipt = rejection = None
         try:
             if data == b"?":
                 started = begin()
-            else:
-                receipt = finish(started, data) if started and len(data) == 36 else None
+            elif started:
+                if len(data) == 36:
+                    receipt = finish(started, data)
+                elif data in (b"none", b"multiple", b"output"):
+                    # Diagnostics can only explain a failure, never certify a value.
+                    if owner(0) == started[0] and running_proof(started[0]):
+                        rejection = data.decode("ascii")
                 started = None
         except (OSError, ValueError):
             started = None
@@ -161,4 +205,4 @@ while True:
     if sys.stdin in readable:
         if not sys.stdin.readline():
             break
-        print(json.dumps(receipt), flush=True)
+        print(json.dumps(receipt or rejection), flush=True)

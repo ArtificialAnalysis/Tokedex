@@ -47,9 +47,10 @@ export interface CompiledEngine {
   resolve(address: CompiledPublicAddress, request?: CanonicalResponseRequest, scope?: CompiledDiscoveryContext): CompiledPublicTarget;
   /**
    * Read-only: the DeploymentGroup members whose own bindings admit a
-   * request, before credential readiness and health. Dispatches nothing.
+   * request, before health checks. With a scope, also require caller access
+   * and ready credentials. Dispatches nothing.
    */
-  admittingDeploymentIds(address: CompiledPublicAddress, request: CanonicalResponseRequest): readonly string[];
+  admittingDeploymentIds(address: CompiledPublicAddress, request: CanonicalResponseRequest, scope?: CompiledDiscoveryContext): readonly string[];
   /**
    * A management-safe inventory of every admitted Group, including disabled
    * and unlisted entries.  These are data snapshots, never executable Group
@@ -103,7 +104,7 @@ export function createEngine(options: CompiledEngineOptions): CompiledEngine {
   const facade: CompiledEngine = {
     mode: 'compiled',
     resolve: (address, request, scope) => compiled.resolve(address, request, scope),
-    admittingDeploymentIds: (address, request) => compiled.admittingDeploymentIds(address, request),
+    admittingDeploymentIds: (address, request, scope) => compiled.admittingDeploymentIds(address, request, scope),
     all: (scope) => compiled.all(scope),
     deploymentProfiles: (scope) => compiled.deploymentProfiles(scope),
     routes: () => compiled.routes(),

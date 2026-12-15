@@ -1,8 +1,13 @@
 //! Tool control admission follows the sealed projection of the reviewed family registry.
+use crate::routing::Target;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use tokedex_codecs::canonical::unsupported;
+use tokedex_codecs::public_wire::web_search::{
+    UNSUPPORTED_SEARCH, has_nested_search, hosted_search_path,
+};
 use tokedex_core::errors::RouterError;
+use tokedex_core::ir::{FidelityDegradation, FidelityDegradationAction};
 
 fn contains(value: &Value, entry: &str) -> bool {
     value
@@ -211,13 +216,118 @@ pub(super) fn additional_declarations(
     Ok(())
 }
 
+/// Normalize one automatic, unrestricted Responses declaration on the selected
+/// member. Keep it visible to tool limits, fidelity admission and dispatch.
+pub(super) fn translate_search(
+    request: &mut Value,
+    target: &Target,
+    operation: &Value,
+    decisions: &[Value],
+) -> Result<Option<FidelityDegradation>, RouterError> {
+    let responses = target.group["clientDialectId"] == "openai.responses";
+    if responses && operation["providerDialectId"] == "openai.responses" {
+        return Ok(None);
+    }
+    let Some(path) = hosted_search_path(request) else {
+        return Ok(None);
+    };
+    let refuse = || unsupported(&path, UNSUPPORTED_SEARCH);
+    if !responses
+        || target.custom.is_some()
+        || operation["providerDialectId"] != "google.generate-content"
+        || operation["requestContractId"] != "google.generate-content.request.v2"
+        || request["fidelity"] != "best_effort"
+        || !request["toolChoice"].is_null() && request["toolChoice"] != "auto"
+        || !request["maxToolCalls"].is_null()
+    {
+        return Err(refuse());
+    }
+    let tools = request["tools"].as_array().ok_or_else(refuse)?;
+    let mut searches = tools.iter().enumerate().filter(|(_, tool)| {
+        matches!(
+            tool["type"].as_str(),
+            Some("web_search" | "web_search_preview")
+        )
+    });
+    let (index, tool) = searches.next().ok_or_else(refuse)?;
+    let cached = tool
+        == &json!({"type":"web_search","extensions":{"openai.responses":{"external_web_access":false}}});
+    if searches.next().is_some()
+        || !cached && tool.as_object().is_none_or(|fields| fields.len() != 1)
+        || tools
+            .iter()
+            .any(|tool| matches!(tool["name"].as_str(), Some("web_search" | "web_fetch")))
+    {
+        return Err(refuse());
+    }
+    let (code, source, target_name, reason) = if cached {
+        (
+            "provider.degradation.responses.cached_search_as_live_search",
+            "cached_search",
+            "live_search",
+            "The provider may query the public web instead of a cache and incur fees. Only available queries and sources can be returned.",
+        )
+    } else {
+        (
+            "provider.degradation.hosted_web_search_translated",
+            "openai.responses",
+            "provider_web_search",
+            "The provider runs its own web search. Dynamic filtering, rankings, citations and available source details may differ.",
+        )
+    };
+    let approved = decisions.iter().any(|rule| {
+        target.group["operation"]["fidelityAdmission"]["degradationDecisions"]
+            .as_array()
+            .is_some_and(|group| group.contains(rule))
+            && rule["clientDialectId"] == "openai.responses"
+            && rule["operationId"] == operation["operationId"]
+            && rule["action"] == "approximate"
+            && rule["when"]["semanticFeatureId"] == "operational.hosted-tool-access"
+            && rule["when"]["canonicalPath"] == "$.tools"
+            && rule["resultContract"]["reportCode"] == code
+            && if cached {
+                rule["degradationId"] == "translate-cached-web-search"
+            } else {
+                rule["degradationId"] == "translate-hosted-web-search"
+                    || rule["degradationId"] == "translate-hosted-web-search-explicit"
+                        && rule["defaultEligible"] == false
+            }
+    });
+    if !approved {
+        return Err(refuse());
+    }
+    request["tools"][index] = json!({"type":"web_search"});
+    // Grounding sources already travel on the projected search action.
+    if let Some(include) = request.get_mut("include").and_then(Value::as_array_mut)
+        && include
+            .iter()
+            .any(|item| item == "web_search_call.action.sources")
+    {
+        include.retain(|item| item != "web_search_call.action.sources");
+        if include.is_empty() {
+            request.as_object_mut().expect("request").remove("include");
+        }
+    }
+    Ok(Some(FidelityDegradation {
+        code: code.into(),
+        path: "$.tools".into(),
+        feature: "hosted web search".into(),
+        action: FidelityDegradationAction::Approximate,
+        source: source.into(),
+        target: Some(target_name.into()),
+        reason: reason.into(),
+        related_paths: None,
+        provider_profile_id: None,
+    }))
+}
+
 pub(super) fn admit(
     request: &Value,
     families: &Value,
     native_responses: bool,
+    translated_search: bool,
     supports: impl Fn(&str) -> bool,
 ) -> Result<(), RouterError> {
-    use tokedex_codecs::public_wire::web_search::{UNSUPPORTED_SEARCH, has_nested_search};
     additional_declarations(request, native_responses)?;
     let lookup = |kind: &str, keys: &[&str]| {
         families
@@ -257,6 +367,7 @@ pub(super) fn admit(
         .into_iter()
         .flatten()
         .enumerate()
+        .filter(|(_, tool)| !translated_search || tool["type"] != "web_search")
         .map(|(index, tool)| (tool, format!("$.tools[{index}]")))
         .collect();
     for field in ["input", "instructions"] {
@@ -466,6 +577,39 @@ mod tests {
     use tokedex_catalogue::Catalogue;
 
     #[test]
+    fn gemini_search_requires_both_the_member_and_group_to_approve_the_same_translation() {
+        let cached = json!({
+            "operationId":"fixture","degradationId":"translate-cached-web-search",
+            "action":"approximate","clientDialectId":"openai.responses",
+            "when":{"canonicalPath":"$.tools","semanticFeatureId":"operational.hosted-tool-access"},
+            "resultContract":{"reportCode":"provider.degradation.responses.cached_search_as_live_search"}
+        });
+        let mut target = super::Target {
+            deployment: json!({}),
+            custom: None,
+            fallback_path: vec![],
+            ranked_effort: Default::default(),
+            group: json!({"clientDialectId":"openai.responses","operation":{"fidelityAdmission":{"degradationDecisions":[cached]}}}),
+        };
+        let operation = json!({"operationId":"fixture","providerDialectId":"google.generate-content","requestContractId":"google.generate-content.request.v2"});
+        let request = json!({"fidelity":"best_effort","tools":[{"type":"web_search","extensions":{"openai.responses":{"external_web_access":false}}}]});
+        let members = std::slice::from_ref(&cached);
+        assert!(super::translate_search(&mut request.clone(), &target, &operation, &[]).is_err());
+        let mut live = request.clone();
+        live["tools"] = json!([{"type":"web_search"}]);
+        assert!(super::translate_search(&mut live, &target, &operation, members).is_err());
+        let mut projected = request.clone();
+        super::translate_search(&mut projected, &target, &operation, members)
+            .unwrap()
+            .unwrap();
+        assert_eq!(projected["tools"], live["tools"]);
+        target.group["operation"]["fidelityAdmission"]["degradationDecisions"] = json!([]);
+        assert!(
+            super::translate_search(&mut request.clone(), &target, &operation, members).is_err()
+        );
+    }
+
+    #[test]
     fn cached_search_requires_every_declaration_to_keep_web_access_off() {
         let families = &Catalogue::bundled().unwrap().facts()["toolFamilies"];
         let cached = json!({"type":"web_search","extensions":{"openai.responses":{"external_web_access":false}}});
@@ -481,11 +625,12 @@ mod tests {
         };
         let request =
             json!({"tools":[{"type":"function","name":"lookup"},cached],"toolChoice":"auto"});
-        let cached_only = |request: &serde_json::Value| admit(request, families, true, supports);
+        let cached_only =
+            |request: &serde_json::Value| admit(request, families, true, false, supports);
         cached_only(&request).unwrap();
         cached_only(&json!({"tools":[cached],"toolChoice":null})).unwrap();
-        admit(&request, families, false, supports).unwrap_err();
-        admit(&request, families, true, |cap| {
+        admit(&request, families, false, false, supports).unwrap_err();
+        admit(&request, families, true, false, |cap| {
             cap != "tools.cached-web-search" && cap != "tools.web-search"
         })
         .unwrap_err();
@@ -501,7 +646,10 @@ mod tests {
         ] {
             let mixed = json!({"tools":[other,cached]});
             cached_only(&mixed).unwrap_err();
-            admit(&mixed, families, true, |cap| cap == "tools.web-search").unwrap();
+            admit(&mixed, families, true, false, |cap| {
+                cap == "tools.web-search"
+            })
+            .unwrap();
             cached_only(&json!({"input":[output(&other)],"tools":[cached]})).unwrap_err();
         }
         for choice in [
@@ -513,7 +661,7 @@ mod tests {
             let request = json!({"tools":[cached],"toolChoice":choice});
             let error = cached_only(&request).unwrap_err();
             assert!(error.to_string().contains("Choose a compatible model"));
-            admit(&request, families, true, |cap| {
+            admit(&request, families, true, false, |cap| {
                 matches!(cap, "tools.web-search" | "tools.hosted-tool-choice")
             })
             .unwrap();

@@ -81,6 +81,7 @@ import {
   OPERATOR_INVENTORY_REFUSAL,
   type AccessAuthority,
   type AccessAuthResult,
+  type InferenceKeyAuth,
   type AccessSnapshot,
   type DeniedModels,
   type InferenceAuthContext,
@@ -615,7 +616,8 @@ export class CompiledGatewayRuntime {
 
   /** Operator-safe state only; executable Engine and codec handles stay private. */
   inventory() { return snapshotFor(this).plan.inventory(); }
-  discovery() { return snapshotFor(this).plan.discovery(); }
+  /** Public discovery, under one caller's scope when given (`keyDiscoveryScope`). */
+  discovery(scope?: KeyDiscoveryScope) { return snapshotFor(this).plan.discovery(scope); }
   /** Every admitted deployment's sealed provider, ProviderApi and upstream model, as prices are keyed. */
   deployments(): readonly CatalogueDeployment[] {
     const snapshot = snapshotFor(this);
@@ -667,7 +669,7 @@ export class CompiledGatewayRuntime {
       modelGroupId: row.modelGroupId, clientDialectId: row.clientDialectId, customModel: publicModelId, available, ...(reason === undefined ? {} : { reason }),
     })));
   }
-  modelGroupDiscovery() { return snapshotFor(this).plan.modelGroupDiscovery(); }
+  modelGroupDiscovery(scope?: KeyDiscoveryScope) { return snapshotFor(this).plan.modelGroupDiscovery(scope); }
   /** The operator's inventory from one snapshot: reviewed Groups, ModelGroups by id, and operator-declared Groups. */
   inventoryView() {
     const snapshot = snapshotFor(this);
@@ -951,8 +953,13 @@ function modelAuthorized(principal: AccessAuthResult, publicModelId: string): bo
     case 'virtual':
       return principal.allowedModels === undefined || principal.allowedModels.includes(publicModelId);
     case 'inference':
-      return modelLayersAdmit(principal.modelLayers, publicModelId) && !modelDenied(principal.deniedModels, publicModelId);
+      return keyAdmitsModel(principal, publicModelId);
   }
+}
+
+/** Whether an inference key may call a public model id: every one of its model layers admits it, and its workspace does not keep it. */
+export function keyAdmitsModel(key: Pick<InferenceKeyAuth, 'modelLayers' | 'deniedModels'>, publicModelId: string): boolean {
+  return modelLayersAdmit(key.modelLayers, publicModelId) && !modelDenied(key.deniedModels, publicModelId);
 }
 
 /**
@@ -995,9 +1002,29 @@ function providersAllDenied(principal: AccessAuthResult, disclosure: ServingDisc
 }
 
 /** The credential scope and provider policy discovery reads readiness under, for one caller. */
-function discoveryScope(principal: AccessAuthResult) {
-  const credentialScope = credentialScopeOf(principal);
-  return { ...(credentialScope === undefined ? {} : { credentialScope }), ...excludedProvidersOf(principal, { unreviewed: false }) };
+function discoveryScope(principal: AccessAuthResult): KeyDiscoveryScope {
+  return principal.kind === 'inference' ? keyDiscoveryScope(principal) : { credentialScope: DEFAULT_WORKSPACE_ID };
+}
+
+export interface KeyDiscoveryScope {
+  readonly credentialScope?: string;
+  readonly excludedProviders?: readonly string[];
+  readonly providerConfinement?: readonly { readonly source: string; readonly providers: readonly string[] }[];
+}
+
+/**
+ * What an inference key's discovery reads readiness under: its workspace's
+ * credentials, the providers its workspace denies, and every provider limit
+ * on it, its own included. Its calls are confined the same way (`excludedProvidersOf`).
+ */
+export function keyDiscoveryScope(key: Pick<InferenceKeyAuth, 'limitSubject' | 'deniedProviders' | 'providerConfinement'>): KeyDiscoveryScope {
+  const credentialScope = key.limitSubject.workspaceId;
+  const layers = key.providerConfinement ?? [];
+  return {
+    ...(credentialScope === undefined ? {} : { credentialScope }),
+    ...(key.deniedProviders.length > 0 ? { excludedProviders: key.deniedProviders } : {}),
+    ...(layers.length > 0 ? { providerConfinement: layers } : {}),
+  };
 }
 
 /** Token rates as model details state them: USD per million tokens, decimal strings. */
@@ -2261,17 +2288,32 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
           && snapshot.operator?.disclosure.deployments.has(receipt.serving.deploymentId) === true;
         const trustHeaders = (): Readonly<Record<string, string>> => routed.unreviewed || servedCustom(servingReceipt) ? { [TRUST_HEADER]: 'unreviewed' } : {};
         const readsStaticFacts = target.kind === 'model-group' && routed.disclosure.served.modelGroupStrategies.get(target.modelGroup.modelGroupId)?.staticFacts === true;
+        let providerAccess = excludedProvidersOf(authenticated, routed, requestedProviders);
         if (admission !== undefined && limits !== undefined && counted === undefined) {
           // The budgets on the model the request names, now that it routes.
           admission.model(address.publicModelId);
           // A deployment on a provider off in the key's workspace is never dispatched, so it is not priced; a custom model's was judged above.
-          const routePrices = candidatePrices(routed.disclosure, target)
+          let routePrices = candidatePrices(routed.disclosure, target)
             .filter((candidate) => !excludedCustom(candidate.key.deploymentId))
             .filter((candidate) => serverUrl || authenticated.kind !== 'inference' || (!providerDenied(authenticated.deniedProviders, candidate.key.provider) && providerAllowed(authenticated.providerConfinement, candidate.key.provider)))
             // A pinned request is priced on the providers it allows.
             .filter((candidate) => requestedProviders === undefined || requestedProviders.includes(candidate.key.provider));
+          const estimate = requestEstimate(limits, originalRequest, bodyBytes);
+          // A named model's entire primary Group may lack search or credentials, so the
+          // engine selects an alternate transport. Keep every onward route in the check
+          // and exclude any primary member we omit from execution too.
+          if (admission.blocksUnknownPrice && estimate.hostedTools?.includes('web_search')
+            && target.kind === 'group' && routePrices.length > 1) {
+            const scope = { ...(credentialScope === undefined ? {} : { credentialScope }), ...providerAccess };
+            const eligible = new Set(engine.admittingDeploymentIds(address, request, scope));
+            const excluded = target.group.deploymentIds.filter((id) => !eligible.has(id));
+            if (excluded.length > 0 && routePrices.some(({ key }) => key.deploymentId !== undefined && eligible.has(key.deploymentId))) {
+              routePrices = routePrices.filter(({ key }) => key.deploymentId === undefined || !excluded.includes(key.deploymentId));
+              providerAccess = { ...providerAccess, excludedDeployments: [...(providerAccess.excludedDeployments ?? []), ...excluded] };
+            }
+          }
           const fallbackPrices = binding.clientDialectId === 'anthropic.messages' ? providerFallbackPrices(originalRequest, routePrices) : [];
-          admission.checkCandidates([...routePrices, ...fallbackPrices], requestEstimate(limits, originalRequest, bodyBytes));
+          admission.checkCandidates([...routePrices, ...fallbackPrices], estimate);
         }
         logContext = {
           ...logContext,
@@ -2286,7 +2328,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
         // Disabled and stale admission reject before provider credentials.
         // The Group that serves this request, which a capability route may
         // make another than the address's.
-        const resolved = engine.resolve(address, request, { ...(credentialScope === undefined ? {} : { credentialScope }), ...excludedProvidersOf(authenticated, routed, requestedProviders) });
+        const resolved = engine.resolve(address, request, { ...(credentialScope === undefined ? {} : { credentialScope }), ...providerAccess });
         // A ModelGroup admits fidelity per candidate, in the Engine, so its
         // echo is the policy of the member that counted or served.
         const fidelityPolicy = resolved instanceof CompiledPublicGroup ? admittedFidelityPolicy(resolved, request.fidelity) : undefined;
@@ -2354,7 +2396,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
             ownerKey: owner,
             ...(credentialScope === undefined ? {} : { credentialScope }),
             exposureScope,
-            ...excludedProvidersOf(authenticated, routed, requestedProviders),
+            ...providerAccess,
             ...providerOrder,
             signal: context.req.raw.signal,
           });
@@ -2463,7 +2505,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
           request,
           ownerKey: owner,
           exposureScope,
-          ...excludedProvidersOf(authenticated, routed, requestedProviders),
+          ...providerAccess,
           ...providerOrder,
           // Tool custody needs a keyed owner: a virtual or inference key, never
           // the shared master namespace.

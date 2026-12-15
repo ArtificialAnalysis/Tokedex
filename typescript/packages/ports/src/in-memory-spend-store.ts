@@ -158,10 +158,12 @@ export function createInMemorySpendStore(options: InMemorySpendStoreOptions = {}
         if (!isUnpricedAttempt(entry) || (query.since !== undefined && entry.settledAt < query.since)
           || (query.provider !== undefined && entry.provider !== query.provider) || (query.model !== undefined && entry.model !== query.model)) continue;
         const providerApiId = entry.usageDetail?.providerApiId;
-        const id = `${entry.provider!}\u0000${entry.model!}\u0000${entry.deploymentId ?? ''}\u0000${providerApiId ?? ''}`;
+        const hasUsage = entry.usage !== undefined;
+        const tools = Object.entries(entry.usageDetail?.toolCalls ?? {}).flatMap(([tool, count]) => count > 0 ? [tool] : []).sort();
+        const id = `${entry.provider!}\u0000${entry.model!}\u0000${entry.deploymentId ?? ''}\u0000${providerApiId ?? ''}\u0000${hasUsage}\u0000${tools.join(',')}`;
         const group = groups.get(id) ?? {
           provider: entry.provider!, model: entry.model!, ...(entry.deploymentId === undefined ? {} : { deploymentId: entry.deploymentId }),
-          ...(providerApiId === undefined ? {} : { providerApiId }),
+          ...(providerApiId === undefined ? {} : { providerApiId }), hasUsage, tools,
           calls: 0, estimatedCalls: 0, inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheCreationInputTokens: 0, cacheCreationLongInputTokens: 0, reasoningOutputTokens: 0,
           firstSettledAt: entry.settledAt, lastSettledAt: entry.settledAt,
         };
@@ -178,7 +180,8 @@ export function createInMemorySpendStore(options: InMemorySpendStoreOptions = {}
       }
       const text = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
       return [...groups.values()].sort((left, right) => text(left.provider, right.provider) || text(left.model, right.model)
-        || text(left.deploymentId ?? '', right.deploymentId ?? '') || text(left.providerApiId ?? '', right.providerApiId ?? '')).map(copy);
+        || text(left.deploymentId ?? '', right.deploymentId ?? '') || text(left.providerApiId ?? '', right.providerApiId ?? '')
+        || Number(left.hasUsage) - Number(right.hasUsage) || text(left.tools.join(','), right.tools.join(','))).map(copy);
     },
     async unpricedSettlements(query) {
       open();

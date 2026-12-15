@@ -258,6 +258,8 @@ export interface Admission {
    * too. Called at most once, before the first attempt.
    */
   model(publicModelId: string): void;
+  /** Includes the model budgets once the request has named its model. */
+  readonly blocksUnknownPrice: boolean;
   /**
    * Before dispatch, over every deployment the request may reach: the
    * unknown-price policy (403 `price_unavailable`) and the soft pre-check,

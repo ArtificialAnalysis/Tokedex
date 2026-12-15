@@ -112,6 +112,7 @@ type ResponsePart =
 type ResponseMessage = { readonly type?: 'message'; readonly id?: string; readonly role: 'system' | 'developer' | 'user' | 'assistant'; readonly content?: string | readonly ResponsePart[] | null; readonly status?: 'in_progress' | 'completed' | 'incomplete'; readonly phase?: 'commentary' | 'final_answer' };
 type HostedToolType = 'file_search' | 'web_search' | 'web_search_preview' | 'computer' | 'computer_use_preview' | 'code_interpreter' | 'image_generation' | 'mcp' | 'local_shell' | 'shell' | 'apply_patch' | 'tool_search' | 'namespace' | 'deferred' | 'function_shell' | 'programmatic' | 'custom';
 type ResponseMcpTool = { readonly type: 'mcp'; readonly server_label: string; readonly server_url?: string; readonly connector_id?: string; readonly authorization?: string; readonly headers?: Readonly<Record<string, string>> } & JsonObject;
+type ResponseWebSearchTool = { readonly type: 'web_search'; readonly external_web_access?: boolean | null } & JsonObject;
 type ResponseToolTarget = { readonly type: 'function' | 'custom'; readonly name: string } | { readonly type: 'mcp'; readonly server_label: string; readonly name?: string } | { readonly type: Exclude<HostedToolType, 'mcp' | 'custom' | 'shell'> };
 type HostedItemType = 'file_search_call' | 'web_search_call' | 'computer_call' | 'computer_call_output' | 'code_interpreter_call' | 'image_generation_call' | 'mcp_call' | 'mcp_list_tools' | 'mcp_approval_request' | 'mcp_approval_response' | 'local_shell_call' | 'local_shell_call_output' | 'shell_call' | 'shell_call_output' | 'apply_patch_call' | 'apply_patch_call_output' | 'tool_search_call' | 'tool_search_output' | 'program' | 'program_output' | 'compaction' | 'context_compaction' | 'compaction_trigger' | 'additional_tools';
 type ResponseItem = ResponseMessage
@@ -146,7 +147,7 @@ export interface ResponseRequest {
   /** Background execution is rejected by this release, as on the gateway. */
   readonly background?: boolean | null;
   /** Native function or hosted-tool declarations. */
-  readonly tools?: readonly (FunctionTool | ResponseMcpTool | ({ readonly type: Exclude<HostedToolType, 'mcp'> } & JsonObject))[] | null;
+  readonly tools?: readonly (FunctionTool | ResponseMcpTool | ResponseWebSearchTool | ({ readonly type: Exclude<HostedToolType, 'mcp' | 'web_search'> } & JsonObject))[] | null;
   /** Native tool selection. */
   readonly tool_choice?: 'auto' | 'none' | 'required' | ResponseToolTarget | { readonly type: 'allowed_tools'; readonly mode: 'auto' | 'required'; readonly tools: readonly ResponseToolTarget[] } | null;
   /** Whether tools may run in parallel. */

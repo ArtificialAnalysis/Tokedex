@@ -507,7 +507,9 @@ impl CompiledEngine {
                 &tokedex_codecs::cohere::with_reasoning_as_tool_plan(&effective),
                 &policy,
             )?,
-            None => encode_request(&effective, &policy)?,
+            None => {
+                tokedex_codecs::canonical::encode_admitted_request(&effective, &policy, &fidelity)?
+            }
         };
         // A custom model on a reviewed host's server sends its cap in that host's field.
         if target

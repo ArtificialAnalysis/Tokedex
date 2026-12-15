@@ -182,6 +182,7 @@ const OUTPUTS: Record<string, [(output: string) => AgentStep[], string]> = {
       },
       {
         type: "run_result",
+        finishReason: "completed",
         text: `Submission recorded (verified): ${TOOL_MARKER}`,
       },
     ),

@@ -28,7 +28,8 @@ InputResponseRequest = TypedDict(
                 Union[
                     "InputFunctionTool",
                     "InputResponseMcpTool",
-                    "InputResponseRequestToolsVariant1ItemVariant2",
+                    "InputResponseWebSearchTool",
+                    "InputResponseRequestToolsVariant1ItemVariant3",
                 ]
             ],
         ],
@@ -428,14 +429,22 @@ InputResponseMcpTool = TypedDict(
 
 InputReadonly4: TypeAlias = dict[str, str]
 
-InputResponseRequestToolsVariant1ItemVariant2 = TypedDict(
-    "InputResponseRequestToolsVariant1ItemVariant2",
+InputResponseWebSearchTool = TypedDict(
+    "InputResponseWebSearchTool",
+    {
+        "type": Required[Literal["web_search"]],
+        "external_web_access": Union[None, Literal[False], Literal[True]],
+    },
+    total=False,
+)
+
+InputResponseRequestToolsVariant1ItemVariant3 = TypedDict(
+    "InputResponseRequestToolsVariant1ItemVariant3",
     {
         "type": Required[
             Union[
                 Literal["custom"],
                 Literal["file_search"],
-                Literal["web_search"],
                 Literal["web_search_preview"],
                 Literal["computer"],
                 Literal["computer_use_preview"],
@@ -1946,7 +1955,8 @@ ResponseRequestTools: TypeAlias = Union[
         Union[
             "InputFunctionTool",
             "InputResponseMcpTool",
-            "InputResponseRequestToolsVariant1ItemVariant2",
+            "InputResponseWebSearchTool",
+            "InputResponseRequestToolsVariant1ItemVariant3",
         ]
     ],
 ]

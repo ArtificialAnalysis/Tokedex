@@ -148,6 +148,7 @@ from tokedex.engine.fidelity import (
     admit_losses,
     prepare_chat_history,
     project_request,
+    translates_search,
 )
 from tokedex.engine.file_affinity import bind_file_references
 from tokedex.engine.follow_up import (
@@ -3385,10 +3386,11 @@ class CompiledEngine:
         request, losses = project_request(
             request,
             deployment,
-            own,
+            group,
             caps,
             policy,
             defaulted=defaulted,
+            member_admission=own["operation"]["fidelityAdmission"],
             preserved=preserved,
             betas=betas,
         )
@@ -3443,6 +3445,7 @@ class CompiledEngine:
                 capabilities=caps,
                 native_responses=group["clientDialectId"] == RESPONSES
                 and deployment["operation"]["providerDialectId"] == RESPONSES,
+                translated_search=translates_search(losses),
             )
         except FidelityError as error:
             raise namespaces.caller_position(error, request.get("tools"))
@@ -5468,6 +5471,7 @@ class CompiledEngine:
                         refusal = position, error
                     continue
                 admitted, decision = attempt.admitted, attempt.decision
+                translate_search = translates_search(decision.degradations)
                 if model_group is None and degradation_set is None:
                     degradation_set = _degradation_set(decision.degradations)
                 custody, custody_reservation, execution_options = await self._open_tool_custody(
@@ -5504,6 +5508,7 @@ class CompiledEngine:
                         chat_host=chat_wire_host(self.facts, deployment["providerId"]),
                         exact_reasoning_aliases=_exact_reasoning_aliases(deployment),
                         serving_google=stream_projection is not None and not chat_lane,
+                        translate_search=translate_search,
                         native_observer=attempt.native_fallback.observe_stream
                         if attempt.native_fallback is not None
                         else None,
@@ -5695,6 +5700,7 @@ class CompiledEngine:
                                 deployment["upstreamModelId"],
                                 chat_host=chat_wire_host(self.facts, deployment["providerId"]),
                                 exact_reasoning_aliases=_exact_reasoning_aliases(deployment),
+                                translate_search=translate_search,
                             )
                             if attempt.stop_sequences:
                                 response = stopped_response(response, attempt.stop_sequences)

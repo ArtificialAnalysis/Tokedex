@@ -55,7 +55,10 @@ test("an agent starts at a moderate effort that the model and the agent both tak
     setup(agent, { [CHAT]: { reasoningEfforts } }).connection.effort;
   assert.equal(effort("pi", ["none", "low", "medium", "high"]), "medium");
   assert.equal(effort("pi", ["none", "max"]), "max");
-  assert.throws(() => effort("cline", ["max"]), /no ordinary/u);
+  assert.equal(effort("cline", ["max"]), undefined);
+  assert.equal(effort("cline", ["none", "max"]), undefined);
+  assert.equal(effort("cline", ["low", "max"]), "low");
+  assert.throws(() => effort("cline", ["minimal"]), /no ordinary/u);
   assert.throws(() => effort("mirror", ["minimal"]), /no ordinary/u);
   assert.equal(effort("pi", ["none"]), undefined);
 });

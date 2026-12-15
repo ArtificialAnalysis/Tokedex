@@ -50,7 +50,8 @@ export function SecretRevealModal({
     if (um === null) return;
     let live = true;
     // A failed read keeps the placeholder snippets; a read catalogue, even an empty one, decides each agent's model or refusal.
-    void um.catalogue().then((models) => {
+    // An inference key's agent setups default from what it can reach, as its Connect tab's do.
+    void (minted.type === 'inference' ? um.keyCatalogue(minted.id) : um.catalogue()).then((models) => {
       if (!live) return;
       setSnippets(buildKeySnippets({ origin: window.location.origin, token, models: snippetModels(models, minted.allowedModels), catalogue: models, allowedModels: minted.allowedModels, keyType: minted.type }));
     }, () => undefined);

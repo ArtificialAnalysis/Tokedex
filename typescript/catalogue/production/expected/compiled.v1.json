@@ -1,7 +1,7 @@
 {
   "authoring": {
     "catalogue": {
-      "contentDigest": "sha256:f069c1830681505c9cf69d99301906f3244ca0f6184efb84be76f8af207257ba",
+      "contentDigest": "sha256:03a281e2fee7b864a670ee90f0a9ef216cf8d7eb3f1f7e4afccdc84f3184363f",
       "endpoints": [
         {
           "contextWindowTokens": 1000000,
@@ -19865,6 +19865,10 @@
                 {
                   "behaviorContractId": "behavior.chat.video-input.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                  "parameterBindings": []
                 }
               ],
               "degradationIds": [
@@ -19999,6 +20003,10 @@
                 },
                 {
                   "behaviorContractId": "behavior.chat.video-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
                   "parameterBindings": []
                 }
               ],
@@ -20141,6 +20149,10 @@
                 {
                   "behaviorContractId": "behavior.chat.video-input.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                  "parameterBindings": []
                 }
               ],
               "degradationIds": [
@@ -20273,6 +20285,10 @@
                 {
                   "behaviorContractId": "behavior.chat.file-input.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                  "parameterBindings": []
                 }
               ],
               "degradationIds": [
@@ -20385,6 +20401,10 @@
                 },
                 {
                   "behaviorContractId": "behavior.chat.file-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
                   "parameterBindings": []
                 }
               ],
@@ -35128,6 +35148,10 @@
                 {
                   "behaviorContractId": "behavior.chat.video-input.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                  "parameterBindings": []
                 }
               ],
               "degradationIds": [
@@ -35264,6 +35288,10 @@
                 },
                 {
                   "behaviorContractId": "behavior.chat.video-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
                   "parameterBindings": []
                 }
               ],
@@ -35409,6 +35437,7 @@
                 "drop-unbound-reasoning-display",
                 "drop-reasoning-summary",
                 "drop-document-citations",
+                "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
@@ -35530,6 +35559,7 @@
                 "drop-unbound-reasoning-display",
                 "drop-reasoning-summary",
                 "drop-document-citations",
+                "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay",
                 "forward-unhonoured-parallel-false",
                 "flatten-tool-namespace",
@@ -35564,6 +35594,10 @@
           "routes": [
             {
               "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.chat.leading-system-message.v1",
+                  "parameterBindings": []
+                },
                 {
                   "behaviorContractId": "behavior.chat.history.v1",
                   "parameterBindings": []
@@ -35652,6 +35686,7 @@
                 "drop-unbound-reasoning-display",
                 "drop-reasoning-summary",
                 "drop-document-citations",
+                "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay",
                 "forward-unhonoured-parallel-false",
                 "flatten-tool-namespace",
@@ -39441,17 +39476,17 @@
           "providerId": "zai"
         }
       ],
-      "revision": "sha256:3a59f1884f92c25eba982c24f72b359f594131164ef501d8ceb5c0c6009343f7",
+      "revision": "sha256:a5ed68101af702208ea57b3e7a912347817056361709afbc114e84abadc8c842",
       "revisionInputs": {
         "generatorContractVersion": "provider-catalogue-generator.v1",
         "kind": "source-projection",
         "selectorDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95",
-        "sourceSnapshotDigest": "sha256:88a928feb50dc1d4cc7607b49ca7fef4627c7eadddfb65e96e26b63c78094c3e"
+        "sourceSnapshotDigest": "sha256:ba2f0590253d0544064d707b07617e3ec24db42a8386e836b2c3b40f0cd663e8"
       },
       "schemaVersion": "catalogue.v1"
     },
     "tenantConfiguration": {
-      "contentDigest": "sha256:f8acf94de7f70f506662d4c5dc77d93ee3c3828939f05c7d220af58cf6941265",
+      "contentDigest": "sha256:45f561c2532f7a7ae7b19bb7091c4ed1c39116128d81dc01823631ed95b5c1de",
       "deploymentGroups": [
         {
           "behaviorSelections": [
@@ -40776,6 +40811,10 @@
               "parameterBindings": []
             },
             {
+              "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+              "parameterBindings": []
+            },
+            {
               "behaviorContractId": "behavior.google.generate-content.reasoning.v2",
               "parameterBindings": [
                 {
@@ -41105,6 +41144,10 @@
               "parameterBindings": []
             },
             {
+              "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+              "parameterBindings": []
+            },
+            {
               "behaviorContractId": "behavior.google.generate-content.reasoning.v2",
               "parameterBindings": [
                 {
@@ -41431,6 +41474,10 @@
             },
             {
               "behaviorContractId": "behavior.chat.video-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.google.generate-content.google-search.v1",
               "parameterBindings": []
             },
             {
@@ -45896,6 +45943,10 @@
               "parameterBindings": []
             },
             {
+              "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+              "parameterBindings": []
+            },
+            {
               "behaviorContractId": "behavior.google.generate-content.reasoning.v2",
               "parameterBindings": [
                 {
@@ -46410,6 +46461,10 @@
               "parameterBindings": []
             },
             {
+              "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+              "parameterBindings": []
+            },
+            {
               "behaviorContractId": "behavior.google.generate-content.reasoning.v2",
               "parameterBindings": [
                 {
@@ -46708,6 +46763,10 @@
             },
             {
               "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.google.generate-content.google-search.v1",
               "parameterBindings": []
             },
             {
@@ -100739,6 +100798,10 @@
                 {
                   "behaviorContractId": "behavior.chat.video-input.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                  "parameterBindings": []
                 }
               ],
               "operationId": "chat.completions"
@@ -100833,6 +100896,10 @@
                 },
                 {
                   "behaviorContractId": "behavior.chat.video-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
                   "parameterBindings": []
                 }
               ],
@@ -100929,6 +100996,10 @@
                 {
                   "behaviorContractId": "behavior.chat.video-input.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                  "parameterBindings": []
                 }
               ],
               "operationId": "chat.completions"
@@ -101016,6 +101087,10 @@
                 {
                   "behaviorContractId": "behavior.chat.file-input.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                  "parameterBindings": []
                 }
               ],
               "operationId": "chat.completions"
@@ -101102,6 +101177,10 @@
                 },
                 {
                   "behaviorContractId": "behavior.chat.file-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
                   "parameterBindings": []
                 }
               ],
@@ -112809,6 +112888,10 @@
                 {
                   "behaviorContractId": "behavior.chat.video-input.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                  "parameterBindings": []
                 }
               ],
               "operationId": "chat.completions"
@@ -112903,6 +112986,10 @@
                 },
                 {
                   "behaviorContractId": "behavior.chat.video-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
                   "parameterBindings": []
                 }
               ],
@@ -113117,7 +113204,7 @@
           "deploymentId": "wafer-chat-completions--GLM-5.3-Flash--default",
           "enabled": true,
           "endpointId": "wafer-chat-completions--GLM-5.3-Flash",
-          "fidelityPolicyId": "classified-chat-control-loss-496932c7969e16b2a5ad66d94a65d07b3419f2d58845bb7eb96ea1512fb6d4ee-reviewed-chat-custom",
+          "fidelityPolicyId": "classified-chat-control-loss-393dcb68debfd3ce896348f20e988e77f58795dbbc75207ce6bb6df08a84a1d5-reviewed-chat-custom",
           "limits": {
             "maxNativeAttempts": 1
           },
@@ -113130,6 +113217,10 @@
           "behaviorSelections": [
             {
               "bindings": [
+                {
+                  "behaviorContractId": "behavior.chat.leading-system-message.v1",
+                  "parameterBindings": []
+                },
                 {
                   "behaviorContractId": "behavior.chat.history.v1",
                   "parameterBindings": []
@@ -113218,7 +113309,7 @@
           "deploymentId": "wafer-chat-completions--Qwen3.8-27B--default",
           "enabled": true,
           "endpointId": "wafer-chat-completions--Qwen3.8-27B",
-          "fidelityPolicyId": "classified-chat-control-loss-496932c7969e16b2a5ad66d94a65d07b3419f2d58845bb7eb96ea1512fb6d4ee",
+          "fidelityPolicyId": "classified-chat-control-loss-393dcb68debfd3ce896348f20e988e77f58795dbbc75207ce6bb6df08a84a1d5",
           "limits": {
             "maxNativeAttempts": 1
           },
@@ -115805,6 +115896,58 @@
                 "noop-omitted-reasoning-display",
                 "drop-unbound-reasoning-display",
                 "drop-document-citations",
+                "hoist-non-leading-instruction",
+                "drop-foreign-reasoning-replay"
+              ],
+              "clientDialectId": "anthropic.messages",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "drop-unbound-reasoning-effort",
+                "drop-reasoning-summary",
+                "flatten-tool-namespace",
+                "custom-tool-as-string-function",
+                "drop-prompt-cache-hint",
+                "drop-foreign-reasoning-replay",
+                "hoist-non-leading-instruction"
+              ],
+              "clientDialectId": "openai.responses",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "hoist-non-leading-instruction",
+                "drop-foreign-reasoning-replay",
+                "forward-unhonoured-parallel-false"
+              ],
+              "clientDialectId": "openai.chat-completions",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            }
+          ],
+          "policyId": "classified-chat-control-loss-393dcb68debfd3ce896348f20e988e77f58795dbbc75207ce6bb6df08a84a1d5",
+          "policyVersion": "fidelity-admission-policy.v1"
+        },
+        {
+          "defaultMode": "best_effort",
+          "mode": "best_effort",
+          "operationApprovals": [
+            {
+              "approvedDegradationIds": [
+                "drop-anthropic-no-op-beta",
+                "drop-cross-dialect-cache-control",
+                "drop-anthropic-tool-deferral",
+                "drop-request-metadata",
+                "noop-context-management",
+                "default-adaptive-reasoning",
+                "drop-unbound-reasoning-effort",
+                "drop-unbound-reasoning-budget",
+                "noop-omitted-reasoning-display",
+                "drop-unbound-reasoning-display",
+                "drop-document-citations",
                 "drop-foreign-reasoning-replay"
               ],
               "clientDialectId": "anthropic.messages",
@@ -115887,55 +116030,6 @@
             }
           ],
           "policyId": "classified-chat-control-loss-486f3a2d09f070f5ca08dadfe9ef539a6bd06bbe03a765561b362312f1324abd",
-          "policyVersion": "fidelity-admission-policy.v1"
-        },
-        {
-          "defaultMode": "best_effort",
-          "mode": "best_effort",
-          "operationApprovals": [
-            {
-              "approvedDegradationIds": [
-                "drop-anthropic-no-op-beta",
-                "drop-cross-dialect-cache-control",
-                "drop-anthropic-tool-deferral",
-                "drop-request-metadata",
-                "noop-context-management",
-                "default-adaptive-reasoning",
-                "drop-unbound-reasoning-effort",
-                "drop-unbound-reasoning-budget",
-                "noop-omitted-reasoning-display",
-                "drop-unbound-reasoning-display",
-                "drop-document-citations",
-                "drop-foreign-reasoning-replay"
-              ],
-              "clientDialectId": "anthropic.messages",
-              "operationId": "chat.completions",
-              "reportCarrierId": "fidelity-report-header"
-            },
-            {
-              "approvedDegradationIds": [
-                "drop-unbound-reasoning-effort",
-                "drop-reasoning-summary",
-                "flatten-tool-namespace",
-                "custom-tool-as-string-function",
-                "drop-prompt-cache-hint",
-                "drop-foreign-reasoning-replay"
-              ],
-              "clientDialectId": "openai.responses",
-              "operationId": "chat.completions",
-              "reportCarrierId": "fidelity-report-header"
-            },
-            {
-              "approvedDegradationIds": [
-                "forward-unhonoured-parallel-false",
-                "drop-foreign-reasoning-replay"
-              ],
-              "clientDialectId": "openai.chat-completions",
-              "operationId": "chat.completions",
-              "reportCarrierId": "fidelity-report-header"
-            }
-          ],
-          "policyId": "classified-chat-control-loss-496932c7969e16b2a5ad66d94a65d07b3419f2d58845bb7eb96ea1512fb6d4ee",
           "policyVersion": "fidelity-admission-policy.v1"
         },
         {
@@ -119708,6 +119802,7 @@
                 "noop-omitted-reasoning-display",
                 "drop-unbound-reasoning-display",
                 "drop-document-citations",
+                "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay"
               ],
               "clientDialectId": "anthropic.messages",
@@ -119721,9 +119816,19 @@
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
-                "drop-foreign-reasoning-replay"
+                "drop-foreign-reasoning-replay",
+                "hoist-non-leading-instruction"
               ],
               "clientDialectId": "openai.responses",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "hoist-non-leading-instruction",
+                "drop-foreign-reasoning-replay"
+              ],
+              "clientDialectId": "openai.chat-completions",
               "operationId": "chat.completions",
               "reportCarrierId": "fidelity-report-header"
             }
@@ -123228,6 +123333,7 @@
                 "noop-omitted-reasoning-display",
                 "drop-unbound-reasoning-display",
                 "drop-document-citations",
+                "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay"
               ],
               "clientDialectId": "anthropic.messages",
@@ -123241,7 +123347,8 @@
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
-                "drop-foreign-reasoning-replay"
+                "drop-foreign-reasoning-replay",
+                "hoist-non-leading-instruction"
               ],
               "clientDialectId": "openai.responses",
               "operationId": "chat.completions",
@@ -123249,6 +123356,8 @@
             },
             {
               "approvedDegradationIds": [
+                "hoist-non-leading-instruction",
+                "drop-foreign-reasoning-replay",
                 "custom-tool-as-string-function"
               ],
               "clientDialectId": "openai.chat-completions",
@@ -123276,6 +123385,7 @@
                 "noop-omitted-reasoning-display",
                 "drop-unbound-reasoning-display",
                 "drop-document-citations",
+                "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay"
               ],
               "clientDialectId": "anthropic.messages",
@@ -123289,7 +123399,8 @@
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
-                "drop-foreign-reasoning-replay"
+                "drop-foreign-reasoning-replay",
+                "hoist-non-leading-instruction"
               ],
               "clientDialectId": "openai.responses",
               "operationId": "chat.completions",
@@ -123297,8 +123408,9 @@
             },
             {
               "approvedDegradationIds": [
-                "forward-unhonoured-parallel-false",
+                "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay",
+                "forward-unhonoured-parallel-false",
                 "custom-tool-as-string-function"
               ],
               "clientDialectId": "openai.chat-completions",
@@ -123306,7 +123418,7 @@
               "reportCarrierId": "fidelity-report-header"
             }
           ],
-          "policyId": "classified-chat-control-loss-496932c7969e16b2a5ad66d94a65d07b3419f2d58845bb7eb96ea1512fb6d4ee-reviewed-chat-custom",
+          "policyId": "classified-chat-control-loss-393dcb68debfd3ce896348f20e988e77f58795dbbc75207ce6bb6df08a84a1d5-reviewed-chat-custom",
           "policyVersion": "fidelity-admission-policy.v1"
         },
         {
@@ -124652,9 +124764,9 @@
           "providerTenantId": "zai-default"
         }
       ],
-      "revision": "sha256:3cba96aca062ac7826f62c2014637fb8e4e8ef1ec6a35ba81bab1c8bf966942a",
+      "revision": "sha256:ec14b8e903857e30d9a1059d38c28b9a1865a0c3687614680fcd16e21f910602",
       "revisionInputs": {
-        "authorityRevision": "sha256:88a928feb50dc1d4cc7607b49ca7fef4627c7eadddfb65e96e26b63c78094c3e"
+        "authorityRevision": "sha256:ba2f0590253d0544064d707b07617e3ec24db42a8386e836b2c3b40f0cd663e8"
       },
       "schemaVersion": "tenant-configuration.v1",
       "tenantId": "production"
@@ -125143,7 +125255,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:48f48bdb58682bbade7432e0ca8f1a9a0700e22f3ec2745e5feac0d3e18dbb87",
+    "contentDigest": "sha256:3015c2560f627e6dd77eb72ee1ac7bc9d684eadfe3e7671935aa6f8c8e39b364",
     "deploymentGroups": [
       {
         "canonicalModelId": "reviewed-release:agnes-2-5-pro",
@@ -172306,7 +172418,8 @@
           "reasoning.control",
           "reasoning.include-thoughts",
           "streaming.lifecycle",
-          "tools.function-roundtrip"
+          "tools.function-roundtrip",
+          "tools.web-search"
         ],
         "clientDialectId": "google.generate-content",
         "deploymentIds": [
@@ -172344,6 +172457,10 @@
             },
             {
               "behaviorContractId": "behavior.google.generate-content.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.google.generate-content.google-search.v1",
               "parameterBindings": []
             },
             {
@@ -173061,7 +173178,8 @@
           "reasoning.control",
           "reasoning.include-thoughts",
           "streaming.lifecycle",
-          "tools.function-roundtrip"
+          "tools.function-roundtrip",
+          "tools.web-search"
         ],
         "clientDialectId": "google.generate-content",
         "deploymentIds": [
@@ -173099,6 +173217,10 @@
             },
             {
               "behaviorContractId": "behavior.google.generate-content.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.google.generate-content.google-search.v1",
               "parameterBindings": []
             },
             {
@@ -173826,7 +173948,8 @@
           "reasoning.control",
           "reasoning.include-thoughts",
           "streaming.lifecycle",
-          "tools.function-roundtrip"
+          "tools.function-roundtrip",
+          "tools.web-search"
         ],
         "clientDialectId": "google.generate-content",
         "deploymentIds": [
@@ -173864,6 +173987,10 @@
             },
             {
               "behaviorContractId": "behavior.google.generate-content.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.google.generate-content.google-search.v1",
               "parameterBindings": []
             },
             {
@@ -174591,7 +174718,8 @@
           "reasoning.control",
           "reasoning.include-thoughts",
           "streaming.lifecycle",
-          "tools.function-roundtrip"
+          "tools.function-roundtrip",
+          "tools.web-search"
         ],
         "clientDialectId": "google.generate-content",
         "deploymentIds": [
@@ -174629,6 +174757,10 @@
             },
             {
               "behaviorContractId": "behavior.google.generate-content.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.google.generate-content.google-search.v1",
               "parameterBindings": []
             },
             {
@@ -175330,7 +175462,8 @@
           "reasoning.control",
           "reasoning.include-thoughts",
           "streaming.lifecycle",
-          "tools.function-roundtrip"
+          "tools.function-roundtrip",
+          "tools.web-search"
         ],
         "clientDialectId": "google.generate-content",
         "deploymentIds": [
@@ -175360,6 +175493,10 @@
             },
             {
               "behaviorContractId": "behavior.google.generate-content.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.google.generate-content.google-search.v1",
               "parameterBindings": []
             },
             {
@@ -176048,7 +176185,8 @@
           "reasoning.control",
           "reasoning.include-thoughts",
           "streaming.lifecycle",
-          "tools.function-roundtrip"
+          "tools.function-roundtrip",
+          "tools.web-search"
         ],
         "clientDialectId": "google.generate-content",
         "deploymentIds": [
@@ -176078,6 +176216,10 @@
             },
             {
               "behaviorContractId": "behavior.google.generate-content.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.google.generate-content.google-search.v1",
               "parameterBindings": []
             },
             {
@@ -282772,6 +282914,10 @@
                 "parameterBindings": []
               },
               {
+                "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                "parameterBindings": []
+              },
+              {
                 "behaviorContractId": "behavior.google.generate-content.include-thoughts.v2",
                 "parameterBindings": [
                   {
@@ -283229,6 +283375,10 @@
               },
               {
                 "behaviorContractId": "behavior.google.generate-content.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.google.generate-content.google-search.v1",
                 "parameterBindings": []
               },
               {
@@ -283698,6 +283848,10 @@
                 "parameterBindings": []
               },
               {
+                "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                "parameterBindings": []
+              },
+              {
                 "behaviorContractId": "behavior.google.generate-content.include-thoughts.v2",
                 "parameterBindings": [
                   {
@@ -284155,6 +284309,10 @@
                 "parameterBindings": []
               },
               {
+                "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                "parameterBindings": []
+              },
+              {
                 "behaviorContractId": "behavior.google.generate-content.include-thoughts.v2",
                 "parameterBindings": [
                   {
@@ -284580,6 +284738,10 @@
               },
               {
                 "behaviorContractId": "behavior.google.generate-content.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.google.generate-content.google-search.v1",
                 "parameterBindings": []
               },
               {
@@ -328263,6 +328425,10 @@
                 "parameterBindings": []
               },
               {
+                "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                "parameterBindings": []
+              },
+              {
                 "behaviorContractId": "behavior.google.generate-content.include-thoughts.v2",
                 "parameterBindings": [
                   {
@@ -328778,6 +328944,10 @@
               },
               {
                 "behaviorContractId": "behavior.google.generate-content.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.google.generate-content.google-search.v1",
                 "parameterBindings": []
               },
               {
@@ -329317,6 +329487,11 @@
                   "fidelity-report-header"
                 ],
                 [
+                  "drop-foreign-reasoning-replay",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
                   "drop-prompt-cache-hint",
                   "openai.responses",
                   "fidelity-report-header"
@@ -329354,6 +329529,21 @@
                 [
                   "flatten-tool-namespace",
                   "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "hoist-non-leading-instruction",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "hoist-non-leading-instruction",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "hoist-non-leading-instruction",
+                  "openai.chat-completions",
                   "fidelity-report-header"
                 ],
                 [
@@ -329421,6 +329611,11 @@
               ],
               [
                 "drop-foreign-reasoning-replay",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
                 "openai.responses",
                 "fidelity-report-header"
               ],
@@ -329461,6 +329656,21 @@
               ],
               [
                 "flatten-tool-namespace",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "hoist-non-leading-instruction",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "hoist-non-leading-instruction",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "hoist-non-leading-instruction",
                 "openai.responses",
                 "fidelity-report-header"
               ],
@@ -329698,6 +329908,21 @@
                   "fidelity-report-header"
                 ],
                 [
+                  "hoist-non-leading-instruction",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "hoist-non-leading-instruction",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "hoist-non-leading-instruction",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
                   "noop-context-management",
                   "anthropic.messages",
                   "fidelity-report-header"
@@ -329816,6 +330041,21 @@
                 "fidelity-report-header"
               ],
               [
+                "hoist-non-leading-instruction",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "hoist-non-leading-instruction",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "hoist-non-leading-instruction",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
                 "noop-context-management",
                 "anthropic.messages",
                 "fidelity-report-header"
@@ -329880,6 +330120,10 @@
               },
               {
                 "behaviorContractId": "behavior.chat.image-input.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.leading-system-message.v1",
                 "parameterBindings": []
               },
               {
@@ -330044,6 +330288,21 @@
                   "fidelity-report-header"
                 ],
                 [
+                  "hoist-non-leading-instruction",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "hoist-non-leading-instruction",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "hoist-non-leading-instruction",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
                   "noop-context-management",
                   "anthropic.messages",
                   "fidelity-report-header"
@@ -330154,6 +330413,21 @@
               [
                 "forward-unhonoured-parallel-false",
                 "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "hoist-non-leading-instruction",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "hoist-non-leading-instruction",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "hoist-non-leading-instruction",
+                "openai.responses",
                 "fidelity-report-header"
               ],
               [
@@ -336127,28 +336401,28 @@
         ]
       }
     ],
-    "revision": "sha256:f0a35f61f6bfc6d1bc1cefcef0dd0c53345f2a7c35eaf60811bd0ddf0b3662e1",
+    "revision": "sha256:d6ea980d35089a799a052609cfbaefce2316c5084b59d33585b7e9bd9a4af247",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:45e46eddf6f1fbcdb0aa4980577ff8bf30b055068a9fd8ccb45679a16c7d062c",
+      "adapterRegistryDigest": "sha256:2bc2e7d9697efcc517687529125c0bf320074fbd8d8cf43a14c74fd44e444e59",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:7e831aafa63899b6d7bd700ff4879dfeb9f7ff24be8cbc4e4243e492e2df5eeb",
-        "revision": "sha256:ba9014d274db9db46092970039d975e70ddfa916e4716c1fd778bded8dc064ee"
+        "contentDigest": "sha256:03c7997ddca69a0ab47540059a3831df49c5dd2dc8323c95c145f66074a88209",
+        "revision": "sha256:b8aa556bbf61d7a6ddb94288c1dbb238ca5f047c7cd3e01a42c7a0e113e94efe"
       },
-      "catalogueDigest": "sha256:f069c1830681505c9cf69d99301906f3244ca0f6184efb84be76f8af207257ba",
+      "catalogueDigest": "sha256:03a281e2fee7b864a670ee90f0a9ef216cf8d7eb3f1f7e4afccdc84f3184363f",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "modelGroupStrategyRegistryDigest": "sha256:71913ffe4980791bfc28c5409036eaf2a6e63699dd3574c5f354fe16c1a207bb",
-      "projectionContractRegistryDigest": "sha256:7f7a65e20430a34a1fde6701dfd2a812ab97a4a82d7e8192b2bd47475e51f0fe",
-      "reviewedSourceDigest": "sha256:88a928feb50dc1d4cc7607b49ca7fef4627c7eadddfb65e96e26b63c78094c3e",
-      "routingStrategyRegistryDigest": "sha256:70bcd00120d1415a3285443dbcc98376811c5d47cacf1b87c2f882a822a191de",
+      "modelGroupStrategyRegistryDigest": "sha256:a1889e186ef550d316123dfc0b866b9375197c94f777657749b6a6c11fa09b5e",
+      "projectionContractRegistryDigest": "sha256:4fe122e3b0ea9739b1d8ddc1fbe7d0860213988169496a4496fc43cbf9d63f55",
+      "reviewedSourceDigest": "sha256:ba2f0590253d0544064d707b07617e3ec24db42a8386e836b2c3b40f0cd663e8",
+      "routingStrategyRegistryDigest": "sha256:6dc288e612142f767c88bcde088062b9bb51c7d1c90170d14d7c9f78e0aa8cbd",
       "schemaContractVersion": "provider-configuration-schema.v1",
       "selectorDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95",
-      "tenantConfigurationDigest": "sha256:f8acf94de7f70f506662d4c5dc77d93ee3c3828939f05c7d220af58cf6941265"
+      "tenantConfigurationDigest": "sha256:45f561c2532f7a7ae7b19bb7091c4ed1c39116128d81dc01823631ed95b5c1de"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
   },
   "modelMetadata": {
-    "contentDigest": "sha256:270bd9093f78a0d44e95aa515245c555c1a743b9945cfd86d2f043b1a4ad2acd",
+    "contentDigest": "sha256:86e7c252105b6bbe2ab9ccc60e2bee96599d65b15b8992ec75455b447e3518ad",
     "endpoints": [
       {
         "endpointId": "agnes-ng-chat-completions--agnes-2.5-pro",
@@ -337544,7 +337818,9 @@
           "input": "10",
           "output": "50",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -337572,17 +337848,55 @@
               "at": "2026-11-30T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "12.5",
+              "cacheWriteLong": "20",
+              "cachedInput": "1",
+              "input": "10",
+              "output": "50",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "cacheWriteLong": {
             "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
             "kind": "reviewed",
-            "retrievedAt": "2026-11-30"
+            "retrievedAt": "2026-12-15"
           },
           "rates": {
-            "capturedAt": "2026-11-30",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -337595,7 +337909,9 @@
           "input": "10",
           "output": "50",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -337622,17 +337938,55 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "12.5",
+              "cacheWriteLong": "20",
+              "cachedInput": "0.25",
+              "input": "10",
+              "output": "50",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "cacheWriteLong": {
             "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
             "kind": "reviewed",
-            "retrievedAt": "2026-06-24"
+            "retrievedAt": "2026-12-15"
           },
           "rates": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -337645,7 +337999,9 @@
           "input": "8",
           "output": "40",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -337673,17 +338029,55 @@
               "at": "2026-11-24T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "10",
+              "cacheWriteLong": "16",
+              "cachedInput": "0.2",
+              "input": "8",
+              "output": "40",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "cacheWriteLong": {
-            "documentation": "https://platform.claude.com/docs/en/models/fable-5-2/overview",
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
             "kind": "reviewed",
-            "retrievedAt": "2026-11-24"
+            "retrievedAt": "2026-12-15"
           },
           "rates": {
-            "capturedAt": "2026-11-24",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -337696,7 +338090,9 @@
           "input": "1",
           "output": "5",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -337723,17 +338119,55 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "1.25",
+              "cacheWriteLong": "2",
+              "cachedInput": "0.1",
+              "input": "1",
+              "output": "5",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "cacheWriteLong": {
             "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
             "kind": "reviewed",
-            "retrievedAt": "2026-06-24"
+            "retrievedAt": "2026-12-15"
           },
           "rates": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -337755,7 +338189,9 @@
               "output": "2.5"
             }
           ],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -337795,21 +338231,72 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "0.125",
+              "cacheWriteLong": "0.2",
+              "cachedInput": "0.01",
+              "input": "0.1",
+              "output": "0.5",
+              "tiers": [
+                {
+                  "aboveInputTokens": 100000,
+                  "cacheWrite": "0.625",
+                  "cacheWriteLong": "1",
+                  "cachedInput": "0.05",
+                  "input": "0.5",
+                  "output": "2.5"
+                }
+              ],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "tiers": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "cacheWriteLong": {
             "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
             "kind": "reviewed",
-            "retrievedAt": "2026-10-16"
+            "retrievedAt": "2026-12-15"
           },
           "rates": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
           },
           "tiers": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -337822,7 +338309,9 @@
           "input": "5",
           "output": "25",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -337850,17 +338339,55 @@
               "at": "2026-11-30T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "6.25",
+              "cacheWriteLong": "10",
+              "cachedInput": "0.5",
+              "input": "5",
+              "output": "25",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "cacheWriteLong": {
             "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
             "kind": "reviewed",
-            "retrievedAt": "2026-11-30"
+            "retrievedAt": "2026-12-15"
           },
           "rates": {
-            "capturedAt": "2026-11-30",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -337873,7 +338400,9 @@
           "input": "5",
           "output": "25",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -337901,17 +338430,55 @@
               "at": "2026-11-30T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "6.25",
+              "cacheWriteLong": "10",
+              "cachedInput": "0.5",
+              "input": "5",
+              "output": "25",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "cacheWriteLong": {
             "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
             "kind": "reviewed",
-            "retrievedAt": "2026-11-30"
+            "retrievedAt": "2026-12-15"
           },
           "rates": {
-            "capturedAt": "2026-11-30",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -337924,7 +338491,9 @@
           "input": "5",
           "output": "25",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -337952,17 +338521,55 @@
               "at": "2026-11-30T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "6.25",
+              "cacheWriteLong": "10",
+              "cachedInput": "0.5",
+              "input": "5",
+              "output": "25",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "cacheWriteLong": {
             "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
             "kind": "reviewed",
-            "retrievedAt": "2026-11-30"
+            "retrievedAt": "2026-12-15"
           },
           "rates": {
-            "capturedAt": "2026-11-30",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -337975,7 +338582,9 @@
           "input": "5",
           "output": "25",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -338003,17 +338612,55 @@
               "at": "2026-11-30T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "6.25",
+              "cacheWriteLong": "10",
+              "cachedInput": "0.5",
+              "input": "5",
+              "output": "25",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "cacheWriteLong": {
             "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
             "kind": "reviewed",
-            "retrievedAt": "2026-11-30"
+            "retrievedAt": "2026-12-15"
           },
           "rates": {
-            "capturedAt": "2026-11-30",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -338026,7 +338673,9 @@
           "input": "5",
           "output": "25",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -338053,17 +338702,55 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "6.25",
+              "cacheWriteLong": "10",
+              "cachedInput": "0.5",
+              "input": "5",
+              "output": "25",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "cacheWriteLong": {
             "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
             "kind": "reviewed",
-            "retrievedAt": "2026-06-24"
+            "retrievedAt": "2026-12-15"
           },
           "rates": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -338076,7 +338763,9 @@
           "input": "4",
           "output": "20",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -338103,17 +338792,55 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "5",
+              "cacheWriteLong": "8",
+              "cachedInput": "0.2",
+              "input": "4",
+              "output": "20",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "cacheWriteLong": {
             "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
             "kind": "reviewed",
-            "retrievedAt": "2026-10-16"
+            "retrievedAt": "2026-12-15"
           },
           "rates": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -338126,7 +338853,9 @@
           "input": "3",
           "output": "15",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -338154,17 +338883,55 @@
               "at": "2026-11-30T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "3.75",
+              "cacheWriteLong": "6",
+              "cachedInput": "0.3",
+              "input": "3",
+              "output": "15",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "cacheWriteLong": {
             "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
             "kind": "reviewed",
-            "retrievedAt": "2026-11-30"
+            "retrievedAt": "2026-12-15"
           },
           "rates": {
-            "capturedAt": "2026-11-30",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -338177,7 +338944,9 @@
           "input": "2",
           "output": "10",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -338204,17 +338973,55 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "2.5",
+              "cacheWriteLong": "4",
+              "cachedInput": "0.2",
+              "input": "2",
+              "output": "10",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "cacheWriteLong": {
             "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
             "kind": "reviewed",
-            "retrievedAt": "2026-06-24"
+            "retrievedAt": "2026-12-15"
           },
           "rates": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -338227,7 +339034,9 @@
           "input": "2",
           "output": "10",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -338254,17 +339063,55 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "2.5",
+              "cacheWriteLong": "4",
+              "cachedInput": "0.1",
+              "input": "2",
+              "output": "10",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "cacheWriteLong": {
             "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
             "kind": "reviewed",
-            "retrievedAt": "2026-10-16"
+            "retrievedAt": "2026-12-15"
           },
           "rates": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -338648,7 +339495,9 @@
           "input": "10",
           "output": "50",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.007"
+          }
         },
         "schedule": [
           {
@@ -338671,12 +339520,45 @@
               "at": "2026-12-02T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "12.5",
+              "cacheWriteLong": null,
+              "cachedInput": "1",
+              "input": "10",
+              "output": "50",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.007"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-12-02",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -338689,7 +339571,9 @@
           "input": "5",
           "output": "25",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.007"
+          }
         },
         "schedule": [
           {
@@ -338712,12 +339596,45 @@
               "at": "2026-12-02T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "6.25",
+              "cacheWriteLong": null,
+              "cachedInput": "0.5",
+              "input": "5",
+              "output": "25",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.007"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-12-02",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -338730,7 +339647,9 @@
           "input": "5",
           "output": "25",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.007"
+          }
         },
         "schedule": [
           {
@@ -338753,12 +339672,45 @@
               "at": "2026-12-02T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "6.25",
+              "cacheWriteLong": null,
+              "cachedInput": "0.5",
+              "input": "5",
+              "output": "25",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.007"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-12-02",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -338771,7 +339723,9 @@
           "input": "4",
           "output": "20",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.007"
+          }
         },
         "schedule": [
           {
@@ -338793,12 +339747,45 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "5",
+              "cacheWriteLong": null,
+              "cachedInput": "0.2",
+              "input": "4",
+              "output": "20",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.007"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-09",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -338811,7 +339798,9 @@
           "input": "3",
           "output": "15",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.007"
+          }
         },
         "schedule": [
           {
@@ -338834,12 +339823,45 @@
               "at": "2026-12-02T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "3.75",
+              "cacheWriteLong": null,
+              "cachedInput": "0.3",
+              "input": "3",
+              "output": "15",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.007"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-12-02",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -338852,7 +339874,9 @@
           "input": "2",
           "output": "10",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.007"
+          }
         },
         "schedule": [
           {
@@ -338875,12 +339899,45 @@
               "at": "2026-12-02T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "2.5",
+              "cacheWriteLong": null,
+              "cachedInput": "0.2",
+              "input": "2",
+              "output": "10",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.007"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-12-02",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -338893,7 +339950,9 @@
           "input": "2",
           "output": "10",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.007"
+          }
         },
         "schedule": [
           {
@@ -338915,12 +339974,45 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "2.5",
+              "cacheWriteLong": null,
+              "cachedInput": "0.1",
+              "input": "2",
+              "output": "10",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.007"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-09",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -338933,7 +340025,9 @@
           "input": "1.25",
           "output": "10",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.007"
+          }
         },
         "schedule": [
           {
@@ -338956,12 +340050,45 @@
               "at": "2026-12-02T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.125",
+              "input": "1.25",
+              "output": "10",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.007"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://learn.microsoft.com/en-us/web-iq/resources/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-12-02",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://learn.microsoft.com/en-us/web-iq/resources/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -338974,7 +340101,9 @@
           "input": "1.25",
           "output": "10",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.007"
+          }
         },
         "schedule": [
           {
@@ -338997,12 +340126,45 @@
               "at": "2026-12-02T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.125",
+              "input": "1.25",
+              "output": "10",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.007"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://learn.microsoft.com/en-us/web-iq/resources/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-12-02",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://learn.microsoft.com/en-us/web-iq/resources/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -339024,7 +340186,9 @@
               "output": "45"
             }
           ],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.007"
+          }
         },
         "schedule": [
           {
@@ -339060,16 +340224,62 @@
               "at": "2026-12-02T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.5",
+              "input": "5",
+              "output": "30",
+              "tiers": [
+                {
+                  "aboveInputTokens": 272000,
+                  "cacheWrite": null,
+                  "cacheWriteLong": null,
+                  "cachedInput": "1",
+                  "input": "10",
+                  "output": "45"
+                }
+              ],
+              "toolCalls": {
+                "web_search": "0.007"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "tiers": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://learn.microsoft.com/en-us/web-iq/resources/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-12-02",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
           },
           "tiers": {
-            "capturedAt": "2026-12-02",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://learn.microsoft.com/en-us/web-iq/resources/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -342993,7 +344203,9 @@
           "input": "0.3",
           "output": "1.2",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0"
+          }
         },
         "schedule": [
           {
@@ -343204,12 +344416,215 @@
               "at": "2026-12-04T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "offPeak": {
+              "dates": [
+                "2026-01-01",
+                "2026-01-02",
+                "2026-01-03",
+                "2026-02-15",
+                "2026-02-16",
+                "2026-02-17",
+                "2026-02-18",
+                "2026-02-19",
+                "2026-02-20",
+                "2026-02-21",
+                "2026-02-22",
+                "2026-02-23",
+                "2026-04-04",
+                "2026-04-05",
+                "2026-04-06",
+                "2026-05-01",
+                "2026-05-02",
+                "2026-05-03",
+                "2026-05-04",
+                "2026-05-05",
+                "2026-06-19",
+                "2026-06-20",
+                "2026-06-21",
+                "2026-09-25",
+                "2026-09-26",
+                "2026-09-27",
+                "2026-10-01",
+                "2026-10-02",
+                "2026-10-03",
+                "2026-10-04",
+                "2026-10-05",
+                "2026-10-06",
+                "2026-10-07",
+                "2027-01-01",
+                "2027-01-02",
+                "2027-01-03",
+                "2027-02-05",
+                "2027-02-06",
+                "2027-02-07",
+                "2027-02-08",
+                "2027-02-09",
+                "2027-02-10",
+                "2027-02-11",
+                "2027-02-12",
+                "2027-02-13",
+                "2027-04-03",
+                "2027-04-04",
+                "2027-04-05",
+                "2027-05-01",
+                "2027-05-02",
+                "2027-05-03",
+                "2027-05-04",
+                "2027-05-05",
+                "2027-06-09",
+                "2027-09-15",
+                "2027-10-01",
+                "2027-10-02",
+                "2027-10-03",
+                "2027-10-04",
+                "2027-10-05",
+                "2027-10-06",
+                "2027-10-07"
+              ],
+              "prices": {
+                "cacheWrite": null,
+                "cacheWriteLong": null,
+                "cachedInput": "0.003",
+                "input": "0.15",
+                "output": "0.6",
+                "tiers": [],
+                "toolCalls": {
+                  "web_search": "0"
+                }
+              },
+              "source": {
+                "documentation": "https://api-docs.deepseek.com/quick_start/pricing/",
+                "kind": "reviewed",
+                "publishedZone": "UTC",
+                "retrievedAt": "2026-12-04"
+              },
+              "windows": [
+                {
+                  "day": 1,
+                  "fromMinute": 0,
+                  "toMinute": 60
+                },
+                {
+                  "day": 1,
+                  "fromMinute": 240,
+                  "toMinute": 360
+                },
+                {
+                  "day": 1,
+                  "fromMinute": 600,
+                  "toMinute": 1440
+                },
+                {
+                  "day": 2,
+                  "fromMinute": 0,
+                  "toMinute": 60
+                },
+                {
+                  "day": 2,
+                  "fromMinute": 240,
+                  "toMinute": 360
+                },
+                {
+                  "day": 2,
+                  "fromMinute": 600,
+                  "toMinute": 1440
+                },
+                {
+                  "day": 3,
+                  "fromMinute": 0,
+                  "toMinute": 60
+                },
+                {
+                  "day": 3,
+                  "fromMinute": 240,
+                  "toMinute": 360
+                },
+                {
+                  "day": 3,
+                  "fromMinute": 600,
+                  "toMinute": 1440
+                },
+                {
+                  "day": 4,
+                  "fromMinute": 0,
+                  "toMinute": 60
+                },
+                {
+                  "day": 4,
+                  "fromMinute": 240,
+                  "toMinute": 360
+                },
+                {
+                  "day": 4,
+                  "fromMinute": 600,
+                  "toMinute": 1440
+                },
+                {
+                  "day": 5,
+                  "fromMinute": 0,
+                  "toMinute": 60
+                },
+                {
+                  "day": 5,
+                  "fromMinute": 240,
+                  "toMinute": 360
+                },
+                {
+                  "day": 5,
+                  "fromMinute": 600,
+                  "toMinute": 1440
+                },
+                {
+                  "day": 6,
+                  "fromMinute": 0,
+                  "toMinute": 1440
+                },
+                {
+                  "day": 7,
+                  "fromMinute": 0,
+                  "toMinute": 1440
+                }
+              ]
+            },
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.006",
+              "input": "0.3",
+              "output": "1.2",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://api-docs.deepseek.com/quick_start/pricing/",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-27",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://api-docs.deepseek.com/quick_start/pricing/",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -343451,7 +344866,9 @@
           "input": "1.32",
           "output": "3.96",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -343474,12 +344891,45 @@
               "at": "2026-11-30T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.044",
+              "input": "1.32",
+              "output": "3.96",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-30",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -343492,7 +344942,9 @@
           "input": "0.3",
           "output": "1.2",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -343515,12 +344967,45 @@
               "at": "2026-11-30T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.006",
+              "input": "0.3",
+              "output": "1.2",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-30",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -343533,7 +345018,9 @@
           "input": "1.4",
           "output": "4.4",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -343555,12 +345042,45 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.26",
+              "input": "1.4",
+              "output": "4.4",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -343573,7 +345093,9 @@
           "input": "0.15",
           "output": "0.5",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -343595,12 +345117,45 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.03",
+              "input": "0.15",
+              "output": "0.5",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -343613,7 +345168,9 @@
           "input": "2",
           "output": "10",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -343636,12 +345193,45 @@
               "at": "2026-11-17T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.2",
+              "input": "2",
+              "output": "10",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-17",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -343654,7 +345244,9 @@
           "input": "0.3",
           "output": "0.65",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -343677,12 +345269,45 @@
               "at": "2026-11-30T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.06",
+              "input": "0.3",
+              "output": "0.65",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-30",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -343695,7 +345320,9 @@
           "input": "2",
           "output": "6",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -343718,12 +345345,45 @@
               "at": "2026-11-30T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.2",
+              "input": "2",
+              "output": "6",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-30",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -344667,7 +346327,9 @@
           "input": "4",
           "output": "20",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.014"
+          }
         },
         "schedule": [
           {
@@ -344690,12 +346352,45 @@
               "at": "2026-11-24T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "4",
+              "cacheWriteLong": null,
+              "cachedInput": "0.2",
+              "input": "4",
+              "output": "20",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.014"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://aistudio.google.com/docs/pricing#pricing-for-tools",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-24",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://aistudio.google.com/docs/pricing#pricing-for-tools",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -344708,7 +346403,9 @@
           "input": "1.5",
           "output": "7.5",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.014"
+          }
         },
         "schedule": [
           {
@@ -344731,12 +346428,45 @@
               "at": "2026-11-24T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.075",
+              "input": "1.5",
+              "output": "7.5",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.014"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://aistudio.google.com/docs/pricing#pricing-for-tools",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-24",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://aistudio.google.com/docs/pricing#pricing-for-tools",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -344749,7 +346479,9 @@
           "input": "3",
           "output": "15",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.014"
+          }
         },
         "schedule": [
           {
@@ -344772,12 +346504,45 @@
               "at": "2026-11-24T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": "3",
+              "cacheWriteLong": null,
+              "cachedInput": "0.15",
+              "input": "3",
+              "output": "15",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.014"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://aistudio.google.com/docs/pricing#pricing-for-tools",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-24",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://aistudio.google.com/docs/pricing#pricing-for-tools",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -344790,7 +346555,9 @@
           "input": "0",
           "output": "0",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.014"
+          }
         },
         "schedule": [
           {
@@ -344817,6 +346584,39 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": null,
+              "input": "0",
+              "output": "0",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.014"
+              }
+            },
+            "sources": {
+              "free": {
+                "documentation": "https://ai.google.dev/gemini-api/docs/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-09-29"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
@@ -344826,8 +346626,13 @@
             "retrievedAt": "2026-09-29"
           },
           "rates": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -344840,7 +346645,9 @@
           "input": "0",
           "output": "0",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.014"
+          }
         },
         "schedule": [
           {
@@ -344867,6 +346674,39 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": null,
+              "input": "0",
+              "output": "0",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.014"
+              }
+            },
+            "sources": {
+              "free": {
+                "documentation": "https://ai.google.dev/gemini-api/docs/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-09-29"
+              },
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
@@ -344876,8 +346716,13 @@
             "retrievedAt": "2026-09-29"
           },
           "rates": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -345751,7 +347596,9 @@
           "input": "0.8",
           "output": "3.1",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -345775,6 +347622,35 @@
               "at": "2026-12-04T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.05",
+              "input": "0.8",
+              "output": "3.1",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "rates": {
+                "documentation": "https://platform.minimax.io/docs/pricing/overview#llm",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-04"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.minimax.io/docs/pricing/overview#server-tools",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
@@ -345782,6 +347658,11 @@
             "documentation": "https://platform.minimax.io/docs/pricing/overview#llm",
             "kind": "reviewed",
             "retrievedAt": "2026-12-04"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.minimax.io/docs/pricing/overview#server-tools",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -351294,7 +353175,9 @@
               "output": "18"
             }
           ],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.014"
+          }
         },
         "schedule": [
           {
@@ -351330,16 +353213,62 @@
               "at": "2026-11-27T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.2",
+              "input": "2",
+              "output": "12",
+              "tiers": [
+                {
+                  "aboveInputTokens": 200000,
+                  "cacheWrite": null,
+                  "cacheWriteLong": null,
+                  "cachedInput": "0.4",
+                  "input": "4",
+                  "output": "18"
+                }
+              ],
+              "toolCalls": {
+                "web_search": "0.014"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "tiers": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://cloud.google.com/model-garden/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-27",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
           },
           "tiers": {
-            "capturedAt": "2026-11-27",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://cloud.google.com/model-garden/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -351352,7 +353281,9 @@
           "input": "4",
           "output": "20",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.014"
+          }
         },
         "schedule": [
           {
@@ -351375,12 +353306,45 @@
               "at": "2026-11-27T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.2",
+              "input": "4",
+              "output": "20",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.014"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://cloud.google.com/model-garden/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-27",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://cloud.google.com/model-garden/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -351585,7 +353549,9 @@
               "output": "5"
             }
           ],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.005"
+          }
         },
         "schedule": [
           {
@@ -351621,16 +353587,62 @@
               "at": "2026-12-02T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.2",
+              "input": "1.25",
+              "output": "2.5",
+              "tiers": [
+                {
+                  "aboveInputTokens": 199999,
+                  "cacheWrite": null,
+                  "cacheWriteLong": null,
+                  "cachedInput": "0.4",
+                  "input": "2.5",
+                  "output": "5"
+                }
+              ],
+              "toolCalls": {
+                "web_search": "0.005"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "tiers": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://docs.grok.com/developers/pricing#tools-pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-12-02",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
           },
           "tiers": {
-            "capturedAt": "2026-12-02",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://docs.grok.com/developers/pricing#tools-pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -351652,7 +353664,9 @@
               "output": "5"
             }
           ],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.005"
+          }
         },
         "schedule": [
           {
@@ -351688,16 +353702,62 @@
               "at": "2026-12-02T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.2",
+              "input": "1.25",
+              "output": "2.5",
+              "tiers": [
+                {
+                  "aboveInputTokens": 199999,
+                  "cacheWrite": null,
+                  "cacheWriteLong": null,
+                  "cachedInput": "0.4",
+                  "input": "2.5",
+                  "output": "5"
+                }
+              ],
+              "toolCalls": {
+                "web_search": "0.005"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "tiers": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://docs.grok.com/developers/pricing#tools-pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-12-02",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
           },
           "tiers": {
-            "capturedAt": "2026-12-02",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://docs.grok.com/developers/pricing#tools-pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -351719,7 +353779,9 @@
               "output": "12"
             }
           ],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.005"
+          }
         },
         "schedule": [
           {
@@ -351755,16 +353817,62 @@
               "at": "2026-12-02T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.3",
+              "input": "2",
+              "output": "6",
+              "tiers": [
+                {
+                  "aboveInputTokens": 199999,
+                  "cacheWrite": null,
+                  "cacheWriteLong": null,
+                  "cachedInput": "0.6",
+                  "input": "4",
+                  "output": "12"
+                }
+              ],
+              "toolCalls": {
+                "web_search": "0.005"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "tiers": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://docs.grok.com/developers/pricing#tools-pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-12-02",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
           },
           "tiers": {
-            "capturedAt": "2026-12-02",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://docs.grok.com/developers/pricing#tools-pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -351786,7 +353894,9 @@
               "output": "12"
             }
           ],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.005"
+          }
         },
         "schedule": [
           {
@@ -351821,16 +353931,62 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.5",
+              "input": "2",
+              "output": "6",
+              "tiers": [
+                {
+                  "aboveInputTokens": 199999,
+                  "cacheWrite": null,
+                  "cacheWriteLong": null,
+                  "cachedInput": "1",
+                  "input": "4",
+                  "output": "12"
+                }
+              ],
+              "toolCalls": {
+                "web_search": "0.005"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "tiers": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://docs.grok.com/developers/pricing#tools-pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
           },
           "tiers": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://docs.grok.com/developers/pricing#tools-pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -351852,7 +354008,9 @@
               "output": "12"
             }
           ],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.005"
+          }
         },
         "schedule": [
           {
@@ -351887,16 +354045,62 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.5",
+              "input": "2",
+              "output": "6",
+              "tiers": [
+                {
+                  "aboveInputTokens": 199999,
+                  "cacheWrite": null,
+                  "cacheWriteLong": null,
+                  "cachedInput": "1",
+                  "input": "4",
+                  "output": "12"
+                }
+              ],
+              "toolCalls": {
+                "web_search": "0.005"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "tiers": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://docs.grok.com/developers/pricing#tools-pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
           },
           "tiers": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://docs.grok.com/developers/pricing#tools-pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -351909,7 +354113,9 @@
           "input": "0.14",
           "output": "0.28",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.005"
+          }
         },
         "schedule": [
           {
@@ -351931,12 +354137,45 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.0028",
+              "input": "0.14",
+              "output": "0.28",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.005"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://mimo.mi.com/docs/en-US/price/pay-as-you-go",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://mimo.mi.com/docs/en-US/price/pay-as-you-go",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -351949,7 +354188,9 @@
           "input": "0.435",
           "output": "0.87",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.005"
+          }
         },
         "schedule": [
           {
@@ -351971,12 +354212,45 @@
             "start": {
               "kind": "unknown"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.0036",
+              "input": "0.435",
+              "output": "0.87",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.005"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-12",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://mimo.mi.com/docs/en-US/price/pay-as-you-go",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-15"
+              }
+            },
+            "start": {
+              "at": "2026-12-15T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
-            "capturedAt": "2026-11-03",
+            "capturedAt": "2026-12-12",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://mimo.mi.com/docs/en-US/price/pay-as-you-go",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-15"
           }
         }
       },
@@ -356540,19 +358814,19 @@
     ],
     "priceUnit": "usd-per-million-tokens",
     "qualityMetric": "aa-intelligence-index.v5",
-    "rankingAsOf": "2026-12-14T23:59:59.999Z",
-    "revision": "sha256:9a1f0fae9dcdfec36c7c9ab1c133eb867ee1e9604678fd201b9583bc4308cec3",
+    "rankingAsOf": "2026-12-15T23:59:59.999Z",
+    "revision": "sha256:37ac01fc40d3926b295d71509dfe88ec58484750f012e3eb0d7452b24c6ea98e",
     "revisionInputs": {
       "generatorContractVersion": "model-metadata-generator.v5",
       "metadataSnapshotDigest": "sha256:67fddca2944cd6120a24538c4b692e882788c8d55f763197d8b5f13607d801dd",
-      "priceLedgerDigest": "sha256:ecc5cba6f51006e9f55727b8ee25063aa8eecfcc03f239a20d622829f3e9e094",
+      "priceLedgerDigest": "sha256:aeac65fd3205a5fff7d9789d23dbf3993f8639ac6737746f40972b11f80a208a",
       "projectionDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95"
     },
     "schemaVersion": "model-metadata.v3"
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:45e46eddf6f1fbcdb0aa4980577ff8bf30b055068a9fd8ccb45679a16c7d062c",
+      "contentDigest": "sha256:2bc2e7d9697efcc517687529125c0bf320074fbd8d8cf43a14c74fd44e444e59",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -379700,6 +381974,10 @@
                   "parameterBindings": []
                 },
                 {
+                  "behaviorContractId": "behavior.chat.leading-system-message.v1",
+                  "parameterBindings": []
+                },
+                {
                   "behaviorContractId": "chat.tools.named-function-choice",
                   "parameterBindings": [
                     {
@@ -379975,6 +382253,20 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "degradationId": "hoist-non-leading-instruction",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.non_leading_instruction_hoisted"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.input",
+                    "semanticFeatureId": "operational.instruction-placement"
                   }
                 },
                 {
@@ -381958,9 +384250,9 @@
           "trustedImplementationId": "zai.messages"
         }
       ],
-      "revision": "sha256:a4cbe0c8bf5d58cead001120d4774a7784230314dca4c4f077e8ebfc959bdf2e",
+      "revision": "sha256:1714e19c2a2ccda304f40fd9732ac117833e16d83111ab51535c1a806d429bcc",
       "revisionInputs": {
-        "authorityRevision": "sha256:88a928feb50dc1d4cc7607b49ca7fef4627c7eadddfb65e96e26b63c78094c3e"
+        "authorityRevision": "sha256:ba2f0590253d0544064d707b07617e3ec24db42a8386e836b2c3b40f0cd663e8"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -382995,7 +385287,7 @@
           "semanticOperationId": "responses"
         }
       ],
-      "contentDigest": "sha256:7e831aafa63899b6d7bd700ff4879dfeb9f7ff24be8cbc4e4243e492e2df5eeb",
+      "contentDigest": "sha256:03c7997ddca69a0ab47540059a3831df49c5dd2dc8323c95c145f66074a88209",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -393004,9 +395296,9 @@
           "parameterId": "reasoning.mode"
         }
       ],
-      "revision": "sha256:ba9014d274db9db46092970039d975e70ddfa916e4716c1fd778bded8dc064ee",
+      "revision": "sha256:b8aa556bbf61d7a6ddb94288c1dbb238ca5f047c7cd3e01a42c7a0e113e94efe",
       "revisionInputs": {
-        "authorityRevision": "sha256:88a928feb50dc1d4cc7607b49ca7fef4627c7eadddfb65e96e26b63c78094c3e"
+        "authorityRevision": "sha256:ba2f0590253d0544064d707b07617e3ec24db42a8386e836b2c3b40f0cd663e8"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -410519,6 +412811,10 @@
                 {
                   "behaviorContractId": "behavior.chat.video-input.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                  "parameterBindings": []
                 }
               ],
               "degradationIds": [
@@ -410629,6 +412925,10 @@
                 },
                 {
                   "behaviorContractId": "behavior.chat.video-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
                   "parameterBindings": []
                 }
               ],
@@ -410741,6 +413041,10 @@
                 {
                   "behaviorContractId": "behavior.chat.video-input.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                  "parameterBindings": []
                 }
               ],
               "degradationIds": [
@@ -410844,6 +413148,10 @@
                 {
                   "behaviorContractId": "behavior.chat.file-input.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                  "parameterBindings": []
                 }
               ],
               "degradationIds": [
@@ -410946,6 +413254,10 @@
                 },
                 {
                   "behaviorContractId": "behavior.chat.file-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
                   "parameterBindings": []
                 }
               ],
@@ -423990,6 +426302,10 @@
                 {
                   "behaviorContractId": "behavior.chat.video-input.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
+                  "parameterBindings": []
                 }
               ],
               "degradationIds": [
@@ -424115,6 +426431,10 @@
                 },
                 {
                   "behaviorContractId": "behavior.chat.video-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.google.generate-content.google-search.v1",
                   "parameterBindings": []
                 }
               ],
@@ -424244,6 +426564,7 @@
                 "drop-unbound-reasoning-display",
                 "drop-reasoning-summary",
                 "drop-document-citations",
+                "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
@@ -424355,6 +426676,7 @@
                 "drop-unbound-reasoning-display",
                 "drop-reasoning-summary",
                 "drop-document-citations",
+                "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay",
                 "forward-unhonoured-parallel-false",
                 "flatten-tool-namespace",
@@ -424379,6 +426701,10 @@
           "routes": [
             {
               "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.chat.leading-system-message.v1",
+                  "parameterBindings": []
+                },
                 {
                   "behaviorContractId": "behavior.chat.history.v1",
                   "parameterBindings": []
@@ -424467,6 +426793,7 @@
                 "drop-unbound-reasoning-display",
                 "drop-reasoning-summary",
                 "drop-document-citations",
+                "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay",
                 "forward-unhonoured-parallel-false",
                 "flatten-tool-namespace",
@@ -426163,10 +428490,10 @@
       ]
     },
     "modelGroupStrategy": {
-      "contentDigest": "sha256:71913ffe4980791bfc28c5409036eaf2a6e63699dd3574c5f354fe16c1a207bb",
-      "revision": "sha256:33fb5463a284355013f6d48293947f0d86c80c3c1b79cc2d06019efb0ea5b017",
+      "contentDigest": "sha256:a1889e186ef550d316123dfc0b866b9375197c94f777657749b6a6c11fa09b5e",
+      "revision": "sha256:ec27780a510c7098c34ad9e9921642155e9c3d00d29e481f7965114f2ef9a913",
       "revisionInputs": {
-        "authorityRevision": "sha256:88a928feb50dc1d4cc7607b49ca7fef4627c7eadddfb65e96e26b63c78094c3e"
+        "authorityRevision": "sha256:ba2f0590253d0544064d707b07617e3ec24db42a8386e836b2c3b40f0cd663e8"
       },
       "schemaVersion": "model-group-strategy-registry-snapshot.v1",
       "strategies": [
@@ -426252,7 +428579,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:7f7a65e20430a34a1fde6701dfd2a812ab97a4a82d7e8192b2bd47475e51f0fe",
+      "contentDigest": "sha256:4fe122e3b0ea9739b1d8ddc1fbe7d0860213988169496a4496fc43cbf9d63f55",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -428152,17 +430479,17 @@
           "trustedImplementationVersion": "2.0.0"
         }
       ],
-      "revision": "sha256:789554a05fbaed4e5b0c6c83d42b385b11953cad84c2cc20b751723f80409b30",
+      "revision": "sha256:0371503cef30528da8b1cd73fa661d89a7bc98bb1fcd8fdd27e126b0b19b8890",
       "revisionInputs": {
-        "authorityRevision": "sha256:88a928feb50dc1d4cc7607b49ca7fef4627c7eadddfb65e96e26b63c78094c3e"
+        "authorityRevision": "sha256:ba2f0590253d0544064d707b07617e3ec24db42a8386e836b2c3b40f0cd663e8"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:70bcd00120d1415a3285443dbcc98376811c5d47cacf1b87c2f882a822a191de",
-      "revision": "sha256:4778fb5bb9fac9d988d8ffe54e48673ea2fdc2a416e800a7b0e1dee5e6aa56f4",
+      "contentDigest": "sha256:6dc288e612142f767c88bcde088062b9bb51c7d1c90170d14d7c9f78e0aa8cbd",
+      "revision": "sha256:f8533ed71a8bed296675a9347b2b8fe0a9c8c1e1e611c2fc2ec6f1d02ed8e838",
       "revisionInputs": {
-        "authorityRevision": "sha256:88a928feb50dc1d4cc7607b49ca7fef4627c7eadddfb65e96e26b63c78094c3e"
+        "authorityRevision": "sha256:ba2f0590253d0544064d707b07617e3ec24db42a8386e836b2c3b40f0cd663e8"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [

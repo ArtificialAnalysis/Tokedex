@@ -373,6 +373,34 @@ describe('the spend meter', () => {
     ]), 20_000_000);
   });
 
+  it('charges the provider search total once across citations, choices and repeated stream terminals', () => {
+    const input = { ...PRICE, toolCalls: { web_search: '0.005' } };
+    const prices: Pricer = { prices: () => [{ input, card: compilePriceCard(input), source: 'catalogue', version: 'catalogue:test' }] };
+    const usage = { inputTokens: 1, outputTokens: 1, totalTokens: 2 };
+    const response = (count: unknown, ids = ['a']) => ({
+      usage, output: ids.map((id) => ({ type: 'web_search_call', id, status: 'completed' })),
+      extensions: { 'tokedex.usage': { web_search: count } },
+    });
+    const cost = (...events: Record<string, unknown>[]) => {
+      const { meter, observer, settled } = harness(0, 0, prices);
+      chat(observer, [{ stage: 'pre-submit', request: { tools: [{ type: 'web_search' }] } }, ...events]);
+      meter.finish();
+      return settled[0]?.costNanoUsd;
+    };
+    const completion = (count: unknown, ids?: string[]) => ({
+      stage: 'completion', response: { usage }, result: { responses: [response(count, ids)] },
+    });
+    const tokens = 3_000_000;
+    assert.equal(cost(completion(3)), tokens + 15_000_000);
+    assert.equal(cost(completion(2, [])), tokens + 10_000_000);
+    assert.equal(cost(completion(0)), tokens);
+    for (const invalid of [undefined, null, '2', -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) assert.equal(cost(completion(invalid)), tokens + 5_000_000);
+    const terminal = (id: string) => ({
+      stage: 'chunk', protocol: 'responses', event: { event: { type: 'response.completed', response: response(3, [id]) } },
+    });
+    assert.equal(cost(terminal('a'), terminal('a'), terminal('b')), tokens + 15_000_000);
+  });
+
   it('retains the search count and tokens for repricing when only token rates are known', () => {
     const { meter, observer, settled } = harness();
     const usage = { inputTokens: 10, outputTokens: 5, totalTokens: 15 };

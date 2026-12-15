@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { test, vi } from "vitest";
 
+import { preservationFailure } from "../run/search-preservation.ts";
 import { codingAgentSetup } from "../run/coding-agent-setup.ts";
 import type { runOrdinaryAgent } from "../clients/ordinary-agent.ts";
 import * as clientProcess from "../clients/process.ts";
@@ -239,6 +240,10 @@ test("a UUID failure never copies client text, paths or assertion diffs into the
     [
       new Error("Missing execution receipt\nprivate diff"),
       "Missing execution receipt",
+    ],
+    [
+      new Error("No uuid.uuid4() call observed in proof.py\nprivate diff"),
+      "No uuid.uuid4() call observed in proof.py",
     ],
     [
       new Error("Executed and saved files must match\nprivate diff"),
@@ -558,17 +563,63 @@ test("UUID proof requires automatic tools before a separate completed turn carry
     input: [{ type: "function_call_output", call_id: "shell", output: uuid }],
   };
   let count = 0;
-  const gateway = createServer((request, response) => {
+  const gateway = createServer(async (request, response) => {
     count += 1;
     response.setHeader("x-tokedex-request-id", "request-" + String(count));
     response.setHeader("x-tokedex-deployment", "a");
+    let data = "";
+    for await (const chunk of request) data += String(chunk);
+    const { tools: offered, input, messages } = JSON.parse(data);
+    const calls = offered && !input && !messages;
     response.end(
       JSON.stringify(
         request.url === "/v1/chat/completions"
-          ? { choices: [{}] }
+          ? {
+              choices: [
+                {
+                  finish_reason: calls ? "tool_calls" : "stop",
+                  message: {
+                    tool_calls: calls
+                      ? [
+                          {
+                            id: "shell",
+                            type: "function",
+                            function: { name: "shell", arguments: "{}" },
+                          },
+                        ]
+                      : [],
+                  },
+                },
+              ],
+            }
           : request.url === "/v1/messages"
-            ? { type: "message" }
-            : { status: "completed" },
+            ? {
+                type: "message",
+                role: "assistant",
+                content: calls
+                  ? [
+                      {
+                        type: "tool_use",
+                        id: "shell",
+                        name: "shell",
+                        input: {},
+                      },
+                    ]
+                  : [],
+              }
+            : {
+                status: "completed",
+                output: calls
+                  ? [
+                      {
+                        type: "function_call",
+                        call_id: "shell",
+                        name: "shell",
+                        arguments: "{}",
+                      },
+                    ]
+                  : [],
+              },
       ),
     );
   });
@@ -625,7 +676,78 @@ test("UUID proof requires automatic tools before a separate completed turn carry
     assert.deepEqual(await proof(nested, initial, result), {
       outcome: "passed",
     });
-    const chat = { messages: [{ role: "tool", content: uuid }] };
+    const cline: CodingAgentPair = {
+      ...pair,
+      agent: "cline",
+      client: "cline",
+      routes: [
+        {
+          ...route,
+          protocol: "chat-completions",
+          clientDialectId: "openai.chat-completions",
+        },
+      ],
+    };
+    const batch = (query: string, text: string) => ({
+      messages: [
+        {
+          role: "tool",
+          tool_call_id: "shell",
+          content: JSON.stringify([{ query, result: text, success: true }]),
+        },
+      ],
+    });
+    assert.equal(
+      (
+        await runTurns(
+          cline,
+          "/v1/chat/completions",
+          initial,
+          batch("python3 proof.py", "output:\n" + uuid),
+        )
+      ).outcome,
+      "passed",
+    );
+    assert.equal(
+      (
+        await runTurns(
+          cline,
+          "/v1/chat/completions",
+          initial,
+          batch(uuid, "done"),
+        )
+      ).outcome,
+      "failed",
+    );
+    const clineResponses: CodingAgentPair = {
+      ...cline,
+      router: true,
+      routes: [route],
+    };
+    for (const [output, outcome] of [
+      [
+        JSON.stringify([
+          { success: true, query: "run", result: "ok\n" + uuid },
+        ]),
+        "passed",
+      ],
+      [
+        JSON.stringify([{ success: true, query: uuid, result: "done" }]),
+        "failed",
+      ],
+    ] as const) {
+      assert.equal(
+        (
+          await runTurns(clineResponses, "/v1/responses", initial, {
+            input: [{ type: "function_call_output", call_id: "shell", output }],
+          })
+        ).outcome,
+        outcome,
+      );
+    }
+    const chat = {
+      messages: [{ role: "tool", tool_call_id: "shell", content: uuid }],
+    };
     assert.deepEqual(
       await runTurns(
         {
@@ -664,7 +786,12 @@ test("UUID proof requires automatic tools before a separate completed turn carry
         initial,
         {
           messages: [
-            { role: "user", content: [{ type: "tool_result", content: uuid }] },
+            {
+              role: "user",
+              content: [
+                { type: "tool_result", tool_use_id: "shell", content: uuid },
+              ],
+            },
           ],
         },
       ),
@@ -676,9 +803,29 @@ test("UUID proof requires automatic tools before a separate completed turn carry
     );
     const missing = {
       outcome: "failed",
-      reason: "Missing completed tool request before the UUID tool result",
+      reason: "Missing unique matching call before the UUID tool result",
     };
     assert.deepEqual(await proof({ input: "title" }, result), missing);
+    assert.deepEqual(await proof({ tools, input: "no call" }, result), missing);
+    assert.deepEqual(await proof(initial, initial, result), missing);
+    assert.deepEqual(
+      await proof(
+        initial,
+        { input: [{ ...result.input[0], output: "prior" }] },
+        result,
+      ),
+      missing,
+    );
+    for (const extra of [
+      { call_id: undefined },
+      { call_id: "other" },
+      { type: "custom_tool_call_output" },
+    ]) {
+      assert.deepEqual(
+        await proof(initial, { input: [{ ...result.input[0], ...extra }] }),
+        missing,
+      );
+    }
     assert.deepEqual(await proof(result, initial), missing);
     assert.deepEqual(await proof({ tools, tool_choice: "required" }, result), {
       outcome: "failed",
@@ -782,7 +929,8 @@ test("an unsuccessful proof retains public request metadata without raw evidence
         searchLineage: {
           secondary: { query: "private-query", answer: "private-text" },
         },
-        resultUuids: ["private output"],
+        results: [{ key: "private-id", uuids: ["private output"] }],
+        calls: { keys: ["private-id"], malformed: 1 },
         agentRequest: {
           api: "responses",
           requestId: "known",
@@ -792,7 +940,12 @@ test("an unsuccessful proof retains public request metadata without raw evidence
         },
       },
     ],
-    { hasTitle: true, hasUrl: false, searchAnswerHash: "private-answer" },
+    {
+      hasTitle: true,
+      hasUrl: false,
+      searchAnswerHash: "private-answer",
+      uuid: "private-other",
+    },
   );
   assert.equal(trace[0]?.secondarySearch, true);
   assert.equal(trace[0]?.matchesClient, true);
@@ -802,7 +955,11 @@ test("an unsuccessful proof retains public request metadata without raw evidence
   assert.equal(trace[0]?.ietfMirror, false);
   assert.equal(trace[0]?.requestId, "known");
   assert.equal(trace[0]?.searchCitations, 1);
+  assert.equal(trace[0]?.toolCalls, 1);
+  assert.equal(trace[0]?.malformedToolCalls, 1);
+  assert.equal(trace[0]?.toolResults, 1);
   assert.equal(trace[0]?.returnedUuid, true);
+  assert.equal(trace[0]?.matchesExecutedUuid, false);
   assert.doesNotMatch(JSON.stringify(trace), /private/u);
 });
 
@@ -854,4 +1011,27 @@ test("only an expected cached-search refusal before transport is a verified limi
   } finally {
     await closeServer(gateway);
   }
+});
+
+test("a rate limited search turn blocks an otherwise successful UUID proof", () => {
+  const turn = {
+    requestId: "call",
+    api: "responses",
+    tools: 1,
+    automatic: true,
+    search: "cached",
+    outgoingSearch: ["cached" as const],
+    deployment: "host",
+    status: 200,
+  };
+  assert.equal(
+    preservationFailure([{ ...turn, status: 429 }, turn]),
+    "Rate limited on a turn requesting web search",
+  );
+  assert.equal(
+    preservationFailure([
+      { ...turn, status: 429, searchTranslation: "omitted" },
+    ]),
+    "The gateway disclosed search omission",
+  );
 });

@@ -4,6 +4,8 @@ export type AgentRequest = {
   status?: number;
   policy?: string;
   outgoingSearch?: readonly SearchWire[];
+  /** Billable units observed on the serving provider response, before translation. */
+  observedSearchUnits?: number;
   requestId?: string;
   deployment?: string;
   api: string;
@@ -35,6 +37,8 @@ export function preservationFailure(
     if (request.search === "absent") continue;
     if (request.search !== "cached" && request.search !== "declared")
       return "Unknown search declaration";
+    if (request.status === 429)
+      return "Rate limited on a turn requesting web search";
     if (
       !request.requestId ||
       !request.deployment ||

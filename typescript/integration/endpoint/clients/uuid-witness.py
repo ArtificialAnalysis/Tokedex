@@ -13,7 +13,9 @@ from pathlib import Path
 def observe():
     script = Path(sys.argv[0]).resolve()
     root = Path(__file__).resolve().parent
-    if script != root.parent / "proof.py" or not script.is_file():
+    # The observer independently authenticates the exact workspace path.
+    # Its directory is beside work/ except on a workspace-only mount.
+    if script not in (root.parent / "work" / "proof.py", root.parent / "proof.py") or not script.is_file():
         return
 
     # The ordinary workspace sandbox forbids socket connections. Hold the
@@ -33,16 +35,21 @@ def observe():
     stream = sys.stdout
     values = []
     lines = []
+    overflow = False
 
     def observed_uuid():
         value = generate()
-        values.append(str(value))
+        if len(values) < 2:
+            values.append(str(value))
         return value
 
     class Output:
         def write(self, text):
-            if len(lines) < 64:
-                lines.append(text[:256])
+            nonlocal overflow
+            if len(lines) >= 64 or len(text) > 256:
+                overflow = True
+            else:
+                lines.append(text)
             return stream.write(text)
 
         def __getattr__(self, name):
@@ -54,15 +61,19 @@ def observe():
     @atexit.register
     def save():
         printed = "".join(lines).strip()
-        if len(values) == 1 and values[0] == printed:
+        if not values:
+            notify(b"none")
+        elif len(values) > 1:
+            notify(b"multiple")
+        elif overflow or values[0] != printed:
+            notify(b"output")
+        else:
             # Bind all 128 bits to this process. The observer checks the
             # kernel owner of each lock before accepting the pipe message.
             words = struct.unpack("!4I", uuid.UUID(printed).bytes)
             for index, word in enumerate(words, 1):
                 fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB, 1, (index << 33) + word)
             notify(printed.encode("ascii"))
-        else:
-            notify(b"-")
 
 
 observe()
