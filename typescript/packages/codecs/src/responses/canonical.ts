@@ -40,6 +40,7 @@ import {
 } from '@tokedex/core/ir';
 import { foreignFileReferenceIssues } from '../shared/file-reference.js';
 import { createFromWire, finite, object, snake, string, toWire as genericToWire } from '../shared/wire.js';
+import { webSearchUsage } from '../shared/web-search-usage.js';
 import { mergeExtension, textToWire, toolChoiceToWire } from './wire-common.js';
 import { inputItemToWire as publicInputItemToWire } from './public-canonical.js';
 import { xaiReasoningOrigin } from './xai-origin.js';
@@ -1401,6 +1402,16 @@ function responseTerminationFromWire(
   };
 }
 
+// Azure reports underlying requests separately from output items. xAI's
+// successful web calls exclude failed attempts and other server tools.
+function responseSearchUsage(response: Record<string, unknown>) {
+  const field = (value: unknown, key: string) => typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)[key] : undefined;
+  const search = field(response['tool_usage'], 'web_search');
+  const tools = field(response['usage'], 'server_side_tool_usage_details');
+  return webSearchUsage(field(search, 'num_requests')) ?? webSearchUsage(field(tools, 'web_search_calls'));
+}
+
 export function decodeResponsesResponseObject(
   raw: unknown,
   context: ProviderIngressContext,
@@ -1411,6 +1422,7 @@ export function decodeResponsesResponseObject(
   const providerResponseId = string(value['id'], '$.id');
   const responseId = context.publicResponseIdFor({ inputIndex: 0, candidateIndex: 0 }, providerResponseId);
   const decodedUsage = usageFromWire(value['usage'], context.profile);
+  const searchUsage = responseSearchUsage(value);
   const completedAt = finite(value['completed_at']);
   const status = responseStatusFromWire(value['status']);
   const partialSnapshot = requireCompleteItems === false
@@ -1439,6 +1451,7 @@ export function decodeResponsesResponseObject(
     model: typeof value['model'] === 'string' ? value['model'] : '', createdAt: finite(value['created_at']) ?? Math.floor(Date.now() / 1000),
     ...(completedAt !== undefined ? { completedAt } : {}), status,
     output,
+    ...(searchUsage !== undefined ? { extensions: searchUsage } : {}),
     ...(decodedUsage !== undefined ? { usage: decodedUsage } : {}),
     ...(incompleteDetails !== undefined ? { incompleteDetails } : {}),
     ...(termination !== undefined ? { termination } : {}),

@@ -15,7 +15,7 @@ import {
   createGoogleGenerateContentPublicStreamProjector,
   decodeCompiledGoogleGenerateContentRequest,
 } from './compiled-native.js';
-import { GEMINI_BUILT_IN_TOOLS_EXTENSION, geminiBuiltInTools, geminiGroundingQueries } from './built-in-tools.js';
+import { createGeminiQueryTally, GEMINI_BUILT_IN_TOOLS_EXTENSION, geminiBuiltInTools, geminiGroundingQueries, geminiToolCallQueries } from './built-in-tools.js';
 import {
   GEMINI_CODE_EXECUTION_RESPONSE,
   GEMINI_CODE_EXECUTION_STREAM,
@@ -93,12 +93,42 @@ describe('Google Search for Responses', () => {
     assert.ok(search.type === 'web_search_call');
     assert.equal(search.status, 'completed');
     assert.deepEqual(search.action, expectedAction);
-    assert.equal(geminiGroundingQueries(answer), 2, 'two queries across a single call with one grounded query');
+    assert.equal(geminiGroundingQueries(answer), 3, 'two queries in the call and one distinct query in grounding');
     assert.doesNotMatch(JSON.stringify(search), /search_suggestions|thoughtSignature/u);
     assert.throws(() => decodeGeminiResponse(response([call]), translated), /Missing Google Search result/);
     assert.throws(() => decodeGeminiResponse(response([result]), translated), /unmatched invocation/);
     assert.throws(() => decodeGeminiResponse(response([call, result, result]), translated), /unmatched invocation/);
     assert.throws(() => decodeGeminiResponse(response([call, { toolResponse: { ...result.toolResponse, response: { error: 'failed' } } }]), translated), /Invalid Google Search result/);
+  });
+
+  it('counts distinct non-empty search queries across translated calls and grounding', () => {
+    const invocation = (id: string, queries: string[]) => [
+      { toolCall: { ...call.toolCall, id, args: { queries } } },
+      { toolResponse: { ...result.toolResponse, id } },
+    ];
+    const answer = decodeGeminiResponse({ candidates: [{
+      ...candidate([...invocation('first', ['a', 'a', 'b']), ...invocation('second', ['a', 'b', 'b'])]),
+      groundingMetadata: { webSearchQueries: ['b', '', 'c', 'c'] }, finishReason: 'STOP',
+    }] }, translated).responses[0]!;
+    assert.equal(geminiToolCallQueries(answer.output[0]), 2);
+    assert.equal(geminiGroundingQueries(answer), 3);
+  });
+
+  it('keeps Maps queries and unknown call counts separate from Search deduplication', () => {
+    const item = (toolType: string, queries?: string[]) => ({
+      type: 'opaque', dialect: 'google.gemini', nativeType: 'toolCall', data: { toolCall: { toolType, args: { queries } } },
+    });
+    assert.equal(geminiToolCallQueries(item('GOOGLE_MAPS', ['a', 'a'])), 2);
+    assert.equal(geminiToolCallQueries(item('GOOGLE_SEARCH_WEB')), 1);
+    assert.equal(geminiToolCallQueries(item('GOOGLE_SEARCH_WEB', ['', '  '])), 0);
+    assert.equal(geminiGroundingQueries({ output: [], extensions: { 'google.gemini': {
+      groundingMetadata: { groundingChunks: [{ maps: {} }], webSearchQueries: ['a', 'a'] },
+    } } }), 2);
+    const tally = createGeminiQueryTally();
+    tally.note({ ...item('GOOGLE_MAPS', ['a', 'a']), id: 'maps' });
+    tally.note({ ...item('GOOGLE_SEARCH_WEB', ['a', 'a']), id: 'search' });
+    tally.noteResponse({ extensions: { 'google.gemini': { groundingMetadata: { webSearchQueries: ['a', 'b', 'b'] } } } });
+    assert.equal(tally.count(), 4, 'two Maps queries, one Search query and one further query in grounding');
   });
 
   it('accepts a Vertex search result with just a matching id and type without inventing sources', () => {

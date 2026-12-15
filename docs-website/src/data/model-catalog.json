@@ -1,7 +1,7 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:48f48bdb58682bbade7432e0ca8f1a9a0700e22f3ec2745e5feac0d3e18dbb87",
-  "metadataDigest": "sha256:270bd9093f78a0d44e95aa515245c555c1a743b9945cfd86d2f043b1a4ad2acd",
+  "authorityDigest": "sha256:3015c2560f627e6dd77eb72ee1ac7bc9d684eadfe3e7671935aa6f8c8e39b364",
+  "metadataDigest": "sha256:86e7c252105b6bbe2ab9ccc60e2bee96599d65b15b8992ec75455b447e3518ad",
   "deploymentGroups": [
     {
       "groupId": "agnes-ng-agnes-2-5-pro-chat-completions",
@@ -6245,17 +6245,24 @@
         "cacheWrite": "12.5",
         "cacheWriteLong": "20",
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-30"
+          "capturedAt": "2026-12-12"
         },
         "cacheWriteLong": {
           "kind": "reviewed",
           "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
-          "retrievedAt": "2026-11-30"
+          "retrievedAt": "2026-12-15"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6268,17 +6275,24 @@
         "cacheWrite": "12.5",
         "cacheWriteLong": "20",
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
         },
         "cacheWriteLong": {
           "kind": "reviewed",
           "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
-          "retrievedAt": "2026-06-24"
+          "retrievedAt": "2026-12-15"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6291,17 +6305,24 @@
         "cacheWrite": "10",
         "cacheWriteLong": "16",
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-24"
+          "capturedAt": "2026-12-12"
         },
         "cacheWriteLong": {
           "kind": "reviewed",
-          "documentation": "https://platform.claude.com/docs/en/models/fable-5-2/overview",
-          "retrievedAt": "2026-11-24"
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-15"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6314,17 +6335,24 @@
         "cacheWrite": "1.25",
         "cacheWriteLong": "2",
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
         },
         "cacheWriteLong": {
           "kind": "reviewed",
           "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
-          "retrievedAt": "2026-06-24"
+          "retrievedAt": "2026-12-15"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6346,21 +6374,28 @@
             "cacheWriteLong": "1"
           }
         ],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
         },
         "tiers": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
         },
         "cacheWriteLong": {
           "kind": "reviewed",
           "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
-          "retrievedAt": "2026-10-16"
+          "retrievedAt": "2026-12-15"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6373,17 +6408,24 @@
         "cacheWrite": "6.25",
         "cacheWriteLong": "10",
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-30"
+          "capturedAt": "2026-12-12"
         },
         "cacheWriteLong": {
           "kind": "reviewed",
           "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
-          "retrievedAt": "2026-11-30"
+          "retrievedAt": "2026-12-15"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6396,17 +6438,24 @@
         "cacheWrite": "6.25",
         "cacheWriteLong": "10",
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-30"
+          "capturedAt": "2026-12-12"
         },
         "cacheWriteLong": {
           "kind": "reviewed",
           "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
-          "retrievedAt": "2026-11-30"
+          "retrievedAt": "2026-12-15"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6419,17 +6468,24 @@
         "cacheWrite": "6.25",
         "cacheWriteLong": "10",
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-30"
+          "capturedAt": "2026-12-12"
         },
         "cacheWriteLong": {
           "kind": "reviewed",
           "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
-          "retrievedAt": "2026-11-30"
+          "retrievedAt": "2026-12-15"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6442,17 +6498,24 @@
         "cacheWrite": "6.25",
         "cacheWriteLong": "10",
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-30"
+          "capturedAt": "2026-12-12"
         },
         "cacheWriteLong": {
           "kind": "reviewed",
           "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
-          "retrievedAt": "2026-11-30"
+          "retrievedAt": "2026-12-15"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6465,17 +6528,24 @@
         "cacheWrite": "6.25",
         "cacheWriteLong": "10",
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
         },
         "cacheWriteLong": {
           "kind": "reviewed",
           "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
-          "retrievedAt": "2026-06-24"
+          "retrievedAt": "2026-12-15"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6488,17 +6558,24 @@
         "cacheWrite": "5",
         "cacheWriteLong": "8",
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
         },
         "cacheWriteLong": {
           "kind": "reviewed",
           "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
-          "retrievedAt": "2026-10-16"
+          "retrievedAt": "2026-12-15"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6511,17 +6588,24 @@
         "cacheWrite": "3.75",
         "cacheWriteLong": "6",
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-30"
+          "capturedAt": "2026-12-12"
         },
         "cacheWriteLong": {
           "kind": "reviewed",
           "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
-          "retrievedAt": "2026-11-30"
+          "retrievedAt": "2026-12-15"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6534,17 +6618,24 @@
         "cacheWrite": "2.5",
         "cacheWriteLong": "4",
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
         },
         "cacheWriteLong": {
           "kind": "reviewed",
           "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
-          "retrievedAt": "2026-06-24"
+          "retrievedAt": "2026-12-15"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6557,17 +6648,24 @@
         "cacheWrite": "2.5",
         "cacheWriteLong": "4",
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
         },
         "cacheWriteLong": {
           "kind": "reviewed",
           "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
-          "retrievedAt": "2026-10-16"
+          "retrievedAt": "2026-12-15"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6743,12 +6841,19 @@
         "cacheWrite": "12.5",
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.007"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-12-02"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6761,12 +6866,19 @@
         "cacheWrite": "6.25",
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.007"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-12-02"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6779,12 +6891,19 @@
         "cacheWrite": "6.25",
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.007"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-12-02"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6797,12 +6916,19 @@
         "cacheWrite": "5",
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.007"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-09"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6815,12 +6941,19 @@
         "cacheWrite": "3.75",
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.007"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-12-02"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6833,12 +6966,19 @@
         "cacheWrite": "2.5",
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.007"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-12-02"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6851,12 +6991,19 @@
         "cacheWrite": "2.5",
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.007"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-09"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6869,12 +7016,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.007"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-12-02"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://learn.microsoft.com/en-us/web-iq/resources/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6887,12 +7041,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.007"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-12-02"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://learn.microsoft.com/en-us/web-iq/resources/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -6914,16 +7075,23 @@
             "cacheWriteLong": null
           }
         ],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.007"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-12-02"
+          "capturedAt": "2026-12-12"
         },
         "tiers": {
           "kind": "capture",
-          "capturedAt": "2026-12-02"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://learn.microsoft.com/en-us/web-iq/resources/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -8578,12 +8746,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-27"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://api-docs.deepseek.com/quick_start/pricing/",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -8614,12 +8789,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-30"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -8632,12 +8814,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-30"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -8650,12 +8839,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -8668,12 +8864,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -8686,12 +8889,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-17"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -8704,12 +8914,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-30"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -8722,12 +8939,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-30"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -9116,12 +9340,19 @@
         "cacheWrite": "4",
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.014"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-24"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://aistudio.google.com/docs/pricing#pricing-for-tools",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -9134,12 +9365,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.014"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-24"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://aistudio.google.com/docs/pricing#pricing-for-tools",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -9152,12 +9390,19 @@
         "cacheWrite": "3",
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.014"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-24"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://aistudio.google.com/docs/pricing#pricing-for-tools",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -9170,12 +9415,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.014"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+          "retrievedAt": "2026-12-15"
         },
         "free": {
           "kind": "reviewed",
@@ -9193,12 +9445,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.014"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+          "retrievedAt": "2026-12-15"
         },
         "free": {
           "kind": "reviewed",
@@ -9553,13 +9812,20 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "reviewed",
           "documentation": "https://platform.minimax.io/docs/pricing/overview#llm",
           "retrievedAt": "2026-12-04"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.minimax.io/docs/pricing/overview#server-tools",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -11886,16 +12152,23 @@
             "cacheWriteLong": null
           }
         ],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.014"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-27"
+          "capturedAt": "2026-12-12"
         },
         "tiers": {
           "kind": "capture",
-          "capturedAt": "2026-11-27"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://cloud.google.com/model-garden/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -11908,12 +12181,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.014"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-27"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://cloud.google.com/model-garden/pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -11989,16 +12269,23 @@
             "cacheWriteLong": null
           }
         ],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.005"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-12-02"
+          "capturedAt": "2026-12-12"
         },
         "tiers": {
           "kind": "capture",
-          "capturedAt": "2026-12-02"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://docs.grok.com/developers/pricing#tools-pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -12020,16 +12307,23 @@
             "cacheWriteLong": null
           }
         ],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.005"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-12-02"
+          "capturedAt": "2026-12-12"
         },
         "tiers": {
           "kind": "capture",
-          "capturedAt": "2026-12-02"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://docs.grok.com/developers/pricing#tools-pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -12051,16 +12345,23 @@
             "cacheWriteLong": null
           }
         ],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.005"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-12-02"
+          "capturedAt": "2026-12-12"
         },
         "tiers": {
           "kind": "capture",
-          "capturedAt": "2026-12-02"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://docs.grok.com/developers/pricing#tools-pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -12082,16 +12383,23 @@
             "cacheWriteLong": null
           }
         ],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.005"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
         },
         "tiers": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://docs.grok.com/developers/pricing#tools-pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -12113,16 +12421,23 @@
             "cacheWriteLong": null
           }
         ],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.005"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
         },
         "tiers": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://docs.grok.com/developers/pricing#tools-pricing",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -12135,12 +12450,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.005"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://mimo.mi.com/docs/en-US/price/pay-as-you-go",
+          "retrievedAt": "2026-12-15"
         }
       }
     },
@@ -12153,12 +12475,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.005"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
-          "capturedAt": "2026-11-03"
+          "capturedAt": "2026-12-12"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://mimo.mi.com/docs/en-US/price/pay-as-you-go",
+          "retrievedAt": "2026-12-15"
         }
       }
     },

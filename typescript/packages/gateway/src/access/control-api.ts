@@ -508,6 +508,20 @@ export function createAccessControlApi(options: AccessControlApiOptions) {
     return send(c, { customModels });
   });
 
+  // What one inference key's coding-agent setups may default from: computed
+  // under the key's own providers, workspace and credentials, as its calls
+  // are. Its readers are the key's own readers (the route's gate).
+  app.get('/inference-keys/:keyId/setup-efforts', (c) => {
+    const keyId = c.req.param('keyId');
+    if (current(keyId).type !== 'inference') throw new AccessApiError('not_found', `no key ${keyId}`);
+    const key = service.model().snapshot.keys.get(keyId);
+    const setupEfforts = options.catalogue()?.setupEfforts;
+    return send(c, {
+      object: 'list',
+      data: key === undefined || setupEfforts === undefined ? [] : setupEfforts(key).map((row) => ({ object: 'setup_efforts' as const, ...row })),
+    });
+  });
+
   // ── The two key families ─────────────────────────────────────────────────
 
   function registerFamily<const Path extends string>(family: KeyFamily & { readonly path: Path }) {

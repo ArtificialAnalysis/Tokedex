@@ -11,6 +11,7 @@ export function ConnectAgents({ keyView }: { keyView: Pick<KeyView, 'id' | 'allo
   return (
     <div className="connect-agents">
       <AgentSetup
+        keyId={keyView.id}
         token={null}
         allowedModels={keyView.allowedModels}
         keyPanel={null}

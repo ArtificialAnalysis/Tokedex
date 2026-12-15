@@ -47,6 +47,7 @@ export const CODING_AGENTS: Readonly<
   pi: {
     client: "pi",
     protocols: ["chat-completions", "responses"],
+    routerProtocols: ["messages"],
   },
   "grok-build": {
     client: "grok-build",
@@ -121,13 +122,17 @@ export type PairCatalogue = {
   };
 };
 
-/** The part a pair's price is read from: each endpoint's, for a million tokens. */
+/** Endpoint list prices in USD per million tokens and per hosted tool unit. */
 export type PriceCatalogue = {
   compiled: Pick<PairCatalogue["compiled"], "deployments">;
   modelMetadata: {
     endpoints: readonly {
       endpointId: string;
-      prices?: { input?: string | number; output?: string | number };
+      prices?: {
+        input?: string | number;
+        output?: string | number;
+        toolCalls?: { web_search?: string | number };
+      };
     }[];
   };
 };
@@ -410,28 +415,95 @@ const PAIR_TOKENS = { input: 30_000, output: 1_000 };
 /** What a router's pair might cost, whatever it picks. */
 const ROUTER_PAIR_USD = 0.1;
 
-/** A pair's rough cost in US dollars at list prices, on its dearest deployment. */
-export function pairCost({ compiled, modelMetadata }: PriceCatalogue) {
-  const endpoints = new Map(
-    compiled.deployments.map((entry) => [entry.deploymentId, entry.endpointId]),
+type PairEstimate = {
+  estimateUsd: number;
+  /** One unit on the deployment supplying the estimate, including explicit zero. */
+  searchFeeUsd?: number;
+  /** At least one search-capable candidate lacks a usable rate. */
+  unknownSearchFee: boolean;
+};
+
+function supportsHostedSearch(deployment: Deployment) {
+  return deployment.operations.some(
+    (operation) =>
+      operation.effectiveBehaviorBindings.some(({ behaviorContractId }) =>
+        /\.(?:google-search|(?:cached-)?web-search)\.v\d+$/u.test(
+          behaviorContractId,
+        ),
+      ) ||
+      operation.fidelityAdmission?.degradationDecisions.some(
+        ([name]) =>
+          typeof name === "string" &&
+          /^translate-(?:cached|hosted)-web-search(?:-explicit)?$/u.test(name),
+      ),
   );
+}
+
+/**
+ * Reserve the highest combined estimate on one deployment. Only a search
+ * proof plans one billable search unit. Actual query counts can vary.
+ */
+export function pairCost(
+  { compiled, modelMetadata }: PriceCatalogue,
+  mode: "smoke" | "uuid" | "search" = "smoke",
+) {
   const prices = new Map(
     modelMetadata.endpoints.map((entry) => [entry.endpointId, entry.prices]),
   );
-  return ({ routes }: Pick<CodingAgentPair, "routes">) => {
-    const costs = routes.flatMap(({ deploymentIds }) =>
-      deploymentIds.map((id) => {
-        const price = prices.get(endpoints.get(id) ?? "");
-        return (
-          (PAIR_TOKENS.input * Number(price?.input ?? 0) +
-            PAIR_TOKENS.output * Number(price?.output ?? 0)) /
-          1e6
-        );
-      }),
-    );
-    // A zero list price must not give a host a zero or NaN shard budget.
-    return Math.max(0, ...costs) || ROUTER_PAIR_USD;
-  };
+  const costs = new Map<string, PairEstimate>();
+  for (const deployment of compiled.deployments) {
+    const price = prices.get(deployment.endpointId);
+    const tokens =
+      (PAIR_TOKENS.input * Number(price?.input ?? 0) +
+        PAIR_TOKENS.output * Number(price?.output ?? 0)) /
+      1e6;
+    const search = mode === "search" && supportsHostedSearch(deployment);
+    const rate = price?.toolCalls?.web_search;
+    const fee = Number(rate);
+    const priced =
+      search &&
+      Number.isFinite(fee) &&
+      fee >= 0 &&
+      (typeof rate === "number" ||
+        (typeof rate === "string" && rate.trim() !== ""));
+    costs.set(deployment.deploymentId, {
+      estimateUsd:
+        (Number.isFinite(tokens) && tokens > 0 ? tokens : 0) +
+        (priced ? fee : 0),
+      ...(priced ? { searchFeeUsd: fee } : {}),
+      unknownSearchFee: search && !priced,
+    });
+  }
+  type Pair = Pick<CodingAgentPair, "routes">;
+  function details({ routes }: Pair): PairEstimate {
+    let dearest: PairEstimate | undefined;
+    let unknownSearchFee = false;
+    let hasTokenCost = false;
+    for (const { deploymentIds } of routes) {
+      for (const id of deploymentIds) {
+        const cost = costs.get(id);
+        if (!cost) continue;
+        unknownSearchFee ||= cost.unknownSearchFee;
+        hasTokenCost ||= cost.estimateUsd > (cost.searchFeeUsd ?? 0);
+        if (
+          !dearest ||
+          cost.estimateUsd > dearest.estimateUsd ||
+          (cost.estimateUsd === dearest.estimateUsd &&
+            (cost.searchFeeUsd ?? -1) > (dearest.searchFeeUsd ?? -1))
+        )
+          dearest = cost;
+      }
+    }
+    // Keep the token reserve when all hosts have free or missing token rates.
+    // The fee for search is additional even on a free-token host.
+    return {
+      ...dearest,
+      estimateUsd:
+        (dearest?.estimateUsd ?? 0) + (hasTokenCost ? 0 : ROUTER_PAIR_USD),
+      unknownSearchFee,
+    };
+  }
+  return Object.assign((pair: Pair) => details(pair).estimateUsd, { details });
 }
 
 /**

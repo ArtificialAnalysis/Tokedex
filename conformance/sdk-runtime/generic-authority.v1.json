@@ -1,22 +1,22 @@
 {
   "schemaVersion": "compiled-provider-configuration.v1",
-  "revision": "sha256:d26e8053a622d733ff36d6a28aa21d93cd68df1fe88f2319fee12b5dba23acab",
+  "revision": "sha256:8898e2002b5dc1052662d6c6a86d9fc74e8053e8c8faadc83110f1fcc88ad002",
   "revisionInputs": {
     "reviewedSourceDigest": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef",
     "selectorDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95",
     "catalogueDigest": "sha256:32333cf51e847c2e55e00758bf9845ade0de4cbc42e1fa5e2e416bdc1810f5d3",
-    "tenantConfigurationDigest": "sha256:36c4178de2cec5af8af487779fa14ddb7a85b8c9a97d1ef40779b9e8d05273bc",
-    "adapterRegistryDigest": "sha256:45e46eddf6f1fbcdb0aa4980577ff8bf30b055068a9fd8ccb45679a16c7d062c",
+    "tenantConfigurationDigest": "sha256:7baee3f412a3290ca17aece729781212769e6d23cfd68ce513a7d616c2589558",
+    "adapterRegistryDigest": "sha256:2bc2e7d9697efcc517687529125c0bf320074fbd8d8cf43a14c74fd44e444e59",
     "behaviorContractRegistry": {
-      "revision": "sha256:ba9014d274db9db46092970039d975e70ddfa916e4716c1fd778bded8dc064ee",
-      "contentDigest": "sha256:5b26d6b3daae32e097689cd2e16daabd748221e4b6b17f15cddff5197f86cf55"
+      "revision": "sha256:b8aa556bbf61d7a6ddb94288c1dbb238ca5f047c7cd3e01a42c7a0e113e94efe",
+      "contentDigest": "sha256:22377d516f10d94a6b9029ea51546b11a9506bbca0cedea4fc3d6e08a5267274"
     },
-    "projectionContractRegistryDigest": "sha256:7f7a65e20430a34a1fde6701dfd2a812ab97a4a82d7e8192b2bd47475e51f0fe",
-    "routingStrategyRegistryDigest": "sha256:70bcd00120d1415a3285443dbcc98376811c5d47cacf1b87c2f882a822a191de",
+    "projectionContractRegistryDigest": "sha256:4fe122e3b0ea9739b1d8ddc1fbe7d0860213988169496a4496fc43cbf9d63f55",
+    "routingStrategyRegistryDigest": "sha256:6dc288e612142f767c88bcde088062b9bb51c7d1c90170d14d7c9f78e0aa8cbd",
     "compilerContractVersion": "provider-configuration-compiler.v1",
     "schemaContractVersion": "provider-configuration-schema.v1"
   },
-  "contentDigest": "sha256:7be868778278409c6a58e6622f392341b604e103663068c340c1395de964191a",
+  "contentDigest": "sha256:cb5ca4cee75b94e92b9d6057396dadc35e4a2a3c6c8d257db5c38af9f870ee82",
   "tenantId": "production",
   "behaviorContractDefinitions": [
     {

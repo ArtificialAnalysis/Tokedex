@@ -5,6 +5,8 @@ import {
   searchLineage,
   type SearchLineage,
 } from "./search-lineage.ts";
+import { messageBlocks, searchStream } from "./search-stream.ts";
+import { toolCalls } from "./agent-tool-result.ts";
 import { isRecord } from "../clients/types.ts";
 import { renderedText, visibleToolAnswer } from "../scenarios/agent-events.ts";
 
@@ -150,6 +152,7 @@ function responsesEvidence(response: Frame) {
       ? citations.filter((url) => sources.has(url))
       : [];
   return {
+    calls: toolCalls("responses", output),
     answer: renderedText(content),
     urls: urls.flatMap(location),
     response,
@@ -222,6 +225,7 @@ function messagesEvidence(content: Frame[]) {
     }
   }
   return {
+    calls: toolCalls("messages", content),
     answer: renderedText(content),
     urls,
     response: { type: "message", role: "assistant", content },
@@ -233,45 +237,21 @@ function messagesEvidence(content: Frame[]) {
   };
 }
 
-function messageBlocks(frames: Frame[]) {
-  const content: Frame[] = [];
-  let partial = "";
-  for (const frame of frames) {
-    if (frame.type === "content_block_start" && isRecord(frame.content_block)) {
-      content.push(frame.content_block);
-      partial = "";
-    }
-    const block = content.at(-1);
-    if (!block) continue;
-    if (frame.type === "content_block_delta" && isRecord(frame.delta)) {
-      const delta = frame.delta;
-      if (delta.type === "text_delta" && typeof delta.text === "string")
-        block.text =
-          (typeof block.text === "string" ? block.text : "") + delta.text;
-      if (
-        delta.type === "input_json_delta" &&
-        typeof delta.partial_json === "string"
-      )
-        partial += delta.partial_json;
-      if (delta.type === "citations_delta")
-        block.citations = [...records(block.citations), delta.citation];
-    }
-    if (frame.type === "content_block_stop" && partial !== "")
-      block.input = JSON.parse(partial);
-  }
-  return content;
-}
-
 // A client-side function called web_search is just a request to the agent.
 // Even a URL annotation alone does not establish a hosted operation.
 function chatEvidence(frames: Frame[]) {
   const choices = frames
     .flatMap((frame) => records(frame.choices))
     .filter((choice) => (choice.index ?? 0) === 0);
-  if (!choices.some((choice) => choice.finish_reason === "stop")) return;
+  const stopped = choices.some((choice) => choice.finish_reason === "stop");
   const messages = choices.flatMap((choice) =>
     records([choice.message ?? choice.delta]),
   );
+  // A tool turn can prove a client call, never a completed hosted search.
+  if (!stopped)
+    return choices.some((c) => c.finish_reason === "tool_calls")
+      ? { calls: toolCalls("chat", messages) }
+      : undefined;
   const annotations = messages.flatMap((message) =>
     records(message.annotations),
   );
@@ -302,6 +282,7 @@ function chatEvidence(frames: Frame[]) {
       )
     : [];
   return {
+    calls: toolCalls("chat", messages),
     answer: messages.map((message) => renderedText(message.content)).join(""),
     urls,
     response: undefined,
@@ -323,38 +304,16 @@ function readEvidence(text: string) {
     return responsesEvidence(body);
   }
 
-  const frames: Frame[] = [];
-  let done = false;
-  for (const frame of text.split(/\r?\n\r?\n/u)) {
-    if (/^event:\s*error\s*$/mu.test(frame)) return;
-    const data = [...frame.matchAll(/^data: ?(.*)$/gmu)]
-      .map((match) => match[1])
-      .join("\n");
-    if (!data) continue;
-    if (done) return;
-    if (data === "[DONE]") {
-      done = true;
-      continue;
-    }
-    const value: unknown = JSON.parse(data);
-    if (
-      !isRecord(value) ||
-      value.error ||
-      [
-        "error",
-        "response.error",
-        "response.failed",
-        "response.incomplete",
-      ].includes(String(value.type))
-    )
-      return;
-    frames.push(value);
-  }
+  const stream = searchStream(text);
+  if (!stream) return;
+  const { frames, done } = stream;
   const last = frames.at(-1);
   if (last?.type === "response.completed" && isRecord(last.response))
     return responsesEvidence(last.response);
-  if (last?.type === "message_stop")
-    return messagesEvidence(messageBlocks(frames));
+  if (last?.type === "message_stop") {
+    const content = messageBlocks(frames);
+    return content && messagesEvidence(content);
+  }
   return done ? chatEvidence(frames) : undefined;
 }
 
@@ -374,6 +333,7 @@ export function searchEvidence(
   text: string | undefined,
   request?: unknown,
 ): {
+  calls?: ReturnType<typeof toolCalls>;
   searchLineage?: SearchLineage;
   searchFacts?: SearchFacts;
   searchSources: string[];
@@ -382,9 +342,17 @@ export function searchEvidence(
   try {
     const evidence = text && readEvidence(text);
     if (!evidence) return { searchSources: [] };
+    const calls =
+      request !== undefined &&
+      (evidence.calls.keys.length || evidence.calls.malformed)
+        ? { calls: evidence.calls }
+        : {};
+    if (evidence.completedSearches === undefined)
+      return { ...calls, searchSources: [] };
     const { completedSearches, lateSearch, officialSource, annotations } =
       evidence;
     return {
+      ...calls,
       ...(request === undefined
         ? {}
         : {

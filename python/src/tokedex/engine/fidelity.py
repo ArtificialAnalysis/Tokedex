@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from tokedex.codecs.canonical import (
@@ -61,6 +61,63 @@ NATIVE_REPLAY_STATE_TYPES: dict[str, tuple[str, ...]] = {
 }
 
 
+_SEARCH_TRANSLATIONS = {
+    "translate-cached-web-search": "provider.degradation.responses.cached_search_as_live_search",
+    "translate-hosted-web-search": "provider.degradation.hosted_web_search_translated",
+}
+
+
+def translates_search(losses: Sequence[FidelityDegradation]) -> bool:
+    return any(
+        loss.code in _SEARCH_TRANSLATIONS.values() and loss.path == "$.tools" for loss in losses
+    )
+
+
+def _gemini_search_rule(
+    request: Json,
+    operation: Json,
+    group_admission: Json,
+    rules: dict[str, Json],
+    policy: FidelityPolicy,
+) -> str | None:
+    """The Group and the member must both approve this exact translation."""
+    declared: list[Json] = request.get("tools") or []
+    searches = [tool for tool in declared if tool["type"] in {"web_search", "web_search_preview"}]
+    if (
+        policy != "best_effort"
+        or operation.get("requestContractId") != "google.generate-content.request.v2"
+        or len(searches) != 1
+        or request.get("toolChoice") not in (None, "auto")
+        or request.get("maxToolCalls") is not None
+        or any(tool.get("name") in ("web_search", "web_fetch") for tool in declared)
+    ):
+        return None
+    tool = searches[0]
+    if is_cached_search(tool) and tool == {
+        "type": "web_search",
+        "extensions": {RESPONSES: {"external_web_access": False}},
+    }:
+        identifier = "translate-cached-web-search"
+    elif tool.keys() == {"type"}:
+        identifier = "translate-hosted-web-search"
+    else:
+        return None
+    rule = rules.get(identifier)
+    if (
+        rule is None
+        or rule not in group_admission.get("degradationDecisions", [])
+        or rule not in operation.get("fidelityAdmission", {}).get("degradationDecisions", [])
+        or rule["operationId"] != operation["operationId"]
+        or rule["clientDialectId"] != RESPONSES
+        or rule["when"]["semanticFeatureId"] != "operational.hosted-tool-access"
+        or rule["when"]["canonicalPath"] != "$.tools"
+        or rule["action"] != "approximate"
+        or rule["resultContract"]["reportCode"] != _SEARCH_TRANSLATIONS[identifier]
+    ):
+        return None
+    return identifier
+
+
 def project_request(
     request: Json,
     deployment: Json,
@@ -69,20 +126,44 @@ def project_request(
     policy: FidelityPolicy,
     *,
     defaulted: bool,
+    member_admission: Json | None = None,
     preserved: bool = False,
     betas: tuple[list[str], list[str]] = ([], []),
 ) -> tuple[Json, list[FidelityDegradation]]:
     request = copy.deepcopy(request)
     dialect = deployment["operation"]["providerDialectId"]
     cross = dialect != group["clientDialectId"]
+    group_admission = group["operation"]["fidelityAdmission"]
+    admission = group_admission if member_admission is None else member_admission
+    rules = {rule["degradationId"]: rule for rule in admission.get("degradationDecisions", [])}
+    search_rule = (
+        _gemini_search_rule(request, deployment["operation"], group_admission, rules, policy)
+        if dialect == GOOGLE
+        and group["clientDialectId"] == RESPONSES
+        and not deployment.get("_custom")
+        else None
+    )
     if cross or dialect != RESPONSES:
-        # Check selectors and replayed calls as well as current declarations
-        # before a cross-dialect projection can rewrite the history.
-        refuse_hosted_search(request)
-    rules = {
-        rule["degradationId"]: rule
-        for rule in group["operation"]["fidelityAdmission"].get("degradationDecisions", [])
-    }
+        # The translation covers one top-level declaration only. Selectors,
+        # nested tools and replayed searches still need their own carriers.
+        if search_rule:
+            residual = [
+                tool
+                for tool in request["tools"]
+                if tool["type"] not in {"web_search", "web_search_preview"}
+            ]
+            refuse_hosted_search({**request, "tools": residual})
+            # The Gemini projection always includes available search sources.
+            if "web_search_call.action.sources" in (request.get("include") or []):
+                remaining = [
+                    item
+                    for item in request.pop("include")
+                    if item != "web_search_call.action.sources"
+                ]
+                if remaining:
+                    request["include"] = remaining
+        else:
+            refuse_hosted_search(request)
     # Strict, or a best effort the caller did not ask for under a permission-only
     # drop, keeps foreign reasoning, so admission names the capability it needs.
     foreign_drop = rules.get("drop-foreign-reasoning-replay")
@@ -202,6 +283,23 @@ def project_request(
                 }
             )
         elif kind in {"web_search", "web_search_preview"}:
+            if search_rule:
+                cached = search_rule == "translate-cached-web-search"
+                declare(
+                    search_rule,
+                    "hosted web search",
+                    source="cached_search" if cached else RESPONSES,
+                    target="live_search" if cached else "provider_web_search",
+                    reason=(
+                        "The provider may query the public web instead of a cache and incur fees. "
+                        "Only available queries and sources can be returned."
+                        if cached
+                        else "The provider runs its own web search. Dynamic filtering, rankings, "
+                        "citations and available source details may differ."
+                    ),
+                )
+                tools.append({"type": "web_search"})
+                continue
             # A closed declaration asks the provider to search its cache. Even
             # when this turn forbids calls, preserve both the tool and choice.
             automatic = request.get("toolChoice") in (None, "auto")

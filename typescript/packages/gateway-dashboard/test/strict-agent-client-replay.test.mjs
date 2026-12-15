@@ -75,6 +75,21 @@ test('a Group controls replay offers only the efforts every member admits at the
   assert.equal(setup.sharedReasoningEfforts, undefined);
 });
 
+test('a Group controls replay narrows the efforts the members not fixed at max share to the router levels', () => {
+  const dialect = CLIENT_DIALECTS.messages;
+  const profile = { providerDialectIds: [dialect], reasoningModes: [], fidelityModes: ['best_effort'], toolNamespaceModes: ['best_effort'],
+    functionTools: true };
+  const group = { groupId: 'messages', publicModelId: 'fixture/only', deploymentIds: ['only', 'fixed'], capabilities: [],
+    operation: { providerDialectId: dialect, fidelityAdmission: { degradationDecisions: [] } } };
+  const row = { id: 'fixture/router', kind: 'model-group', clientDialects: [dialect], clientProfiles: { [dialect]: { ...profile, reasoningEfforts: ['minimal'] } } };
+  // A member fixed at max narrows the shared efforts to max; the router ranks only low and max.
+  const declared = new Map([['messages', { ...profile, reasoningEfforts: ['low', 'high', 'max'], sharedReasoningEfforts: ['max'], setupReasoningEfforts: ['low', 'high', 'max'] }]]);
+  const [cell] = replayCases('claude-code', row, [{ router: { modelGroupId: 'router' }, dialect, levels: ['low', 'max'], group }], declared);
+  assert.equal(cell.coverage, 'Group controls');
+  const setup = cell.row.clientProfiles[dialect];
+  assert.deepEqual([setup.reasoningEfforts, setup.setupReasoningEfforts], [['max'], ['low', 'max']]);
+});
+
 test('a native Responses route lacking cached search gets a refusal check until its capability or projection changes', () => {
   const target = options => replayInventory('codex', { responses: [] }, options)[0];
   assert.equal(target().refusalModel, 'fixture/only');

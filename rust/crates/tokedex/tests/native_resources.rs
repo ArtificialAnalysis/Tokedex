@@ -570,3 +570,219 @@ async fn explicit_null_reasoning_controls_require_custom_endpoint_authority() {
         assert_eq!(transport.requests.lock().unwrap().len(), 1);
     }
 }
+
+fn gemini_search_fixture() -> Value {
+    json!({"responseId":"fixture-response","modelVersion":"fixture-model","candidates":[{
+        "index":0,"content":{"role":"model","parts":[
+            {"toolCall":{"toolType":"GOOGLE_SEARCH_WEB","id":"search","args":{"queries":["RFC 9110","HTTP"]}},"thoughtSignature":"c2ln"},
+            {"toolResponse":{"toolType":"GOOGLE_SEARCH_WEB","id":"search","response":{"search_suggestions":"<div>HTML</div>"}},"thoughtSignature":"c2ln"},
+            {"text":"🧭 HTTP Semantics"}
+        ]},"finishReason":"STOP",
+        "groundingMetadata":{
+            "groundingChunks":[{"web":{"uri":"https://example.org/rfc","title":"RFC"}},{"web":{"uri":"javascript:unsafe"}}],
+            "groundingSupports":[{"segment":{"startIndex":5,"endIndex":19,"text":"HTTP Semantics"},"groundingChunkIndices":[0,1]}]
+        }
+    }],"usageMetadata":{"promptTokenCount":2,"candidatesTokenCount":1,"totalTokenCount":3}})
+}
+
+fn gemini_search_router(bytes: String) -> (Router, Arc<Fixture>, Value) {
+    let catalogue = tokedex_catalogue::Catalogue::bundled().unwrap();
+    let required = ["translate-cached-web-search", "translate-hosted-web-search"];
+    let group = catalogue.compiled()["deploymentGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|group| {
+            let operation = &group["operation"];
+            let rules = &operation["fidelityAdmission"]["degradationDecisions"];
+            group["enabled"] == true
+                && group["addressable"] != false
+                && group["clientDialectId"] == "openai.responses"
+                && operation["providerDialectId"] == "google.generate-content"
+                && rules.as_array().is_some_and(|rules| {
+                    required
+                        .iter()
+                        .all(|id| rules.iter().any(|rule| rule["degradationId"] == *id))
+                })
+                && group["deploymentIds"].as_array().unwrap().iter().all(|id| {
+                    let deployment = catalogue.deployment(id.as_str().unwrap()).unwrap();
+                    deployment["operations"][0]["authProfileId"] == "google.api-key"
+                })
+        })
+        .expect("a reviewed Gemini search translation");
+    let transport = Arc::new(Fixture {
+        bytes,
+        requests: Mutex::new(vec![]),
+    });
+    let router = Router::builder()
+        .credentials(Arc::new(|_| Some("synthetic-gemini-key".into())))
+        .transport(transport.clone())
+        .build()
+        .unwrap();
+    (router, transport, group["publicModelId"].clone())
+}
+
+fn assert_grounded_response(response: &Value) {
+    assert_eq!(response["output"][0]["type"], "web_search_call");
+    assert_eq!(response["output"][0]["status"], "completed");
+    assert_eq!(
+        response["output"][0]["action"],
+        json!({"type":"search","query":"RFC 9110","queries":["RFC 9110","HTTP"],"sources":[{"type":"url","url":"https://example.org/rfc"}]})
+    );
+    assert_eq!(
+        response["output"][1]["content"][0]["annotations"],
+        json!([{"type":"url_citation","url":"https://example.org/rfc","title":"RFC","start_index":3,"end_index":17}])
+    );
+    for private in ["c2ln", "search_suggestions", "javascript:unsafe"] {
+        assert!(!response.to_string().contains(private));
+    }
+}
+
+#[tokio::test]
+async fn embedded_responses_translate_reviewed_gemini_search() {
+    let (router, transport, model) = gemini_search_router(gemini_search_fixture().to_string());
+    let best = router.with_options(
+        tokedex::RequestOptions::default().fidelity(tokedex::FidelityPolicy::BestEffort),
+    );
+    let strict = router
+        .with_options(tokedex::RequestOptions::default().fidelity(tokedex::FidelityPolicy::Strict));
+    for (tool, code) in [
+        (
+            json!({"type":"web_search","external_web_access":false}),
+            "provider.degradation.responses.cached_search_as_live_search",
+        ),
+        (
+            json!({"type":"web_search"}),
+            "provider.degradation.hosted_web_search_translated",
+        ),
+        (
+            json!({"type":"web_search_preview"}),
+            "provider.degradation.hosted_web_search_translated",
+        ),
+    ] {
+        let request: wire::ResponsesRequest = serde_json::from_value(
+            json!({"model":model,"input":"Use web search to check RFC 9110.","tools":[tool]}),
+        )
+        .unwrap();
+        let rejection = strict
+            .responses()
+            .create(request.clone())
+            .await
+            .unwrap_err();
+        assert!(
+            rejection.to_string().contains("Choose a compatible model"),
+            "{rejection}"
+        );
+        let response =
+            serde_json::to_value(best.responses().create(request).await.unwrap()).unwrap();
+        let loss = &response["x-tokedex-fidelity-v1"]["degradations"][0];
+        assert_eq!(loss["code"], code);
+        assert_eq!(loss["path"], "$.tools");
+        if tool["external_web_access"] == false {
+            assert_eq!(loss["target"], "live_search");
+            let reason = loss["reason"].as_str().unwrap();
+            assert!(reason.contains("public web") && reason.contains("fees"));
+        }
+        assert_grounded_response(&response);
+    }
+    let calls = transport.requests.lock().unwrap();
+    assert_eq!(calls.len(), 3);
+    for call in &*calls {
+        assert_eq!(call.body["tools"], json!([{"googleSearch":{}}]));
+        assert_eq!(
+            call.body["toolConfig"],
+            json!({"includeServerSideToolInvocations":true})
+        );
+    }
+}
+
+#[tokio::test]
+async fn embedded_gemini_search_stream_waits_for_grounding_and_keeps_functions() {
+    let mut response = gemini_search_fixture();
+    let parts = response["candidates"][0]["content"]["parts"].take();
+    let mut bytes = String::new();
+    for part in [
+        &parts[0],
+        &parts[1],
+        &json!({"text":"🧭 HTTP"}),
+        &json!({"text":" Semantics"}),
+    ] {
+        let packet = json!({"candidates":[{"index":0,"content":{"role":"model","parts":[part]}}]});
+        bytes.push_str(&format!("data: {packet}\n\n"));
+    }
+    response["candidates"][0]["content"]["parts"] = json!([]);
+    bytes.push_str(&format!("data: {response}\n\n"));
+    let (router, transport, model) = gemini_search_router(bytes);
+    let request = json!({"model":model,"input":"Search.","tool_choice":"auto","include":["web_search_call.action.sources"],"tools":[
+        {"type":"web_search","external_web_access":false},{"type":"function","name":"lookup","parameters":{"type":"object"}}
+    ]});
+    let mut events = router.responses().stream(request);
+    let mut records = vec![];
+    while let Some(event) = events.next().await {
+        records.push(serde_json::to_value(event.unwrap()).unwrap());
+    }
+    assert_eq!(
+        records[0]["x-tokedex-fidelity-v1"]["degradations"][0]["target"],
+        "live_search"
+    );
+    assert!(
+        records
+            .iter()
+            .any(|e| e["type"] == "response.output_text.annotation.added"
+                && e["annotation"]["start_index"] == 3)
+    );
+    assert!(
+        records
+            .iter()
+            .any(|e| e["type"] == "response.output_item.done"
+                && e["item"]["action"]["sources"][0]["url"] == "https://example.org/rfc")
+    );
+    assert_grounded_response(&records.last().unwrap()["response"]);
+    let calls = transport.requests.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].body["tools"],
+        json!([
+            {"functionDeclarations":[{"name":"lookup","parametersJsonSchema":{"type":"object"}}]},
+            {"googleSearch":{}}
+        ])
+    );
+    assert_eq!(
+        calls[0].body["toolConfig"],
+        json!({"includeServerSideToolInvocations":true,"functionCallingConfig":{"mode":"AUTO"}})
+    );
+}
+
+#[tokio::test]
+async fn embedded_gemini_search_refuses_unrepresentable_controls_before_dispatch() {
+    let (router, transport, model) = gemini_search_router(gemini_search_fixture().to_string());
+    let router = router.with_options(
+        tokedex::RequestOptions::default().fidelity(tokedex::FidelityPolicy::BestEffort),
+    );
+    let search = json!({"type":"web_search"});
+    for mut request in [
+        json!({"tools":[search],"tool_choice":"none"}),
+        json!({"tools":[search],"tool_choice":{"type":"web_search"}}),
+        json!({"tools":[search],"max_tool_calls":1}),
+        json!({"tools":[search,search]}),
+        json!({"tools":[search,{"type":"function","name":"web_search","parameters":{"type":"object"}}]}),
+        json!({"tools":[{"type":"web_search","external_web_access":true}]}),
+        json!({"tools":[{"type":"web_search","external_web_access":false,"filters":{"allowed_domains":["example.org"]}}]}),
+    ] {
+        request["model"] = model.clone();
+        request["input"] = json!("Search.");
+        router
+            .responses()
+            .create(request.clone())
+            .await
+            .unwrap_err();
+        router
+            .responses()
+            .stream(request)
+            .next()
+            .await
+            .unwrap()
+            .unwrap_err();
+    }
+    assert!(transport.requests.lock().unwrap().is_empty());
+}

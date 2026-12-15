@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import { parseCatalogueModels } from './user-management/shared.js';
+import { parseCatalogueModels, parseKeySetupEfforts, withKeySetupEfforts } from './user-management/shared.js';
 import {
   CODING_AGENTS,
   CODING_AGENT_APIS,
@@ -209,6 +209,36 @@ describe('coding agent setups', () => {
     assert.match(method(copilot, 'command').text, /copilot --reasoning-effort high/);
     assert.deepEqual(JSON.parse(method(copilot, 'settings').text).supportsReasoningEffort, ['high']);
     assert.match(method(setup('codex', context), 'config').text, /model_reasoning_effort = "high"/);
+  });
+
+  it('sets a coding agent\'s default from the members not fixed at max when those leave max as the only shared effort', () => {
+    const model = 'fixture-fixed-max';
+    const effortOf = (profile: Record<string, unknown>, keySetup?: readonly string[]) => {
+      const base = { providerDialectIds: ['anthropic.messages'], reasoningModes: [], fidelityModes: ['strict', 'best_effort'] };
+      // The catalogue and the key's setup efforts reach the browser through the control API's parsers, as the setup page reads them.
+      const rows = parseCatalogueModels({ data: [{
+        object: 'catalogue_model', id: model, kind: 'group', clientDialects: ['anthropic.messages', 'openai.responses'],
+        clientProfiles: { 'anthropic.messages': { ...base, ...profile }, 'openai.responses': { ...base, providerDialectIds: ['openai.responses'], toolNamespaceModes: ['best_effort'], ...profile } },
+      }] });
+      const keyed = parseKeySetupEfforts({ object: 'list', data: keySetup === undefined ? [] : ['anthropic.messages', 'openai.responses'].map((clientDialect) =>
+        ({ object: 'setup_efforts', id: model, clientDialect, setupReasoningEfforts: keySetup })) });
+      const catalogue = withKeySetupEfforts(rows, keyed);
+      const context = { models: { chat: null, responses: model, messages: model }, catalogue };
+      const codex = /model_reasoning_effort = "([a-z]+)"/u.exec(method(setup('codex', context), 'config').text)?.[1];
+      return [JSON.parse(method(setup('claude-code', context), 'config').text).env.CLAUDE_CODE_EFFORT_LEVEL, codex];
+    };
+    const union = ['low', 'medium', 'high', 'max'];
+    // Members with low, high and max share them, and one member fixed at max narrows the shared efforts to max.
+    assert.deepEqual(effortOf({ reasoningEfforts: union, sharedReasoningEfforts: ['max'] }, ['low', 'high', 'max']), ['high', 'high']);
+    // Without the key's own view, the setup keeps what every member shares; the catalogue's word for the others is not read.
+    assert.deepEqual(effortOf({ reasoningEfforts: union, sharedReasoningEfforts: ['max'], setupReasoningEfforts: ['low', 'high', 'max'] }), ['max', 'max']);
+    // Only the member fixed at max is enabled.
+    assert.deepEqual(effortOf({ reasoningEfforts: ['max'] }), ['max', 'max']);
+    // The other members share nothing Claude Code can send; Codex can send minimal.
+    assert.deepEqual(effortOf({ reasoningEfforts: ['minimal', ...union], sharedReasoningEfforts: ['max'] }, ['minimal']), ['max', 'minimal']);
+    // A shared effort other than max is not replaced, and no shared effort is not either.
+    assert.deepEqual(effortOf({ reasoningEfforts: union, sharedReasoningEfforts: ['medium'] }, ['low', 'medium', 'high']), ['medium', 'medium']);
+    assert.deepEqual(effortOf({ reasoningEfforts: union, sharedReasoningEfforts: [] }, ['low', 'medium', 'high']), ['auto', undefined]);
   });
 
   it('uses bundled Codex instructions and applies the gateway context limit without a catalogue', () => {
@@ -844,12 +874,30 @@ describe('coding agent setups', () => {
     assert.equal(found.api, 'responses');
     assert.match(method(found, 'command').text, /-P openai-codex$/);
     assert.doesNotMatch(method(found, 'command').text, /--thinking/);
-    assert.equal(codingAgentSupportsModel('cline', { ...row, kind: 'group' }), false);
+    const named = { ...row, kind: 'group' as const };
+    const ordinary = setup('cline', { models, catalogue: [named] });
+    assert.equal(ordinary.api, 'chat');
+    assert.doesNotMatch(method(ordinary, 'command').text, /--thinking|openai-codex/);
+    assert.match(method(ordinary, 'settings').text, /Leave reasoning at Default/);
+    assert.equal(codingAgentSupportsModel('cline', { ...named, clientProfiles: {
+      [chat]: { ...profile, providerDialectIds: [responses] },
+    } }), false);
 
     const supportedChat = { ...row, clientProfiles: { ...row.clientProfiles, [chat]: { ...profile, reasoningEfforts: ['high', 'max'] } } };
     const explicit = setup('cline', { models, catalogue: [supportedChat] });
     assert.equal(explicit.api, 'chat');
     assert.match(method(explicit, 'command').text, /--thinking high/);
+  });
+
+  it('lets Cline leave effort unset across native Responses and Chat fallback', () => {
+    const id = 'fixture-ranked';
+    const profile = { providerDialectIds: ['openai.responses', 'openai.chat-completions'], reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'] as const };
+    const row = { id, kind: 'model-group' as const, clientDialects: ['openai.responses'], clientProfiles: { 'openai.responses': profile } };
+    const found = setup('cline', { models: agentSetupModels('cline', [row], null), catalogue: [row] });
+    assert.equal(found.api, 'responses');
+    assert.match(method(found, 'command').text, /-P openai-codex$/);
+    assert.doesNotMatch(method(found, 'command').text, /--thinking/);
+    assert.equal(codingAgentSupportsModel('cline', { ...row, kind: 'group' }), false);
   });
 
   it('tags Cline CLI requests through the headers saved with its provider settings', () => {
@@ -895,6 +943,25 @@ describe('coding agent setups', () => {
     for (const size of [undefined, 32768]) {
       assert.doesNotMatch(method(setupFor(size), 'config').text, /disabled: true/);
     }
+  });
+
+  it('keeps Pi thinking through Messages when a translated router cannot serve Responses summaries', () => {
+    const profile = { providerDialectIds: ['openai.chat-completions'], reasoningEfforts: ['high'], reasoningModes: [], fidelityModes: ['strict'] as const };
+    const row = { id: 'fixture-ranked', kind: 'model-group' as const, clientDialects: ['anthropic.messages', 'openai.responses'],
+      clientProfiles: { 'anthropic.messages': profile, 'openai.responses': profile } };
+    const found = setup('pi', { models: agentSetupModels('pi', [row], null), catalogue: [row] });
+    assert.equal(found.api, 'messages');
+    const provider = JSON.parse(method(found, 'config').text).providers.tokedex;
+    assert.equal(provider.api, 'anthropic-messages');
+    assert.equal(provider.baseUrl, origin.slice(0, -1));
+    assert.equal(provider.compat.forceAdaptiveThinking, true);
+    assert.equal(provider.compat.supportsEagerToolInputStreaming, false);
+    assert.equal(provider.models[0].reasoning, true);
+    assert.match(method(found, 'command').text, /--thinking high$/);
+    assert.equal(codingAgentSupportsModel('pi', { ...row, kind: 'group' }), false);
+    assert.equal(codingAgentSupportsModel('pi', { ...row, clientProfiles: {
+      ...row.clientProfiles, 'anthropic.messages': { ...profile, requiresExplicitToolChoice: true },
+    } }), false);
   });
 
   it('does not offer Pi-based automatic summaries on Responses-only translated thinking routes', () => {

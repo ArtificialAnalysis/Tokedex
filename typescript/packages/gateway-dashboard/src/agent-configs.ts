@@ -289,7 +289,8 @@ export function codingAgentApis(id: CodingAgentId): readonly ClientApi[] {
   if (id === 'kimi-code') return ['messages', 'responses', 'chat'];
   if (id === 'copilot') return ['chat', 'messages'];
   if (id === 'grok-build' || id === 'mirror') return ['responses', 'chat'];
-  return id === 'pi' || id === 'opencode' || id === 'deepseek-harness' || id === 'cline' ? ['chat', 'responses'] : [CODING_AGENT_APIS[id]];
+  if (id === 'pi') return ['chat', 'responses', 'messages'];
+  return id === 'opencode' || id === 'deepseek-harness' || id === 'cline' ? ['chat', 'responses'] : [CODING_AGENT_APIS[id]];
 }
 
 // Providers count the requested output against the context window, so an output cap leaves
@@ -313,11 +314,25 @@ function usesRankedEffort(id: CodingAgentId, row: CatalogueModelRow | undefined,
   const hasChat = row.clientDialects.includes(CLIENT_DIALECTS.chat);
   if (id === 'cline') {
     const chatEfforts = setupEfforts(row.clientProfiles?.[CLIENT_DIALECTS.chat]);
+    // Cline sends store:false without an explicit effort. The router ranks
+    // each native Responses or translated Chat candidate independently.
     return (!hasChat || lacksSupportedEffort(id, chatEfforts))
-      && profile.providerDialectIds.length > 0 && profile.providerDialectIds.every((dialect) => dialect === CLIENT_DIALECTS.chat);
+      && profile.providerDialectIds.length > 0 && profile.providerDialectIds.every((dialect) =>
+        dialect === CLIENT_DIALECTS.chat || dialect === CLIENT_DIALECTS.responses);
   }
   return id === 'deepseek-harness' && !hasChat && thinkingEffort(setupEfforts(profile)) !== undefined
     && profile.providerDialectIds.some((dialect) => dialect !== CLIENT_DIALECTS.responses);
+}
+
+// Cline sends neither an effort nor a thinking toggle by default. On a
+// named native Chat model that accepts only max for thinking, leave the
+// choice to the provider. Never translate max into a lower effort or none.
+function clineProviderDefault(row: CatalogueModelRow | undefined, api: ClientApi): boolean {
+  const profile = row?.clientProfiles?.[CLIENT_DIALECTS.chat];
+  if (api !== 'chat' || row?.kind !== 'group' || !profile?.providerDialectIds.length) return false;
+  const efforts = setupEfforts(profile);
+  return profile.providerDialectIds.every((dialect) => dialect === CLIENT_DIALECTS.chat)
+    && efforts.includes('max') && efforts.every(effort => effort === 'none' || effort === 'max');
 }
 
 function compatibleAgentApi(id: CodingAgentId, row: CatalogueModelRow | undefined, api: ClientApi, purpose: 'run' | 'guide' = 'run'): boolean {
@@ -329,6 +344,15 @@ function compatibleAgentApi(id: CodingAgentId, row: CatalogueModelRow | undefine
   if (profile?.requiresExplicitToolChoice && (purpose === 'run' || id === 'codex')) return false;
   if (id === 'copilot' && api === 'messages') return usesRankedEffort(id, row, api);
   if (id === 'cline' && api === 'responses') return usesRankedEffort(id, row, api);
+  // Pi's Messages adapter can express a ranked effort as adaptive thinking
+  // when the router has no Chat API and Responses cannot carry summary:auto.
+  if (id === 'pi' && api === 'messages') {
+    const responses = row?.clientProfiles?.[CLIENT_DIALECTS.responses];
+    return row?.kind === 'model-group' && !row.clientDialects.includes(CLIENT_DIALECTS.chat)
+      && !!responses && !compatibleAgentApi(id, row, 'responses', purpose)
+      && !!profile?.providerDialectIds.length && profile.providerDialectIds.every((dialect) => dialect === CLIENT_DIALECTS.chat)
+      && thinkingEffort(setupEfforts(profile)) !== undefined;
+  }
   // Kimi Chat always sends a cache key. Use its native reasoning replay on default-only
   // routers whose serving members all accept that key.
   if (id === 'kimi-code' && api === 'chat') return row?.kind === 'model-group' && profile?.supportsScopedChatCaching === true
@@ -339,6 +363,7 @@ function compatibleAgentApi(id: CodingAgentId, row: CatalogueModelRow | undefine
   // without a ranked effort only accepts the default, which Kimi leaves unset on Responses.
   if (id === 'kimi-code' && api === 'messages' && row?.kind === 'model-group' && setupEfforts(profile).length === 0) return false;
   if (usesRankedEffort(id, row, api)) return true;
+  if (id === 'cline' && clineProviderDefault(row, api)) return true;
   if (lacksSupportedEffort(id, setupEfforts(profile))) return false;
   const providers = profile.providerDialectIds;
   // These Pi-based Responses adapters add an automatic reasoning summary; translated
@@ -420,12 +445,26 @@ function agentThinkingEfforts(id: CodingAgentId, efforts: readonly string[]): re
 }
 
 /**
- * The efforts a setup may send on a route: those every member admits, so
- * failover keeps every member. The Group may offer more, each reaching only
- * the members that admit it.
+ * The efforts every member of a route admits: a setup that sends one keeps
+ * failover to every member. The Group may offer more, each reaching only the
+ * members that admit it, and `agentSetupEfforts` may default to one of them.
  */
 function setupEfforts(profile: CatalogueClientProfile | undefined): readonly string[] {
   return profile?.sharedReasoningEfforts ?? profile?.reasoningEfforts ?? [];
+}
+
+/**
+ * The efforts an agent's setup offers, its default first by `thinkingEffort`.
+ * Where members fixed at max leave max as the only shared pick, the default
+ * comes from what the other members the key reaches share, if that offers the
+ * agent one. That default reaches only those members: a call at it never
+ * fails over to a member fixed at max.
+ */
+function agentSetupEfforts(id: CodingAgentId, profile: CatalogueClientProfile | undefined): readonly string[] {
+  const shared = agentThinkingEfforts(id, setupEfforts(profile));
+  if (thinkingEffort(shared) !== 'max' || profile?.setupReasoningEfforts === undefined) return shared;
+  const others = agentThinkingEfforts(id, profile.setupReasoningEfforts);
+  return thinkingEffort(others) === undefined ? shared : others;
 }
 
 function lacksSupportedEffort(id: CodingAgentId, efforts: readonly string[]): boolean {
@@ -531,7 +570,7 @@ export function agentConnection(id: CodingAgentId, { models, catalogue }: Pick<A
   const profile = explicitOnly ? undefined : profiles?.[CLIENT_DIALECTS[api]];
   const singleTool = profile?.maxToolDefinitions === 1;
   const rankedEffort = usesRankedEffort(id, row, api);
-  const efforts = rankedEffort ? [] : agentThinkingEfforts(id, setupEfforts(profile));
+  const efforts = rankedEffort ? [] : agentSetupEfforts(id, profile);
   const effort = thinkingEffort(efforts);
   return { selectedApi, selectedModel, row, profiles, api, explicitOnly, model, profile, singleTool, rankedEffort, efforts, effort, fidelity: agentFidelityMode(id, profile) };
 }
@@ -544,7 +583,9 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
   const label = CODING_AGENT_LABELS[id];
   const tag = agentTag(id);
   const headers = { [TAGS_HEADER]: tag, ...(fidelity === 'strict' ? {} : { 'x-tokedex-fidelity-policy': fidelity }) };
-  const thinking = rankedEffort ? 'The model router selects its ranked reasoning effort for each request.' : effort === undefined
+  const providerDefault = id === 'cline' && clineProviderDefault(row, api);
+  const thinking = providerDefault ? 'Leave reasoning at Default. Cline cannot select max, so the provider decides whether to use reasoning.'
+    : rankedEffort ? 'The model router selects its ranked reasoning effort for each request.' : effort === undefined
     ? 'This route does not advertise a supported thinking effort. Choose another model or agent to set an explicit effort.'
     : row?.kind === 'custom'
       ? `Thinking starts at ${effort}. The gateway can send ${efforts.join(', ')}. The provider model may reject some levels.`
@@ -742,7 +783,7 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
         // With an unknown router alias, Copilot's environment-only provider turns an
         // explicit effort into a manual token budget. Native adaptive routes need the named effort.
         const nativeEfforts = profile?.providerDialectIds.includes(CLIENT_DIALECTS.messages) && profile.reasoningModes.includes('adaptive')
-          ? agentThinkingEfforts(id, setupEfforts(profile)) : [];
+          ? agentSetupEfforts(id, profile) : [];
         const nativeEffort = thinkingEffort(nativeEfforts);
         if (nativeEffort !== undefined) {
           const modelKey = modelConfigKey(model);
@@ -871,11 +912,14 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
         providers: {
           'tokedex': {
             name: 'Tokedex',
-            baseUrl: `${base}/v1`,
-            api: api === 'responses' ? 'openai-responses' : 'openai-completions',
+            baseUrl: api === 'messages' ? base : `${base}/v1`,
+            api: api === 'messages' ? 'anthropic-messages' : api === 'responses' ? 'openai-responses' : 'openai-completions',
             apiKey: `$${KEY_VARIABLE}`,
             headers: { [TAGS_HEADER]: tag },
             ...(api === 'chat' ? { compat: { supportsStore: false, supportsReasoningEffort: true, thinkingFormat: 'openai' } } : {}),
+            // Use Pi's fine-grained streaming header instead of per-tool
+            // eager_input_streaming, which Chat cannot represent.
+            ...(api === 'messages' ? { compat: { forceAdaptiveThinking: true, supportsEagerToolInputStreaming: false } } : {}),
             models: [{
               id: model, name: model, reasoning: effort !== undefined,
               ...(effort === undefined ? {} : { thinkingLevelMap: Object.fromEntries(THINKING_LEVELS.map((level) => [level, efforts.includes(level) ? level : null])) }),
@@ -1084,7 +1128,7 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
       const compatible = catalogue?.filter((candidate) => {
         const target = candidate.clientProfiles?.[CLIENT_DIALECTS[api]];
         return compatibleAgentApi(id, candidate, api) && target?.maxToolDefinitions !== 1
-          && (effort === undefined || (target !== undefined && setupEfforts(target).includes(effort)))
+          && (effort === undefined || (target !== undefined && agentSetupEfforts(id, target).includes(effort)))
           && maxTokens <= (outputCap(target, 64000) ?? 64000)
           && (profile?.contextWindowTokens ?? 0) <= (target?.contextWindowTokens ?? Infinity);
       }) ?? [];
@@ -1134,7 +1178,7 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
           'OpenAI Compatible API Key: your Tokedex key (tokedex_ik_…)',
           `Model ID: ${model}`,
           `Custom Headers: add ${TAGS_HEADER} with the value ${tag}`,
-          ...(effort === undefined
+          ...(providerDefault ? [thinking] : effort === undefined
             ? profile !== undefined && setupEfforts(profile).includes('none') ? ['Reasoning Effort: none (this route has no positive thinking effort)'] : []
             : [`Reasoning Effort: ${effort} (choose this explicitly; Default does not enable it)`]),
         ].join('\n'))]),

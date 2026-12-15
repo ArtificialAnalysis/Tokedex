@@ -1,5 +1,5 @@
 import type { CanonicalResponse } from '@tokedex/core/ir';
-import { geminiGroundedQueries, geminiToolCallQueries } from '@tokedex/codecs/google';
+import { createGeminiQueryTally } from '@tokedex/codecs/google';
 import type { HostedTool, PricedUsage } from '@tokedex/provider-configuration/pricing';
 
 /** The output items that record a billed hosted tool call. */
@@ -11,9 +11,9 @@ const HOSTED_CALL_ITEMS: Readonly<Record<string, HostedTool>> = {
 };
 
 /**
- * The hosted tool calls one attempt made, counted once per output item that
- * records one, however often a stream repeats the item. The ledger and the
- * span both count them here, so they charge the same calls.
+ * The hosted tool calls one attempt made. Prefer the provider's search total
+ * to counts inferred from output items. The ledger and the span both count
+ * calls here, so they charge the same amount even on a repeated stream event.
  */
 export interface HostedCallTally {
   note(item: unknown): void;
@@ -29,16 +29,14 @@ export interface HostedCallTally {
 
 export function createHostedCallTally(): HostedCallTally {
   const calls = new Map<string, HostedTool>();
-  // Gemini prices Search and Maps queries alike, as web searches. A stream
-  // shows each server-side toolCall as it runs, so its queries count even if
-  // the stream ends before its terminal response; grounding lists them only
-  // there. The larger total is charged, so a response reporting both is not
-  // charged twice.
-  const toolCallQueries = new Map<string, number>();
-  const groundedQueries = new Map<string, number>();
-  const sum = (counts: ReadonlyMap<string, number>) => [...counts.values()].reduce((total, count) => total + count, 0);
+  let reportedSearches: number | undefined;
+  const gemini = createGeminiQueryTally();
   return {
     noteResponse(response) {
+      // A provider can group multiple searches into a single output item.
+      // Each candidate and repeated terminal carries the same invocation total.
+      const count = response.extensions?.['tokedex.usage']?.['web_search'];
+      if (typeof count === 'number' && Number.isSafeInteger(count) && count >= 0) reportedSearches = count;
       // The Messages server can return a search error inside a successful
       // response. Failed searches are free, even if their item was already
       // seen in progress. Keep the charge for any successful retry.
@@ -47,17 +45,12 @@ export function createHostedCallTally(): HostedCallTally {
           if (item.type === 'web_search_call' && item.status === 'failed') calls.delete(item.id);
         }
       }
-      const queries = geminiGroundedQueries(response);
-      if (queries > 0) groundedQueries.set(response.id, Math.max(groundedQueries.get(response.id) ?? 0, queries));
+      gemini.noteResponse(response);
     },
     note(item) {
       if (typeof item !== 'object' || item === null) return;
       const { type, id } = item as { readonly type?: unknown; readonly id?: unknown };
-      const queries = geminiToolCallQueries(item);
-      if (queries > 0) {
-        toolCallQueries.set(typeof id === 'string' && id !== '' ? id : `#${toolCallQueries.size}`, queries);
-        return;
-      }
+      if (gemini.note(item)) return;
       const tool = typeof type === 'string' ? HOSTED_CALL_ITEMS[type] : undefined;
       if (tool === undefined) return;
       calls.set(typeof id === 'string' && id !== '' ? id : `#${calls.size}`, tool);
@@ -65,8 +58,10 @@ export function createHostedCallTally(): HostedCallTally {
     counts(atLeastOnce = []) {
       const counted: Partial<Record<HostedTool, number>> = {};
       for (const tool of calls.values()) counted[tool] = (counted[tool] ?? 0) + 1;
-      const queries = Math.max(sum(toolCallQueries), sum(groundedQueries));
+      const queries = gemini.count();
       if (queries > 0) counted.web_search = (counted.web_search ?? 0) + queries;
+      if (reportedSearches === 0) delete counted.web_search;
+      else if (reportedSearches !== undefined) counted.web_search = reportedSearches;
       for (const tool of atLeastOnce) counted[tool] = Math.max(counted[tool] ?? 0, 1);
       return Object.keys(counted).length === 0 ? undefined : counted;
     },

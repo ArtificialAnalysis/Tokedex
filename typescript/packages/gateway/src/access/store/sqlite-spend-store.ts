@@ -372,6 +372,8 @@ export async function openSqliteSpendStore(options: SqliteSpendStoreOptions): Pr
       assertSpendUnpricedQuery(query);
       const token = (field: string, column: string) => `COALESCE(SUM(json_extract(usage, '$.${field}')), 0) AS ${column}`;
       const rows = use((handle) => handle.prepare(`SELECT provider, model, deployment_id, json_extract(usage_detail, '$.providerApiId') AS provider_api_id, COUNT(*) AS calls,
+          usage IS NOT NULL AS has_usage,
+          coalesce((SELECT group_concat(key ORDER BY key) FROM json_each(usage_detail, '$.toolCalls') WHERE value > 0), '') AS tools,
           SUM(CASE WHEN json_extract(usage_detail, '$.estimated') = 1 THEN 1 ELSE 0 END) AS estimated_calls,
           ${token('inputTokens', 'input_tokens')}, ${token('outputTokens', 'output_tokens')}, ${token('cachedInputTokens', 'cached_input_tokens')},
           ${token('cacheCreationInputTokens', 'cache_creation_input_tokens')}, ${token('reasoningOutputTokens', 'reasoning_output_tokens')},
@@ -383,8 +385,8 @@ export async function openSqliteSpendStore(options: SqliteSpendStoreOptions): Pr
         FROM aa_spend_settlements
         WHERE ${UNPRICED_ATTEMPT}
           AND ($since IS NULL OR settled_at >= $since) AND ($provider IS NULL OR provider = $provider) AND ($model IS NULL OR model = $model)
-        GROUP BY provider, model, deployment_id, provider_api_id
-        ORDER BY provider, model, deployment_id, provider_api_id`)
+        GROUP BY provider, model, deployment_id, provider_api_id, has_usage, tools
+        ORDER BY provider, model, deployment_id, provider_api_id, has_usage, tools`)
         .all({ since: query.since ?? null, provider: query.provider ?? null, model: query.model ?? null }) as Row[]);
       return rows.map((row) => spendUnpricedGroupFromRow(row as RowAsRead<SpendUnpricedGroupRowValues>));
     },

@@ -508,7 +508,7 @@ def validate_metadata(frame: Json) -> None:
         validate_wire("GeminiResponse", {"promptFeedback": frame["promptFeedback"]})
 
 
-def candidate_parts(candidate: Json) -> list[Json]:
+def candidate_parts(candidate: Json, *, translate_search: bool = False) -> list[Json]:
     """Admit exactly one reviewed native payload and its permitted sidecars per part."""
     if candidate.keys() - {
         "index",
@@ -541,6 +541,8 @@ def candidate_parts(candidate: Json) -> list[Json]:
                 part.get("thought", False), bool
             ):
                 raise ValueError("invalid Gemini text part")
+        elif translate_search and ("toolCall" in part or "toolResponse" in part):
+            allowed = {"toolCall" if "toolCall" in part else "toolResponse", "thoughtSignature"}
         elif "functionCall" in part:
             allowed = {"functionCall", "thoughtSignature"}
             call = part["functionCall"]

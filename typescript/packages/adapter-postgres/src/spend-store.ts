@@ -456,6 +456,8 @@ export function createPostgresSpendStore(db: Kysely<Database>, options: Postgres
       return call(async () => {
         const token = (field: string, column: string) => sql`COALESCE(sum((usage->>${field})::bigint), 0) AS ${sql.raw(column)}`;
         const { rows } = await sql<Row>`SELECT provider, model, deployment_id, usage_detail->>'providerApiId' AS provider_api_id, count(*) AS calls,
+            usage IS NOT NULL AS has_usage,
+            coalesce((SELECT string_agg(key, ',' ORDER BY key COLLATE "C") FROM jsonb_each_text(usage_detail->'toolCalls') WHERE value::bigint > 0), '') COLLATE "C" AS tools,
             count(*) FILTER (WHERE usage_detail->>'estimated' = 'true') AS estimated_calls,
             ${token('inputTokens', 'input_tokens')}, ${token('outputTokens', 'output_tokens')}, ${token('cachedInputTokens', 'cached_input_tokens')},
             ${token('cacheCreationInputTokens', 'cache_creation_input_tokens')}, ${token('reasoningOutputTokens', 'reasoning_output_tokens')},
@@ -469,8 +471,8 @@ export function createPostgresSpendStore(db: Kysely<Database>, options: Postgres
             AND ${query.since === undefined ? sql`TRUE` : sql`settled_at >= ${query.since}`}
             AND ${query.provider === undefined ? sql`TRUE` : sql`provider = ${query.provider}`}
             AND ${query.model === undefined ? sql`TRUE` : sql`model = ${query.model}`}
-          GROUP BY provider, model, deployment_id, (usage_detail->>'providerApiId')
-          ORDER BY provider COLLATE "C", model COLLATE "C", deployment_id COLLATE "C" NULLS FIRST, (usage_detail->>'providerApiId') COLLATE "C" NULLS FIRST`.execute(db);
+          GROUP BY provider, model, deployment_id, (usage_detail->>'providerApiId'), has_usage, tools
+          ORDER BY provider COLLATE "C", model COLLATE "C", deployment_id COLLATE "C" NULLS FIRST, (usage_detail->>'providerApiId') COLLATE "C" NULLS FIRST, has_usage, tools`.execute(db);
         return rows.map((row) => spendUnpricedGroupFromRow(row as RowAsRead<SpendUnpricedGroupRowValues>));
       });
     },

@@ -1,15 +1,18 @@
 use super::*;
 use serde_json::json;
 use std::collections::BTreeMap;
+#[cfg(feature = "openai-chat")]
+use std::collections::BTreeSet;
 use tokedex_core::ir::{CanonicalResponse, CanonicalStreamEvent};
 /// Decode the native Chat grammar through its reviewed Chat ingress and canonical normalization.
 #[cfg(feature = "openai-chat")]
-pub fn decode_chat_request(value: &Value) -> Result<CanonicalResponseRequest, RouterError> {
-    super::web_search::refuse_hosted_search(value)?;
-    let mut value = value.clone();
+pub fn decode_chat_request(original: &Value) -> Result<CanonicalResponseRequest, RouterError> {
+    super::web_search::refuse_hosted_search(original)?;
+    let mut value = original.clone();
     object(&value, "$")?;
     let stream_options = value.as_object_mut().unwrap().remove("stream_options");
     let effort = value.as_object_mut().unwrap().remove("reasoning_effort");
+    let custom_ids = bridge_custom_tools(&mut value)?;
     let decoded = crate::openai_chat::decode_request::decode_request(value)
         .map_err(|error| bad("$", &error.to_string()))?;
     if decoded
@@ -23,6 +26,11 @@ pub fn decode_chat_request(value: &Value) -> Result<CanonicalResponseRequest, Ro
         ));
     }
     let mut request = crate::canonical::chat_request(&decoded.request)?;
+    restore_custom_history(&mut request, &custom_ids)?;
+    if original["tool_choice"]["type"] == "custom" {
+        request["toolChoice"] =
+            json!({"type":"custom","name":original["tool_choice"]["custom"]["name"]});
+    }
     let mut echoed = false;
     let mut replayable = true;
     let mut unrepresentable = false;
@@ -69,9 +77,25 @@ pub fn decode_chat_request(value: &Value) -> Result<CanonicalResponseRequest, Ro
     }
     if let (Some(tools), Some(authored)) = (
         request["tools"].as_array_mut(),
-        decoded.raw_request["tools"].as_array(),
+        original["tools"].as_array(),
     ) {
         for (tool, raw) in tools.iter_mut().zip(authored) {
+            if raw["type"] == "custom" {
+                *tool = raw["custom"].clone();
+                tool["type"] = json!("custom");
+                // Chat nests the grammar one level deeper than Responses.
+                if let Some(format) = tool.get_mut("format").and_then(Value::as_object_mut)
+                    && format.get("type").and_then(Value::as_str) == Some("grammar")
+                    && let Some(grammar) = format.remove("grammar")
+                {
+                    let Value::Object(mut grammar) = grammar else {
+                        return Err(bad("$.tools.custom.format.grammar", "expected an object"));
+                    };
+                    grammar.append(format);
+                    *format = grammar;
+                }
+                continue;
+            }
             if let Some(strict) = raw["function"]["strict"].as_bool() {
                 tool["strict"] = json!(strict);
             }
@@ -103,6 +127,103 @@ pub fn decode_chat_request(value: &Value) -> Result<CanonicalResponseRequest, Ro
     }
     typed_request(request)
 }
+
+// The shared Chat decoder has only a function carrier. Keep the caller's
+// family on the public wire until canonical admission can decide fidelity.
+#[cfg(feature = "openai-chat")]
+fn bridge_custom_tools(value: &mut Value) -> Result<BTreeSet<String>, RouterError> {
+    for tool in value
+        .get_mut("tools")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        if tool["type"] == "custom" {
+            *tool = json!({"type":"function","function":{"name":tool["custom"]["name"]}});
+        }
+    }
+    if value["tool_choice"]["type"] == "custom" {
+        value["tool_choice"] =
+            json!({"type":"function","function":{"name":value["tool_choice"]["custom"]["name"]}});
+    }
+    let mut seen = BTreeSet::new();
+    let mut custom = BTreeSet::new();
+    for message in value
+        .get_mut("messages")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+        .filter(|m| m["role"] == "assistant")
+    {
+        for call in message
+            .get_mut("tool_calls")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            let Some(id) = call["id"].as_str() else {
+                continue;
+            };
+            let is_custom = call["type"] == "custom";
+            if !seen.insert(id.to_owned()) && (is_custom || custom.contains(id)) {
+                return Err(bad(
+                    "$.messages",
+                    "ambiguous custom assistant tool call identity",
+                ));
+            }
+            if is_custom {
+                let data = object(&call["custom"], "$.messages.tool_calls.custom")?;
+                if data.len() != 2
+                    || !call["custom"]["name"].is_string()
+                    || !call["custom"]["input"].is_string()
+                    || object(call, "$.messages.tool_calls")?.len() != 3
+                {
+                    return Err(bad(
+                        "$.messages",
+                        "custom tool_call requires only name and string input",
+                    ));
+                }
+                custom.insert(id.to_owned());
+                *call = json!({"type":"function","id":id,"function":{"name":data["name"],"arguments":data["input"]}});
+            }
+        }
+    }
+    Ok(custom)
+}
+
+#[cfg(feature = "openai-chat")]
+fn restore_custom_history(request: &mut Value, ids: &BTreeSet<String>) -> Result<(), RouterError> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let mut pending = ids.clone();
+    for item in request["input"].as_array_mut().into_iter().flatten() {
+        let Some(id) = item["callId"].as_str().filter(|id| ids.contains(*id)) else {
+            continue;
+        };
+        match item["type"].as_str() {
+            Some("function_call") => {
+                pending.remove(id);
+                item["type"] = json!("custom_tool_call");
+                let fields = item.as_object_mut().expect("canonical function call");
+                let input = fields.remove("arguments").expect("function arguments");
+                fields.insert("input".into(), input);
+            }
+            Some("function_call_output") => {
+                if pending.contains(id) {
+                    return Err(bad(
+                        "$.messages",
+                        "custom tool result precedes its assistant call",
+                    ));
+                }
+                item["type"] = json!("custom_tool_call_output");
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 fn now_seconds() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

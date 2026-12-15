@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { ANTHROPIC_MESSAGES_PROFILE, decodeAnthropicResponse } from '@tokedex/codecs/anthropic';
+import { decodeGeminiResponse, GEMINI_PROFILE } from '@tokedex/codecs/google';
 import { createHostedCallTally, responseHostedCalls } from './hosted-calls.js';
 
 it('charges only successful Messages searches in both buffered and streamed responses', () => {
@@ -25,6 +26,22 @@ it('charges only successful Messages searches in both buffered and streamed resp
   tally.noteResponse(response);
   tally.noteResponse(response);
   assert.deepEqual(tally.counts(), { web_search: 1 });
+});
+
+it('charges repeated Gemini search queries once across streamed calls and terminal grounding', () => {
+  const call = (id: string, queries: string[]) => ({ toolCall: { toolType: 'GOOGLE_SEARCH_WEB', id, args: { queries } } });
+  const response = decodeGeminiResponse({ candidates: [{
+    content: { role: 'model', parts: [call('one', ['a', 'a', 'b']), call('two', ['b', 'a'])] },
+    groundingMetadata: { webSearchQueries: ['b', 'c', 'c', ''] }, finishReason: 'STOP',
+  }] }, { profile: GEMINI_PROFILE, publicResponseIdFor: () => 'resp_search' }).responses[0]!;
+  const tally = createHostedCallTally();
+  for (const item of response.output) tally.note(item);
+  assert.deepEqual(tally.counts(), { web_search: 2 });
+  tally.noteResponse(response);
+  for (const item of response.output) tally.note(item);
+  tally.noteResponse(response);
+  assert.deepEqual(tally.counts(), { web_search: 3 });
+  assert.deepEqual(responseHostedCalls(response, []), { web_search: 3 });
 });
 
 it('counts a resumed Chat search once even when the provider never confirms success', () => {

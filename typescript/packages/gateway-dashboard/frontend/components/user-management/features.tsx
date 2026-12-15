@@ -13,10 +13,13 @@ import {
   meHolds,
   navFor,
   parseCatalogueModels,
+  parseKeySetupEfforts,
   parseProfile,
   parseSessionEstablished,
   readSessionContext,
   signInErrorMessage,
+  withKeySetupEfforts,
+  withoutKeySetupEfforts,
   type Disclosure,
   type NavEntryDescriptor,
   type PermissionResource,
@@ -73,6 +76,15 @@ export interface UserManagementValue {
    * is callable.
    */
   catalogue(fresh?: boolean): Promise<readonly CatalogueModelView[]>;
+  /**
+   * The catalogue as one inference key's setups read it, with the setup
+   * efforts its own providers, workspace and credentials reach. Read again
+   * on each call, so a change to any of them shows the next time a setup
+   * opens; a failed read leaves the catalogue as it is.
+   */
+  keyCatalogue(keyId: string): Promise<readonly CatalogueModelView[]>;
+  /** Calls `listener` each time `catalogue(true)` reads again; answers the unsubscribe. */
+  onCatalogueRead(listener: () => void): () => void;
   readonly session: UserManagementSession;
 }
 
@@ -125,22 +137,44 @@ export type CatalogueState =
   | { readonly status: 'loaded'; readonly rows: readonly CatalogueModelView[] }
   | { readonly status: 'unavailable' };
 
-/** The catalogue as it is read, keeping a failed read apart from an empty one. */
-export function useCatalogue(): CatalogueState {
+/**
+ * The catalogue as it is read, keeping a failed read apart from an empty one.
+ * With a key, as that key's setups read it (`keyCatalogue`).
+ */
+export function useCatalogue(keyId: string | null = null): CatalogueState {
   const um = useUserManagement();
-  const [state, setState] = useState<CatalogueState>({ status: 'loading' });
+  const [read, setRead] = useState<CatalogueRead>({ keyId, state: { status: 'loading' } });
+  // A provider connected meanwhile reads the catalogue again: the view follows it, keeping what it shows until then.
+  const [generation, setGeneration] = useState(0);
+  useEffect(() => um?.onCatalogueRead(() => setGeneration((value) => value + 1)), [um]);
   useEffect(() => {
     let live = true;
     if (um === null) return;
-    um.catalogue().then(
-      (rows) => live && setState({ status: 'loaded', rows }),
-      () => live && setState({ status: 'unavailable' }),
+    (keyId === null ? um.catalogue() : um.keyCatalogue(keyId)).then(
+      (rows) => live && setRead({ keyId, state: { status: 'loaded', rows } }),
+      () => live && setRead({ keyId, state: { status: 'unavailable' } }),
     );
     return () => {
       live = false;
     };
-  }, [um]);
-  return state;
+  }, [um, keyId, generation]);
+  return catalogueForKey(read, keyId);
+}
+
+/** The latest catalogue read, and the key it was read for (null: none). */
+export interface CatalogueRead {
+  readonly keyId: string | null;
+  readonly state: CatalogueState;
+}
+
+/**
+ * What a setup for `keyId` renders from the latest read, decided as it renders.
+ * Another key's read never stands for this one: until this key's own read
+ * settles, its setups take what every member shares.
+ */
+export function catalogueForKey(read: CatalogueRead, keyId: string | null): CatalogueState {
+  if (read.keyId === keyId || read.state.status !== 'loaded') return read.state;
+  return { status: 'loaded', rows: withoutKeySetupEfforts(read.state.rows) };
 }
 
 /** The catalogue's models once they are read; null while loading, and empty when it could not be read. */
@@ -170,6 +204,7 @@ export function UserManagementProvider({ session, theme, children }: { session: 
   const [stagedApproval, setStagedApproval] = useState(false);
   useEffect(() => { setStagedApproval(window.location.pathname.replace(/\/$/u, '') === '/approve'); }, []);
   const catalogueCache = useRef<Promise<readonly CatalogueModelView[]> | null>(null);
+  const catalogueListeners = useRef(new Set<() => void>());
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
 
   useEffect(() => {
@@ -205,6 +240,19 @@ export function UserManagementProvider({ session, theme, children }: { session: 
 
   const tier = features?.identityTier ?? 'solo';
   const value = useMemo<UserManagementValue>(() => {
+    const catalogue = (fresh = false) => {
+      if (fresh) catalogueCache.current = null;
+      const cached = catalogueCache.current;
+      if (cached !== null) return cached;
+      const read = request(controlRequests.catalogueModels()).then(parseCatalogueModels);
+      catalogueCache.current = read;
+      // A failed read is not remembered: the next caller tries again.
+      read.catch(() => {
+        if (catalogueCache.current === read) catalogueCache.current = null;
+      });
+      if (fresh) for (const listener of catalogueListeners.current) listener();
+      return read;
+    };
     return {
       config: session.config,
       principal: session.principal,
@@ -221,17 +269,19 @@ export function UserManagementProvider({ session, theme, children }: { session: 
       withStepUp,
       confirmIdentity,
       session,
-      catalogue(fresh = false) {
-        if (fresh) catalogueCache.current = null;
-        if (catalogueCache.current === null) {
-          const read = request(controlRequests.catalogueModels()).then(parseCatalogueModels);
-          catalogueCache.current = read;
-          // A failed read is not remembered: the next caller tries again.
-          read.catch(() => {
-            if (catalogueCache.current === read) catalogueCache.current = null;
-          });
-        }
-        return catalogueCache.current;
+      catalogue,
+      async keyCatalogue(keyId) {
+        const [rows, efforts] = await Promise.all([
+          catalogue(),
+          request(controlRequests.keySetupEfforts(keyId)).then(parseKeySetupEfforts, () => []),
+        ]);
+        return withKeySetupEfforts(rows, efforts);
+      },
+      onCatalogueRead(listener) {
+        catalogueListeners.current.add(listener);
+        return () => {
+          catalogueListeners.current.delete(listener);
+        };
       },
     };
   }, [session, features, me, grants, loadError, tier, can, canInstallWide, allows, refresh, withStepUp, confirmIdentity, request]);

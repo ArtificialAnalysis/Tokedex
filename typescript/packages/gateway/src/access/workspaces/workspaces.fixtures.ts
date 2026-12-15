@@ -62,8 +62,10 @@ export async function seedNorthwind(store: AccessStore): Promise<void> {
   await store.commit(randomUUID(), ops);
 }
 
-export async function workspacesHarness(options: { readonly fresh?: boolean; readonly record?: boolean; readonly shared?: boolean; readonly planeEnv?: Readonly<Record<string, string>>; readonly oidcFetch?: (url: string, init: RequestInit) => Promise<Response>; readonly customModels?: readonly Body[] } = {}): Promise<AccessHarness> {
+export async function workspacesHarness(options: { readonly fresh?: boolean; readonly record?: boolean; readonly shared?: boolean; readonly planeEnv?: Readonly<Record<string, string>>; readonly oidcFetch?: (url: string, init: RequestInit) => Promise<Response>; readonly customModels?: readonly Body[]; readonly installed?: InstalledCompiledGatewayAuthority; readonly providerEnv?: Readonly<Record<string, string>> } = {}): Promise<AccessHarness> {
   return accessHarness({
+    ...(options.installed === undefined ? {} : { installed: options.installed }),
+    ...(options.providerEnv === undefined ? {} : { providerEnv: options.providerEnv }),
     recordUsage: true,
     ...(options.customModels === undefined ? {} : { customModels: options.customModels }),
     ...(options.shared === undefined ? {} : { shared: options.shared }),

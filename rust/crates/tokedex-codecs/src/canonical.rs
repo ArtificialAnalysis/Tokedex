@@ -1,5 +1,6 @@
 //! Ordered canonical item codecs shared by native provider and engine paths.
 pub mod chat;
+mod google_search;
 
 use serde_json::{Value, json};
 use tokedex_catalogue::Catalogue;
@@ -4063,6 +4064,50 @@ fn plain_text(content: Value) -> Value {
 
 pub fn encode_request(request: &Value, policy: &NativePolicy) -> Result<Value, RouterError> {
     encode_request_for(request, policy, false)
+}
+
+/// Encode a member's admitted Responses search alongside its ordinary client tools.
+pub fn encode_admitted_request(
+    request: &Value,
+    policy: &NativePolicy,
+    decision: &tokedex_core::ir::FidelityDecision,
+) -> Result<Value, RouterError> {
+    if !google_search::translated(policy, decision) {
+        return encode_request(request, policy);
+    }
+    let mut request = request.clone();
+    let tools = request["tools"]
+        .as_array_mut()
+        .ok_or_else(|| unsupported("$.tools", "missing search declaration"))?;
+    let index = tools
+        .iter()
+        .position(|tool| tool == &json!({"type":"web_search"}))
+        .ok_or_else(|| unsupported("$.tools", "expected a plain search declaration"))?;
+    tools.remove(index);
+    // Native passthrough fields merge before the translated tool is added.
+    // Never overwrite a caller's tool configuration or accept a competing declaration.
+    let options = &request["providerOptions"];
+    let extensions = &request["extensions"];
+    if !request["toolChoice"].is_null() && request["toolChoice"] != "auto"
+        || extensions.get("google.gemini.built-in-tools").is_some()
+        || [
+            &extensions["google.gemini"],
+            &options["google"],
+            &options["other"][policy.provider.as_str()],
+        ]
+        .iter()
+        .any(|bag| bag.get("tools").is_some() || bag.get("toolConfig").is_some())
+    {
+        return Err(unsupported("$.tools", "conflicting Gemini search controls"));
+    }
+    let mut body = encode_request(&request, policy)?;
+    if let Some(tools) = body["tools"].as_array_mut() {
+        tools.push(json!({"googleSearch":{}}));
+    } else {
+        body["tools"] = json!([{"googleSearch":{}}]);
+    }
+    body["toolConfig"]["includeServerSideToolInvocations"] = json!(true);
+    Ok(body)
 }
 
 /// Encode a public gateway request, leaving default output limits to the remote authority.
@@ -8355,6 +8400,30 @@ pub fn decode_response(
     policy: &NativePolicy,
     public_model: &str,
 ) -> Result<Value, RouterError> {
+    decode_response_for(raw, policy, public_model, false)
+}
+
+/// Interpret server search parts only on a member that admitted the translation.
+pub fn decode_admitted_response(
+    raw: &Value,
+    policy: &NativePolicy,
+    public_model: &str,
+    decision: &tokedex_core::ir::FidelityDecision,
+) -> Result<Value, RouterError> {
+    decode_response_for(
+        raw,
+        policy,
+        public_model,
+        google_search::translated(policy, decision),
+    )
+}
+
+fn decode_response_for(
+    raw: &Value,
+    policy: &NativePolicy,
+    public_model: &str,
+    translated: bool,
+) -> Result<Value, RouterError> {
     if policy.dialect == crate::bedrock_converse::BEDROCK_CONVERSE {
         return crate::bedrock_converse::decode_response(raw, public_model);
     }
@@ -8559,7 +8628,17 @@ pub fn decode_response(
                     unsupported("$.candidates", "expected one GenerateContent candidate")
                 })?;
             let mut call_ids = Default::default();
+            let mut searches = translated.then(google_search::Searches::default);
             for part in google_parts(&candidates[0])? {
+                if let Some(searches) = &mut searches {
+                    if part.get("toolCall").is_some() || part.get("toolResponse").is_some() {
+                        if let Some(item) = searches.accept(part, output.len())? {
+                            output.push(item);
+                        }
+                        continue;
+                    }
+                    searches.part(part, output.len(), 0, false);
+                }
                 validate_google_part(part, &mut call_ids)?;
                 if part["text"] == ""
                     && part["thought"] != true
@@ -8590,6 +8669,9 @@ pub fn decode_response(
                     }
                 }
                 output.push(item);
+            }
+            if let Some(searches) = searches {
+                searches.finish(&mut output, &candidates[0]["groundingMetadata"])?;
             }
             usage = google_usage(raw.get("usageMetadata"), &policy.provider)?;
             native_reason = candidates[0]["finishReason"].as_str().map(str::to_owned);
@@ -9144,6 +9226,7 @@ pub fn project_google_content(response: &mut tokedex_core::ir::CanonicalResponse
         match part(&mut item) {
             Some(ContentPart::OutputText {
                 text,
+                annotations,
                 provider_state,
                 ..
             }) => {
@@ -9159,9 +9242,25 @@ pub fn project_google_content(response: &mut tokedex_core::ir::CanonicalResponse
                     }
                 } else if provider_state.is_none() {
                     if previous_unsigned
-                        && let Some(ContentPart::OutputText { text: prior, .. }) =
-                            output.last_mut().and_then(part)
+                        && let Some(ContentPart::OutputText {
+                            text: prior,
+                            annotations: previous_annotations,
+                            ..
+                        }) = output.last_mut().and_then(part)
                     {
+                        for mut annotation in annotations.drain(..) {
+                            if let tokedex_core::ir::Annotation::UrlCitation {
+                                start_index,
+                                end_index,
+                                ..
+                            } = &mut annotation
+                            {
+                                let offset = prior.encode_utf16().count() as u64;
+                                *start_index += offset;
+                                *end_index += offset;
+                            }
+                            previous_annotations.push(annotation);
+                        }
                         prior.push_str(text);
                         continue;
                     }
@@ -9199,6 +9298,7 @@ enum GoogleReplayPart {
 
 /// Stateful protocol decoder. Native ordering is retained until the validated terminal.
 pub struct NativeStreamDecoder {
+    searches: Option<google_search::Searches>,
     google_replay: Option<Vec<GoogleReplayPart>>,
     policy: NativePolicy,
     public_model: String,
@@ -9266,6 +9366,7 @@ impl NativeStreamDecoder {
         let cohere = (policy.dialect == crate::cohere::COHERE)
             .then(|| crate::cohere::CohereStream::new(&public_model));
         Self {
+            searches: None,
             google_replay: None,
             policy,
             public_model,
@@ -9522,7 +9623,9 @@ impl NativeStreamDecoder {
         if let Some(index) = self.indices.get(&key) {
             return *index;
         }
+        // Grounded items finish only when candidate-wide sources arrive.
         if self.google_replay.is_some()
+            && self.searches.is_none()
             && let Some(previous) = self.output.len().checked_sub(1)
         {
             self.finish_item(previous, events);
@@ -9599,6 +9702,9 @@ impl NativeStreamDecoder {
         request: &Value,
         decision: &tokedex_core::ir::FidelityDecision,
     ) -> Self {
+        if google_search::translated(&self.policy, decision) {
+            self.searches = Some(google_search::Searches::default());
+        }
         self.string_functions = uses_string_functions(decision);
         self.with_request(request)
     }
@@ -10067,11 +10173,15 @@ impl NativeStreamDecoder {
                     self.terminal_response = Some(event["response"].clone());
                     self.responses_function_calls.clear();
                 }
-                if kind.ends_with("_arguments.done")
-                    && let Some(arguments) =
-                        event.as_object_mut().expect("event").remove("arguments")
+                let completed_field = match kind {
+                    "response.custom_tool_call_input.done" => Some("input"),
+                    _ if kind.ends_with("_arguments.done") => Some("arguments"),
+                    _ => None,
+                };
+                if let Some(field) = completed_field
+                    && let Some(value) = event.as_object_mut().expect("event").remove(field)
                 {
-                    event["value"] = arguments;
+                    event["value"] = value;
                 }
                 if kind == "error" {
                     return Err(stream_provider_error(&self.policy, raw));
@@ -10495,8 +10605,36 @@ impl NativeStreamDecoder {
                             metadata["google.gemini"][key] = value.clone();
                         }
                     }
-                    for part in parts {
+                    for (part_index, part) in parts.iter().enumerate() {
+                        if let Some(searches) = &mut self.searches
+                            && (part.get("toolCall").is_some()
+                                || part.get("toolResponse").is_some())
+                        {
+                            if self.terminal {
+                                return Err(unsupported(
+                                    "$.candidates",
+                                    "Gemini search after its finish reason",
+                                ));
+                            }
+                            if let Some(item) = searches.accept(part, self.output.len())? {
+                                let index = self.add(
+                                    format!("google:{}", self.output.len()),
+                                    item,
+                                    &mut events,
+                                );
+                                if let Some(replay) = &mut self.google_replay {
+                                    replay.push(GoogleReplayPart::Item(index));
+                                }
+                            }
+                            continue;
+                        }
                         validate_google_part(part, &mut self.google_call_ids)?;
+                        if let Some(searches) = &mut self.searches
+                            && (part["text"].as_str().is_none_or(str::is_empty)
+                                || part["thought"] == true)
+                        {
+                            searches.part(part, self.output.len(), 0, false);
+                        }
                         let empty_text = part["text"] == "" && part["thought"] != true;
                         if empty_text {
                             match (&mut self.google_replay, part.get("thoughtSignature")) {
@@ -10543,6 +10681,17 @@ impl NativeStreamDecoder {
                                                 .is_none())
                                 })
                                 .unwrap_or(self.output.len());
+                            if let Some(searches) = &mut self.searches
+                                && !reasoning
+                                && !text.is_empty()
+                            {
+                                let start = self
+                                    .output
+                                    .get(index)
+                                    .and_then(|item| item["content"][0]["text"].as_str())
+                                    .map_or(0, str::len);
+                                searches.part(part, index, start, part_index == 0);
+                            }
                             let key = format!("google:text:{index}");
                             if let Some(signature) = part.get("thoughtSignature") {
                                 self.text(key.clone(), "", reasoning, &mut events);
@@ -10738,7 +10887,15 @@ impl NativeStreamDecoder {
             return Ok((Vec::new(), self.response("completed")));
         }
         let mut events = Vec::new();
-        let start = if self.google_replay.is_some() {
+        if let Some(searches) = &self.searches {
+            let metadata = self
+                .extensions
+                .as_ref()
+                .and_then(|extensions| extensions.pointer("/google.gemini/groundingMetadata"))
+                .unwrap_or(&Value::Null);
+            searches.finish(&mut self.output, metadata)?;
+        }
+        let start = if self.google_replay.is_some() && self.searches.is_none() {
             self.output.len().saturating_sub(1)
         } else {
             0
@@ -10749,6 +10906,21 @@ impl NativeStreamDecoder {
                 && self.output[index]["type"] != "function_call"
             {
                 continue;
+            }
+            if self.searches.is_some()
+                && let Some(annotations) = self.output[index]["content"][0]["annotations"]
+                    .as_array()
+                    .cloned()
+            {
+                for (annotation_index, annotation) in annotations.into_iter().enumerate() {
+                    events.push(self.event(
+                        "response.output_text.annotation.added",
+                        json!({
+                            "outputIndex":index,"itemId":self.output[index]["id"],"contentIndex":0,
+                            "annotationIndex":annotation_index,"annotation":annotation
+                        }),
+                    ));
+                }
             }
             self.finish_item(index, &mut events);
         }
@@ -10843,6 +11015,39 @@ mod execution_policy_tests {
             chat_wire: None,
         }
     }
+    #[test]
+    fn google_search_refuses_conflicting_native_tool_controls() {
+        let mut policy = policy("google.generate-content");
+        policy.provider = "fixture".into();
+        policy.request_contract_id = Some("google.generate-content.request.v2".into());
+        let decision = serde_json::from_value(json!({
+            "providerProfileId":"fixture","policy":"best_effort","fidelity":"lossy_transform",
+            "degradations":[{"code":"provider.degradation.hosted_web_search_translated",
+                "path":"$.tools","feature":"hosted web search","action":"approximate",
+                "source":"openai.responses","target":"provider_web_search","reason":"fixture"}]
+        }))
+        .unwrap();
+        let mut request =
+            json!({"model":"fixture-model","input":"Search.","tools":[{"type":"web_search"}]});
+        for options in [
+            json!({"providerOptions":{"other":{"fixture":{"toolConfig":false}}}}),
+            json!({"providerOptions":{"other":{"fixture":{"toolConfig":{"includeServerSideToolInvocations":false}}}}}),
+            json!({"providerOptions":{"other":{"fixture":{"tools":[]}}}}),
+            json!({"extensions":{"google.gemini.built-in-tools":{"tools":[]}}}),
+            json!({"extensions":{"google.gemini":{"toolConfig":{}}}}),
+        ] {
+            request["providerOptions"] = options["providerOptions"].clone();
+            request["extensions"] = options["extensions"].clone();
+            let error = encode_admitted_request(&request, &policy, &decision).unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("conflicting Gemini search controls"),
+                "{error}"
+            );
+        }
+    }
+
     #[test]
     fn responses_usage_with_cache_write_details_keeps_cached_tokens_inside_input() {
         // Azure Foundry's Responses usage names cache writes; that alone is not Messages usage.

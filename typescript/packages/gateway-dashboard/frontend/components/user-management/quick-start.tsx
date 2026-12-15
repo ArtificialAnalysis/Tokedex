@@ -41,7 +41,7 @@ import { HighlightedCode } from '../highlighted-code.js';
 import { AgentSetupFor, AgentTiles } from './agent-setup.js';
 import { CopyButton } from './copy-button.js';
 import { FirstKeyWorkspacePicker } from './create-key-drawer.js';
-import { useRequiredUserManagement } from './features.js';
+import { useCatalogue, useRequiredUserManagement } from './features.js';
 import { FirstRequestStep, useFirstRequest, watchWhileLooking } from './first-request.js';
 import { useQueryState } from './page.js';
 import { FixLinkContext, fixReaderOf } from '../failure-help.js';
@@ -182,6 +182,8 @@ export function QuickStart() {
   const [quickKey, setQuickKey] = useState<KeyView | null | undefined>(undefined);
   const [madeHere, setMadeHere] = useState(false);
   const [held, setHeld] = useHeldToken();
+  // One read for the view, shared by every harness its agent card opens; a new quick-start key reads again.
+  const catalogue = useCatalogue(quickKey?.id ?? null);
   const readsKeys = um.can('inference_keys.read');
   useEffect(() => {
     // Until the session's grants are read, nothing is known either way. A hidden card still finds its key: Home's agent setup uses it.
@@ -245,6 +247,7 @@ export function QuickStart() {
         <AgentSetupFor
           key={agent}
           agent={agent}
+          catalogue={catalogue}
           token={heldToken}
           allowedModels={quickKey?.allowedModels ?? null}
           keyPanel={<QuickStartKeyPanel quickKey={quickKey} held={heldToken} issuedByAdministrator={!mintable || mint.places?.length === 0} mint={mint} enabled={hidden || enabled} waiting={waiting} />}

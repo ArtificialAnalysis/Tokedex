@@ -180,7 +180,7 @@ A refusal by a workspace, organisation or model budget leaves out the amounts. F
 
 The gateway checks settled spend before each request and charges calls as they finish. Three concurrent requests costing $1 each can all pass a $1 workspace budget check and settle at $3. A replica can also keep admitting requests until it sees spend recorded by other replicas. Use lower request concurrency and output limits with small budgets to reduce the possible overrun.
 
-While a budget applies, a model with no known price is refused with `403` `price_unavailable` until an organisation Owner or Admin sets its price in **Pricing**. Set missing prices before you add a budget, so requests to those models keep working. Calls a model made with no price, under no budget that refuses it, can be [priced later](/gateway/spend-and-usage#price-calls-made-with-no-price): their cost then counts in the budget periods they were made in.
+By default, the gateway returns `403` `price_unavailable` before dispatch if a model or hosted tool the request allows has no known price. Check the [token rates and hosted search fee](/gateway/spend-and-usage#prices) before you add a budget. Calls a model made with no price, under no budget that refuses it, can be [priced later](/gateway/spend-and-usage#price-calls-made-with-no-price): their cost then counts in the budget periods they were made in.
 
 :::when interface=http
 

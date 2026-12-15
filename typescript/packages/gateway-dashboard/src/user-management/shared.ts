@@ -394,6 +394,7 @@ export const controlRequests = {
   catalogueProviders: (): RequestSpec => get(`${V1}/catalogue/providers`),
   catalogueGroups: (): RequestSpec => get(`${V1}/catalogue/groups`),
   catalogueCustomModels: (): RequestSpec => get(`${V1}/catalogue/custom-models`),
+  keySetupEfforts: (keyId: string): RequestSpec => get(`${keyBase('inference')}/${segment(keyId)}/setup-efforts`),
 
   profile: (): RequestSpec => get(`${V1}/profile`),
   createAccount: (form: { readonly displayName: string; readonly email: string; readonly password: string }): RequestSpec => sessionOnly(send('POST', `${V1}/profile`, form)),
@@ -1114,6 +1115,47 @@ export function parseCatalogueModels(json: unknown): readonly CatalogueModelView
         })) }),
       };
     });
+}
+
+/** One model's setup efforts on one client dialect, as one key's calls reach its Group. */
+export interface KeySetupEffortsView {
+  readonly id: string;
+  readonly clientDialect: string;
+  readonly setupReasoningEfforts: readonly string[];
+}
+
+export function parseKeySetupEfforts(json: unknown): readonly KeySetupEffortsView[] {
+  return list(expectObject(json, '/control/v1/inference-keys/:keyId/setup-efforts')['data'])
+    .map(obj)
+    .filter((row) => typeof row['id'] === 'string' && typeof row['clientDialect'] === 'string')
+    .map((row) => ({ id: str(row['id']), clientDialect: str(row['clientDialect']), setupReasoningEfforts: strings(row['setupReasoningEfforts']) }));
+}
+
+/**
+ * The catalogue as one key's setups read it. The catalogue alone names only
+ * the efforts every member shares; a key's own reach adds what its setups
+ * may default from instead (`agentSetupEfforts`).
+ */
+export function withKeySetupEfforts(rows: readonly CatalogueModelView[], efforts: readonly KeySetupEffortsView[]): readonly CatalogueModelView[] {
+  if (efforts.length === 0) return rows;
+  return rows.map((row) => {
+    const keyed = efforts.filter((effort) => effort.id === row.id);
+    if (keyed.length === 0 || row.clientProfiles === undefined) return row;
+    const profiles = { ...row.clientProfiles };
+    for (const { clientDialect, setupReasoningEfforts } of keyed) {
+      const profile = profiles[clientDialect];
+      if (profile !== undefined) profiles[clientDialect] = { ...profile, setupReasoningEfforts };
+    }
+    return { ...row, clientProfiles: profiles };
+  });
+}
+
+/** The catalogue as it is without any key's setup efforts: what every member of each route shares. */
+export function withoutKeySetupEfforts(rows: readonly CatalogueModelView[]): readonly CatalogueModelView[] {
+  return rows.map((row) => row.clientProfiles === undefined ? row : {
+    ...row,
+    clientProfiles: Object.fromEntries(Object.entries(row.clientProfiles).map(([dialect, { setupReasoningEfforts: _keyed, ...profile }]) => [dialect, profile])),
+  });
 }
 
 /** What `/control/v1/permissions` says: the presets, and which permissions a grant may hold inside a scope. */

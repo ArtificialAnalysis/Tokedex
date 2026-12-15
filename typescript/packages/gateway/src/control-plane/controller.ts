@@ -3,6 +3,7 @@ import type { CataloguePrices } from '../pricing/catalogue-prices.js';
 import type { DeploymentPriceIndex } from '../pricing/pricer.js';
 import type { CatalogueDeployment } from '../pricing/types.js';
 import type { CompiledClientProfile, ModelGroupReadiness, ModelGroupReadinessInput } from '@tokedex/engine';
+import type { SnapshotKey } from '../auth/access-types.js';
 
 // A built-but-not-yet-live mutation. Opaque to callers; hand it back to
 // `activate` unchanged. Holds the validated next state and its built handler.
@@ -85,6 +86,17 @@ export interface ControllerCatalogue {
   // `operator` (Custom endpoints) while a custom model calls no reviewed
   // provider's API.
   readonly providers: readonly CatalogueProvider[];
+  // The setup efforts one inference key's coding-agent setups may default
+  // from, as its own calls would reach the Groups, for the models it may
+  // call. `models` leaves them out: which members a caller reaches decides them.
+  setupEfforts?(key: Pick<SnapshotKey, 'limitSubject' | 'deniedProviders' | 'providerConfinement' | 'modelLayers' | 'deniedModels'>): readonly CatalogueSetupEfforts[];
+}
+
+/** One model's `setupReasoningEfforts` on one client dialect, for one key. */
+export interface CatalogueSetupEfforts {
+  readonly id: string;
+  readonly clientDialect: string;
+  readonly setupReasoningEfforts: readonly string[];
 }
 
 export interface CatalogueReach {

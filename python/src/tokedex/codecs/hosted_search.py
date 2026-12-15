@@ -83,7 +83,7 @@ def hosted_search_path(body: dict[str, Any]) -> str | None:
 
 
 def refuse_hosted_search(body: dict[str, Any]) -> None:
-    """The embedded codecs currently preserve hosted search only on native Responses."""
+    """Reject any hosted search left without a reviewed carrier."""
     path = hosted_search_path(body)
     if path is not None:
         raise FidelityError([FidelityIssue(path=path, feature=UNSUPPORTED_SEARCH)], "request")

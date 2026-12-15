@@ -282,11 +282,6 @@ impl CompiledEngine {
             .flatten()
             .find(|operation| operation["operationId"] == target.group["operation"]["operationId"])
             .ok_or_else(|| config("compiled member has no selected operation"))?;
-        if target.group["clientDialectId"] != "openai.responses"
-            || operation["providerDialectId"] != "openai.responses"
-        {
-            tokedex_codecs::public_wire::web_search::refuse_hosted_search(request)?;
-        }
         let group_default = target.group["operation"]["defaultReasoningEffort"]
             .as_str()
             .filter(|effort| {
@@ -352,6 +347,8 @@ impl CompiledEngine {
                 .any(|(_, feature)| decision["when"]["semanticFeatureId"] == *feature)
         });
         let decisions = own.as_slice();
+        let search_loss =
+            tool_admission::translate_search(&mut effective, target, operation, decisions)?;
         let mut served_group = target.group.clone();
         served_group["operation"]["fidelityAdmission"]["degradationDecisions"] = json!(own);
         // Before any history item is dropped, so a replayed declaration keeps its caller path.
@@ -360,7 +357,7 @@ impl CompiledEngine {
             &target.group,
             &self.inner.catalogue.facts()["toolFamilies"],
         )?;
-        if preserved && !namespaces.degradations.is_empty() {
+        if preserved && (search_loss.is_some() || !namespaces.degradations.is_empty()) {
             return Err(unsupported(
                 "$.nativePreservation",
                 "member transformation cannot preserve the admitted native request",
@@ -887,14 +884,14 @@ impl CompiledEngine {
             )
             .into());
         }
-        self.admit(&effective, target, native_messages)
+        self.admit(&effective, target, native_messages, search_loss.is_some())
             .map_err(|error| namespaces.caller_position(error))?;
         // Gemini's native codec owns the custom carrier and its signed-turn
         // replay. Other approved members reuse their normal function codecs.
         let dialect = operation["providerDialectId"].as_str().unwrap_or("");
         if custom_loss.is_some() && dialect != "google.generate-content" {
             tool_admission::string_functions(&mut effective, dialect)?;
-            self.admit(&effective, target, native_messages)
+            self.admit(&effective, target, native_messages, search_loss.is_some())
                 .map_err(|error| namespaces.caller_position(error))?;
         }
         if (effective["fidelity"] != "best_effort" || !replay_admitted)
@@ -934,6 +931,10 @@ impl CompiledEngine {
             }) {
                 return Err(unsupported(&loss.path, &loss.feature).into());
             }
+        }
+        if let Some(search) = search_loss {
+            fidelity.degradations.push(search);
+            fidelity.fidelity = Fidelity::LossyTransform;
         }
         if let Some(custom) = custom_loss {
             fidelity.degradations.push(custom);
@@ -1022,6 +1023,7 @@ impl CompiledEngine {
         request: &Value,
         target: &Target,
         native_messages: bool,
+        translated_search: bool,
     ) -> Result<(), EngineError> {
         if let Some(maximum) = target.deployment["limits"]["maxOutputTokens"].as_f64()
             && request["maxOutputTokens"]
@@ -1119,6 +1121,7 @@ impl CompiledEngine {
                 request,
                 &self.inner.catalogue.facts()["toolFamilies"],
                 native_responses,
+                false,
                 |capability| capability == "tools.function-roundtrip",
             )
             .map_err(Into::into);
@@ -1298,6 +1301,7 @@ impl CompiledEngine {
             request,
             &self.inner.catalogue.facts()["toolFamilies"],
             native_responses,
+            translated_search,
             supports,
         )?;
         // A message list, a stored predecessor or a conversation asks for history,

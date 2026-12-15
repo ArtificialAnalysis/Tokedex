@@ -601,4 +601,10 @@ Only providers that support search through Anthropic Messages can honour `max_us
 
 :::
 
+:::when client=curl,tokedex
+
+On **Gemini GenerateContent**, use `strict` and add `{"googleSearch": {}}` to `tools` to request native Google Search on a supported model. In each candidate's `groundingMetadata`, check `webSearchQueries` for the queries and `groundingChunks` for sources. To verify citations, use `groundingSupports` to match passages in the answer to those sources.
+
+:::
+
 Next: [Errors, limits and request IDs](/gateway/errors-and-limits) or [Routers and fallback](/gateway/router).

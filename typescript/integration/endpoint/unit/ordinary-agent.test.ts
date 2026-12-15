@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readdir,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
@@ -22,7 +30,7 @@ test("only the saved program's fresh, executed value can finish a live UUID proo
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   const cwd = join(root, "work");
   await mkdir(cwd);
-  const witness = await observeExecution(root);
+  const witness = await observeExecution(root, "codex");
   onTestFinished(witness.close);
   // Only the workspace is mounted by a workspace-write executor.
   assert.ok(witness.directory.startsWith(cwd + "/"));
@@ -55,10 +63,13 @@ test("only the saved program's fresh, executed value can finish a live UUID proo
     ]
       .map((event) => JSON.stringify(event))
       .join("\n");
+  await assert.rejects(witness.read(), { code: "ENOENT" });
+  await writeFile(join(cwd, "proof.py"), "import uuid; print(uuid.uuid4())");
+  await assert.rejects(witness.read(), /Missing execution receipt/u);
   const fake = await run("print('3ecc61a8-e1b2-44dc-a4ae-712b178ae8c9')");
   await assert.rejects(
     verifyExecution(witness, "pi", events(fake)),
-    /Missing execution receipt/u,
+    /No uuid\.uuid4\(\) call observed in proof\.py/u,
   );
   // Both a forged transcript and a file in the writable workspace agree.
   // The static program did not generate a UUID and cannot be accepted.
@@ -71,7 +82,7 @@ test("only the saved program's fresh, executed value can finish a live UUID proo
   );
   await assert.rejects(
     verifyExecution(witness, "pi", events(fake)),
-    /Missing execution receipt/u,
+    /No uuid\.uuid4\(\) call observed in proof\.py/u,
   );
   // A different command cannot impersonate proof.py through the pipes either.
   await promisify(execFile)(
@@ -95,6 +106,29 @@ test("only the saved program's fresh, executed value can finish a live UUID proo
     /Missing execution receipt/u,
   );
   const source = "import uuid; print(uuid.uuid4())";
+  // Generating a fresh value in a separate command and copying it into
+  // proof.py gives matching tool output and answer, but no fresh execution.
+  const { stdout } = await promisify(execFile)("python3", ["-c", source], {
+    cwd,
+    env: { PATH: process.env.PATH, PYTHONPATH: witness.directory },
+  });
+  const copied = await run(`print('${stdout.trim()}')`);
+  assert.equal(copied, stdout.trim());
+  await assert.rejects(
+    verifyExecution(witness, "pi", events(copied)),
+    /No uuid\.uuid4\(\) call observed in proof\.py/u,
+  );
+  for (const program of [
+    "import uuid; print('UUID:', uuid.uuid4())",
+    "import uuid; print(str(uuid.uuid4()) + ' ' * 256 + 'more')",
+    "import uuid; print(uuid.uuid4()); [print() for _ in range(64)]; print('more')",
+  ]) {
+    await run(program);
+    await assert.rejects(
+      witness.read(),
+      /did not print only the generated UUID/u,
+    );
+  }
   // Even a process that is running the right file cannot substitute
   // unauthenticated pipe data for the value observed by the startup hook.
   const tampered = await run(
@@ -126,12 +160,142 @@ test("only the saved program's fresh, executed value can finish a live UUID proo
     verifyExecution(witness, "pi", events(fake, real)),
     /tool output/u,
   );
+  const cline = (summary: string) =>
+    [
+      {
+        event: {
+          type: "content_end",
+          contentType: "tool",
+          toolName: "run_commands",
+          output: [{ query: "python3 proof.py", result: real, success: true }],
+        },
+      },
+      { event: { type: "content_end", contentType: "text", text: real } },
+      {
+        event: {
+          type: "content_end",
+          contentType: "tool",
+          toolName: "submit_and_exit",
+          output: "Submission recorded: " + summary,
+        },
+      },
+      {
+        type: "run_result",
+        finishReason: "completed",
+        text: "Submission recorded: " + summary,
+      },
+    ]
+      .map((event) => JSON.stringify(event))
+      .join("\n");
+  assert.equal(
+    (await verifyExecution(witness, "cline", cline(real))).uuid,
+    real,
+  );
+  await assert.rejects(
+    verifyExecution(witness, "cline", cline(fake)),
+    /earlier answer/u,
+  );
+  await assert.rejects(
+    verifyExecution(witness, "cline", cline(unbuffered + " and " + real)),
+    /execution UUID and another UUID/u,
+  );
+  await assert.rejects(
+    verifyExecution(
+      witness,
+      "cline",
+      cline(real).split("\n").slice(0, -1).join("\n"),
+    ),
+    /Missing completed Cline final submission/u,
+  );
   await writeFile(join(cwd, "proof.py"), "# replaced");
   await assert.rejects(
     verifyExecution(witness, "pi", events(real)),
     /must match/u,
   );
 });
+
+test("an identically named program outside the project cannot earn a UUID receipt", async ({
+  onTestFinished,
+}) => {
+  const root = await mkdtemp(join(tmpdir(), "proof path-"));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const work = join(root, "work");
+  await mkdir(work);
+  const witness = await observeExecution(root, "pi");
+  onTestFinished(witness.close);
+  const run = async (cwd: string, script: string) => {
+    const { stdout } = await promisify(execFile)("python3", [script], {
+      cwd,
+      env: { PATH: process.env.PATH, PYTHONPATH: witness.directory },
+    });
+    return stdout.trim();
+  };
+  const source = "import uuid; print(uuid.uuid4())";
+  await writeFile(join(work, "proof.py"), "print('never executed')");
+  await writeFile(join(root, "proof.py"), source);
+  await run(root, "proof.py");
+  await assert.rejects(witness.read(), /Missing execution receipt/u);
+
+  await writeFile(join(work, "proof.py"), source);
+  await symlink(work, join(root, "alias"));
+  const digest = createHash("sha256").update(source).digest("hex");
+  for (const [cwd, script] of [
+    [work, "proof.py"],
+    [work, "./proof.py"],
+    [root, "work/proof.py"],
+    [root, "alias/proof.py"],
+    [root, join(work, "proof.py")],
+  ] as const) {
+    const value = await run(cwd, script);
+    assert.deepEqual(await witness.read(), [value, digest]);
+  }
+});
+
+for (const agent of ["cline", "mirror", "deepseek-harness"]) {
+  test(
+    agent +
+      " witnesses the last execution within its ordinary filesystem and environment",
+    async ({ onTestFinished }) => {
+      const root = await mkdtemp(join(tmpdir(), "agent-proof-"));
+      onTestFinished(() => rm(root, { recursive: true, force: true }));
+      const cwd = join(root, "work");
+      await mkdir(cwd);
+      const witness = await observeExecution(root, agent);
+      onTestFinished(witness.close);
+      // DeepSeek Harness remounts the workspace on top of an empty /tmp.
+      const files = agent === "deepseek-harness" ? [".tokedex-check"] : [];
+      assert.deepEqual(await readdir(cwd), files);
+      if (agent === "deepseek-harness")
+        assert.equal(witness.directory, join(cwd, ".tokedex-check"));
+      const run = async (source: string, python = "python3") => {
+        await writeFile(join(cwd, "proof.py"), source);
+        const { stdout } = await promisify(execFile)(python, ["proof.py"], {
+          cwd,
+          // Mirror's daemon forwards HOME and PATH only.
+          env: {
+            HOME: root,
+            PATH: process.env.PATH,
+            ...(agent === "mirror" ? {} : { PYTHONPATH: witness.directory }),
+          },
+        });
+        return stdout.trim();
+      };
+      const source = "import uuid; print(uuid.uuid4())";
+      const first = await run(source);
+      const last = await run(source);
+      assert.notEqual(first, last);
+      const digest = createHash("sha256").update(source).digest("hex");
+      assert.deepEqual(await witness.read(), [last, digest]);
+      if (agent === "mirror" && process.platform === "darwin") {
+        const system = await run(source, "/usr/bin/python3");
+        assert.deepEqual(await witness.read(), [system, digest]);
+      }
+      await run(`print('${last}')`);
+      await assert.rejects(witness.read(), /No uuid\.uuid4/u);
+      assert.deepEqual((await readdir(cwd)).sort(), [...files, "proof.py"]);
+    },
+  );
+}
 
 test("Codex login shells can use the system Python but cannot substitute a workspace interpreter", async ({
   onTestFinished,
@@ -147,7 +311,7 @@ test("Codex login shells can use the system Python but cannot substitute a works
     await copyFile("/usr/bin/python3", join(root, "python3"));
     vi.stubEnv("PATH", root + ":" + process.env.PATH);
   }
-  const witness = await observeExecution(root).finally(() =>
+  const witness = await observeExecution(root, "codex").finally(() =>
     vi.unstubAllEnvs(),
   );
   onTestFinished(witness.close);
@@ -183,7 +347,7 @@ test("Codex login shells can use the system Python but cannot substitute a works
   );
   await assert.rejects(
     run("import uuid; uuid.uuid4(); print(uuid.uuid4())"),
-    /Missing execution receipt/u,
+    /Multiple uuid\.uuid4\(\) calls observed in proof\.py/u,
   );
   if (linux) {
     await copyFile("/usr/bin/python3", join(cwd, "python3"));
@@ -290,6 +454,17 @@ test("paid clients use the generated connection without a restricted menu or rep
       }
     }
     if (agent === "codex") assert.match(command, /workspace-write/u);
+    if (agent !== "mirror") {
+      assert.match(command, /Each time proof\.py runs/u, agent);
+      assert.match(command, /print only that UUID/u, agent);
+      assert.match(command, /Run python3 proof\.py once/u, agent);
+      assert.match(command, /leave the file in place/u, agent);
+      assert.match(
+        command,
+        /exact UUID printed by the last run in your final summary\. Include no other UUIDs/u,
+        agent,
+      );
+    }
     if (agent === "mirror") assert.match(command, /MIRROR_MODELS_CONFIG/u);
     if (agent === "cline") assert.match(command, /cline auth/u);
   }

@@ -360,7 +360,27 @@ workspace. Run real agents only on disposable, isolated runners.
 | `search`          | Complete a hosted web search and return the correct title and official RFC Editor URL in the visible answer. A URL fetch alone cannot pass.                                                               |
 
 UUID and search require explicit pairs in the workflow and run once each.
-Only a live UUID proof establishes coding compatibility. Search is separate.
+Only a live UUID proof establishes coding compatibility. All clients get the
+same task. The saved `proof.py` must generate its own UUID on each run and
+print only that value. If the agent runs it more than once, the visible final
+answer must report the last execution’s UUID without any earlier values.
+Cline must complete its run with that answer. Progress messages and attempts
+to submit cannot substitute for the completed result. Generating a UUID in
+another command and copying it into the program fails even if the tool
+output and final answer match.
+
+The observer keeps its hook and named pipes beside the disposable project
+so directory scans cannot accidentally read its pipes. Codex and DeepSeek
+Harness need them inside the writable workspace mount. Mirror’s daemon
+drops `PYTHONPATH`, so its worker loads the same hook through Python’s user
+site inside the disposable home. All layouts verify the same program,
+interpreter, file hash and output. The observer resolves the interpreter’s
+script argument against its actual working directory. A file of the same
+name outside the project cannot supply the receipt.
+The summary and `results.json` distinguish a missing file, an unwitnessed
+execution, incorrect program output and conflicting or missing final answers.
+
+Search is separate.
 For RFC 9110, the official link can point to the document, its RFC Editor
 record or the [STD 97 record](https://www.rfc-editor.org/info/std97/), which
 lists HTTP Semantics as its only RFC. The visible answer must include the
@@ -372,6 +392,20 @@ and `results.json` report execution, answer correctness and structured citation
 fidelity separately. Only the first two determine the search result. Citations
 may point to the official document, a Google redirect (destination unverified)
 or another source. Missing or unverifiable citations are reported explicitly.
+
+A separate billing check matches the completed search to the serving
+deployment and request ID. It counts units from the serving provider’s
+response before translation, then checks the gateway’s unit count and
+reprices the usage at settlement. For example, one Google Search invocation
+can include several distinct queries, and a failed Messages search is free.
+A later answer can have a different ID. Only the count is saved from this
+observation. Missing evidence leaves billing unverified.
+An unverified or mismatched charge fails the accounting check and leaves
+the functional search result visible. If a gateway fails to shut down,
+the job still saves known charges after the other gateways finish and
+reports the shutdown error. The offline streaming regression
+uses a simulated Responses client and Google provider. The paid check uses
+the actual pinned client.
 
 Use `offline=true` for recorded provider replies without paid traffic.
 Without selectors, the paid plan checks changed routes or pins and adds a
@@ -419,8 +453,19 @@ CODING_AGENT_PAIRS='codex/openai/gpt-6-luna@azure cline/*@groq' \
   pnpm exec vitest run --config vitest.coding-agents.config.ts
 ```
 
-It starts no pair that could take it past `CODING_AGENT_BUDGET_USD` (default
-5). Smoke tests get up to three attempts of 90 seconds each. Each attempt uses
+The runner reserves an estimate for each concurrent pair against
+`CODING_AGENT_BUDGET_USD` (default 5). Search mode includes one hosted unit
+where priced. Multiple queries, retries and running pairs can exceed this
+estimate. The budget controls which pairs start. It cannot cap an invoice.
+
+The workflow totals gateway-priced usage once per shard, including retries.
+It reports search fees separately within that total, distinguishes an
+explicit zero from a missing rate, and lists errors without usage and
+missing reports. An unpriced call or search unit stops new starts on that
+shard, even when the token cost is known.
+Provider discounts, allowances and unpublished queries can change the bill.
+
+Smoke tests get up to three attempts of 90 seconds each. Each attempt uses
 the same provider setup, tools and task with a fresh number. A diagnostic
 run that changes the tool menu or forces a tool choice cannot earn a pass.
 

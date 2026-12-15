@@ -519,3 +519,117 @@ test("an unpriced pair still reserves a positive share of the budget", () => {
   const estimate = pairCost({ ...twoHosts, modelMetadata: { endpoints: [] } });
   assert.ok(estimate(codingAgentPairs(twoHosts)[0]!) > 0);
 });
+
+function searchPrices(
+  north: string | number | undefined,
+  south: string | number,
+) {
+  const deployments = twoHosts.compiled.deployments.map((host) => ({
+    ...host,
+    operations: host.operations.map((op) =>
+      host.deploymentId === "a"
+        ? {
+            ...op,
+            effectiveBehaviorBindings: [
+              ...op.effectiveBehaviorBindings,
+              {
+                behaviorContractId:
+                  "behavior.openai.responses.cached-web-search.v1",
+              },
+            ],
+          }
+        : {
+            ...op,
+            fidelityAdmission: {
+              degradationDecisions: [
+                ["translate-cached-web-search", RESPONSES],
+              ],
+            },
+          },
+    ),
+  }));
+  return {
+    compiled: { ...twoHosts.compiled, deployments },
+    modelMetadata: {
+      endpoints: [
+        {
+          endpointId: "a-endpoint",
+          prices: {
+            input: "1",
+            output: "10",
+            ...(north === undefined
+              ? {}
+              : { toolCalls: { web_search: north } }),
+          },
+        },
+        {
+          endpointId: "b-endpoint",
+          prices: { input: "1", output: "5", toolCalls: { web_search: south } },
+        },
+      ],
+    },
+  };
+}
+
+test("only a search proof plans one unit using the highest combined deployment estimate", () => {
+  const catalogue = searchPrices(0.001, "0.02");
+  const pairs = codingAgentPairs(catalogue, undefined, { mixedModels: true });
+  const mixed = selectPairs(pairs, "codex/acme/rocket@all-providers")[0]!;
+  for (const mode of ["uuid", "smoke"] as const) {
+    assert.deepEqual(pairCost(catalogue, mode).details(mixed), {
+      estimateUsd: 0.04,
+      unknownSearchFee: false,
+    });
+  }
+  const cost = pairCost(catalogue, "search");
+  assert.deepEqual(selectPairs(pairs, "codex/*").map(cost), [
+    0.04 + 0.001,
+    0.035 + 0.02,
+  ]);
+  assert.deepEqual(cost.details(mixed), {
+    estimateUsd: 0.035 + 0.02,
+    searchFeeUsd: 0.02,
+    unknownSearchFee: false,
+  });
+});
+
+test("an unknown fallback search rate remains visible when another host has a price", () => {
+  const pairs = codingAgentPairs(twoHosts, undefined, { mixedModels: true });
+  const mixed = selectPairs(pairs, "codex/acme/rocket@all-providers")[0]!;
+  for (const rate of [undefined, " ", "invalid", -1, Infinity]) {
+    const cost = pairCost(searchPrices(rate, "0.02"), "search");
+    assert.deepEqual(cost.details(mixed), {
+      estimateUsd: 0.035 + 0.02,
+      searchFeeUsd: 0.02,
+      unknownSearchFee: true,
+    });
+  }
+  const zero = pairCost(searchPrices("0", 0), "search");
+  assert.deepEqual(zero.details(mixed), {
+    estimateUsd: 0.04,
+    searchFeeUsd: 0,
+    unknownSearchFee: false,
+  });
+  const noSearch = pairCost(
+    { ...searchPrices(undefined, 0), ...twoHosts },
+    "search",
+  );
+  assert.deepEqual(noSearch.details(mixed), {
+    estimateUsd: 0.04,
+    unknownSearchFee: false,
+  });
+});
+
+test("a hosted fee adds to the positive shard reserve on a zero-token-price host", () => {
+  const catalogue = searchPrices("0.014", 0);
+  const [pair] = selectPairs(codingAgentPairs(catalogue), "codex/*@north");
+  const north = catalogue.modelMetadata.endpoints[0]!.prices;
+  north.input = north.output = "0";
+  const reserve = pairCost(catalogue, "uuid")(pair!);
+  assert.ok(reserve > 0);
+  assert.deepEqual(pairCost(catalogue, "search").details(pair!), {
+    estimateUsd: reserve + 0.014,
+    searchFeeUsd: 0.014,
+    unknownSearchFee: false,
+  });
+});

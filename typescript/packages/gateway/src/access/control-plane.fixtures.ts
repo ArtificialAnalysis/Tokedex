@@ -300,11 +300,11 @@ function lazyLimits(runtime: () => AccessRuntime | undefined): LimitsGate {
 /** The gateway's controller from the shared controller fixtures; `userManagement` is absent without a runtime. */
 function controllerFor(
   state: StoreState,
-  harness: { readonly installed: InstalledCompiledGatewayAuthority; readonly runtime?: () => AccessRuntime | undefined; readonly now: () => number; readonly upstream: UpstreamLog; readonly deploymentPrices?: DeploymentPriceInputs; readonly observability?: GatewayObservability; readonly recordUsage?: boolean; readonly customModels?: boolean },
+  harness: { readonly installed: InstalledCompiledGatewayAuthority; readonly baseEnv?: Readonly<Record<string, string>>; readonly runtime?: () => AccessRuntime | undefined; readonly now: () => number; readonly upstream: UpstreamLog; readonly deploymentPrices?: DeploymentPriceInputs; readonly observability?: GatewayObservability; readonly recordUsage?: boolean; readonly customModels?: boolean },
 ): GatewayController {
   const runtime = harness.runtime;
   return createTestCompiledController(state, {
-    baseEnv: ENV,
+    baseEnv: harness.baseEnv ?? ENV,
     installed: harness.installed,
     ...(harness.deploymentPrices === undefined ? {} : { deploymentPrices: harness.deploymentPrices }),
     dataPlane: {
@@ -416,6 +416,8 @@ export async function accessHarness(
     readonly alertStore?: SpendAlertStore;
     /** Spend-alert seams; by default channel secrets are sealed with an in-memory key, never a key file. */
     readonly alerts?: SpendAlertsOptions;
+    /** Provider credentials in the gateway's environment, beside the harness's own. */
+    readonly providerEnv?: Readonly<Record<string, string>>;
     /** Provider credentials sealed into the store, by name. */
     readonly credentials?: Readonly<Record<string, string>>;
     /** The installed authority to serve; defaultTestAuthority() by default. */
@@ -465,7 +467,7 @@ export async function accessHarness(
   const boot = await bootAccessAuthority(stores, clock(), { clock, warn: () => undefined });
   const coordinator = createMutationCoordinator({ journalDir: join(dir, 'journal'), mode: 'local-required' });
   runtime = await startAccessRuntime(boot, { env: ENV, coordinator, shared: options.shared === true, pollIntervalMs: 2_000, manualPolls: true, now: clock, warn: () => undefined });
-  const controller = controllerFor(state, { installed, runtime: () => runtime, now: clock, upstream: harness.upstream, ...(recorder === undefined ? {} : { observability: recorder }), ...(options.recordUsage === true ? { recordUsage: true } : {}), ...(customModels === undefined ? {} : { customModels: true }), ...(options.deploymentPrices === undefined ? {} : { deploymentPrices: options.deploymentPrices }) });
+  const controller = controllerFor(state, { installed, ...(options.providerEnv === undefined ? {} : { baseEnv: { ...ENV, ...options.providerEnv } }), runtime: () => runtime, now: clock, upstream: harness.upstream, ...(recorder === undefined ? {} : { observability: recorder }), ...(options.recordUsage === true ? { recordUsage: true } : {}), ...(customModels === undefined ? {} : { customModels: true }), ...(options.deploymentPrices === undefined ? {} : { deploymentPrices: options.deploymentPrices }) });
 
   const plane = await createAccessControlPlane(runtime, {
     masterKeyVerifier: MASTER_VERIFIER,

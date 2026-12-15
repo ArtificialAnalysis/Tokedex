@@ -23,7 +23,7 @@ describe('the coding agent setup', () => {
   });
 
   it('offers the primary harnesses as marked tabs and the rest under More tools, Claude Code first, with its prompt to copy', () => {
-    const html = renderToStaticMarkup(<AgentSetup token={null} allowedModels={null} keyPanel={<p>key panel</p>} />);
+    const html = renderToStaticMarkup(<AgentSetup keyId={null} token={null} allowedModels={null} keyPanel={<p>key panel</p>} />);
     const tabs = [...html.matchAll(/role="tab"[^>]*>(.*?)<\/button>/g)].map((match) => match[1]!);
     // Each tab's name as a screen reader hears it: a mark is hidden from it.
     const labels = tabs.map((tab) => tab.replace(/<span[^>]*aria-hidden="true"[^>]*>.*?<\/span>/g, '').replace(/<[^>]+>/g, ''));
@@ -45,7 +45,7 @@ describe('the coding agent setup', () => {
 
   it('keeps the key out of the default prompt, including its masked prefix', () => {
     saved = JSON.stringify('mirror');
-    const html = renderToStaticMarkup(<AgentSetup token={token} allowedModels={null} keyPanel={null} />);
+    const html = renderToStaticMarkup(<AgentSetup keyId={null} token={token} allowedModels={null} keyPanel={null} />);
     assert.match(html, /aria-label="Mirror prompt"/);
     // The command is highlighted: read it as text.
     const prompt = html.match(/<pre[^>]*aria-label="Mirror prompt">(.*?)<\/pre>/s)![1]!;
@@ -58,14 +58,14 @@ describe('the coding agent setup', () => {
 
   it('keeps a harness someone picked before, and an unknown one falls back to Claude Code', () => {
     saved = JSON.stringify('mirror');
-    assert.match(renderToStaticMarkup(<AgentSetup token={null} allowedModels={null} keyPanel={null} />), /<option value="mirror" selected="">Mirror<\/option>/);
+    assert.match(renderToStaticMarkup(<AgentSetup keyId={null} token={null} allowedModels={null} keyPanel={null} />), /<option value="mirror" selected="">Mirror<\/option>/);
     saved = JSON.stringify('not-a-harness');
-    assert.match(renderToStaticMarkup(<AgentSetup token={null} allowedModels={null} keyPanel={null} />), /aria-label="Claude Code prompt"/);
+    assert.match(renderToStaticMarkup(<AgentSetup keyId={null} token={null} allowedModels={null} keyPanel={null} />), /aria-label="Claude Code prompt"/);
   });
 
 
   it('sets one harness up with no harness picker, for a drawer that names it', () => {
-    const html = renderToStaticMarkup(<AgentSetupFor agent="grok-build" token={null} allowedModels={null} keyPanel={<p>key panel</p>} />);
+    const html = renderToStaticMarkup(<AgentSetupFor agent="grok-build" catalogue={{ status: 'loading' }} token={null} allowedModels={null} keyPanel={<p>key panel</p>} />);
     assert.doesNotMatch(html, /More tools|aria-label="Coding agent"/);
     assert.match(html, /aria-label="Grok Build prompt"/);
     assert.doesNotMatch(html, /role="tablist"/);

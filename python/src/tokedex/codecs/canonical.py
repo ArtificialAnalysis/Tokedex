@@ -24,6 +24,7 @@ from tokedex.codecs.custom_tools import (
     XaiCustomToolStreamProjection,
     restore_custom_calls,
 )
+from tokedex.codecs.gemini_search import GeminiSearchCalls
 from tokedex.codecs.openai_chat.tool_attachments import ToolAttachmentNoun
 from tokedex.codecs.shared.errors import known_anthropic_error_type
 from tokedex.codecs.xai import xai_reasoning_origin
@@ -3831,6 +3832,24 @@ def _google_request(request: Json, deployment: Json, facts: Json, fidelity: str 
             thinking["includeThoughts"] = reasoning["includeThoughts"]
         if thinking:
             config["thinkingConfig"] = thinking
+    search = {"type": "web_search"} in (request.get("tools") or [])
+    if search:
+        from tokedex.codecs.chat_scope import chat_passthrough_bags
+
+        options = (request.get("providerOptions") or Json()).get("google") or Json()
+        if (
+            fidelity != "best_effort"
+            or deployment["operation"].get("requestContractId")
+            != "google.generate-content.request.v2"
+            or request.get("toolChoice") not in (None, "auto")
+            or "google.gemini.built-in-tools" in (request.get("extensions") or {})
+            or {"tools", "toolConfig"} & options.keys()
+            or any(
+                {"tools", "toolConfig"} & bag.keys()
+                for _, _, bag in chat_passthrough_bags(request, GOOGLE, deployment["providerId"])
+            )
+        ):
+            refuse("$.tools", "unsupported Google search controls")
     if request.get("tools"):
         declarations = [
             {
@@ -3858,11 +3877,12 @@ def _google_request(request: Json, deployment: Json, facts: Json, fidelity: str 
             for tool in request["tools"]
             if tool["type"] == "function"
         ]
-        if len(declarations) != len(request["tools"]):
+        if len(declarations) + int(search) != len(request["tools"]):
             refuse("$.tools", "unsupported Google hosted tool")
-        body["tools"] = [{"functionDeclarations": declarations}]
+        if declarations:
+            body["tools"] = [{"functionDeclarations": declarations}]
     choice = request.get("toolChoice")
-    if choice is not None and request.get("tools"):
+    if choice is not None and body.get("tools"):
         config_choice: Json = {
             "mode": "ANY" if is_object(choice) or choice == "required" else str(choice).upper()
         }
@@ -3879,6 +3899,9 @@ def _google_request(request: Json, deployment: Json, facts: Json, fidelity: str 
         elif is_object(choice):
             config_choice["allowedFunctionNames"] = [choice["name"]]
         body["toolConfig"] = {"functionCallingConfig": config_choice}
+    if search:
+        body.setdefault("tools", []).append({"googleSearch": {}})
+        body.setdefault("toolConfig", {})["includeServerSideToolInvocations"] = True
     fmt = (request.get("text") or Json()).get("format")
     if fmt and fmt["type"] != "text":
         config["responseMimeType"] = "application/json"
@@ -4021,6 +4044,8 @@ def decode_response(
     output_offset: int = 0,
     chat_host: Json | None = None,
     exact_reasoning_aliases: bool = False,
+    translate_search: bool = False,
+    partial: bool = False,
 ) -> CanonicalResponse:
     if dialect == CONVERSE:
         from tokedex.codecs import bedrock_converse
@@ -4300,11 +4325,21 @@ def decode_response(
             raw.get("promptFeedback")
         ).get("blockReason")
         call_ids: set[str] = set()
-        for index, part in enumerate(gemini.candidate_parts(candidate)):
+        searches = (
+            GeminiSearchCalls(candidate.get("groundingMetadata")) if translate_search else None
+        )
+        open_text: Json | None = None
+        for index, part in enumerate(
+            gemini.candidate_parts(candidate, translate_search=translate_search)
+        ):
+            if searches and ("toolCall" in part or "toolResponse" in part):
+                open_text = None
+                searches.accept(part, output)
+                continue
             if (
                 part.get("text") == ""
                 and not part.get("thought")
-                and "thoughtSignature" not in part
+                and (searches or "thoughtSignature" not in part)
             ):
                 continue
             state = (
@@ -4318,6 +4353,8 @@ def decode_response(
                 if part.get("thoughtSignature")
                 else None
             )
+            if part.get("thought") or state or "text" not in part:
+                open_text = None
             if "functionCall" in part:
                 call = part["functionCall"]
                 if "id" in call:
@@ -4353,6 +4390,17 @@ def decode_response(
                 )
             elif "text" in part:
                 text_part: Json = {"type": "output_text", "text": part["text"], "annotations": []}
+                if searches:
+                    if open_text is not None:
+                        offset = len(open_text["text"].encode("utf-16-le")) // 2
+                        open_text["annotations"].extend(
+                            searches.annotations(part["text"], index, offset)
+                        )
+                        open_text["text"] += part["text"]
+                        continue
+                    text_part["annotations"] = searches.annotations(part["text"], index, 0)
+                    if not state:
+                        open_text = text_part
                 if state:
                     text_part["providerState"] = state
                 output.append({"type": "message", "role": "assistant", "content": [text_part]})
@@ -4384,6 +4432,8 @@ def decode_response(
                         ],
                     }
                 )
+        if searches and not partial:
+            searches.finish()
         usage = _usage(
             gemini.usage_metadata(raw["usageMetadata"]) if "usageMetadata" in raw else None,
             dialect,
@@ -4936,12 +4986,16 @@ class NativeStream:
         model: str,
         *,
         serving_google: bool = False,
+        translate_search: bool = False,
         chat_host: Json | None = None,
         native_observer: Callable[[Json], None] | None = None,
         exact_reasoning_aliases: bool = False,
     ) -> None:
         self.exact_reasoning_aliases = exact_reasoning_aliases
-        self.serving_google = serving_google and dialect == GOOGLE
+        self.translate_search = translate_search
+        # Translated searches coalesce text in the decoder. Keep all items
+        # open for grounding metadata, which may arrive on the last frame.
+        self.serving_google = serving_google and dialect == GOOGLE and not translate_search
         self.dialect = dialect
         self.provider = provider
         self.model = model
@@ -5198,7 +5252,8 @@ class NativeStream:
             for candidate in value.get("candidates", []):
                 current = self.raw["candidates"][0]
                 current.update({key: child for key, child in candidate.items() if key != "content"})
-                for part in gemini.candidate_parts(candidate):
+                incoming = gemini.candidate_parts(candidate, translate_search=self.translate_search)
+                for at, part in enumerate(incoming):
                     carrier = part.get("text") == "" and part.get("thought") is not True
                     if carrier and "thoughtSignature" not in part:
                         continue
@@ -5207,6 +5262,7 @@ class NativeStream:
                     parts = current["content"]["parts"]
                     if (
                         "text" in part
+                        and (not self.translate_search or at == 0)
                         and "thoughtSignature" not in part
                         and parts
                         and "text" in parts[-1]
@@ -5426,7 +5482,7 @@ class NativeStream:
             self.sequence += 1
         return events
 
-    def _decode(self) -> CanonicalResponse:
+    def _decode(self, *, partial: bool = True) -> CanonicalResponse:
         raw = self.raw
         if self.dialect == CHAT and raw["choices"][0]["message"].get("content") == "":
             # Empty opening deltas carry no output item. Reasoning may arrive
@@ -5441,6 +5497,8 @@ class NativeStream:
             identities=self.identities,
             chat_host=self.chat_host,
             exact_reasoning_aliases=self.exact_reasoning_aliases,
+            translate_search=self.translate_search,
+            partial=partial,
         )
         if self.dialect == CHAT:
             output = copy.deepcopy(self.chat_output)
@@ -5637,7 +5695,7 @@ class NativeStream:
             raise ValueError("Anthropic stream closed before message_stop")
         if not self.finish_seen:
             raise ValueError("provider stream closed before a finish reason")
-        self.response = self._decode()
+        self.response = self._decode(partial=False)
         if self.dialect == CHAT:
             self.response = self.response.model_copy(update={"completed_at": int(time.time())})
             self._close_chat_content()
@@ -5834,6 +5892,8 @@ def _canonical_response_event(
         result.setdefault("contentIndex", result.get("summaryIndex", 0))
     if result.get("type", "").endswith("_arguments.done") and "arguments" in result:
         result["value"] = result.pop("arguments")
+    elif kind == "response.custom_tool_call_input.done" and "input" in result:
+        result["value"] = result.pop("input")
     if "response" in result:
         result["response"] = decode_response(
             result["response"], RESPONSES, provider, model, identities=identities

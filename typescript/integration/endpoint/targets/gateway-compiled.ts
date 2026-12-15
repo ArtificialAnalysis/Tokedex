@@ -16,6 +16,7 @@ import {
 import { companionReferences } from "@tokedex/core/provider-utils";
 import { resolveAuthProfile } from "../../../packages/provider-runtime-assets/dist/trusted-composition.js";
 
+import { agentCharge } from "../run/agent-cost.ts";
 import { replayProviderBindings } from "../mock/replay-bindings.ts";
 import { replayUnready } from "./compiled-route.ts";
 import {
@@ -632,16 +633,22 @@ async function startCompiledGatewayTarget({
     ...(onCost === undefined
       ? {}
       : {
-          observability: createObservabilityRecorder({
-            otelDrains: [
-              {
-                export: (_payload, call) => {
-                  if (call !== undefined && "terminal" in call)
-                    onCost(call.terminal.costUsd ?? 0);
-                },
-              },
-            ],
-          }),
+          observability: {
+            // Pricing is request-scoped. Read the settled card and hosted
+            // units before another attempt can change this request's state.
+            sinkFor(context) {
+              return createObservabilityRecorder({
+                otelDrains: [
+                  {
+                    export: (_payload, call) => {
+                      if (call && "terminal" in call)
+                        onCost(agentCharge(call, context.pricing));
+                    },
+                  },
+                ],
+              }).sinkFor(context);
+            },
+          },
         }),
     state: {
       config: {

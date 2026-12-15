@@ -217,24 +217,32 @@ test("Messages requires server tool results matching the search call", () => {
 });
 
 test("Messages streaming verifies a successful search before a citation and terminal event", () => {
-  const start = (content_block: unknown) => ({
+  const start = (index: number, content_block: unknown) => ({
     type: "content_block_start",
+    index,
     content_block,
   });
-  const delta = (delta: unknown) => ({ type: "content_block_delta", delta });
-  const stop = { type: "content_block_stop" };
+  const delta = (index: number, delta: unknown) => ({
+    type: "content_block_delta",
+    index,
+    delta,
+  });
+  const stop = (index: number) => ({ type: "content_block_stop", index });
   const stream = (input: unknown) =>
     frames(
-      start({ ...use, input: {} }),
-      delta({ type: "input_json_delta", partial_json: JSON.stringify(input) }),
-      stop,
-      start(result),
-      stop,
-      start({ ...text, text: "", citations: [] }),
-      delta({ type: "text_delta", text: "gu" }),
-      delta({ type: "text_delta", text: "ide" }),
-      delta({ type: "citations_delta", citation: reference }),
-      stop,
+      start(0, { ...use, input: {} }),
+      delta(0, {
+        type: "input_json_delta",
+        partial_json: JSON.stringify(input),
+      }),
+      stop(0),
+      start(1, result),
+      stop(1),
+      start(2, { ...text, text: "", citations: [] }),
+      delta(2, { type: "text_delta", text: "gu" }),
+      delta(2, { type: "text_delta", text: "ide" }),
+      delta(2, { type: "citations_delta", citation: reference }),
+      stop(2),
     );
   const end = frames({ type: "message_stop" });
   assert.deepEqual(searchEvidence(stream(use.input) + end), {
@@ -455,4 +463,104 @@ test("only visible answers with the exact RFC title and an official document lin
     ).hasTitle,
     false,
   );
+});
+
+test("Messages tool calls need complete input and a matching block stop", () => {
+  const start = {
+    type: "content_block_start",
+    index: 0,
+    content_block: { type: "tool_use", id: "call", name: "Bash", input: {} },
+  };
+  const delta = (index: number, partial_json: string) => ({
+    type: "content_block_delta",
+    index,
+    delta: { type: "input_json_delta", partial_json },
+  });
+  const stop = { type: "content_block_stop", index: 0 };
+  const calls = (...parts: unknown[]) =>
+    searchEvidence(frames(start, ...parts, { type: "message_stop" }), {}).calls;
+  assert.equal(calls(delta(0, "{"), delta(0, "}"), stop)?.keys.length, 1);
+  assert.equal(calls(delta(0, "{")), undefined);
+  assert.equal(calls(delta(0, "{"), stop), undefined);
+  assert.equal(calls(delta(0, "{}")), undefined);
+  assert.equal(calls(delta(0, "{}"), { ...stop, index: 1 }), undefined);
+  assert.equal(calls(delta(1, "{}"), stop), undefined);
+  assert.equal(calls(stop, delta(0, "{}")), undefined);
+});
+
+test("client tool calls are collected from complete streams without proving hosted search", () => {
+  const cases = [
+    frames(
+      {
+        choices: [
+          {
+            index: 0,
+            delta: {
+              tool_calls: [
+                {
+                  index: 0,
+                  id: "sensitive",
+                  type: "function",
+                  function: { name: "Bash", arguments: "{" },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        choices: [
+          {
+            index: 0,
+            finish_reason: "tool_calls",
+            delta: { tool_calls: [{ index: 0, function: { arguments: "}" } }] },
+          },
+        ],
+      },
+      "[DONE]",
+    ),
+    frames(
+      {
+        type: "content_block_start",
+        index: 0,
+        content_block: {
+          type: "tool_use",
+          id: "sensitive",
+          name: "Bash",
+          input: {},
+        },
+      },
+      {
+        type: "content_block_delta",
+        index: 0,
+        delta: { type: "input_json_delta", partial_json: "{}" },
+      },
+      { type: "content_block_stop", index: 0 },
+      { type: "message_stop" },
+    ),
+    frames({
+      type: "response.completed",
+      response: {
+        status: "completed",
+        output: [
+          {
+            type: "function_call",
+            call_id: "sensitive",
+            name: "shell",
+            arguments: "{}",
+          },
+        ],
+      },
+    }),
+  ];
+  for (const wire of cases) {
+    const evidence = searchEvidence(wire, {});
+    assert.equal(evidence.calls?.keys.length, 1);
+    assert.equal(evidence.searchFacts?.completedSearches ?? 0, 0);
+    assert.doesNotMatch(JSON.stringify(evidence), /sensitive/u);
+    assert.equal(
+      searchEvidence(wire + frames({ type: "error" }), {}).calls,
+      undefined,
+    );
+  }
 });

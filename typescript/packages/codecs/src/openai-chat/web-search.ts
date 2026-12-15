@@ -1,9 +1,18 @@
 import { createCanonicalIdGenerator, type Annotation, type CanonicalResponse, type JsonObject, type OutputItem } from '@tokedex/core/ir';
 import { isPublicSearchUrl as webUrl } from '../shared/public-wire.js';
+import { webSearchUsage } from '../shared/web-search-usage.js';
 import type { OpenAiChatHostConventions } from './provider-canonical.js';
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// MiMo can bundle several searches into one set of citations. Its tool_usage
+// counts calls, while page_usage counts pages returned by those calls.
+export function chatSearchUsage(usage: unknown, conventions: OpenAiChatHostConventions) {
+  if (conventions.webSearchTool !== 'web_search' || !record(usage)) return undefined;
+  const report = usage['web_search_usage'];
+  return record(report) ? webSearchUsage(report['tool_usage']) : undefined;
 }
 
 export interface ChatUrlCitation {

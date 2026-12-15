@@ -38,6 +38,8 @@ import {
   UnsupportedSetup,
 } from "./run/coding-agent-setup.ts";
 import { ProviderAwareScheduler } from "./run/scheduler.ts";
+import type { AgentCharge } from "./run/agent-cost.ts";
+import { finishAgentShard } from "./run/agent-shard.ts";
 import { SpendLimit } from "./run/spend-limit.ts";
 import { startCompiledGatewayTarget } from "./targets/gateway-compiled.ts";
 import { AgentProviderWire } from "./run/agent-provider-wire.ts";
@@ -52,7 +54,7 @@ declare module "vitest" {
     liveReason?: string;
     liveProvider?: string;
     liveRetried?: string;
-    spentUsd?: number;
+    liveCharges?: AgentCharge[];
     ranSeconds?: number;
   }
 }
@@ -113,10 +115,11 @@ if (env.TOKEDEX_LIVE_SECRETS_FILE !== undefined) {
 
 const failures = new Map<string, GatewayRequest["error"]>();
 const spend = new SpendLimit(shard.budgetUsd);
-const estimate = pairCost(catalogue);
+const estimate = pairCost(catalogue, mode);
+const charges = new Map<string, AgentCharge[]>();
 // A pin alone would still expose the combined providers' profile to Connect.
 // Reuse one gateway per isolation scope in this shard.
-const agentWire = new AgentProviderWire();
+const agentWire = new AgentProviderWire({ observeBilling: mode === "search" });
 const targets = new Map<string | undefined, Promise<Target>>();
 function gateway(provider: string | undefined): Promise<Target> {
   const existing = targets.get(provider);
@@ -129,8 +132,12 @@ function gateway(provider: string | undefined): Promise<Target> {
     onRequest: ({ id, error }) => {
       if (error !== undefined) failures.set(id, error);
     },
-    onCost: (usd) => {
-      spend.record(usd);
+    onCost: (charge) => {
+      spend.record(charge);
+      if (mode !== "search") return;
+      const attempts = charges.get(charge.requestId) ?? [];
+      attempts.push(charge);
+      charges.set(charge.requestId, attempts);
     },
   });
   targets.set(provider, started);
@@ -145,12 +152,9 @@ const hostOf = (pair: CodingAgentPair) => pair.provider ?? "router";
 /** The hosts whose account is closed, and the first refusal: the rest of their pairs would only wait for it again. */
 const closedHosts = new Map<string, PairOutcome>();
 
-afterAll(async () => {
-  await Promise.all(
-    [...targets.values()].map(async (pending) => (await pending).stop()),
-  );
-  console.log(`Spent about $${spend.spentUsd.toFixed(6)}.`);
-});
+afterAll(() =>
+  finishAgentShard(targets.values(), spend, env.CODING_AGENT_SPEND_REPORT),
+);
 
 for (const { pair, targetsByMode: support } of pairs) {
   test.concurrent(pair.id, async ({ task }) => {
@@ -185,12 +189,16 @@ for (const { pair, targetsByMode: support } of pairs) {
             },
             observe: (proof) => {
               task.meta.liveProof = proof;
+              if (proof.searchRequestId)
+                task.meta.liveCharges =
+                  charges.get(proof.searchRequestId) ?? [];
             },
             context: {
               baseUrl: target.baseUrl,
               apiKey: target.bearer,
             },
             outgoingFor: agentWire.forRequest,
+            searchUnitsFor: agentWire.searchUnitsFor,
             ...support,
             failureOf: (requestId) => failures.get(requestId),
           });
@@ -205,7 +213,6 @@ for (const { pair, targetsByMode: support } of pairs) {
         maxPerProvider: shard.perProvider[hostOf(pair)] ?? DEFAULT_PER_PROVIDER,
       },
     );
-    task.meta.spentUsd = spend.spentUsd;
     if (result.outcome === "passed") {
       if (result.missed !== undefined) task.meta.liveRetried = result.missed;
       return;

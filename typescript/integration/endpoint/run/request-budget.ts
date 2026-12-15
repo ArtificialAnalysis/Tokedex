@@ -13,7 +13,11 @@ import { inspectSearch } from "./agent-provider-wire.ts";
 import type { SearchLineage } from "./search-lineage.ts";
 import { searchEvidence, type SearchFacts } from "./agent-search.ts";
 import { pathApi } from "../../../packages/gateway-dashboard/test/agent-client-provider.mjs";
-import { toolResultUuids } from "./agent-tool-result.ts";
+import {
+  toolResults,
+  type ToolResult,
+  type toolCalls,
+} from "./agent-tool-result.ts";
 import { isCopilotChatSummary } from "../mock/classify.ts";
 import { closeServer, listenLoopback } from "../targets/http.ts";
 import { admissionDigest, type SentRequest } from "./model-group-admissions.ts";
@@ -25,7 +29,8 @@ export type { AgentRequest } from "./search-preservation.ts";
 export type TargetAnswer = {
   cachedWebSearch?: true;
   agentRequest?: AgentRequest;
-  resultUuids?: string[];
+  results?: ToolResult[];
+  calls?: ReturnType<typeof toolCalls>;
   path: string;
   status: number;
   customTools: boolean;
@@ -444,7 +449,7 @@ async function openRequestBudget(
   limit: number,
   recordCellId?: string,
   providers?: readonly string[],
-  observeAgent = false,
+  observeAgent?: string,
 ): Promise<RequestBudget> {
   const pin =
     providers === undefined
@@ -530,7 +535,7 @@ async function openRequestBudget(
         const path = record.request.path.split("?")[0]!.slice(0, 256);
         let agentRequest: AgentRequest | undefined;
         let searchRequest: unknown;
-        let resultUuids: string[] = [];
+        let results: ToolResult[] = [];
         let customTools = false;
         let cachedWebSearch = false;
         let copilotSummary = false;
@@ -552,7 +557,7 @@ async function openRequestBudget(
               search?.type === "web_search" &&
               mode === "cached";
             if (observeAgent) {
-              resultUuids = toolResultUuids(api, body);
+              results = toolResults(api, body, observeAgent);
               searchRequest = body;
               const effort =
                 (isObject(body.reasoning)
@@ -601,7 +606,7 @@ async function openRequestBudget(
           status,
           customTools,
           ...(cachedWebSearch ? { cachedWebSearch: true } : {}),
-          ...(agentRequest ? { agentRequest, resultUuids } : {}),
+          ...(agentRequest ? { agentRequest, results } : {}),
           ...(copilotSummary ? { copilotSummary: true as const } : {}),
           ...observedAnswer(answer.headers),
           completed: false,

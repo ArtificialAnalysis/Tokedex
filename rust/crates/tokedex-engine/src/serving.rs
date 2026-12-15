@@ -18,7 +18,7 @@ use futures::StreamExt;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use tokedex_codecs::canonical::{
-    NativeModelStreamDecoder, NativeStreamDecoder, decode_invocation, decode_response,
+    NativeModelStreamDecoder, NativeStreamDecoder, decode_admitted_response, decode_invocation,
 };
 use tokedex_core::errors::{ProviderErrorSubkind, RouterError};
 use tokedex_core::ir::{
@@ -312,9 +312,9 @@ impl CompiledEngine {
                     return Ok(result);
                 }
                 let mut response =
-                    decode_response(&raw, &policy, &policy.model).map_err(|error| {
-                        canonical_decode_error(error, &native.provider, &native.model)
-                    })?;
+                    decode_admitted_response(&raw, &policy, &policy.model, &fidelity).map_err(
+                        |error| canonical_decode_error(error, &native.provider, &native.model),
+                    )?;
                 if let Some(stopped) = stops
                     .as_deref()
                     .and_then(|stops| crate::stop_emulation::stopped_response(&response, stops))

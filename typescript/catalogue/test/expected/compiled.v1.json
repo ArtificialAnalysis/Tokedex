@@ -3101,7 +3101,7 @@
       "schemaVersion": "catalogue.v1"
     },
     "tenantConfiguration": {
-      "contentDigest": "sha256:e20e5046ce656fc95f659b7636e4c9b662f2850b5d52d27e77be4fe613977141",
+      "contentDigest": "sha256:fc8d739f83fdaca41ca4f06d768bbe07d2d4680442a6c5ab2efae2114c407a76",
       "deploymentGroups": [
         {
           "behaviorSelections": [
@@ -12877,6 +12877,7 @@
                 "noop-omitted-reasoning-display",
                 "drop-unbound-reasoning-display",
                 "drop-document-citations",
+                "hoist-non-leading-instruction",
                 "drop-foreign-reasoning-replay"
               ],
               "clientDialectId": "anthropic.messages",
@@ -12890,9 +12891,19 @@
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
                 "drop-prompt-cache-hint",
-                "drop-foreign-reasoning-replay"
+                "drop-foreign-reasoning-replay",
+                "hoist-non-leading-instruction"
               ],
               "clientDialectId": "openai.responses",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "hoist-non-leading-instruction",
+                "drop-foreign-reasoning-replay"
+              ],
+              "clientDialectId": "openai.chat-completions",
               "operationId": "chat.completions",
               "reportCarrierId": "fidelity-report-header"
             }
@@ -13628,7 +13639,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:d928c55fb587f3b3c2cd91a454aa928e0ebfc8febf77122ef909c369ae766539",
+    "contentDigest": "sha256:d29ccc760a3103556308d8616a660d469b76fb61128e0387c970217568b09542",
     "deploymentGroups": [
       {
         "canonicalModelId": "aa-release:fixture-release-7",
@@ -31645,9 +31656,9 @@
         "strategySource": "reviewed"
       }
     ],
-    "revision": "sha256:0b62a725e906f105e378baca94b74b66e92d9d61fed07966bdb801e8d3d18480",
+    "revision": "sha256:8a66eb3769743c4a4272e8e8055902c8cc9b3e82978e47abcff943cf725e0f1f",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:a495366fedce3ef6d0dad158894fc6e934faceed7d2858e97061aadd94c83f8c",
+      "adapterRegistryDigest": "sha256:227a71344d8907b3cbbee9797e165e6703218a52261357e0f77c00b04d067df0",
       "behaviorContractRegistry": {
         "contentDigest": "sha256:124a85268fa424229efb60e3ba11487767291a42e372c7db3c4033b570fb555f",
         "revision": "sha256:70e71caffb9178bb0867ed0fd0d60a79b30ad0afaa7da10b893e5663328ce379"
@@ -31660,7 +31671,7 @@
       "routingStrategyRegistryDigest": "sha256:57d02a1a5b28fe3b2d09c13421bba377b96fb1514e69a0714c8659b9a79ef380",
       "schemaContractVersion": "provider-configuration-schema.v1",
       "selectorDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95",
-      "tenantConfigurationDigest": "sha256:e20e5046ce656fc95f659b7636e4c9b662f2850b5d52d27e77be4fe613977141"
+      "tenantConfigurationDigest": "sha256:fc8d739f83fdaca41ca4f06d768bbe07d2d4680442a6c5ab2efae2114c407a76"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
@@ -33509,7 +33520,7 @@
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:a495366fedce3ef6d0dad158894fc6e934faceed7d2858e97061aadd94c83f8c",
+      "contentDigest": "sha256:227a71344d8907b3cbbee9797e165e6703218a52261357e0f77c00b04d067df0",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -54218,6 +54229,10 @@
                   "parameterBindings": []
                 },
                 {
+                  "behaviorContractId": "behavior.chat.leading-system-message.v1",
+                  "parameterBindings": []
+                },
+                {
                   "behaviorContractId": "chat.tools.named-function-choice",
                   "parameterBindings": [
                     {
@@ -54493,6 +54508,20 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "degradationId": "hoist-non-leading-instruction",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.non_leading_instruction_hoisted"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.input",
+                    "semanticFeatureId": "operational.instruction-placement"
                   }
                 }
               ],

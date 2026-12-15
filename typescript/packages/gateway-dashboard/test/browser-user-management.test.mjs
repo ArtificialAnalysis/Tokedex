@@ -318,6 +318,48 @@ test('the first-key flow mints a key, shows it once with snippets, tests it live
   await page.getByRole('cell', { name: 'Claude Code', exact: true }).waitFor();
 });
 
+/** A provider credential binding as read from `source`: its configuration methods say which of its fields are set, so they follow its source too. */
+function sourced(binding, value) {
+  return { ...binding, source: value, ...(binding.configuration === undefined ? {} : {
+    configuration: binding.configuration.map((method) => ({ ...method, fields: method.fields.map((field) => field.kind === 'setting' ? field : { ...field, configured: value !== 'unset' && field.name === binding.name }) })),
+  }) };
+}
+
+test('a provider key saved on Home lists its models in a coding agent\'s setup at once, before any key exists', async ({ t }) => {
+  const page = await openPage(t, browser, base);
+  // Nothing is connected, and so no model is callable, until the test saves a key for a featured provider.
+  const live = await (await page.request.get(`${base}/control/keys`, { headers: { authorization: `Bearer ${key}` } })).json();
+  const featured = live.find((binding) => binding.providers.some((provider) => QUICK_START_PROVIDERS.includes(provider)));
+  const featuredName = featured.providerInfo.find((provider) => QUICK_START_PROVIDERS.includes(provider.id)).displayName;
+  let saved = false;
+  await page.route('**/control/keys', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: live.map((binding) => sourced(binding, saved && binding.name === featured.name ? 'store' : 'unset')) }) : route.fallback(),
+  );
+  await page.route(`**/control/keys/${featured.name}`, (route) => {
+    saved = true;
+    return route.fulfill({ json: { name: featured.name, set: true } });
+  });
+  await page.route('**/control/v1/catalogue/models', (route) => saved ? route.fallback() : route.fulfill({ json: { object: 'list', data: [] } }));
+  await signInWithKey(page, base, key);
+  const card = page.locator('section.quick-start');
+  await card.getByRole('button', { name: 'Save key' }).waitFor();
+  await page.waitForURL((url) => url.searchParams.has('ws'));
+  await card.getByLabel('Provider', { exact: true }).selectOption({ label: featuredName });
+  await card.getByLabel('API key', { exact: true }).fill('test-only-provider-placeholder');
+  await card.getByRole('button', { name: 'Save key' }).click();
+  await card.getByText(`${featuredName} is connected.`).waitFor();
+  // Codex's setup, opened with no reload and no key yet, offers the models the saved key serves.
+  await page.locator('section.home-agents').getByRole('list', { name: 'Coding agents' }).getByRole('button').filter({ hasText: 'Codex' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Connect Codex' });
+  const model = drawer.getByLabel('Model', { exact: true });
+  await model.waitFor();
+  assert.ok(await model.locator('option').count() > 0);
+  await drawer.getByText('Manual instructions', { exact: true }).click();
+  await drawer.getByRole('tab', { name: 'CLI', exact: true }).click();
+  const config = await drawer.getByLabel('Codex config file', { exact: true }).textContent();
+  assert.ok(config.includes(`model = "${await model.inputValue()}"`), config);
+});
+
 test('the quick start connects a provider, makes a ready-to-run command and closes the loop on the trace and its cost, with the coding agent card below it', async ({ t }) => {
   const page = await openPage(t, browser, base);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
@@ -328,10 +370,6 @@ test('the quick start connects a provider, makes a ready-to-run command and clos
   const featured = live.find((binding) => binding.providers.some((provider) => QUICK_START_PROVIDERS.includes(provider)));
   assert.ok(featured !== undefined, 'a featured provider is bound');
   const featuredName = featured.providerInfo.find((provider) => QUICK_START_PROVIDERS.includes(provider.id)).displayName;
-  // A binding's configuration methods say which of its fields are set, so they follow its source too.
-  const sourced = (binding, value) => ({ ...binding, source: value, ...(binding.configuration === undefined ? {} : {
-    configuration: binding.configuration.map((method) => ({ ...method, fields: method.fields.map((field) => field.kind === 'setting' ? field : { ...field, configured: value !== 'unset' && field.name === binding.name }) })),
-  }) });
   await page.route('**/control/keys', (route) =>
     route.request().method() === 'GET' ? route.fulfill({ json: live.map((binding) => sourced(binding, binding.name === featured.name ? source : 'unset')) }) : route.fallback(),
   );
@@ -838,6 +876,10 @@ test('a key\'s Connect tab sets up every coding agent, highlighted, without the 
   await page.goto(`${base}/api-keys/?key=${minted.id}&keyTab=connect`);
   const drawer = page.getByRole('dialog', { name: 'Syntax preview' });
   const manual = drawer.getByText('Manual instructions', { exact: true });
+  // What the setups show and copy depends on the key's models: read them before comparing anything.
+  const modelsRead = () => drawer.getByText('Reading the models…', { exact: true }).waitFor({ state: 'hidden' });
+  await manual.waitFor();
+  await modelsRead();
   await drawer.getByRole('tab', { name: 'Claude Code' }).click();
   assert.equal(await drawer.getByRole('tab', { name: 'CLI', exact: true }).isVisible(), false);
   await manual.click();
@@ -909,6 +951,8 @@ test('a key\'s Connect tab sets up every coding agent, highlighted, without the 
         await drawer.getByRole('tab', { name: label, exact: true }).click();
         await manual.click();
         await drawer.getByRole('tab', { name: 'CLI', exact: true }).click();
+        // A reload reads the key's models again.
+        await modelsRead();
         const setup = drawer.getByLabel(`${label} ${method.toLowerCase()}`, { exact: true });
         const visible = await setup.textContent();
         assert.ok(await setup.locator('.syntax-code .token').count() > 0, `${label} is tokenized`);

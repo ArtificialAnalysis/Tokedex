@@ -63,10 +63,10 @@
       "catalogueDigest": "sha256:c43eb7ffede6f9421b6b15b8a2d53aff42ea0425d789b76568fc2e02aefe0c26",
 
       // The tenant authoring that was compiled.
-      "tenantConfigurationDigest": "sha256:e20e5046ce656fc95f659b7636e4c9b662f2850b5d52d27e77be4fe613977141",
+      "tenantConfigurationDigest": "sha256:fc8d739f83fdaca41ca4f06d768bbe07d2d4680442a6c5ab2efae2114c407a76",
 
       // The adapter registry snapshot the ceilings came from.
-      "adapterRegistryDigest": "sha256:a495366fedce3ef6d0dad158894fc6e934faceed7d2858e97061aadd94c83f8c",
+      "adapterRegistryDigest": "sha256:227a71344d8907b3cbbee9797e165e6703218a52261357e0f77c00b04d067df0",
 
       // The behavior registry snapshot the definitions came from.
       "behaviorContractRegistry": {
@@ -1872,11 +1872,11 @@
     },
 
     // Digest of revisionInputs alone; it changes only when the inputs change.
-    "revision": "sha256:0b62a725e906f105e378baca94b74b66e92d9d61fed07966bdb801e8d3d18480",
+    "revision": "sha256:8a66eb3769743c4a4272e8e8055902c8cc9b3e82978e47abcff943cf725e0f1f",
 
     // Digest sealing every semantic field in this artifact; comments and formatting stay
     // deliberately outside it.
-    "contentDigest": "sha256:5844d676c2da7b7622e79c00370b6e4c541b7849a08d83bf69daadf31ddaab70"
+    "contentDigest": "sha256:7de1fba581417c22a6e768b9124474e96dcad433a64e9591984ef4665d840e65"
   },
 
   // The five reviewed registries, each a sealed document stored verbatim. The compiled
