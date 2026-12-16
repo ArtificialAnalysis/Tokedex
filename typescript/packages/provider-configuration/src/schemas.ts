@@ -690,6 +690,7 @@ export const DeploymentGroupSchema = z.strictObject({
   operationId: RegistryIdSchema,
   // Explicit public omission semantics, independent of member ordering and domains.
   defaultReasoningEffort: ReasoningEffortSchema.optional(),
+  alwaysSendDefaultReasoningEffort: z.literal(true).optional(),
   // Sent to each member whose domain admits it when the caller states no summary.
   defaultReasoningSummary: ReasoningSummarySchema.optional(),
   behaviorSelections: BehaviorContractBindingsSchema,
@@ -1002,6 +1003,7 @@ export const CompiledGroupOperationSchema = z.strictObject({
   providerDialectId: RegistryIdSchema,
   nativeOperationId: RegistryIdSchema,
   defaultReasoningEffort: ReasoningEffortSchema.optional(),
+  alwaysSendDefaultReasoningEffort: z.literal(true).optional(),
   defaultReasoningSummary: ReasoningSummarySchema.optional(),
   ...compiledOperationWireFields,
 });

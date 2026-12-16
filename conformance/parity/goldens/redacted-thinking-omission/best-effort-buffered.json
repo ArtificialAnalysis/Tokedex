@@ -25,11 +25,11 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "meta-messages--muse-ember-1.1--default",
+          "x-tokedex-deployment": "alibaba-messages--qwen4-35b-a3b--default",
           "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.anthropic.redacted_thinking_omitted\",\"path\":\"$.reasoning\",\"feature\":\"Anthropic redacted thinking\",\"action\":\"omit\",\"source\":\"anthropic.redacted_thinking\",\"reason\":\"Chat has no carrier for redacted Anthropic thinking; the answer is returned without it and without its replay state.\"}],\"fidelity\":\"lossy_transform\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
-          "x-tokedex-model": "muse-ember-1.1",
-          "x-tokedex-provider": "meta",
+          "x-tokedex-model": "qwen4-35b-a3b",
+          "x-tokedex-provider": "alibaba",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
@@ -60,9 +60,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.meta.ai/v1/messages",
+      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
       "body": {
-        "model": "muse-ember-1.1",
+        "model": "qwen4-35b-a3b",
         "messages": [
           {
             "role": "user",
@@ -74,7 +74,10 @@
             ]
           }
         ],
-        "max_tokens": 524288,
+        "max_tokens": 131072,
+        "output_config": {
+          "effort": "xhigh"
+        },
         "stream": false
       },
       "headers": {
@@ -112,5 +115,5 @@
       }
     }
   },
-  "caseDigest": "b6cb4e4456de7b54db25b58ae94019cd13dc04e8b510727b304602515c5515e1"
+  "caseDigest": "76f2598314b543449a70580d15072aead3a8a6f50b955d82acb43e3ae7bf47ec"
 }

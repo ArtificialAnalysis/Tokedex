@@ -49,6 +49,14 @@ impl Family {
             Self::Chat => "openai-compatible.vertex",
         }
     }
+    /// The provider whose own Group the Claude row stands in for: a Messages
+    /// host serving another maker's model binds none of Claude's signed state.
+    fn maker(self) -> Option<&'static str> {
+        match self {
+            Self::Claude => Some("anthropic"),
+            Self::Gemini | Self::Chat => None,
+        }
+    }
     fn upstream(self) -> &'static str {
         match self {
             Self::Gemini => "fixture-gemini",
@@ -237,7 +245,12 @@ fn engine_reading(
                 && group["deploymentIds"].as_array().unwrap().len() == 1
                 && catalogue
                     .deployment(group["deploymentIds"][0].as_str().unwrap())
-                    .is_some_and(|deployment| deployment.get("slots").is_none())
+                    .is_some_and(|deployment| {
+                        deployment.get("slots").is_none()
+                            && family
+                                .maker()
+                                .is_none_or(|maker| deployment["providerId"] == maker)
+                    })
         })
         .unwrap();
     group["publicModelId"] = json!(MODEL);

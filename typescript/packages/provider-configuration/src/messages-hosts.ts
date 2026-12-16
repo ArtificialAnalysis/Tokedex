@@ -31,6 +31,13 @@ export interface MessagesHost {
    * and the gateway forwards each one and reports it unhonoured.
    */
   readonly reportsUnhonouredControls?: true;
+  /**
+   * The host streams `message_start` without the `stop_reason` and
+   * `stop_sequence` fields Anthropic always sends as null, so a missing field
+   * reads as null. A present value must still be null, and Anthropic's own
+   * stream keeps refusing a missing one.
+   */
+  readonly streamsMessageStartWithoutStopFields?: true;
 }
 
 const HOST_ROWS = Object.freeze([
@@ -77,6 +84,25 @@ const HOST_ROWS = Object.freeze([
     credential: 'META_API_KEY',
     authProfileId: 'meta.bearer',
     continuationDomainId: 'meta.messages.conversation',
+  }),
+  // Alibaba Cloud Model Studio documents an Anthropic-compatible Messages API
+  // under /apps/anthropic beside its Chat API, taking the key as x-api-key or
+  // a bearer (https://www.alibabacloud.com/help/en/model-studio/anthropic-api-messages).
+  // A 2026-12-11 probe reached Qwen4 35B A3B there with a bearer key; it
+  // ignored disable_parallel_tool_use, which the gateway forwards and reports.
+  // Its stream's message_start carries no stop_reason or stop_sequence (probed 2026-12-13).
+  Object.freeze({
+    implementationId: 'alibaba.messages',
+    providerId: 'alibaba',
+    providerApiId: 'alibaba-messages',
+    displayName: 'Alibaba Cloud Model Studio',
+    origin: 'https://dashscope-intl.aliyuncs.com/apps/anthropic',
+    providerTenantId: 'alibaba-default',
+    credential: 'DASHSCOPE_API_KEY',
+    authProfileId: 'alibaba.bearer',
+    continuationDomainId: 'alibaba.messages.conversation',
+    reportsUnhonouredControls: true,
+    streamsMessageStartWithoutStopFields: true,
   }),
   // Z.ai lists an Anthropic Messages endpoint as a general endpoint beside its
   // Chat API (https://docs.z.ai/devpack/notice/api-key-management). A

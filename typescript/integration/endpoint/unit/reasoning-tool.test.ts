@@ -23,6 +23,7 @@ import {
   reasoningToolObservationPolicy,
   reasoningToolPolicy,
   reasoningToolSelection,
+  reasoningToolChoice,
   reasoningToolRoute,
   type CompiledAuthorityDocument,
 } from "../targets/compiled-route.ts";
@@ -117,6 +118,45 @@ test("reviewed native Chat observations remove only two tool cells and request w
   }
 });
 
+test("a reasoning tool turn avoids forcing the call only when every member would disable reasoning", async () => {
+  const { authority, group } = observedToolAuthority();
+  const route = () =>
+    compiledRoute(authority, group.publicModelId, "chat-completions")!;
+  for (const member of authority.deployments) {
+    assert.equal(reasoningToolChoice(route()), "required");
+    const op = member.operations!.find(
+      (o) => o.operationId === group.operation.operationId,
+    )!;
+    op.fidelityAdmission = {
+      degradationDecisions: [
+        { degradationId: "pin-reasoning-effort-none-with-forced-tool-choice" },
+      ],
+    };
+  }
+  assert.equal(reasoningToolChoice(route()), "auto");
+  const cell = buildReasoningToolCells(authority, [group.publicModelId])[0]!;
+  const choices: unknown[] = [];
+  const result = await reasoningToolTurn(
+    cell.slug,
+    async (body) => {
+      choices.push(body.tool_choice);
+      return {
+        choices: [
+          {
+            message:
+              choices.length === 1
+                ? assistant
+                : { role: "assistant", content: TOOL_MARKER },
+          },
+        ],
+      };
+    },
+    reasoningToolExpectation(cell),
+  );
+  assert.deepEqual(choices, ["auto", "none"]);
+  assert.equal(result.reasoning_replayed, true);
+});
+
 /** Inventory uses ordinary engine admission, not the matrix's control selector. */
 function engineAdmittedReasoningCells(
   source: ReturnType<typeof readCatalogue>,
@@ -139,15 +179,31 @@ function engineAdmittedReasoningCells(
       clientDialectId: group.clientDialectId,
     };
     return (["strict", "best_effort"] as const).flatMap((fidelity) => {
-      const admits = (tool_choice: "required" | "none", effort?: string) =>
+      const admits = (
+        tool_choice: "required" | "none" | "auto",
+        effort?: string,
+      ) =>
         engine.admittingDeploymentIds(address, {
           ...reasoningAdmissionRequest(slug, tool_choice, effort),
           fidelity,
         });
+      const choice = group.deploymentIds.every((id) =>
+        source.compiled.deployments
+          .find((d) => d.deploymentId === id)
+          ?.operations.some((op) =>
+            op.fidelityAdmission.degradationDecisions.some(
+              (decision) =>
+                decision.degradationId ===
+                "pin-reasoning-effort-none-with-forced-tool-choice",
+            ),
+          ),
+      )
+        ? "auto"
+        : "required";
       const select = (effort?: string) => ({
         ...raw,
         deployments: raw.deployments.filter((member) =>
-          admits("required", effort).includes(member.deploymentId),
+          admits(choice, effort).includes(member.deploymentId),
         ),
       });
       const initial = select();
@@ -172,7 +228,7 @@ function engineAdmittedReasoningCells(
 
 function reasoningAdmissionRequest(
   model: string,
-  tool_choice: "required" | "none",
+  tool_choice: "required" | "none" | "auto",
   effort?: string,
 ) {
   return decodeChatSdkRequest(

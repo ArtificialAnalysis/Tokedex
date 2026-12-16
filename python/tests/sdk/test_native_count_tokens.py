@@ -29,6 +29,12 @@ def authority(monkeypatch: pytest.MonkeyPatch, dialect: str) -> str:
         and row["clientDialectId"] == "anthropic.messages"
         and row["operation"]["providerDialectId"] == dialect
         and any(deployments[key].get("nativeTransport") is None for key in row["deploymentIds"])
+        # Anthropic's own Group: another host's Group may state a default
+        # effort its host lacks, which the native body then carries.
+        and (
+            dialect != "anthropic.messages"
+            or all(deployments[key]["providerId"] == "anthropic" for key in row["deploymentIds"])
+        )
     )
     deployment = next(
         deployments[key]

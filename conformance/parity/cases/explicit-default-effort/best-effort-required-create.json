@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "explicit-default-effort/best-effort-required-create",
+  "source": "an explicit Group default survives automatic tools and refuses incompatible forced choices before dispatch > best_effort required create",
+  "authority": "differential-explicit-default-effort",
+  "credentials": {
+    "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call lookup."
+          }
+        ],
+        "max_completion_tokens": 64,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        ],
+        "tool_choice": "required"
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

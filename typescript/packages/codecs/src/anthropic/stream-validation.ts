@@ -26,7 +26,13 @@ const STOP_REASONS = new Set([
   'model_context_window_exceeded',
 ]);
 
-export function validateAnthropicStreamEvent(eventName: string | undefined, raw: unknown): void {
+/** What a Messages host's stream may leave out that Anthropic's always sends. */
+export interface AnthropicStreamHost {
+  /** `message_start` may omit `stop_reason` and `stop_sequence`; a missing field reads as null. */
+  readonly streamsMessageStartWithoutStopFields?: true;
+}
+
+export function validateAnthropicStreamEvent(eventName: string | undefined, raw: unknown, host: AnthropicStreamHost = {}): void {
   const value = record(raw);
   const payloadType = requiredString(value['type']);
   if (!EVENT_TYPES.has(payloadType)) throw new TypeError('Anthropic stream event type is unsupported');
@@ -46,10 +52,11 @@ export function validateAnthropicStreamEvent(eventName: string | undefined, raw:
       if (!Array.isArray(message['content']) || message['content'].length !== 0) {
         throw new TypeError('Anthropic message_start content must be empty');
       }
-      if (message['stop_reason'] !== null) {
+      const absent = (field: string) => host.streamsMessageStartWithoutStopFields === true && !Object.hasOwn(message, field);
+      if (message['stop_reason'] !== null && !absent('stop_reason')) {
         throw new TypeError('Anthropic message_start stop reason must be null');
       }
-      if (message['stop_sequence'] !== null) {
+      if (message['stop_sequence'] !== null && !absent('stop_sequence')) {
         throw new TypeError('Anthropic message_start stop sequence must be null');
       }
       validateUsage(record(message['usage']), { requireInput: true, requireOutput: true });

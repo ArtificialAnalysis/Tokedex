@@ -3340,8 +3340,10 @@ class CompiledEngine:
         host_default = deployment["operation"].get("hostDefaultReasoningEffort")
         apply_default = (
             group_default is not None
-            and host_default is not None
-            and group_default != host_default
+            and (
+                group["operation"].get("alwaysSendDefaultReasoningEffort") is True
+                or (host_default is not None and group_default != host_default)
+            )
             and group.get("_rankedEffort") is None
             and request_basis(request).kind == "best"
         )

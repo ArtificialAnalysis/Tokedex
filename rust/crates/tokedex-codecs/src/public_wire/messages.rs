@@ -1404,6 +1404,31 @@ impl MessagesRequestSnapshot {
     pub fn request(&self) -> &CanonicalResponseRequest {
         &self.request
     }
+    /// The Group default effort admission gave a request that named no reasoning, if that is all.
+    fn stated_default_effort(&self, expected: &Value, actual: &Value) -> Option<Value> {
+        let effort = actual.pointer("/reasoning/effort")?;
+        let mut unstated = actual.clone();
+        unstated.as_object_mut()?.remove("reasoning");
+        // Any other output control, such as a format, stays beside the stated effort.
+        let plain = ["thinking", "fallbacks", "fallback_credit_token"]
+            .iter()
+            .all(|key| self.body.get(*key).is_none_or(Value::is_null))
+            && self.body.get("output_config").is_none_or(|config| {
+                config.is_null()
+                    || config
+                        .as_object()
+                        .is_some_and(|config| !config.contains_key("effort"))
+            });
+        (matches!(
+            effort.as_str(),
+            Some("low" | "medium" | "high" | "xhigh" | "max")
+        ) && actual["reasoning"] == json!({ "effort": effort })
+            && expected.get("reasoning").is_none_or(Value::is_null)
+            && &unstated == expected
+            && plain
+            && !self.has_message_effort())
+        .then(|| effort.clone())
+    }
     /// Restore syntax only when admission retained this request's meaning.
     pub fn restore(
         &self,
@@ -1428,7 +1453,9 @@ impl MessagesRequestSnapshot {
         {
             expected["maxOutputTokens"] = maximum.clone();
         }
-        if expected != actual {
+        // A Group default effort reaches a plain native request as its own output effort.
+        let stated = self.stated_default_effort(&expected, &actual);
+        if expected != actual && stated.is_none() {
             if self.fallback_intent().is_some()
                 || self.has_message_effort()
                 || self.body["thinking"]["display"] == "updates"
@@ -1441,6 +1468,10 @@ impl MessagesRequestSnapshot {
             return Ok(None);
         }
         let mut body = self.body.clone();
+        if let Some(effort) = stated {
+            // Indexing a missing or null output_config makes it an object.
+            body["output_config"]["effort"] = effort;
+        }
         restore_thinking_signatures(&mut body, origin)?;
         body["model"] = encoded["model"].clone();
         if let Some(servers) = encoded.get("mcp_servers") {
@@ -1449,6 +1480,15 @@ impl MessagesRequestSnapshot {
         if let Some(wire) = messages_wire {
             if wire["midConversationSystem"] == "absent" {
                 crate::anthropic::history::place_system_messages(&mut body);
+            }
+            // A host that refuses a thinking budget beside an effort gets adaptive thinking at the effort.
+            if wire["budgetWithEffort"] == "refused"
+                && body["thinking"]["type"] == "enabled"
+                && body["output_config"]["effort"].is_string()
+                && let Some(thinking) = body["thinking"].as_object_mut()
+            {
+                thinking.remove("budget_tokens");
+                thinking.insert("type".into(), json!("adaptive"));
             }
             let manual = wire["thinkingBlock"] == "accepted"
                 && ((body["thinking"]["type"] == "adaptive"

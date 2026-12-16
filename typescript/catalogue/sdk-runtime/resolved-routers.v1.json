@@ -1,13 +1,13 @@
 {
   "schemaVersion": "resolved-router-sidecar.v1",
-  "revision": "sha256:d71d45165b826a0085ddef4ba17bc3ccafe566765304c76319b6a0987363f2f0",
-  "contentDigest": "sha256:ddb068e82b0176066779e520268de7a4b2974974cf97250999f4bf5074d256b3",
+  "revision": "sha256:aa22b6845c41d903a8a5dbfaf1880a95700f374cf394f1fce97b8752a112b0ca",
+  "contentDigest": "sha256:1ec51cb93fad5a0ac52d50f4dec18a2ef59cf66e1f63da6d7f4f317a20f23879",
   "revisionInputs": {
-    "catalogueRevision": "sha256:a5ed68101af702208ea57b3e7a912347817056361709afbc114e84abadc8c842",
-    "configurationRevision": "sha256:d6ea980d35089a799a052609cfbaefce2316c5084b59d33585b7e9bd9a4af247",
-    "configurationContentDigest": "sha256:3015c2560f627e6dd77eb72ee1ac7bc9d684eadfe3e7671935aa6f8c8e39b364",
-    "modelMetadataContentDigest": "sha256:86e7c252105b6bbe2ab9ccc60e2bee96599d65b15b8992ec75455b447e3518ad",
-    "selectionFactsDigest": "sha256:f504993ee702089dc964f33e37e5bf5923fc3d136e5c200bcb6b6116a7bf0df1",
+    "catalogueRevision": "sha256:69ca640d29bc97361a576b16abad0b2d966992d2c3244f64754ba0c1b1724143",
+    "configurationRevision": "sha256:f3f07a86b034e599dbedd12b8dff08da66b121c5fc72410498a6e8ca309e99a3",
+    "configurationContentDigest": "sha256:2e290cfeccb46591df9daab8877ee805b588fe417169ca2ca5dccfcf540dbe6a",
+    "modelMetadataContentDigest": "sha256:1a61e8de8b088779dd02530c3a648f9ea9c51342432b2bdaa993b9b348c6138d",
+    "selectionFactsDigest": "sha256:4459448879deffaede93f9ee0cc8381492c4190f7c7196bc727b27b7ab8e0ea2",
     "routerStrategyRegistryDigest": "sha256:d8562b75e56c1c7537f076a81ceb5a38e9c96468ada999aaf0c1b0713ae8738b",
     "resolverVersion": "catalogue-own-groups.v1"
   },
@@ -166,6 +166,23 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:deepseek-v4-1-flash-1214",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-responses"
               }
             ]
           },
@@ -481,6 +498,10 @@
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-messages"
               },
               {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-messages"
+              },
+              {
                 "modelId": "aa-release:gemini-3-8-flash",
                 "groupId": "google-gemini-3-8-flash-messages"
               },
@@ -560,7 +581,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 262144,
-            "totalNativeAttemptCeiling": 31
+            "totalNativeAttemptCeiling": 33
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -580,6 +601,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-chat-completions"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-chat-completions"
               },
               {
                 "modelId": "aa-release:gemini-3-8-flash",
@@ -645,7 +670,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 262144,
-            "totalNativeAttemptCeiling": 24
+            "totalNativeAttemptCeiling": 26
           },
           {
             "clientDialectId": "openai.responses",
@@ -673,6 +698,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-responses"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-responses"
               },
               {
                 "modelId": "aa-release:gemini-3-8-flash",
@@ -747,7 +776,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 262144,
-            "totalNativeAttemptCeiling": 29
+            "totalNativeAttemptCeiling": 31
           }
         ]
       }
@@ -1663,6 +1692,23 @@
             ]
           },
           {
+            "modelId": "aa-release:deepseek-v4-1-flash-1214",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:gemini-3-5-flash-lite",
             "deploymentGroups": [
               {
@@ -2287,6 +2333,23 @@
             ]
           },
           {
+            "modelId": "aa-release:qwen4-35b-a3b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen4-35b-a3b-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "alibaba-qwen4-35b-a3b-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen4-35b-a3b-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:qwen4-max",
             "deploymentGroups": [
               {
@@ -2408,6 +2471,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-messages"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-messages"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -2570,6 +2637,10 @@
                 "groupId": "alibaba-qwen3-8-max-0902-messages"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-messages"
+              },
+              {
                 "modelId": "aa-release:qwen4-max",
                 "groupId": "alibaba-qwen4-max-messages"
               },
@@ -2600,7 +2671,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 76
+            "totalNativeAttemptCeiling": 79
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -2620,6 +2691,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-chat-completions"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-chat-completions"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -2726,6 +2801,10 @@
                 "groupId": "coreweave-qwen3-8-27b-chat-completions"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-chat-completions"
+              },
+              {
                 "modelId": "aa-release:qwen4-max",
                 "groupId": "alibaba-qwen4-max-chat-completions"
               },
@@ -2748,7 +2827,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 54
+            "totalNativeAttemptCeiling": 57
           },
           {
             "clientDialectId": "openai.responses",
@@ -2776,6 +2855,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-responses"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-responses"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -2938,6 +3021,10 @@
                 "groupId": "alibaba-qwen3-8-max-0902-responses"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-responses"
+              },
+              {
                 "modelId": "aa-release:qwen4-max",
                 "groupId": "alibaba-qwen4-max-responses"
               },
@@ -2968,7 +3055,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 76
+            "totalNativeAttemptCeiling": 79
           }
         ]
       }
@@ -3501,6 +3588,23 @@
             ]
           },
           {
+            "modelId": "aa-release:deepseek-v4-1-flash-1214",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:gemini-3-5-flash-lite",
             "deploymentGroups": [
               {
@@ -3856,6 +3960,23 @@
             ]
           },
           {
+            "modelId": "aa-release:qwen4-35b-a3b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen4-35b-a3b-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "alibaba-qwen4-35b-a3b-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen4-35b-a3b-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:reflection-beam",
             "deploymentGroups": [
               {
@@ -3892,6 +4013,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-messages"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-messages"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -3986,6 +4111,10 @@
                 "groupId": "alibaba-qwen3-8-flash-messages"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-messages"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-messages"
               }
@@ -3996,7 +4125,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 43
+            "totalNativeAttemptCeiling": 46
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -4016,6 +4145,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-chat-completions"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-chat-completions"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -4074,6 +4207,10 @@
                 "groupId": "nebius-nemotron-3-5-super-vl-chat-completions"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-chat-completions"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-chat-completions"
               }
@@ -4085,7 +4222,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 31
+            "totalNativeAttemptCeiling": 34
           },
           {
             "clientDialectId": "openai.responses",
@@ -4105,6 +4242,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-responses"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-responses"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -4199,6 +4340,10 @@
                 "groupId": "alibaba-qwen3-8-flash-responses"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-responses"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-responses"
               }
@@ -4210,7 +4355,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 43
+            "totalNativeAttemptCeiling": 46
           }
         ]
       }
@@ -4363,6 +4508,23 @@
             ]
           },
           {
+            "modelId": "aa-release:deepseek-v4-1-flash-1214",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:gemini-3-5-flash-lite",
             "deploymentGroups": [
               {
@@ -4987,6 +5149,23 @@
             ]
           },
           {
+            "modelId": "aa-release:qwen4-35b-a3b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen4-35b-a3b-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "alibaba-qwen4-35b-a3b-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen4-35b-a3b-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:qwen4-max",
             "deploymentGroups": [
               {
@@ -5108,6 +5287,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-messages"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-messages"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -5270,6 +5453,10 @@
                 "groupId": "alibaba-qwen3-8-max-0902-messages"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-messages"
+              },
+              {
                 "modelId": "aa-release:qwen4-max",
                 "groupId": "alibaba-qwen4-max-messages"
               },
@@ -5300,7 +5487,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 76
+            "totalNativeAttemptCeiling": 79
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -5320,6 +5507,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-chat-completions"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-chat-completions"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -5426,6 +5617,10 @@
                 "groupId": "coreweave-qwen3-8-27b-chat-completions"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-chat-completions"
+              },
+              {
                 "modelId": "aa-release:qwen4-max",
                 "groupId": "alibaba-qwen4-max-chat-completions"
               },
@@ -5448,7 +5643,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 54
+            "totalNativeAttemptCeiling": 57
           },
           {
             "clientDialectId": "openai.responses",
@@ -5476,6 +5671,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-responses"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-responses"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -5638,6 +5837,10 @@
                 "groupId": "alibaba-qwen3-8-max-0902-responses"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-responses"
+              },
+              {
                 "modelId": "aa-release:qwen4-max",
                 "groupId": "alibaba-qwen4-max-responses"
               },
@@ -5668,7 +5871,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 76
+            "totalNativeAttemptCeiling": 79
           }
         ]
       }
@@ -5801,6 +6004,23 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:deepseek-v4-1-flash-1214",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-responses"
               }
             ]
           },
@@ -6160,6 +6380,23 @@
             ]
           },
           {
+            "modelId": "aa-release:qwen4-35b-a3b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen4-35b-a3b-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "alibaba-qwen4-35b-a3b-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen4-35b-a3b-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:reflection-beam",
             "deploymentGroups": [
               {
@@ -6196,6 +6433,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-messages"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-messages"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -6290,6 +6531,10 @@
                 "groupId": "alibaba-qwen3-8-flash-messages"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-messages"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-messages"
               }
@@ -6300,7 +6545,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 43
+            "totalNativeAttemptCeiling": 46
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -6320,6 +6565,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-chat-completions"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-chat-completions"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -6378,6 +6627,10 @@
                 "groupId": "nebius-nemotron-3-5-super-vl-chat-completions"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-chat-completions"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-chat-completions"
               }
@@ -6389,7 +6642,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 31
+            "totalNativeAttemptCeiling": 34
           },
           {
             "clientDialectId": "openai.responses",
@@ -6409,6 +6662,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-responses"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-responses"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -6503,6 +6760,10 @@
                 "groupId": "alibaba-qwen3-8-flash-responses"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-responses"
+              },
+              {
                 "modelId": "aa-release:reflection-beam",
                 "groupId": "nebius-reflection-beam-responses"
               }
@@ -6514,7 +6775,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 43
+            "totalNativeAttemptCeiling": 46
           }
         ]
       }
@@ -6660,6 +6921,23 @@
               {
                 "clientDialectId": "openai.responses",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-responses"
+              }
+            ]
+          },
+          {
+            "modelId": "aa-release:deepseek-v4-1-flash-1214",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-responses"
               }
             ]
           },
@@ -7241,6 +7519,23 @@
             ]
           },
           {
+            "modelId": "aa-release:qwen4-35b-a3b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen4-35b-a3b-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "alibaba-qwen4-35b-a3b-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen4-35b-a3b-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:qwen4-max",
             "deploymentGroups": [
               {
@@ -7358,6 +7653,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-messages"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-messages"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -7508,6 +7807,10 @@
                 "groupId": "alibaba-qwen3-8-flash-messages"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-messages"
+              },
+              {
                 "modelId": "aa-release:qwen4-max",
                 "groupId": "alibaba-qwen4-max-messages"
               },
@@ -7538,7 +7841,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 72
+            "totalNativeAttemptCeiling": 75
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -7558,6 +7861,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-chat-completions"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-chat-completions"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -7656,6 +7963,10 @@
                 "groupId": "coreweave-qwen3-8-27b-chat-completions"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-chat-completions"
+              },
+              {
                 "modelId": "aa-release:qwen4-max",
                 "groupId": "alibaba-qwen4-max-chat-completions"
               },
@@ -7678,7 +7989,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 52
+            "totalNativeAttemptCeiling": 55
           },
           {
             "clientDialectId": "openai.responses",
@@ -7702,6 +8013,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-responses"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-responses"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -7852,6 +8167,10 @@
                 "groupId": "alibaba-qwen3-8-flash-responses"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-responses"
+              },
+              {
                 "modelId": "aa-release:qwen4-max",
                 "groupId": "alibaba-qwen4-max-responses"
               },
@@ -7882,7 +8201,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 72
+            "totalNativeAttemptCeiling": 75
           }
         ]
       }
@@ -8035,6 +8354,23 @@
             ]
           },
           {
+            "modelId": "aa-release:deepseek-v4-1-flash-1214",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:gemini-3-5-flash-lite",
             "deploymentGroups": [
               {
@@ -8659,6 +8995,23 @@
             ]
           },
           {
+            "modelId": "aa-release:qwen4-35b-a3b",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen4-35b-a3b-messages"
+              },
+              {
+                "clientDialectId": "openai.chat-completions",
+                "groupId": "alibaba-qwen4-35b-a3b-chat-completions"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen4-35b-a3b-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:qwen4-max",
             "deploymentGroups": [
               {
@@ -8780,6 +9133,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-messages"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-messages"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -8942,6 +9299,10 @@
                 "groupId": "alibaba-qwen3-8-max-0902-messages"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-messages"
+              },
+              {
                 "modelId": "aa-release:qwen4-max",
                 "groupId": "alibaba-qwen4-max-messages"
               },
@@ -8972,7 +9333,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 76
+            "totalNativeAttemptCeiling": 79
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -8992,6 +9353,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-chat-completions"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-chat-completions"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -9098,6 +9463,10 @@
                 "groupId": "coreweave-qwen3-8-27b-chat-completions"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-chat-completions"
+              },
+              {
                 "modelId": "aa-release:qwen4-max",
                 "groupId": "alibaba-qwen4-max-chat-completions"
               },
@@ -9120,7 +9489,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 54
+            "totalNativeAttemptCeiling": 57
           },
           {
             "clientDialectId": "openai.responses",
@@ -9148,6 +9517,10 @@
               {
                 "modelId": "aa-release:deepseek-v4-1-flash-1017",
                 "groupId": "deepinfra-deepseek-v4-1-flash-1017-responses"
+              },
+              {
+                "modelId": "aa-release:deepseek-v4-1-flash-1214",
+                "groupId": "deepseek-deepseek-v4-1-flash-1214-responses"
               },
               {
                 "modelId": "aa-release:gemini-3-5-flash-lite",
@@ -9310,6 +9683,10 @@
                 "groupId": "alibaba-qwen3-8-max-0902-responses"
               },
               {
+                "modelId": "aa-release:qwen4-35b-a3b",
+                "groupId": "alibaba-qwen4-35b-a3b-responses"
+              },
+              {
                 "modelId": "aa-release:qwen4-max",
                 "groupId": "alibaba-qwen4-max-responses"
               },
@@ -9340,7 +9717,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 128000,
-            "totalNativeAttemptCeiling": 76
+            "totalNativeAttemptCeiling": 79
           }
         ]
       }

@@ -64,6 +64,14 @@
     "qwen3.8-max-0902"
   ],
   ["alibaba", "chat-completions", "transcript-replay-turn2", "qwen4-max"],
+  ["alibaba", "messages", "agent-finish", "qwen4-35b-a3b"],
+  ["alibaba", "messages", "agent-post-tool", "qwen4-35b-a3b"],
+  ["alibaba", "messages", "agent-seed", "qwen4-35b-a3b"],
+  ["alibaba", "messages", "agent-summarize", "qwen4-35b-a3b"],
+  ["alibaba", "messages", "agent-tool", "qwen4-35b-a3b"],
+  ["alibaba", "messages", "one-shot", "qwen4-35b-a3b"],
+  ["alibaba", "messages", "transcript-replay-turn1", "qwen4-35b-a3b"],
+  ["alibaba", "messages", "transcript-replay-turn2", "qwen4-35b-a3b"],
   [
     "amazon-bedrock",
     "chat-completions",
@@ -3996,6 +4004,12 @@
     "agent-finish",
     "deepseek/deepseek-v4.1-flash-1017"
   ],
+  [
+    "novita",
+    "chat-completions",
+    "agent-finish",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
   ["novita", "chat-completions", "agent-finish", "minimax/minimax-m3.1-flash"],
   ["novita", "chat-completions", "agent-finish", "moonshotai/kimi-k2-0905"],
   ["novita", "chat-completions", "agent-finish", "moonshotai/kimi-k2-instruct"],
@@ -4030,6 +4044,12 @@
     "novita",
     "chat-completions",
     "agent-post-tool",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  [
+    "novita",
+    "chat-completions",
+    "agent-post-tool",
     "minimax/minimax-m3.1-flash"
   ],
   ["novita", "chat-completions", "agent-post-tool", "tencent/hy3"],
@@ -4051,6 +4071,12 @@
     "chat-completions",
     "agent-seed",
     "deepseek/deepseek-v4.1-flash-1017"
+  ],
+  [
+    "novita",
+    "chat-completions",
+    "agent-seed",
+    "deepseek/deepseek-v4.1-flash-1214"
   ],
   ["novita", "chat-completions", "agent-seed", "minimax/minimax-m3.1-flash"],
   ["novita", "chat-completions", "agent-seed", "tencent/hy3"],
@@ -4082,6 +4108,12 @@
     "chat-completions",
     "agent-summarize",
     "deepseek/deepseek-v4.1-flash-1017"
+  ],
+  [
+    "novita",
+    "chat-completions",
+    "agent-summarize",
+    "deepseek/deepseek-v4.1-flash-1214"
   ],
   [
     "novita",
@@ -4119,6 +4151,12 @@
     "agent-tool",
     "deepseek/deepseek-v4.1-flash-1017"
   ],
+  [
+    "novita",
+    "chat-completions",
+    "agent-tool",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
   ["novita", "chat-completions", "agent-tool", "minimax/minimax-m3.1-flash"],
   ["novita", "chat-completions", "agent-tool", "moonshotai/kimi-k2-0905"],
   ["novita", "chat-completions", "agent-tool", "moonshotai/kimi-k2-instruct"],
@@ -4139,6 +4177,12 @@
     "chat-completions",
     "one-shot",
     "deepseek/deepseek-v4.1-flash-1017"
+  ],
+  [
+    "novita",
+    "chat-completions",
+    "one-shot",
+    "deepseek/deepseek-v4.1-flash-1214"
   ],
   ["novita", "chat-completions", "one-shot", "minimax/minimax-m3.1-flash"],
   ["novita", "chat-completions", "one-shot", "moonshotai/kimi-k2-0905"],
@@ -4175,6 +4219,12 @@
     "chat-completions",
     "transcript-replay-turn1",
     "deepseek/deepseek-v4.1-flash-1017"
+  ],
+  [
+    "novita",
+    "chat-completions",
+    "transcript-replay-turn1",
+    "deepseek/deepseek-v4.1-flash-1214"
   ],
   [
     "novita",
@@ -4236,6 +4286,12 @@
     "chat-completions",
     "transcript-replay-turn2",
     "deepseek/deepseek-v4.1-flash-1017"
+  ],
+  [
+    "novita",
+    "chat-completions",
+    "transcript-replay-turn2",
+    "deepseek/deepseek-v4.1-flash-1214"
   ],
   [
     "novita",

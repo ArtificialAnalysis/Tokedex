@@ -1,0 +1,40 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "alibaba",
+  "responses": {
+    "qwen4-35b-a3b": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:47ad743d3940e00e0",
+            "thinking": "The user asked for the codename. They said it earlier in the conversation: violet-731.",
+            "type": "thinking"
+          },
+          {
+            "text": "The codename you gave me is violet-731.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_47ad743d3940e00e",
+        "model": "qwen4-35b-a3b",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

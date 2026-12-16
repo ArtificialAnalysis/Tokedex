@@ -1,7 +1,7 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:3015c2560f627e6dd77eb72ee1ac7bc9d684eadfe3e7671935aa6f8c8e39b364",
-  "metadataDigest": "sha256:86e7c252105b6bbe2ab9ccc60e2bee96599d65b15b8992ec75455b447e3518ad",
+  "authorityDigest": "sha256:2e290cfeccb46591df9daab8877ee805b588fe417169ca2ca5dccfcf540dbe6a",
+  "metadataDigest": "sha256:1a61e8de8b088779dd02530c3a648f9ea9c51342432b2bdaa993b9b348c6138d",
   "deploymentGroups": [
     {
       "groupId": "agnes-ng-agnes-2-5-pro-chat-completions",
@@ -181,6 +181,36 @@
       "listed": true,
       "deploymentIds": [
         "alibaba-chat-completions--qwen3.8-max-0902--default"
+      ]
+    },
+    {
+      "groupId": "alibaba-qwen4-35b-a3b-chat-completions",
+      "publicModelId": "qwen/qwen4-35b-a3b",
+      "clientDialectId": "openai.chat-completions",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "alibaba-messages--qwen4-35b-a3b--default"
+      ]
+    },
+    {
+      "groupId": "alibaba-qwen4-35b-a3b-messages",
+      "publicModelId": "qwen/qwen4-35b-a3b",
+      "clientDialectId": "anthropic.messages",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "alibaba-messages--qwen4-35b-a3b--default"
+      ]
+    },
+    {
+      "groupId": "alibaba-qwen4-35b-a3b-responses",
+      "publicModelId": "qwen/qwen4-35b-a3b",
+      "clientDialectId": "openai.responses",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "alibaba-messages--qwen4-35b-a3b--default"
       ]
     },
     {
@@ -1469,7 +1499,6 @@
         "verda-chat-completions--deepseek-4-1-flash-1017--default",
         "deepinfra-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
         "siliconflow-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
-        "deepseek-chat-completions--deepseek-flash--default",
         "baseten-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
         "coreweave-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
         "digitalocean-chat-completions--deepseek-v4.1-flash-1017--default",
@@ -1489,7 +1518,6 @@
         "verda-chat-completions--deepseek-4-1-flash-1017--default",
         "deepinfra-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
         "siliconflow-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
-        "deepseek-chat-completions--deepseek-flash--default",
         "baseten-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
         "coreweave-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
         "digitalocean-chat-completions--deepseek-v4.1-flash-1017--default",
@@ -1509,7 +1537,6 @@
         "verda-chat-completions--deepseek-4-1-flash-1017--default",
         "deepinfra-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
         "siliconflow-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
-        "deepseek-chat-completions--deepseek-flash--default",
         "baseten-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
         "coreweave-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1017--default",
         "digitalocean-chat-completions--deepseek-v4.1-flash-1017--default",
@@ -2282,6 +2309,39 @@
       "listed": true,
       "deploymentIds": [
         "deepinfra-chat-completions--Qwen/Qwen3-Coder-480B-A35B-Instruct-Turbo--default"
+      ]
+    },
+    {
+      "groupId": "deepseek-deepseek-v4-1-flash-1214-chat-completions",
+      "publicModelId": "deepseek/deepseek-v4.1-flash-1214",
+      "clientDialectId": "openai.chat-completions",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "deepseek-chat-completions--deepseek-flash--default",
+        "novita-chat-completions--deepseek/deepseek-v4.1-flash-1214--default"
+      ]
+    },
+    {
+      "groupId": "deepseek-deepseek-v4-1-flash-1214-messages",
+      "publicModelId": "deepseek/deepseek-v4.1-flash-1214",
+      "clientDialectId": "anthropic.messages",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "deepseek-chat-completions--deepseek-flash--default",
+        "novita-chat-completions--deepseek/deepseek-v4.1-flash-1214--default"
+      ]
+    },
+    {
+      "groupId": "deepseek-deepseek-v4-1-flash-1214-responses",
+      "publicModelId": "deepseek/deepseek-v4.1-flash-1214",
+      "clientDialectId": "openai.responses",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "deepseek-chat-completions--deepseek-flash--default",
+        "novita-chat-completions--deepseek/deepseek-v4.1-flash-1214--default"
       ]
     },
     {
@@ -5794,6 +5854,24 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "endpointId": "alibaba-messages--qwen4-35b-a3b",
+      "prices": {
+        "input": "0.06",
+        "output": "0.36",
+        "cachedInput": "0.003",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-13"
         }
       }
     },
@@ -10226,6 +10304,25 @@
       }
     },
     {
+      "endpointId": "novita-chat-completions--deepseek/deepseek-v4.1-flash-1214",
+      "prices": {
+        "input": "0.3",
+        "output": "1.2",
+        "cachedInput": "0.006",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://blogs.novita.ai/deepseek-v4-1-flash-1214-on-novita-ai/",
+          "retrievedAt": "2026-12-15"
+        }
+      }
+    },
+    {
       "endpointId": "novita-chat-completions--minimax/minimax-m3.1-flash",
       "prices": {
         "input": "0.15",
@@ -13534,22 +13631,6 @@
       "publicModelId": "deepseek/deepseek-v4.1-flash-1017",
       "variants": [
         {
-          "variantId": "high",
-          "effort": "high",
-          "reasoning": true,
-          "intelligenceIndex": {
-            "value": 28.7,
-            "estimated": false
-          },
-          "costPerTask": {
-            "usd": "0.456194"
-          },
-          "timePerTask": {
-            "seconds": 344.3
-          },
-          "medianAnswerOutputTokensPerSecond": 320.764593464787
-        },
-        {
           "variantId": "max",
           "effort": "max",
           "reasoning": true,
@@ -13580,6 +13661,28 @@
             "seconds": 292.4
           },
           "medianAnswerOutputTokensPerSecond": 223.485695971757
+        }
+      ]
+    },
+    {
+      "modelId": "aa-release:deepseek-v4-1-flash-1214",
+      "publicModelId": "deepseek/deepseek-v4.1-flash-1214",
+      "variants": [
+        {
+          "variantId": "max",
+          "effort": "max",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 40.6,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "0.857478"
+          },
+          "timePerTask": {
+            "seconds": 627.7
+          },
+          "medianAnswerOutputTokensPerSecond": 331.207018132296
         }
       ]
     },
@@ -16964,6 +17067,28 @@
           "costPerTask": null,
           "timePerTask": null,
           "medianAnswerOutputTokensPerSecond": 195.258738411603
+        }
+      ]
+    },
+    {
+      "modelId": "aa-release:qwen4-35b-a3b",
+      "publicModelId": "qwen/qwen4-35b-a3b",
+      "variants": [
+        {
+          "variantId": "xhigh",
+          "effort": "xhigh",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 24.7,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "0.55232"
+          },
+          "timePerTask": {
+            "seconds": 1648.1
+          },
+          "medianAnswerOutputTokensPerSecond": 124.433903559918
         }
       ]
     },

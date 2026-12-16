@@ -1,14 +1,14 @@
 {
   "schemaVersion": "sdk-provider-facts.v1",
   "revisionInputs": {
-    "runtimeDigest": "sha256:d48f91f28ebdcf5538365ee8dc90ceab1a2a69ded97c72bfd3c14e421a2128eb",
-    "catalogueRevision": "sha256:a5ed68101af702208ea57b3e7a912347817056361709afbc114e84abadc8c842",
-    "resolvedRoutersDigest": "sha256:ddb068e82b0176066779e520268de7a4b2974974cf97250999f4bf5074d256b3",
-    "reviewedSupplementDigest": "sha256:499cdf94d3e8402cc5f07a4f93cedc0d698c51241ae9157c5a96e7eefbffce5f",
+    "runtimeDigest": "sha256:73b3b9dfe34fa2796d9fccc370b7557450831aa6c9355c2aa26d6017023a9508",
+    "catalogueRevision": "sha256:69ca640d29bc97361a576b16abad0b2d966992d2c3244f64754ba0c1b1724143",
+    "resolvedRoutersDigest": "sha256:1ec51cb93fad5a0ac52d50f4dec18a2ef59cf66e1f63da6d7f4f317a20f23879",
+    "reviewedSupplementDigest": "sha256:f25ce3c7f9825b139e9a1b247b1a067e58563a3a6914e3950c1c116db200617b",
     "compatibleHostsDigest": "sha256:646b31fff9f39d6206b5527a54607348cc3d7e0011d9663c6e803cd77a4a4728",
     "staticAuthProfilesDigest": "sha256:8b6b697595b42da713f58f215f0257db86dfc9b1c9d4cffae0b2d5f0d0d65209",
     "reservedCredentialsDigest": "sha256:e7a98c2a1d6c146cb63f714d37142f8558a97113d2da3e704a77d284a24ac8c0",
-    "protocolProfilesDigest": "sha256:0ce541946f98c5bf662f1aff39124031a148e2afe280186fa2a39ae0ff6b6db8",
+    "protocolProfilesDigest": "sha256:ef4d73df331d4df58a19cf54ebb39aca8ea4a15d4310cd121e5d2a9888513855",
     "anthropicThinkingDigest": "sha256:b77ff13619a0a31a1cf27c2f4c8561500f3cdea6f91bde5745e213115d20ff4f",
     "toolFamiliesSourceDigest": "sha256:216da5cf5dd149ce9c77e62bae9c7b79866d378c89a9fd3d15b14d245c924348"
   },
@@ -1843,6 +1843,21 @@
           "source": "reasoning.output_effort_omitted",
           "target": "provider_default",
           "reason": "The model has no output_config.effort, so it gets the caller's manual thinking budget at its default output effort."
+        },
+        {
+          "code": "provider.degradation.anthropic.thinking_budget_omitted",
+          "when": {
+            "all": [
+              "reasoning.thinking_budget_omitted"
+            ]
+          },
+          "path": "$.reasoning.mode",
+          "feature": "a thinking budget beside an output effort",
+          "action": "omit",
+          "semantic": "advisory",
+          "source": "reasoning.thinking_budget_omitted",
+          "target": "anthropic.thinking.adaptive",
+          "reason": "The host refuses a thinking budget beside an output effort, so it gets adaptive thinking at the caller's effort without the budget."
         }
       ]
     },
@@ -2670,6 +2685,13 @@
     },
     {
       "providerId": "alibaba",
+      "trustedImplementationId": "alibaba.messages",
+      "origin": "https://dashscope-intl.aliyuncs.com/apps/anthropic",
+      "providerTenantId": "alibaba-default",
+      "credential": "DASHSCOPE_API_KEY"
+    },
+    {
+      "providerId": "alibaba",
       "trustedImplementationId": "alibaba.openai-compatible",
       "origin": "https://dashscope-intl.aliyuncs.com",
       "providerTenantId": "alibaba-default",
@@ -3350,6 +3372,6 @@
       "credential": "ZAI_API_KEY"
     }
   ],
-  "revision": "sha256:1392da91a838e17f83f4ac03cd7952f84ca348d0932089fdec8b25a656da9778",
-  "contentDigest": "sha256:8f8f145218fe24aede67b0195e4c667e727e8790b7b7925dcfb47803fdb9126b"
+  "revision": "sha256:143e124099814a33a0aa5403817040dcd5f80efab70d17d39dbbd689bbc07061",
+  "contentDigest": "sha256:ff85248450714309edb69a4b32a6ecc0c27d4da51b509d1d3873eb6bca513930"
 }

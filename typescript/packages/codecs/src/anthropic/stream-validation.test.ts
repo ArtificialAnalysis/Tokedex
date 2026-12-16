@@ -5,6 +5,25 @@ import { validateAnthropicStreamEvent } from './stream-validation.js';
 
 describe('Anthropic stream event validation', () => {
 
+  it('reads a message_start without stop fields as null only for a host that streams it so', () => {
+    const start = (fields: Record<string, unknown>) => ({
+      type: 'message_start',
+      message: { id: 'msg-start', type: 'message', role: 'assistant', model: 'fixture-model', content: [], ...fields, usage: { input_tokens: 1, output_tokens: 0 } },
+    });
+    const host = { streamsMessageStartWithoutStopFields: true } as const;
+    // Alibaba's Messages stream, as probed: neither field.
+    assert.doesNotThrow(() => validateAnthropicStreamEvent('message_start', start({}), host));
+    assert.doesNotThrow(() => validateAnthropicStreamEvent('message_start', start({ stop_reason: null }), host));
+    assert.doesNotThrow(() => validateAnthropicStreamEvent('message_start', start({ stop_sequence: null }), host));
+    // Anthropic's own stream always sends both as null.
+    assert.throws(() => validateAnthropicStreamEvent('message_start', start({})), /stop reason must be null/u);
+    assert.throws(() => validateAnthropicStreamEvent('message_start', start({ stop_reason: null })), /stop sequence must be null/u);
+    // A present value must still be null.
+    assert.throws(() => validateAnthropicStreamEvent('message_start', start({ stop_reason: 'end_turn' }), host), /stop reason must be null/u);
+    assert.throws(() => validateAnthropicStreamEvent('message_start', start({ stop_sequence: 'END' }), host), /stop sequence must be null/u);
+    assert.throws(() => validateAnthropicStreamEvent('message_start', start({ stop_reason: undefined }), host), /stop reason must be null/u);
+  });
+
   it('accepts official nullable usage fields and requires terminal output usage', () => {
     assert.doesNotThrow(() => validateAnthropicStreamEvent('message_start', {
       type: 'message_start',

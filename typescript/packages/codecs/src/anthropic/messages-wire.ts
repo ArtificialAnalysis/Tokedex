@@ -25,6 +25,12 @@ export interface AnthropicMessagesWire {
   readonly toolChoice?: 'ignored' | 'refused' | 'unsupported' | undefined;
   readonly parallelToolUse?: 'ignored' | undefined;
   readonly stopSequences?: 'ignored' | undefined;
+  /**
+   * Refused: the host refuses a thinking budget beside an output effort, so
+   * best effort sends adaptive thinking at that effort and reports the
+   * dropped budget. Requires adaptive thinking and an output effort.
+   */
+  readonly budgetWithEffort?: 'refused' | undefined;
 }
 
 /**

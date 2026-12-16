@@ -1,7 +1,7 @@
 {
   "authoring": {
     "catalogue": {
-      "contentDigest": "sha256:c43eb7ffede6f9421b6b15b8a2d53aff42ea0425d789b76568fc2e02aefe0c26",
+      "contentDigest": "sha256:82627a25b4335bad1be8f444cb18a2dc6c62e2ff2e1f58f73f66de911f4fcb24",
       "endpoints": [
         {
           "contextWindowTokens": 1000000,
@@ -3091,17 +3091,17 @@
           "providerId": "xai"
         }
       ],
-      "revision": "sha256:d9ac8694ba839623ede793d2a5bd6d1c29d37f160300836f17d10b4cd160753d",
+      "revision": "sha256:9de1ac3ff1aa8b7abe12bd070d0fdde4049c09afcad72584b22ecc370ace304b",
       "revisionInputs": {
         "generatorContractVersion": "provider-catalogue-generator.v1",
         "kind": "source-projection",
-        "selectorDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95",
-        "sourceSnapshotDigest": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
+        "selectorDigest": "sha256:f730a7cacd4c4a06915520f0ee8d3650b112b9859caf99769caaeefac95abc51",
+        "sourceSnapshotDigest": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b"
       },
       "schemaVersion": "catalogue.v1"
     },
     "tenantConfiguration": {
-      "contentDigest": "sha256:fc8d739f83fdaca41ca4f06d768bbe07d2d4680442a6c5ab2efae2114c407a76",
+      "contentDigest": "sha256:6c8debd23be1424898bf65bb7ff8b2ff67e90fc595758a5806c64de4ce17abcb",
       "deploymentGroups": [
         {
           "behaviorSelections": [
@@ -13454,9 +13454,9 @@
           "providerTenantId": "xai-default"
         }
       ],
-      "revision": "sha256:baf42d34161ee26044db18f5a8256add9dca2aa67a671bde452492199a05ad73",
+      "revision": "sha256:a1583b144f0681d03000b8db5045d8aabc85a0ea54e701ab671a08ab8c046733",
       "revisionInputs": {
-        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
+        "authorityRevision": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b"
       },
       "schemaVersion": "tenant-configuration.v1",
       "tenantId": "production"
@@ -13639,7 +13639,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:d29ccc760a3103556308d8616a660d469b76fb61128e0387c970217568b09542",
+    "contentDigest": "sha256:83ff4df7bb560e0655ea1f3c34df58eabd5597696eebd44a21b853778f3bf7f1",
     "deploymentGroups": [
       {
         "canonicalModelId": "aa-release:fixture-release-7",
@@ -31656,28 +31656,28 @@
         "strategySource": "reviewed"
       }
     ],
-    "revision": "sha256:8a66eb3769743c4a4272e8e8055902c8cc9b3e82978e47abcff943cf725e0f1f",
+    "revision": "sha256:0767136dfa5e66af8c035a5dfa897330d655262526ecac185fc4d63f830aa9ea",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:227a71344d8907b3cbbee9797e165e6703218a52261357e0f77c00b04d067df0",
+      "adapterRegistryDigest": "sha256:9bdf76d2efa9f46c2677e18af95557ff69f09b093efd7add5f41a87de2e25f84",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:124a85268fa424229efb60e3ba11487767291a42e372c7db3c4033b570fb555f",
-        "revision": "sha256:70e71caffb9178bb0867ed0fd0d60a79b30ad0afaa7da10b893e5663328ce379"
+        "contentDigest": "sha256:1a2872b1364fa84f7d1cce985f6ecdefdc75e53b44a098e3c7de4457de9a6e4d",
+        "revision": "sha256:fa67ae2cc9c02426ede0a54904a243aa468dfc1c5e4e5184b45bac78bcd6abb2"
       },
-      "catalogueDigest": "sha256:c43eb7ffede6f9421b6b15b8a2d53aff42ea0425d789b76568fc2e02aefe0c26",
+      "catalogueDigest": "sha256:82627a25b4335bad1be8f444cb18a2dc6c62e2ff2e1f58f73f66de911f4fcb24",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "modelGroupStrategyRegistryDigest": "sha256:5a606a4b8bcf71500f794db90088b1e5bd85bb55c5d32ca90bf41e7e1b56c789",
-      "projectionContractRegistryDigest": "sha256:d75b591a9d9839b36a3072bb09cadee25bdd76da19c0aa13233c138f2ab5b19f",
-      "reviewedSourceDigest": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef",
-      "routingStrategyRegistryDigest": "sha256:57d02a1a5b28fe3b2d09c13421bba377b96fb1514e69a0714c8659b9a79ef380",
+      "modelGroupStrategyRegistryDigest": "sha256:275b5e84e89a7dc928c84bc326e4ca4acd77cd5701634cd73bcfaa00f4eb0e95",
+      "projectionContractRegistryDigest": "sha256:caa8e4779a9018c2934fcf4981df501a1a61c97330b16a750cba572b00693ca6",
+      "reviewedSourceDigest": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b",
+      "routingStrategyRegistryDigest": "sha256:9b48ca05cfab30e727180c086918ab193ce8d63efc6468f045b568b6970b1af0",
       "schemaContractVersion": "provider-configuration-schema.v1",
-      "selectorDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95",
-      "tenantConfigurationDigest": "sha256:fc8d739f83fdaca41ca4f06d768bbe07d2d4680442a6c5ab2efae2114c407a76"
+      "selectorDigest": "sha256:f730a7cacd4c4a06915520f0ee8d3650b112b9859caf99769caaeefac95abc51",
+      "tenantConfigurationDigest": "sha256:6c8debd23be1424898bf65bb7ff8b2ff67e90fc595758a5806c64de4ce17abcb"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
   },
   "modelMetadata": {
-    "contentDigest": "sha256:e76f74843dca5f98b1240be239c4992800109502a90c3dced434fb6282af3fbc",
+    "contentDigest": "sha256:ad94cd4356a528b9e785287b60759f853b6644cb5028e39555d8a1ce375eae70",
     "endpoints": [
       {
         "endpointId": "anthropic-messages--fixture-anthropic-adaptive",
@@ -33509,18 +33509,18 @@
     "priceUnit": "usd-per-million-tokens",
     "qualityMetric": "aa-intelligence-index.v5",
     "rankingAsOf": "2026-10-16T23:59:59.999Z",
-    "revision": "sha256:c0ec6a866b833070ecbc7dff11241b9b28c002b608cd05608dbf13c9f3c47110",
+    "revision": "sha256:293e888fc8e36730c53eabc92c756dd43ca1b87103e455523daaa8c22aceb33a",
     "revisionInputs": {
       "generatorContractVersion": "model-metadata-generator.v5",
       "metadataSnapshotDigest": "sha256:665c51df2fa35f793b4e395ef4f04f4d82ffde3037f6a8a7b909eb6730af2464",
       "priceLedgerDigest": "sha256:04239cc4286b6c0f75086853f6ce6647124df1fdee119394d9325d13069fb64b",
-      "projectionDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95"
+      "projectionDigest": "sha256:f730a7cacd4c4a06915520f0ee8d3650b112b9859caf99769caaeefac95abc51"
     },
     "schemaVersion": "model-metadata.v3"
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:227a71344d8907b3cbbee9797e165e6703218a52261357e0f77c00b04d067df0",
+      "contentDigest": "sha256:9bdf76d2efa9f46c2677e18af95557ff69f09b093efd7add5f41a87de2e25f84",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -35753,6 +35753,20 @@
                   }
                 },
                 {
+                  "action": "omit",
+                  "degradationId": "omit-thinking-budget-beside-effort",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.thinking_budget_omitted"
+                  },
+                  "semanticClass": "advisory",
+                  "when": {
+                    "canonicalPath": "$.reasoning.mode",
+                    "semanticFeatureId": "advisory.reasoning-control"
+                  }
+                },
+                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -36017,6 +36031,20 @@
                   "when": {
                     "canonicalPath": "$.reasoning.effort",
                     "semanticFeatureId": "advisory.reasoning-effort"
+                  }
+                },
+                {
+                  "action": "omit",
+                  "degradationId": "omit-thinking-budget-beside-effort",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.thinking_budget_omitted"
+                  },
+                  "semanticClass": "advisory",
+                  "when": {
+                    "canonicalPath": "$.reasoning.mode",
+                    "semanticFeatureId": "advisory.reasoning-control"
                   }
                 },
                 {
@@ -36977,6 +37005,20 @@
                   "when": {
                     "canonicalPath": "$.reasoning.effort",
                     "semanticFeatureId": "advisory.reasoning-effort"
+                  }
+                },
+                {
+                  "action": "omit",
+                  "degradationId": "omit-thinking-budget-beside-effort",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.thinking_budget_omitted"
+                  },
+                  "semanticClass": "advisory",
+                  "when": {
+                    "canonicalPath": "$.reasoning.mode",
+                    "semanticFeatureId": "advisory.reasoning-control"
                   }
                 },
                 {
@@ -46476,6 +46518,20 @@
                   }
                 },
                 {
+                  "action": "omit",
+                  "degradationId": "omit-thinking-budget-beside-effort",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.thinking_budget_omitted"
+                  },
+                  "semanticClass": "advisory",
+                  "when": {
+                    "canonicalPath": "$.reasoning.mode",
+                    "semanticFeatureId": "advisory.reasoning-control"
+                  }
+                },
+                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -54136,6 +54192,20 @@
                   }
                 },
                 {
+                  "action": "omit",
+                  "degradationId": "omit-thinking-budget-beside-effort",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.thinking_budget_omitted"
+                  },
+                  "semanticClass": "advisory",
+                  "when": {
+                    "canonicalPath": "$.reasoning.mode",
+                    "semanticFeatureId": "advisory.reasoning-control"
+                  }
+                },
+                {
                   "action": "approximate",
                   "degradationId": "custom-tool-as-string-function",
                   "operationId": "chat.completions",
@@ -55984,9 +56054,9 @@
           "trustedImplementationId": "zai.openai-compatible"
         }
       ],
-      "revision": "sha256:d294b7bdbe3f8e8a48d2cc0fee8590bde97196facdd7d8e575a4bdb22af4b30b",
+      "revision": "sha256:e978697d1d9c41badb6e7a0b6b3938b9f4e076d3a1adbb904ed481c50ec46849",
       "revisionInputs": {
-        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
+        "authorityRevision": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -56945,7 +57015,7 @@
           "semanticOperationId": "responses"
         }
       ],
-      "contentDigest": "sha256:124a85268fa424229efb60e3ba11487767291a42e372c7db3c4033b570fb555f",
+      "contentDigest": "sha256:1a2872b1364fa84f7d1cce985f6ecdefdc75e53b44a098e3c7de4457de9a6e4d",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -58358,9 +58428,9 @@
           "parameterId": "reasoning.summary"
         }
       ],
-      "revision": "sha256:70e71caffb9178bb0867ed0fd0d60a79b30ad0afaa7da10b893e5663328ce379",
+      "revision": "sha256:fa67ae2cc9c02426ede0a54904a243aa468dfc1c5e4e5184b45bac78bcd6abb2",
       "revisionInputs": {
-        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
+        "authorityRevision": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -60774,10 +60844,10 @@
       ]
     },
     "modelGroupStrategy": {
-      "contentDigest": "sha256:5a606a4b8bcf71500f794db90088b1e5bd85bb55c5d32ca90bf41e7e1b56c789",
-      "revision": "sha256:4697d819486afc5146c06e24c6828f54f712e09f1c141d37386a2be6662a0401",
+      "contentDigest": "sha256:275b5e84e89a7dc928c84bc326e4ca4acd77cd5701634cd73bcfaa00f4eb0e95",
+      "revision": "sha256:d3dad9e147a540d9a5a07a945904c72044a99d46049dc2e6363ca9893af96172",
       "revisionInputs": {
-        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
+        "authorityRevision": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b"
       },
       "schemaVersion": "model-group-strategy-registry-snapshot.v1",
       "strategies": [
@@ -60863,7 +60933,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:d75b591a9d9839b36a3072bb09cadee25bdd76da19c0aa13233c138f2ab5b19f",
+      "contentDigest": "sha256:caa8e4779a9018c2934fcf4981df501a1a61c97330b16a750cba572b00693ca6",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -61108,6 +61178,7 @@
               "drop-unbound-reasoning-display",
               "approximate-adaptive-thinking-manual-budget",
               "approximate-reasoning-effort-manual-budget",
+              "omit-thinking-budget-beside-effort",
               "substitute-expired-tool-signature",
               "drop-foreign-reasoning-replay",
               "drop-document-citations",
@@ -61872,17 +61943,17 @@
           "trustedImplementationVersion": "2.0.0"
         }
       ],
-      "revision": "sha256:0b05610bbbc6d53269a821dd0ff4fcd14d0e67e85b02edbb212f968bcdc3125b",
+      "revision": "sha256:9f1e02b151d3c13b2e9f7acb5a6c94b1e871329f5c66057485b55a2e69a1fc82",
       "revisionInputs": {
-        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
+        "authorityRevision": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:57d02a1a5b28fe3b2d09c13421bba377b96fb1514e69a0714c8659b9a79ef380",
-      "revision": "sha256:8f5773ae55e65cd48c9fad1c7e4b744a68a84e308203f3802b8c1d0a37a3f720",
+      "contentDigest": "sha256:9b48ca05cfab30e727180c086918ab193ce8d63efc6468f045b568b6970b1af0",
+      "revision": "sha256:2940780c3989c745ec64ba8c3f5656163bc8dba2e21cf0edafa66c0683bd227b",
       "revisionInputs": {
-        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
+        "authorityRevision": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [

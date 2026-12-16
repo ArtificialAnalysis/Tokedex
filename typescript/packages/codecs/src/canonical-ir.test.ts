@@ -1857,6 +1857,36 @@ describe("Anthropic canonical codec", () => {
         assert.ok(findings(report).some((issue) => issue.code === "provider.constraint.anthropic.manual_thinking_forced_tool_choice"), policy);
       }
     });
+
+    it("sends a budget beside an effort as adaptive thinking at the effort to a host that refuses the pair, and reports the dropped budget", () => {
+      const BUDGET_OMITTED = "provider.degradation.anthropic.thinking_budget_omitted";
+      const takesPair: AnthropicMessagesWire = { ...MANUAL_BUDGET_AND_EFFORT, adaptiveThinking: "accepted" };
+      const refusesPair: AnthropicMessagesWire = { ...takesPair, budgetWithEffort: "refused" };
+      const decoded = (body: Record<string, unknown>): CanonicalResponseRequest => ({
+        ...decodeChatSdkRequest(decodeAnthropicPublicRequest({ model: "aa/anthropic", max_tokens: 32_000, messages: [{ role: "user", content: "reason" }], ...body }).request),
+        model: MANUAL_BUDGET_MODEL,
+      });
+      const manual: CanonicalResponseRequest = { model: MANUAL_BUDGET_MODEL, input: "reason", maxOutputTokens: 32_000, reasoning: { mode: "manual", budgetTokens: 8000, effort: "low" } };
+      // Messages ingress's paired form and a canonical manual budget with an effort are the same pair.
+      for (const pair of [decoded({ thinking: { type: "enabled", budget_tokens: 8000 }, output_config: { effort: "low" } }), manual]) {
+        const strict = analyzeAnthropicRequest(pair, ANTHROPIC_MESSAGES_PROFILE, "strict", refusesPair);
+        assert.equal(strict.fidelity, "unsupported");
+        assert.deepEqual(findings(strict).map((issue) => [issue.code, issue.path]), [[BUDGET_OMITTED, "$.reasoning.mode"]]);
+        const best = analyzeAnthropicRequest(pair, ANTHROPIC_MESSAGES_PROFILE, "best_effort", refusesPair);
+        assert.deepEqual(best.degradations.map((entry) => [entry.code, entry.path, entry.action]), [[BUDGET_OMITTED, "$.reasoning.mode", "omit"]]);
+        const wire = bestEffort(pair, refusesPair);
+        assert.deepEqual(wire["thinking"], { type: "adaptive" });
+        assert.deepEqual(wire["output_config"], { effort: "low" });
+      }
+      // A host without the fact keeps what it was sent before, unreported.
+      const pair = decoded({ thinking: { type: "enabled", budget_tokens: 8000 }, output_config: { effort: "low" } });
+      assert.deepEqual(findings(analyzeAnthropicRequest(pair, ANTHROPIC_MESSAGES_PROFILE, "strict", takesPair)), []);
+      assert.deepEqual(bestEffort(pair, takesPair), bestEffort(pair, refusesPair));
+      // A budget alone stays a manual budget, unreported.
+      const budget = decoded({ thinking: { type: "enabled", budget_tokens: 8000 } });
+      assert.deepEqual(findings(analyzeAnthropicRequest(budget, ANTHROPIC_MESSAGES_PROFILE, "strict", refusesPair)), []);
+      assert.deepEqual(bestEffort(budget, refusesPair)["thinking"], { type: "enabled", budget_tokens: 8000 });
+    });
   });
 
 

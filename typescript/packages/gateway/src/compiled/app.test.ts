@@ -5139,6 +5139,153 @@ test('a shipped Messages host approximations Group sends adaptive thinking as a 
   assert.equal(strict.calls.length, 0, 'strict sends nothing');
 });
 
+// Runs on the shipped catalogue on purpose: whether a Messages host takes
+// adaptive thinking is a reviewed wire fact, and a host may refuse a thinking
+// budget beside an effort, so adaptive thinking must not become that pair.
+test('a shipped Messages host that takes adaptive thinking gets adaptive thinking and the effort as sent, with no budget beside the effort', async () => {
+  const shipped = productionGatewayTestAuthority();
+  const original = validateCompiledProviderConfiguration(productionArtifact('compiled.v1.json'));
+  const deployments = new Map(original.deployments.map((deployment) => [deployment.deploymentId, deployment]));
+  const hosts = new Set(MESSAGES_HOSTS.map((host) => host.providerApiId));
+  const takesHigh = (member: (typeof original.deployments)[number]) => member.operations.some((operation) => operation.effectiveBehaviorBindings
+    .some((binding) => binding.parameterBindings.some((parameter) => {
+      const domain = original.parameterDomainDefinitions.find((row) => row.parameterDomainId === parameter.parameterDomainId)?.domain;
+      return parameter.parameterId === 'reasoning.effort' && domain?.kind === 'enum' && domain.values.includes('high');
+    })));
+  const adaptiveMember = (candidate: (typeof original.deploymentGroups)[number]) => candidate.deploymentIds
+    .map((id) => deployments.get(id)).find((member) => {
+      const wire = member?.native !== undefined && 'messagesWire' in member.native ? member.native.messagesWire : undefined;
+      return member !== undefined && hosts.has(member.providerApiId)
+        && wire?.adaptiveThinking === 'accepted' && wire.outputEffort === 'accepted' && takesHigh(member);
+    });
+  const groups = original.deploymentGroups.filter((candidate) => servesCalls(candidate)
+    && candidate.clientDialectId === 'anthropic.messages' && adaptiveMember(candidate) !== undefined);
+  if (groups.length === 0) throw new Error('the shipped catalogue serves no Messages Group on a Messages host whose wire takes adaptive thinking and an effort');
+  const messages = [{ role: 'user', content: 'Hi' }];
+  // Claude Code's shape: adaptive thinking with an effort.
+  for (const group of groups) {
+    const provider = providerHarness();
+    const response = await createCompiledGatewayApp(depsWithCompiledInput(provider, original, shipped)).app.request('/v1/messages', {
+      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-provider': adaptiveMember(group)!.providerId },
+      body: JSON.stringify({ model: group.publicModelId, max_tokens: 32_000, messages, thinking: { type: 'adaptive' }, output_config: { effort: 'high' } }),
+    });
+    const label = group.publicModelId;
+    assert.equal(response.status, 200, `${label}: ${await response.clone().text()}`);
+    assert.equal(provider.calls.length, 1, label);
+    assert.ok(MESSAGES_HOST_URLS.has(provider.calls[0]!.url), provider.calls[0]!.url);
+    assert.deepEqual(provider.calls[0]!.body.thinking, { type: 'adaptive' }, label);
+    assert.deepEqual(provider.calls[0]!.body.output_config, { effort: 'high' }, label);
+  }
+});
+
+// The Group's default effort applies to a request that names no reasoning, in
+// strict too, and a same-protocol member replays it as its own output effort,
+// beside an output format the request carries, on create and on count.
+test('a shipped Messages Group whose default effort differs from its host default sends it in a plain native request, and leaves reasoning the caller sent', async () => {
+  const shipped = productionGatewayTestAuthority();
+  const original = validateCompiledProviderConfiguration(productionArtifact('compiled.v1.json'));
+  const deployments = new Map(original.deployments.map((deployment) => [deployment.deploymentId, deployment]));
+  const hostDefault = (deploymentId: string, operationId: string) => deployments.get(deploymentId)?.operations
+    .find((operation) => operation.operationId === operationId)?.hostDefaultReasoningEffort;
+  const groups = original.deploymentGroups.filter((candidate) => servesCalls(candidate)
+    && candidate.clientDialectId === 'anthropic.messages' && candidate.operation.providerDialectId === 'anthropic.messages'
+    && candidate.operation.defaultReasoningEffort !== undefined
+    && candidate.deploymentIds.every((id) => {
+      const host = hostDefault(id, candidate.operation.operationId);
+      return host !== undefined && host !== candidate.operation.defaultReasoningEffort;
+    }));
+  if (groups.length === 0) throw new Error('the shipped catalogue has no same-protocol Messages Group whose default effort differs from its hosts\' defaults');
+  const send = async (group: (typeof groups)[number], controls: Record<string, unknown>, policy?: string, path = '/v1/messages') => {
+    const provider = providerHarness();
+    const response = await createCompiledGatewayApp(depsWithCompiledInput(provider, original, shipped)).app.request(path, {
+      method: 'POST', headers: { ...masterHeaders, ...(policy === undefined ? {} : { 'x-tokedex-fidelity-policy': policy }) },
+      body: JSON.stringify({ model: group.publicModelId, max_tokens: 32_000, messages: [{ role: 'user', content: 'Hi' }], ...controls }),
+    });
+    const label = `${path} ${group.publicModelId} ${JSON.stringify(controls)} ${policy ?? 'no policy'}`;
+    assert.equal(response.status, 200, `${label}: ${await response.clone().text()}`);
+    assert.equal(provider.calls.length, 1, label);
+    const report = response.headers.get('x-tokedex-fidelity-v1');
+    return { body: provider.calls[0]!.body, degradations: report === null ? [] : JSON.parse(report).degradations, label };
+  };
+  for (const group of groups) {
+    for (const policy of [undefined, 'strict', 'best_effort']) {
+      const plain = await send(group, {}, policy);
+      assert.deepEqual(plain.body.output_config, { effort: group.operation.defaultReasoningEffort }, plain.label);
+      assert.deepEqual(plain.degradations, [], plain.label);
+      const format = { type: 'json_schema', schema: { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'], additionalProperties: false } };
+      const formatted = await send(group, { output_config: { format } }, policy);
+      assert.deepEqual(formatted.body.output_config, { format, effort: group.operation.defaultReasoningEffort }, formatted.label);
+      assert.deepEqual(formatted.degradations, [], formatted.label);
+      const stated = await send(group, { output_config: { format, effort: 'low' } }, policy);
+      assert.deepEqual(stated.body.output_config, { format, effort: 'low' }, stated.label);
+      // An empty output_config names no effort either.
+      const empty = await send(group, { output_config: {} }, policy);
+      assert.deepEqual(empty.body.output_config, { effort: group.operation.defaultReasoningEffort }, empty.label);
+      // Native token counting is admitted as its create request is.
+      for (const controls of [{}, { output_config: { format } }]) {
+        const counted = await send(group, controls, policy, '/v1/messages/count_tokens');
+        assert.deepEqual(counted.body.output_config, { ...controls.output_config, effort: group.operation.defaultReasoningEffort }, counted.label);
+      }
+    }
+    for (const controls of [{ thinking: { type: 'enabled', budget_tokens: 1024 } }, { thinking: { type: 'adaptive' } }]) {
+      for (const policy of ['strict', 'best_effort']) {
+        const sent = await send(group, controls, policy);
+        assert.deepEqual(sent.body.thinking, controls.thinking, sent.label);
+        assert.equal(sent.body.output_config, undefined, sent.label);
+        assert.deepEqual(sent.degradations, [], sent.label);
+      }
+    }
+  }
+});
+
+// Kimi Code sends a thinking budget beside an effort. A host that refuses the
+// pair gets adaptive thinking at the effort, reported, and strict refuses it.
+test('a shipped Messages Group whose hosts refuse a thinking budget beside an effort sends the pair as adaptive thinking at the effort and reports the budget', async () => {
+  const shipped = productionGatewayTestAuthority();
+  const original = validateCompiledProviderConfiguration(productionArtifact('compiled.v1.json'));
+  const deployments = new Map(original.deployments.map((deployment) => [deployment.deploymentId, deployment]));
+  const refusesPair = (id: string) => {
+    const native = deployments.get(id)?.native;
+    return native !== undefined && 'messagesWire' in native && native.messagesWire.budgetWithEffort === 'refused';
+  };
+  const groups = original.deploymentGroups.filter((candidate) => servesCalls(candidate)
+    && candidate.clientDialectId === 'anthropic.messages' && candidate.deploymentIds.every(refusesPair));
+  if (groups.length === 0) throw new Error('the shipped catalogue serves no Messages Group whose hosts refuse a thinking budget beside an effort');
+  const send = async (group: (typeof groups)[number], controls: Record<string, unknown>, policy?: string) => {
+    const provider = providerHarness();
+    const response = await createCompiledGatewayApp(depsWithCompiledInput(provider, original, shipped)).app.request('/v1/messages', {
+      method: 'POST', headers: { ...masterHeaders, ...(policy === undefined ? {} : { 'x-tokedex-fidelity-policy': policy }) },
+      body: JSON.stringify({ model: group.publicModelId, max_tokens: 32_000, messages: [{ role: 'user', content: 'Hi' }], ...controls }),
+    });
+    const report = response.headers.get('x-tokedex-fidelity-v1');
+    return {
+      response, calls: provider.calls, label: `${group.publicModelId} ${JSON.stringify(controls)} ${policy ?? 'no policy'}`,
+      degradations: (report === null ? [] : JSON.parse(report).degradations as { code: string }[]).map((entry) => entry.code),
+    };
+  };
+  const pair = { thinking: { type: 'enabled', budget_tokens: 1024 }, output_config: { effort: 'high' } };
+  for (const group of groups) {
+    for (const policy of [undefined, 'best_effort']) {
+      const sent = await send(group, pair, policy);
+      assert.equal(sent.response.status, 200, `${sent.label}: ${await sent.response.clone().text()}`);
+      assert.deepEqual(sent.calls[0]!.body.thinking, { type: 'adaptive' }, sent.label);
+      assert.deepEqual(sent.calls[0]!.body.output_config, { effort: 'high' }, sent.label);
+      assert.deepEqual(sent.degradations, ['provider.degradation.anthropic.thinking_budget_omitted'], sent.label);
+    }
+    const strict = await send(group, pair, 'strict');
+    assert.equal(strict.response.status, 422, `${strict.label}: ${await strict.response.clone().text()}`);
+    assert.equal(strict.calls.length, 0, strict.label);
+    // A budget alone or adaptive thinking at an effort goes out as sent and native, in strict too.
+    for (const controls of [{ thinking: { type: 'enabled', budget_tokens: 1024 } }, { thinking: { type: 'adaptive' }, output_config: { effort: 'high' } }]) {
+      const sent = await send(group, controls, 'strict');
+      assert.equal(sent.response.status, 200, `${sent.label}: ${await sent.response.clone().text()}`);
+      assert.deepEqual(sent.calls[0]!.body.thinking, controls.thinking, sent.label);
+      assert.deepEqual(sent.calls[0]!.body.output_config, controls.output_config, sent.label);
+      assert.deepEqual(sent.degradations, [], sent.label);
+    }
+  }
+});
+
 test('a shipped Messages host Group that binds redacted reasoning hands it to a Responses client and sends it back upstream unchanged', async () => {
   const shipped = productionGatewayTestAuthority();
   const original = validateCompiledProviderConfiguration(productionArtifact('compiled.v1.json'));

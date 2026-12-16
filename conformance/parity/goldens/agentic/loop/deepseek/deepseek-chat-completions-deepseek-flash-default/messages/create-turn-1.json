@@ -12,11 +12,11 @@
           "x-tokedex-provider": "deepseek"
         },
         "body": {
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "messages": [
             {
               "role": "user",
-              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+              "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
             }
           ],
           "max_tokens": 2048,
@@ -54,15 +54,19 @@
           "id": "$identity-0",
           "type": "message",
           "role": "assistant",
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "content": [
             {
+              "type": "thinking",
+              "thinking": "We need need use lookup tool for alpha, beta in parallel. Then reply briefly. Need see results."
+            },
+            {
               "type": "text",
-              "text": "I'll look up both keys."
+              "text": ""
             },
             {
               "type": "tool_use",
-              "id": "call_00_ET_21WEElBdJWsxIlwT9bRR8943",
+              "id": "call_00_cyAGcdWpmuIlaW80SwyU7281",
               "name": "lookup",
               "input": {
                 "key": "alpha"
@@ -70,7 +74,7 @@
             },
             {
               "type": "tool_use",
-              "id": "call_01_ET_Mtwv1RwppuYRyK4qhraN6576",
+              "id": "call_01_EMel9IG7sZOQ6LpAYg2Q3135",
               "name": "lookup",
               "input": {
                 "key": "beta"
@@ -80,11 +84,11 @@
           "stop_reason": "tool_use",
           "stop_sequence": null,
           "usage": {
-            "input_tokens": 214,
-            "output_tokens": 72,
+            "input_tokens": 192,
+            "output_tokens": 87,
             "cache_read_input_tokens": 128,
             "output_tokens_details": {
-              "thinking_tokens": 0
+              "thinking_tokens": 21
             }
           }
         }
@@ -100,7 +104,7 @@
         "messages": [
           {
             "role": "user",
-            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
           }
         ],
         "max_tokens": 2048,
@@ -125,6 +129,7 @@
             }
           }
         ],
+        "reasoning_effort": "max",
         "stream": false
       },
       "headers": {
@@ -141,11 +146,15 @@
     "result": {
       "content": [
         {
-          "text": "I'll look up both keys.",
+          "thinking": "We need need use lookup tool for alpha, beta in parallel. Then reply briefly. Need see results.",
+          "type": "thinking"
+        },
+        {
+          "text": "",
           "type": "text"
         },
         {
-          "id": "call_00_ET_21WEElBdJWsxIlwT9bRR8943",
+          "id": "call_00_cyAGcdWpmuIlaW80SwyU7281",
           "input": {
             "key": "alpha"
           },
@@ -153,7 +162,7 @@
           "type": "tool_use"
         },
         {
-          "id": "call_01_ET_Mtwv1RwppuYRyK4qhraN6576",
+          "id": "call_01_EMel9IG7sZOQ6LpAYg2Q3135",
           "input": {
             "key": "beta"
           },
@@ -162,20 +171,20 @@
         }
       ],
       "id": "$identity-0",
-      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
       "role": "assistant",
       "stop_reason": "tool_use",
       "stop_sequence": null,
       "type": "message",
       "usage": {
         "cache_read_input_tokens": 128,
-        "input_tokens": 214,
-        "output_tokens": 72,
+        "input_tokens": 192,
+        "output_tokens": 87,
         "output_tokens_details": {
-          "thinking_tokens": 0
+          "thinking_tokens": 21
         }
       }
     }
   },
-  "caseDigest": "e00d2f417743f73d91a77b59f0ead136fafd2fcdfa9e46124fcabd64daa74d7b"
+  "caseDigest": "a7db3ea35b96392bdaeec86b80a8953537c8a7a44fc6f379f1ce2f4cb6e8d16e"
 }

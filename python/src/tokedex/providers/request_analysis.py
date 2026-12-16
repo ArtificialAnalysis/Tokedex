@@ -24,6 +24,7 @@ from tokedex.codecs.canonical import (
     project_flat_chat_body,
     refuse,
     refuse_closed_schema_defaults,
+    thinking_budget_omitted,
 )
 from tokedex.codecs.chat_scope import (
     chat_wire_model,
@@ -571,6 +572,8 @@ class RequestAnalysis:
                 and wire.get("adaptiveThinking") == "absent"
             ):
                 features.add("reasoning.adaptive_manual_budget")
+            if self.dialect == MESSAGES and thinking_budget_omitted(prepared, wire):
+                features.add("reasoning.thinking_budget_omitted")
         except FidelityError as error:
             if policy == "strict" and any(
                 issue.code == "provider.fidelity.google.thought_signature_replay"

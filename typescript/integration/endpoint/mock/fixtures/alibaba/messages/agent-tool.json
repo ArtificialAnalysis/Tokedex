@@ -1,0 +1,89 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "alibaba",
+  "responses": {
+    "qwen4-35b-a3b": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:8c8102e3587fb3570",
+            "thinking": "The user wants me to run `printf AA_MATRIX_TOOL_731` once via the shell tool, then reply with the output and a statement that 97 is prime.",
+            "type": "thinking"
+          },
+          {
+            "id": "toolu_ca938e07e91341c8917baceb",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Print a fixed marker string"
+            },
+            "name": "bash",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_8c8102e3587fb357",
+        "model": "qwen4-35b-a3b",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 14881
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "qwen4-35b-a3b+thinking": {
+      "body": {
+        "content": [
+          {
+            "id": "toolu_270bc0acd8ce48fea3b0ef5b",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Print AA_MATRIX_TOOL_731 to stdout"
+            },
+            "name": "Bash",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_8c8102e3587fb357",
+        "model": "qwen4-35b-a3b",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 1659
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "display": "updates",
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

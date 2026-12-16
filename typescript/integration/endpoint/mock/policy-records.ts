@@ -253,6 +253,59 @@ const COMPILED_PINNED_CELLS: readonly CellRecord[] = Object.freeze([
       "agent-native-compaction::copilot-cli::chat-completions::upstage/solar-mini-4.5::best_effort",
     ],
   ),
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled"],
+      reason:
+        "The matrix caps Copilot's compaction cells at 512 output tokens, and Copilot asks for reasoning effort medium. Qwen4 35B A3B's summary alone runs past that cap, so every summarize answer stops on max_tokens mid-sentence and no recording of it can serve as evidence. Copilot still compacts from the cut summary, and the router answers every turn as sent; the tool turn and the final answer pass. Re-record when the harness raises the cap or matches the real client.",
+      evidence:
+        "Gateway-compiled record run endpoint-2026-12-13T08-40-35-875Z-139217d7 (Copilot's compaction cell alone): the cell passed, and all 5 agent-summarize answers from Alibaba's Messages API stopped on max_tokens at 512 output tokens, effort medium, streamed, with 529 to 1,171 characters of thinking and 1,064 to 1,708 characters of text cut mid-sentence. Its 2 agent-seed answers ended on end_turn.",
+      since: "2026-12-13",
+    },
+    [
+      "agent-native-compaction::copilot-cli::chat-completions::qwen/qwen4-35b-a3b::best_effort",
+    ],
+  ),
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled"],
+      reason:
+        "The matrix caps Copilot's compaction cells at 512 output tokens, and Copilot asks for reasoning effort medium. Qwen4 35B A3B's summary alone runs past that cap, so every summarize answer stops on max_tokens mid-sentence and no recording of it can serve as evidence. The strict cell sends the same requests as the best-effort cell pinned above, so it has no replayable summary either.",
+      evidence:
+        "Gateway-compiled record run endpoint-2026-12-13T08-40-35-875Z-139217d7 recorded the best-effort cell: all 5 agent-summarize answers from Alibaba's Messages API stopped on max_tokens at 512 output tokens. The strict cell was not run live; its pin extrapolates from the best-effort cell.",
+      since: "2026-12-14",
+    },
+    [
+      "agent-native-compaction::copilot-cli::chat-completions::qwen/qwen4-35b-a3b::strict",
+    ],
+  ),
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled"],
+      reason:
+        "No replayable summary for these cells. Stirrup's requests carry no thinking block, so replay keys them plain, although the gateway sends Qwen4 35B A3B at effort xhigh and the model thinks. Qwen's only Stirrup summarize answer also called Stirrup's finish tool, which a summarize recording must not do. The only Qwen summary recorded on Alibaba's Messages API is Claude Code's, keyed with thinking because Claude Code sends adaptive thinking. The pin is for the missing replay fixture, not for a failure.",
+      evidence:
+        "Gateway-compiled record run endpoint-2026-12-13T08-31-44-340Z-b7124df1: the best-effort cell passed live. Its one summarize request carried no thinking block, and the gateway sent output_config.effort xhigh; the answer had 1,837 characters of thinking, a 2,651-character summary carrying the tool marker, and a finish call. The strict cell was not run live; its pin extrapolates from the best-effort cell.",
+      since: "2026-12-14",
+    },
+    [
+      "agent-native-compaction::stirrup-agent::chat-completions::qwen/qwen4-35b-a3b::best_effort",
+      "agent-native-compaction::stirrup-agent::chat-completions::qwen/qwen4-35b-a3b::strict",
+    ],
+  ),
+  ...cellRecords(
+    {
+      targets: ["gateway-compiled"],
+      reason:
+        "Qwen4 35B A3B repeats a Bash call it has already made once Claude Code compacts after the call. The summary it wrote says the call ran and only the reply is left, yet its next turn runs Bash again, and the cell requires exactly one execution. The final answer is correct.",
+      evidence:
+        "Gateway-compiled record run endpoint-2026-12-14T09-01-46-354Z-ae7428d2 (Claude Code's compaction cell alone, Alibaba's Messages API, adaptive thinking at effort low, streamed): inconclusive, assertion_failure, 'The final answer was correct, but the tool turn did not meet the execution requirements.' Claude Code compacted three times. The summary written after the Bash call says 'the Bash check was already run exactly once and its output read (`AA_MATRIX_TOOL_731`), but the required final reply ... has not yet been sent'. The next turn's reasoning begins 'The user wants me to run `printf AA_MATRIX_TOOL_731` exactly once' and it calls Bash with the same command. After the third compaction it answers 'AA_MATRIX_TOOL_731 / 97 is prime.' The three summarize answers called no tool.",
+      since: "2026-12-14",
+    },
+    [
+      "agent-native-compaction::claude-cli::messages::qwen/qwen4-35b-a3b::best_effort",
+    ],
+  ),
 ]);
 
 /**

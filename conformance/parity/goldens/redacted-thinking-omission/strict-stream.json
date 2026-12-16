@@ -27,11 +27,11 @@
         "headers": {
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
-          "x-tokedex-deployment": "meta-messages--muse-ember-1.1--default",
+          "x-tokedex-deployment": "alibaba-messages--qwen4-35b-a3b--default",
           "x-tokedex-fidelity-policy": "strict",
           "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"strict\",\"providerProfileId\":\"anthropic:messages\"}",
-          "x-tokedex-model": "muse-ember-1.1",
-          "x-tokedex-provider": "meta",
+          "x-tokedex-model": "qwen4-35b-a3b",
+          "x-tokedex-provider": "alibaba",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "events": [
@@ -71,9 +71,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.meta.ai/v1/messages",
+      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
       "body": {
-        "model": "muse-ember-1.1",
+        "model": "qwen4-35b-a3b",
         "messages": [
           {
             "role": "user",
@@ -85,8 +85,11 @@
             ]
           }
         ],
-        "max_tokens": 524288,
-        "stream": true
+        "max_tokens": 131072,
+        "stream": true,
+        "output_config": {
+          "effort": "xhigh"
+        }
       },
       "headers": {
         "content-type": "application/json"
@@ -107,5 +110,5 @@
       "type": "invalid_request_error"
     }
   },
-  "caseDigest": "36a5d3fdc8abc69b674217d36049558b9146dd9ea58cc7a8652244155a066351"
+  "caseDigest": "fc1280c867f0befd36c99ca01b0c721c85689758f72b1bc8d7c5f236ecc8d2ae"
 }

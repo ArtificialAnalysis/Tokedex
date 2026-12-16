@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "messages-default-effort/token-count-with-an-output-format-with-no-policy",
+  "source": "a same-protocol Messages Group whose default effort differs from its host default sends it in a plain request, in strict too > token count with an output format with no policy",
+  "authority": "differential-messages-default-effort",
+  "credentials": {
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.count_tokens",
+      "body": {
+        "model": "qwen/qwen4-35b-a3b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          }
+        ],
+        "output_config": {
+          "format": {
+            "type": "json_schema",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "ready": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "ready"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "input_tokens": 17
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "output_config": {
+        "format": {
+          "type": "json_schema",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "ready": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ready"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "effort": "xhigh"
+      }
+    }
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

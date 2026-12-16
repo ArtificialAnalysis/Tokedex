@@ -12,17 +12,18 @@
           "x-tokedex-provider": "deepseek"
         },
         "body": {
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "messages": [
             {
               "role": "user",
-              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+              "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
             },
             {
               "role": "assistant",
+              "reasoning_content": "The user wants me to look up keys \"alpha\" and \"beta\". These are independent calls, so I should make them in the same block.",
               "tool_calls": [
                 {
-                  "id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                  "id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
                   "type": "function",
                   "function": {
                     "name": "lookup",
@@ -30,7 +31,7 @@
                   }
                 },
                 {
-                  "id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                  "id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
                   "type": "function",
                   "function": {
                     "name": "lookup",
@@ -41,12 +42,12 @@
             },
             {
               "role": "tool",
-              "tool_call_id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+              "tool_call_id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
               "content": "Error: the lookup service is busy. Call lookup again with the same key."
             },
             {
               "role": "tool",
-              "tool_call_id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+              "tool_call_id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
               "content": "Error: the lookup service is busy. Call lookup again with the same key."
             }
           ],
@@ -85,20 +86,20 @@
           "x-tokedex-strategy": "routing.ordered.v1"
         },
         "body": {
-          "id": "b3ffc50d-cc53-4ad7-8820-6fdbe21a9273",
+          "id": "3d2e6221-a845-492c-8532-cacda32d2c08",
           "object": "chat.completion",
           "created": 1767225600,
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "choices": [
             {
               "index": 0,
               "message": {
                 "role": "assistant",
-                "content": null,
-                "reasoning_content": "Both errored, told to retry with same key. Retry.",
+                "content": "Both lookups returned a \"service is busy\" error asking me to retry with the same key, so I'll try again.",
+                "reasoning_content": "The service says to retry with the same key. Let me retry both.",
                 "tool_calls": [
                   {
-                    "id": "call_00_4EwMGC0g0vAM71r9ZM9h5985",
+                    "id": "call_00_4GcajqayPXheTk5WC4Ua9541",
                     "type": "function",
                     "function": {
                       "name": "lookup",
@@ -106,7 +107,7 @@
                     }
                   },
                   {
-                    "id": "call_01_xHkKBcZhIHbFIJnGAxQ19575",
+                    "id": "call_01_baZaUWbMZrO0HRySC05s5401",
                     "type": "function",
                     "function": {
                       "name": "lookup",
@@ -120,14 +121,14 @@
             }
           ],
           "usage": {
-            "prompt_tokens": 458,
-            "completion_tokens": 81,
-            "total_tokens": 539,
+            "prompt_tokens": 466,
+            "completion_tokens": 109,
+            "total_tokens": 575,
             "prompt_tokens_details": {
               "cached_tokens": 256
             },
             "completion_tokens_details": {
-              "reasoning_tokens": 15
+              "reasoning_tokens": 17
             }
           }
         }
@@ -143,14 +144,15 @@
         "messages": [
           {
             "role": "user",
-            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
           },
           {
             "role": "assistant",
             "content": null,
+            "reasoning_content": "The user wants me to look up keys \"alpha\" and \"beta\". These are independent calls, so I should make them in the same block.",
             "tool_calls": [
               {
-                "id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                "id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
                 "type": "function",
                 "function": {
                   "name": "lookup",
@@ -158,7 +160,7 @@
                 }
               },
               {
-                "id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                "id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
                 "type": "function",
                 "function": {
                   "name": "lookup",
@@ -169,12 +171,12 @@
           },
           {
             "role": "tool",
-            "tool_call_id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+            "tool_call_id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
             "content": "Error: the lookup service is busy. Call lookup again with the same key."
           },
           {
             "role": "tool",
-            "tool_call_id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+            "tool_call_id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
             "content": "Error: the lookup service is busy. Call lookup again with the same key."
           }
         ],
@@ -201,6 +203,7 @@
             }
           }
         ],
+        "reasoning_effort": "max",
         "stream": false
       },
       "headers": {
@@ -221,8 +224,8 @@
           "index": 0,
           "logprobs": null,
           "message": {
-            "content": null,
-            "reasoning_content": "Both errored, told to retry with same key. Retry.",
+            "content": "Both lookups returned a \"service is busy\" error asking me to retry with the same key, so I'll try again.",
+            "reasoning_content": "The service says to retry with the same key. Let me retry both.",
             "role": "assistant",
             "tool_calls": [
               {
@@ -230,7 +233,7 @@
                   "arguments": "{\"key\":\"alpha\"}",
                   "name": "lookup"
                 },
-                "id": "call_00_4EwMGC0g0vAM71r9ZM9h5985",
+                "id": "call_00_4GcajqayPXheTk5WC4Ua9541",
                 "type": "function"
               },
               {
@@ -238,7 +241,7 @@
                   "arguments": "{\"key\":\"beta\"}",
                   "name": "lookup"
                 },
-                "id": "call_01_xHkKBcZhIHbFIJnGAxQ19575",
+                "id": "call_01_baZaUWbMZrO0HRySC05s5401",
                 "type": "function"
               }
             ]
@@ -246,21 +249,21 @@
         }
       ],
       "created": "$clock",
-      "id": "b3ffc50d-cc53-4ad7-8820-6fdbe21a9273",
-      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "id": "3d2e6221-a845-492c-8532-cacda32d2c08",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
       "object": "chat.completion",
       "usage": {
-        "completion_tokens": 81,
+        "completion_tokens": 109,
         "completion_tokens_details": {
-          "reasoning_tokens": 15
+          "reasoning_tokens": 17
         },
-        "prompt_tokens": 458,
+        "prompt_tokens": 466,
         "prompt_tokens_details": {
           "cached_tokens": 256
         },
-        "total_tokens": 539
+        "total_tokens": 575
       }
     }
   },
-  "caseDigest": "fd7b8c2d0c92573829accd295795adca11c3352c123f1a62f8bd8c6e77b5dffc"
+  "caseDigest": "443224396ef619e41a74c52c2624aaabbfa2a2df3e11457937df4787d6dbc68a"
 }

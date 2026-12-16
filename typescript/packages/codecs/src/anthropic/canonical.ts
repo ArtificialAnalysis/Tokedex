@@ -55,7 +55,7 @@ import { messagesWireSupport, type AnthropicMessagesWire } from './messages-wire
 import { responseStatus } from '../shared/termination.js';
 import { knownAnthropicErrorType } from './errors.js';
 import { allowsEmptyAnthropicContent, validateAnthropicMessageResponse } from './response-validation.js';
-import { validateAnthropicStreamEvent } from './stream-validation.js';
+import { validateAnthropicStreamEvent, type AnthropicStreamHost } from './stream-validation.js';
 import { unsupportedPdfDetailIssues } from '../shared/file-detail.js';
 import { isImageFile, omittedFileNameIssues } from '../shared/file-name.js';
 import { refuseNonImageInImage } from '../shared/image-carrier.js';
@@ -620,10 +620,38 @@ function withAdaptiveManualBudget(request: CanonicalResponseRequest, wire: Anthr
 
 const OUTPUT_EFFORT_OMITTED_DEGRADATION = 'provider.degradation.anthropic.output_effort_omitted';
 
+const THINKING_BUDGET_OMITTED_DEGRADATION = 'provider.degradation.anthropic.thinking_budget_omitted';
+
 interface ThinkingRewrite {
   readonly request: CanonicalResponseRequest;
   readonly adaptiveBudgeted: boolean;
   readonly outputEffortOmitted: boolean;
+  /** A thinking budget beside an output effort left out for a host that refuses the pair. */
+  readonly budgetOmitted?: boolean;
+}
+
+// The output effort a request carries beside its thinking: the canonical
+// effort, or the native output effort a manual budget keeps as an option.
+function statedOutputEffort(request: CanonicalResponseRequest): unknown {
+  return request.reasoning?.effort ?? request.providerOptions?.anthropic?.outputConfig?.['effort'];
+}
+
+// A host that refuses a thinking budget beside an output effort gets adaptive
+// thinking at that effort instead, the form Messages ingress gives the pair.
+// Losing the budget is the degradation.
+function budgetBesideEffortRefused(request: CanonicalResponseRequest, wire: AnthropicMessagesWire | undefined): boolean {
+  const effort = statedOutputEffort(request);
+  return wire?.budgetWithEffort === 'refused' && request.reasoning?.budgetTokens != null
+    && typeof effort === 'string' && effort !== 'none';
+}
+
+function withAdaptiveForRefusedPair(request: CanonicalResponseRequest, wire: AnthropicMessagesWire | undefined): CanonicalResponseRequest {
+  if (!budgetBesideEffortRefused(request, wire)) return request;
+  if (messagesWireSupport(wire, 'adaptiveThinking', '$.reasoning') !== 'accepted') {
+    throw new FidelityError([{ path: '$.reasoning.budgetTokens', feature: `a thinking budget beside an output effort on "${request.model}", which takes neither the pair nor adaptive thinking`, fidelity: 'unsupported' }]);
+  }
+  const { budgetTokens: _budget, ...rest } = request.reasoning!;
+  return { ...request, reasoning: { ...rest, mode: 'adaptive' } };
 }
 
 // Messages ingress turns `enabled` + `output_config.effort` into adaptive
@@ -643,7 +671,9 @@ function withPairedManualBudget(request: CanonicalResponseRequest, wire: Anthrop
   const extensions = Object.keys(thinkingFields).length > 0 ? { ...otherExtensions, 'anthropic.messages': thinkingFields } : otherExtensions;
   const { extensions: _extensions, ...rest } = reasoning;
   const kept = { ...rest, ...(Object.keys(extensions).length > 0 ? { extensions } : {}) };
-  if (messagesWireSupport(wire, 'adaptiveThinking', '$.reasoning') === 'accepted') return { ...unchanged, request: { ...request, reasoning: kept } };
+  if (messagesWireSupport(wire, 'adaptiveThinking', '$.reasoning') === 'accepted') {
+    return { ...unchanged, request: { ...request, reasoning: kept }, budgetOmitted: wire?.budgetWithEffort === 'refused' };
+  }
   const { effort, ...manual } = kept;
   const outputEffortOmitted = effort != null && messagesWireSupport(wire, 'outputEffort', '$.reasoning') === 'absent';
   return {
@@ -659,12 +689,17 @@ function withPairedManualBudget(request: CanonicalResponseRequest, wire: Anthrop
 // grammar never pairs a budget with an effort.
 function rewriteThinking(request: CanonicalResponseRequest, wire: AnthropicMessagesWire | undefined): ThinkingRewrite {
   if (hasNativeRequestEnvelope(request)) {
-    const adaptiveBudgeted = adaptiveOnManualThinkingModel(request, wire);
-    return { request: withManualEffortBudget(withAdaptiveManualBudget(request, wire), wire), adaptiveBudgeted, outputEffortOmitted: false };
+    // The replay makes the same change to the body (see `rehydrateCompiledAnthropicRequest`).
+    const budgetOmitted = budgetBesideEffortRefused(request, wire);
+    const adapted = withAdaptiveForRefusedPair(request, wire);
+    const adaptiveBudgeted = adaptiveOnManualThinkingModel(adapted, wire);
+    return { request: withManualEffortBudget(withAdaptiveManualBudget(adapted, wire), wire), adaptiveBudgeted, outputEffortOmitted: false, budgetOmitted };
   }
   const paired = withPairedManualBudget(request, wire);
-  const adaptiveBudgeted = adaptiveOnManualThinkingModel(paired.request, wire);
-  return { ...paired, request: withManualEffortBudget(withAdaptiveManualBudget(paired.request, wire), wire), adaptiveBudgeted };
+  const budgetOmitted = paired.budgetOmitted === true || budgetBesideEffortRefused(paired.request, wire);
+  const adapted = withAdaptiveForRefusedPair(paired.request, wire);
+  const adaptiveBudgeted = adaptiveOnManualThinkingModel(adapted, wire);
+  return { ...paired, request: withManualEffortBudget(withAdaptiveManualBudget(adapted, wire), wire), adaptiveBudgeted, budgetOmitted };
 }
 
 function anthropicThinking(request: CanonicalResponseRequest, wire: AnthropicMessagesWire | undefined): AnthropicThinking | undefined {
@@ -895,8 +930,9 @@ export function analyzeAnthropicRequest(
   // approves it through the profile rule.
   let adaptiveBudgeted = false;
   let outputEffortOmitted = false;
+  let budgetOmitted: boolean | undefined = false;
   try {
-    ({ request, adaptiveBudgeted, outputEffortOmitted } = rewriteThinking(request, messagesWire));
+    ({ request, adaptiveBudgeted, outputEffortOmitted, budgetOmitted } = rewriteThinking(request, messagesWire));
   } catch (error) { if (error instanceof FidelityError) issues.push(...error.issues); else throw error; }
   if (adaptiveBudgeted) issues.push({
     code: ADAPTIVE_MANUAL_BUDGET_DEGRADATION,
@@ -913,6 +949,15 @@ export function analyzeAnthropicRequest(
     feature: `a manual thinking budget with an output effort on "${request.model}", which has no output_config.effort`,
     fidelity: 'unsupported',
     reason: 'The model has no output effort; best effort sends the caller\'s manual thinking budget without it.',
+  });
+  // Reported at the mode, as the omitted output effort is: the reasoning leaf a
+  // provider may approve, which adaptive thinking replaces the budget with.
+  if (budgetOmitted === true) issues.push({
+    code: THINKING_BUDGET_OMITTED_DEGRADATION,
+    path: '$.reasoning.mode',
+    feature: `a thinking budget beside an output effort on "${request.model}", whose host refuses the pair`,
+    fidelity: 'unsupported',
+    reason: 'The host refuses a thinking budget beside an output effort; best effort sends adaptive thinking at the effort without the budget.',
   });
   const contextCompactionMarkerWithoutState = Array.isArray(request.input) && request.input.some((item) => item.type === 'context_compaction' && item.encryptedContent === undefined);
   let sawConversationItem = false;
@@ -1063,6 +1108,7 @@ export function analyzeAnthropicRequest(
   for (const control of ignoredControls) features.add(control.signal);
   if (adaptiveBudgeted) features.add('reasoning.adaptive_manual_budget');
   if (outputEffortOmitted) features.add('reasoning.output_effort_omitted');
+  if (budgetOmitted === true) features.add('reasoning.thinking_budget_omitted');
   if (contextCompactionMarkerWithoutState) features.add('responses.context_compaction_marker');
   if (hasNonLeadingInstruction) features.add('responses.non_leading_instruction');
   const report = mergeFidelityReports(
@@ -1295,6 +1341,8 @@ interface AnthropicDecoderOptions {
 export interface AnthropicStreamDecoderOptions extends AnthropicDecoderOptions {
   /** Final usage once the stream is ready for `message_stop`. */
   readonly onUsage?: (usage: Usage) => void;
+  /** What this host's stream may leave out that Anthropic's always sends. */
+  readonly host?: AnthropicStreamHost;
 }
 
 export function createAnthropicStreamDecoder(context: ProviderIngressContext, origin: MessagesThinkingOrigin = 'anthropic', options: AnthropicStreamDecoderOptions = {}): AnthropicStreamDecoder {
@@ -1344,7 +1392,7 @@ export function createAnthropicStreamDecoder(context: ProviderIngressContext, or
   };
   return {
     decode(eventName, raw) {
-      validateAnthropicStreamEvent(eventName, raw);
+      validateAnthropicStreamEvent(eventName, raw, options.host);
       const value = object(raw, '$');
       const type = eventName ?? (typeof value['type'] === 'string' ? value['type'] : '');
       const out: ModelStreamEvent[] = [];
@@ -1645,6 +1693,13 @@ export const ANTHROPIC_MESSAGES_PROFILE: ProviderProfile = {
       path: '$.reasoning.mode', feature: 'output effort paired with a manual thinking budget', action: 'omit', semantic: 'advisory',
       source: 'reasoning.output_effort_omitted', target: 'provider_default',
       reason: 'The model has no output_config.effort, so it gets the caller\'s manual thinking budget at its default output effort.',
+    },
+    {
+      code: THINKING_BUDGET_OMITTED_DEGRADATION,
+      when: { all: ['reasoning.thinking_budget_omitted'] },
+      path: '$.reasoning.mode', feature: 'a thinking budget beside an output effort', action: 'omit', semantic: 'advisory',
+      source: 'reasoning.thinking_budget_omitted', target: 'anthropic.thinking.adaptive',
+      reason: 'The host refuses a thinking budget beside an output effort, so it gets adaptive thinking at the caller\'s effort without the budget.',
     },
   ],
 };

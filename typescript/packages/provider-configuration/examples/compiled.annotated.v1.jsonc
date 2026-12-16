@@ -54,38 +54,38 @@
     // it.
     "revisionInputs": {
       // The reviewed source snapshot behind the catalogue.
-      "reviewedSourceDigest": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef",
+      "reviewedSourceDigest": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b",
 
       // The selector that chose what the catalogue kept.
-      "selectorDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95",
+      "selectorDigest": "sha256:f730a7cacd4c4a06915520f0ee8d3650b112b9859caf99769caaeefac95abc51",
 
       // The catalogue that was compiled.
-      "catalogueDigest": "sha256:c43eb7ffede6f9421b6b15b8a2d53aff42ea0425d789b76568fc2e02aefe0c26",
+      "catalogueDigest": "sha256:82627a25b4335bad1be8f444cb18a2dc6c62e2ff2e1f58f73f66de911f4fcb24",
 
       // The tenant authoring that was compiled.
-      "tenantConfigurationDigest": "sha256:fc8d739f83fdaca41ca4f06d768bbe07d2d4680442a6c5ab2efae2114c407a76",
+      "tenantConfigurationDigest": "sha256:6c8debd23be1424898bf65bb7ff8b2ff67e90fc595758a5806c64de4ce17abcb",
 
       // The adapter registry snapshot the ceilings came from.
-      "adapterRegistryDigest": "sha256:227a71344d8907b3cbbee9797e165e6703218a52261357e0f77c00b04d067df0",
+      "adapterRegistryDigest": "sha256:9bdf76d2efa9f46c2677e18af95557ff69f09b093efd7add5f41a87de2e25f84",
 
       // The behavior registry snapshot the definitions came from.
       "behaviorContractRegistry": {
         // The registry snapshot's contentDigest, so the inlined vocabulary can be matched to its
         // source.
-        "contentDigest": "sha256:124a85268fa424229efb60e3ba11487767291a42e372c7db3c4033b570fb555f",
+        "contentDigest": "sha256:1a2872b1364fa84f7d1cce985f6ecdefdc75e53b44a098e3c7de4457de9a6e4d",
 
         // The registry snapshot's revision, the digest of its own revisionInputs.
-        "revision": "sha256:70e71caffb9178bb0867ed0fd0d60a79b30ad0afaa7da10b893e5663328ce379"
+        "revision": "sha256:fa67ae2cc9c02426ede0a54904a243aa468dfc1c5e4e5184b45bac78bcd6abb2"
       },
 
       // The projection registry snapshot the public contracts came from.
-      "projectionContractRegistryDigest": "sha256:d75b591a9d9839b36a3072bb09cadee25bdd76da19c0aa13233c138f2ab5b19f",
+      "projectionContractRegistryDigest": "sha256:caa8e4779a9018c2934fcf4981df501a1a61c97330b16a750cba572b00693ca6",
 
       // The routing registry snapshot the strategies came from.
-      "routingStrategyRegistryDigest": "sha256:57d02a1a5b28fe3b2d09c13421bba377b96fb1514e69a0714c8659b9a79ef380",
+      "routingStrategyRegistryDigest": "sha256:9b48ca05cfab30e727180c086918ab193ce8d63efc6468f045b568b6970b1af0",
 
       // The ModelGroup strategy registry snapshot; present exactly when ModelGroups are.
-      "modelGroupStrategyRegistryDigest": "sha256:5a606a4b8bcf71500f794db90088b1e5bd85bb55c5d32ca90bf41e7e1b56c789",
+      "modelGroupStrategyRegistryDigest": "sha256:275b5e84e89a7dc928c84bc326e4ca4acd77cd5701634cd73bcfaa00f4eb0e95",
 
       // The compiler contract that produced this plan.
       "compilerContractVersion": "provider-configuration-compiler.v1",
@@ -1872,11 +1872,11 @@
     },
 
     // Digest of revisionInputs alone; it changes only when the inputs change.
-    "revision": "sha256:8a66eb3769743c4a4272e8e8055902c8cc9b3e82978e47abcff943cf725e0f1f",
+    "revision": "sha256:0767136dfa5e66af8c035a5dfa897330d655262526ecac185fc4d63f830aa9ea",
 
     // Digest sealing every semantic field in this artifact; comments and formatting stay
     // deliberately outside it.
-    "contentDigest": "sha256:7de1fba581417c22a6e768b9124474e96dcad433a64e9591984ef4665d840e65"
+    "contentDigest": "sha256:0b8447a848adb12e0dfeaf4145284109417dce2661ba2c432dd8da7cd1dc1551"
   },
 
   // The five reviewed registries, each a sealed document stored verbatim. The compiled
@@ -1891,7 +1891,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
+        "authorityRevision": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b"
       },
 
       // One manifest per reviewed adapter: the widest thing that adapter can do, before any tenant
@@ -2288,11 +2288,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:d294b7bdbe3f8e8a48d2cc0fee8590bde97196facdd7d8e575a4bdb22af4b30b",
+      "revision": "sha256:e978697d1d9c41badb6e7a0b6b3938b9f4e076d3a1adbb904ed481c50ec46849",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:3922039461747b1ccf5daeb5ae95312a474e76282fc000d572b65c9f05aff503"
+      "contentDigest": "sha256:f25e1e39cb0701aca2d672c45c6e08af814b60925471c8e2e47d99839d18af7d"
     },
 
     // The behavior registry: the vocabulary
@@ -2304,7 +2304,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
+        "authorityRevision": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b"
       },
 
       // The vocabulary every binding elsewhere selects from: what a behavior means, independent of
@@ -2623,11 +2623,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:70e71caffb9178bb0867ed0fd0d60a79b30ad0afaa7da10b893e5663328ce379",
+      "revision": "sha256:fa67ae2cc9c02426ede0a54904a243aa468dfc1c5e4e5184b45bac78bcd6abb2",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:2e88602bf73a8d305a9b0150ff83c182a5fd8f7d3449a72223f398969558b27a"
+      "contentDigest": "sha256:0d6f1e1bbf6b4b667497389791949c6ca911f18d8b184e01191dc651c92e2ce3"
     },
 
     // The projection registry: each installed
@@ -2640,7 +2640,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
+        "authorityRevision": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b"
       },
 
       // One contract per installed client dialect: how it is encoded and the widest posture any
@@ -2941,11 +2941,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:0b05610bbbc6d53269a821dd0ff4fcd14d0e67e85b02edbb212f968bcdc3125b",
+      "revision": "sha256:9f1e02b151d3c13b2e9f7acb5a6c94b1e871329f5c66057485b55a2e69a1fc82",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:578490c73c883584b11a880661a307e6595475cb0ff2b6411ad24384fecbf2dc"
+      "contentDigest": "sha256:d668e21f3d92a71f838ac7c0d70cb213def53f83cf6facd9342c00e1ab816182"
     },
 
     // The routing registry: the sealed retry
@@ -2957,7 +2957,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
+        "authorityRevision": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b"
       },
 
       // The sealed retry and failover strategies; Group authoring may narrow one but never widen
@@ -3004,11 +3004,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:8f5773ae55e65cd48c9fad1c7e4b744a68a84e308203f3802b8c1d0a37a3f720",
+      "revision": "sha256:2940780c3989c745ec64ba8c3f5656163bc8dba2e21cf0edafa66c0683bd227b",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:57d02a1a5b28fe3b2d09c13421bba377b96fb1514e69a0714c8659b9a79ef380"
+      "contentDigest": "sha256:9b48ca05cfab30e727180c086918ab193ce8d63efc6468f045b568b6970b1af0"
     },
 
     // The ModelGroup strategy registry: the
@@ -3021,7 +3021,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
+        "authorityRevision": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b"
       },
 
       // The sealed cross-model selection strategies; a ModelGroup may narrow one but never widen
@@ -3132,11 +3132,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:4697d819486afc5146c06e24c6828f54f712e09f1c141d37386a2be6662a0401",
+      "revision": "sha256:d3dad9e147a540d9a5a07a945904c72044a99d46049dc2e6363ca9893af96172",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:5a606a4b8bcf71500f794db90088b1e5bd85bb55c5d32ca90bf41e7e1b56c789"
+      "contentDigest": "sha256:275b5e84e89a7dc928c84bc326e4ca4acd77cd5701634cd73bcfaa00f4eb0e95"
     }
   },
 
@@ -3160,7 +3160,7 @@
 
       // The projection contract that decided which offerings became which Endpoints
       // and variants.
-      "projectionDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95",
+      "projectionDigest": "sha256:f730a7cacd4c4a06915520f0ee8d3650b112b9859caf99769caaeefac95abc51",
 
       // Seals the full authored price history, including retired Endpoints.
       "priceLedgerDigest": "sha256:04239cc4286b6c0f75086853f6ce6647124df1fdee119394d9325d13069fb64b",
@@ -3540,11 +3540,11 @@
     ],
 
     // Digest of revisionInputs alone; it changes only when the inputs change.
-    "revision": "sha256:c0ec6a866b833070ecbc7dff11241b9b28c002b608cd05608dbf13c9f3c47110",
+    "revision": "sha256:293e888fc8e36730c53eabc92c756dd43ca1b87103e455523daaa8c22aceb33a",
 
     // Digest sealing every semantic field in this artifact; comments and formatting stay
     // deliberately outside it.
-    "contentDigest": "sha256:369683eae1d42603e7d4aaf8469d3ea34ab1dba5d54f458f1d78464656d78ea8"
+    "contentDigest": "sha256:cc15045ecb69314319df201bf4855f3c67d0d45113b5edc2176dd88d0fae14d1"
   },
 
   // The authoring documents the compiled section was compiled from, stored verbatim.
@@ -3563,10 +3563,10 @@
         "kind": "source-projection",
 
         // The reviewed source snapshot the projection read.
-        "sourceSnapshotDigest": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef",
+        "sourceSnapshotDigest": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b",
 
         // The selector that decided what the projection kept.
-        "selectorDigest": "sha256:4775ee4b66eff2224132916943807efde3553b709dd170ba7e175d237f673b95",
+        "selectorDigest": "sha256:f730a7cacd4c4a06915520f0ee8d3650b112b9859caf99769caaeefac95abc51",
 
         // The generator contract that produced this shape.
         "generatorContractVersion": "provider-catalogue-generator.v1"
@@ -3849,11 +3849,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:d9ac8694ba839623ede793d2a5bd6d1c29d37f160300836f17d10b4cd160753d",
+      "revision": "sha256:9de1ac3ff1aa8b7abe12bd070d0fdde4049c09afcad72584b22ecc370ace304b",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:615a9f7602ff182005edef62a081d043f82705a75b0c459843e918370d4598ed"
+      "contentDigest": "sha256:152c0a4232e2b8125847486f8100f74989839c618f5d6c1d9be756d7c72b6158"
     },
 
     // Tenant authoring: which accounts we
@@ -3866,7 +3866,7 @@
       // The reviewed authority this snapshot was taken from.
       "revisionInputs": {
         // The exact authority revision, so a snapshot can be traced back to its source.
-        "authorityRevision": "sha256:ffc634f46eeb95a33a1225ab401479198df4b3be943cbadd0c7eae6c1569eeef"
+        "authorityRevision": "sha256:ca8191e8b66d73ff01fee0295d3e731e7b0c41ea0134b29dade463015d44a71b"
       },
 
       // The tenant this authoring belongs to.
@@ -4586,11 +4586,11 @@
       ],
 
       // Digest of revisionInputs alone; it changes only when the inputs change.
-      "revision": "sha256:baf42d34161ee26044db18f5a8256add9dca2aa67a671bde452492199a05ad73",
+      "revision": "sha256:a1583b144f0681d03000b8db5045d8aabc85a0ea54e701ab671a08ab8c046733",
 
       // Digest sealing every semantic field in this artifact; comments and formatting stay
       // deliberately outside it.
-      "contentDigest": "sha256:fec0e56a99987d64df3f129d9b44db0d5ba14f2dccff85621ff16ef1855820f2"
+      "contentDigest": "sha256:97fb2ee7213904f1d1b037eb50f0f42830deaf9e6b5d76e49644d33c1f3472b4"
     }
   }
 }

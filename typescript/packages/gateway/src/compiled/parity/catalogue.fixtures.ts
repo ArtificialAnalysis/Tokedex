@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 
 import { compileProviderConfiguration, deriveGroupOperationFidelity, sealArtifact } from '@tokedex/provider-configuration';
 import { assertWireApprovals } from '@tokedex/provider-configuration/endpoint-native';
+import { MESSAGES_HOSTS } from '@tokedex/provider-configuration/messages-hosts';
 import { responsesHost } from '@tokedex/provider-configuration/responses-hosts';
 import { validateCompiledAuthority } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
 
@@ -29,6 +30,8 @@ export interface QualificationCell {
   readonly responsesAlias?: string;
   readonly referenceUnavailable?: string;
   readonly streamsTextWithoutLogprobs?: true;
+  /** The host's Messages stream sends `message_start` without its stop fields. */
+  readonly streamsMessageStartWithoutStopFields?: true;
 }
 
 /** A deployment operation the family leaves out, and why. */
@@ -160,6 +163,8 @@ function buildQualificationAuthority(): Qualification {
         ...(responsesAlias === undefined ? {} : { responsesAlias }),
         ...(referenceUnavailable === undefined ? {} : { referenceUnavailable }),
         ...(responsesHost(deployment.trustedImplementationId)?.streamsTextWithoutLogprobs === true ? { streamsTextWithoutLogprobs: true } : {}),
+        ...(MESSAGES_HOSTS.find((host) => host.implementationId === deployment.trustedImplementationId)?.streamsMessageStartWithoutStopFields === true
+          ? { streamsMessageStartWithoutStopFields: true } : {}),
       });
     }
   }

@@ -76,6 +76,7 @@ import {
   AnthropicSseDecodingError,
   knownAnthropicErrorType,
   validateAnthropicStreamEvent,
+  type AnthropicStreamHost,
   withAnthropicFilesApiBeta,
   type SseEvent,
 } from "@tokedex/codecs/anthropic";
@@ -185,7 +186,7 @@ const COUNT_TOKENS_FIELDS: ReadonlySet<string> = new Set([
   "output_format",
 ]);
 
-export function createCompiledAnthropicClient(opts: Omit<AnthropicOptions, 'apiKey'> & { readonly authorize: RequestAuthorizer; readonly thinkingOrigin?: MessagesThinkingOrigin; readonly providerId?: string }, requestGuard: CompiledRequestGuard) {
+export function createCompiledAnthropicClient(opts: Omit<AnthropicOptions, 'apiKey'> & { readonly authorize: RequestAuthorizer; readonly thinkingOrigin?: MessagesThinkingOrigin; readonly providerId?: string; readonly streamHost?: AnthropicStreamHost }, requestGuard: CompiledRequestGuard) {
   if (typeof opts.authorize !== 'function') throw new ConfigurationError({ kind: 'Configuration', subkind: 'InvalidConfig', message: 'Compiled requests require authorization' });
   // The gateway chose this reviewed Messages deployment itself, so it may
   // place breakpoints unless the host leaves placement to the caller; a
@@ -193,7 +194,7 @@ export function createCompiledAnthropicClient(opts: Omit<AnthropicOptions, 'apiK
   const client = createAnthropicClient({
     ...compiledClientOptions(opts, ['authorize', 'nativeTransport', 'modelPathSegments', 'baseUrl', 'headers', 'fetch', 'keepRaw', 'metadataNamespace', 'maxOutputTokens', 'messagesWire', 'anthropicVersion', 'anthropicBeta'], requestGuard),
     promptCachePlacement: opts.promptCachePlacement ?? 'automatic',
-  }, requestGuard, opts.thinkingOrigin, opts.providerId);
+  }, requestGuard, opts.thinkingOrigin, opts.providerId, opts.streamHost);
   if (opts.providerId === undefined || opts.providerId === ANTHROPIC_MESSAGES_PROFILE.provider) return client;
   // Protocol classification stays Anthropic-owned; the compiled route owns
   // which provider the successful response and any typed failure identify.
@@ -204,7 +205,7 @@ export function anthropic(opts: AnthropicOptions = {}) {
   return createAnthropicClient(opts);
 }
 
-function createAnthropicClient(opts: AnthropicOptions, requestGuard?: CompiledRequestGuard, thinkingOrigin: MessagesThinkingOrigin = 'anthropic', providerId = ANTHROPIC_MESSAGES_PROFILE.provider) {
+function createAnthropicClient(opts: AnthropicOptions, requestGuard?: CompiledRequestGuard, thinkingOrigin: MessagesThinkingOrigin = 'anthropic', providerId = ANTHROPIC_MESSAGES_PROFILE.provider, streamHost: AnthropicStreamHost = {}) {
   if (typeof opts.apiKey === "string" && opts.apiKey.trim() === "") {
     throw new ConfigurationError({
       kind: "Configuration",
@@ -609,6 +610,7 @@ function createAnthropicClient(opts: AnthropicOptions, requestGuard?: CompiledRe
       providerIngressContext(profile, request.model, anthropicCustomToolNames(request)),
       thinkingOrigin,
       {
+        host: streamHost,
         translateWebSearch: translatesAnthropicWebSearch(request, ctx.fidelity.policy),
         ...(ctx.observeUsage === undefined ? {} : { onUsage: ctx.observeUsage }),
       },

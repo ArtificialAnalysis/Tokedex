@@ -12,6 +12,7 @@ import {
   clientDialectIdForProtocol,
   compiledRoute,
   reasoningToolSelection,
+  reasoningToolChoice,
 } from "../targets/compiled-route.ts";
 import {
   FIDELITIES,
@@ -38,6 +39,7 @@ export type MatrixCell = Coordinates & {
   id: string;
   static_limitation: ReturnType<typeof staticLimitation>;
   reasoningToolEffort?: string;
+  reasoningToolAutoChoice?: true;
   reasoningToolAllowAbsentReasoning?: true;
 };
 
@@ -187,6 +189,10 @@ const CODING_AGENT_FIX_CELLS: readonly string[] = Object.freeze([
   // acquire the same members as Chat. Each has a client-specific failure.
   "agent-native-compaction::claude-cli::messages::meta-llama/llama-3.3-70b-instruct::best_effort",
   "agent-native-compaction::codex-cli::responses::meta-llama/llama-3.3-70b-instruct::best_effort",
+  // The only Messages client whose summary can record agent-summarize on
+  // Alibaba's Messages wire: Copilot's compaction cell is capped at 512 tokens.
+  // The cell itself is pinned (mock/policy-records.ts): Qwen repeats its Bash call.
+  "agent-native-compaction::claude-cli::messages::qwen/qwen4-35b-a3b::best_effort",
 ]);
 
 function representativeCell(cell: Coordinates, hostDirect: boolean) {
@@ -553,6 +559,9 @@ export function buildReasoningToolCells(
         ...cell,
         id: cellKey(cell),
         static_limitation: undefined,
+        ...(reasoningToolChoice(route) === "auto"
+          ? { reasoningToolAutoChoice: true as const }
+          : {}),
         ...(policy.effort === undefined
           ? {}
           : { reasoningToolEffort: policy.effort }),

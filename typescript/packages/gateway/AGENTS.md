@@ -47,7 +47,7 @@
 
 Store mode always runs user management; no variable turns it off.
 
-Follow the [coding agent policy](../../../AGENTS.md#coding-agent-compatibility). In `src/compiled/app.test.ts`, check the provider wire and disclosure on each eligible search route. For unsupported requests assert an actionable 422 and no incompatible dispatch, including on fallback and before a stream starts.
+Apply [capability fidelity](../../../AGENTS.md#capability-fidelity) to every inference API, including [coding agent requests](../../../AGENTS.md#coding-agent-compatibility). In `src/compiled/app.test.ts`, check the outgoing provider request and the disclosure returned to the caller for each affected capability. For hosted search, cover every eligible route. For unsupported requests assert an actionable 422 and no incompatible dispatch, including on fallback and before a stream starts.
 
 ## Tests
 

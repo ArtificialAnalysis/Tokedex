@@ -504,6 +504,10 @@ const richProviders = {
     credential: ['authorization', 'Bearer synthetic-baseten-key'],
     create: (_cell, fetch) => anthropic({ baseUrl: 'https://inference.baseten.co', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-baseten-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 131_000, fetch }),
   },
+  'alibaba.messages': {
+    credential: ['authorization', 'Bearer synthetic-dashscope-key'],
+    create: (_cell, fetch) => anthropic({ baseUrl: 'https://dashscope-intl.aliyuncs.com/apps/anthropic', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-dashscope-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 131_072, fetch }),
+  },
   'verda.messages': {
     credential: ['authorization', 'Bearer synthetic-verda-key'],
     create: (_cell, fetch) => anthropic({ baseUrl: 'https://inference.verda.com', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-verda-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 131_072, fetch }),

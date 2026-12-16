@@ -4,17 +4,8 @@
   "source": "a forced tool choice reaches a member that reasons only without one at best effort with effort none, and is refused there under strict > strict create on the member",
   "authority": "differential-forced-choice-effort",
   "credentials": {
-    "BASETEN_API_KEY": "obvious-offline-fixture-key",
-    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
-    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
-    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
-    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
-    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
-    "NOVITA_API_KEY": "obvious-offline-fixture-key",
-    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
-    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
-    "VERDA_API_KEY": "obvious-offline-fixture-key"
+    "NOVITA_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -23,7 +14,7 @@
     {
       "operation": "chat.completions.create",
       "body": {
-        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
         "messages": [
           {
             "role": "user",
