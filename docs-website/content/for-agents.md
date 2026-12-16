@@ -66,7 +66,7 @@ Follow these steps when a person asks you to run Tokedex for them. Rules:
 
    If it fails and the file is missing or empty, find the key named `my-laptop` in `tdx api-keys list --profile agent-setup`, revoke it with `tdx api-keys revoke --profile agent-setup --id <id>`, then create one with a new name and file.
 
-7. Connect the person's app or coding agent. For an app, follow [Connect an app](/gateway/connect-your-app) with `export TOKEDEX_API_KEY="$(cat ~/.config/tokedex/api.key)"`. For a coding agent, the person uses **Connect your coding agent** on **Home** ([Connect a coding agent](/gateway/coding-agents)).
+7. Connect the person's app or coding agent. For an app, follow [Connect an app](/gateway/connect-your-app) with `export TOKEDEX_API_KEY="$(cat ~/.config/tokedex/api.key)"`. For a coding agent, the person uses **Connect your coding agent** on **Home** ([Connect a coding agent](/gateway/coding-agents)). For Codex, prefer native cached and live search. Explain that translated search can send public queries and incur fees. Get the person’s agreement before disabling search.
 
 8. Check the setup with `tdx doctor --profile agent-setup`. Then write a fresh header file and list the model IDs the key can call:
 
@@ -216,7 +216,7 @@ curl -s http://127.0.0.1:4000/v1/chat/completions \
 
 `"allowedModels":null` lets the key call every model its workspace allows. The master key works on `/control` and the dashboard, never on `/v1`.
 
-When someone wants to compare models on their own tasks, point them to **Compare in Optima** in the dashboard’s [Models & Routing](/gateway/models#routers) page. To turn a captured request into a benchmark task, choose **Add task in Optima** in [Observability](/gateway/requests-and-sessions). Review one user message and any optional fields, then choose **Send to Optima**.
+When someone wants to compare models on their own tasks, point them to **Compare in Optima** in the dashboard’s [Models & Routing](/gateway/models#routers) page. To turn a captured request into a benchmark task, choose **Create benchmark in Optima** in [Observability](/gateway/requests-and-sessions). Review one user message and any optional fields, then choose **Send to Optima**.
 
 ## Quickstart — CLI
 

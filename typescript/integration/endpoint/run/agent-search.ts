@@ -177,8 +177,8 @@ function messagesEvidence(content: Frame[]) {
   let officialSource = false;
   const urls: string[] = [];
   for (const block of content) {
-    // Claude passes the text after the last server result to the parent.
-    // An earlier citation cannot vouch for a later, uncited answer.
+    // Claude returns the whole transcript, but an earlier citation cannot
+    // vouch for a later, uncited answer.
     if (
       block.type === "web_search_tool_result" ||
       block.type === "server_tool_use"

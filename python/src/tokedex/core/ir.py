@@ -71,6 +71,7 @@ from tokedex.core._ir_validation import (
     validate,
 )
 
+ReasoningEffort: TypeAlias = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 FidelityPolicy: TypeAlias = Literal["strict", "best_effort"]
 Fidelity: TypeAlias = Literal["native", "lossless_transform", "lossy_transform", "unsupported"]
 FidelityPhase: TypeAlias = Literal["request", "response"]
@@ -149,6 +150,23 @@ class PromptCacheBreakpoint(_Value):
     extensions: dict[str, dict[str, Any]] | None = None
 
 
+class FidelityReasoningSettings(_Value):
+    """Reasoning controls that can be disclosed without exposing request content."""
+
+    mode: Literal["standard", "pro", "manual", "adaptive", "disabled"] | None = None
+    effort: ReasoningEffort | int | float | None = None
+    budget_tokens: int | float | None = None
+    summary: Literal["auto", "concise", "detailed"] | None = None
+    display: Literal["summarized", "omitted"] | None = None
+
+
+class FidelityReasoningChange(_Value):
+    """The caller's settings and those the selected route can send."""
+
+    requested: FidelityReasoningSettings
+    effective: FidelityReasoningSettings
+
+
 class FidelityDegradation(_Value):
     """One recorded loss when a request or response is mapped to a provider: the feature, its path,
     the action taken (omit, approximate, serialize and so on) and the reason.
@@ -160,6 +178,7 @@ class FidelityDegradation(_Value):
     action: Literal["omit", "approximate", "provider_default", "forward_unhonoured", "serialize"]
     source: str
     target: str | None = None
+    reasoning: FidelityReasoningChange | None = None
     reason: str
     related_paths: list[str] | None = None
     provider_profile_id: str | None = None
@@ -1128,6 +1147,9 @@ __all__ = [
     "FidelityPhase",
     "Fidelity",
     "FidelityDegradation",
+    "FidelityReasoningSettings",
+    "FidelityReasoningChange",
+    "ReasoningEffort",
     "FidelityIssue",
     "FidelityDecision",
     "FidelityError",

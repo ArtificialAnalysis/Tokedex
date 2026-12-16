@@ -445,10 +445,20 @@ function expectedPublicReason(
     (rule) =>
       rule.publicReason !== undefined &&
       matchesRule(row, rule, "compiled", row.target_kind) &&
-      (rule.requireStatus === false ||
-        rejectionStatus(row) === (rule.status ?? 422)) &&
+      (rule.unservedOnly
+        ? row.provider_dispatched === false &&
+          row.proxy_error_code === UNSUPPORTED_REQUEST_REASON &&
+          unserved(row, {
+            ...rule,
+            paths: issuePaths(rule.reasonFragments?.join(" ")),
+          })
+        : rule.requireStatus === false ||
+          rejectionStatus(row) === (rule.status ?? 422)) &&
       (rule.reasonFragments ?? []).every((fragment) =>
-        String(row.reason).includes(fragment),
+        (rule.unservedOnly
+          ? modelAnswers(row)[0]?.error_body
+          : String(row.reason)
+        )?.includes(fragment),
       ),
   )?.publicReason;
 }

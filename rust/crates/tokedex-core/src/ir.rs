@@ -88,7 +88,7 @@ pub enum Fidelity {
     Unsupported,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FidelityIssue {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -114,9 +114,47 @@ pub enum FidelityDegradationAction {
     Serialize,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// Closed modes safe to disclose in a report. Request extensions stay private.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FidelityReasoningMode {
+    Standard,
+    Pro,
+    Manual,
+    Adaptive,
+    Disabled,
+}
+
+/// The known reasoning settings. An omitted control has no reported value.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FidelityReasoningSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<FidelityReasoningMode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<ReasoningEffort>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget_tokens: Option<serde_json::Number>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<ReasoningSummary>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display: Option<ReasoningDisplay>,
+}
+
+/// Reasoning requested by the caller and admitted on the selected route.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FidelityReasoningChange {
+    pub requested: FidelityReasoningSettings,
+    pub effective: FidelityReasoningSettings,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FidelityDegradation {
+    /// Validated controls on each side of a reasoning change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning: Option<Box<FidelityReasoningChange>>,
     pub code: String,
     pub path: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -131,7 +169,7 @@ pub struct FidelityDegradation {
     pub provider_profile_id: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FidelityDecision {
     pub policy: FidelityPolicy,

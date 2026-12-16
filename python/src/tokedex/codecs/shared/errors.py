@@ -193,6 +193,34 @@ def known_anthropic_error_type(value: object) -> str | None:
     return value if isinstance(value, str) and value in _ANTHROPIC_ERROR_TYPES else None
 
 
+# The HTTP status each Messages `error.type` is documented with
+# (https://platform.claude.com/docs/en/api/errors).
+_ANTHROPIC_ERROR_TYPE_STATUS: dict[str, int] = {
+    "invalid_request_error": 400,
+    "authentication_error": 401,
+    "billing_error": 402,
+    "permission_error": 403,
+    "not_found_error": 404,
+    "request_too_large": 413,
+    "rate_limit_error": 429,
+    "api_error": 500,
+    "conflict_error": 409,
+    "timeout_error": 504,
+    "overloaded_error": 529,
+}
+
+
+def anthropic_stream_failure(code: object) -> dict[str, Any] | None:
+    """A stream error event's documented type as the failure its HTTP status would be."""
+    if not isinstance(code, str) or code not in _ANTHROPIC_ERROR_TYPE_STATUS:
+        return None
+    return {
+        "subkind": _ANTHROPIC_ERROR_TYPES[code],
+        "status_code": _ANTHROPIC_ERROR_TYPE_STATUS[code],
+        "provider_type": code,
+    }
+
+
 def classify_protocol_http_status(
     status: int,
     dialect: str,

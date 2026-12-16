@@ -1025,3 +1025,49 @@ async def test_native_extra_body_cannot_override_delivery_mode(streaming: bool) 
                         extra_body={"stream": True},
                     )
     assert sent == []
+
+
+@pytest.mark.parametrize("failed", [False, True])
+async def test_gateway_messages_search_blocks_round_trip(failed: bool) -> None:
+    url = "https://example.org/rfc"
+    result = (
+        {"type": "web_search_tool_result_error", "error_code": "unavailable"}
+        if failed
+        else [{"type": "web_search_result", "url": url, "title": "RFC", "encrypted_content": ""}]
+    )
+    blocks = [
+        {"type": "server_tool_use", "id": "s", "name": "web_search", "input": {"query": "RFC"}},
+        {"type": "web_search_tool_result", "tool_use_id": "s", "content": result},
+        {"type": "text", "text": "Answer"},
+    ]
+
+    def gateway(request: httpx2.Request) -> httpx2.Response:
+        assert json.loads(request.content)["tools"] == [
+            {"type": "web_search_20250305", "name": "web_search"}
+        ]
+        return httpx2.Response(
+            200,
+            json={
+                "id": "msg",
+                "type": "message",
+                "model": "fixture",
+                "role": "assistant",
+                "content": blocks,
+                "stop_reason": "end_turn",
+                "stop_sequence": None,
+                "usage": {"input_tokens": 1, "output_tokens": 2},
+            },
+        )
+
+    async with (
+        httpx2.AsyncClient(transport=httpx2.MockTransport(gateway)) as http,
+        AsyncRouter(
+            base_url="https://gateway.example", api_key="fixture", http_client=http
+        ) as router,
+    ):
+        response = await router.messages.create(
+            model="fixture",
+            messages=[{"role": "user", "content": "Search"}],
+            tools=[{"type": "web_search_20250305", "name": "web_search"}],
+        )
+        assert response.model_dump(by_alias=True, exclude_unset=True)["content"] == blocks

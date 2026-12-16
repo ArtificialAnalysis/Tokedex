@@ -230,6 +230,9 @@ async def test_reviewed_tools_effort_pin_precedes_domain_admission(
                 assert decision.policy == "best_effort" and decision.fidelity == "lossy_transform"
                 assert len(decision.degradations) == 1
                 loss = decision.degradations[0]
+                assert loss.reasoning is not None
+                assert loss.reasoning.requested.effort == effort
+                assert loss.reasoning.effective.effort == "none"
                 assert (loss.code, loss.path, loss.action, loss.source, loss.target) == (
                     CODE,
                     "$.reasoning.effort",

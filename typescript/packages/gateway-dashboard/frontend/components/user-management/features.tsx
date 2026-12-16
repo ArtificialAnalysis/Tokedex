@@ -273,7 +273,7 @@ export function UserManagementProvider({ session, theme, children }: { session: 
       async keyCatalogue(keyId) {
         const [rows, efforts] = await Promise.all([
           catalogue(),
-          request(controlRequests.keySetupEfforts(keyId)).then(parseKeySetupEfforts, () => []),
+          request(controlRequests.keySetupEfforts(keyId)).then(parseKeySetupEfforts, () => null),
         ]);
         return withKeySetupEfforts(rows, efforts);
       },

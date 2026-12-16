@@ -141,13 +141,12 @@ export class AnthropicSearches {
       try { input = JSON.parse(inputJson); } catch { throw new TypeError('Anthropic web search input is not JSON'); }
     }
     const data = object(input, 'Anthropic web search input');
-    if (this.source === 'history') {
-      this.#actions.set(id, { type: 'search', ...searchInput({ type: 'search', ...data }) });
-    } else {
-      const query = string(data['query'], 'Anthropic web search query');
-      if (!query.trim()) throw new TypeError('Missing Anthropic web search query');
-      this.#actions.set(id, { type: 'search', query });
+    const action = searchInput({ type: 'search', ...data });
+    if (this.source === 'provider' && (action['type'] !== undefined
+      || (action['query'] === undefined && !(Array.isArray(action['queries']) && action['queries'].length > 0)))) {
+      throw new TypeError('Missing Anthropic web search query');
     }
+    this.#actions.set(id, { type: 'search', ...action });
     this.#seen.add(id);
   }
 

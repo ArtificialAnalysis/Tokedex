@@ -51,7 +51,13 @@ for (const surface of SURFACES) {
       assert.equal(rejected.ok, false);
       assert.equal(rejected.requests.length, 0);
       for (const stream of [false, true]) {
-        const fixture = stream ? { text: `data: ${JSON.stringify(json)}\n\n` } : { json };
+        // The server tool can report a prompt-only total after generating its query.
+        const frames = [
+          { usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 1, totalTokenCount: 4 } },
+          { usageMetadata: { promptTokenCount: 3, totalTokenCount: 3 } },
+          json,
+        ];
+        const fixture = stream ? { text: frames.map(frame => `data: ${JSON.stringify(frame)}\n\n`).join('') } : { json };
         const output = await run(stream ? 'native.responses.stream' : 'native.responses.create', 'best_effort', [fixture]);
         assert.equal(output.ok, true, JSON.stringify(output.error));
         assert.equal(output.requests.length, 1);

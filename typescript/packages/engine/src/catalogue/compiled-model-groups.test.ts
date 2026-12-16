@@ -3552,47 +3552,40 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
   const canonical = (effort: string, fidelity: 'strict' | 'best_effort') => ({ model: 'test/effort', input: 'Hi', reasoning: { effort }, fidelity }) as CanonicalResponseRequest;
   const effortDrop = (decision: FidelityDecision) => decision.degradations.filter((degradation) => degradation.path === '$.reasoning.effort').map(({ code }) => code.endsWith('.reasoning_effort_omitted'));
   // No model is scored with reasoning off, and A, which accepts none, is ranked nowhere for it.
-  const STATED: readonly { readonly name: string; readonly dialect: Dialect; readonly models: readonly string[]; readonly table: Table; readonly request: (fidelity: 'strict' | 'best_effort') => CanonicalResponseRequest; readonly drop?: string; readonly served: string; readonly sent: unknown; readonly offered: readonly string[] }[] = [
+  const STATED: readonly { readonly name: string; readonly dialect: Dialect; readonly models: readonly string[]; readonly table: Table; readonly request: (fidelity: 'strict' | 'best_effort') => CanonicalResponseRequest; readonly drop?: string; readonly offered: readonly string[] }[] = [
     { name: 'Responses none', dialect: 'openai.responses', models: [A, OFF_FALLBACK.C], table: { [A]: { high: 60, max: 70 }, [OFF_FALLBACK.C]: { default: 50 } },
-      request: (fidelity) => canonical('none', fidelity), served: OFF_FALLBACK.C, sent: undefined, offered: ['high', 'max'] },
+      request: (fidelity) => canonical('none', fidelity), offered: ['high', 'max'] },
     { name: 'Messages thinking disabled', dialect: 'anthropic.messages', models: [A, R], table: { [A]: { high: 60, max: 70 }, [R]: { low: 10, high: 50, max: 90 } },
-      request: (fidelity) => ({ ...messages({ thinking: { type: 'disabled' } }), fidelity }), served: R, sent: 'high', offered: ['low', 'high', 'max'] },
+      request: (fidelity) => ({ ...messages({ thinking: { type: 'disabled' } }), fidelity }), offered: ['low', 'high', 'max'] },
     { name: 'Chat none', dialect: 'openai.chat-completions', models: [A, X], table: { [A]: { high: 60, max: 70 }, [X]: { low: 30, high: 40 } },
-      request: (fidelity) => canonical('none', fidelity), drop: X, served: X, sent: 'high', offered: ['low', 'high', 'max'] },
+      request: (fidelity) => canonical('none', fidelity), drop: X, offered: ['low', 'high', 'max'] },
   ];
 
-  for (const entry of STATED) it(`at best effort, serves ${entry.name}, which no ranked member can be sent, through the no-effort slot with the drop disclosed, and does not advertise none`, async () => {
-    const run = await statedRun(entry.dialect, entry.models, entry.table, entry.request('best_effort'), entry.drop);
-    assert.equal(run.error, undefined, String(run.error));
-    assert.deepEqual(run.order, [testModelId(entry.served)], 'A has no score with reasoning off, so it stays out');
-    assert.equal(run.provider.calls.length, 1);
-    const call = run.provider.calls[0]!;
-    assert.equal(sentEffort(call) ?? sentReasoning(call)?.effort, entry.sent, 'the best accepted effort, or none without an effort domain');
-    assert.deepEqual(run.decisions.map(effortDrop), [[true]], 'the effort drop is disclosed');
-    assert.deepEqual(run.decisions.map(selectedEffort), [entry.sent === undefined ? [] : [['$.reasoning.effort', 'native', entry.sent]]]);
-    assert.deepEqual(run.decisions.map(noted), [entry.sent === undefined]);
-    assert.deepEqual(run.offered, entry.offered, 'serving none this way does not advertise it');
-  });
-
-  for (const entry of STATED) it(`under strict, refuses ${entry.name} with the group refusal naming the offered efforts`, async () => {
-    const run = await statedRun(entry.dialect, entry.models, entry.table, entry.request('strict'), entry.drop);
+  for (const entry of STATED) for (const fidelity of ['strict', 'best_effort'] as const) it(`under ${fidelity}, refuses ${entry.name} when no member ranks with thinking off`, async () => {
+    const run = await statedRun(entry.dialect, entry.models, entry.table, entry.request(fidelity), entry.drop);
     assert.ok(run.error instanceof CompiledGroupError && run.error.kind === 'UnsupportedRequest' && run.error.publicReason === 'reasoning-effort-value-unadmitted'
       && JSON.stringify(run.error.publicValues) === JSON.stringify(entry.offered) && !run.error.publicFieldOmitted, String(run.error));
     assert.deepEqual(run.order, [], 'refused while ranking, before any member is admitted');
     assert.deepEqual(run.provider.calls, []);
   });
 
-  it('answers a member\'s own refusal, not a slot member\'s effort refusal, when the member it falls back to refuses the request for something else', async () => {
-    // R, ranked with reasoning off and authored first, cannot be sent none. B, given a reviewed drop, drops none and ranks at high,
-    // which its member serves only approximately, so it refuses that effort the router chose.
+  it('never reranks an unscored fallback at a positive effort when the off slot fails', async () => {
     const B = 'fixture/fixture-anthropic-manual-budget';
     const run = await statedRun('openai.chat-completions', [R, B], { [R]: { off: 50 }, [B]: { low: 30, high: 40 } }, canonical('none', 'best_effort'), B);
-    assert.deepEqual(run.order, [R, B].map(testModelId));
-    assert.ok(run.error instanceof CompiledGroupError && run.error.publicReason === undefined, String(run.error));
-    assert.match(String(run.error), /has no member admitting the complete request/);
+    assert.deepEqual(run.order, [testModelId(R)]);
+    assert.ok(run.error instanceof CompiledGroupError && run.error.publicReason === 'reasoning-effort-value-unadmitted', String(run.error));
     assert.deepEqual(run.provider.calls, []);
   });
 
+
+  for (const fidelity of ['strict', 'best_effort'] as const) it(`keeps thinking disabled across a retry past an incompatible member under ${fidelity}`, async () => {
+    const provider = harness({ [UPSTREAM[A]!]: () => status(503) });
+    const modelMetadata = scores({ [A]: { off: 80 }, [X]: { off: 70, high: 99 }, [D]: { off: 60 } });
+    await engine(group([A, X, D]), provider.fetchImpl, { modelMetadata }).respond(target, canonical('none', fidelity), context());
+    assert.deepEqual(provider.models(), [UPSTREAM[A], UPSTREAM[D]]);
+    assert.deepEqual(provider.calls[0]!.body['thinking'], { type: 'disabled' });
+    assert.equal(sentEffort(provider.calls[1]!), 'none');
+  });
 
   it('counts a strict-only member ranked in the slot that keeps the stated effort as serving it, adding no candidate that would drop it', async () => {
     // A's Chat candidate is strict-only and takes none; X, given the reviewed drop, would drop it at its high 40.
@@ -3612,8 +3605,7 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
     assert.deepEqual(run.provider.calls, []);
   });
 
-  it('sends a pinned follow-up the effort its first turn was sent when no ranked member can serve the stated effort, with the same disclosures', async () => {
-    // R's Responses candidate, given the reviewed drop, drops none; A takes none but has no reasoning-off score.
+  it('rejects an off request pinned to a previous turn with only positive scores', async () => {
     const authority = withReviewedDrop(group([A, R], undefined, ['openai.responses']), R, 'openai.responses', '$.reasoning.effort', R);
     const provider = harness();
     const compiled = engine(authority.plan, provider.fetchImpl, { modelMetadata: scores({ [A]: { high: 60, max: 70 }, [R]: { low: 30, max: 50 } }),
@@ -3621,15 +3613,13 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
     const at = address('openai.responses', 'test/effort');
     const decisions: FidelityDecision[] = [];
     let receipt: CompiledServingReceipt | undefined;
-    await compiled.respond(at, canonical('none', 'best_effort'), context({
+    await compiled.respond(at, canonical('high', 'best_effort'), context({
       onServingReceipt: (value: CompiledServingReceipt) => { receipt = value; }, onFidelityDecision: (decision: FidelityDecision) => { decisions.push(decision); },
     }));
     assert.ok(receipt);
-    await compiled.respond(at, canonical('none', 'best_effort'), context({ requiredServingReceipt: receipt, onFidelityDecision: (decision: FidelityDecision) => { decisions.push(decision); } }));
-    assert.deepEqual(provider.models(), [UPSTREAM[R], UPSTREAM[R]]);
-    assert.deepEqual(provider.calls.map((call) => sentEffort(call) ?? sentReasoning(call)?.effort), ['max', 'max']);
-    assert.deepEqual(decisions.map(effortDrop), [[true], [true]]);
-    assert.deepEqual(decisions.map(selectedEffort), [[['$.reasoning.effort', 'native', 'max']], [['$.reasoning.effort', 'native', 'max']]]);
+    await assert.rejects(compiled.respond(at, canonical('none', 'best_effort'), context({ requiredServingReceipt: receipt })));
+    assert.equal(provider.calls.length, 1);
+    assert.deepEqual(decisions.map(effortDrop), [[]]);
   });
 
   it('serves minimal at best effort through the member that drops it, as its slot already ranked it, and refuses it under strict with the group refusal', async () => {

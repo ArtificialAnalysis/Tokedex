@@ -216,8 +216,8 @@ pub(super) fn additional_declarations(
     Ok(())
 }
 
-/// Normalize one automatic, unrestricted Responses declaration on the selected
-/// member. Keep it visible to tool limits, fidelity admission and dispatch.
+/// Admit visible history and any current declaration on the selected member.
+/// Keep declarations visible to tool limits, fidelity admission and dispatch.
 pub(super) fn translate_search(
     request: &mut Value,
     target: &Target,
@@ -225,38 +225,104 @@ pub(super) fn translate_search(
     decisions: &[Value],
 ) -> Result<Option<FidelityDegradation>, RouterError> {
     let responses = target.group["clientDialectId"] == "openai.responses";
-    if responses && operation["providerDialectId"] == "openai.responses" {
+    let client = target.group["clientDialectId"].as_str().unwrap_or_default();
+    let dialect = operation["providerDialectId"].as_str().unwrap_or_default();
+    if responses
+        && dialect == "openai.responses"
+        && !decisions.iter().any(|d| {
+            d["clientDialectId"] == client
+                && d["degradationId"]
+                    .as_str()
+                    .is_some_and(|id| id.starts_with("translate-hosted-web-search"))
+        })
+    {
         return Ok(None);
     }
     let Some(path) = hosted_search_path(request) else {
         return Ok(None);
     };
     let refuse = || unsupported(&path, UNSUPPORTED_SEARCH);
-    if !responses
-        || target.custom.is_some()
-        || operation["providerDialectId"] != "google.generate-content"
-        || operation["requestContractId"] != "google.generate-content.request.v2"
+    if target.custom.is_none()
+        && client == dialect
+        && dialect == "google.generate-content"
+        && request["tools"]
+            .as_array()
+            .is_some_and(|t| t.iter().filter(|v| native_google(v)).count() == 1)
+    {
+        let mut residual = request.clone();
+        residual["tools"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|t| !native_google(t));
+        return if hosted_search_path(&residual).is_none() {
+            Ok(None)
+        } else {
+            Err(refuse())
+        };
+    }
+    let named_search = client == "anthropic.messages"
+        && client == dialect
+        && request["toolChoice"] == json!({"type":"web_search"})
+        && target.deployment["native"]["messagesWire"]["toolChoice"].is_null();
+    if target.custom.is_some()
+        || !matches!(
+            dialect,
+            "openai.responses"
+                | "openai.chat-completions"
+                | "anthropic.messages"
+                | "google.generate-content"
+        )
+        || dialect == "google.generate-content"
+            && operation["requestContractId"] != "google.generate-content.request.v2"
         || request["fidelity"] != "best_effort"
-        || !request["toolChoice"].is_null() && request["toolChoice"] != "auto"
+        || !request["toolChoice"].is_null() && request["toolChoice"] != "auto" && !named_search
         || !request["maxToolCalls"].is_null()
     {
         return Err(refuse());
     }
-    let tools = request["tools"].as_array().ok_or_else(refuse)?;
+    let tools = request["tools"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default();
     let mut searches = tools.iter().enumerate().filter(|(_, tool)| {
         matches!(
             tool["type"].as_str(),
             Some("web_search" | "web_search_preview")
         )
     });
-    let (index, tool) = searches.next().ok_or_else(refuse)?;
-    let cached = tool
-        == &json!({"type":"web_search","extensions":{"openai.responses":{"external_web_access":false}}});
+    let declaration = searches.next();
+    let tool = declaration.map_or(&Value::Null, |(_, tool)| tool);
+    let cached = responses
+        && tool
+            == &json!({"type":"web_search","extensions":{"openai.responses":{"external_web_access":false}}});
+    let explicit_live = responses
+        && tool
+            == &json!({"type":"web_search","extensions":{"openai.responses":{"external_web_access":true}}});
+    let messages = client == "anthropic.messages"
+        && dialect == client
+        && tool["type"] == "web_search"
+        && tool.as_object().is_some_and(|obj| obj.len() == 2)
+        && tool["extensions"]
+            .as_object()
+            .is_some_and(|obj| obj.len() == 1)
+        && tool["extensions"][client].as_object().is_some_and(|obj| {
+            obj.keys().all(|k| {
+                matches!(
+                    k.as_str(),
+                    "max_uses" | "allowed_domains" | "blocked_domains"
+                )
+            })
+        });
     if searches.next().is_some()
-        || !cached && tool.as_object().is_none_or(|fields| fields.len() != 1)
-        || tools
-            .iter()
-            .any(|tool| matches!(tool["name"].as_str(), Some("web_search" | "web_fetch")))
+        || declaration.is_some()
+            && !cached
+            && !explicit_live
+            && !messages
+            && tool.as_object().is_none_or(|fields| fields.len() != 1)
+        || declaration.is_some()
+            && tools
+                .iter()
+                .any(|tool| matches!(tool["name"].as_str(), Some("web_search" | "web_fetch")))
     {
         return Err(refuse());
     }
@@ -270,7 +336,7 @@ pub(super) fn translate_search(
     } else {
         (
             "provider.degradation.hosted_web_search_translated",
-            "openai.responses",
+            client,
             "provider_web_search",
             "The provider runs its own web search. Dynamic filtering, rankings, citations and available source details may differ.",
         )
@@ -279,7 +345,7 @@ pub(super) fn translate_search(
         target.group["operation"]["fidelityAdmission"]["degradationDecisions"]
             .as_array()
             .is_some_and(|group| group.contains(rule))
-            && rule["clientDialectId"] == "openai.responses"
+            && rule["clientDialectId"] == client
             && rule["operationId"] == operation["operationId"]
             && rule["action"] == "approximate"
             && rule["when"]["semanticFeatureId"] == "operational.hosted-tool-access"
@@ -296,7 +362,53 @@ pub(super) fn translate_search(
     if !approved {
         return Err(refuse());
     }
-    request["tools"][index] = json!({"type":"web_search"});
+    let has_history = request["input"]
+        .as_array()
+        .is_some_and(|items| items.iter().any(|v| v["type"] == "web_search_call"));
+    if declaration.is_none() && !has_history {
+        return Err(refuse());
+    }
+    let index = declaration.map(|(index, _)| index);
+    if let Some(index) = index
+        && messages
+        && let Some(limit) = tool["extensions"][client]["max_uses"].as_u64()
+    {
+        let used = request["input"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .rev()
+            .take_while(|i| i["type"] != "message" || i["role"] != "user")
+            .filter(|i| i["type"] == "web_search_call")
+            .count() as u64;
+        if used >= limit {
+            return Err(unsupported(
+                &format!("$.tools[{index}].max_uses"),
+                "web search limit exhausted on this turn",
+            ));
+        }
+        request["tools"][index]["extensions"][client]["max_uses"] = json!(limit - used);
+    }
+    if has_history && let Some(items) = request.get_mut("input").and_then(Value::as_array_mut) {
+        for item in items {
+            tokedex_codecs::public_wire::web_search::visible_history(item)?;
+        }
+    }
+    let mut residual = request.clone();
+    if let Some(index) = index {
+        residual["tools"].as_array_mut().unwrap().remove(index);
+        if named_search {
+            residual.as_object_mut().unwrap().remove("toolChoice");
+        }
+    }
+    if hosted_search_path(&residual).is_some() {
+        return Err(refuse());
+    }
+    if let Some(index) = index
+        && !messages
+    {
+        request["tools"][index] = json!({"type":"web_search"});
+    }
     // Grounding sources already travel on the projected search action.
     if let Some(include) = request.get_mut("include").and_then(Value::as_array_mut)
         && include
@@ -309,6 +421,7 @@ pub(super) fn translate_search(
         }
     }
     Ok(Some(FidelityDegradation {
+        reasoning: None,
         code: code.into(),
         path: "$.tools".into(),
         feature: "hosted web search".into(),
@@ -319,6 +432,10 @@ pub(super) fn translate_search(
         related_paths: None,
         provider_profile_id: None,
     }))
+}
+
+fn native_google(tool: &Value) -> bool {
+    tool == &json!({"type":"web_search","extensions":{"google.generate-content":{"googleSearch":{}}}})
 }
 
 pub(super) fn admit(
@@ -367,7 +484,10 @@ pub(super) fn admit(
         .into_iter()
         .flatten()
         .enumerate()
-        .filter(|(_, tool)| !translated_search || tool["type"] != "web_search")
+        .filter(|(_, tool)| {
+            !(translated_search && tool["type"] == "web_search"
+                || native_google(tool) && supports("tools.web-search"))
+        })
         .map(|(index, tool)| (tool, format!("$.tools[{index}]")))
         .collect();
     for field in ["input", "instructions"] {
@@ -460,7 +580,8 @@ pub(super) fn admit(
         )?;
     }
     let choice = &request["toolChoice"];
-    if choice.is_object() {
+    let named_search = translated_search && choice["type"] == "web_search";
+    if choice.is_object() && !named_search {
         let targets = if choice["type"] == "allowed_tools" {
             choice["tools"].as_array().map(Vec::as_slice).unwrap_or(&[])
         } else {
@@ -483,6 +604,7 @@ pub(super) fn admit(
             .as_array()
             .into_iter()
             .flatten()
+            .filter(|tool| !(named_search && tool["type"] == "web_search"))
             .any(|tool| {
                 lookup(tool["type"].as_str().unwrap_or(""), &["declarationTypes"])
                     .is_some_and(|family| family["executor"] == "provider")

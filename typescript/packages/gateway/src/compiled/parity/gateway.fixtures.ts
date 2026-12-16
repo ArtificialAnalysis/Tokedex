@@ -233,7 +233,11 @@ export function answerOutcome(operationId: string, response: GatewayResponseReco
   let result = response.body ?? response.text ?? null;
   const op = operation(operationId);
   if (op.result === 'data') result = (result as JsonObject).data ?? null;
-  if (operationId === 'messages.count_tokens') result = { ...(result as JsonObject), estimated: response.headers['x-tokedex-token-count'] === 'estimated' };
+  if (operationId === 'messages.count_tokens') {
+    const header = response.headers['x-tokedex-fidelity-v1'];
+    result = { ...(result as JsonObject), estimated: response.headers['x-tokedex-token-count'] === 'estimated',
+      ...(header === undefined ? {} : { fidelity: JSON.parse(header) as Json }) };
+  }
   if (op.parsed === true) result = { response: result, output_parsed: JSON.parse(responseText(result)) as Json };
   if (op.result === 'batch-results' && response.text !== undefined) result = { kind: 'file', body: response.text };
   return { ok: true, result };

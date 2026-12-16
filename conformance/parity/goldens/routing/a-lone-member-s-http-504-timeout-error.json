@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-lone-member-s-http-504-timeout-error",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture/stream-error-alone",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            }
+          ],
+          "max_tokens": 64,
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 503,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "provider_unavailable",
+            "type": "api_error",
+            "message": "upstream unavailable"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://inference.verda.com/v1/messages",
+      "body": {
+        "model": "glm-5-4",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          }
+        ],
+        "max_tokens": 64,
+        "stream": true
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 503,
+    "error": {
+      "code": "provider_unavailable",
+      "type": "api_error",
+      "message": "upstream unavailable"
+    }
+  },
+  "caseDigest": "dfcc30fdb596f461d08fab66807664b5bd5c3fdf850dace91b7a7e8a4f0ca173"
+}

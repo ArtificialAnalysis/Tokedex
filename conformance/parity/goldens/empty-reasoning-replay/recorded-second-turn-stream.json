@@ -11,7 +11,7 @@
           "authorization": "Bearer $api-key"
         },
         "body": {
-          "model": "qwen/qwen3.7-plus",
+          "model": "qwen/qwen3.6-plus",
           "instructions": "You are a coding agent. Use the tools to complete the task.",
           "input": [
             {
@@ -86,10 +86,10 @@
         "headers": {
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
-          "x-tokedex-deployment": "alibaba-chat-completions--qwen3.7-plus--default",
+          "x-tokedex-deployment": "alibaba-chat-completions--qwen3.6-plus--default",
           "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.prompt_cache_hint_omitted\",\"path\":\"$.promptCache\",\"feature\":\"prompt cache transport hint\",\"action\":\"omit\",\"source\":\"prompt_cache.transport_hint\",\"target\":\"provider_default\",\"reason\":\"This host takes no prompt-cache hint in the Chat Completions body, so the hint is dropped and the host caches by its own default.\",\"providerProfileId\":\"alibaba:openai-chat\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"alibaba:openai-chat\"}",
-          "x-tokedex-model": "qwen3.7-plus",
+          "x-tokedex-model": "qwen3.6-plus",
           "x-tokedex-provider": "alibaba",
           "x-tokedex-strategy": "routing.single.v1"
         },
@@ -120,7 +120,7 @@
                 "id": "$identity-0",
                 "object": "response",
                 "created_at": 1,
-                "model": "qwen/qwen3.7-plus",
+                "model": "qwen/qwen3.6-plus",
                 "status": "in_progress",
                 "output": []
               }
@@ -232,7 +232,7 @@
                 "object": "response",
                 "created_at": 1,
                 "completed_at": 1767225600,
-                "model": "qwen/qwen3.7-plus",
+                "model": "qwen/qwen3.6-plus",
                 "status": "completed",
                 "output": [
                   {
@@ -273,7 +273,7 @@
       "method": "POST",
       "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
       "body": {
-        "model": "qwen3.7-plus",
+        "model": "qwen3.6-plus",
         "messages": [
           {
             "role": "system",
@@ -354,7 +354,7 @@
         "response": {
           "created_at": 1,
           "id": "$identity-0",
-          "model": "qwen/qwen3.7-plus",
+          "model": "qwen/qwen3.6-plus",
           "object": "response",
           "output": [],
           "status": "in_progress"
@@ -462,7 +462,7 @@
           "completed_at": "$clock",
           "created_at": 1,
           "id": "$identity-0",
-          "model": "qwen/qwen3.7-plus",
+          "model": "qwen/qwen3.6-plus",
           "object": "response",
           "output": [
             {
@@ -498,5 +498,5 @@
       }
     ]
   },
-  "caseDigest": "70959e913f6069fcd9901f860cc31080a8ab4d55dd03d025334eacabc0eda5ae"
+  "caseDigest": "61243bdd7f5e6f55d2b34d907a86168769eaab4a823c430b2d6af115ca03abf0"
 }

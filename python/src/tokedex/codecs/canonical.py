@@ -17,7 +17,7 @@ from typing import Any, Literal, NoReturn
 from pydantic_core import PydanticUndefinedType
 
 from tokedex.catalogue import load_provider_facts
-from tokedex.codecs import gemini
+from tokedex.codecs import gemini, search_results
 from tokedex.codecs.anthropic.history import place_system_messages
 from tokedex.codecs.anthropic.thinking_origin import native_thinking_origin
 from tokedex.codecs.custom_tools import (
@@ -76,6 +76,7 @@ def reviewed_chat_implementation(deployment: Json) -> bool:
 # refusals and names, and tool-call providerState; thinkingChunks keeps an explicit empty answer;
 # reasoningReplayField "thinking-chunk" keeps a thinking-only list beside tool_calls.
 CHAT_WIRE_CONVENTIONS = (
+    "webSearchTool",
     "instructionsRole",
     "seedField",
     "omitStreamOptions",
@@ -206,6 +207,8 @@ def bound_chat_conventions(deployment: Json) -> Json:
         conventions["unfencedToolCalls"] = True
     if JSON_TOOL_CALL_FORMAT_INSTRUCTION in bound:
         conventions["jsonToolCallFormatInstruction"] = True
+    if "behavior.chat.reasoning-off-by-default.v1" in bound:
+        conventions["reasoningOffByDefault"] = True
     if "behavior.chat.disable-thinking-switch.v1" in bound:
         conventions["disableThinkingSwitch"] = True
     if SINGLE_CALL_TURNS in bound:
@@ -2541,7 +2544,7 @@ def _chat_request(request: Json, deployment: Json, facts: Json, *, chat_host: Js
     effort = (request.get("reasoning") or Json()).get("effort")
     if effort == "none" and host.get("disableThinkingSwitch"):
         body["enable_thinking"] = False
-    elif effort is not None:
+    elif effort is not None and not (effort == "none" and host.get("reasoningOffByDefault")):
         body["reasoning_effort"] = effort
     forced = named_choice_as_required(request, host)
     explicit_function_strict_default = host.get("explicitFunctionStrictDefault") is True
@@ -2567,6 +2570,19 @@ def _chat_request(request: Json, deployment: Json, facts: Json, *, chat_host: Js
     if request.get("tools") is not None:
         wire_tools: list[Json] = []
         for tool in request["tools"]:
+            if tool == {"type": "web_search"} and host.get("webSearchTool") in (
+                "deepseek_web_search",
+                "orchestrated",
+                "web_search",
+            ):
+                wire_tools.append(
+                    {
+                        "type": "web_search"
+                        if host["webSearchTool"] == "orchestrated"
+                        else host["webSearchTool"]
+                    }
+                )
+                continue
             if tool["type"] != "function":
                 refuse("$.tools", "Chat Completions accepts only function tools")
             function: Json = {
@@ -2832,9 +2848,9 @@ def thinking_budget_omitted(request: Json, wire: Json) -> bool:
     )
 
 
-def _messages_request(
-    request: Json, deployment: Json, facts: Json, prompt_cache_placement: str | None = None
-) -> Json:
+def _messages_prompt(
+    request: Json, deployment: Json, prompt_cache_placement: str | None
+) -> tuple[Json, bool]:
     for field in ("seed", "logprobs", "frequencyPenalty", "presencePenalty", "logitBias"):
         if request.get(field) is not None:
             refuse("$." + field, "Anthropic cannot carry this canonical control")
@@ -2843,6 +2859,7 @@ def _messages_request(
     history = items(request)
     automatic_cache = (
         request.get("promptCache") is None
+        and not any(t["type"] == "web_search" for t in array_value(request.get("tools")))
         and prompt_cache_placement != "caller"
         and not _explicit_messages_cache(request, history)
     )
@@ -3085,12 +3102,19 @@ def _messages_request(
         {
             "topP": "top_p",
             "topK": "top_k",
-            "maxOutputTokens": "max_tokens",
             "stop": "stop_sequences",
             "serviceTier": "service_tier",
         },
     )
-    if "max_tokens" not in body:
+    return body, automatic_cache
+
+
+def messages_thinking(request: Json, deployment: Json, facts: Json) -> Json:
+    """Project thinking and its output ceiling for both admission and encoding."""
+    body: Json = {}
+    if request.get("maxOutputTokens") is not None:
+        body["max_tokens"] = request["maxOutputTokens"]
+    else:
         ceiling = deployment.get("limits", {}).get("maxOutputTokens")
         if ceiling is None:
             refuse("$.maxOutputTokens", "Anthropic requires a configured output ceiling")
@@ -3192,9 +3216,24 @@ def _messages_request(
             body["thinking"][key] = copy.deepcopy(value)
     if effort not in (None, "none") and wire.get("outputEffort", "accepted") == "accepted":
         body["output_config"] = {"effort": effort}
+    return body
+
+
+def _messages_request(
+    request: Json, deployment: Json, facts: Json, prompt_cache_placement: str | None = None
+) -> Json:
+    body, automatic_cache = _messages_prompt(request, deployment, prompt_cache_placement)
+    body.update(messages_thinking(request, deployment, facts))
+    wire = deployment.get("native", {}).get("messagesWire", {})
     if request.get("tools") is not None:
         body["tools"] = [
             {
+                "type": "web_search_20250305",
+                "name": "web_search",
+                **tool.get("extensions", {}).get(MESSAGES, {}),
+            }
+            if tool["type"] == "web_search"
+            else {
                 "name": tool["name"],
                 **(
                     {"description": tool["description"]}
@@ -3206,12 +3245,32 @@ def _messages_request(
                 **_cache_control(tool.get("promptCacheBreakpoint")),
             }
             for tool in request["tools"]
-            if tool["type"] == "function"
+            if tool["type"] in ("function", "web_search")
         ]
         if len(body["tools"]) != len(request["tools"]):
             refuse("$.tools", "unsupported Anthropic hosted tool")
     choice = request.get("toolChoice")
+    if wire.get("webSearchClient") == "cli":
+        for tool in body.get("tools", []):
+            if tool.get("type") != "web_search_20250305":
+                continue
+            if (
+                choice not in (None, "auto")
+                or "allowed_domains" in tool
+                or "blocked_domains" in tool
+            ):
+                refuse("$.tools", "web search with domain filters or non-automatic tool choice")
+            system = body.setdefault("system", [])
+            text = "x-anthropic-billing-header: cc_entrypoint=cli;"
+            if not system or system[0].get("text") != text:
+                system.insert(0, {"type": "text", "text": text})
     if choice is not None:
+        if choice == {"type": "web_search"}:
+            if wire.get("toolChoice") is not None or not any(
+                t["type"] == "web_search" for t in array_value(request.get("tools"))
+            ):
+                refuse("$.toolChoice", "named web search requires an honoured choice")
+            choice = {"type": "function", "name": "web_search"}
         if is_object(choice) and (
             choice["type"] not in {"function", "custom"} or not isinstance(choice.get("name"), str)
         ):
@@ -3868,7 +3927,11 @@ def _google_request(request: Json, deployment: Json, facts: Json, fidelity: str 
         if thinking:
             config["thinkingConfig"] = thinking
     search = {"type": "web_search"} in (request.get("tools") or [])
-    if search:
+    native_search = {"type": "web_search", "extensions": {GOOGLE: {"googleSearch": {}}}} in (
+        request.get("tools") or []
+    )
+    search = search or native_search
+    if search and not native_search:
         from tokedex.codecs.chat_scope import chat_passthrough_bags
 
         options = (request.get("providerOptions") or Json()).get("google") or Json()
@@ -3936,7 +3999,8 @@ def _google_request(request: Json, deployment: Json, facts: Json, fidelity: str 
         body["toolConfig"] = {"functionCallingConfig": config_choice}
     if search:
         body.setdefault("tools", []).append({"googleSearch": {}})
-        body.setdefault("toolConfig", {})["includeServerSideToolInvocations"] = True
+        if not native_search:
+            body.setdefault("toolConfig", {})["includeServerSideToolInvocations"] = True
     fmt = (request.get("text") or Json()).get("format")
     if fmt and fmt["type"] != "text":
         config["responseMimeType"] = "application/json"
@@ -4081,6 +4145,8 @@ def decode_response(
     exact_reasoning_aliases: bool = False,
     translate_search: bool = False,
     partial: bool = False,
+    streaming: bool = False,
+    orchestrated: search_results.OrchestratedSearch | None = None,
 ) -> CanonicalResponse:
     if dialect == CONVERSE:
         from tokedex.codecs import bedrock_converse
@@ -4103,7 +4169,17 @@ def decode_response(
     wire = (chat_host or Json()) if dialect == CHAT else Json()
     if dialect == RESPONSES:
         for index, raw_item in enumerate(raw.get("output", [])):
-            if raw_item.get("type") not in output_item_types():
+            # An opening search item has an ID before it has an action. Keep
+            # its original fields until the complete item can be validated.
+            pending_search = (
+                (partial or raw.get("status") == "incomplete")
+                and raw_item.get("type") == "web_search_call"
+                and raw_item.get("status") == "in_progress"
+                and "action" not in raw_item
+                and isinstance(raw_item.get("id"), str)
+                and bool(raw_item["id"])
+            )
+            if pending_search or raw_item.get("type") not in output_item_types():
                 output.append(
                     {
                         "type": "opaque",
@@ -4238,7 +4314,19 @@ def decode_response(
                     ),
                 }
             )
-        usage = _usage(raw.get("usage"), dialect, provider)
+        if orchestrated:
+            orchestrated.project(message, output, partial=partial)
+        elif translate_search and wire.get("webSearchTool"):
+            # Late search summaries must not change the indices of text already streamed.
+            search_results.chat_evidence(
+                message, wire["webSearchTool"], output, streaming=streaming
+            )
+        current_usage: Json = raw.get("usage") or {}
+        usage = _usage(
+            orchestrated.total_usage(current_usage) if orchestrated else current_usage,
+            dialect,
+            provider,
+        )
         extras = {
             key: value
             for key, value in {
@@ -4257,29 +4345,30 @@ def decode_response(
         if not is_array(raw.get("content")):
             raise ValueError("Messages response must contain a content array")
         native_reason = raw.get("stop_reason")
-        for block in raw.get("content", []):
+        blocks = raw["content"]
+        if translate_search:
+            blocks = search_results.message_evidence(blocks, partial)
+        completed_search = False
+        for block in blocks:
             kind = block.get("type")
-            if kind == "text":
-                output.append(
-                    {
-                        "type": "message",
-                        "role": "assistant",
-                        "content": [
-                            {
-                                "type": "output_text",
-                                "text": block["text"],
-                                "annotations": [
-                                    {
-                                        "type": "provider_citation",
-                                        "dialect": MESSAGES,
-                                        "citation": copy.deepcopy(citation),
-                                    }
-                                    for citation in array_value(block.get("citations"))
-                                ],
-                            }
-                        ],
-                    }
-                )
+            if translate_search and kind == "web_search_call":
+                output.append(block)
+                completed_search |= block["status"] == "completed"
+            elif kind == "text":
+                # Messages splits the answer at citation boundaries. Offsets
+                # belong to each part of the same assistant message.
+                text_part: Json = {
+                    "type": "output_text",
+                    "text": block["text"],
+                    "annotations": [
+                        search_results.message_annotation(citation, block["text"], translate_search)
+                        for citation in array_value(block.get("citations"))
+                    ],
+                }
+                if completed_search and output[-1]["type"] == "message":
+                    output[-1]["content"].append(text_part)
+                else:
+                    output.append({"type": "message", "role": "assistant", "content": [text_part]})
             elif kind == "tool_use":
                 output.append(
                     {
@@ -4487,6 +4576,28 @@ def decode_response(
             }
         )
         extensions = {"google.gemini": metadata}
+    # Only provider-reported call counts are usage. One aggregate may cover many searches.
+    if dialect == RESPONSES or (dialect == CHAT and wire.get("webSearchTool") == "web_search"):
+        counters = (
+            [
+                object_value(object_value(raw.get("tool_usage")).get("web_search")).get(
+                    "num_requests"
+                ),
+                object_value(
+                    object_value(raw.get("usage")).get("server_side_tool_usage_details")
+                ).get("web_search_calls"),
+            ]
+            if dialect == RESPONSES
+            else [
+                object_value(object_value(raw.get("usage")).get("web_search_usage")).get(
+                    "tool_usage"
+                )
+            ]
+        )
+        for count in counters:
+            if type(count) is int and 0 <= count <= 2**53 - 1:
+                extensions = {**(extensions or Json()), "tokedex.usage": {"web_search": count}}
+                break
     reason = _finish(native_reason)
     if dialect == CHAT:
         if native_reason not in {None, "stop", "length", "tool_calls", "content_filter"}:
@@ -4663,6 +4774,28 @@ def _canonical_keys(value: Any) -> Any:
 def _integer_value(value: Any) -> Any:
     # JSON permits decimal and exponent spellings for an integer-valued field.
     return int(value) if isinstance(value, float) and value.is_integer() else value
+
+
+def _messages_stream_usage(raw: Json, provider: str) -> Json:
+    details = raw.get("output_tokens_details")
+    if details is None:
+        return raw
+    field = load_provider_facts()["anthropic"]["streamReasoningTokenFields"].get(provider)
+    if not is_object(details):
+        raise ValueError("invalid Messages reasoning token details")
+    if field and not details:
+        return raw
+    count = details.get("thinking_tokens")
+    if field and field in details:
+        if "thinking_tokens" in details and (not _integral(count) or count != details[field]):
+            raise ValueError("conflicting Messages reasoning token counts")
+        count = details[field]
+    output = raw.get("output_tokens")
+    if count is None or not _integral(count) or count < 0:
+        raise ValueError("invalid Messages reasoning token count")
+    if output is not None and _integral(output) and count > output:
+        raise ValueError("Messages reasoning token count exceeds output tokens")
+    return {**raw, "output_tokens_details": {**details, "thinking_tokens": count}}
 
 
 def _usage(raw: Json | None, dialect: str, provider: str) -> Json | None:
@@ -5064,6 +5197,11 @@ class NativeStream:
         self.response_functions: dict[tuple[int, str], tuple[str, str]] = {}
         # Set only by a client on a reviewed host, never by its name.
         self.chat_host: Json = (chat_host or Json()) if dialect == CHAT else Json()
+        self.orchestrated = (
+            search_results.OrchestratedSearch()
+            if translate_search and self.chat_host.get("webSearchTool") == "orchestrated"
+            else None
+        )
         # How each call's object-or-string arguments have arrived so far: "fragments" or "object".
         self.argument_shapes: dict[int, str] = {}
         # A chunk list and a refusal are refused together, in one delta or in separate ones.
@@ -5154,10 +5292,21 @@ class NativeStream:
                     refuse("$.choices", "one stream candidate is required")
                 state = self.raw["choices"][0]
                 logprobs = choice.get("logprobs")
-                if choice.get("finish_reason"):
+                delta = object_value(choice.get("delta"))
+                if self.orchestrated:
+                    if self.orchestrated.awaiting:
+                        self.orchestrated.resume(
+                            [dict(item) for item in self._decode(partial=False).output],
+                            self.raw.pop("usage", {}) or {},
+                        )
+                    delta = self.orchestrated.observe(
+                        delta, choice.get("finish_reason"), state["message"]
+                    )
+                if choice.get("finish_reason") and not (
+                    self.orchestrated and self.orchestrated.awaiting
+                ):
                     self.finish_seen = True
                     state["finish_reason"] = choice["finish_reason"]
-                delta = object_value(choice.get("delta"))
                 # Mistral streams thinking as chunk lists, often marked closed mid-thought or
                 # with no closed key, and may send the answer in the same list or as strings.
                 # Only closed: false keeps the reasoning open.
@@ -5211,6 +5360,12 @@ class NativeStream:
                                     )
                             if "extra_content" in call:
                                 calls[index]["extra_content"] = copy.deepcopy(call["extra_content"])
+                    elif (
+                        self.translate_search
+                        and key in ("annotations", "server_tool_calls")
+                        and is_array(fragment)
+                    ):
+                        state["message"].setdefault(key, []).extend(fragment)
                     elif key == "role" and fragment is not None:
                         state["message"][key] = fragment
                     elif fragment is not None:
@@ -5224,6 +5379,10 @@ class NativeStream:
             kind = value.get("type", event)
             if kind == "message_start":
                 self.raw.update(value["message"])
+                if "usage" in value["message"]:
+                    self.raw["usage"] = _messages_stream_usage(
+                        value["message"]["usage"], self.provider
+                    )
             elif kind == "content_block_start":
                 index = value["index"]
                 while len(self.raw["content"]) <= index:
@@ -5241,13 +5400,22 @@ class NativeStream:
                 if "partial_json" in delta:
                     block["_arguments"] = block.get("_arguments", "") + delta["partial_json"]
                 if delta.get("type") == "citations_delta":
-                    block.setdefault("citations", []).append(copy.deepcopy(delta["citation"]))
+                    # A citation may precede its text. Publish the span once
+                    # the provider has finished the block.
+                    field = "_pending_citations" if self.translate_search else "citations"
+                    block.setdefault(field, []).append(copy.deepcopy(delta["citation"]))
                 return self._messages_block_events(kind, value["index"], delta)
             elif kind == "content_block_stop":
+                if self.translate_search:
+                    block = self.raw["content"][value["index"]]
+                    if citations := block.pop("_pending_citations", []):
+                        block.setdefault("citations", []).extend(citations)
                 return self._messages_block_events(kind, value["index"])
             elif kind == "message_delta":
                 self.raw.update(value.get("delta", {}))
-                self.raw.setdefault("usage", {}).update(value.get("usage", {}))
+                self.raw.setdefault("usage", {}).update(
+                    _messages_stream_usage(value.get("usage", {}), self.provider)
+                )
                 self.finish_seen = bool(self.raw.get("stop_reason"))
             elif kind == "message_stop":
                 self.terminal = True
@@ -5443,6 +5611,8 @@ class NativeStream:
         ``content_block_stop``, with its thinking signature as replay state.
         """
         response = self._decode()
+        if self.translate_search:
+            return self._diff(response)
         output = _output_records(response)
         if not self.started or index >= len(output):
             return self._diff(response)
@@ -5534,8 +5704,10 @@ class NativeStream:
             exact_reasoning_aliases=self.exact_reasoning_aliases,
             translate_search=self.translate_search,
             partial=partial,
+            streaming=True,
+            orchestrated=self.orchestrated,
         )
-        if self.dialect == CHAT:
+        if self.dialect == CHAT and not self.translate_search:
             output = copy.deepcopy(self.chat_output)
             calls = [item for item in response.output if item["type"] == "function_call"]
             for native_index, output_index in self.chat_tools.items():
@@ -5570,7 +5742,7 @@ class NativeStream:
             )
         updates = (
             dict.fromkeys(self.chat_updates)
-            if self.dialect == CHAT
+            if self.dialect == CHAT and not self.translate_search
             else ((index, False) for index in range(len(output)))
         )
         self.chat_updates.clear()
@@ -5730,6 +5902,8 @@ class NativeStream:
             raise ValueError("Anthropic stream closed before message_stop")
         if not self.finish_seen:
             raise ValueError("provider stream closed before a finish reason")
+        if self.orchestrated and self.orchestrated.awaiting:
+            raise ValueError("Missing server search continuation")
         self.response = self._decode(partial=False)
         if self.dialect == CHAT:
             self.response = self.response.model_copy(update={"completed_at": int(time.time())})
@@ -5737,7 +5911,11 @@ class NativeStream:
         events = self._diff(self.response)
         output = self.previous
         for index in range(max(0, len(output) - 1) if self.serving_google else 0, len(output)):
-            if self.dialect == CHAT and output[index]["type"] != "function_call":
+            if (
+                self.dialect == CHAT
+                and not self.translate_search
+                and output[index]["type"] != "function_call"
+            ):
                 continue
             if index in self.closed_blocks:
                 continue
@@ -5888,6 +6066,18 @@ def _canonical_response_event(
     value: Json, provider: str, model: str, identities: dict[str, str]
 ) -> Json:
     kind = value["type"]
+    if (
+        kind == "error"
+        # The SDKs type a stream error's code as string | null; an absent code stays invalid.
+        and (isinstance(value.get("code"), str) or ("code" in value and value["code"] is None))
+        and isinstance(value.get("message"), str)
+        and (value.get("param") is None or isinstance(value["param"], str))
+    ):
+        # As TypeScript's responseErrorFromWire: the provider's wording stays private.
+        return {
+            "type": "error",
+            "error": {"code": "provider_error", "message": "openai: provider response failed"},
+        }
     known, hosted = _response_event_types()
     if kind not in known:
         family = next((family for family in hosted if kind.startswith(f"response.{family}.")), None)
@@ -5941,6 +6131,7 @@ def _canonical_response_event(
             model,
             identities=identities,
             output_offset=result.get("outputIndex", 0),
+            partial=kind == "response.output_item.added",
         ).output[0]
         result["item"] = item
     if provider == "xai" and "itemId" in result:

@@ -4,17 +4,20 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokedex_core::{
     errors::{NetworkErrorSubkind, ProviderErrorSubkind, RouterError},
-    ir::{CanonicalResponseRequest, validate_request},
+    ir::{CanonicalResponseRequest, Fidelity, FidelityDecision, validate_request},
     transport::{RequestDeadline, checked_response},
 };
 
 /// A native input token count or an explicitly marked local estimate.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InputTokenCount {
     /// Number of input tokens.
     pub input_tokens: u64,
     /// Whether a provider tokenizer was unavailable and the local estimate was used.
     pub estimated: bool,
+    /// Selected route's decision, when disclosed. Absence does not confirm lossless admission.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fidelity: Option<FidelityDecision>,
 }
 
 fn unavailable(error: &RouterError) -> bool {
@@ -109,7 +112,7 @@ impl CompiledEngine {
             {
                 continue;
             }
-            let (mut native, policy, secrets, _, _) = match self
+            let (mut native, policy, secrets, decision, _) = match self
                 .native_request(&target, &value, false, &options, None)
                 .await
             {
@@ -121,7 +124,16 @@ impl CompiledEngine {
                 }
                 Err(error) => return Err(error),
             };
+            // An explicitly requested report remains visible after admission raises the policy.
+            let disclose = value["fidelity"] == "best_effort"
+                || decision.fidelity != Fidelity::Native
+                || !decision.degradations.is_empty()
+                || decision
+                    .issues
+                    .as_ref()
+                    .is_some_and(|issues| !issues.is_empty());
             let fallback = InputTokenCount {
+                fidelity: disclose.then_some(decision),
                 input_tokens: tokedex_core::canonical_execution::estimate_admitted_input_tokens(
                     &value,
                     options.messages_request.is_some() && policy.dialect != "anthropic.messages",
@@ -187,19 +199,24 @@ impl CompiledEngine {
             }
             .await;
             return match counted {
-                Ok(body) => Ok(body[key]
-                    .as_f64()
-                    .filter(|n| {
-                        n.is_finite()
-                            && n.fract() == 0.0
-                            && (0.0..=9_007_199_254_740_991.0).contains(n)
+                Ok(body) => {
+                    let tokens = body[key]
+                        .as_f64()
+                        .filter(|n| {
+                            n.is_finite()
+                                && n.fract() == 0.0
+                                && (0.0..=9_007_199_254_740_991.0).contains(n)
+                        })
+                        .map(|n| n as u64);
+                    Ok(match tokens {
+                        Some(input_tokens) => InputTokenCount {
+                            input_tokens,
+                            estimated: false,
+                            ..fallback
+                        },
+                        None => fallback,
                     })
-                    .map(|n| n as u64)
-                    .map(|input_tokens| InputTokenCount {
-                        input_tokens,
-                        estimated: false,
-                    })
-                    .unwrap_or(fallback)),
+                }
                 Err(error) if unavailable(&error) => Ok(fallback),
                 Err(error) => Err(error.into()),
             };

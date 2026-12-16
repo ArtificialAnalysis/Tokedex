@@ -7,11 +7,38 @@ use tokedex_core::ir::{CanonicalResponse, CanonicalStreamEvent};
 /// Decode the native Chat grammar through its reviewed Chat ingress and canonical normalization.
 #[cfg(feature = "openai-chat")]
 pub fn decode_chat_request(original: &Value) -> Result<CanonicalResponseRequest, RouterError> {
-    super::web_search::refuse_hosted_search(original)?;
+    super::web_search::validate_search(original, "openai.chat-completions")?;
     let mut value = original.clone();
     object(&value, "$")?;
+    let search = value.as_object_mut().unwrap().remove("web_search_options");
     let stream_options = value.as_object_mut().unwrap().remove("stream_options");
     let effort = value.as_object_mut().unwrap().remove("reasoning_effort");
+    for m in value
+        .get_mut("messages")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        if m["role"] == "assistant"
+            && let Some(annotations) = m.as_object_mut().unwrap().remove("annotations")
+        {
+            for row in annotations
+                .as_array()
+                .ok_or_else(|| bad("$.messages.annotations", "expected citations"))?
+            {
+                let c = &row["url_citation"];
+                if row["type"] != "url_citation"
+                    || row.as_object().is_none_or(|o| o.len() != 2)
+                    || c.as_object().is_none_or(|o| o.len() != 4)
+                    || !c["title"].is_string()
+                    || crate::search_results::public_url(&c["url"]).is_none()
+                    || !matches!((c["start_index"].as_u64(),c["end_index"].as_u64(),m["content"].as_str()),(Some(a),Some(b),Some(t)) if a<b && b<=t.encode_utf16().count() as u64)
+                {
+                    return Err(bad("$.messages.annotations", "invalid citation"));
+                }
+            }
+        }
+    }
     let custom_ids = bridge_custom_tools(&mut value)?;
     let decoded = crate::openai_chat::decode_request::decode_request(value)
         .map_err(|error| bad("$", &error.to_string()))?;
@@ -27,6 +54,15 @@ pub fn decode_chat_request(original: &Value) -> Result<CanonicalResponseRequest,
     }
     let mut request = crate::canonical::chat_request(&decoded.request)?;
     restore_custom_history(&mut request, &custom_ids)?;
+    if search.is_some_and(|s| !s.is_null()) {
+        if request["tools"].is_null() {
+            request["tools"] = json!([]);
+        }
+        request["tools"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"type":"web_search"}));
+    }
     if original["tool_choice"]["type"] == "custom" {
         request["toolChoice"] =
             json!({"type":"custom","name":original["tool_choice"]["custom"]["name"]});
@@ -425,7 +461,12 @@ pub fn encode_chat_response(
     response: &CanonicalResponse,
     model: &str,
 ) -> Result<ChatCompletion, RouterError> {
-    let value = serial(response)?;
+    let mut value = serial(response)?;
+    let (annotations, appendix) = crate::search_results::chat_projection(
+        value["output"]
+            .as_array_mut()
+            .ok_or_else(|| bad("$.output", "invalid output"))?,
+    )?;
     validate_projection(&value, false)?;
     let mut refusal = String::new();
     let mut text = String::new();
@@ -499,7 +540,11 @@ pub fn encode_chat_response(
     {
         logprobs = mapped;
     }
+    text.push_str(&appendix);
     let mut message = json!({"role":"assistant","content":if text.is_empty()&&(!calls.is_empty()||!refusal.is_empty()){Value::Null}else{json!(text)}});
+    if !annotations.is_empty() {
+        message["annotations"] = json!(annotations);
+    }
     if !refusal.is_empty() {
         message["refusal"] = json!(refusal);
     }
@@ -600,6 +645,9 @@ impl ChatProjector {
         if self.id.as_deref() != value["responseId"].as_str() {
             return Err(bad("$.stream", "unexpected response identity"));
         }
+        if crate::search_results::pending_search_event(&value) {
+            return Ok(vec![]);
+        }
         match kind {
             "response.output_text.delta" => {
                 out.push(self.chunk(json!({"content":value["delta"]}), None)?);
@@ -652,7 +700,7 @@ impl ChatProjector {
                         call["index"] = json!(index);
                         out.push(self.chunk(json!({"tool_calls":[call]}), None)?);
                     }
-                    Some("message" | "reasoning") => {}
+                    Some("message" | "reasoning" | "web_search_call") => {}
                     _ => return Err(bad("$.stream.item", "item has no Chat carrier")),
                 }
             }
@@ -688,7 +736,19 @@ impl ChatProjector {
             }
             "response.completed" | "response.incomplete" => {
                 let response = &value["response"];
-                validate_projection(response, true)?;
+                let mut projected = response.clone();
+                let (annotations, appendix) = crate::search_results::chat_projection(
+                    projected["output"]
+                        .as_array_mut()
+                        .ok_or_else(|| bad("$.output", "invalid output"))?,
+                )?;
+                validate_projection(&projected, true)?;
+                if !appendix.is_empty() {
+                    out.push(self.chunk(json!({"content":appendix}), None)?)
+                }
+                if !annotations.is_empty() {
+                    out.push(self.chunk(json!({"annotations":annotations}), None)?)
+                }
                 let reason = finish(response);
                 out.push(self.chunk(json!({}), Some(reason))?);
                 if response.get("usage").is_some_and(|usage| !usage.is_null()) {
@@ -701,6 +761,7 @@ impl ChatProjector {
                 return Err(bad("$.stream", "unsuccessful Chat response"));
             }
             "response.in_progress"
+            | "response.output_text.annotation.added"
             | "response.output_item.done"
             | "response.content_part.added"
             | "response.content_part.done"

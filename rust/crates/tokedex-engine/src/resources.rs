@@ -716,7 +716,15 @@ impl CompiledEngine {
                     continue;
                 };
                 let own = self.effort_values(&operation["effectiveBehaviorBindings"]);
-                for effort in self.effort_values(&group["operation"]["effectiveBehaviorBindings"]) {
+                let admitted = self.effort_values(&group["operation"]["effectiveBehaviorBindings"]);
+                if !own.is_empty()
+                    && !admitted.is_empty()
+                    && crate::reasoning_admission::accepts_disabled_thinking(deployment)
+                    && !efforts.iter().any(|value| value == "none")
+                {
+                    efforts.push("none".to_owned());
+                }
+                for effort in admitted {
                     if own.contains(&effort) && !efforts.contains(&effort) {
                         efforts.push(effort);
                     }

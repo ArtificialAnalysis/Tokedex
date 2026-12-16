@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, Generic, TypeVar, cast
@@ -19,6 +20,7 @@ from tokedex.core.ir import (
     InvocationSecretRegistry,
     ModelInvocationResult,
     ModelStreamEvent,
+    fidelity_decision_schema,
 )
 from tokedex.core.json_schema import pydantic_to_strict_json_schema
 from tokedex.engine.provider_pin import (
@@ -29,6 +31,7 @@ from tokedex.engine.provider_pin import (
     combine_header_lines,
 )
 from tokedex.engine.runtime import CallDeadline, CallOptions, CompiledEngine
+from tokedex.providers.canonical import invalid_response
 from tokedex.sdk._client_options import requested_fidelity
 from tokedex.sdk._gateway import GatewayHost
 from tokedex.sdk._request_options import split_call_options
@@ -305,17 +308,26 @@ class NativeResource(Resource, Generic[R, E]):
         body = self._body(body)
         if isinstance(self._engine, GatewayHost):
             remote = await self._engine.buffered(self._dialect, body, headers, controls, count=True)
-            return MessageTokenCount.model_validate(
-                {
-                    **remote.json(),
-                    "estimated": remote.headers.get("x-tokedex-token-count") == "estimated",
-                }
-            )
+            result = remote.json()
+            result["estimated"] = remote.headers.get("x-tokedex-token-count") == "estimated"
+            result.pop("fidelity", None)
+            header = remote.headers.get("x-tokedex-fidelity-v1")
+            if header is not None:
+                try:
+                    report = json.loads(header)
+                    fidelity_decision_schema.parse(report)
+                except (TypeError, ValueError, RecursionError):
+                    raise invalid_response("tokedex", body["model"]) from None
+                result["fidelity"] = report
+            return MessageTokenCount.model_validate(result)
         registry = InvocationSecretRegistry()
         try:
             request = self._decode(body, headers, registry)
             scoped = replace(controls or CallOptions(), secrets=registry)
-            input_tokens, estimated = await self._engine.count_tokens(request, scoped)
-            return MessageTokenCount(input_tokens=input_tokens, estimated=estimated)
+            input_tokens, estimated, decision = await self._engine.count_tokens(request, scoped)
+            result: Json = {"input_tokens": input_tokens, "estimated": estimated}
+            if decision is not None:
+                result["fidelity"] = decision.model_dump(by_alias=True, exclude_unset=True)
+            return MessageTokenCount.model_validate(result)
         finally:
             registry.dispose()

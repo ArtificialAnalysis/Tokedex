@@ -1,8 +1,8 @@
 {
   "schemaVersion": "canonical-ir.v1",
   "revisionInputs": {
-    "runtimeDigest": "sha256:73b3b9dfe34fa2796d9fccc370b7557450831aa6c9355c2aa26d6017023a9508",
-    "schemaSourceDigest": "sha256:21f6d5cdc1386cf1d902359b1fdd4fdc0a76784a249809f326e5591008466cf2"
+    "runtimeDigest": "sha256:870840b494f4e6e8d8d30e6ac81f750cecd709ef16c6b4b1aee8e53acd891ea0",
+    "schemaSourceDigest": "sha256:d3f78e3a8fea42608cd262ecc3e94b784284d5e3778cd560e493ab41f1af2fd2"
   },
   "jsonSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -17358,6 +17358,122 @@
             "items": {
               "type": "object",
               "properties": {
+                "reasoning": {
+                  "type": "object",
+                  "properties": {
+                    "requested": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "standard",
+                            "pro",
+                            "manual",
+                            "adaptive",
+                            "disabled"
+                          ]
+                        },
+                        "effort": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "none",
+                                "minimal",
+                                "low",
+                                "medium",
+                                "high",
+                                "xhigh",
+                                "max"
+                              ]
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "budgetTokens": {
+                          "type": "number"
+                        },
+                        "summary": {
+                          "type": "string",
+                          "enum": [
+                            "auto",
+                            "concise",
+                            "detailed"
+                          ]
+                        },
+                        "display": {
+                          "type": "string",
+                          "enum": [
+                            "summarized",
+                            "omitted"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "effective": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "standard",
+                            "pro",
+                            "manual",
+                            "adaptive",
+                            "disabled"
+                          ]
+                        },
+                        "effort": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "none",
+                                "minimal",
+                                "low",
+                                "medium",
+                                "high",
+                                "xhigh",
+                                "max"
+                              ]
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "budgetTokens": {
+                          "type": "number"
+                        },
+                        "summary": {
+                          "type": "string",
+                          "enum": [
+                            "auto",
+                            "concise",
+                            "detailed"
+                          ]
+                        },
+                        "display": {
+                          "type": "string",
+                          "enum": [
+                            "summarized",
+                            "omitted"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "requested",
+                    "effective"
+                  ],
+                  "additionalProperties": false
+                },
                 "code": {
                   "type": "string",
                   "pattern": "^provider\\.degradation\\."
@@ -17811,6 +17927,6 @@
     "controlMaxItems": 4096,
     "tokenIdsMaxLength": 1048576
   },
-  "revision": "sha256:229384ac396ea949791d0e5ff2a294ca5231f2e2fb1dffa0e65bdc6c7d8ea67d",
-  "contentDigest": "sha256:c9be0d863f14ad6566d49837e45be8b0f03b97a07fe3b5f278488188f3a33a36"
+  "revision": "sha256:c85e23db06c2874c0feb7464d10544d540af08eeb9d56887840694c11ad3509e",
+  "contentDigest": "sha256:29a19f8a5bf913b2890153399ac154894db4f3a0bee6013412e4a995b5cb76ee"
 }

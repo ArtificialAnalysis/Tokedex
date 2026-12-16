@@ -99,7 +99,7 @@ export const NATIVE_FAMILIES: readonly Family[] = [
  * native headers) are the defaults of every step, as the consumers read them.
  */
 export function fromLegacy(entry: any, family: Family, id: string, authorityName: string, authority: Authority, credentials = fixtureCredentials(authority, FIXTURE_PROVIDER_KEY)): ParityCase {
-  const { name, accepted, calls, cell, steps, issuePath, messagePath, errorStatus, streamErrorCode, streamIssuePath, sensitiveValues, upstreamBody,
+  const { name, accepted, calls, cell, steps, issuePath, messagePath, errorStatus, streamErrorCode, streamIssuePath, providerSubkind, sensitiveValues, upstreamBody,
     operation, input, fixtures, fidelity, providers, providerOrder, curlHeaders, nativeHeaders, router, supplied, path, batch, gateway, modes, checkGateway: _checkGateway, credentials: own, reference, ...rest } = entry;
   const unknown = Object.keys(rest).filter((key) => rest[key] !== undefined);
   assert.deepEqual(unknown, [], `${id}: unconverted legacy fields`);
@@ -142,6 +142,7 @@ export function fromLegacy(entry: any, family: Family, id: string, authorityName
       ...(messagePath === undefined ? {} : { messageIncludes: messagePath }),
       ...(streamErrorCode === undefined ? {} : { streamErrorCode }),
       ...(streamIssuePath === undefined ? {} : { streamIssuePath }),
+      ...(providerSubkind === undefined ? {} : { providerSubkind }),
       ...(upstreamBody === undefined ? {} : { upstreamBody: upstreamBody as Json }),
     },
     generatedClocks: generatedClocks(cell?.dialect ?? 'anthropic.messages', upstream),

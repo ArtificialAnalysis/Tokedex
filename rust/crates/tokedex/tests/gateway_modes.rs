@@ -916,3 +916,85 @@ async fn batch_cancellation_from_either_scope_stops_dispatch_and_file_reads() {
         assert!(response.body.next().await.unwrap().is_err());
     }
 }
+
+#[tokio::test]
+async fn gateway_count_preserves_disclosed_changes_and_rejects_invalid_headers() {
+    let http = mock(|request| {
+        let mut response = json_response(200, json!({"input_tokens":17}));
+        let mut decision = json!({
+            "policy":"best_effort","providerProfileId":"fixture","fidelity":"lossy_transform",
+            "degradations":[{
+                "code":"provider.degradation.anthropic.thinking_budget_omitted",
+                "path":"$.reasoning.mode","feature":"thinking budget",
+                "source":"reasoning","action":"omit","reason":"budget removed",
+                "reasoning":{
+                    "requested":{"mode":"manual","effort":"high","budgetTokens":1024},
+                    "effective":{"mode":"adaptive","effort":"high"}
+                }
+            }]
+        });
+        let header = match request.body["model"].as_str().unwrap() {
+            "absent" => return response,
+            "malformed" => "{".into(),
+            "invalid" => {
+                decision["degradations"][0]["reasoning"]["effective"]["mode"] = json!("unknown");
+                decision.to_string()
+            }
+            "unsupported" => {
+                decision["fidelity"] = json!("unsupported");
+                decision.to_string()
+            }
+            _ => decision.to_string(),
+        };
+        response
+            .headers
+            .insert("X-Tokedex-Fidelity-V1".into(), header);
+        response
+            .headers
+            .insert("x-tokedex-token-count".into(), "estimated".into());
+        response
+    });
+    let mut options = GatewayOptions::new("https://gateway.example", "gateway-fixture-key");
+    options.transport = Some(http);
+    let router = Router::new(options).unwrap();
+    let input = |model: &str| {
+        tokedex::wire::MessagesRequest::new(model, vec![tokedex::wire::Message::user("hello")])
+    };
+    let result = router
+        .messages()
+        .count_tokens(input("valid"))
+        .await
+        .unwrap();
+    assert_eq!(result.input_tokens, 17);
+    assert!(result.estimated);
+    let report = result.fidelity.unwrap();
+    let values = report.degradations[0].reasoning.as_ref().unwrap();
+    assert_eq!(values.requested.budget_tokens, Some(1024.into()));
+    assert_eq!(
+        values.effective.mode,
+        Some(tokedex::FidelityReasoningMode::Adaptive)
+    );
+    assert_eq!(values.effective.budget_tokens, None);
+    assert!(
+        router
+            .messages()
+            .count_tokens(input("absent"))
+            .await
+            .unwrap()
+            .fidelity
+            .is_none()
+    );
+    for model in ["malformed", "invalid", "unsupported"] {
+        let error = router
+            .messages()
+            .count_tokens(input(model))
+            .await
+            .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("invalid gateway fidelity report"),
+            "{error:?}"
+        );
+    }
+}

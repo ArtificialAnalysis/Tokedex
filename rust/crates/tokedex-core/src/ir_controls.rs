@@ -2,7 +2,7 @@
 use super::*;
 
 /// Reasoning effort as a named level or an exact JSON number.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ReasoningEffort {
     /// One of the shared named effort levels.

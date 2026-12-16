@@ -902,7 +902,8 @@ then answer as above. Cline ends its run with its
 finish tool, `submit_and_exit`, whose submission must carry the marker. Mirror
 runs in its `acp` mode (`clients/acp.ts`), which reports the tool calls its
 `exec` mode does not print. It takes no request headers, so its requests get
-the gateway's default fidelity policy, strict.
+the selected route's default fidelity policy. Check the applied policy in the
+response before treating a run as evidence for `strict`.
 Each agent's update checks, telemetry and side requests (session titles, turn
 summaries) are switched off where it has a switch. Grok Build has none for its
 session title, so its title model points at a loopback URL that refuses it, as

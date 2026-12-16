@@ -240,11 +240,11 @@ async def test_stream_error_authentication_requires_a_documented_category(
                 router, {"model": "caller", "input": "hello", "maxOutputTokens": 1024}
             ):
                 seen.append(event)
-                assert event.event.type == "error"
     assert len(sent) == 1
     assert caught.value.data.subkind == expected
     assert bool(caught.value.data.credential_fault) is (expected == "Authentication")
-    assert len(seen) == (0 if expected == "Authentication" else 1)
+    # Before anything reached the caller, the error event is raised, never yielded.
+    assert seen == []
 
 
 @pytest.mark.parametrize("path", ["provider-events", "responses", "provider-chat", "chat"])
@@ -300,7 +300,8 @@ async def test_anthropic_stream_errors_preserve_the_public_error_channel(path: s
                 assert caught.value.data.provider_code == "invalid_request_error"
                 assert caught.value.data.invalid_response is None
         assert len(sent) == 1
-    if path in ("provider-events", "responses"):
+    # A provider's own stream keeps the error event; a router raises it before any commit.
+    if path == "provider-events":
         assert len(seen) == 1
         event = seen[0]
         assert isinstance(event, tokedex.core.ir.ModelStreamEvent)

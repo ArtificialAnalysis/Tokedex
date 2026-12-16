@@ -66,6 +66,7 @@ export {
   ANTHROPIC_ERROR_TYPE_STATUS,
   anthropicErrorTypeForStatus,
   anthropicErrorTypeOf,
+  anthropicStreamFailure,
   isAnthropicErrorType,
   type AnthropicErrorType,
 } from './error-types.js';

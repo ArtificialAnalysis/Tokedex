@@ -46,7 +46,7 @@ type Review =
 export function OptimaAction(props: Review) {
   const [review, setReview] = useState<Review | null>(null);
   const count = 'choices' in props ? props.choices.length : props.tasks.length;
-  const label = props.source === 'observability' ? 'Add task in Optima'
+  const label = props.source === 'observability' ? 'Create benchmark in Optima'
     : `Compare in Optima${count ? ` (${count})` : ''}`;
   return <>
     <button type="button" className="btn btn-secondary" aria-haspopup="dialog"

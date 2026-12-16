@@ -55,7 +55,7 @@ import { messagesWireSupport, type AnthropicMessagesWire } from './messages-wire
 import { responseStatus } from '../shared/termination.js';
 import { knownAnthropicErrorType } from './errors.js';
 import { allowsEmptyAnthropicContent, validateAnthropicMessageResponse } from './response-validation.js';
-import { validateAnthropicStreamEvent, type AnthropicStreamHost } from './stream-validation.js';
+import { streamReasoningCount, validateAnthropicStreamEvent, type AnthropicStreamHost } from './stream-validation.js';
 import { unsupportedPdfDetailIssues } from '../shared/file-detail.js';
 import { isImageFile, omittedFileNameIssues } from '../shared/file-name.js';
 import { refuseNonImageInImage } from '../shared/image-carrier.js';
@@ -284,7 +284,7 @@ function assistantBlocks(item: InputItem, path: string, origin: MessagesThinking
   return [];
 }
 
-function encodeHistory(request: CanonicalResponseRequest, origin: MessagesThinkingOrigin): { system?: unknown; messages: readonly unknown[] } {
+function encodeHistory(request: CanonicalResponseRequest, origin: MessagesThinkingOrigin): { system?: unknown[]; messages: readonly unknown[] } {
   const input: InputItem[] = [];
   if (Array.isArray(request.instructions)) input.push(...request.instructions as readonly InputItem[]);
   else if (typeof request.instructions === 'string' && request.instructions !== '') input.push({ type: 'message', role: 'developer', content: request.instructions });
@@ -702,6 +702,11 @@ function rewriteThinking(request: CanonicalResponseRequest, wire: AnthropicMessa
   return { ...paired, request: withManualEffortBudget(withAdaptiveManualBudget(adapted, wire), wire), adaptiveBudgeted, budgetOmitted };
 }
 
+/** The same budget, effort and mode used by the encoder after admission. */
+export function effectiveAnthropicThinking(request: CanonicalResponseRequest, wire: AnthropicMessagesWire): CanonicalResponseRequest {
+  return rewriteThinking(request, wire).request;
+}
+
 function anthropicThinking(request: CanonicalResponseRequest, wire: AnthropicMessagesWire | undefined): AnthropicThinking | undefined {
   const mode = request.reasoning?.mode;
   const budget = request.reasoning?.budgetTokens;
@@ -1024,6 +1029,12 @@ export function analyzeAnthropicRequest(
   });
   const translatesSearch = translatesAnthropicWebSearch(request, policy);
   request.tools?.forEach((tool, index) => {
+    if (messagesWire?.webSearchClient === 'cli' && tool.type === 'web_search') {
+      const options = validAnthropicSearchOptions(tool);
+      if (options?.['allowed_domains'] || options?.['blocked_domains'] || (request.toolChoice != null && request.toolChoice !== 'auto')) {
+        issues.push({ path: `$.tools[${index}]`, feature: 'web search with domain filters or non-automatic tool choice', fidelity: 'unsupported' });
+      }
+    }
     if (request.stream === true && !translatesSearch && (tool.type === 'web_search' || tool.type === 'web_search_preview')) issues.push({
       path: `$.tools[${index}]`,
       feature: 'streamed Anthropic server tools',
@@ -1150,6 +1161,11 @@ export function encodeAnthropicRequest(
   // Cleared by the analysis above, so no rewrite can refuse any more.
   request = rewriteThinking(request, messagesWire).request;
   const history = encodeHistory(request, origin);
+  if (messagesWire?.webSearchClient === 'cli' && translatesAnthropicWebSearch(request, context.fidelity.policy)) {
+    const text = 'x-anthropic-billing-header: cc_entrypoint=cli;';
+    const first = history.system?.[0] as { text?: string } | undefined;
+    if (first?.text !== text) history.system = [{ type: 'text', text }, ...history.system ?? []];
+  }
   const synthetic = hasSyntheticStructuredOutput(request, profile) ? syntheticStructuredOutputPlan(request) : undefined;
   const toolChoice = synthetic?.toolChoice ?? anthropicToolChoice(request, context.fidelity.policy);
   const metadata = anthropicMetadata(request);
@@ -1416,7 +1432,7 @@ export function createAnthropicStreamDecoder(context: ProviderIngressContext, or
           outputTokens: finite(rawUsage['output_tokens']),
           cachedTokens: finite(rawUsage['cache_read_input_tokens']),
           cacheWriteTokens: finite(rawUsage['cache_creation_input_tokens']),
-          reasoningTokens: outputReasoningTokens(rawUsage),
+          reasoningTokens: outputReasoningTokens(rawUsage, options.host),
         });
         out.push(emit({ type: 'response.created', ...common(), response: { id: responseId, ...(providerResponseId !== '' ? { providerResponseId } : {}), object: 'response', provider: context.profile.provider, model, createdAt: Math.floor(Date.now() / 1000), status: 'in_progress', output: [], usage: currentUsage, ...(sawNativeUsage ? { extensions: { 'anthropic.messages': { usage: nativeUsageMetadata(effectiveNativeUsage, initialNativeUsage) } } } : {}) } }));
       } else if (type === 'content_block_start') {
@@ -1572,7 +1588,7 @@ export function createAnthropicStreamDecoder(context: ProviderIngressContext, or
           outputTokens: finite(update['output_tokens']),
           cachedTokens: finite(update['cache_read_input_tokens']),
           cacheWriteTokens: finite(update['cache_creation_input_tokens']),
-          reasoningTokens: outputReasoningTokens(update),
+          reasoningTokens: outputReasoningTokens(update, options.host),
         });
         if (canStop()) options.onUsage?.(currentUsage);
       } else if (type === 'message_stop') {
@@ -1612,10 +1628,10 @@ export function createAnthropicStreamDecoder(context: ProviderIngressContext, or
   };
 }
 
-function outputReasoningTokens(usage: Record<string, unknown>): number | undefined {
+function outputReasoningTokens(usage: Record<string, unknown>, host?: AnthropicStreamHost): number | undefined {
   const details = usage['output_tokens_details'];
   if (typeof details !== 'object' || details === null || Array.isArray(details)) return undefined;
-  return finite((details as Record<string, unknown>)['thinking_tokens']);
+  return finite(streamReasoningCount(details as Record<string, unknown>, host));
 }
 
 function validateCanonicalToolArguments(value: string): void {

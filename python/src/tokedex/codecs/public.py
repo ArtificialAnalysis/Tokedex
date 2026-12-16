@@ -18,6 +18,7 @@ from typing import Any
 
 from pydantic import PrivateAttr
 
+from tokedex.codecs import search_results
 from tokedex.codecs.anthropic.fallback import validate_request as validate_fallback_request
 from tokedex.codecs.anthropic.history import place_system_messages
 from tokedex.codecs.canonical import (
@@ -35,7 +36,7 @@ from tokedex.codecs.openai_chat.decode_request import decode_request as decode_c
 from tokedex.codecs.openai_chat.encode import encode_response as encode_chat
 from tokedex.codecs.openai_chat.encode import serialize_usage
 from tokedex.codecs.shared.tool_call_signature import tool_call_signature_field
-from tokedex.core._internal.json import is_array, is_object
+from tokedex.core._internal.json import array_value, is_array, is_object
 from tokedex.core.codec import EncodeMeta
 from tokedex.core.ir import (
     CanonicalResponse,
@@ -1160,6 +1161,22 @@ def native_messages_body(
     )
 
 
+def _messages_search(tool: Json) -> Json:
+    options = {k: v for k, v in tool.items() if k not in ("name", "type")}
+    if "max_uses" in options and (
+        type(options["max_uses"]) is not int or not 1 <= options["max_uses"] <= 2**53 - 1
+    ):
+        raise ValueError("expected a positive max_uses")
+    if "allowed_domains" in options and "blocked_domains" in options:
+        raise ValueError("conflicting search domains")
+    for key in ("allowed_domains", "blocked_domains"):
+        if key in options and (
+            not options[key] or any(not d or re.search(r"\s", d) for d in options[key])
+        ):
+            raise ValueError("invalid search domains")
+    return {"type": "web_search", **({"extensions": {MESSAGES: options}} if options else {})}
+
+
 def messages_request(
     body: Json,
     headers: Mapping[str, str] | None = None,
@@ -1286,6 +1303,9 @@ def messages_request(
                 items.append({"type": "message", "role": role, "content": list(parts)})
                 parts.clear()
 
+        if role == "assistant":
+            content = search_results.message_evidence(content, partial=False, history=True)
+        has_search = any(block["type"] == "web_search_call" for block in content)
         for block in content:
             block: Json
             kind = block["type"]
@@ -1315,6 +1335,9 @@ def messages_request(
                     )
                 else:
                     parts.extend(_message_parts(block))
+                continue
+            if kind == "web_search_call":
+                items.append({**block, "assistantMessageId": assistant})
                 continue
             identity: Json = {
                 "assistantMessageId": assistant,
@@ -1351,11 +1374,9 @@ def messages_request(
                             "type": "output_text",
                             "text": block["text"],
                             "annotations": [
-                                {
-                                    "type": "provider_citation",
-                                    "dialect": MESSAGES,
-                                    "citation": citation,
-                                }
+                                search_results.message_annotation(
+                                    citation, block["text"], has_search
+                                )
                                 for citation in block.get("citations") or list[Any]()
                             ],
                         }
@@ -1424,6 +1445,8 @@ def messages_request(
             result[canonical] = body[wire]
     if "tools" in body:
         for tool in body["tools"]:
+            if tool.get("type", "").startswith("web_search_"):
+                continue
             _only(
                 tool,
                 {
@@ -1443,7 +1466,9 @@ def messages_request(
             if tool.get("input_schema", {}).get("type") != "object":
                 raise ValueError("Messages input_schema.type must be object")
         result["tools"] = [
-            {
+            _messages_search(tool)
+            if "type" in tool
+            else {
                 "type": "function",
                 "name": tool["name"],
                 "parameters": tool["input_schema"],
@@ -1478,11 +1503,17 @@ def messages_request(
             choice["disable_parallel_tool_use"], bool
         ):
             raise ValueError("disable_parallel_tool_use must be a boolean")
-        result["toolChoice"] = (
-            {"type": "function", "name": choice["name"]}
-            if kind == "tool"
-            else ("required" if kind == "any" else kind)
-        )
+        if kind == "tool":
+            named_search = choice["name"] == "web_search" and any(
+                tool["type"] == "web_search" for tool in array_value(result.get("tools"))
+            )
+            result["toolChoice"] = (
+                {"type": "web_search"}
+                if named_search
+                else {"type": "function", "name": choice["name"]}
+            )
+        else:
+            result["toolChoice"] = "required" if kind == "any" else kind
         if "disable_parallel_tool_use" in choice:
             result["parallelToolCalls"] = not choice["disable_parallel_tool_use"]
     output = body.get("output_config", {})
@@ -1578,6 +1609,25 @@ def chat_completions_request(body: Json) -> Json:
     seen_calls: set[str] = set()
     for message in normalized.get("messages", []):
         content = message.get("content")
+        if message.get("role") == "assistant" and "annotations" in message:
+            for row in array_value(message.pop("annotations")):
+                citation = row.get("url_citation")
+                if (
+                    not isinstance(content, str)
+                    or row.get("type") != "url_citation"
+                    or set(row) != {"type", "url_citation"}
+                    or not is_object(citation)
+                    or set(citation) != {"url", "title", "start_index", "end_index"}
+                    or not search_results.public_url(citation["url"])
+                    or not isinstance(citation["title"], str)
+                    or type(citation["start_index"]) is not int
+                    or type(citation["end_index"]) is not int
+                    or not 0
+                    <= citation["start_index"]
+                    < citation["end_index"]
+                    <= len(content.encode("utf-16-le")) // 2
+                ):
+                    raise ValueError("Invalid Chat citation")
         if is_array(content) and any(
             is_object(part) and part.get("type") == "video_url" for part in content
         ):
@@ -1618,12 +1668,13 @@ def chat_completions_request(body: Json) -> Json:
             "type": "function",
             "function": {"name": choice["custom"]["name"]},
         }
+    search = normalized.pop("web_search_options", None)
     decoded = decode_chat(normalized)
     if decoded.provider_params:
         raise ValueError("OpenAI Chat provider parameters are not installed on this gateway")
     result = chat_request(decoded.request)
     ingress: Json = {}
-    admitted = {"role", "content", "refusal", "tool_calls"}
+    admitted = {"role", "content", "refusal", "tool_calls", "annotations"}
     for message in body["messages"]:
         if message["role"] != "assistant":
             continue
@@ -1682,6 +1733,8 @@ def chat_completions_request(body: Json) -> Json:
         ]
     if is_object(choice) and choice.get("type") == "custom":
         result["toolChoice"] = {"type": "custom", "name": choice["custom"]["name"]}
+    if search is not None:
+        result.setdefault("tools", []).append({"type": "web_search"})
     if stream_options is not None:
         result["streamOptions"] = _keys(stream_options)
     return result
@@ -1823,19 +1876,16 @@ def _message_blocks(output: list[Json]) -> list[Json]:
     for item in output:
         kind = item["type"]
         state = next(iter(item.get("providerState", [])), None)
-        if kind == "message":
+        if kind == "web_search_call":
+            blocks.extend(search_results.message_blocks(item))
+        elif kind == "message":
             for part in item["content"]:
                 # A Messages request cannot ask for logprobs, so any sent go unanswered.
                 if part["type"] != "output_text":
                     refuse("$.output.content", "non-native Messages assistant content")
                 citations: list[Json] = []
                 for annotation in part.get("annotations", []):
-                    if (
-                        annotation.get("type") != "provider_citation"
-                        or annotation.get("dialect") != MESSAGES
-                    ):
-                        refuse("$.output.content.annotations", "non-native Messages citation")
-                    citations.append(annotation["citation"])
+                    citations.append(search_results.public_citation(annotation))
                 blocks.append(
                     {
                         "type": "text",
@@ -1966,13 +2016,19 @@ def chat_completions_response(response: CanonicalResponse, model: str) -> Json:
             previous_lane = 1
         elif kind in {"function_call", "custom_tool_call"}:
             previous_lane = 2
+    annotations, appendix = search_results.chat_output(raw["output"])
     ordinary = response.model_copy(
-        update={"output": [item for item in response.output if item["type"] != "custom_tool_call"]}
+        update={"output": [item for item in raw["output"] if item["type"] != "custom_tool_call"]}
     )
     wire = encode_chat(
         to_chat(ordinary, model), EncodeMeta(id=response.id, model=model, created=int(time.time()))
     )
-    functions = iter(wire["choices"][0]["message"].get("tool_calls", []))
+    message = wire["choices"][0]["message"]
+    if annotations:
+        message["annotations"] = annotations
+    if appendix:
+        message["content"] = (message.get("content") or "") + appendix
+    functions = iter(message.get("tool_calls", []))
     calls: list[Json] = []
     for item in raw["output"]:
         if item["type"] == "function_call":
@@ -1998,6 +2054,14 @@ def chat_completions_response(response: CanonicalResponse, model: str) -> Json:
     return wire
 
 
+def _stream_report(fidelity: Json) -> Json:
+    # Only the serialized event copy needs the narrower v1 shape. Preserve the
+    # readable reason and keep the full decision available to observers.
+    for loss in fidelity["degradations"]:
+        loss.pop("reasoning", None)
+    return {"x-tokedex-fidelity-v1": fidelity}
+
+
 def responses_event(
     event: CanonicalStreamEvent, model: str, *, encrypted_reasoning_requested: bool = False
 ) -> list[Json]:
@@ -2010,11 +2074,9 @@ def responses_event(
         if isinstance(decision, FidelityDecision)
         else raw.get("fidelity")
     )
-    metadata = (
-        {"x-tokedex-fidelity-v1": fidelity}
-        if kind == "response.created" and fidelity and fidelity.get("policy") == "best_effort"
-        else {}
-    )
+    metadata: Json = {}
+    if kind == "response.created" and fidelity and fidelity.get("policy") == "best_effort":
+        metadata = _stream_report(fidelity)
     base = {"type": kind, "sequence_number": raw["sequenceNumber"], **metadata}
     if "response" in raw:
         return [
@@ -2097,7 +2159,7 @@ def responses_projector(
 def _response_projection_report(event: CanonicalStreamEvent) -> Json:
     decision = getattr(event, "_response_projection_report", None)
     if isinstance(decision, FidelityDecision):
-        return {"x-tokedex-fidelity-v1": decision.model_dump(by_alias=True, exclude_unset=True)}
+        return _stream_report(decision.model_dump(by_alias=True, exclude_unset=True))
     return {}
 
 
@@ -2171,6 +2233,17 @@ class MessagesProjector:
         item_id = raw.get("itemId", raw.get("item", {}).get("id", ""))
         content_index = raw.get("contentIndex", 0)
         key = (item_id, content_index)
+        if search_results.pending_search_event(raw):
+            return []
+        if raw.get("item", {}).get("type") == "web_search_call":
+            frames: list[Json] = []
+            if kind == "response.output_item.done":
+                for position, block in enumerate(search_results.message_blocks(raw["item"])):
+                    frames.extend(self._start((item_id, position), block))
+                    index = self.blocks[(item_id, position)]
+                    self.active.discard(index)
+                    frames.append({"type": "content_block_stop", "index": index})
+            return frames
         if kind == "response.output_item.added" and raw["item"]["type"] == "function_call":
             item = raw["item"]
             return self._start(
@@ -2213,15 +2286,14 @@ class MessagesProjector:
             ]
         if kind == "response.output_text.annotation.added":
             annotation = raw["annotation"]
-            if annotation["type"] != "provider_citation" or annotation["dialect"] != MESSAGES:
-                refuse("$.event.annotation", "Messages has no non-native citation carrier")
+            citation = search_results.public_citation(annotation)
             if key not in self.blocks:
                 refuse("$.event.annotation", "citation has no open text block")
             return [
                 {
                     "type": "content_block_delta",
                     "index": self.blocks[key],
-                    "delta": {"type": "citations_delta", "citation": annotation["citation"]},
+                    "delta": {"type": "citations_delta", "citation": citation},
                 }
             ]
         if kind == "response.provider_replay_state.added":
@@ -2351,6 +2423,19 @@ class ChatCompletionsProjector:
             and raw.get("outputIndex") in self.custom_indices
         ):
             return []
+        if search_results.pending_search_event(raw):
+            return []
+        if item.get("type") == "web_search_call" or kind == "response.output_text.annotation.added":
+            return []
+        if kind in {"response.completed", "response.incomplete", "response.failed"}:
+            annotations, appendix = search_results.chat_output(raw["response"]["output"])
+            if annotations:
+                chunks.append(
+                    self._chunk(
+                        {"annotations": annotations, **({"content": appendix} if appendix else {})},
+                        None,
+                    )
+                )
         if "response" in raw and self.custom_indices:
             raw["response"]["output"] = [
                 item for item in raw["response"]["output"] if item["type"] != "custom_tool_call"

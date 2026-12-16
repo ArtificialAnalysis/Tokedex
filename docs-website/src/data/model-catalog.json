@@ -1,7 +1,7 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:2e290cfeccb46591df9daab8877ee805b588fe417169ca2ca5dccfcf540dbe6a",
-  "metadataDigest": "sha256:1a61e8de8b088779dd02530c3a648f9ea9c51342432b2bdaa993b9b348c6138d",
+  "authorityDigest": "sha256:0ecebac8047a26e7fd557e7e0f0be6e0550a489f539074859df7e92d6bfc6186",
+  "metadataDigest": "sha256:19407a4d87a175d1958bc5c0a3d1ba474cb7e72eea889de7974e9ee8360fc999",
   "deploymentGroups": [
     {
       "groupId": "agnes-ng-agnes-2-5-pro-chat-completions",
@@ -5866,12 +5866,19 @@
         "cacheWrite": null,
         "cacheWriteLong": null,
         "tiers": [],
-        "toolCalls": {}
+        "toolCalls": {
+          "web_search": "0.01"
+        }
       },
       "sources": {
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-12-13"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://www.alibabacloud.com/help/en/model-studio/web-search",
+          "retrievedAt": "2026-12-16"
         }
       }
     },

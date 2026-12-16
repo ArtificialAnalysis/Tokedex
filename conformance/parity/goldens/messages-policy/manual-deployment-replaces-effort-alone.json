@@ -31,7 +31,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "anthropic-messages--claude-haiku-4-5-20251001--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.anthropic.reasoning_effort_manual_budget\",\"path\":\"$.reasoning.effort\",\"feature\":\"reasoning control reasoning.effort\",\"action\":\"approximate\",\"source\":\"reasoning.effort\",\"reason\":\"This Group serves the control only approximately on its target.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.anthropic.reasoning_effort_manual_budget\",\"path\":\"$.reasoning.effort\",\"feature\":\"reasoning control reasoning.effort\",\"action\":\"approximate\",\"source\":\"reasoning.effort\",\"reason\":\"This Group serves the control only approximately on its target. Requested effort=low. Effective mode=manual, budgetTokens=1024.\",\"reasoning\":{\"requested\":{\"effort\":\"low\"},\"effective\":{\"mode\":\"manual\",\"budgetTokens\":1024}}}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
           "x-tokedex-model": "claude-haiku-4-5-20251001",
           "x-tokedex-provider": "anthropic",
           "x-tokedex-strategy": "routing.single.v1"

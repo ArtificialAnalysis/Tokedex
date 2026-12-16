@@ -26,7 +26,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "google-generate-content--gemini-3.8-flash--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.google.reasoning_summary_omitted\",\"path\":\"$.reasoning.summary\",\"feature\":\"unbound reasoning control reasoning.summary\",\"action\":\"omit\",\"source\":\"reasoning.summary\",\"target\":\"provider_default\",\"reason\":\"This Group selects no reviewed authority for the control, so the target decides for itself.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"google:ai-studio:gemini\"}",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.google.reasoning_summary_omitted\",\"path\":\"$.reasoning.summary\",\"feature\":\"unbound reasoning control reasoning.summary\",\"action\":\"omit\",\"source\":\"reasoning.summary\",\"target\":\"provider_default\",\"reason\":\"This Group selects no reviewed authority for the control, so the target decides for itself. Requested summary=auto. Effective provider default.\",\"reasoning\":{\"requested\":{\"summary\":\"auto\"},\"effective\":{}}}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"google:ai-studio:gemini\"}",
           "x-tokedex-model": "gemini-3.8-flash",
           "x-tokedex-provider": "google",
           "x-tokedex-strategy": "fixture-strict"
@@ -77,7 +77,13 @@
                 "action": "omit",
                 "source": "reasoning.summary",
                 "target": "provider_default",
-                "reason": "This Group selects no reviewed authority for the control, so the target decides for itself."
+                "reason": "This Group selects no reviewed authority for the control, so the target decides for itself. Requested summary=auto. Effective provider default.",
+                "reasoning": {
+                  "requested": {
+                    "summary": "auto"
+                  },
+                  "effective": {}
+                }
               }
             ]
           }
@@ -153,7 +159,13 @@
             "code": "provider.degradation.google.reasoning_summary_omitted",
             "feature": "unbound reasoning control reasoning.summary",
             "path": "$.reasoning.summary",
-            "reason": "This Group selects no reviewed authority for the control, so the target decides for itself.",
+            "reason": "This Group selects no reviewed authority for the control, so the target decides for itself. Requested summary=auto. Effective provider default.",
+            "reasoning": {
+              "effective": {},
+              "requested": {
+                "summary": "auto"
+              }
+            },
             "source": "reasoning.summary",
             "target": "provider_default"
           }
@@ -164,5 +176,5 @@
       }
     }
   },
-  "caseDigest": "875c0d0497c13ec896dfa622bb9c97f99334f7daa255e4e08ffbdc4943dceb2a"
+  "caseDigest": "0644e67a8d0ea377e41a57441ef8466ee001ec220d132c9e13eb5aa24f085c98"
 }

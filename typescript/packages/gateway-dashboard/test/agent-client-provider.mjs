@@ -87,8 +87,8 @@ export function agentProviderReply(api, model, { text, call, chatUsageDetails })
     const body = call === undefined
       ? [
           { type: 'response.content_part.added', ...fields, content_index: 0, part: { type: 'output_text', text: '', annotations: [] } },
-          { type: 'response.output_text.delta', ...fields, content_index: 0, delta: text },
-          { type: 'response.output_text.done', ...fields, content_index: 0, text },
+          { type: 'response.output_text.delta', ...fields, content_index: 0, delta: text, logprobs: [] },
+          { type: 'response.output_text.done', ...fields, content_index: 0, text, logprobs: [] },
           { type: 'response.content_part.done', ...fields, content_index: 0, part: item.content[0] },
         ]
       : [

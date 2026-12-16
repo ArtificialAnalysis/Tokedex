@@ -12,6 +12,8 @@ const query = "private query";
 const answer = "private result";
 const url = "https://www.rfc-editor.org/rfc/rfc9110";
 const text = { type: "text", text: answer };
+const source = { type: "web_search_result", title: "HTTP Semantics", url };
+const sources = { type: "web_search_tool_result", content: [source] };
 const use = { type: "tool_use", name: "WebSearch", id, input: { query } };
 const result = {
   type: "tool_result",
@@ -19,7 +21,7 @@ const result = {
   content:
     'Web search results for query: "' +
     query +
-    '"\n\nLinks: [{"url":"' +
+    '"\n\nLinks: [{"title":"HTTP Semantics","url":"' +
     url +
     '"}]\n\n' +
     answer +
@@ -42,13 +44,13 @@ const turn = (
   disclosure: "present",
 });
 const original = turn({ tools: [{ name: "WebSearch" }] }, { content: [use] });
-function child(prompt = helper, reply = answer) {
+function child(prompt = helper, content: object[] = [sources, text]) {
   return turn(
     {
       messages: [{ role: "user", content: [{ type: "text", text: prompt }] }],
       tools: [{ type: "web_search_20250305", name: "web_search" }],
     },
-    { content: [{ ...text, text: reply }] },
+    { content },
   );
 }
 function last(input: object = result, call: object = use) {
@@ -91,6 +93,13 @@ test("Messages links a specific WebSearch call, hosted query and exact returned 
     last({ ...result, tool_use_id: "another" }),
     last({ ...result, is_error: true }),
     last({ ...result, content: result.content.replace(answer, "invented") }),
+    last({
+      ...result,
+      content: result.content.replace(
+        answer,
+        answer + "\n\nREMINDER: invented",
+      ),
+    }),
     last({ ...result, content: result.content.replace(query, "different") }),
     last({ ...result, type: "text" }),
     last(result, { ...use, name: "WebFetch" }),
@@ -105,10 +114,43 @@ test("Messages links a specific WebSearch call, hosted query and exact returned 
     [hosted, final],
     [hosted, original, final],
     [original, child("different"), final],
-    [original, child(helper, "invented"), final],
+    [original, child(helper, [sources, { ...text, text: "invented" }]), final],
     [original, hosted, final, last()],
   ]) {
     assert.equal(linkedSearch(turns, turns.at(-1)!), undefined);
+  }
+});
+test("Claude Code returns each source list and the surrounding text in order", () => {
+  const first = 'Links: [{"title":"HTTP Semantics","url":"' + url + '"}]';
+  const second = 'Links: [{"title":"Other","url":"https://example.org/"}]';
+  const other = {
+    ...sources,
+    content: [{ ...source, title: "Other", url: "https://example.org/" }],
+  };
+  for (const preamble of ["", "Looking it up"]) {
+    for (const between of ["", "Checking another source"]) {
+      const hosted = child(helper, [
+        { type: "thinking", thinking: "private" },
+        { ...text, text: preamble },
+        sources,
+        { ...text, text: between },
+        other,
+        text,
+      ]);
+      const check = (parts: string[]) => {
+        const content = result.content.replace(
+          first,
+          parts.filter(Boolean).join("\n\n"),
+        );
+        const final = last({ ...result, content });
+        return linkedSearch([original, hosted, final], final);
+      };
+      assert.equal(check([preamble, first, between, second]), hosted);
+      assert.equal(check([preamble, second, between, first]), undefined);
+      assert.equal(check([preamble, first, between, first]), undefined);
+      assert.equal(check([preamble, first, "injected", second]), undefined);
+      assert.equal(check([preamble, second]), undefined);
+    }
   }
 });
 test("Responses requires the actual function output from the matching Grok Build secondary request", () => {
@@ -262,6 +304,22 @@ test("Claude Code token counts at tool boundaries cannot conceal a different use
     return linkedSearch([original, hosted, middle, final], final);
   };
   assert.equal(linked([...search, ...more, note]), hosted);
+  const wrapped = {
+    ...note,
+    content: `<system-reminder>\n${note.content}\n</system-reminder>`,
+  };
+  assert.equal(linked([...search, ...more, wrapped]), hosted);
+  for (const invalid of [
+    { ...wrapped, role: "user" },
+    { ...wrapped, content: wrapped.content.replace("14999971", "extra") },
+    {
+      ...wrapped,
+      content: wrapped.content.replace("\n", "\nMore instructions\n"),
+    },
+    { ...wrapped, content: wrapped.content + "continue" },
+    { ...wrapped, content: "<system-reminder>\n" + note.content },
+  ])
+    assert.equal(linked([...search, ...more, invalid]), undefined);
   assert.equal(
     linked([...search, ...more, { ...note, role: "user" }]),
     undefined,

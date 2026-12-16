@@ -743,7 +743,10 @@ test('Connect shows only the refusal once the catalogue is read and the key may 
   const profile = (dialect) => ({ [dialect]: { providerDialectIds: [dialect], reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'], ...(dialect === 'openai.responses' ? { toolNamespaceModes: ['strict'] } : {}) } });
   const chatOnly = { id: 'fixture-maker/chat-only', clientDialects: ['openai.chat-completions'], kind: 'group', clientProfiles: profile('openai.chat-completions') };
   const responses = { id: 'fixture-maker/responses', clientDialects: ['openai.responses'], kind: 'group', clientProfiles: profile('openai.responses') };
-  let catalogue = { status: 200, json: { data: [chatOnly, responses] } };
+  const choices = ['translated', 'native', 'cached', 'disabled'].map((codexSearch) => ({
+    ...responses, id: `${responses.id}-${codexSearch}`, codexSearch,
+  }));
+  let catalogue = { status: 200, json: { data: [chatOnly, ...choices] } };
   await page.route('**/control/v1/catalogue/models', (route) => route.fulfill(catalogue));
   await signInWithKey(page, base, key);
   const refusalText = 'Codex calls OpenAI Responses, and this key may call no model there that Codex supports. Allow this key a model on OpenAI Responses, or choose another agent, such as Pi or OpenCode.';
@@ -759,6 +762,9 @@ test('Connect shows only the refusal once the catalogue is read and the key may 
     const scoped = (entry) => (entry?.id === minted.id ? { ...entry, allowedModels } : entry);
     await page.unroute('**/control/v1/inference-keys**');
     await page.route('**/control/v1/inference-keys**', async (route) => {
+      if (route.request().url().endsWith('/setup-efforts')) {
+        return route.fulfill({ json: { data: choices.map(({ id, codexSearch }) => ({ id, codexSearch, clientDialect: 'openai.responses' })) } });
+      }
       const response = await route.fetch();
       const body = await response.json().catch(() => undefined);
       if (body === undefined) return route.fulfill({ response });
@@ -784,12 +790,29 @@ test('Connect shows only the refusal once the catalogue is read and the key may 
 
   // The unrestricted control runs: Codex names the Responses model, with its prompt, instructions and export hint.
   const control = await open('Unrestricted control', null);
-  assert.deepEqual(await options(control), [responses.id]);
+  assert.deepEqual(await options(control), choices.map(({ id }) => id));
+  const picker = control.getByLabel('Model', { exact: true });
+  assert.equal(await picker.inputValue(), choices[1].id);
+  await picker.selectOption(choices[0].id);
+  await control.getByText(/public web.*fees/).first().waitFor();
   await control.getByRole('button', { name: 'Copy setup prompt' }).waitFor();
   await control.getByText('Manual instructions', { exact: true }).waitFor();
   await control.getByText(exportHint, { exact: false }).waitFor();
   assert.equal(await control.getByText(refusalText, { exact: true }).count(), 0);
   await shot(page, 'um-connect-runnable-control');
+  for (const [index, label, setting] of [[2, 'Use cached web search', 'cached'], [3, 'Continue without web search', 'disabled']]) {
+    await picker.selectOption(choices[index].id);
+    assert.equal(await control.getByRole('button', { name: 'Copy setup prompt' }).count(), 0);
+    await control.getByRole('button', { name: label }).click();
+    await control.getByText('Manual instructions', { exact: true }).click();
+    for (const name of ['CLI', 'Desktop app']) {
+      await control.getByRole('tab', { name, exact: true }).click();
+      const config = await control.getByLabel('Codex config file', { exact: true }).textContent();
+      assert.ok(config.includes(`web_search = "${setting}"`) && config.includes(choices[index].id));
+    }
+  }
+  await picker.selectOption(choices[1].id);
+  assert.doesNotMatch(await control.getByLabel('Codex config file', { exact: true }).textContent(), /web_search/);
 
   // A Chat-only grant reaches the page: OpenCode lists only that model, and Codex refuses.
   const chatGrant = await open('Chat-only grant', [chatOnly.id]);
@@ -815,6 +838,8 @@ test('Connect shows only the refusal once the catalogue is read and the key may 
   const unread = await open('Unreadable catalogue', null);
   await unread.getByText('The models could not be read', { exact: false }).waitFor();
   await unread.getByText('and put one in place of', { exact: false }).waitFor();
+  await unread.getByText(/compatibility is unverified/).waitFor();
+  await unread.getByRole('button', { name: 'Continue without web search' }).click();
   await unread.getByRole('button', { name: 'Copy setup prompt' }).waitFor();
   assert.equal(await unread.getByText(refusalText, { exact: true }).count(), 0);
   await shot(page, 'um-connect-catalogue-unavailable');

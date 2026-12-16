@@ -825,6 +825,78 @@ pub struct ChatCompletionsRequestStreamOptions {
     #[serde(flatten)]
     pub fields: Extra,
 }
+/// Native `type` values from the shared wire contract.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ChatCompletionsRequestWebSearchOptionsUserLocationType {
+    /// Native `approximate`.
+    #[serde(rename = "approximate")]
+    #[default]
+    Approximate,
+}
+/// Typed native `ChatCompletionsRequestWebSearchOptionsUserLocationApproximate` fields from the shared wire contract.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ChatCompletionsRequestWebSearchOptionsUserLocationApproximate {
+    /// Native `city` parameter.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub city: Option<String>,
+    /// Native `country` parameter.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub country: Option<String>,
+    /// Native `region` parameter.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub region: Option<String>,
+    /// Native `timezone` parameter.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub timezone: Option<String>,
+    /// Additional native fields, validated by the selected dialect.
+    #[serde(flatten)]
+    pub fields: Extra,
+}
+/// Typed native `ChatCompletionsRequestWebSearchOptionsUserLocation` fields from the shared wire contract.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ChatCompletionsRequestWebSearchOptionsUserLocation {
+    /// Native `type` parameter.
+    #[serde(rename = "type")]
+    pub kind: ChatCompletionsRequestWebSearchOptionsUserLocationType,
+    /// Native `approximate` parameter.
+    pub approximate: ChatCompletionsRequestWebSearchOptionsUserLocationApproximate,
+    /// Additional native fields, validated by the selected dialect.
+    #[serde(flatten)]
+    pub fields: Extra,
+}
+/// Typed native `ChatCompletionsRequestWebSearchOptions` fields from the shared wire contract.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ChatCompletionsRequestWebSearchOptions {
+    /// Native `search_context_size` parameter.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub search_context_size: Option<TextVerbosity>,
+    /// Native `user_location` parameter.
+    #[serde(default, skip_serializing_if = "Presence::is_absent")]
+    pub user_location: Presence<ChatCompletionsRequestWebSearchOptionsUserLocation>,
+    /// Additional native fields, validated by the selected dialect.
+    #[serde(flatten)]
+    pub fields: Extra,
+}
 /// Typed native `ChatCompletionsRequest` fields from the shared wire contract.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
@@ -854,6 +926,9 @@ pub struct ChatCompletionsRequest {
         deserialize_with = "present"
     )]
     pub stream_options: Option<ChatCompletionsRequestStreamOptions>,
+    /// Native `web_search_options` parameter.
+    #[serde(default, skip_serializing_if = "Presence::is_absent")]
+    pub web_search_options: Presence<ChatCompletionsRequestWebSearchOptions>,
     /// Native `tools` parameter.
     #[serde(
         default,
@@ -1049,10 +1124,6 @@ pub struct GeminiRequestSystemInstruction {
 /// Native `thinkingLevel` values from the shared wire contract.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GeminiGenerationConfigThinkingConfigThinkingLevel {
-    /// Native `minimal`.
-    #[serde(rename = "minimal")]
-    #[default]
-    Minimal,
     /// Native `low`.
     #[serde(rename = "low")]
     Low,
@@ -1062,6 +1133,10 @@ pub enum GeminiGenerationConfigThinkingConfigThinkingLevel {
     /// Native `high`.
     #[serde(rename = "high")]
     High,
+    /// Native `minimal`.
+    #[serde(rename = "minimal")]
+    #[default]
+    Minimal,
     /// Native `xhigh`.
     #[serde(rename = "xhigh")]
     Xhigh,
@@ -1288,39 +1363,6 @@ pub struct GeminiGenerationConfig {
     #[serde(flatten)]
     pub fields: Extra,
 }
-/// Typed native `GeminiRequestToolsItemFunctionDeclarationsItem` fields from the shared wire contract.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct GeminiRequestToolsItemFunctionDeclarationsItem {
-    /// Native `name` parameter.
-    pub name: String,
-    /// Native `description` parameter.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "present"
-    )]
-    pub description: Option<String>,
-    /// Native `parameters` parameter.
-    #[serde(default, skip_serializing_if = "Presence::is_absent")]
-    pub parameters: Presence<Extra>,
-    /// Native `parametersJsonSchema` parameter.
-    #[serde(default, skip_serializing_if = "Presence::is_absent")]
-    #[serde(rename = "parametersJsonSchema")]
-    pub parameters_json_schema: Presence<Extra>,
-    /// Additional native fields, validated by the selected dialect.
-    #[serde(flatten)]
-    pub fields: Extra,
-}
-/// Typed native `GeminiRequestToolsItem` fields from the shared wire contract.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct GeminiRequestToolsItem {
-    /// Native `functionDeclarations` parameter.
-    #[serde(rename = "functionDeclarations")]
-    pub function_declarations: Vec<GeminiRequestToolsItemFunctionDeclarationsItem>,
-    /// Additional native fields, validated by the selected dialect.
-    #[serde(flatten)]
-    pub fields: Extra,
-}
 /// Native `mode` values from the shared wire contract.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GeminiRequestToolConfigFunctionCallingConfigMode {
@@ -1407,7 +1449,7 @@ pub struct GeminiRequest {
         skip_serializing_if = "Option::is_none",
         deserialize_with = "present"
     )]
-    pub tools: Option<Vec<GeminiRequestToolsItem>>,
+    pub tools: Option<Vec<Value>>,
     /// Native `toolConfig` parameter.
     #[serde(
         default,
@@ -2000,20 +2042,48 @@ pub enum MediaSource {
     #[serde(untagged)]
     Other(ExtensionBlock),
 }
+/// Native `name` values from the shared wire contract.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ContentBlockServerToolUseName {
+    /// Native `web_search`.
+    #[serde(rename = "web_search")]
+    #[default]
+    WebSearch,
+}
 /// Native `type` values from the shared wire contract.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ContentBlockToolUseCallerType {
+pub enum ContentBlockServerToolUseCallerType {
     /// Native `direct`.
     #[serde(rename = "direct")]
     #[default]
     Direct,
+}
+/// Typed native `ContentBlockServerToolUseCaller` fields from the shared wire contract.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ContentBlockServerToolUseCaller {
+    /// Native `type` parameter.
+    #[serde(rename = "type")]
+    pub kind: ContentBlockServerToolUseCallerType,
+    /// Additional native fields, validated by the selected dialect.
+    #[serde(flatten)]
+    pub fields: Extra,
+}
+/// Typed native `ContentBlockWebSearchToolResultCaller` fields from the shared wire contract.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ContentBlockWebSearchToolResultCaller {
+    /// Native `type` parameter.
+    #[serde(rename = "type")]
+    pub kind: ContentBlockServerToolUseCallerType,
+    /// Additional native fields, validated by the selected dialect.
+    #[serde(flatten)]
+    pub fields: Extra,
 }
 /// Typed native `ContentBlockToolUseCaller` fields from the shared wire contract.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ContentBlockToolUseCaller {
     /// Native `type` parameter.
     #[serde(rename = "type")]
-    pub kind: ContentBlockToolUseCallerType,
+    pub kind: ContentBlockServerToolUseCallerType,
     /// Additional native fields, validated by the selected dialect.
     #[serde(flatten)]
     pub fields: Extra,
@@ -2062,16 +2132,16 @@ pub struct ContentBlockInputTextPromptCacheBreakpoint {
 /// Native `detail` values from the shared wire contract.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ContentBlockInputImageDetail {
-    /// Native `auto`.
-    #[serde(rename = "auto")]
-    #[default]
-    Auto,
     /// Native `low`.
     #[serde(rename = "low")]
     Low,
     /// Native `high`.
     #[serde(rename = "high")]
     High,
+    /// Native `auto`.
+    #[serde(rename = "auto")]
+    #[default]
+    Auto,
     /// Native `original`.
     #[serde(rename = "original")]
     Original,
@@ -2088,16 +2158,16 @@ pub struct ContentBlockInputImagePromptCacheBreakpoint {
 /// Native `detail` values from the shared wire contract.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ContentBlockInputFileDetail {
-    /// Native `auto`.
-    #[serde(rename = "auto")]
-    #[default]
-    Auto,
     /// Native `low`.
     #[serde(rename = "low")]
     Low,
     /// Native `high`.
     #[serde(rename = "high")]
     High,
+    /// Native `auto`.
+    #[serde(rename = "auto")]
+    #[default]
+    Auto,
 }
 /// Typed native `ContentBlockInputAudioInputAudio` fields from the shared wire contract.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -2177,6 +2247,44 @@ pub enum ContentBlock {
             deserialize_with = "present"
         )]
         citations: Option<Vec<Extra>>,
+        /// Additional native properties.
+        #[serde(flatten)]
+        fields: Extra,
+    },
+    /// Native `server_tool_use` variant.
+    #[serde(rename = "server_tool_use")]
+    ServerToolUse {
+        /// Native `id` parameter.
+        id: String,
+        /// Native `name` parameter.
+        name: ContentBlockServerToolUseName,
+        /// Native `input` parameter.
+        input: Extra,
+        /// Native `caller` parameter.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "present"
+        )]
+        caller: Option<ContentBlockServerToolUseCaller>,
+        /// Additional native properties.
+        #[serde(flatten)]
+        fields: Extra,
+    },
+    /// Native `web_search_tool_result` variant.
+    #[serde(rename = "web_search_tool_result")]
+    WebSearchToolResult {
+        /// Native `tool_use_id` parameter.
+        tool_use_id: String,
+        /// Native `caller` parameter.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "present"
+        )]
+        caller: Option<ContentBlockWebSearchToolResultCaller>,
+        /// Native `content` parameter.
+        content: Value,
         /// Additional native properties.
         #[serde(flatten)]
         fields: Extra,

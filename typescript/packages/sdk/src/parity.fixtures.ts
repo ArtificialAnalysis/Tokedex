@@ -78,6 +78,8 @@ export interface ParityExpectation {
   readonly streamErrorCode?: string;
   /** The embedded SDK's issue path for that in-stream refusal. */
   readonly streamIssuePath?: string;
+  /** An embedded refusal is the provider's error with this subkind. */
+  readonly providerSubkind?: string;
   /** Fields the first upstream request body carries unchanged (checked on the reference). */
   readonly upstreamBody?: Json;
 }

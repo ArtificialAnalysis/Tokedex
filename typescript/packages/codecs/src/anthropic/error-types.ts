@@ -1,20 +1,20 @@
-import { RouterError } from '@tokedex/core';
+import { RouterError, type ProviderErrorData } from '@tokedex/core';
 
 // The Messages API `error.type` vocabulary and the HTTP status each type is
-// documented with (https://docs.anthropic.com/en/api/errors). A closed list: an
+// documented with (https://platform.claude.com/docs/en/api/errors). A closed list: an
 // upstream type is admitted onto client-facing surfaces only when it is one of
 // these, so what crosses is always one of our own literals.
 export const ANTHROPIC_ERROR_TYPE_STATUS = {
   invalid_request_error: 400,
   authentication_error: 401,
-  billing_error: 400,
+  billing_error: 402,
   permission_error: 403,
   not_found_error: 404,
   request_too_large: 413,
   rate_limit_error: 429,
   api_error: 500,
   conflict_error: 409,
-  timeout_error: 408,
+  timeout_error: 504,
   overloaded_error: 529,
 } as const;
 export type AnthropicErrorType = keyof typeof ANTHROPIC_ERROR_TYPE_STATUS;
@@ -55,4 +55,16 @@ export function anthropicErrorTypeForStatus(status: number): AnthropicErrorType 
     default:
       return 'api_error';
   }
+}
+
+// A stream error event's documented type as the failure its HTTP status would
+// be: the status the type is documented with, and the subkind that status
+// classifies as, so retry and failover treat it as they treat the HTTP error.
+export function anthropicStreamFailure(error: { readonly code: string }): Pick<ProviderErrorData, 'subkind' | 'statusCode' | 'providerType'> | undefined {
+  const type = error.code;
+  if (!isAnthropicErrorType(type)) return undefined;
+  const statusCode: number = ANTHROPIC_ERROR_TYPE_STATUS[type];
+  const subkind = statusCode === 401 ? 'Authentication' : statusCode === 403 ? 'PermissionDenied' : statusCode === 429 ? 'RateLimit'
+    : statusCode === 529 ? 'ServiceUnavailable' : statusCode >= 500 || statusCode === 408 || statusCode === 409 ? 'ServerError' : 'BadRequest';
+  return { subkind, statusCode, providerType: type };
 }

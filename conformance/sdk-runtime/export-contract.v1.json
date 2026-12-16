@@ -1192,6 +1192,33 @@
       ],
       "variants": [
         {
+          "id": "gateway-count-fidelity",
+          "typescript": {
+            "behavioralEvidence": [
+              {
+                "path": "typescript/packages/sdk/src/gateway.test.ts",
+                "test": "distinguishes absent, empty and invalid count reports while forwarding the original headers"
+              }
+            ]
+          },
+          "python": {
+            "behavioralEvidence": [
+              {
+                "path": "python/tests/sdk/test_native_count_tokens.py",
+                "test": "test_gateway_count_only_trusts_a_valid_fidelity_header"
+              }
+            ]
+          },
+          "rust": {
+            "behavioralEvidence": [
+              {
+                "path": "rust/crates/tokedex/tests/gateway_modes.rs",
+                "test": "gateway_count_preserves_disclosed_changes_and_rejects_invalid_headers"
+              }
+            ]
+          }
+        },
+        {
           "id": "model-detail-client-api",
           "typescript": {
             "behavioralEvidence": [
@@ -3145,7 +3172,7 @@
               },
               {
                 "path": "rust/crates/tokedex-engine/tests/stream_error_channels.rs",
-                "test": "compiled_messages_error_events_fail_responses_and_refuse_lossy_chat_projection"
+                "test": "compiled_messages_error_events_before_output_are_the_providers_classified_error"
               }
             ]
           }
@@ -3394,7 +3421,8 @@
           "tools",
           "top_logprobs",
           "top_p",
-          "user"
+          "user",
+          "web_search_options"
         ]
       },
       "effectiveProperties": [
@@ -3421,7 +3449,8 @@
         "tools",
         "top_logprobs",
         "top_p",
-        "user"
+        "user",
+        "web_search_options"
       ],
       "coverage": {
         "kind": "behavioral-contract",
@@ -3698,6 +3727,7 @@
           "path",
           "providerProfileId",
           "reason",
+          "reasoning",
           "relatedPaths",
           "source",
           "target"
@@ -3710,6 +3740,7 @@
         "path",
         "providerProfileId",
         "reason",
+        "reasoning",
         "relatedPaths",
         "source",
         "target"
@@ -3729,6 +3760,32 @@
         "expression": "'strict' | 'best_effort'"
       },
       "effectiveProperties": [],
+      "coverage": {
+        "kind": "behavioral-contract",
+        "family": "compiled-composition"
+      }
+    },
+    {
+      "surface": "sdk",
+      "typescript": "FidelityReasoningSettings",
+      "definition": {
+        "path": "typescript/packages/core/src/ir/types.ts",
+        "name": "FidelityReasoningSettings",
+        "declaredProperties": [
+          "budgetTokens",
+          "display",
+          "effort",
+          "mode",
+          "summary"
+        ]
+      },
+      "effectiveProperties": [
+        "budgetTokens",
+        "display",
+        "effort",
+        "mode",
+        "summary"
+      ],
       "coverage": {
         "kind": "behavioral-contract",
         "family": "compiled-composition"
@@ -3998,11 +4055,13 @@
         "name": "MessageTokenCount",
         "declaredProperties": [
           "estimated",
+          "fidelity",
           "input_tokens"
         ]
       },
       "effectiveProperties": [
         "estimated",
+        "fidelity",
         "input_tokens"
       ],
       "coverage": {

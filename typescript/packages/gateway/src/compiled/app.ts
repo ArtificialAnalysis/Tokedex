@@ -1,3 +1,4 @@
+import { inspectCodexSearch } from './codex-search.js';
 import { encodePublicStreamRecord } from '@tokedex/codecs/internal/public-wire';
 import {
   decodeCompiledRequest,
@@ -45,6 +46,7 @@ import {
   parseBatchJson,
   ResponseContinuationStoreUnavailableError,
   compiledServingRefusalError,
+  type CompiledClientProfile,
   type CompiledEngine,
   type CompiledBatchDispatch,
   type CompiledDeploymentProfile,
@@ -66,7 +68,7 @@ import { assertOwnedProviderFiles, GEMINI_UPLOAD_PATH, matchGeminiFilesRoute, ma
 import type { EnvSource, ModelGroupReadiness, ModelGroupReadinessInput } from '@tokedex/engine';
 import { isGatewayCredentialToken, parseGatewayBearerAuthorization } from '@tokedex/ports/gateway-credentials';
 import type { RouterLifecycleEvent, Sink } from '@tokedex/core';
-import { CanonicalValidationError, FidelityError, type CanonicalResponse, type FidelityDecision, type FidelityPolicy } from '@tokedex/core/ir';
+import { CanonicalValidationError, FidelityError, streamFidelityReport, type CanonicalResponse, type FidelityDecision, type FidelityPolicy } from '@tokedex/core/ir';
 import { WireParseError } from '@tokedex/codecs/openai-chat';
 import { contentDigest, type CompiledProviderConfiguration } from '@tokedex/provider-configuration';
 import type { ServerConfig, VirtualKey } from '../config/types.js';
@@ -617,6 +619,10 @@ export class CompiledGatewayRuntime {
   /** Operator-safe state only; executable Engine and codec handles stay private. */
   inventory() { return snapshotFor(this).plan.inventory(); }
   /** Public discovery, under one caller's scope when given (`keyDiscoveryScope`). */
+  codexSearch(model: string, profile: CompiledClientProfile, scope: KeyDiscoveryScope) {
+    return inspectCodexSearch(snapshotFor(this).engine, TENANTS.get(this)!, model, profile, scope);
+  }
+
   discovery(scope?: KeyDiscoveryScope) { return snapshotFor(this).plan.discovery(scope); }
   /** Every admitted deployment's sealed provider, ProviderApi and upstream model, as prices are keyed. */
   deployments(): readonly CatalogueDeployment[] {
@@ -2389,8 +2395,31 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
           );
         }
         const owner = ownerKey(authenticated);
+        let admittedFidelity: FidelityDecision | undefined;
+        let responseProjectionReport: FidelityDecision | undefined;
+        const observeDecision = (decision: FidelityDecision) => {
+          admittedFidelity = decision;
+          responseProjectionReport = undefined;
+          const { fidelityDegradations: _previous, fidelityIssues: _issues, ...rest } = logContext;
+          const codes = (decision.issues ?? []).flatMap((issue) => issue.code === undefined ? [] : [issue.code]);
+          logContext = {
+            ...rest,
+            ...(decision.degradations.length ? { fidelityDegradations: decision.degradations.map((entry) => entry.code) } : {}),
+            ...(codes.length ? { fidelityIssues: codes } : {}),
+          };
+        };
+        const observeProjection = (decision: FidelityDecision) => {
+          responseProjectionReport = decision;
+          logContext = { ...logContext, fidelityDegradations: decision.degradations.map((entry) => entry.code) };
+        };
+        // Use the caller's policy for visibility and the winning route's decision for content.
+        const reportHeaders = (decision: FidelityDecision | undefined) => (
+          fidelityReportWarranted(decision, request.fidelity) ? { [FIDELITY_REPORT_HEADER]: fidelityReportHeader(decision) } : {}
+        );
         if (counted !== undefined) {
           const count = await engine.countTokens(address, request, {
+            onFidelityDecision: observeDecision,
+            onResponseProjectionReport: observeProjection,
             secrets: decoded.secrets,
             authorizeProviderFiles,
             ownerKey: owner,
@@ -2401,17 +2430,17 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
             signal: context.req.raw.signal,
           });
           const answer = encodeCompiledTokenCount(binding, count);
+          const reports = reportHeaders(responseProjectionReport ?? admittedFidelity);
           logTerminal(200);
           admission?.finish();
           decoded.dispose();
           return context.json(answer, 200, {
             ...admission?.headers,
             ...fidelityEcho(fidelityPolicy ?? count.policy),
+            ...reports,
             ...(count.estimated ? { [TOKEN_COUNT_HEADER]: 'estimated' } : {}),
           });
         }
-        let admittedFidelity: FidelityDecision | undefined;
-        let responseProjectionReport: FidelityDecision | undefined;
         // The meter prices each attempt by the deployment it selected: its
         // sealed provider and upstream model, whatever the lifecycle calls it,
         // and charges one that reports no usage, when the request names no
@@ -2574,18 +2603,8 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
                 })),
               };
             },
-            onFidelityDecision: (decision: FidelityDecision) => {
-              admittedFidelity = decision;
-              if (decision.degradations.length > 0) {
-                logContext = { ...logContext, fidelityDegradations: decision.degradations.map((entry) => entry.code) };
-              }
-              const issueCodes = (decision.issues ?? []).flatMap((entry) => (entry.code === undefined ? [] : [entry.code]));
-              if (issueCodes.length > 0) logContext = { ...logContext, fidelityIssues: issueCodes };
-            },
-            onResponseProjectionReport: (decision: FidelityDecision) => {
-              responseProjectionReport = decision;
-              logContext = { ...logContext, fidelityDegradations: decision.degradations.map((entry) => entry.code) };
-            },
+            onFidelityDecision: observeDecision,
+            onResponseProjectionReport: observeProjection,
             requestIdOverride: requestId,
             ...(observer === undefined ? {} : { observer }),
           },
@@ -2595,13 +2614,11 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
         // The report is keyed off the requested policy, so an absent header
         // discloses only what changed upstream.
         const routeHeaders = (): Record<string, string> => {
-          const reported = served.fidelityDecision();
-          const fidelityReport = fidelityReportWarranted(reported, request.fidelity) ? fidelityReportHeader(reported) : undefined;
           return {
             ...disclosureHeaders(routed.disclosure, servingReceipt, snapshot.modelMetadataContentDigest),
             // Each tried candidate reports its decision; the last is the serving member's.
             ...fidelityEcho(fidelityPolicy ?? admittedFidelity?.policy),
-            ...(fidelityReport === undefined ? {} : { [FIDELITY_REPORT_HEADER]: fidelityReport }),
+            ...reportHeaders(served.fidelityDecision()),
             ...(admission === undefined ? {} : admission.headers),
             ...trustHeaders(),
             ...requestIdHeaders(requestId),
@@ -2690,7 +2707,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
               logTerminal(200);
             },
             requestId,
-            () => responseProjectionReport,
+            () => streamFidelityReport(responseProjectionReport),
           );
         }
         const { json, publicResult, nativeResult, finalized } = await served.respond(context.req.raw.signal, {

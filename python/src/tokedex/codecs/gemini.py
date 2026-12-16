@@ -251,7 +251,12 @@ def decode_request(body: Json, model: str, stream: bool, v2: bool) -> Json:
     """Admit the route's generateContent grammar and normalize its public controls."""
     assert_json_structure_bounds(body)
     body = provider_body(body)
-    refuse_hosted_search(body)
+    if is_array(body.get("tools")):
+        refuse_hosted_search(
+            {**body, "tools": [t for t in body["tools"] if t != {"googleSearch": {}}]}
+        )
+    else:
+        refuse_hosted_search(body)
     validate_wire("GeminiRequest", body)
     result: Json = {
         "model": model,
@@ -316,6 +321,14 @@ def decode_request(body: Json, model: str, stream: bool, v2: bool) -> Json:
         result["reasoning"] = reasoning
     tools: list[Json] = []
     for group in body.get("tools", []):
+        if group == {"googleSearch": {}}:
+            tools.append(
+                {
+                    "type": "web_search",
+                    "extensions": {"google.generate-content": {"googleSearch": {}}},
+                }
+            )
+            continue
         for declaration in group["functionDeclarations"]:
             tool: Json = {"type": "function", "name": declaration["name"]}
             if "description" in declaration:
@@ -487,9 +500,13 @@ def update_usage(previous: Json, update: object) -> Json:
     """Accumulate partial stream snapshots and invalidate obsolete aggregate counts."""
     current = usage_metadata(update)
     merged = {**previous, **current}
-    if "totalTokenCount" not in current and any(
+    # A search result frame may report only the prompt. Its total excludes
+    # output tokens retained from earlier frames.
+    changed = any(
         key in current and current[key] != previous.get(key, 0) for key in _USAGE_CONTRIBUTORS
-    ):
+    )
+    omitted = any(key in previous and key not in current for key in _USAGE_CONTRIBUTORS)
+    if ("totalTokenCount" in current and omitted) or ("totalTokenCount" not in current and changed):
         merged.pop("totalTokenCount", None)
     return usage_metadata(merged)
 

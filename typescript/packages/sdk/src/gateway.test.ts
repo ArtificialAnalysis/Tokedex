@@ -251,3 +251,21 @@ it('honors cancellation before dispatch and through local Responses validation',
   }
   assert.equal(calls, 2);
 });
+
+it('distinguishes absent, empty and invalid count reports while forwarding the original headers', async () => {
+  const report = { policy: 'best_effort', fidelity: 'native', providerProfileId: 'fixture', degradations: [] };
+  const key = 'x-tokedex-fidelity-v1';
+  const observed: (string | undefined)[] = [];
+  const count = (header?: string) => new Router({
+    baseUrl: 'https://gateway.invalid', apiKey: 'fixture-key',
+    onResponseHeaders: (headers) => { observed.push(headers[key]); },
+    fetch: async () => Response.json({ input_tokens: 17 }, {
+      headers: { 'x-tokedex-token-count': 'estimated', ...(header === undefined ? {} : { [key]: header }) },
+    }),
+  }).messages.countTokens({ model: 'fixture-native', messages: [{ role: 'user', content: 'hello' }] });
+  const expected = { input_tokens: 17, estimated: true };
+  assert.deepEqual(await count(), expected);
+  assert.deepEqual(await count(JSON.stringify(report)), { ...expected, fidelity: report });
+  for (const invalid of ['{', '{}']) await assert.rejects(count(invalid), GatewayHttpError);
+  assert.deepEqual(observed, [undefined, JSON.stringify(report), '{', '{}']);
+});

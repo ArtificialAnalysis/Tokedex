@@ -84,6 +84,7 @@
         "headers": {
           "content-type": "application/json",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.google.cache_control_omitted\",\"path\":\"$.promptCacheBreakpoint\",\"feature\":\"Anthropic prompt-cache breakpoint\",\"action\":\"omit\",\"source\":\"anthropic.messages.cache_control\",\"target\":\"provider_default\",\"reason\":\"The target dialect has no per-block cache breakpoint, so the caller-chosen boundaries are not forwarded.\"},{\"code\":\"provider.degradation.google.thought_signature_substituted\",\"path\":\"$.input\",\"feature\":\"replayed function call without its thought signature\",\"action\":\"approximate\",\"source\":\"responses.unsigned_replayed_call\",\"target\":\"google.skip_thought_signature_validator\",\"reason\":\"Gemini admits a replayed call without its thought signature only behind its documented validator placeholder. The router has none to send: a custom tool call's signature is dropped when the call is decoded, and a function call's is no longer held once the conversation before it changed.\",\"providerProfileId\":\"google:ai-studio:gemini\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"google:ai-studio:gemini\"}",
           "x-tokedex-token-count": "estimated"
         },
         "body": {
@@ -197,6 +198,32 @@
     "accepted": true,
     "result": {
       "estimated": true,
+      "fidelity": {
+        "degradations": [
+          {
+            "action": "omit",
+            "code": "provider.degradation.google.cache_control_omitted",
+            "feature": "Anthropic prompt-cache breakpoint",
+            "path": "$.promptCacheBreakpoint",
+            "reason": "The target dialect has no per-block cache breakpoint, so the caller-chosen boundaries are not forwarded.",
+            "source": "anthropic.messages.cache_control",
+            "target": "provider_default"
+          },
+          {
+            "action": "approximate",
+            "code": "provider.degradation.google.thought_signature_substituted",
+            "feature": "replayed function call without its thought signature",
+            "path": "$.input",
+            "providerProfileId": "google:ai-studio:gemini",
+            "reason": "Gemini admits a replayed call without its thought signature only behind its documented validator placeholder. The router has none to send: a custom tool call's signature is dropped when the call is decoded, and a function call's is no longer held once the conversation before it changed.",
+            "source": "responses.unsigned_replayed_call",
+            "target": "google.skip_thought_signature_validator"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "policy": "best_effort",
+        "providerProfileId": "google:ai-studio:gemini"
+      },
       "input_tokens": 192
     }
   },

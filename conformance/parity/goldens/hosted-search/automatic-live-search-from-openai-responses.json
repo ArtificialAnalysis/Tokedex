@@ -1,0 +1,224 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "hosted-search/automatic-live-search-from-openai-responses",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "deepseek",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "input": "Search for RFC 9110.",
+          "tools": [
+            {
+              "type": "web_search"
+            }
+          ],
+          "model": "deepseek/deepseek-v4.1-flash-1214"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "deepseek-chat-completions--deepseek-flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.hosted_web_search_translated\",\"action\":\"approximate\",\"path\":\"$.tools\",\"feature\":\"hosted web search\",\"source\":\"openai.responses\",\"target\":\"provider_web_search\",\"reason\":\"The provider runs its own web search. Dynamic filtering, rankings, citations and available source details may differ.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"deepseek:openai-chat\"}",
+          "x-tokedex-model": "deepseek-flash",
+          "x-tokedex-provider": "deepseek",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-0",
+          "object": "response",
+          "created_at": 1,
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "status": "completed",
+          "output": [
+            {
+              "type": "web_search_call",
+              "id": "$identity-1",
+              "status": "completed",
+              "action": {
+                "type": "search",
+                "query": "RFC 9110",
+                "queries": [
+                  "RFC 9110"
+                ],
+                "sources": [
+                  {
+                    "type": "url",
+                    "url": "https://example.org/rfc"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "message",
+              "id": "$identity-2",
+              "role": "assistant",
+              "status": "completed",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "HTTP Semantics",
+                  "annotations": [
+                    {
+                      "type": "url_citation",
+                      "url": "https://example.org/rfc",
+                      "title": "HTTP Semantics",
+                      "start_index": 0,
+                      "end_index": 14
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2,
+            "total_tokens": 5,
+            "input_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            }
+          },
+          "x-tokedex-fidelity-v1": {
+            "policy": "best_effort",
+            "providerProfileId": "deepseek:openai-chat",
+            "fidelity": "lossy_transform",
+            "degradations": [
+              {
+                "code": "provider.degradation.hosted_web_search_translated",
+                "action": "approximate",
+                "path": "$.tools",
+                "feature": "hosted web search",
+                "source": "openai.responses",
+                "target": "provider_web_search",
+                "reason": "The provider runs its own web search. Dynamic filtering, rankings, citations and available source details may differ."
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.deepseek.com/v1/chat/completions",
+      "body": {
+        "model": "deepseek-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Search for RFC 9110."
+          }
+        ],
+        "tools": [
+          {
+            "type": "deepseek_web_search"
+          }
+        ],
+        "reasoning_effort": "max",
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": 1,
+      "id": "$identity-0",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "object": "response",
+      "output": [
+        {
+          "action": {
+            "queries": [
+              "RFC 9110"
+            ],
+            "query": "RFC 9110",
+            "sources": [
+              {
+                "type": "url",
+                "url": "https://example.org/rfc"
+              }
+            ],
+            "type": "search"
+          },
+          "id": "$identity-1",
+          "status": "completed",
+          "type": "web_search_call"
+        },
+        {
+          "content": [
+            {
+              "annotations": [
+                {
+                  "end_index": 14,
+                  "start_index": 0,
+                  "title": "HTTP Semantics",
+                  "type": "url_citation",
+                  "url": "https://example.org/rfc"
+                }
+              ],
+              "text": "HTTP Semantics",
+              "type": "output_text"
+            }
+          ],
+          "id": "$identity-2",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [
+          {
+            "action": "approximate",
+            "code": "provider.degradation.hosted_web_search_translated",
+            "feature": "hosted web search",
+            "path": "$.tools",
+            "reason": "The provider runs its own web search. Dynamic filtering, rankings, citations and available source details may differ.",
+            "source": "openai.responses",
+            "target": "provider_web_search"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "policy": "best_effort",
+        "providerProfileId": "deepseek:openai-chat"
+      }
+    }
+  },
+  "caseDigest": "9ea91ca8a3a7a94d9ee97ed2fe5c3b7a11669dbae96c574dbc0864449fb441b6"
+}

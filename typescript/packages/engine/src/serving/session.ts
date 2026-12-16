@@ -1,3 +1,4 @@
+import { fidelityReportWarranted } from '../dialects/fidelity.js';
 import { cancelledRequest, whileActive } from '@tokedex/core/internal/cancellation';
 import { publicJson } from '@tokedex/codecs/internal/public-wire';
 import { withInlineDataUrls } from '@tokedex/codecs/internal/input-modalities';
@@ -134,9 +135,11 @@ export interface CompiledServedResponse {
   readonly finalized: boolean;
 }
 
+type ServedTokenCount = CompiledInputTokenCount & { readonly fidelity?: FidelityDecision };
+
 export interface CompiledServingSession {
   /** Count the admitted input without generation, continuation writes or tool replay restoration. */
-  countTokens(signal: AbortSignal, context?: CompiledServingContext): Promise<CompiledInputTokenCount>;
+  countTokens(signal: AbortSignal, context?: CompiledServingContext): Promise<ServedTokenCount>;
   /** Buffered: runs, persists in order, and returns the encoded public body. */
   respond(signal: AbortSignal, context?: CompiledServingContext): Promise<CompiledServedResponse>;
   /** Streamed: yields the Engine's projected packets and persists at the terminal one. */
@@ -366,10 +369,11 @@ export async function serveCompiled(input: CompiledServingInput): Promise<Compil
   };
 
   return Object.freeze({
-    async countTokens(signal: AbortSignal, call?: CompiledServingContext): Promise<CompiledInputTokenCount> {
+    async countTokens(signal: AbortSignal, call?: CompiledServingContext): Promise<ServedTokenCount> {
       serveOnce();
       try {
-        return await engine.countTokens(address, request, executionContext(signal, call));
+        const count = await engine.countTokens(address, request, executionContext(signal, call));
+        return fidelityReportWarranted(decision, request.fidelity) ? { ...count, fidelity: decision } : count;
       } catch (error) {
         const failure = deadlineOr(error, signal);
         throw input.sanitizeError?.(failure) ?? failure;

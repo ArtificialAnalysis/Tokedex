@@ -1164,10 +1164,16 @@ function admissionRules(
   cells: readonly MatrixCell[],
   scope: Pick<Scope, "authority" | "bindings">,
   targetKind: keyof typeof TARGET_CAPABILITIES,
+  reasoningEffort?: string,
 ) {
   if (TARGET_CAPABILITIES[targetKind].runtime !== "compiled") return [];
   return cells.flatMap((cell) =>
-    admissionRefusals(cell, cellRoute(scope, cell), targetKind),
+    admissionRefusals(
+      cell,
+      cellRoute(scope, cell),
+      targetKind,
+      reasoningEffort,
+    ),
   );
 }
 
@@ -1182,6 +1188,7 @@ function admissionRefusals(
   >,
   route: CompiledRoute | undefined,
   targetKind: keyof typeof TARGET_CAPABILITIES,
+  reasoningEffort?: string,
 ) {
   // Stirrup continues a Responses transcript from the provider's own state
   // rather than resending it, so its second turn echoes whatever state the
@@ -1268,6 +1275,31 @@ function admissionRefusals(
   ];
   // The engine checks a stated effort only after the tools.
   if (toolRefusals.length > 0) return toolRefusals;
+  // With no effort configured, Kimi Code explicitly disables thinking on
+  // Messages. If no Chat member admits off, the first member determines
+  // whether the refusal names an unsupported parameter or an unsupported value.
+  if (
+    cell.client === "kimi-code" &&
+    cell.protocol === "messages" &&
+    cell.scenario === "agent-tool-turn" &&
+    reasoningEffort === undefined &&
+    first !== undefined &&
+    route!.deployments.every(
+      (member) =>
+        member.providerDialectId === "openai.chat-completions" &&
+        !member.reasoningEffortValues?.includes("none"),
+    )
+  ) {
+    const refusal =
+      first.reasoningEffortValues === undefined
+        ? unboundEffortRefusal(cell, targetKind)
+        : effortValueRefusal(
+            cell,
+            targetKind,
+            first.reasoningEffortValues.length === 0,
+          );
+    return [{ ...refusal, unservedOnly: true as const }];
+  }
   if (copilotEffortUnbound(cell, route)) {
     // Again the first member's error: the custom tool another member takes.
     const tools = route?.deployments.map(({ capabilities }) =>
@@ -2074,7 +2106,12 @@ async function resolveScope(
   };
   const rules = Object.freeze([
     ...selectedRules,
-    ...admissionRules(cells, { authority, bindings }, validatedTargetKind),
+    ...admissionRules(
+      cells,
+      { authority, bindings },
+      validatedTargetKind,
+      reasoningEffort,
+    ),
   ]);
   const families = new Map(
     cells.map((cell) => [

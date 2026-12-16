@@ -1,6 +1,8 @@
 //! Ordered canonical item codecs shared by native provider and engine paths.
 pub mod chat;
 mod google_search;
+mod reasoning_report;
+pub use reasoning_report::report_reasoning_changes;
 
 use serde_json::{Value, json};
 use tokedex_catalogue::Catalogue;
@@ -143,6 +145,7 @@ impl NativePolicy {
 /// keeps a thinking-only list beside `tool_calls`, and joins a call only to its own assistant
 /// turn.
 const CHAT_WIRE_CONVENTIONS: &[&str] = &[
+    "webSearchTool",
     "instructionsRole",
     "seedField",
     "omitStreamOptions",
@@ -825,7 +828,7 @@ pub fn provider_profile(
     let catalogue =
         Catalogue::bundled().map_err(|_| unsupported("$.model", "catalogue unavailable"))?;
     let model = request["model"].as_str().unwrap_or("");
-    let operation = catalogue.compiled()["deployments"]
+    let deployment = catalogue.compiled()["deployments"]
         .as_array()
         .into_iter()
         .flatten()
@@ -839,14 +842,14 @@ pub fn provider_profile(
                             .iter()
                             .any(|operation| operation["providerDialectId"] == dialect)
                     })
-        })
-        .and_then(|deployment| {
-            deployment["operations"]
-                .as_array()?
-                .iter()
-                .find(|operation| operation["providerDialectId"] == dialect)
         });
-    let effort = operation
+    let operation = deployment.and_then(|deployment| {
+        deployment["operations"]
+            .as_array()?
+            .iter()
+            .find(|operation| operation["providerDialectId"] == dialect)
+    });
+    let mut effort = operation
         .into_iter()
         .flat_map(|operation| {
             operation["effectiveBehaviorBindings"]
@@ -874,6 +877,14 @@ pub fn provider_profile(
                 .map(|levels| json!(levels))
         })
         .unwrap_or_else(|| json!([]));
+    if dialect == "anthropic.messages"
+        && deployment
+            .is_some_and(|row| row["native"]["messagesWire"]["disabledThinking"] == "accepted")
+        && let Some(named) = effort.as_array_mut()
+        && !named.contains(&json!("none"))
+    {
+        named.push(json!("none"));
+    }
     let key = if provider == "xai" && dialect == "openai.responses" {
         "xai.responses"
     } else {
@@ -911,6 +922,18 @@ struct ThinkingRewrite {
     output_effort_omitted: bool,
     /// A thinking budget beside an output effort left out for a host that refuses the pair.
     budget_omitted: bool,
+}
+
+fn anthropic_thinking_for_policy(
+    request: &Value,
+    catalogue: &Catalogue,
+    policy: &NativePolicy,
+) -> Result<ThinkingRewrite, RouterError> {
+    let wire = policy.messages_wire.as_ref().or_else(|| {
+        catalogue
+            .anthropic_messages_wire(policy.catalogue_model.as_deref().unwrap_or(&policy.model))
+    });
+    anthropic_thinking_request(request, catalogue, wire)
 }
 
 /// Protocol notices accompany the shared profile-owned admission decision.
@@ -2178,6 +2201,11 @@ fn native_control_issues(
     }
     if matches!(dialect, "openai.chat-completions" | "anthropic.messages")
         && request["toolChoice"].is_object()
+        && !(dialect == "anthropic.messages"
+            && request["toolChoice"]["type"] == "web_search"
+            && request["tools"]
+                .as_array()
+                .is_some_and(|tools| tools.iter().any(|tool| tool["type"] == "web_search")))
         && (request["toolChoice"]["name"].as_str().is_none()
             || !matches!(
                 request["toolChoice"]["type"].as_str(),
@@ -4110,6 +4138,11 @@ pub fn compiled_chat_wire(own: Option<Value>, operation: &Value) -> Option<Value
             json!(true),
         ),
         (
+            "behavior.chat.reasoning-off-by-default.v1",
+            "reasoningOffByDefault",
+            json!(true),
+        ),
+        (
             "behavior.chat.disable-thinking-switch.v1",
             "disableThinkingSwitch",
             json!(true),
@@ -4157,13 +4190,21 @@ pub fn encode_request(request: &Value, policy: &NativePolicy) -> Result<Value, R
     encode_request_for(request, policy, false)
 }
 
-/// Encode a member's admitted Responses search alongside its ordinary client tools.
+/// Encode a member's admitted search alongside its ordinary client tools.
 pub fn encode_admitted_request(
     request: &Value,
     policy: &NativePolicy,
     decision: &tokedex_core::ir::FidelityDecision,
 ) -> Result<Value, RouterError> {
-    if !google_search::translated(policy, decision) {
+    let native = policy.dialect == "google.generate-content"
+        && request["tools"].as_array().is_some_and(|tools| {
+            tools
+                .iter()
+                .any(|t| t["extensions"]["google.generate-content"]["googleSearch"] == json!({}))
+        });
+    if !native && !google_search::search_translated(decision)
+        || policy.dialect == "openai.responses"
+    {
         return encode_request(request, policy);
     }
     let mut request = request.clone();
@@ -4172,9 +4213,80 @@ pub fn encode_admitted_request(
         .ok_or_else(|| unsupported("$.tools", "missing search declaration"))?;
     let index = tools
         .iter()
-        .position(|tool| tool == &json!({"type":"web_search"}))
+        .position(|tool| tool["type"] == "web_search")
         .ok_or_else(|| unsupported("$.tools", "expected a plain search declaration"))?;
-    tools.remove(index);
+    let tool = tools.remove(index);
+    if tools.is_empty() {
+        request.as_object_mut().unwrap().remove("tools");
+    }
+    if policy.dialect != "google.generate-content" {
+        let mut policy = policy.clone();
+        let search_client = policy.dialect == "anthropic.messages"
+            && policy
+                .messages_wire
+                .as_ref()
+                .is_some_and(|w| w["webSearchClient"] == "cli");
+        if search_client
+            && ((!request["toolChoice"].is_null() && request["toolChoice"] != "auto")
+                || ["allowed_domains", "blocked_domains"]
+                    .iter()
+                    .any(|k| tool["extensions"]["anthropic.messages"].get(*k).is_some()))
+        {
+            return Err(unsupported(
+                "$.tools",
+                "web search with domain filters or non-automatic tool choice",
+            ));
+        }
+        let wire = match policy.dialect.as_str() {
+            "openai.chat-completions" => match policy.chat_wire("webSearchTool").as_str() {
+                Some("deepseek_web_search") => json!({"type":"deepseek_web_search"}),
+                Some("orchestrated" | "web_search") => json!({"type":"web_search"}),
+                _ => return Err(unsupported("$.tools", "no reviewed Chat search binding")),
+            },
+            "anthropic.messages" => {
+                policy.caller_cache_placement = true;
+                if request["toolChoice"]["type"] == "web_search" {
+                    request["toolChoice"] = json!({"type":"function","name":"web_search"});
+                }
+                let mut value = json!({"type":"web_search_20250305","name":"web_search"});
+                for key in ["max_uses", "allowed_domains", "blocked_domains"] {
+                    if let Some(v) = tool["extensions"]["anthropic.messages"].get(key) {
+                        value[key] = v.clone();
+                    }
+                }
+                value
+            }
+            _ => return Err(unsupported("$.tools", "no reviewed search binding")),
+        };
+        let mut body = encode_request(&request, &policy)?;
+        if body["tools"].is_null() {
+            body["tools"] = json!([]);
+        }
+        let list = body["tools"]
+            .as_array_mut()
+            .ok_or_else(|| unsupported("$.tools", "invalid search carrier"))?;
+        if index > list.len() {
+            return Err(unsupported("$.tools", "lost tool position"));
+        }
+        list.insert(index, wire);
+        if policy.dialect == "anthropic.messages" && list.len() == 1 {
+            // The ordinary encoder saw no tools while the sole search was set aside.
+            apply_messages_parallel_control(&mut body, &request);
+        }
+        if search_client {
+            let text = "x-anthropic-billing-header: cc_entrypoint=cli;";
+            if body["system"].is_null() {
+                body["system"] = json!([]);
+            }
+            if body["system"][0]["text"] != text {
+                body["system"]
+                    .as_array_mut()
+                    .ok_or_else(|| unsupported("$.system", "expected system blocks"))?
+                    .insert(0, json!({"type":"text","text":text}));
+            }
+        }
+        return Ok(body);
+    }
     // Native passthrough fields merge before the translated tool is added.
     // Never overwrite a caller's tool configuration or accept a competing declaration.
     let options = &request["providerOptions"];
@@ -4197,7 +4309,9 @@ pub fn encode_admitted_request(
     } else {
         body["tools"] = json!([{"googleSearch":{}}]);
     }
-    body["toolConfig"]["includeServerSideToolInvocations"] = json!(true);
+    if !native {
+        body["toolConfig"]["includeServerSideToolInvocations"] = json!(true);
+    }
     Ok(body)
 }
 
@@ -5370,7 +5484,7 @@ fn encode_chat(request: &Value, policy: &NativePolicy) -> Result<Value, RouterEr
     {
         if effort == "none" && policy.chat_wire("disableThinkingSwitch") == true {
             body["enable_thinking"] = json!(false);
-        } else {
+        } else if effort != "none" || policy.chat_wire("reasoningOffByDefault") != true {
             body["reasoning_effort"] = effort.clone();
         }
     }
@@ -6357,20 +6471,27 @@ fn responses_part(part: &Value, xai: bool, cache: Option<&Value>) -> Result<Valu
     Ok(out)
 }
 
+fn apply_messages_parallel_control(body: &mut Value, request: &Value) {
+    if let Some(parallel) = request["parallelToolCalls"].as_bool()
+        && body["tools"]
+            .as_array()
+            .is_some_and(|tools| !tools.is_empty())
+        && body["tool_choice"]["type"] != "none"
+    {
+        if body.get("tool_choice").is_none() {
+            body["tool_choice"] = json!({"type":"auto"});
+        }
+        body["tool_choice"]["disable_parallel_tool_use"] = json!(!parallel);
+    }
+}
+
 fn encode_anthropic(
     request: &Value,
     policy: &NativePolicy,
     gateway: bool,
 ) -> Result<Value, RouterError> {
     let catalogue = Catalogue::bundled().map_err(|_| unsupported("$", "catalogue unavailable"))?;
-    let rewrite = anthropic_thinking_request(
-        request,
-        catalogue,
-        policy.messages_wire.as_ref().or_else(|| {
-            catalogue
-                .anthropic_messages_wire(policy.catalogue_model.as_deref().unwrap_or(&policy.model))
-        }),
-    )?;
+    let rewrite = anthropic_thinking_for_policy(request, catalogue, policy)?;
     if (rewrite.adaptive_budgeted || rewrite.output_effort_omitted)
         && request["fidelity"] != "best_effort"
     {
@@ -6645,17 +6766,7 @@ fn encode_anthropic(
             None => json!({"type":"tool","name":choice["name"]}),
         };
     }
-    if let Some(parallel) = request["parallelToolCalls"].as_bool()
-        && request["tools"]
-            .as_array()
-            .is_some_and(|tools| !tools.is_empty())
-        && body["tool_choice"]["type"] != "none"
-    {
-        if body.get("tool_choice").is_none() {
-            body["tool_choice"] = json!({"type":"auto"});
-        }
-        body["tool_choice"]["disable_parallel_tool_use"] = json!(!parallel);
-    }
+    apply_messages_parallel_control(&mut body, request);
     let wire = policy.messages_wire.as_ref().or_else(|| {
         catalogue
             .anthropic_messages_wire(policy.catalogue_model.as_deref().unwrap_or(&policy.model))
@@ -8513,8 +8624,25 @@ pub fn decode_admitted_response(
         raw,
         policy,
         public_model,
-        google_search::translated(policy, decision),
+        google_search::search_translated(decision),
     )
+}
+
+fn record_search_usage(raw: &Value, policy: &NativePolicy, extensions: &mut Option<Value>) {
+    let count = match policy.dialect.as_str() {
+        "openai.responses" => raw["tool_usage"]["web_search"]["num_requests"]
+            .as_u64()
+            .or_else(|| {
+                raw["usage"]["server_side_tool_usage_details"]["web_search_calls"].as_u64()
+            }),
+        "openai.chat-completions" if policy.chat_wire("webSearchTool") == "web_search" => {
+            raw["usage"]["web_search_usage"]["tool_usage"].as_u64()
+        }
+        _ => None,
+    };
+    if let Some(n) = count.filter(|n| *n <= 9007199254740991) {
+        extensions.get_or_insert_with(|| json!({}))["tokedex.usage"]["web_search"] = json!(n);
+    }
 }
 
 fn decode_response_for(
@@ -8543,7 +8671,9 @@ fn decode_response_for(
                 .as_array()
                 .ok_or_else(|| unsupported("$.output", "malformed Responses output"))?
                 .iter()
-                .map(|item| decode_responses_item(item, &policy.provider))
+                .map(|item| {
+                    decode_responses_item(item, &policy.provider, raw["status"] == "incomplete")
+                })
                 .collect::<Result<_, _>>()?;
             if policy.provider == "xai" {
                 let mut ids = std::collections::BTreeMap::new();
@@ -8640,6 +8770,9 @@ fn decode_response_for(
                 };
                 output.push(json!({"type":"function_call","id":id("fc"),"status":"completed","callId":call["id"],"name":call["function"]["name"],"arguments":arguments}));
             }
+            if translated && let Some(tool) = policy.chat_wire("webSearchTool").as_str() {
+                crate::search_results::chat(message, tool, &mut output)?;
+            }
             usage = usage_of(&raw["usage"], "openai.chat-completions", &policy.provider)?;
             native_reason = choice["finish_reason"].as_str().map(str::to_owned);
             let finish = choice["finish_reason"].as_str().unwrap_or("stop");
@@ -8665,12 +8798,50 @@ fn decode_response_for(
                 &raw["stop_details"],
                 &raw["stop_reason"],
             )?;
-            for block in raw["content"]
+            let blocks = raw["content"]
                 .as_array()
-                .ok_or_else(|| unsupported("$.content", "malformed Messages output"))?
-            {
+                .ok_or_else(|| unsupported("$.content", "malformed Messages output"))?;
+            let paired;
+            let blocks = if translated {
+                paired = crate::search_results::messages(blocks)?;
+                &paired
+            } else {
+                blocks
+            };
+            let mut completed_search = false;
+            for block in blocks {
+                if translated && block["type"] == "web_search_call" {
+                    completed_search |= block["status"] == "completed";
+                    output.push(block.clone());
+                    continue;
+                }
+                if block["type"] == "text" {
+                    let annotations = block["citations"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|a| {
+                            if translated && a["type"] == "web_search_result_location" {
+                                crate::search_results::message_annotation(a, &block["text"])
+                            } else {
+                                Ok(anthropic_annotation(a))
+                            }
+                        })
+                        .collect::<Result<Vec<_>, _>>()?;
+                    let part = json!({"type":"output_text","text":block["text"],"annotations":annotations});
+                    if completed_search
+                        && let Some(answer) = output.last_mut().filter(|i| i["type"] == "message")
+                    {
+                        answer["content"]
+                            .as_array_mut()
+                            .expect("message parts")
+                            .push(part);
+                    } else {
+                        output.push(json!({"type":"message","id":id("msg"),"role":"assistant","status":"completed","content":[part]}));
+                    }
+                    continue;
+                }
                 output.push(match block["type"].as_str().unwrap_or("") {
-                    "text" => json!({"type":"message","id":id("msg"),"role":"assistant","status":"completed","content":[{"type":"output_text","text":block["text"],"annotations":block["citations"].as_array().into_iter().flatten().map(anthropic_annotation).collect::<Vec<_>>()}]}),
                     "thinking" => {
                         let mut item = json!({"type":"reasoning","id":create_canonical_id("reasoning"),"content":[{"type":"reasoning_text","text":block["thinking"]}]});
                         if let Some(signature) = block["signature"].as_str().filter(|value| !value.is_empty()) {
@@ -8798,6 +8969,7 @@ fn decode_response_for(
         }
         _ => return Err(unsupported("$.model", "uninstalled response decoder")),
     }
+    record_search_usage(raw, policy, &mut extensions);
     let assistant_id = id("msg");
     for item in &mut output {
         normalize_item(item, &assistant_id);
@@ -8966,8 +9138,18 @@ fn normalize_responses_part(part: &mut Value) -> Result<(), RouterError> {
     Ok(())
 }
 
-fn decode_responses_item(item: &Value, provider: &str) -> Result<Value, RouterError> {
-    if !known_output_type(item["type"].as_str().unwrap_or("")) {
+fn decode_responses_item(
+    item: &Value,
+    provider: &str,
+    partial: bool,
+) -> Result<Value, RouterError> {
+    // The opening event has an ID before the provider has chosen an action.
+    let pending_search = partial
+        && item["type"] == "web_search_call"
+        && item["status"] == "in_progress"
+        && item.get("action").is_none()
+        && item["id"].as_str().is_some_and(|id| !id.is_empty());
+    if pending_search || !known_output_type(item["type"].as_str().unwrap_or("")) {
         return Ok(
             json!({"type":"opaque","id":item["id"].as_str().map(str::to_owned).unwrap_or_else(||id("item")),"dialect":"openai.responses","nativeType":item["type"].as_str().unwrap_or("unknown"),"data":item}),
         );
@@ -9171,13 +9353,17 @@ fn usage_of(raw: &Value, dialect: &str, provider: &str) -> Result<Value, RouterE
             .or_else(|| raw.pointer("/input_tokens_details/cache_write_tokens"))
             .unwrap_or(&Value::Null),
     )?;
-    let reasoning = read(
-        raw.get("thoughtsTokenCount")
-            .or_else(|| raw.pointer("/completion_tokens_details/reasoning_tokens"))
-            .or_else(|| raw.pointer("/output_tokens_details/reasoning_tokens"))
-            .or_else(|| raw.pointer("/output_tokens_details/thinking_tokens"))
-            .unwrap_or(&Value::Null),
-    )?;
+    let reasoning = if dialect == "anthropic.messages" {
+        read(&raw["output_tokens_details"]["thinking_tokens"])?
+    } else {
+        read(
+            raw.get("thoughtsTokenCount")
+                .or_else(|| raw.pointer("/completion_tokens_details/reasoning_tokens"))
+                .or_else(|| raw.pointer("/output_tokens_details/reasoning_tokens"))
+                .or_else(|| raw.pointer("/output_tokens_details/thinking_tokens"))
+                .unwrap_or(&Value::Null),
+        )?
+    };
     let tool = read(&raw["toolUsePromptTokenCount"])?;
     let google = dialect == "google.generate-content";
     if google {
@@ -9395,8 +9581,42 @@ enum GoogleReplayPart {
     Closing(Value),
 }
 
+fn messages_stream_reasoning(raw: &Value, provider: &str) -> Result<Option<u64>, RouterError> {
+    let details = &raw["output_tokens_details"];
+    if details.is_null() {
+        return Ok(None);
+    }
+    let invalid = || {
+        unsupported(
+            "$.usage.output_tokens_details",
+            "invalid Messages reasoning token count",
+        )
+    };
+    let details = details.as_object().ok_or_else(invalid)?;
+    let facts = Catalogue::bundled()
+        .map_err(|_| unsupported("$.usage", "catalogue unavailable"))?
+        .facts();
+    let field = facts["anthropic"]["streamReasoningTokenFields"][provider].as_str();
+    if field.is_some() && details.is_empty() {
+        return Ok(None);
+    }
+    let standard = details.get("thinking_tokens");
+    let alternate = field.and_then(|key| details.get(key));
+    let count = alternate
+        .or(standard)
+        .and_then(wire_u64)
+        .ok_or_else(invalid)?;
+    if standard.is_some_and(|value| wire_u64(value) != Some(count))
+        || wire_u64(&raw["output_tokens"]).is_some_and(|output| count > output)
+    {
+        return Err(invalid());
+    }
+    Ok(Some(count))
+}
+
 /// Stateful protocol decoder. Native ordering is retained until the validated terminal.
 pub struct NativeStreamDecoder {
+    search_stream: Option<crate::search_results::Stream>,
     searches: Option<google_search::Searches>,
     google_replay: Option<Vec<GoogleReplayPart>>,
     policy: NativePolicy,
@@ -9465,6 +9685,7 @@ impl NativeStreamDecoder {
         let cohere = (policy.dialect == crate::cohere::COHERE)
             .then(|| crate::cohere::CohereStream::new(&public_model));
         Self {
+            search_stream: None,
             searches: None,
             google_replay: None,
             policy,
@@ -9643,10 +9864,7 @@ impl NativeStreamDecoder {
             output_tokens: read(&raw["output_tokens"])?,
             cached_tokens: read(&raw["cache_read_input_tokens"])?,
             cache_write_tokens: read(&raw["cache_creation_input_tokens"])?,
-            reasoning_tokens: read(
-                raw.pointer("/output_tokens_details/thinking_tokens")
-                    .unwrap_or(&Value::Null),
-            )?,
+            reasoning_tokens: messages_stream_reasoning(raw, &self.policy.provider)?,
             ..Default::default()
         };
         if [
@@ -9688,16 +9906,28 @@ impl NativeStreamDecoder {
             .indices
             .get(key)
             .ok_or_else(|| unsupported("$.index", "unknown citation item"))?;
-        let annotations = self.output[index]["content"][0]["annotations"]
+        let content_index = self.output[index]["content"]
+            .as_array()
+            .and_then(|parts| parts.len().checked_sub(1))
+            .ok_or_else(|| unsupported("$.delta", "missing citation part"))?;
+        let annotation =
+            if self.search_stream.is_some() && citation["type"] == "web_search_result_location" {
+                crate::search_results::message_annotation(
+                    citation,
+                    &self.output[index]["content"][content_index]["text"],
+                )?
+            } else {
+                anthropic_annotation(citation)
+            };
+        let annotations = self.output[index]["content"][content_index]["annotations"]
             .as_array_mut()
             .ok_or_else(|| unsupported("$.delta", "citation does not address output text"))?;
         let annotation_index = annotations.len();
-        let annotation = anthropic_annotation(citation);
         annotations.push(annotation.clone());
         events.push(self.event(
             "response.output_text.annotation.added",
             json!({
-                "itemId":self.output[index]["id"],"outputIndex":index,"contentIndex":0,
+                "itemId":self.output[index]["id"],"outputIndex":index,"contentIndex":content_index,
                 "annotationIndex":annotation_index,"annotation":annotation,
             }),
         ));
@@ -9774,20 +10004,39 @@ impl NativeStreamDecoder {
         }
         normalize_item(&mut item, &self.assistant_id);
         let is_new = !self.indices.contains_key(&key);
-        let index = self.add(key, item, events);
+        // Messages splits a grounded answer across text blocks. Keep the
+        // output item open and start a new part with its own citation offsets.
+        let continued = self
+            .search_stream
+            .as_ref()
+            .and_then(|s| s.answer)
+            .filter(|_| is_new && !reasoning);
+        let index = if let Some(index) = continued {
+            self.indices.insert(key, index);
+            self.output[index]["content"]
+                .as_array_mut()
+                .expect("answer parts")
+                .push(item["content"][0].clone());
+            index
+        } else {
+            self.add(key, item, events)
+        };
+        let content_index = self.output[index]["content"]
+            .as_array()
+            .map_or(0, |parts| parts.len().saturating_sub(1));
         if is_new {
-            events.push(self.event("response.content_part.added",json!({"itemId":self.output[index]["id"],"outputIndex":index,"contentIndex":0,"part":self.output[index]["content"][0]})));
+            events.push(self.event("response.content_part.added",json!({"itemId":self.output[index]["id"],"outputIndex":index,"contentIndex":content_index,"part":self.output[index]["content"][content_index]})));
         }
         if self.output[index]["type"] != kind {
             return;
         }
-        let previous = self.output[index]["content"][0]["text"]
+        let previous = self.output[index]["content"][content_index]["text"]
             .as_str()
             .unwrap_or("")
             .to_owned();
-        self.output[index]["content"][0]["text"] = json!(previous + text);
+        self.output[index]["content"][content_index]["text"] = json!(previous + text);
         if keep_empty || !text.is_empty() {
-            events.push(self.event(if reasoning {"response.reasoning_text.delta"} else {"response.output_text.delta"},json!({"itemId":self.output[index]["id"],"outputIndex":index,"contentIndex":0,"delta":text})));
+            events.push(self.event(if reasoning {"response.reasoning_text.delta"} else {"response.output_text.delta"},json!({"itemId":self.output[index]["id"],"outputIndex":index,"contentIndex":content_index,"delta":text})));
         }
     }
 
@@ -9803,6 +10052,14 @@ impl NativeStreamDecoder {
     ) -> Self {
         if google_search::translated(&self.policy, decision) {
             self.searches = Some(google_search::Searches::default());
+        }
+        if google_search::search_translated(decision)
+            && matches!(
+                self.policy.dialect.as_str(),
+                "openai.chat-completions" | "anthropic.messages"
+            )
+        {
+            self.search_stream = Some(Default::default());
         }
         self.string_functions = uses_string_functions(decision);
         self.with_request(request)
@@ -10236,7 +10493,11 @@ impl NativeStreamDecoder {
                     event["response"] = response;
                 }
                 if let Some(item) = raw.get("item") {
-                    let mut item = decode_responses_item(item, &self.policy.provider)?;
+                    let mut item = decode_responses_item(
+                        item,
+                        &self.policy.provider,
+                        kind == "response.output_item.added",
+                    )?;
                     if self.policy.provider == "xai" {
                         xai_segment(
                             &mut item,
@@ -10290,12 +10551,44 @@ impl NativeStreamDecoder {
             "openai.chat-completions" => {
                 if let Some(usage) = raw.get("usage").filter(|v| !v.is_null()) {
                     self.usage = usage_of(usage, "openai.chat-completions", &self.policy.provider)?;
+                    record_search_usage(raw, &self.policy, &mut self.extensions);
                 }
                 for choice in raw["choices"].as_array().into_iter().flatten() {
                     if choice["index"].as_u64().unwrap_or(0) != 0 {
                         return Err(unsupported("$.choices", "multiple stream candidates"));
                     }
-                    let delta = &choice["delta"];
+                    let resuming = self
+                        .search_stream
+                        .as_ref()
+                        .is_some_and(|search| search.awaiting());
+                    if resuming {
+                        self.finish_search_round(&mut events)?;
+                        self.usage = Value::Null;
+                        self.close_chat_content(&mut events);
+                    }
+                    let mut translated;
+                    let delta = if let Some(search) = &mut self.search_stream {
+                        translated = choice["delta"].clone();
+                        let calls = search.observe(
+                            &translated,
+                            self.policy.chat_wire("webSearchTool") == "orchestrated",
+                            &choice["finish_reason"],
+                        )?;
+                        if resuming {
+                            // Reserve each output position before the next assistant round.
+                            // Its status is settled from this round's evidence only.
+                            for item in search.opening()? {
+                                let slot =
+                                    self.add(format!("search:{}", item["id"]), item, &mut events);
+                                self.chat_active = None;
+                                self.search_stream.as_mut().unwrap().slots.push(slot);
+                            }
+                        }
+                        translated["tool_calls"] = json!(calls);
+                        &translated
+                    } else {
+                        &choice["delta"]
+                    };
                     if self.thinking_chunks {
                         // Mistral streams thinking as chunk lists, often marked closed mid-thought
                         // or with no closed key, and may send the answer in the same list or as
@@ -10467,6 +10760,9 @@ impl NativeStreamDecoder {
                             events.push(self.event("response.function_call_arguments.delta",json!({"itemId":self.output[index]["id"],"outputIndex":index,"delta":fragment})));
                         }
                     }
+                    if self.search_stream.as_ref().is_some_and(|s| s.awaiting()) {
+                        continue;
+                    }
                     if let Some(reason) = choice["finish_reason"].as_str() {
                         self.native_reason = Some(reason.into());
                         self.terminal = true;
@@ -10498,7 +10794,48 @@ impl NativeStreamDecoder {
                 "content_block_start" => {
                     let key = format!("block:{}", raw["index"]);
                     let block = &raw["content_block"];
+                    if block["type"] != "text"
+                        && let Some(index) =
+                            self.search_stream.as_mut().and_then(|s| s.answer.take())
+                    {
+                        self.finish_item(index, &mut events);
+                    }
                     match block["type"].as_str().unwrap_or("") {
+                        "server_tool_use"
+                            if self.search_stream.is_some() && block["name"] == "web_search" =>
+                        {
+                            let state = self.search_stream.as_mut().unwrap();
+                            if state
+                                .pending
+                                .insert(key, (block.clone(), String::new()))
+                                .is_some()
+                            {
+                                return Err(unsupported("$.content", "duplicate server call"));
+                            }
+                        }
+                        "web_search_tool_result" if self.search_stream.is_some() => {
+                            let state = self.search_stream.as_mut().unwrap();
+                            let slot = state
+                                .pending
+                                .iter()
+                                .find(|(_, (v, _))| v["id"] == block["tool_use_id"])
+                                .map(|(k, _)| k.clone())
+                                .ok_or_else(|| {
+                                    unsupported("$.content", "unpaired server search")
+                                })?;
+                            let (mut call, args) = state.pending.remove(&slot).unwrap();
+                            if !args.is_empty() {
+                                call["input"] = serde_json::from_str(&args).map_err(|_| {
+                                    unsupported("$.content", "invalid server arguments")
+                                })?;
+                            }
+                            let mut items =
+                                crate::search_results::messages(&[call, block.clone()])?;
+                            let item = items.remove(0);
+                            state.completed_search |= item["status"] == "completed";
+                            let index = self.add(key, item, &mut events);
+                            self.finish_item(index, &mut events);
+                        }
                         "text" => {
                             self.text(
                                 key.clone(),
@@ -10574,7 +10911,32 @@ impl NativeStreamDecoder {
                             }
                         }
                         "citations_delta" => {
-                            self.add_anthropic_citation(&key, &delta["citation"], &mut events)?;
+                            if let Some(search) = self.search_stream.as_mut() {
+                                search
+                                    .citations
+                                    .entry(key)
+                                    .or_default()
+                                    .push(delta["citation"].clone());
+                            } else {
+                                self.add_anthropic_citation(&key, &delta["citation"], &mut events)?;
+                            }
+                        }
+                        "input_json_delta"
+                            if self
+                                .search_stream
+                                .as_ref()
+                                .is_some_and(|s| s.pending.contains_key(&key)) =>
+                        {
+                            self.search_stream
+                                .as_mut()
+                                .unwrap()
+                                .pending
+                                .get_mut(&key)
+                                .unwrap()
+                                .1
+                                .push_str(delta["partial_json"].as_str().ok_or_else(|| {
+                                    unsupported("$.delta", "invalid server arguments")
+                                })?);
                         }
                         "input_json_delta" => {
                             let index = *self
@@ -10627,11 +10989,18 @@ impl NativeStreamDecoder {
                     self.done = true;
                 }
                 "content_block_stop" => {
-                    if let Some(index) = self
-                        .indices
-                        .get(&format!("block:{}", raw["index"]))
-                        .copied()
+                    // The citation can arrive before the text that sets its end offset.
+                    let key = format!("block:{}", raw["index"]);
+                    if let Some(citations) = self
+                        .search_stream
+                        .as_mut()
+                        .and_then(|s| s.citations.remove(&key))
                     {
+                        for citation in citations {
+                            self.add_anthropic_citation(&key, &citation, &mut events)?;
+                        }
+                    }
+                    if let Some(index) = self.indices.get(&key).copied() {
                         if self.output[index]["providerState"][0]["type"]
                             == self.policy.messages_thinking_origin.state_type()
                         {
@@ -10650,7 +11019,14 @@ impl NativeStreamDecoder {
                         {
                             self.output[index]["arguments"] = json!("{}");
                         }
-                        self.finish_item(index, &mut events);
+                        if self.output[index]["type"] == "message"
+                            && let Some(search) =
+                                self.search_stream.as_mut().filter(|s| s.completed_search)
+                        {
+                            search.answer = Some(index);
+                        } else {
+                            self.finish_item(index, &mut events);
+                        }
                     }
                 }
                 "ping" => {}
@@ -10869,7 +11245,10 @@ impl NativeStreamDecoder {
             return;
         }
         // Reasoning whose latest thinking chunk was left open ends unfinished, as buffered.
-        if self.output[index]["type"] != "opaque" {
+        if !matches!(
+            self.output[index]["type"].as_str(),
+            Some("opaque" | "web_search_call")
+        ) {
             self.output[index]["status"] = json!(if self.open_reasoning.contains(&index) {
                 "incomplete"
             } else {
@@ -10930,6 +11309,49 @@ impl NativeStreamDecoder {
         Ok(false)
     }
 
+    fn finish_search_round(&mut self, events: &mut Vec<Value>) -> Result<(), RouterError> {
+        if let Some(mut state) = self.search_stream.take() {
+            if let Some(tool) = self.policy.chat_wire("webSearchTool").as_str() {
+                let slot = self
+                    .output
+                    .iter()
+                    .rposition(|item| item["type"] == "message")
+                    .filter(|index| state.slots.last().is_none_or(|slot| slot < index));
+                let mut results = state.finish_chat(
+                    tool,
+                    slot.map_or(&Value::Null, |i| &self.output[i]["content"][0]["text"]),
+                )?;
+                let message = results.pop().unwrap();
+                if let Some(i) = slot {
+                    self.output[i]["content"][0]["annotations"] =
+                        message["content"][0]["annotations"].clone();
+                    for (j, a) in message["content"][0]["annotations"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .enumerate()
+                    {
+                        events.push(self.event("response.output_text.annotation.added",json!({"outputIndex":i,"itemId":self.output[i]["id"],"contentIndex":0,"annotationIndex":j,"annotation":a})));
+                    }
+                }
+                let mut items = results.into_iter();
+                for slot in state.slots.drain(..) {
+                    self.output[slot]["status"] =
+                        items.next().expect("one result per reserved search")["status"].clone();
+                    self.finish_item(slot, events);
+                }
+                for item in items {
+                    self.add(format!("search:{}", item["id"]), item, events);
+                }
+                self.usage = state.total_usage(&self.usage)?;
+                state.usage = self.usage.clone();
+                state.chat = Value::Null;
+            }
+            self.search_stream = Some(state);
+        }
+        Ok(())
+    }
+
     pub fn finish(&mut self) -> Result<(Vec<Value>, Value), RouterError> {
         // Some providers close the final function call at EOF. Project those
         // events and the response kept for continuation through the same path.
@@ -10986,6 +11408,14 @@ impl NativeStreamDecoder {
             return Ok((Vec::new(), self.response("completed")));
         }
         let mut events = Vec::new();
+        if self
+            .search_stream
+            .as_ref()
+            .is_some_and(|s| !s.pending.is_empty() || !s.citations.is_empty() || s.awaiting())
+        {
+            return Err(unsupported("$.content", "unfinished server search"));
+        }
+        self.finish_search_round(&mut events)?;
         if let Some(searches) = &self.searches {
             let metadata = self
                 .extensions
@@ -11145,6 +11575,67 @@ mod execution_policy_tests {
                 "{error}"
             );
         }
+    }
+
+    #[test]
+    fn messages_stream_reasoning_requires_reviewed_host() {
+        for stage in ["message_start", "message_delta"] {
+            let count = |provider: &str, details: Value| -> Result<Value, RouterError> {
+                let mut host = policy("anthropic.messages");
+                host.provider = provider.into();
+                let mut stream = NativeStreamDecoder::new(host, "fixture-model".into());
+                stream.update_anthropic_usage(
+                    &json!({
+                        "input_tokens":2,"output_tokens":3,"output_tokens_details":details
+                    }),
+                    stage,
+                )?;
+                Ok(stream.usage["outputTokensDetails"]["reasoningTokens"].clone())
+            };
+            assert_eq!(count("anthropic", json!({"thinking_tokens":1})).unwrap(), 1);
+            assert_eq!(count("alibaba", json!({"reasoning_tokens":2})).unwrap(), 2);
+            assert!(count("alibaba", json!({})).unwrap().is_null());
+            assert!(count("anthropic", json!({})).is_err());
+            assert!(count("anthropic", json!({"reasoning_tokens":2})).is_err());
+            for invalid in [json!(-1), json!(1.5), json!("2"), json!(4), Value::Null] {
+                assert!(count("alibaba", json!({"reasoning_tokens":invalid})).is_err());
+            }
+            assert!(count("alibaba", json!({"thinking_tokens":1,"reasoning_tokens":2})).is_err());
+        }
+    }
+
+    #[test]
+    fn messages_buffered_usage_uses_standard_reasoning_field() {
+        let usage = usage_of(
+            &json!({
+                "input_tokens":2,"output_tokens":3,"output_tokens_details":{"reasoning_tokens":2}
+            }),
+            "anthropic.messages",
+            "alibaba",
+        )
+        .unwrap();
+        assert!(usage["outputTokensDetails"]["reasoningTokens"].is_null());
+    }
+
+    #[test]
+    fn chat_stream_preserves_reported_search_calls_in_the_usage_frame() {
+        let mut host = policy("openai.chat-completions");
+        host.chat_wire = Some(json!({"webSearchTool": "web_search"}));
+        let mut stream = NativeStreamDecoder::new(host, "fixture-model".into());
+        stream.push(&json!({"choices":[{"index":0,"delta":{"role":"assistant","content":"answer"},"finish_reason":"stop"}]})).unwrap();
+        stream
+            .push(&json!({"choices":[],"usage":{
+                "prompt_tokens":3,"completion_tokens":2,"total_tokens":5,
+                "web_search_usage":{"tool_usage":2,"page_usage":7}
+            }}))
+            .unwrap();
+        let (events, response) = stream.finish().unwrap();
+        assert_eq!(response["extensions"]["tokedex.usage"]["web_search"], 2);
+        assert_eq!(response["usage"]["totalTokens"], 5);
+        assert_eq!(
+            events.last().unwrap()["response"]["extensions"],
+            response["extensions"]
+        );
     }
 
     #[test]

@@ -22,6 +22,22 @@ describe('the coding agent setup', () => {
     delete page.localStorage;
   });
 
+  it('discloses translated search and requires a choice before copying limited Codex setups', () => {
+    const dialect = 'openai.responses';
+    const profile = { providerDialectIds: [dialect], reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'] as const, toolNamespaceModes: ['strict'] as const };
+    for (const codexSearch of ['native', 'translated', 'cached', 'cached-translated', 'disabled', 'incompatible', undefined] as const) {
+      const row = { id: 'fixture-model', clientDialects: [dialect], clientProfiles: { [dialect]: profile }, ...(codexSearch && { codexSearch }) };
+      const html = renderToStaticMarkup(<AgentSetupFor agent="codex" catalogue={{ status: 'loaded', rows: [row] }} token={null} allowedModels={null} keyPanel={null} />);
+      assert.equal(html.includes('Copy setup prompt'), codexSearch === 'native' || codexSearch === 'translated');
+      assert.equal(html.includes('Continue without web search'), codexSearch === 'disabled' || codexSearch === undefined);
+      if (codexSearch === 'translated' || codexSearch === 'cached-translated') assert.match(html, /public web.*fees/);
+      if (codexSearch === 'translated') assert.match(html, /best_effort header.*strict fidelity.*disable web search/);
+      if (codexSearch === 'cached') assert.match(html, /Use cached web search/);
+      if (codexSearch === 'incompatible') assert.match(html, /required Codex tools/);
+      if (!codexSearch) assert.match(html, /unverified/);
+    }
+  });
+
   it('offers the primary harnesses as marked tabs and the rest under More tools, Claude Code first, with its prompt to copy', () => {
     const html = renderToStaticMarkup(<AgentSetup keyId={null} token={null} allowedModels={null} keyPanel={<p>key panel</p>} />);
     const tabs = [...html.matchAll(/role="tab"[^>]*>(.*?)<\/button>/g)].map((match) => match[1]!);

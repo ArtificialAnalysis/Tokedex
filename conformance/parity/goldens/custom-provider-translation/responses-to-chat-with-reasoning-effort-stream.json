@@ -50,7 +50,7 @@
               "code": "provider.degradation.openai.reasoning_effort_omitted",
               "feature": "unbound reasoning control reasoning.effort",
               "path": "$.reasoning.effort",
-              "reason": "This Group selects no reviewed authority for the control, so the target decides for itself.",
+              "reason": "This Group selects no reviewed authority for the control, so the target decides for itself. Requested effort=low. Effective provider default.",
               "source": "reasoning.effort",
               "target": "provider_default"
             }

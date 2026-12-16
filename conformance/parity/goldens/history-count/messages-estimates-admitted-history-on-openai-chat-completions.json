@@ -84,6 +84,7 @@
         "headers": {
           "content-type": "application/json",
           "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.openai.cache_control_omitted\",\"path\":\"$.promptCacheBreakpoint\",\"feature\":\"Anthropic prompt-cache breakpoint\",\"action\":\"omit\",\"source\":\"anthropic.messages.cache_control\",\"target\":\"provider_default\",\"reason\":\"The target dialect has no per-block cache breakpoint, so the caller-chosen boundaries are not forwarded.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"deepinfra:openai-chat\"}",
           "x-tokedex-token-count": "estimated"
         },
         "body": {
@@ -97,6 +98,22 @@
     "accepted": true,
     "result": {
       "estimated": true,
+      "fidelity": {
+        "degradations": [
+          {
+            "action": "omit",
+            "code": "provider.degradation.openai.cache_control_omitted",
+            "feature": "Anthropic prompt-cache breakpoint",
+            "path": "$.promptCacheBreakpoint",
+            "reason": "The target dialect has no per-block cache breakpoint, so the caller-chosen boundaries are not forwarded.",
+            "source": "anthropic.messages.cache_control",
+            "target": "provider_default"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "policy": "best_effort",
+        "providerProfileId": "deepinfra:openai-chat"
+      },
       "input_tokens": 192
     }
   },

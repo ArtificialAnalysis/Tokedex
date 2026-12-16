@@ -11,6 +11,7 @@ import {
   copilotEffortUnadmitted,
   customToolUnadmitted,
 } from "../mock/copilot-admission.ts";
+import { expectedPublicReason } from "../matrix/expected-errors.ts";
 import { admissionRefusals } from "../mock/scope.ts";
 
 type DeploymentFacts = Partial<
@@ -287,5 +288,117 @@ test("an exact custom tool candidate on another Group serves a strict router req
   assert.deepEqual(
     refuses.map((rule) => rule.publicReason),
     ["tool-requires-best-effort"],
+  );
+});
+
+test("Kimi Code's disabled thinking requires a pre-dispatch refusal when no Chat member admits off", () => {
+  const cell = {
+    ...copilotToolTurn,
+    client: "kimi-code",
+    protocol: "messages",
+    fidelity: "best_effort",
+  };
+  const positive = {
+    capabilities: [FUNCTION],
+    reasoningEffortValues: ["low", "high"],
+  };
+  const route = routeOf(positive);
+  const rules = admissionRefusals(cell, route, "gateway");
+  assert.deepEqual(
+    rules.map((rule) => [rule.status, rule.publicReason, rule.unservedOnly]),
+    [[422, "reasoning-effort-value-unadmitted", true]],
+  );
+  const row = {
+    ...cell,
+    target_kind: "gateway-compiled",
+    target_runtime: "compiled",
+    classification: "gateway_admission_failure",
+    fidelity_header: "honoured" as const,
+    provider_dispatched: false,
+    serving_deployment_answered: false,
+    proxy_model_requests: 1,
+    proxy_error_status: 422,
+    proxy_error_code: "unsupported",
+    proxy_answers: [
+      {
+        path: "/v1/messages",
+        completed: true,
+        status: 422,
+        route: {},
+        error_body:
+          "reasoning effort ($.reasoning.effort) on this model accepts only low or high",
+      },
+    ],
+  };
+  assert.equal(
+    expectedPublicReason(row, rules),
+    "reasoning-effort-value-unadmitted",
+  );
+  for (const patch of [
+    { provider_dispatched: true },
+    { provider_dispatched: "unknown" as const },
+    { proxy_answers: [] },
+    { proxy_model_requests: 2 },
+    { proxy_error_code: "other" },
+  ]) {
+    assert.equal(expectedPublicReason({ ...row, ...patch }, rules), undefined);
+  }
+  assert.deepEqual(admissionRefusals(cell, route, "gateway", "high"), []);
+  const unbound = { capabilities: [FUNCTION] };
+  const unboundRow = {
+    ...row,
+    proxy_answers: [
+      {
+        ...row.proxy_answers[0]!,
+        error_body:
+          "reasoning effort ($.reasoning.effort) is not supported by this model; omit it",
+      },
+    ],
+  };
+  for (const fidelity of ["strict", "best_effort"]) {
+    const turn = { ...cell, fidelity };
+    for (const unsupported of [routeOf(unbound), routeOf(unbound, positive)]) {
+      const refusals = admissionRefusals(turn, unsupported, "gateway");
+      const answer = { ...unboundRow, fidelity };
+      assert.equal(
+        expectedPublicReason(answer, refusals),
+        "reasoning-effort-unadmitted",
+      );
+      assert.equal(
+        expectedPublicReason(
+          { ...answer, provider_dispatched: true },
+          refusals,
+        ),
+        undefined,
+      );
+      assert.equal(
+        expectedPublicReason({ ...row, fidelity }, refusals),
+        undefined,
+      );
+    }
+    assert.deepEqual(
+      admissionRefusals(
+        turn,
+        routeOf(unbound, { ...positive, reasoningEffortValues: ["none"] }),
+        "gateway",
+      ),
+      [],
+    );
+  }
+  assert.deepEqual(
+    admissionRefusals(
+      cell,
+      routeOf(positive, { ...positive, reasoningEffortValues: ["none"] }),
+      "gateway",
+    ),
+    [],
+  );
+  assert.deepEqual(
+    admissionRefusals(
+      cell,
+      routeOf({ ...positive, providerDialectId: "anthropic.messages" }),
+      "gateway",
+    ),
+    [],
   );
 });

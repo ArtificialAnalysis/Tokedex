@@ -170,6 +170,20 @@ export type FidelityDegradationAction =
   | 'forward_unhonoured'
   | 'serialize';
 
+/** Validated controls only. An absent field leaves that control to the provider. */
+export interface FidelityReasoningSettings {
+  /** Thinking mode selected by the caller or the route. */
+  readonly mode?: 'standard' | 'pro' | 'manual' | 'adaptive' | 'disabled';
+  /** Named or numeric reasoning effort, including a translated thinking level. */
+  readonly effort?: ReasoningEffort;
+  /** Explicit reasoning token budget, after any cap for the effective settings. */
+  readonly budgetTokens?: number;
+  /** Requested or effective level of detail for reasoning summaries. */
+  readonly summary?: 'auto' | 'concise' | 'detailed';
+  /** How the route shows thinking in the reply. */
+  readonly display?: 'summarized' | 'omitted';
+}
+
 /** A visible, profile-approved semantic compromise. */
 export interface FidelityDegradation {
   /** Machine-readable code for the degradation; always starts with `provider.degradation.`. */
@@ -186,6 +200,11 @@ export interface FidelityDegradation {
   readonly source: string;
   /** What was sent to the provider instead, when something was. */
   readonly target?: string;
+  /** Caller and serving route settings for a reasoning change. */
+  readonly reasoning?: {
+    readonly requested: FidelityReasoningSettings;
+    readonly effective: FidelityReasoningSettings;
+  };
   /** Why the degradation was admitted. */
   readonly reason: string;
   /** Id of the provider profile that approved the degradation. */

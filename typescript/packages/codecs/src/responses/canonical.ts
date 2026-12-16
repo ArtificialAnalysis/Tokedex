@@ -538,9 +538,10 @@ export function assertCompiledOpenAiResponsesCustomTools(
   }
 }
 
-function responseErrorFromWire(raw: unknown, path: string): { readonly code: string; readonly message: string } {
+/** A stream `error` event may carry an explicit null code (the SDKs' `code: string | null`); a response's error may not. */
+function responseErrorFromWire(raw: unknown, path: string, nullCode = false): { readonly code: string; readonly message: string } {
   const value = object(raw, path);
-  string(value['code'], `${path}.code`);
+  if (!(nullCode && value['code'] === null)) string(value['code'], `${path}.code`);
   string(value['message'], `${path}.message`);
   if (value['param'] !== undefined && value['param'] !== null && typeof value['param'] !== 'string') {
     throw new TypeError(`${path}.param: expected a string or null`);
@@ -1578,7 +1579,7 @@ export function decodeResponsesEvent(
       value: string(value[payloadField], `$.${payloadField}`),
     } as CanonicalStreamEvent;
   } else if (type === 'error') {
-    const error = responseErrorFromWire(value, '$');
+    const error = responseErrorFromWire(value, '$', true);
     event = {
       ...common,
       type,

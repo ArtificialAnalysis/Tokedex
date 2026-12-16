@@ -10,7 +10,8 @@ use std::sync::{
 use tokedex_core::{
     canonical_execution::{
         CanonicalClient, CanonicalDecoder, CanonicalModelDecoder, CanonicalRequestContext,
-        ModelResponseStream, ResponseCallOptions, count_input_tokens, respond, stream_response,
+        ModelResponseStream, ResponseCallOptions, StreamFailureClassifier, count_input_tokens,
+        respond, stream_response,
     },
     capabilities::CapabilitySet,
     documents::DocumentFetchOptions,
@@ -498,6 +499,76 @@ async fn committed_in_band_error_retains_provider_identity_code_and_observation(
         .unwrap();
     assert_eq!(terminal["error"]["kind"], "Provider");
     assert_eq!(terminal["error"]["providerCode"], "temporarily_overloaded");
+}
+
+#[tokio::test]
+async fn an_error_event_before_anything_is_committed_is_the_providers_classified_error() {
+    let only_error = || {
+        vec![event(
+            json!({"type":"error","responseId":"failed","sequenceNumber":0,
+            "error":{"code":"rate_limit_error","message":"provider response failed"}}),
+        )]
+    };
+    let classify: StreamFailureClassifier = Arc::new(|error| {
+        (error.code == "rate_limit_error")
+            .then(|| (ProviderErrorSubkind::RateLimit, 429, error.code.clone()))
+    });
+    let options = || ResponseCallOptions {
+        classify_stream_failure: Some(classify.clone()),
+        ..Default::default()
+    };
+    let second = Arc::new(FixtureProvider::new("fallback", successful_events()));
+    let values = stream_response(
+        &router(
+            &[
+                Arc::new(FixtureProvider::new("failing", only_error())),
+                second.clone(),
+            ],
+            1,
+        ),
+        request(vec![]),
+        options(),
+    )
+    .collect::<Vec<_>>()
+    .await;
+    assert!(
+        values.iter().all(Result::is_ok),
+        "the next route serves: {values:?}"
+    );
+    assert_eq!(second.calls.load(Ordering::SeqCst), 1);
+    let values = stream_response(
+        &router(
+            &[Arc::new(FixtureProvider::new("failing", only_error()))],
+            1,
+        ),
+        request(vec![]),
+        options(),
+    )
+    .collect::<Vec<_>>()
+    .await;
+    match values.into_iter().find_map(Result::err) {
+        Some(RouterError::Provider {
+            subkind,
+            status_code,
+            provider_type,
+            provider,
+            ..
+        }) => assert_eq!(
+            (
+                subkind,
+                status_code,
+                provider_type.as_deref(),
+                provider.as_str()
+            ),
+            (
+                ProviderErrorSubkind::RateLimit,
+                Some(429),
+                Some("rate_limit_error"),
+                "failing"
+            )
+        ),
+        other => panic!("a lone route's failure is the provider's error: {other:?}"),
+    }
 }
 
 #[tokio::test]

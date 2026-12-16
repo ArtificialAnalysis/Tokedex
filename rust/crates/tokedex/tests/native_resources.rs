@@ -656,6 +656,10 @@ async fn embedded_responses_translate_reviewed_gemini_search() {
             "provider.degradation.hosted_web_search_translated",
         ),
         (
+            json!({"type":"web_search","external_web_access":true}),
+            "provider.degradation.hosted_web_search_translated",
+        ),
+        (
             json!({"type":"web_search_preview"}),
             "provider.degradation.hosted_web_search_translated",
         ),
@@ -686,7 +690,7 @@ async fn embedded_responses_translate_reviewed_gemini_search() {
         assert_grounded_response(&response);
     }
     let calls = transport.requests.lock().unwrap();
-    assert_eq!(calls.len(), 3);
+    assert_eq!(calls.len(), 4);
     for call in &*calls {
         assert_eq!(call.body["tools"], json!([{"googleSearch":{}}]));
         assert_eq!(
@@ -766,7 +770,7 @@ async fn embedded_gemini_search_refuses_unrepresentable_controls_before_dispatch
         json!({"tools":[search],"max_tool_calls":1}),
         json!({"tools":[search,search]}),
         json!({"tools":[search,{"type":"function","name":"web_search","parameters":{"type":"object"}}]}),
-        json!({"tools":[{"type":"web_search","external_web_access":true}]}),
+        json!({"tools":[{"type":"web_search","external_web_access":true,"search_context_size":"high"}]}),
         json!({"tools":[{"type":"web_search","external_web_access":false,"filters":{"allowed_domains":["example.org"]}}]}),
     ] {
         request["model"] = model.clone();

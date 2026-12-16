@@ -210,13 +210,30 @@ Anthropic Messages also reads these:
 
 :::when api=messages
 
-A `count_tokens` response carries the request ID headers and `x-tokedex-fidelity-policy`, and `x-tokedex-token-count: estimated` when the count is the gateway's estimate rather than the provider's.
+A `count_tokens` response returns `input_tokens` in the body. The headers carry the request ID and `x-tokedex-fidelity-policy`. Look for `x-tokedex-token-count: estimated` when the gateway estimated the count.
 
 :::
 
 :::when api=gemini
 
-A `countTokens` response carries the request ID headers and `x-tokedex-fidelity-policy`, and `x-tokedex-token-count: estimated` when the count is the gateway's estimate rather than the provider's.
+A `countTokens` response returns `totalTokens` in the body. The headers carry the request ID and `x-tokedex-fidelity-policy`. Look for `x-tokedex-token-count: estimated` when the gateway estimated the count.
+
+:::
+
+:::when api=messages,gemini
+
+Read `x-tokedex-fidelity-v1` on the count just as you would on a generation. With explicit `best_effort`, an empty `degradations` list confirms that the route reported no changes. With the default policy, the gateway still reports changes. Under `strict`, if no route can honor the requested controls, the gateway returns `422` before sending the request to a provider.
+
+For example, if the route keeps high effort but drops a 1,024-token budget, the change in `degradations` includes this `reasoning` object.
+
+```json
+{
+  "requested": { "mode": "manual", "effort": "high", "budgetTokens": 1024 },
+  "effective": { "mode": "adaptive", "effort": "high" }
+}
+```
+
+For an estimate, the report describes what the selected route accepted. A later generation can use a different route. Check its report too.
 
 :::
 
@@ -252,7 +269,7 @@ The body must be JSON, or it gets `400` `invalid_json`, and at most 12,000,000 b
 | `background` | `true` returns `400` |
 | `text` | Its `format` is `text`, `json_object`, `json_schema` with `name` and `schema` and optionally `description` and `strict`, `grammar` with `syntax` (`lark` or `regex`) and `definition`, or `python`; another key returns `400` |
 | `top_logprobs` | A number asks for log probabilities; `null` asks for none; another value returns `400` |
-| `tools` with `web_search` or `web_search_preview` | `strict` requires native support for the requested [search settings](/gateway/models#check-web-search-support). Under `best_effort`, the gateway can translate automatic search and may use live search for a cached `web_search` request |
+| `tools` with `web_search` or `web_search_preview` | `strict` requires native support for the requested [search settings](/gateway/models#check-web-search-support). For `web_search`, omitted `external_web_access` and `true` both request live search. Under `best_effort`, the gateway can translate automatic search and may use live search for a cached `web_search` request |
 | The other fields of the OpenAI Responses API, such as `instructions`, `tool_choice`, `reasoning`, `include` and `max_output_tokens` | Sent to the model |
 
 A field of the wrong type, such as a string in `temperature`, returns `400`, except a `stream`, `tools` or `instructions` of the wrong type, which the gateway ignores. The operator sets how long responses are kept with `TOKEDEX_CONTINUATION_TTL_SECONDS`.

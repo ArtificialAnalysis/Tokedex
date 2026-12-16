@@ -783,6 +783,14 @@ pub struct StreamCommitState {
 }
 pub type PublicOutputCommit =
     Arc<dyn Fn(&ModelStreamEvent, &StreamCommitState) -> bool + Send + Sync>;
+/// Classifies a provider's stream error event that arrives before anything is
+/// committed, from the error its dialect decoded: a subkind, an HTTP status and
+/// the provider's type. Without it, or when it returns nothing, it is a server error.
+pub type StreamFailureClassifier = Arc<
+    dyn Fn(&crate::ir::ResponseError) -> Option<(crate::errors::ProviderErrorSubkind, u16, String)>
+        + Send
+        + Sync,
+>;
 pub type ResponseSleep = Arc<
     dyn Fn(
             u64,
@@ -814,6 +822,7 @@ pub struct ResponseCallOptions {
     pub raw_event_budget_bytes: Option<usize>,
     pub on_raw_events_truncated: Option<Arc<dyn Fn() + Send + Sync>>,
     pub commits_public_output: Option<PublicOutputCommit>,
+    pub classify_stream_failure: Option<StreamFailureClassifier>,
     pub secrets: Option<Arc<dyn crate::ir::SensitiveValueResolver>>,
     pub sensitive_references: Vec<crate::ir::SensitiveReference>,
 }
@@ -1290,6 +1299,7 @@ fn stream_model_response_with_deadline(
                         deadline.check(&options.context,route.provider.name(),&route.model)?;
                         if let ModelStreamEvent::Response(candidate) = &event {
                             if let Some(error) = candidate.event.error() {
+                                let classified = if committed { None } else { options.classify_stream_failure.as_ref().and_then(|classify| classify(error)) };
                                 in_band_error = Some(RouterError::Provider {
     admitted_fidelity: None,
     credential_fault: false,
@@ -1297,12 +1307,12 @@ fn stream_model_response_with_deadline(
     client_safe_detail: None,
     upstream: None,
 
-                                    subkind: crate::errors::ProviderErrorSubkind::ServerError,
+                                    subkind: classified.as_ref().map_or(crate::errors::ProviderErrorSubkind::ServerError, |(subkind, _, _)| *subkind),
                                     provider: route.provider.name().into(), model: request.model.clone(),
-                                    status_code: None, invalid_response: false,
+                                    status_code: classified.as_ref().map(|(_, status, _)| *status), invalid_response: false,
                                     message: error.message.clone(),
                                     provider_code: Some(error.code.clone()),
-                                    provider_type: None, retry_after_ms: None, request_id: None, raw: None,
+                                    provider_type: classified.map(|(_, _, kind)| kind), retry_after_ms: None, request_id: None, raw: None,
                                 });
                             }
                             if let Some(session) = &continuation.inner && let Err(error) = session.validate_event(&candidate.event) { observation.failure(&error).await;Err(error)?; }
@@ -1311,6 +1321,9 @@ fn stream_model_response_with_deadline(
                                 Err(error)=>{observation.failure(&error).await;Err(error)?;}
                             }
                         }
+                        // A provider error event before anything reached the caller is the
+                        // provider's error, not output, so retry and failover apply to it.
+                        if !committed && in_band_error.is_some() { break; }
                         let public = options.commits_public_output.as_ref().is_none_or(|predicate|predicate(&event,&state));
                         if !committed && (public || state.continuation_persisted) {
                             committed=true; capture.commit_stream(); selected(&router,&options,&route);

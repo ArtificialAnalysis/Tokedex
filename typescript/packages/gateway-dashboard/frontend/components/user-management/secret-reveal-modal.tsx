@@ -145,7 +145,7 @@ export function SecretRevealModal({
         </div>
         <div className="stack-tight">
           <Tabs values={snippets.map((snippet) => snippet.label)} active={active?.label ?? ''} onChange={(label) => setTab(snippets.find((snippet) => snippet.label === label)?.id ?? 'env')} />
-          {active !== undefined && (
+          {active?.id === 'codex' && active.language === 'text' ? <p className="notice">{active.text}</p> : active !== undefined && (
             <div className="snippet">
               <pre aria-label={`${active.label} snippet`}><HighlightedCode text={active.text} language={active.language} /></pre>
               <CopyButton text={active.text} label={`Copy ${active.label}`} className="btn btn-ghost" onCopied={active.containsSecret ? () => setCopied(true) : undefined} />

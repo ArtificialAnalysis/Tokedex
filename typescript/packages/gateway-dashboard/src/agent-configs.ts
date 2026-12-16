@@ -144,6 +144,7 @@ export interface AgentSetup {
 }
 
 export interface AgentSetupContext {
+  readonly codexSearchMode?: 'cached' | 'disabled';
   /** The gateway's own origin, as the browser sees it. */
   readonly origin: string;
   /** The model each API's setups name, or null where none is callable there yet. */
@@ -427,6 +428,13 @@ export function agentSetupModels(
     const list = api === CODING_AGENT_APIS[id] ? union : catalogueCandidates(compatible, api, allowed);
     const picked = chosen[api];
     if (picked !== undefined && list.some((candidate) => candidate.id === picked)) return picked;
+    if (id === 'codex' && api === 'responses') {
+      const search = new Map(compatible.map((row) => [row.id, row.codexSearch]));
+      for (const mode of ['native', 'translated', 'cached', 'cached-translated', 'disabled', undefined] as const) {
+        const preferred = preferredCodingAgentModel(id, list.filter((candidate) => search.get(candidate.id) === mode));
+        if (preferred !== null) return preferred;
+      }
+    }
     // Claude desktop recognizes IDs that include a Claude model name. Prefer those over router aliases.
     const desktopClaude = id === 'claude-code' && desktop && api === 'messages';
     return (desktopClaude ? preferredCodingAgentModel(id, list.filter((candidate) => /claude-(?:haiku|sonnet|opus)-/i.test(candidate.id))) : null)
@@ -465,6 +473,15 @@ function agentSetupEfforts(id: CodingAgentId, profile: CatalogueClientProfile | 
   if (thinkingEffort(shared) !== 'max' || profile?.setupReasoningEfforts === undefined) return shared;
   const others = agentThinkingEfforts(id, profile.setupReasoningEfforts);
   return thinkingEffort(others) === undefined ? shared : others;
+}
+
+// The gateway checks the same request the copied configuration selects.
+export function codexSetupControls(profile: CatalogueClientProfile | undefined) {
+  return {
+    fidelity: agentFidelityMode('codex', profile),
+    effort: thinkingEffort(agentSetupEfforts('codex', profile)),
+    reasoningSummary: ['auto', 'concise', 'detailed'].find((value) => profile?.reasoningSummaries?.includes(value)) ?? 'none',
+  };
 }
 
 function lacksSupportedEffort(id: CodingAgentId, efforts: readonly string[]): boolean {
@@ -707,16 +724,22 @@ export function agentSetup(id: CodingAgentId, context: AgentSetupContext): Agent
     }
     case 'codex': {
       // Let Codex resolve model instructions from its own catalogue.
-      const reasoningSummary = ['auto', 'concise', 'detailed'].find((value) => profile?.reasoningSummaries?.includes(value)) ?? 'none';
+      const { reasoningSummary } = codexSetupControls(profile);
+      const searchMode = context.codexSearchMode;
       const effortSetup = effort === undefined
         ? 'Remove model_reasoning_effort and plan_mode_reasoning_effort from your existing config and any active profile before using this route. It accepts requests without an effort setting.'
         : `Replace existing model_reasoning_effort and plan_mode_reasoning_effort values in your config and any active profile with ${effort}.`;
       const defaultInstructionsSetup = 'Remove any model_catalog_json and model_instructions_file overrides from the config and active profile used for this connection so Codex loads its bundled instructions.';
-      const searchSetup = 'Keep your Codex search and tool settings. If a previous Tokedex setup disabled search or sub-agents, review those overrides with me before changing them. Live web search requires a model that can host it. With best_effort, the gateway can translate cached search into live web queries on verified providers. This can send queries outside the cache and incur search fees. If the route cannot preserve search, Tokedex rejects the request. Choose a compatible model or explicitly disable search in your client if supported. Use strict if you require cached search. A successful shell command does not verify web search.';
+      const searchSetup = searchMode === 'disabled'
+        ? 'You chose to continue without web search. Set web_search to "disabled" in the config and active profile. Choose a compatible model before restoring search.'
+        : searchMode === 'cached'
+        ? `You chose cached search. Set web_search to "cached" in the config and active profile. ${row?.codexSearch === 'cached-translated' ? 'This setting can send queries to the public web and incur search fees.' : 'This route cannot run live search.'}`
+        : 'Keep your Codex search and tool settings. If a previous Tokedex setup disabled search or sub-agents, review those overrides with me before changing them. Live web search requires a model that can host it. With best_effort, the gateway can translate cached search into live web queries on verified providers. This can send queries outside the cache and incur search fees. If the route cannot preserve search, Tokedex rejects the request. Choose a compatible model or explicitly disable search in your client if supported. Use strict if you require cached search. A successful shell command does not verify web search.';
       const providerSetup = 'Replace the complete [model_providers.tokedex] section, including child tables. With env_key, remove any existing auth, aws or experimental_bearer_token settings from that provider.';
       const contextWindow = profile?.contextWindowTokens;
       const modelSettings = [
         'model_provider = "tokedex"',
+        ...(searchMode === undefined ? [] : [`web_search = ${JSON.stringify(searchMode)}`]),
         ...(contextWindow === undefined ? [] : [`model_context_window = ${contextWindow}`]),
         ...(effort === undefined ? [] : [
           `model_reasoning_effort = ${JSON.stringify(effort)}`,

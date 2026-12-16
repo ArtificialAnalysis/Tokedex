@@ -7,6 +7,7 @@ The public docs site: a Next.js App Router project that prerenders every page in
 - **One page type, one voice.** Each page is an Overview, Quickstart, How-to, Concept, Reference or Troubleshooting page with that type's outline. Write to "you", in present tense and British spelling, with sentence-case headings and STYLE.md's vocabulary and example values (`http://127.0.0.1:4000`, `$TOKEDEX_API_KEY`, npm rather than pnpm in reader commands). Leave out internal names, history, evidence and maintainer notes: this is public documentation.
 - **Views, not variants.** Guides in `content/sdk/` and `content/gateway/` show one language, API, client or platform at a time through `:::when` blocks and `[[…]]` inline variants (`src/lib/views.mjs`). Never write the variants side by side.
 - **Every page is registered.** A new page goes into a group of `SECTIONS` in `src/lib/nav-data.mjs`, with a navigation label equal to its frontmatter `title`. `content/guides/` is not published.
+- **Translation choices.** Follow [capability fidelity](../AGENTS.md#capability-fidelity). When support changes, update the affected SDK and gateway guides and coding agent setup steps together. Show how to keep `strict`, when `best_effort` can help, what the user gives up and how to check the result.
 
 ## Pages Other Code Depends On
 

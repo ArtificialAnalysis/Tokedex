@@ -213,6 +213,7 @@ The pin applies the same way to streaming, token counting, tool runs and [Batch]
 
 ## Check what a model accepts
 
+- **Thinking.** When you turn thinking off, the Router tries only providers that can keep it off for your request, even under `best_effort`. A tool or follow-up turn can change which providers qualify. If none qualifies, the call fails before it reaches a provider.
 - **Length.** `context_window` and `max_input_tokens` give the most tokens the model reads. Check them before you send a long conversation, so you can shorten it yourself rather than have the provider fail the call with `ContextWindowExceeded`.
 - **Images and files.** The list does not say. Send the request: a model that cannot read the input refuses it before anything is sent, so nothing is charged. A router tries only its models that accept the input. See [Images and files](/sdk/images-and-files).
 

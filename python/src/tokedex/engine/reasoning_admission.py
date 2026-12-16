@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
-from typing import Any, NoReturn
+import sys
+from typing import Any, NoReturn, cast
 
-from tokedex.core.ir import FidelityDegradation, FidelityError, FidelityIssue, FidelityPolicy
+from tokedex.catalogue import canonical_json
+from tokedex.codecs.canonical import MESSAGES, messages_thinking
+from tokedex.core.ir import (
+    FidelityDecision,
+    FidelityDegradation,
+    FidelityError,
+    FidelityIssue,
+    FidelityPolicy,
+    FidelityReasoningChange,
+    FidelityReasoningSettings,
+)
 from tokedex.core.types import REASONING_EFFORTS
 
 Json = dict[str, Any]
@@ -97,10 +108,16 @@ def _contains(value: Any, domain: Json) -> bool:
     )
 
 
+def accepts_disabled_thinking(deployment: Json) -> bool:
+    native: Json = deployment.get("native") or {}
+    wire: Json = native.get("messagesWire", {})
+    return wire.get("disabledThinking") == "accepted"
+
+
 def prepare_reasoning(
     request: Json,
     group: Json,
-    operation: Json,
+    deployment: Json,
     definitions: Json,
     domains: Json,
     policy: FidelityPolicy,
@@ -108,6 +125,8 @@ def prepare_reasoning(
     defaulted: bool = False,
     custom_model: bool = False,
 ) -> list[FidelityDegradation]:
+    operation: Json = deployment["operation"]
+
     def refuse(field: str, feature: str) -> NoReturn:
         raise FidelityError(
             [
@@ -191,7 +210,7 @@ def prepare_reasoning(
         for rule in operation["fidelityAdmission"].get("degradationDecisions", [])
     )
     losses: list[FidelityDegradation] = []
-    dropped: set[str] = set()
+    skip_domain: set[str] = set()
     levelled = _budget_as_level(original, paired, operation, decisions, policy, defaulted)
     if levelled is not None:
         effort, loss = levelled
@@ -229,20 +248,52 @@ def prepare_reasoning(
                 for ref in binding["parameterBindings"]
                 if ref["parameterId"] == parameter
             ]
-            off = (
+            if field == "effort" and original[field] == "none":
+                if any(
+                    binding["behaviorContractId"] == "behavior.chat.reasoning-off-by-default.v1"
+                    for binding in operation.get("effectiveBehaviorBindings", [])
+                ):
+                    items = request.get("input")
+                    # Compatible hosts can merge both raw namespaces before encoding.
+                    other: Json = provider_options.get("other") or {}
+                    if (
+                        request.get("tools")
+                        or request.get("previousResponseId") is not None
+                        or provider_options.get("openai") is not None
+                        or other.get(deployment["providerId"])
+                        or other.get("openai")
+                        or not (
+                            isinstance(items, str)
+                            or isinstance(items, list)
+                            and len(cast(list[Json], items)) == 1
+                            and cast(Json, items[0]).get("role") == "user"
+                        )
+                    ):
+                        refuse(field, "cannot guarantee reasoning off for this turn")
+                if accepts_disabled_thinking(deployment) and selected:
+                    # The Messages switch is independent of the named effort and budget.
+                    skip_domain.add(parameter)
+                    continue
+                if not refs or operation["providerDialectId"] == "anthropic.messages":
+                    refuse(field, "reasoning control is outside the selected deployment authority")
+            switch_only = (
                 field == "effort"
-                and original[field] == "none"
-                and not any(
-                    any(ref["parameterId"] == parameter for ref in binding["parameterBindings"])
-                    and all(
-                        _contains(original[field], domains[ref["parameterDomainId"]]["domain"])
-                        for ref in binding["parameterBindings"]
-                        if ref["parameterId"] == parameter
-                    )
-                    for binding in selected
+                and original[field] != "none"
+                and policy == "best_effort"
+                and any(
+                    binding["behaviorContractId"]
+                    in {
+                        "behavior.chat.disable-thinking-switch.v1",
+                        "behavior.chat.reasoning-off-by-default.v1",
+                    }
+                    for binding in operation.get("effectiveBehaviorBindings", [])
+                )
+                and any(
+                    domains[ref["parameterDomainId"]]["domain"].get("values") == ["none"]
+                    for ref in refs
                 )
             )
-            if refs and not off:
+            if refs and not switch_only:
                 stated[parameter] = field
                 continue
             path = "$.reasoning." + field
@@ -255,27 +306,26 @@ def prepare_reasoning(
                 None,
             )
             if policy != "best_effort" or decision is None:
-                refuse(field, "reasoning control is outside the selected deployment authority")
+                return refuse(
+                    field, "reasoning control is outside the selected deployment authority"
+                )
             manual = field == "budgetTokens" and original.get("mode") == "manual"
             loss = FidelityDegradation(
                 code=decision["resultContract"]["reportCode"],
                 path=path,
-                feature="reasoning off switch" if off else "unbound reasoning control " + parameter,
+                feature="unbound reasoning control " + parameter,
                 action=decision["action"],
                 source=parameter,
                 target="provider_default",
                 reason=(
-                    "This Group selects no reviewed way to ask this target for no reasoning, "
-                    "so the target decides for itself."
-                    if off
-                    else "This Group selects no reviewed authority for the control, "
+                    "This Group selects no reviewed authority for the control, "
                     "so the target decides for itself."
                 ),
             )
             losses.append(
                 loss.model_copy(update={"related_paths": ["$.reasoning.mode"]}) if manual else loss
             )
-            dropped.add(parameter)
+            skip_domain.add(parameter)
             reasoning.pop(field, None)
             if manual:
                 reasoning.pop("mode", None)
@@ -294,7 +344,7 @@ def prepare_reasoning(
             }
             for ref in binding["parameterBindings"]:
                 parameter = ref["parameterId"]
-                if parameter not in CONTROLS or parameter in dropped:
+                if parameter not in CONTROLS or parameter in skip_domain:
                     continue
                 field = CONTROLS[parameter]
                 value = original.get(field)
@@ -340,3 +390,91 @@ def prepare_reasoning(
     ):
         reasoning.pop("mode")
     return losses
+
+
+_REASONING_PATHS = frozenset(
+    "$.reasoning." + name for name in ("mode", "effort", "budgetTokens", "summary", "display")
+)
+
+
+def _scalar_number(value: Any) -> bool:
+    return type(value) in (int, float) and abs(value) <= sys.float_info.max
+
+
+def _settings(request: Json, projected: Json | None = None) -> Json:
+    """Keep only known reasoning controls. Native Messages can carry effort separately."""
+    reasoning: Json = request.get("reasoning") or {}
+    options: Json = (request.get("providerOptions") or Json()).get("anthropic") or {}
+    effort = (options.get("outputConfig") or Json()).get("effort")
+    if projected is None:
+        effort = reasoning.get("effort") if reasoning.get("effort") is not None else effort
+        mode = reasoning.get("mode")
+        budget = reasoning.get("budgetTokens")
+        extension: Json = (reasoning.get("extensions") or Json()).get(MESSAGES) or {}
+        if budget is None:
+            budget = extension.get("budget_tokens")
+        if _scalar_number(budget) and (mode is None or "budget_tokens" in extension):
+            mode = "manual"
+    else:
+        thinking: Json = projected.get("thinking") or {}
+        mode = "manual" if thinking.get("type") == "enabled" else thinking.get("type")
+        budget = thinking.get("budget_tokens")
+        effort = (projected.get("output_config") or Json()).get("effort", effort)
+    fields: Json = {}
+    if mode in ("standard", "pro", "adaptive", "manual", "disabled"):
+        fields["mode"] = mode
+    if effort in REASONING_EFFORTS or _scalar_number(effort):
+        fields["effort"] = effort
+    if _scalar_number(budget):
+        fields["budgetTokens"] = budget
+    if reasoning.get("summary") in ("auto", "concise", "detailed"):
+        fields["summary"] = reasoning["summary"]
+    if reasoning.get("display") in ("summarized", "omitted"):
+        fields["display"] = reasoning["display"]
+    return fields
+
+
+def _describe(settings: FidelityReasoningSettings) -> str:
+    fields = settings.model_dump(by_alias=True, exclude_none=True)
+    return (
+        ", ".join(
+            f"{key}={value if isinstance(value, str) else canonical_json(value)}"
+            for key, value in fields.items()
+        )
+        or "provider default"
+    )
+
+
+def report_reasoning(
+    decision: FidelityDecision, original: Json, admitted: Json, deployment: Json, facts: Json
+) -> FidelityDecision:
+    """Describe the caller's controls and the selected member's final reasoning settings."""
+    if not any(loss.path in _REASONING_PATHS for loss in decision.degradations):
+        return decision
+    projected = (
+        messages_thinking(admitted, deployment, facts)
+        if deployment["operation"]["providerDialectId"] == MESSAGES
+        else None
+    )
+    effective = _settings(admitted, projected)
+    for loss in decision.degradations:
+        if loss.path == "$.reasoning.summary":
+            if loss.action == "approximate" and loss.target == "xai.detailed_summary":
+                effective["summary"] = "detailed"
+            else:
+                effective.pop("summary", None)
+        elif loss.path == "$.reasoning.display" and loss.action == "omit":
+            effective.pop("display", None)
+        elif loss.path == "$.reasoning.mode" and loss.action == "provider_default":
+            effective.pop("mode", None)
+    change = FidelityReasoningChange.model_validate(
+        {"requested": _settings(original), "effective": effective}
+    )
+    suffix = f" Requested {_describe(change.requested)}. Effective {_describe(change.effective)}."
+    losses = [
+        loss.model_copy(update={"reasoning": change, "reason": loss.reason + suffix})
+        if loss.path in _REASONING_PATHS
+        else loss
+        for loss in decision.degradations
+    ]
+    return decision.model_copy(update={"degradations": losses})

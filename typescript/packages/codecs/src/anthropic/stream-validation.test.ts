@@ -24,6 +24,23 @@ describe('Anthropic stream event validation', () => {
     assert.throws(() => validateAnthropicStreamEvent('message_start', start({ stop_reason: undefined }), host), /stop reason must be null/u);
   });
 
+  it('accepts the alternate reasoning count only from a reviewed stream host', () => {
+    const delta = (details: unknown) => ({
+      type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 3, output_tokens_details: details },
+    });
+    const host = { streamReasoningTokenField: 'reasoning_tokens' } as const;
+    const event = delta({ reasoning_tokens: 1 });
+    assert.doesNotThrow(() => validateAnthropicStreamEvent('message_delta', event, host));
+    assert.throws(() => validateAnthropicStreamEvent('message_delta', event));
+    assert.doesNotThrow(() => validateAnthropicStreamEvent('message_delta', delta({}), host));
+    assert.throws(() => validateAnthropicStreamEvent('message_delta', delta({})));
+    assert.throws(() => validateAnthropicStreamEvent('message_delta', delta({ unknown: 0 }), host));
+    for (const reasoning_tokens of [-1, 1.5, '2', 4, null]) {
+      assert.throws(() => validateAnthropicStreamEvent('message_delta', delta({ reasoning_tokens }), host));
+    }
+    assert.throws(() => validateAnthropicStreamEvent('message_delta', delta({ reasoning_tokens: 1, thinking_tokens: 2 }), host));
+  });
+
   it('accepts official nullable usage fields and requires terminal output usage', () => {
     assert.doesNotThrow(() => validateAnthropicStreamEvent('message_start', {
       type: 'message_start',

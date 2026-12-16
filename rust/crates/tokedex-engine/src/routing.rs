@@ -441,6 +441,9 @@ impl CompiledEngine {
                 }
             });
             if !dialects.contains(&client) {
+                if let Some(request) = request {
+                    tokedex_codecs::public_wire::web_search::refuse_hosted_search(request)?;
+                }
                 return Err(gateway(
                     GatewayErrorKind::BadRequest,
                     "model is not installed for this client dialect",

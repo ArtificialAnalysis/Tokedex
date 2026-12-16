@@ -6,6 +6,7 @@ import {
   createCanonicalIdGenerator,
   createInvocationSecretRegistry,
   fidelityReport,
+  streamFidelityReport,
   isCandidateModelStreamEvent,
   isRouterItemId,
   isRouterReasoningId,
@@ -1435,7 +1436,7 @@ export function encodeCanonicalResponsesEvent(
   const base = {
     type: event.type,
     sequence_number: event.sequenceNumber,
-    ...publicFidelityMetadata(wrapped.invocation?.fidelity ?? wrapped.fidelity),
+    ...publicFidelityMetadata(streamFidelityReport(wrapped.invocation?.fidelity ?? wrapped.fidelity)),
   };
   if (event.type === 'response.created' || event.type === 'response.queued' || event.type === 'response.in_progress' || event.type === 'response.completed' || event.type === 'response.incomplete' || event.type === 'response.failed') {
     if (event.response.id !== event.responseId) throw new FidelityError([{ path: '$.event.response.id', feature: 'response ID mismatch', fidelity: 'unsupported' }]);

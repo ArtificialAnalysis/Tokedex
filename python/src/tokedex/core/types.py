@@ -25,7 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_valid
 from pydantic.alias_generators import to_camel
 
 from tokedex.core.finish_reason import FINISH_REASONS, FinishReason
-from tokedex.core.ir import FidelityDecision, PromptCacheBreakpoint
+from tokedex.core.ir import FidelityDecision, PromptCacheBreakpoint, ReasoningEffort
 from tokedex.core.tools import ToolDef
 
 __all__ = [
@@ -81,7 +81,6 @@ class _Canonical(BaseModel):
 
 
 # ── scalar vocabularies ─────────────────────────────────────────────────────
-ReasoningEffort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 REASONING_EFFORTS: tuple[ReasoningEffort, ...] = get_args(ReasoningEffort)
 __all__.append("REASONING_EFFORTS")
 

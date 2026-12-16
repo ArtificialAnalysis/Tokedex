@@ -850,7 +850,8 @@ describe('SDK direct routes: canonical execution', () => {
     await assert.rejects(async () => {
       for await (const event of streamResponseEvents(router, { model: 'm', input: 'hello' })) observed.push(event.type);
     }, ServerError);
-    assert.deepEqual(observed, ['error']);
+    // Before anything is committed, the error event is the provider's error, not a public event.
+    assert.deepEqual(observed, []);
     assert.equal(lifecycle.some((event) => event.stage === 'completion'), false);
     assert.equal(lifecycle.some((event) => event.stage === 'error'), true);
   });

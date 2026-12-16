@@ -57,6 +57,7 @@ function checkRefusal(kase: ParityCase, golden: ParityGolden, observed: Observat
   }
   if (expected.messageIncludes !== undefined) expect(error.message).toContain(expected.messageIncludes);
   if (expected.issuePath !== undefined) expect(error.issues?.some((issue) => issue.path === expected.issuePath), JSON.stringify(error)).toBe(true);
+  if (expected.providerSubkind !== undefined) expect(error.subkind, `the provider's error: ${JSON.stringify(error)}`).toBe(expected.providerSubkind);
 }
 
 async function runCase(declared: ParityCase, golden: ParityGolden, mode: Mode): Promise<void> {

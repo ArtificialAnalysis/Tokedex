@@ -146,7 +146,7 @@ async def test_native_messages_scopes_server_token_without_mutating_input(
         self: CompiledEngine,
         value: CanonicalResponseRequest | Mapping[str, Any],
         options: CallOptions | None = None,
-    ) -> tuple[int, bool]:
+    ) -> tuple[int, bool, None]:
         assert options is not None and isinstance(options.secrets, InvocationSecretRegistry)
         scopes.append(options.secrets)
         request = request_dict(value)
@@ -158,7 +158,7 @@ async def test_native_messages_scopes_server_token_without_mutating_input(
         snapshot = native_messages_snapshot(value)
         assert snapshot is not None and "tool_configuration" not in snapshot["mcp_servers"][0]
         assert options.secrets.resolve(reference) == "fixture-token"
-        return 12, False
+        return 12, False, None
 
     monkeypatch.setattr(CompiledEngine, "count_tokens", count)
     servers = [

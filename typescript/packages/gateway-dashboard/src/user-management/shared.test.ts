@@ -789,7 +789,7 @@ describe('snippets', () => {
       id: 'fixture-single', clientDialects: ['openai.responses'], kind: 'group',
       clientProfiles: { 'openai.responses': profile },
     }, {
-      id: 'fixture-automatic', clientDialects: ['openai.responses'], kind: 'group',
+      id: 'fixture-automatic', clientDialects: ['openai.responses'], kind: 'group', codexSearch: 'translated',
       clientProfiles: { 'openai.responses': { ...profile, maxToolDefinitions: 32 } },
     }] });
     assert.deepEqual(models[0]?.clientProfiles, { 'openai.responses': {
@@ -804,6 +804,7 @@ describe('snippets', () => {
     const snippets = buildKeySnippets({ ...base, models: snippetModels(models, null), catalogue: models });
     const codex = snippets.find((snippet) => snippet.id === 'codex');
     assert.match(codex?.text ?? '', /fixture-automatic/);
+    assert.match(codex?.text ?? '', /public web.*fees/);
     assert.match(codex?.text ?? '', /model_reasoning_effort/);
     assert.match(codex?.text ?? '', /x-tokedex-fidelity-policy/);
   });
@@ -812,7 +813,7 @@ describe('snippets', () => {
     const profile = (namespaces: object) => ({ 'openai.responses': { providerDialectIds: ['openai.responses'], reasoningEfforts: [], reasoningModes: [], fidelityModes: ['strict'], ...namespaces } });
     const models = parseCatalogueModels({ data: [
       { id: 'aa/fixture-mix', kind: 'model-group', clientDialects: ['openai.responses', 'openai.chat-completions'], clientProfiles: profile({}) },
-      { id: 'fixture-responses', kind: 'group', clientDialects: ['openai.responses'], clientProfiles: profile({ toolNamespaceModes: ['strict'] }) },
+      { id: 'fixture-responses', kind: 'group', codexSearch: 'native', clientDialects: ['openai.responses'], clientProfiles: profile({ toolNamespaceModes: ['strict'] }) },
     ] });
     const generic = snippetModels(models, null);
     assert.equal(generic.responses, 'aa/fixture-mix');

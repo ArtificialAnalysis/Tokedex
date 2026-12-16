@@ -370,6 +370,26 @@ impl CompiledEngine {
                 "Messages requires an output token limit, so the SDK sends its {limit}-token passthrough default"
             ));
         }
+        // For cross-dialect Messages ingress the caller supplied cache_control.
+        // Report that public control rather than the internal retention marker.
+        if options.messages_request.is_some() && dialect != "anthropic.messages" {
+            for loss in &mut fidelity.degradations {
+                if loss.path == "$.promptCacheBreakpoint"
+                    && loss.source == "prompt_cache.breakpoint"
+                {
+                    loss.feature = "Anthropic prompt-cache breakpoint".into();
+                    loss.source = "anthropic.messages.cache_control".into();
+                    loss.reason = "The target dialect has no per-block cache breakpoint, so the caller-chosen boundaries are not forwarded.".into();
+                    loss.provider_profile_id = None;
+                }
+            }
+        }
+        tokedex_codecs::canonical::report_reasoning_changes(
+            &mut fidelity.degradations,
+            request,
+            &effective,
+            &policy,
+        )?;
         let fidelity = self.caller_admitted(target, fidelity, options).await?;
         let mut preserved_request = CanonicalResponseRequest::from_value(effective.clone())?;
         if let Some(capability) = preservation {
@@ -409,9 +429,10 @@ impl CompiledEngine {
             .into());
         }
         if fetch_documents {
-            encode_request(
+            tokedex_codecs::canonical::encode_admitted_request(
                 &tokedex_core::documents::with_fetched_document_placeholders(&effective),
                 &policy,
+                &fidelity,
             )?;
             effective = tokedex_core::documents::prepare_document_parts(
                 &effective,
@@ -574,7 +595,12 @@ impl CompiledEngine {
         if let Some(permit) = &permit {
             tokedex_core::ir::revoke_native_request_preservation_permit(permit);
         }
-        let preserved_messages = if native_messages {
+        let preserved_messages = if native_messages
+            && !fidelity
+                .degradations
+                .iter()
+                .any(|d| d.code == "provider.degradation.hosted_web_search_translated")
+        {
             options
                 .messages_request
                 .as_ref()

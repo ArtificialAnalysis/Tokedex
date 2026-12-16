@@ -568,14 +568,19 @@ An admin fixes these in [Model access and limits](/gateway/model-access-and-limi
 
 Support depends on the client API and the model. The model list gives each model's client API, context window and Batch support, but not the features it accepts. To find out, try the request in the dashboard's **Playground**: start with plain text, then add streaming, tools, structured output, reasoning or images one at a time, so a refusal points at one feature.
 
-Most models approximate unsupported fields by default (`best_effort`) and report what changed; models on their maker's own API (such as OpenAI models on OpenAI Responses, recent Claude models on Anthropic Messages and Gemini on Gemini GenerateContent) usually require exact requests and refuse with `422` `unsupported` even under `best_effort`. Send `x-tokedex-fidelity-policy: strict` when your code depends on a field, such as structured output it parses, so the gateway refuses with `422` instead of approximating; use `best_effort` when an approximate answer is still useful. These response headers report what happened:
+The gateway translates between APIs under either policy. Send `x-tokedex-fidelity-policy: strict` when you need the requested behaviour, such as structured output your code parses. The gateway skips providers that would need to approximate it, including on fallback. If none qualifies, it returns `422` `unsupported`.
+
+- **Keep `strict`** and choose a model that supports the feature, or change the setting in your client if you can do without it.
+- **Send `x-tokedex-fidelity-policy: best_effort`** if you accept a supported approximation. Check `x-tokedex-fidelity-v1` to see what changed. If the model has no suitable approximation, the gateway still refuses the request.
+
+Without the header, most models allow some approximations by default. Models on their maker's own API often require exact requests even under `best_effort`. Check these response headers for the policy and any changes.
 
 | Header | Holds |
 | --- | --- |
 | `x-tokedex-fidelity-policy` | The policy the gateway applied |
 | `x-tokedex-fidelity-v1` | Sent when you ask for `best_effort` or the gateway changed the request: a JSON report in which `fidelity` is `native` when the model received the request as sent, and each entry in `degradations` names a field the gateway dropped or approximated |
 
-Four higher-impact approximations happen only when you send `x-tokedex-fidelity-policy: best_effort` explicitly, and otherwise return `422` `unsupported`: dropping another model's reasoning from history (such as thinking blocks or Gemini thought signatures), dropping unsupported stop sequences, turning off reasoning for a required or named `tool_choice` on models that cannot combine both, and mapping a thinking budget to the nearest effort level. A router skips any model that would refuse and returns `422` only when no model can serve the request.
+Some changes require explicit `best_effort`. These include dropping another model's reasoning from history (such as thinking blocks or Gemini thought signatures), dropping unsupported stop sequences, turning off reasoning for a required or named `tool_choice` on models that cannot combine both, and mapping a thinking budget to the nearest effort level.
 
 ## Check web search support
 
@@ -583,9 +588,13 @@ Tokedex keeps the web search you request or returns an error before contacting a
 
 Use `strict` when you need the exact search behaviour you requested. With `best_effort`, the gateway can use a provider's own search and reports `provider.degradation.hosted_web_search_translated` in `x-tokedex-fidelity-v1`. It checks each fallback separately and leaves functions that your client runs under your control. Live queries can reach the public web and incur fees.
 
+For Qwen4 35B A3B on Alibaba, send `x-tokedex-fidelity-policy: best_effort` explicitly and use automatic tool selection. The gateway refuses search in `strict` mode or when you omit the header. Alibaba can return source URLs without inline citations. The gateway rejects domain filters and a forced search on this route.
+
 :::when client=openai,curl,tokedex
 
-On **OpenAI Responses**, the gateway can translate `web_search` or `web_search_preview` with automatic tool selection and no extra options. Check for a completed `web_search_call` with a search action.
+On **OpenAI Responses**, the gateway can translate `web_search` or `web_search_preview` with automatic tool selection and no extra options. For `web_search`, setting `external_web_access: true` and leaving it out both request live search. Check for a completed `web_search_call` with a search action.
+
+When you stream GLM 5.3 Flash on DigitalOcean, you can receive an answer without confirmation that the search completed. If you need to verify the search, set `stream: false` and check for a completed `web_search_call` and a source URL. A finished response alone does not prove that the model searched.
 
 **Use `strict` if search must stay within a cache.** A provider that supports cached search receives `external_web_access: false`. Under `best_effort`, including a model's default, a provider can use live search for an automatic `web_search` with this flag (`cached_search_as_live_search`). The router keeps its normal ranking among compatible providers. The gateway never translates cached preview search to live search.
 

@@ -152,6 +152,33 @@ describe('coding agent setups', () => {
   });
 
 
+  it('prefers native Codex search within the key and keeps explicit picks', () => {
+    const dialect = 'openai.responses';
+    const rows = parseCatalogueModels({ data: ['translated', 'native', 'disabled'].map((codexSearch) => ({
+      id: `fixture-${codexSearch}`, codexSearch, clientDialects: [dialect],
+      clientProfiles: { [dialect]: { providerDialectIds: [dialect], fidelityModes: ['strict'], toolNamespaceModes: ['strict'] } },
+    })) });
+    assert.equal(agentSetupModels('codex', rows, null).responses, 'fixture-native');
+    assert.equal(agentSetupModels('codex', rows, ['fixture-disabled', 'fixture-translated']).responses, 'fixture-translated');
+    assert.equal(agentSetupModels('codex', rows, null, { chosen: { responses: 'fixture-disabled' } }).responses, 'fixture-disabled');
+    const confined = withKeySetupEfforts(rows, parseKeySetupEfforts({ data: [
+      { id: 'fixture-translated', clientDialect: dialect, codexSearch: 'disabled' },
+    ] }));
+    assert.deepEqual(confined.map((row) => row.codexSearch), ['disabled', 'incompatible', 'incompatible']);
+    assert.ok(withKeySetupEfforts(rows, null).every((row) => row.codexSearch === undefined));
+  });
+
+  it('applies an explicit Codex search choice to prompt, command and shared desktop config', () => {
+    for (const mode of ['cached', 'disabled'] as const) {
+      const configured = setup('codex', { codexSearchMode: mode });
+      for (const kind of ['prompt', 'config', 'desktop', 'command'] as const) {
+        const compact = (agent: AgentSetup) => method(agent, kind).text.replaceAll(' ', '');
+        assert.ok(compact(configured).includes(`web_search="${mode}"`));
+        assert.ok(!compact(setup('codex')).includes('web_search='));
+      }
+    }
+  });
+
   it('clears inherited Codex effort and credential settings before a no-effort setup', () => {
     const codex = setup('codex');
     for (const kind of ['command', 'config'] as const) {

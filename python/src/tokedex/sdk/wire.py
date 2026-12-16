@@ -35,7 +35,10 @@ ResponseFunctionTool = request_types.InputFunctionTool
 ResponseReasoning = request_types.InputReasoning
 MessageText = request_types.InputMessageTextBlock
 MessageParam: TypeAlias = request_types.InputConversationMessage | request_types.InputSystemMessage
-MessageTool = request_types.InputMessageRequestToolsItem
+MessageTool: TypeAlias = (
+    request_types.InputMessageRequestToolsItemVariant0
+    | request_types.InputMessageRequestToolsItemVariant1
+)
 MessageMcpServer = request_types.InputMessageRequestMcpServersItem
 MessageFallback = request_types.InputMessageFallback
 MessageOutputConfig = request_types.InputMessageRequestOutputConfig

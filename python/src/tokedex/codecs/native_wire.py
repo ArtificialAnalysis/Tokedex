@@ -12,7 +12,7 @@ from jsonschema import Draft202012Validator, ValidationError
 
 from tokedex.codecs.hosted_search import refuse_hosted_search
 from tokedex.codecs.openai_chat.decode_request import GENERATION_CONTROLS
-from tokedex.core._internal.json import is_array, is_object
+from tokedex.core._internal.json import array_value, is_array, is_object
 from tokedex.core._ir_validation import path_of
 
 
@@ -99,7 +99,38 @@ def admit_native_request(name: str, value: dict[str, Any]) -> dict[str, Any]:
     """Consume router metadata and validate present, protocol-owned input fields."""
     value = provider_body(value)
     if name in ("ChatCompletionRequest", "MessageRequest"):
-        refuse_hosted_search(value)
+        # Keep nested search, unsupported declarations and history fail-closed.
+        residual = dict(value)
+        if name == "ChatCompletionRequest" and residual.get("web_search_options") == {}:
+            residual.pop("web_search_options")
+        if name == "MessageRequest" and isinstance(value.get("tools"), list):
+            residual["tools"] = [
+                t
+                for t in value["tools"]
+                if not (
+                    is_object(t)
+                    and t.get("name") == "web_search"
+                    and t.get("type")
+                    in ("web_search_20250305", "web_search_20260209", "web_search_20260318")
+                    and set(t) <= {"type", "name", "max_uses", "allowed_domains", "blocked_domains"}
+                )
+            ]
+        if name == "MessageRequest":
+            # The Messages decoder pairs server calls with their results. Leave
+            # unpaired declarations on the ordinary unsupported path.
+            residual["messages"] = [
+                {**m, "content": []}
+                if is_object(m)
+                and m.get("role") == "assistant"
+                and is_array(m.get("content"))
+                and any(
+                    is_object(b) and b.get("type") == "web_search_tool_result"
+                    for b in array_value(m.get("content"))
+                )
+                else m
+                for m in array_value(value.get("messages"))
+            ]
+        refuse_hosted_search(residual)
     error: ValidationError | None = next(_request_validator(name).iter_errors(value), None)
     if error is not None:
         raise ValueError(

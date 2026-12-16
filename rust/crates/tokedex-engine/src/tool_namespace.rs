@@ -111,6 +111,7 @@ fn degradation(
     let action = serde_json::from_value::<FidelityDegradationAction>(decision["action"].clone())
         .map_err(|_| config("compiled degradation has no known action"))?;
     Ok(FidelityDegradation {
+        reasoning: None,
         code: code.into(),
         path: path.into(),
         related_paths: (path != TOOLS).then(|| vec![TOOLS.into()]),

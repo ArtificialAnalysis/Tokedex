@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-lone-responses-member-s-error-event-is-the-provider-s-error-not-a-refusal-with-store-true",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture/responses-stream-error-alone",
+          "input": "Hello",
+          "store": true,
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 503,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_unavailable",
+            "message": "upstream unavailable",
+            "type": "api_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "body": {
+        "model": "gpt-4.1-mini-2025-04-14",
+        "input": "Hello",
+        "stream": true,
+        "store": true
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 503,
+    "error": {
+      "code": "provider_unavailable",
+      "message": "upstream unavailable",
+      "type": "api_error"
+    }
+  },
+  "caseDigest": "4d8f09f2971f68ce44905d4fd146f449fafe48b3619d1a7c7db9f48dd95bb52a"
+}

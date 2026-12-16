@@ -335,7 +335,7 @@ pub fn decode_gemini_request(
     contract: &str,
 ) -> Result<CanonicalResponseRequest> {
     tokedex_core::ir::assert_json_structure_bounds(body)?;
-    super::web_search::refuse_hosted_search(body)?;
+    super::web_search::validate_search(body, "google.generate-content")?;
     only(
         body,
         &[
@@ -499,6 +499,10 @@ pub fn decode_gemini_request(
     let mut tools = vec![];
     if let Some(groups) = body.get("tools") {
         for group in array(groups)? {
+            if group == &json!({"googleSearch":{}}) {
+                tools.push(json!({"type":"web_search","extensions":{"google.generate-content":{"googleSearch":{}}}}));
+                continue;
+            }
             only(group, &["functionDeclarations"])?;
             for d in array(&group["functionDeclarations"])? {
                 only(

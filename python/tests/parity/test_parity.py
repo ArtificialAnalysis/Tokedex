@@ -769,6 +769,9 @@ def error_record(error: BaseException) -> JsonObject:
         "kind": getattr(error, "kind", getattr(data, "kind", type(error).__name__)),
         "message": str(error),
     }
+    subkind = getattr(data, "subkind", None)
+    if isinstance(subkind, str):
+        record["subkind"] = subkind
     status = getattr(error, "status", None) or getattr(error, "status_code", None)
     code = getattr(error, "code", None)
     if isinstance(error, httpx2.HTTPStatusError):
@@ -907,6 +910,8 @@ def check_refusal(case: JsonObject, golden: JsonObject, observed: JsonObject, mo
         assert expected["messageIncludes"] in message, error
     if "issuePath" in expected:
         assert any(issue.get("path") == expected["issuePath"] for issue in issues), error
+    if "providerSubkind" in expected:
+        assert error.get("subkind") == expected["providerSubkind"], f"the provider's error: {error}"
 
 
 async def run_case(declared: JsonObject, golden: JsonObject, mode: str) -> None:

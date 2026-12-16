@@ -5,9 +5,19 @@ This changelog tracks notable changes to the Tokedex Rust SDK. It follows
 
 ## [Unreleased]
 
+- **Breaking:** `InputTokenCount` now owns an optional `fidelity` decision
+  in embedded and gateway modes. Borrow it or use `.clone()` where you
+  relied on `Copy`. Add `fidelity` to struct literals and use `..` in patterns
+  that ignore it. `FidelityDegradation` also gains optional `reasoning` with
+  the requested and effective settings. An absent report does not establish
+  that all controls were preserved.
+
 - **Breaking:** Embedded routing refuses hosted search before dispatch when
   a route cannot preserve or translate it. Under `best_effort`, approved
-  Gemini routes can translate automatic Responses searches to Google Search.
+  routes can translate automatic searches from Responses, Chat Completions
+  and Messages to the provider’s own search tool.
+  The SDK now translates `web_search` with `"external_web_access": true`
+  the same way as when you omit the field. Both request live search.
   This can send queries to the public web and incur fees. The fidelity report
   discloses when cached search becomes live. Use `strict` for cache-only search.
 - Embedded Chat Completions now preserves custom tools, named choices and

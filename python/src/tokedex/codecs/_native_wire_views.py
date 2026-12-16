@@ -15,6 +15,7 @@ NativeChatCompletionRequest = TypedDict(
         "messages": Required[list["NativeChatMessage"]],
         "stream": bool,
         "stream_options": "NativeChatCompletionRequestStreamOptions",
+        "web_search_options": Union[None, "NativeChatCompletionRequestWebSearchOptionsVariant1"],
         "tools": list[
             Union[
                 "NativeChatCompletionRequestToolsItemVariant0",
@@ -35,11 +36,11 @@ NativeChatCompletionRequest = TypedDict(
         "max_tokens": Union[None, float],
         "reasoning_effort": Union[
             None,
-            Literal["none"],
-            Literal["minimal"],
             Literal["low"],
             Literal["medium"],
             Literal["high"],
+            Literal["none"],
+            Literal["minimal"],
             Literal["xhigh"],
             Literal["max"],
         ],
@@ -66,6 +67,37 @@ NativeChatCompletionRequestStreamOptions = TypedDict(
     {
         "include_usage": bool,
         "include_obfuscation": bool,
+    },
+    total=False,
+)
+
+NativeChatCompletionRequestWebSearchOptionsVariant1 = TypedDict(
+    "NativeChatCompletionRequestWebSearchOptionsVariant1",
+    {
+        "search_context_size": Union[Literal["low"], Literal["medium"], Literal["high"]],
+        "user_location": Union[
+            None, "NativeChatCompletionRequestWebSearchOptionsVariant1Uc6328d0c"
+        ],
+    },
+    total=False,
+)
+
+NativeChatCompletionRequestWebSearchOptionsVariant1Uc6328d0c = TypedDict(
+    "NativeChatCompletionRequestWebSearchOptionsVariant1Uc6328d0c",
+    {
+        "type": Required[Literal["approximate"]],
+        "approximate": Required["NativeChatCompletionRequestWebSearchOptionsVariant1U9153ccf8"],
+    },
+    total=False,
+)
+
+NativeChatCompletionRequestWebSearchOptionsVariant1U9153ccf8 = TypedDict(
+    "NativeChatCompletionRequestWebSearchOptionsVariant1U9153ccf8",
+    {
+        "city": str,
+        "country": str,
+        "region": str,
+        "timezone": str,
     },
     total=False,
 )
@@ -1459,7 +1491,9 @@ NativeMessageRequest = TypedDict(
         "top_k": Union[None, float],
         "cache_control": Union[None, "NativeCacheControl"],
         "stop_sequences": list[str],
-        "tools": list["NativeMessageRequestToolsItem"],
+        "tools": list[
+            Union["NativeMessageRequestToolsItemVariant0", "NativeMessageRequestToolsItemVariant1"]
+        ],
         "mcp_servers": list["NativeMessageRequestMcpServersItem"],
         "tool_choice": Union[
             "NativeMessageRequestToolChoiceVariant0", "NativeMessageRequestToolChoiceVariant1"
@@ -1513,8 +1547,8 @@ NativeMessageRequestMessagesItemVariant1OutputConfig = TypedDict(
     total=False,
 )
 
-NativeMessageRequestToolsItem = TypedDict(
-    "NativeMessageRequestToolsItem",
+NativeMessageRequestToolsItemVariant0 = TypedDict(
+    "NativeMessageRequestToolsItemVariant0",
     {
         "name": Required[str],
         "description": str,
@@ -1523,6 +1557,24 @@ NativeMessageRequestToolsItem = TypedDict(
         "cache_control": "NativeCacheControl",
         "eager_input_streaming": bool,
         "defer_loading": bool,
+    },
+    total=False,
+)
+
+NativeMessageRequestToolsItemVariant1 = TypedDict(
+    "NativeMessageRequestToolsItemVariant1",
+    {
+        "type": Required[
+            Union[
+                Literal["web_search_20250305"],
+                Literal["web_search_20260209"],
+                Literal["web_search_20260318"],
+            ]
+        ],
+        "name": Required[Literal["web_search"]],
+        "max_uses": float,
+        "allowed_domains": list[str],
+        "blocked_domains": list[str],
     },
     total=False,
 )
@@ -1816,7 +1868,12 @@ NativeMessageCountTokensRequest = TypedDict(
             ]
         ],
         "system": Union[None, str, list["NativeMessageTextBlock"]],
-        "tools": list["NativeMessageCountTokensRequestToolsItem"],
+        "tools": list[
+            Union[
+                "NativeMessageCountTokensRequestToolsItemVariant0",
+                "NativeMessageCountTokensRequestToolsItemVariant1",
+            ]
+        ],
         "tool_choice": Union[
             "NativeMessageCountTokensRequestToolChoiceVariant0",
             "NativeMessageCountTokensRequestToolChoiceVariant1",
@@ -1866,8 +1923,8 @@ NativeMessageCountTokensRequestMessagesItemVariant1OutputConfig = TypedDict(
     total=False,
 )
 
-NativeMessageCountTokensRequestToolsItem = TypedDict(
-    "NativeMessageCountTokensRequestToolsItem",
+NativeMessageCountTokensRequestToolsItemVariant0 = TypedDict(
+    "NativeMessageCountTokensRequestToolsItemVariant0",
     {
         "name": Required[str],
         "description": str,
@@ -1876,6 +1933,24 @@ NativeMessageCountTokensRequestToolsItem = TypedDict(
         "cache_control": "NativeCacheControl",
         "eager_input_streaming": bool,
         "defer_loading": bool,
+    },
+    total=False,
+)
+
+NativeMessageCountTokensRequestToolsItemVariant1 = TypedDict(
+    "NativeMessageCountTokensRequestToolsItemVariant1",
+    {
+        "type": Required[
+            Union[
+                Literal["web_search_20250305"],
+                Literal["web_search_20260209"],
+                Literal["web_search_20260318"],
+            ]
+        ],
+        "name": Required[Literal["web_search"]],
+        "max_uses": float,
+        "allowed_domains": list[str],
+        "blocked_domains": list[str],
     },
     total=False,
 )
@@ -1961,6 +2036,7 @@ NativeMessageCountTokensRequestMcpServersItem = TypedDict(
 NativeMessageTokenCount = TypedDict(
     "NativeMessageTokenCount",
     {
+        "fidelity": "NativeFidelityDecision",
         "input_tokens": Required[float],
         "estimated": Required[bool],
     },
@@ -1974,7 +2050,9 @@ NativeGeminiRequest = TypedDict(
         "contents": Required[list["NativeGeminiContent"]],
         "systemInstruction": "NativeGeminiRequestSysteminstruction",
         "generationConfig": "NativeGeminiGenerationConfig",
-        "tools": list["NativeGeminiRequestToolsItem"],
+        "tools": list[
+            Union["NativeGeminiRequestToolsItemVariant0", "NativeGeminiRequestToolsItemVariant1"]
+        ],
         "toolConfig": "NativeGeminiRequestToolconfig",
         "safetySettings": list["NativeGeminiRequestSafetysettingsItem"],
     },
@@ -1998,23 +2076,31 @@ NativeGeminiRequestSysteminstructionPartsItem = TypedDict(
     total=False,
 )
 
-NativeGeminiRequestToolsItem = TypedDict(
-    "NativeGeminiRequestToolsItem",
+NativeGeminiRequestToolsItemVariant0 = TypedDict(
+    "NativeGeminiRequestToolsItemVariant0",
     {
         "functionDeclarations": Required[
-            list["NativeGeminiRequestToolsItemFunctiondeclarationsItem"]
+            list["NativeGeminiRequestToolsItemVariant0FunctiondeclarationsItem"]
         ],
     },
     total=False,
 )
 
-NativeGeminiRequestToolsItemFunctiondeclarationsItem = TypedDict(
-    "NativeGeminiRequestToolsItemFunctiondeclarationsItem",
+NativeGeminiRequestToolsItemVariant0FunctiondeclarationsItem = TypedDict(
+    "NativeGeminiRequestToolsItemVariant0FunctiondeclarationsItem",
     {
         "name": Required[str],
         "description": str,
         "parameters": Union[None, "NativeReadonly6"],
         "parametersJsonSchema": Union[None, "NativeReadonly6"],
+    },
+    total=False,
+)
+
+NativeGeminiRequestToolsItemVariant1 = TypedDict(
+    "NativeGeminiRequestToolsItemVariant1",
+    {
+        "googleSearch": Required["NativeReadonly"],
     },
     total=False,
 )
@@ -2094,6 +2180,7 @@ NativeChatMessageVariant1 = TypedDict(
     "NativeChatMessageVariant1",
     {
         "role": Required[Literal["assistant"]],
+        "annotations": list["NativeChatUrlCitation"],
         "content": Union[None, str, list["NativeAssistantChatPart"]],
         "name": str,
         "tool_calls": list[Union["NativeFunctionCall", "NativeCustomCall"]],
@@ -2503,11 +2590,11 @@ NativeReasoning = TypedDict(
         "budget_tokens": Union[None, float],
         "effort": Union[
             None,
-            Literal["none"],
-            Literal["minimal"],
             Literal["low"],
             Literal["medium"],
             Literal["high"],
+            Literal["none"],
+            Literal["minimal"],
             Literal["xhigh"],
             Literal["max"],
         ],
@@ -2582,7 +2669,7 @@ NativeResponsePartVariant1 = TypedDict(
         "file_id": str,
         "media_type": str,
         "detail": Union[
-            None, Literal["auto"], Literal["low"], Literal["high"], Literal["original"]
+            None, Literal["low"], Literal["high"], Literal["auto"], Literal["original"]
         ],
         "prompt_cache_breakpoint": "NativeResponsePartVariant1PromptCacheBreakpoint",
     },
@@ -2606,7 +2693,7 @@ NativeResponsePartVariant2 = TypedDict(
         "file_url": str,
         "filename": Union[None, str],
         "media_type": str,
-        "detail": Union[None, Literal["auto"], Literal["low"], Literal["high"]],
+        "detail": Union[None, Literal["low"], Literal["high"], Literal["auto"]],
     },
     total=False,
 )
@@ -2707,10 +2794,77 @@ NativeMessageInputBlock: TypeAlias = Union[
     "NativeMessageInputBlockVariant5",
     "NativeMessageInputBlockVariant6",
     "NativeMessageInputBlockVariant7",
+    "NativeMessageInputBlockVariant8",
+    "NativeMessageInputBlockVariant9",
 ]
 
 NativeMessageInputBlockVariant1 = TypedDict(
     "NativeMessageInputBlockVariant1",
+    {
+        "type": Required[Literal["server_tool_use"]],
+        "id": Required[str],
+        "name": Required[Literal["web_search"]],
+        "input": Required["NativeReadonly"],
+        "caller": "NativeMessageInputBlockVariant1Caller",
+    },
+    total=False,
+)
+
+NativeMessageInputBlockVariant1Caller = TypedDict(
+    "NativeMessageInputBlockVariant1Caller",
+    {
+        "type": Required[Literal["direct"]],
+    },
+    total=False,
+)
+
+NativeMessageInputBlockVariant2 = TypedDict(
+    "NativeMessageInputBlockVariant2",
+    {
+        "type": Required[Literal["web_search_tool_result"]],
+        "tool_use_id": Required[str],
+        "caller": "NativeMessageInputBlockVariant2Caller",
+        "content": Required[
+            Union[
+                list["NativeMessageInputBlockVariant2ContentVariant0Item"],
+                "NativeMessageInputBlockVariant2ContentVariant1",
+            ]
+        ],
+    },
+    total=False,
+)
+
+NativeMessageInputBlockVariant2Caller = TypedDict(
+    "NativeMessageInputBlockVariant2Caller",
+    {
+        "type": Required[Literal["direct"]],
+    },
+    total=False,
+)
+
+NativeMessageInputBlockVariant2ContentVariant0Item = TypedDict(
+    "NativeMessageInputBlockVariant2ContentVariant0Item",
+    {
+        "type": Required[Literal["web_search_result"]],
+        "url": Required[str],
+        "title": Required[str],
+        "encrypted_content": Required[str],
+        "page_age": Union[None, str],
+    },
+    total=False,
+)
+
+NativeMessageInputBlockVariant2ContentVariant1 = TypedDict(
+    "NativeMessageInputBlockVariant2ContentVariant1",
+    {
+        "type": Required[Literal["web_search_tool_result_error"]],
+        "error_code": Required[str],
+    },
+    total=False,
+)
+
+NativeMessageInputBlockVariant3 = TypedDict(
+    "NativeMessageInputBlockVariant3",
     {
         "type": Required[Literal["thinking"]],
         "thinking": Required[str],
@@ -2719,8 +2873,8 @@ NativeMessageInputBlockVariant1 = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant2 = TypedDict(
-    "NativeMessageInputBlockVariant2",
+NativeMessageInputBlockVariant4 = TypedDict(
+    "NativeMessageInputBlockVariant4",
     {
         "type": Required[Literal["redacted_thinking"]],
         "data": Required[str],
@@ -2728,8 +2882,8 @@ NativeMessageInputBlockVariant2 = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant3 = TypedDict(
-    "NativeMessageInputBlockVariant3",
+NativeMessageInputBlockVariant5 = TypedDict(
+    "NativeMessageInputBlockVariant5",
     {
         "type": Required[Literal["tool_use"]],
         "id": Required[str],
@@ -2737,49 +2891,49 @@ NativeMessageInputBlockVariant3 = TypedDict(
         "input": Required["NativeReadonly"],
         "signature": str,
         "cache_control": "NativeCacheControl",
-        "caller": "NativeMessageInputBlockVariant3Caller",
+        "caller": "NativeMessageInputBlockVariant5Caller",
         "toolset_name": None,
     },
     total=False,
 )
 
-NativeMessageInputBlockVariant3Caller = TypedDict(
-    "NativeMessageInputBlockVariant3Caller",
+NativeMessageInputBlockVariant5Caller = TypedDict(
+    "NativeMessageInputBlockVariant5Caller",
     {
         "type": Required[Literal["direct"]],
     },
     total=False,
 )
 
-NativeMessageInputBlockVariant4 = TypedDict(
-    "NativeMessageInputBlockVariant4",
+NativeMessageInputBlockVariant6 = TypedDict(
+    "NativeMessageInputBlockVariant6",
     {
         "type": Required[Literal["fallback"]],
-        "from": Required["NativeMessageInputBlockVariant4From"],
-        "to": Required["NativeMessageInputBlockVariant4To"],
+        "from": Required["NativeMessageInputBlockVariant6From"],
+        "to": Required["NativeMessageInputBlockVariant6To"],
         "trigger": Union[None, "NativeReadonly"],
     },
     total=False,
 )
 
-NativeMessageInputBlockVariant4From = TypedDict(
-    "NativeMessageInputBlockVariant4From",
+NativeMessageInputBlockVariant6From = TypedDict(
+    "NativeMessageInputBlockVariant6From",
     {
         "model": Required[str],
     },
     total=False,
 )
 
-NativeMessageInputBlockVariant4To = TypedDict(
-    "NativeMessageInputBlockVariant4To",
+NativeMessageInputBlockVariant6To = TypedDict(
+    "NativeMessageInputBlockVariant6To",
     {
         "model": Required[str],
     },
     total=False,
 )
 
-NativeMessageInputBlockVariant5 = TypedDict(
-    "NativeMessageInputBlockVariant5",
+NativeMessageInputBlockVariant7 = TypedDict(
+    "NativeMessageInputBlockVariant7",
     {
         "type": Required[Literal["image"]],
         "source": Required["NativeMessageMediaSource"],
@@ -2788,29 +2942,29 @@ NativeMessageInputBlockVariant5 = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant6 = TypedDict(
-    "NativeMessageInputBlockVariant6",
+NativeMessageInputBlockVariant8 = TypedDict(
+    "NativeMessageInputBlockVariant8",
     {
         "type": Required[Literal["document"]],
         "source": Required[
             Union[
-                "NativeMessageInputBlockVariant6SourceVariant0",
-                "NativeMessageInputBlockVariant6SourceVariant1",
-                "NativeMessageInputBlockVariant6SourceVariant2",
-                "NativeMessageInputBlockVariant6SourceVariant3",
-                "NativeMessageInputBlockVariant6SourceVariant4",
+                "NativeMessageInputBlockVariant8SourceVariant0",
+                "NativeMessageInputBlockVariant8SourceVariant1",
+                "NativeMessageInputBlockVariant8SourceVariant2",
+                "NativeMessageInputBlockVariant8SourceVariant3",
+                "NativeMessageInputBlockVariant8SourceVariant4",
             ]
         ],
         "title": Union[None, str],
         "context": Union[None, str],
-        "citations": Union[None, "NativeMessageInputBlockVariant6CitationsVariant1"],
+        "citations": Union[None, "NativeMessageInputBlockVariant8CitationsVariant1"],
         "cache_control": "NativeCacheControl",
     },
     total=False,
 )
 
-NativeMessageInputBlockVariant6SourceVariant0 = TypedDict(
-    "NativeMessageInputBlockVariant6SourceVariant0",
+NativeMessageInputBlockVariant8SourceVariant0 = TypedDict(
+    "NativeMessageInputBlockVariant8SourceVariant0",
     {
         "type": Required[Literal["base64"]],
         "media_type": Required[str],
@@ -2819,8 +2973,8 @@ NativeMessageInputBlockVariant6SourceVariant0 = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant6SourceVariant1 = TypedDict(
-    "NativeMessageInputBlockVariant6SourceVariant1",
+NativeMessageInputBlockVariant8SourceVariant1 = TypedDict(
+    "NativeMessageInputBlockVariant8SourceVariant1",
     {
         "type": Required[Literal["url"]],
         "url": Required[str],
@@ -2828,8 +2982,8 @@ NativeMessageInputBlockVariant6SourceVariant1 = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant6SourceVariant2 = TypedDict(
-    "NativeMessageInputBlockVariant6SourceVariant2",
+NativeMessageInputBlockVariant8SourceVariant2 = TypedDict(
+    "NativeMessageInputBlockVariant8SourceVariant2",
     {
         "type": Required[Literal["file"]],
         "file_id": Required[str],
@@ -2837,8 +2991,8 @@ NativeMessageInputBlockVariant6SourceVariant2 = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant6SourceVariant3 = TypedDict(
-    "NativeMessageInputBlockVariant6SourceVariant3",
+NativeMessageInputBlockVariant8SourceVariant3 = TypedDict(
+    "NativeMessageInputBlockVariant8SourceVariant3",
     {
         "type": Required[Literal["text"]],
         "media_type": Required[Literal["text/plain"]],
@@ -2847,8 +3001,8 @@ NativeMessageInputBlockVariant6SourceVariant3 = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant6SourceVariant4 = TypedDict(
-    "NativeMessageInputBlockVariant6SourceVariant4",
+NativeMessageInputBlockVariant8SourceVariant4 = TypedDict(
+    "NativeMessageInputBlockVariant8SourceVariant4",
     {
         "type": Required[Literal["content"]],
         "content": Required[
@@ -2856,8 +3010,8 @@ NativeMessageInputBlockVariant6SourceVariant4 = TypedDict(
                 str,
                 list[
                     Union[
-                        "NativeMessageInputBlockVariant6SourceVariant4Contentf816a1a3",
-                        "NativeMessageInputBlockVariant6SourceVariant4Contentb8c10bc6",
+                        "NativeMessageInputBlockVariant8SourceVariant4Content9d0699b6",
+                        "NativeMessageInputBlockVariant8SourceVariant4Contentcb03f1cf",
                     ]
                 ],
             ]
@@ -2866,8 +3020,8 @@ NativeMessageInputBlockVariant6SourceVariant4 = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant6SourceVariant4Contentf816a1a3 = TypedDict(
-    "NativeMessageInputBlockVariant6SourceVariant4Contentf816a1a3",
+NativeMessageInputBlockVariant8SourceVariant4Content9d0699b6 = TypedDict(
+    "NativeMessageInputBlockVariant8SourceVariant4Content9d0699b6",
     {
         "type": Required[Literal["text"]],
         "text": Required[str],
@@ -2875,8 +3029,8 @@ NativeMessageInputBlockVariant6SourceVariant4Contentf816a1a3 = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant6SourceVariant4Contentb8c10bc6 = TypedDict(
-    "NativeMessageInputBlockVariant6SourceVariant4Contentb8c10bc6",
+NativeMessageInputBlockVariant8SourceVariant4Contentcb03f1cf = TypedDict(
+    "NativeMessageInputBlockVariant8SourceVariant4Contentcb03f1cf",
     {
         "type": Required[Literal["image"]],
         "source": Required["NativeMessageMediaSource"],
@@ -2884,16 +3038,16 @@ NativeMessageInputBlockVariant6SourceVariant4Contentb8c10bc6 = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant6CitationsVariant1 = TypedDict(
-    "NativeMessageInputBlockVariant6CitationsVariant1",
+NativeMessageInputBlockVariant8CitationsVariant1 = TypedDict(
+    "NativeMessageInputBlockVariant8CitationsVariant1",
     {
         "enabled": bool,
     },
     total=False,
 )
 
-NativeMessageInputBlockVariant7 = TypedDict(
-    "NativeMessageInputBlockVariant7",
+NativeMessageInputBlockVariant9 = TypedDict(
+    "NativeMessageInputBlockVariant9",
     {
         "type": Required[Literal["tool_result"]],
         "tool_use_id": Required[str],
@@ -2903,8 +3057,8 @@ NativeMessageInputBlockVariant7 = TypedDict(
             list[
                 Union[
                     "NativeMessageTextBlock",
-                    "NativeMessageInputBlockVariant7ContentVariant2ItemVariant1",
-                    "NativeMessageInputBlockVariant7ContentVariant2ItemVariant2",
+                    "NativeMessageInputBlockVariant9ContentVariant2ItemVariant1",
+                    "NativeMessageInputBlockVariant9ContentVariant2ItemVariant2",
                 ]
             ],
         ],
@@ -2914,8 +3068,8 @@ NativeMessageInputBlockVariant7 = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant7ContentVariant2ItemVariant1 = TypedDict(
-    "NativeMessageInputBlockVariant7ContentVariant2ItemVariant1",
+NativeMessageInputBlockVariant9ContentVariant2ItemVariant1 = TypedDict(
+    "NativeMessageInputBlockVariant9ContentVariant2ItemVariant1",
     {
         "type": Required[Literal["image"]],
         "source": Required["NativeMessageMediaSource"],
@@ -2924,29 +3078,29 @@ NativeMessageInputBlockVariant7ContentVariant2ItemVariant1 = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant7ContentVariant2ItemVariant2 = TypedDict(
-    "NativeMessageInputBlockVariant7ContentVariant2ItemVariant2",
+NativeMessageInputBlockVariant9ContentVariant2ItemVariant2 = TypedDict(
+    "NativeMessageInputBlockVariant9ContentVariant2ItemVariant2",
     {
         "type": Required[Literal["document"]],
         "source": Required[
             Union[
-                "NativeMessageInputBlockVariant7ContentVariant2ItemVabc3f86dd",
-                "NativeMessageInputBlockVariant7ContentVariant2ItemVa7ac6bdeb",
-                "NativeMessageInputBlockVariant7ContentVariant2ItemVaa3371756",
-                "NativeMessageInputBlockVariant7ContentVariant2ItemVadce7549c",
-                "NativeMessageInputBlockVariant7ContentVariant2ItemVadfe3126e",
+                "NativeMessageInputBlockVariant9ContentVariant2ItemVa1490c6bf",
+                "NativeMessageInputBlockVariant9ContentVariant2ItemVab18903ce",
+                "NativeMessageInputBlockVariant9ContentVariant2ItemVac22b6bda",
+                "NativeMessageInputBlockVariant9ContentVariant2ItemVa3d250c3c",
+                "NativeMessageInputBlockVariant9ContentVariant2ItemVaf596972f",
             ]
         ],
         "title": Union[None, str],
         "context": Union[None, str],
-        "citations": Union[None, "NativeMessageInputBlockVariant7ContentVariant2ItemVa6fe7ff15"],
+        "citations": Union[None, "NativeMessageInputBlockVariant9ContentVariant2ItemVa9538bfad"],
         "cache_control": "NativeCacheControl",
     },
     total=False,
 )
 
-NativeMessageInputBlockVariant7ContentVariant2ItemVabc3f86dd = TypedDict(
-    "NativeMessageInputBlockVariant7ContentVariant2ItemVabc3f86dd",
+NativeMessageInputBlockVariant9ContentVariant2ItemVa1490c6bf = TypedDict(
+    "NativeMessageInputBlockVariant9ContentVariant2ItemVa1490c6bf",
     {
         "type": Required[Literal["base64"]],
         "media_type": Required[str],
@@ -2955,8 +3109,8 @@ NativeMessageInputBlockVariant7ContentVariant2ItemVabc3f86dd = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant7ContentVariant2ItemVa7ac6bdeb = TypedDict(
-    "NativeMessageInputBlockVariant7ContentVariant2ItemVa7ac6bdeb",
+NativeMessageInputBlockVariant9ContentVariant2ItemVab18903ce = TypedDict(
+    "NativeMessageInputBlockVariant9ContentVariant2ItemVab18903ce",
     {
         "type": Required[Literal["url"]],
         "url": Required[str],
@@ -2964,8 +3118,8 @@ NativeMessageInputBlockVariant7ContentVariant2ItemVa7ac6bdeb = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant7ContentVariant2ItemVaa3371756 = TypedDict(
-    "NativeMessageInputBlockVariant7ContentVariant2ItemVaa3371756",
+NativeMessageInputBlockVariant9ContentVariant2ItemVac22b6bda = TypedDict(
+    "NativeMessageInputBlockVariant9ContentVariant2ItemVac22b6bda",
     {
         "type": Required[Literal["file"]],
         "file_id": Required[str],
@@ -2973,8 +3127,8 @@ NativeMessageInputBlockVariant7ContentVariant2ItemVaa3371756 = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant7ContentVariant2ItemVadce7549c = TypedDict(
-    "NativeMessageInputBlockVariant7ContentVariant2ItemVadce7549c",
+NativeMessageInputBlockVariant9ContentVariant2ItemVa3d250c3c = TypedDict(
+    "NativeMessageInputBlockVariant9ContentVariant2ItemVa3d250c3c",
     {
         "type": Required[Literal["text"]],
         "media_type": Required[Literal["text/plain"]],
@@ -2983,8 +3137,8 @@ NativeMessageInputBlockVariant7ContentVariant2ItemVadce7549c = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant7ContentVariant2ItemVadfe3126e = TypedDict(
-    "NativeMessageInputBlockVariant7ContentVariant2ItemVadfe3126e",
+NativeMessageInputBlockVariant9ContentVariant2ItemVaf596972f = TypedDict(
+    "NativeMessageInputBlockVariant9ContentVariant2ItemVaf596972f",
     {
         "type": Required[Literal["content"]],
         "content": Required[
@@ -2992,8 +3146,8 @@ NativeMessageInputBlockVariant7ContentVariant2ItemVadfe3126e = TypedDict(
                 str,
                 list[
                     Union[
-                        "NativeMessageInputBlockVariant7ContentVariant2ItemVa305d2a68",
-                        "NativeMessageInputBlockVariant7ContentVariant2ItemVa15a9066a",
+                        "NativeMessageInputBlockVariant9ContentVariant2ItemVa6a361372",
+                        "NativeMessageInputBlockVariant9ContentVariant2ItemVaa560a28f",
                     ]
                 ],
             ]
@@ -3002,8 +3156,8 @@ NativeMessageInputBlockVariant7ContentVariant2ItemVadfe3126e = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant7ContentVariant2ItemVa305d2a68 = TypedDict(
-    "NativeMessageInputBlockVariant7ContentVariant2ItemVa305d2a68",
+NativeMessageInputBlockVariant9ContentVariant2ItemVa6a361372 = TypedDict(
+    "NativeMessageInputBlockVariant9ContentVariant2ItemVa6a361372",
     {
         "type": Required[Literal["text"]],
         "text": Required[str],
@@ -3011,8 +3165,8 @@ NativeMessageInputBlockVariant7ContentVariant2ItemVa305d2a68 = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant7ContentVariant2ItemVa15a9066a = TypedDict(
-    "NativeMessageInputBlockVariant7ContentVariant2ItemVa15a9066a",
+NativeMessageInputBlockVariant9ContentVariant2ItemVaa560a28f = TypedDict(
+    "NativeMessageInputBlockVariant9ContentVariant2ItemVaa560a28f",
     {
         "type": Required[Literal["image"]],
         "source": Required["NativeMessageMediaSource"],
@@ -3020,8 +3174,8 @@ NativeMessageInputBlockVariant7ContentVariant2ItemVa15a9066a = TypedDict(
     total=False,
 )
 
-NativeMessageInputBlockVariant7ContentVariant2ItemVa6fe7ff15 = TypedDict(
-    "NativeMessageInputBlockVariant7ContentVariant2ItemVa6fe7ff15",
+NativeMessageInputBlockVariant9ContentVariant2ItemVa9538bfad = TypedDict(
+    "NativeMessageInputBlockVariant9ContentVariant2ItemVa9538bfad",
     {
         "enabled": bool,
     },
@@ -3118,10 +3272,77 @@ NativeMessageOutputBlock: TypeAlias = Union[
     "NativeMessageOutputBlockVariant2",
     "NativeMessageOutputBlockVariant3",
     "NativeMessageOutputBlockVariant4",
+    "NativeMessageOutputBlockVariant5",
+    "NativeMessageOutputBlockVariant6",
 ]
 
 NativeMessageOutputBlockVariant1 = TypedDict(
     "NativeMessageOutputBlockVariant1",
+    {
+        "type": Required[Literal["server_tool_use"]],
+        "id": Required[str],
+        "name": Required[Literal["web_search"]],
+        "input": Required["NativeReadonly"],
+        "caller": "NativeMessageOutputBlockVariant1Caller",
+    },
+    total=False,
+)
+
+NativeMessageOutputBlockVariant1Caller = TypedDict(
+    "NativeMessageOutputBlockVariant1Caller",
+    {
+        "type": Required[Literal["direct"]],
+    },
+    total=False,
+)
+
+NativeMessageOutputBlockVariant2 = TypedDict(
+    "NativeMessageOutputBlockVariant2",
+    {
+        "type": Required[Literal["web_search_tool_result"]],
+        "tool_use_id": Required[str],
+        "caller": "NativeMessageOutputBlockVariant2Caller",
+        "content": Required[
+            Union[
+                list["NativeMessageOutputBlockVariant2ContentVariant0Item"],
+                "NativeMessageOutputBlockVariant2ContentVariant1",
+            ]
+        ],
+    },
+    total=False,
+)
+
+NativeMessageOutputBlockVariant2Caller = TypedDict(
+    "NativeMessageOutputBlockVariant2Caller",
+    {
+        "type": Required[Literal["direct"]],
+    },
+    total=False,
+)
+
+NativeMessageOutputBlockVariant2ContentVariant0Item = TypedDict(
+    "NativeMessageOutputBlockVariant2ContentVariant0Item",
+    {
+        "type": Required[Literal["web_search_result"]],
+        "url": Required[str],
+        "title": Required[str],
+        "encrypted_content": Required[str],
+        "page_age": Union[None, str],
+    },
+    total=False,
+)
+
+NativeMessageOutputBlockVariant2ContentVariant1 = TypedDict(
+    "NativeMessageOutputBlockVariant2ContentVariant1",
+    {
+        "type": Required[Literal["web_search_tool_result_error"]],
+        "error_code": Required[str],
+    },
+    total=False,
+)
+
+NativeMessageOutputBlockVariant3 = TypedDict(
+    "NativeMessageOutputBlockVariant3",
     {
         "type": Required[Literal["thinking"]],
         "thinking": Required[str],
@@ -3130,8 +3351,8 @@ NativeMessageOutputBlockVariant1 = TypedDict(
     total=False,
 )
 
-NativeMessageOutputBlockVariant2 = TypedDict(
-    "NativeMessageOutputBlockVariant2",
+NativeMessageOutputBlockVariant4 = TypedDict(
+    "NativeMessageOutputBlockVariant4",
     {
         "type": Required[Literal["redacted_thinking"]],
         "data": Required[str],
@@ -3139,8 +3360,8 @@ NativeMessageOutputBlockVariant2 = TypedDict(
     total=False,
 )
 
-NativeMessageOutputBlockVariant3 = TypedDict(
-    "NativeMessageOutputBlockVariant3",
+NativeMessageOutputBlockVariant5 = TypedDict(
+    "NativeMessageOutputBlockVariant5",
     {
         "type": Required[Literal["tool_use"]],
         "id": Required[str],
@@ -3148,41 +3369,41 @@ NativeMessageOutputBlockVariant3 = TypedDict(
         "input": Required["NativeReadonly"],
         "signature": str,
         "cache_control": "NativeCacheControl",
-        "caller": "NativeMessageOutputBlockVariant3Caller",
+        "caller": "NativeMessageOutputBlockVariant5Caller",
         "toolset_name": None,
     },
     total=False,
 )
 
-NativeMessageOutputBlockVariant3Caller = TypedDict(
-    "NativeMessageOutputBlockVariant3Caller",
+NativeMessageOutputBlockVariant5Caller = TypedDict(
+    "NativeMessageOutputBlockVariant5Caller",
     {
         "type": Required[Literal["direct"]],
     },
     total=False,
 )
 
-NativeMessageOutputBlockVariant4 = TypedDict(
-    "NativeMessageOutputBlockVariant4",
+NativeMessageOutputBlockVariant6 = TypedDict(
+    "NativeMessageOutputBlockVariant6",
     {
         "type": Required[Literal["fallback"]],
-        "from": Required["NativeMessageOutputBlockVariant4From"],
-        "to": Required["NativeMessageOutputBlockVariant4To"],
+        "from": Required["NativeMessageOutputBlockVariant6From"],
+        "to": Required["NativeMessageOutputBlockVariant6To"],
         "trigger": Union[None, "NativeReadonly"],
     },
     total=False,
 )
 
-NativeMessageOutputBlockVariant4From = TypedDict(
-    "NativeMessageOutputBlockVariant4From",
+NativeMessageOutputBlockVariant6From = TypedDict(
+    "NativeMessageOutputBlockVariant6From",
     {
         "model": Required[str],
     },
     total=False,
 )
 
-NativeMessageOutputBlockVariant4To = TypedDict(
-    "NativeMessageOutputBlockVariant4To",
+NativeMessageOutputBlockVariant6To = TypedDict(
+    "NativeMessageOutputBlockVariant6To",
     {
         "model": Required[str],
     },
@@ -3420,10 +3641,10 @@ NativeGeminiGenerationConfigThinkingconfig = TypedDict(
     {
         "thinkingBudget": float,
         "thinkingLevel": Union[
-            Literal["minimal"],
             Literal["low"],
             Literal["medium"],
             Literal["high"],
+            Literal["minimal"],
             Literal["xhigh"],
             Literal["MINIMAL"],
             Literal["LOW"],
@@ -3600,8 +3821,18 @@ NativeFidelityDegradation = TypedDict(
         "action": Required["NativeFidelityDegradationAction"],
         "source": Required[str],
         "target": str,
+        "reasoning": "NativeFidelityDegradationReasoning",
         "reason": Required[str],
         "providerProfileId": str,
+    },
+    total=False,
+)
+
+NativeFidelityDegradationReasoning = TypedDict(
+    "NativeFidelityDegradationReasoning",
+    {
+        "requested": Required["NativeFidelityReasoningSettings"],
+        "effective": Required["NativeFidelityReasoningSettings"],
     },
     total=False,
 )
@@ -3824,7 +4055,7 @@ NativeGeminiMediaResolution: TypeAlias = Union[
 ]
 
 NativeImageDetail: TypeAlias = Union[
-    Literal["auto"], Literal["low"], Literal["high"], Literal["original"]
+    Literal["low"], Literal["high"], Literal["auto"], Literal["original"]
 ]
 
 NativeToolCallSignatureExtra = TypedDict(
@@ -3844,12 +4075,30 @@ NativeToolCallSignatureExtraGoogle = TypedDict(
 )
 
 NativeFidelityDegradationAction: TypeAlias = Union[
-    Literal["omit"],
     Literal["approximate"],
+    Literal["omit"],
     Literal["provider_default"],
     Literal["forward_unhonoured"],
     Literal["serialize"],
 ]
+
+NativeFidelityReasoningSettings = TypedDict(
+    "NativeFidelityReasoningSettings",
+    {
+        "mode": Union[
+            Literal["disabled"],
+            Literal["adaptive"],
+            Literal["standard"],
+            Literal["manual"],
+            Literal["pro"],
+        ],
+        "effort": "NativeReasoningEffort",
+        "budgetTokens": float,
+        "summary": Union[Literal["auto"], Literal["concise"], Literal["detailed"]],
+        "display": Union[Literal["summarized"], Literal["omitted"]],
+    },
+    total=False,
+)
 
 NativeFidelity: TypeAlias = Union[
     Literal["native"],
@@ -3875,3 +4124,14 @@ NativeGeminiPartMediaResolution = TypedDict(
     },
     total=False,
 )
+
+NativeReasoningEffort: TypeAlias = Union[
+    float,
+    Literal["low"],
+    Literal["medium"],
+    Literal["high"],
+    Literal["none"],
+    Literal["minimal"],
+    Literal["xhigh"],
+    Literal["max"],
+]

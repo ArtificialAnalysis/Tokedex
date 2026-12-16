@@ -250,7 +250,7 @@ def required_tool_capabilities(
     declared: list[Json] = request.get("tools") or []
     for index, tool in enumerate(declared):
         # A reviewed translation carries this declaration without a native Responses binding.
-        if translated_search and tool == {"type": "web_search"}:
+        if translated_search and tool["type"] == "web_search":
             continue
         admit_declaration(tool, f"$.tools[{index}]")
     for index, item in enumerate(items(request)):
@@ -271,13 +271,18 @@ def required_tool_capabilities(
             if item["type"] == "custom_tool_call":
                 required["tools.namespaced-custom-roundtrip"] = f"$.input[{index}]"
     choice = request.get("toolChoice")
+    named_search = translated_search and choice == {"type": "web_search"}
     if (
         choice is not None
         and choice != "auto"
-        and any(declarations[tool["type"]]["executor"] == "provider" for tool in declared)
+        and any(
+            declarations[tool["type"]]["executor"] == "provider"
+            for tool in declared
+            if not (named_search and tool["type"] == "web_search")
+        )
     ):
         required["tools.hosted-tool-choice"] = "$.toolChoice"
-    if is_object(choice):
+    if is_object(choice) and not named_search:
         targets: list[Json] = (
             choice.get("tools", []) if choice["type"] == "allowed_tools" else [choice]
         )

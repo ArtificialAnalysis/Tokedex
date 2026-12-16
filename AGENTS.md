@@ -27,13 +27,15 @@ The architecture is TypeScript-first. Python and Rust use the TypeScript impleme
 
 ## Capability fidelity
 
-Preserve every capability the caller requests or explicitly refuse the request. Apply this rule to every client, including coding agents, across the gateway and the TypeScript, Python and Rust SDKs. It covers the request, the response and subsequent turns. Examples include tool choice and results, structured output, reasoning controls, images and hosted search.
+Tokedex translates between APIs. Implement a faithful translation wherever the provider can deliver the requested behaviour, even if it uses a different representation. Preserve every requested capability or explicitly refuse the request. Apply this rule to the gateway and the TypeScript, Python and Rust SDKs for every client, including coding agents. It covers requests, responses, streams and subsequent turns.
 
-- Under `strict`, require exact semantics. Translate between APIs only when the behavior stays the same.
+- Under `strict`, translate only when the behaviour stays the same. Never switch a strict request to `best_effort` to make it succeed.
 - Under `best_effort`, use only verified approximations approved for the deployment and caller API. Use the fidelity report to explain what changed and its consequences. A reviewed rule may omit a hint such as a prompt cache key. Never remove a requested capability, even with disclosure. For example, if the caller requires a tool call, a text description of the call cannot satisfy it.
-- Check each enabled deployment against the original request before dispatch, including retries and fallback. Keep the router's usual ranking among compatible candidates. If none qualifies, identify the unsupported capability and explain how the caller can select a compatible route or explicitly change the request. Leave that choice to the caller.
+- Check each enabled deployment against the original request before dispatch, including retries and fallback. Keep the router's usual ranking among compatible candidates. If none qualifies, name the unsupported capability and explain the caller's options. They can keep `strict` and change the request, client settings or model, or choose `best_effort` where a verified approximation exists. Leave that choice to the caller.
 
 In embedded mode, an SDK that lacks a necessary translation must reject the request. In gateway mode, forward the intact request for the gateway to evaluate.
+
+When translation support or its limits change, update the affected SDK and gateway guides and client setup instructions in the same change. Show the settings, explain what changes or is lost and tell users how to verify the result.
 
 For each capability change, test the provider request and the result the client receives, including streaming and follow-up turns where applicable. Verify that unsupported requests never reach incompatible providers. If a provider fails after streaming starts, surface the failure to the client.
 
@@ -100,11 +102,13 @@ A coding agent should work through Tokedex using its ordinary provider configura
 
 Apply [capability fidelity](#capability-fidelity) to the agent's ordinary requests, including helper and subagent turns. Configure the gateway URL, API key and model ID as a user would. Preserve the agent's usual tools, tool selection, system instructions and ability to take multiple turns.
 
-Use workarounds such as forcing a shell call or hiding tools only to diagnose a failure. A compatibility pass requires the ordinary setup to succeed. If Tokedex changed the agent's intended behavior, fix the translation and retest. If the model or provider lacks a required capability, report the agent, model, provider and evidence for that limitation. A timeout or quota error alone leaves compatibility unknown.
+Test the ordinary setup first. If Tokedex changes the agent's intended behaviour and an exact translation is possible, fix the translation and retest. If the ordinary setup fails, report the agent, model, provider, limitation and evidence. A timeout or quota error alone leaves compatibility unknown.
+
+Report a verified, user-selected configuration separately. Record the fidelity policy, the exact settings and their effect on functionality. A pass with those settings applies only to that configuration. Keep the ordinary result visible. Forcing a shell call or hiding tools just to pass a test is diagnostic only.
 
 Preserve every requested provider-hosted web search or reject the request before incompatible dispatch, even under `best_effort`. Under `strict` require exact semantics. Under `best_effort` keep the router's usual ranking among compatible candidates, including on fallback. Use only verified translations and disclose cached-to-live search, public queries and potential fees. Preserve both a declaration and `tool_choice: "none"` or reject. Leave client-executed functions and requests without hosted search unchanged.
 
-For a compatibility pass, require the ordinary agent to write a program, execute that same file and report the exact fresh UUID it printed with all requested capabilities intact. Check helper turns, retries and outgoing provider requests. A correct refusal is a passing regression test and an unsupported combination. Verify actual search execution and answer correctness separately from the UUID task. Report citation quality independently.
+For an ordinary compatibility pass, require the agent to write a program, execute that same file and report the exact fresh UUID it printed with all requested capabilities intact. Check helper turns, retries and outgoing provider requests. A correct refusal is a passing regression test and an unsupported combination. Verify actual search execution and answer correctness separately from the UUID task. Report citation quality independently.
 
 ### Manual timing tests
 

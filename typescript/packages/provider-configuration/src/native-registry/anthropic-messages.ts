@@ -12,6 +12,8 @@ export const MessagesWireSchema = z.strictObject({
   // A model that does not think unless asked: what to send when the request
   // names no thinking mode. Absent leaves the provider default.
   omittedReasoning: z.literal('adaptive').optional(),
+  // Required only for hosted web search on the reviewed Messages deployment.
+  webSearchClient: z.literal('cli').optional(),
   // Absent means honoured. Ignored sends the choice and reports the loss.
   // Refused records an upstream rejection of `tool` or `any`. Unsupported
   // means the reviewed contract does not admit those choices. Both block
