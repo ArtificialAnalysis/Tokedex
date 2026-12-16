@@ -305,6 +305,27 @@ fn anthropic_context_overflow(message: &str) -> bool {
             .is_some_and(|index| message[index..].contains("exceed"))
 }
 
+/// A Messages stream error event's documented `error.type` as the failure its
+/// HTTP status would be: the subkind and the status the type is documented with
+/// (<https://platform.claude.com/docs/en/api/errors>).
+pub fn anthropic_stream_failure(error_type: &str) -> Option<(ProviderErrorSubkind, u16)> {
+    use ProviderErrorSubkind as Kind;
+    Some(match error_type {
+        "invalid_request_error" => (Kind::BadRequest, 400),
+        "billing_error" => (Kind::BadRequest, 402),
+        "authentication_error" => (Kind::Authentication, 401),
+        "permission_error" => (Kind::PermissionDenied, 403),
+        "not_found_error" => (Kind::BadRequest, 404),
+        "request_too_large" => (Kind::BadRequest, 413),
+        "rate_limit_error" => (Kind::RateLimit, 429),
+        "api_error" => (Kind::ServerError, 500),
+        "conflict_error" => (Kind::ServerError, 409),
+        "timeout_error" => (Kind::ServerError, 504),
+        "overloaded_error" => (Kind::ServiceUnavailable, 529),
+        _ => return None,
+    })
+}
+
 fn anthropic_http_error(
     status: u16,
     body: &Value,

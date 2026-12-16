@@ -6,7 +6,7 @@ import { refusedRequestFields } from '../errors.js';
 import { MAX_BUFFERED_STREAM_BYTES, MAX_RESPONSE_CONTINUATION_RECORD_BYTES } from '../continuation/response-store.js';
 import { MAX_LEASE_BYTES, MAX_LOOKUP_KEY_BYTES, MAX_LOOKUP_KEYS } from '../continuation/lease-bounds.js';
 import { NativeWitnessCapacityError } from './native-fallback-witness.js';
-import { cachedSearchOnlyMessage, CompiledFidelityRefusal, CompiledProviderConfinementError, WEB_SEARCH_UNSUPPORTED, type CompiledGroupError, type CompiledGroupPublicReason, type CompiledGroupPublicTool, type CompiledInputModalityRefusal } from './compiled-groups.js';
+import { cachedSearchOnlyMessage, CompiledFidelityRefusal, CompiledProviderConfinementError, unsupportedSearchMessage, type CompiledGroupError, type CompiledGroupPublicReason, type CompiledGroupPublicTool, type CompiledInputModalityRefusal } from './compiled-groups.js';
 
 function quotedList(values: readonly string[]): string {
   return values.map((value) => JSON.stringify(value)).join(' or ');
@@ -54,7 +54,7 @@ export const COMPILED_GROUP_PUBLIC_REASON_MESSAGES: Readonly<Record<CompiledGrou
   'unadmitted-nested-tool': (tool) => `${tool} contains a tool type this model does not support; only function tools can be nested`,
   'opaque-declaring-item': (_tool, values = []) => `${values[0]} carries a "${values[1]}" item as opaque data; send it as a typed item`,
   'unnestable-tool': (_tool, values = []) => `${values[0]} of type "${values[1]}" cannot be nested in a namespace; only function and custom tools can, so declare it at the top level`,
-  'web-search-unsupported': () => WEB_SEARCH_UNSUPPORTED,
+  'web-search-unsupported': (_tool, values = []) => unsupportedSearchMessage(values[0]),
   'cached-web-search-only': (_tool, values = []) => cachedSearchOnlyMessage(values[0]),
   'tool-requires-best-effort': (tool) => `${tool} is served by this model only at best effort, reshaped and reported; send x-tokedex-fidelity-policy: best_effort, or leave the tool out`,
   'hosted-tool-choice-auto-only': (tool) => `${tool} is served by this model only with tool_choice "auto"; send "auto" or omit tool_choice`,

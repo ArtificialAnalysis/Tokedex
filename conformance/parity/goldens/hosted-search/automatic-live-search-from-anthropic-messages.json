@@ -1,0 +1,194 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "hosted-search/automatic-live-search-from-anthropic-messages",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "deepseek",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "Search for RFC 9110."
+            }
+          ],
+          "max_tokens": 1024,
+          "tools": [
+            {
+              "type": "web_search_20250305",
+              "name": "web_search"
+            }
+          ],
+          "model": "deepseek/deepseek-v4.1-flash-1214"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "deepseek-chat-completions--deepseek-flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.hosted_web_search_translated\",\"action\":\"approximate\",\"path\":\"$.tools\",\"feature\":\"hosted web search\",\"source\":\"anthropic.messages\",\"target\":\"provider_web_search\",\"reason\":\"The provider runs its own web search. Dynamic filtering, rankings, citations and available source details may differ.\"}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"deepseek:openai-chat\"}",
+          "x-tokedex-model": "deepseek-flash",
+          "x-tokedex-provider": "deepseek",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "$identity-1",
+          "type": "message",
+          "role": "assistant",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "content": [
+            {
+              "type": "server_tool_use",
+              "id": "$identity-0",
+              "name": "web_search",
+              "input": {
+                "query": "RFC 9110",
+                "queries": [
+                  "RFC 9110"
+                ]
+              },
+              "caller": {
+                "type": "direct"
+              }
+            },
+            {
+              "type": "web_search_tool_result",
+              "tool_use_id": "$identity-0",
+              "content": [
+                {
+                  "type": "web_search_result",
+                  "url": "https://example.org/rfc",
+                  "title": "https://example.org/rfc",
+                  "encrypted_content": "",
+                  "page_age": null
+                }
+              ],
+              "caller": {
+                "type": "direct"
+              }
+            },
+            {
+              "type": "text",
+              "text": "HTTP Semantics",
+              "citations": [
+                {
+                  "type": "web_search_result_location",
+                  "url": "https://example.org/rfc",
+                  "title": "HTTP Semantics",
+                  "encrypted_index": "",
+                  "cited_text": ""
+                }
+              ]
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 3,
+            "output_tokens": 2
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.deepseek.com/v1/chat/completions",
+      "body": {
+        "model": "deepseek-flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Search for RFC 9110."
+          }
+        ],
+        "max_tokens": 1024,
+        "tools": [
+          {
+            "type": "deepseek_web_search"
+          }
+        ],
+        "reasoning_effort": "max",
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "content": [
+        {
+          "caller": {
+            "type": "direct"
+          },
+          "id": "$identity-0",
+          "input": {
+            "queries": [
+              "RFC 9110"
+            ],
+            "query": "RFC 9110"
+          },
+          "name": "web_search",
+          "type": "server_tool_use"
+        },
+        {
+          "caller": {
+            "type": "direct"
+          },
+          "content": [
+            {
+              "encrypted_content": "",
+              "page_age": null,
+              "title": "https://example.org/rfc",
+              "type": "web_search_result",
+              "url": "https://example.org/rfc"
+            }
+          ],
+          "tool_use_id": "$identity-0",
+          "type": "web_search_tool_result"
+        },
+        {
+          "citations": [
+            {
+              "cited_text": "",
+              "encrypted_index": "",
+              "title": "HTTP Semantics",
+              "type": "web_search_result_location",
+              "url": "https://example.org/rfc"
+            }
+          ],
+          "text": "HTTP Semantics",
+          "type": "text"
+        }
+      ],
+      "id": "$identity-1",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "role": "assistant",
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "type": "message",
+      "usage": {
+        "input_tokens": 3,
+        "output_tokens": 2
+      }
+    }
+  },
+  "caseDigest": "7cf1822557c0a81bda3f6daf41a6c3e3da4b0d690fcfdc7cc0013a6287ace8d6"
+}

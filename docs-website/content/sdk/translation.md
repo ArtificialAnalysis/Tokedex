@@ -246,22 +246,26 @@ The samples also need `cargo add serde_json`.
 
 ## Requests and replies across APIs
 
-Your request is written in [[api-name]], and the model's provider may speak another API. The Router rewrites the request into the provider's API and rewrites the reply into [[api-name]], so your code reads every model's answer from the same fields. Most fields have an exact equivalent, so most requests arrive exactly as you wrote them. Gemini GenerateContent takes only Google's Gemini and Gemma models, which Google serves on that API, so nothing is translated there.
+The Router translates your [[api-name]] request into the provider's API and translates the reply back. Even under `strict`, field names and formats can differ when the behaviour is the same. Gemini GenerateContent takes only Google's Gemini and Gemma models, which Google serves on that API.
 
 ## Fields with no equivalent
 
-The fidelity policy decides what happens to a field with no equivalent:
+Start with `strict` when your code depends on a particular behaviour. If a provider cannot deliver it, the Router checks the other eligible providers before refusing the request.
 
-- **`strict`** refuses the call before anything is sent, so nothing is charged.
-- **`best_effort`** sends the call, drops or approximates only the fields it is allowed to change, and reports each change.
+- **Keep `strict`** and choose a model that supports the feature. If you can do without that feature, change or remove the setting in your request.
+- **Choose `best_effort`** if you can accept a specific change, such as leaving out a prompt cache hint. The Router reports each change it makes.
 
-A field that `best_effort` may not change refuses the call under either policy.
+Both policies refuse the request before dispatch if no eligible provider can carry it with the changes you allow.
+
+When the Router changes a reasoning control, read the change's `reason` for an explanation. To compare values in code, use `reasoning.requested` and `reasoning.effective`. For example, if the model takes thinking levels, a request for `budgetTokens` of 1,024 can become `effort` of `low`. An empty effective object means the provider chooses its defaults. The report gives no numeric budget for a provider default.
+
+The gateway includes these details in `x-tokedex-fidelity-v1` for counts, buffered replies and the opening headers of streams. Terminal stream events keep their existing format. If your client validates the header against a fixed schema, allow the optional `reasoning` field on each change.
 
 Chat Completions and Messages keep the visible summary and answer when a Responses provider also returns encrypted reasoning. The gateway reports the omitted encrypted content in the `x-tokedex-fidelity-v1` response header. In a stream, look for the report on a Chat chunk with empty `choices`, a Messages `message_delta`, or the terminal error. If an embedded stream throws, read `responseProjectionReport` on the TypeScript error, `response_projection_report` on the Python exception, or `raw["x-tokedex-fidelity-v1"]` on the Rust provider error.
 
 If you send an assistant's `reasoning_content` back in Chat history, the selected route determines what the provider receives. Reviewed Chat hosts and xAI Responses routes can replay plain reasoning. Other reviewed cross-dialect routes retain the assistant's answer, omit its unsigned reasoning, and report `provider.degradation.chat.reasoning_echo_omitted` at `$.messages` under both fidelity policies. If an Anthropic response contains signed thinking, Chat returns the visible thinking and reports `provider.degradation.anthropic.thinking_signature_omitted` at `$.reasoning`. The gateway's buffered response header carries both observed omissions. A stream's opening header reports the history omission, and its terminal Chat chunk reports the omissions observed through completion.
 
-Start with `strict` while you build, so each field a model cannot carry shows up as a refusal that costs nothing. Allow `best_effort` for a call once you have read the changes it reports and your code works without those fields. Keep `strict` where a dropped field would make the answer wrong, not only different.
+If you need to replay signed thinking or encrypted reasoning, use an API and model that can return and accept that state. Check the fidelity report even under `strict` for the omissions described above.
 
 ## Changes best_effort makes
 
@@ -289,21 +293,41 @@ Each model has its own short list of changes on each API. For example, `best_eff
 
 :::
 
-It never changes a function tool, a tool call's arguments or result, or an ID.
+When the Router translates a tool, check that your client can read the arguments, match the result to the call and continue the conversation.
 
 Under `best_effort`, pass [[onFidelityDecision|on_fidelity_decision|on_fidelity_decision]] as the opening sample does and log what it reports, so a dropped field shows in your logs and not only as a different answer.
 
+## Web search
+
+In embedded mode, the Router translates your search request for the selected provider. When you connect to the [gateway](/gateway/models#check-web-search-support), the gateway does this work. Both check each fallback separately. A model may support search on one provider and refuse it on another.
+
+For Qwen4 35B A3B on Alibaba, explicitly select `best_effort` and use automatic tool selection. Search can send live queries to the public web and incur fees, even if you request cached search. The Router refuses search if you omit the policy or choose `strict`.
+
+Use automatic tool selection for the widest support. Omit the search declaration to switch search off. If you keep the declaration and set `tool_choice` to `none`, the provider must accept the tool and prevent it from running. The Router refuses the request if no route can do both.
+
 :::when api=responses
 
-## Web search on Gemini
+Send `"tools": [{"type": "web_search"}]`. You request live search whether you omit `external_web_access` or set it to `true` on the tool. With `best_effort`, the Router can translate this to a provider's own tool, such as DeepSeek's `deepseek_web_search` or Google Search on Gemini.
 
-With `best_effort`, the TypeScript, Python and Rust SDKs can translate OpenAI Responses web search directly to Google Search on supported Gemini models. Use automatic tool selection and `"tools": [{"type": "web_search"}]`. The same request works [through the gateway](/gateway/models#check-web-search-support).
+**Use `strict` if search must stay within a cache.** Setting `external_web_access` to `false` requests cached search. With `best_effort`, a supported translation can turn this into a live search. Look for `provider.degradation.responses.cached_search_as_live_search` in the fidelity report.
 
-**Use `strict` if search must stay within a cache.** With `best_effort`, even `"external_web_access": false` can become a live search. The SDK reports `provider.degradation.responses.cached_search_as_live_search`. Queries can reach the public web and incur fees. With `strict`, the SDK refuses this translation before sending the request.
-
-To check whether the model searched, look for a completed `web_search_call` with a `search` action in `output`. Check the answer's `url_citation` annotations for sources. The fidelity report tells you how the SDK translated the request.
+Look for a completed `web_search_call` with a `search` action in `output`. Inspect `action.sources` for returned sources and the answer's `url_citation` annotations for inline citations. A provider can return sources without citing them in the answer. In a stream, check the final response in `response.completed`.
 
 :::
+
+:::when api=chat
+
+Send `"web_search_options": {}` at the top level. Translation requires the default search settings. Look for source URLs in the assistant message's `annotations`. A URL in plain text alone does not prove that the model searched.
+
+:::
+
+:::when api=messages
+
+Add `{"type": "web_search_20250305", "name": "web_search"}` to `tools`. Use a provider that supports your controls if you set `max_uses`, `allowed_domains` or `blocked_domains`. Inspect the `web_search_tool_result` paired with each `server_tool_use` by ID. Check for an error before using the results. Text blocks can carry citations separately.
+
+:::
+
+Live queries can reach the public web and incur fees. With `strict`, the Router refuses a translation that would change search behaviour. With `best_effort`, it reports an approved translation as `provider.degradation.hosted_web_search_translated`. Read [[onFidelityDecision|on_fidelity_decision|on_fidelity_decision]] in embedded mode or the `x-tokedex-fidelity-v1` response header on the gateway. The report describes the request. The model decides whether to search.
 
 ## Stop sequences on the Responses API
 
@@ -379,11 +403,11 @@ The header does the same as the option, and a gateway reads it too. If either on
 
 ## Default policy
 
-With no policy set, a call is `best_effort`: the model applies the approximations reviewed for it on [[api-name]] and reports each one. Strict is yours to ask for. A model served natively on [[api-name]] usually has nothing to approximate, so it takes each request exactly or refuses it under either policy.
+If you leave the policy unset, each provider uses its default for the model and [[api-name]]. Some approximations require you to set `best_effort` explicitly. A provider can still refuse a change under `best_effort`.
 
-A [router](/sdk/models#routers) that chooses among several models, such as `aa/fastest`, uses the default of each model it tries. Set the policy on calls to a router, so every attempt follows the same rule.
+For a [router](/sdk/models#routers) such as `aa/fastest`, set `strict` to require the same behaviour on every attempt, including fallback.
 
-The list of models does not show a model's default. To be certain which policy applies, set it yourself, so that moving a call to another model does not change what happens to a field.
+The model list omits these defaults. Set the policy yourself if you need to know which changes you allow.
 
 ## Refusal errors
 

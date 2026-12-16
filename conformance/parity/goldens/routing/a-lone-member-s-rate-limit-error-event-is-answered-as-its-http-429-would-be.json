@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-lone-member-s-rate-limit-error-event-is-answered-as-its-http-429-would-be",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "fixture/stream-error-alone",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            }
+          ],
+          "max_tokens": 64,
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 429,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "rate_limited",
+            "type": "rate_limit_error",
+            "message": "request rate limited"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://inference.verda.com/v1/messages",
+      "body": {
+        "model": "glm-5-4",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          }
+        ],
+        "max_tokens": 64,
+        "stream": true
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": false,
+    "status": 429,
+    "error": {
+      "code": "rate_limited",
+      "type": "rate_limit_error",
+      "message": "request rate limited"
+    }
+  },
+  "caseDigest": "d118fbf61ef12f8f1113f0042185ad232b59108fd57ca8756a36d1be6c88e947"
+}

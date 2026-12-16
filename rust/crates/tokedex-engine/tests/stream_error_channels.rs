@@ -9,7 +9,6 @@ use std::sync::{
     atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 use tokedex_core::canonical_execution::ResponseCallOptions;
-use tokedex_core::errors::FidelityPhase;
 use tokedex_core::errors::RouterError;
 use tokedex_core::ir::CanonicalResponseRequest;
 use tokedex_core::observers::LifecycleEvent;
@@ -183,7 +182,7 @@ async fn canonical_core_errors_remain_server_errors_and_credentials_remain_typed
 }
 
 #[tokio::test]
-async fn compiled_messages_error_events_fail_responses_and_refuse_lossy_chat_projection() {
+async fn compiled_messages_error_events_before_output_are_the_providers_classified_error() {
     let catalogue = Catalogue::bundled().unwrap();
     let mut authority = catalogue.compiled().clone();
     let group = authority["deploymentGroups"]
@@ -256,19 +255,15 @@ async fn compiled_messages_error_events_fail_responses_and_refuse_lossy_chat_pro
         let Error::Router(error) = error else {
             panic!("unexpected error: {error:?}");
         };
-        if chat {
-            let RouterError::FidelityError(error) = *error else {
-                panic!("{error:?}");
-            };
-            assert_eq!(error.phase, FidelityPhase::Response);
-            assert_eq!(error.issues[0].feature, "error");
-        } else {
-            let data = serde_json::to_value(error.to_data()).unwrap();
-            assert_eq!(data["kind"], "Provider");
-            assert_eq!(data["subkind"], "ServerError");
-            assert_eq!(data["providerCode"], "invalid_request_error");
-            assert!(data.get("invalidResponse").is_none());
-        }
+        // Before anything reached the caller, the error event is the provider's
+        // error, classified as the HTTP status its type is documented with.
+        let data = serde_json::to_value(error.to_data()).unwrap();
+        assert_eq!(data["kind"], "Provider");
+        assert_eq!(data["subkind"], "BadRequest");
+        assert_eq!(data["statusCode"], 400);
+        assert_eq!(data["providerType"], "invalid_request_error");
+        assert_eq!(data["providerCode"], "invalid_request_error");
+        assert!(data.get("invalidResponse").is_none());
         assert_eq!(transport.dispatches.load(Ordering::SeqCst), 1);
         let observed = observed.lock().unwrap();
         assert!(!observed.iter().any(|event| event["stage"] == "Completion"));
@@ -277,9 +272,6 @@ async fn compiled_messages_error_events_fail_responses_and_refuse_lossy_chat_pro
             .filter(|event| event["stage"] == "Error")
             .collect();
         assert_eq!(errors.len(), 1);
-        assert_eq!(
-            errors[0]["error"]["kind"],
-            if chat { "FidelityError" } else { "Provider" }
-        );
+        assert_eq!(errors[0]["error"]["kind"], "Provider");
     }
 }

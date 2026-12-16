@@ -9,6 +9,7 @@ from typing import Any, Literal, TypeVar
 
 from tokedex.core.ir import FidelityError, FidelityIssue
 from tokedex.engine.errors import GatewayError
+from tokedex.engine.reasoning_admission import accepts_disabled_thinking
 
 Json = dict[str, Any]
 T = TypeVar("T")
@@ -260,6 +261,9 @@ def accepted_efforts(
             ),
             Json(),
         )
+        if accepts_disabled_thinking(deployments[key]) and ceiling and values(operation):
+            ceiling.add("none")
+            supported.add("none")
         supported.update(values(operation))
     return ceiling & supported
 
@@ -350,7 +354,10 @@ def rank(
                         and admitted.get("budgetTokens") is None
                     ):
                         dropped_budget.add(key)
-                    if original.get("effort") is not None and admitted.get("effort") is None:
+                    if (
+                        original.get("effort") not in (None, "none")
+                        and admitted.get("effort") is None
+                    ):
                         dropped_effort.add(key)
             except Exception as error:
                 preparation[key] = error
@@ -457,14 +464,18 @@ def rank(
         )
 
     # A continuation stays on its pinned member at a new effort, unless the strategy
-    # filters and that member fails the filter there.
+    # filters it out or the caller requires a verified off score.
     continued = None if pinned is None else deployments[pinned]["modelId"]
     if (
         aware
         and request is not None
         and continued is not None
-        and any(
-            "filter" in step for step in model_group["modelGroupStrategy"]["strategy"]["pipeline"]
+        and (
+            requested.kind == "disabled"
+            or any(
+                "filter" in step
+                for step in model_group["modelGroupStrategy"]["strategy"]["pipeline"]
+            )
         )
         and all(group.get("canonicalModelId") != continued for group in ranked)
     ):

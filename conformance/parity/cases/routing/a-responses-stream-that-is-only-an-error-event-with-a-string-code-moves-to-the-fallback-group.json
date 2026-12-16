@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "routing/a-responses-stream-that-is-only-an-error-event-with-a-string-code-moves-to-the-fallback-group",
+  "source": "embedded catalogue routing agrees with the TypeScript public SDK > a Responses stream that is only an error event with a string code moves to the fallback Group",
+  "authority": "differential-routing",
+  "credentials": {
+    "AGNES_API_KEY": "obvious-offline-fixture-key",
+    "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant",
+    "BASETEN_API_KEY": "obvious-offline-fixture-key",
+    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
+    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
+    "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "MOONSHOT_API_KEY": "obvious-offline-fixture-key",
+    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key",
+    "OPENAI_API_KEY": "obvious-offline-fixture-key",
+    "PARASAIL_API_KEY": "obvious-offline-fixture-key",
+    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
+    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
+    "VERDA_API_KEY": "obvious-offline-fixture-key",
+    "WAFER_API_KEY": "obvious-offline-fixture-key",
+    "ZAI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.stream",
+      "body": {
+        "model": "fixture/responses-error-first",
+        "input": "Hello",
+        "store": false
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "text": "event: error\ndata: {\"type\":\"error\",\"code\":\"server_error\",\"message\":\"The server had an error\",\"param\":null,\"sequence_number\":0}\n\n"
+    },
+    {
+      "text": "event: response.created\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.created\",\"sequence_number\":0,\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"gpt-4.1-mini-2025-04-14\",\"status\":\"in_progress\",\"output\":[],\"usage\":null}}\n\nevent: response.output_item.added\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_item.added\",\"sequence_number\":1,\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"in_progress\",\"content\":[]}}\n\nevent: response.content_part.added\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.content_part.added\",\"sequence_number\":2,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"part\":{\"type\":\"output_text\",\"text\":\"\",\"annotations\":[]}}\n\nevent: response.output_text.delta\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_text.delta\",\"sequence_number\":3,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"delta\":\"ready λ\",\"logprobs\":[]}\n\nevent: response.output_text.done\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_text.done\",\"sequence_number\":4,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"text\":\"ready λ\",\"logprobs\":[]}\n\nevent: response.content_part.done\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.content_part.done\",\"sequence_number\":5,\"output_index\":0,\"item_id\":\"msg_fixture\",\"content_index\":0,\"part\":{\"type\":\"output_text\",\"text\":\"ready λ\",\"annotations\":[]}}\n\nevent: response.output_item.done\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.output_item.done\",\"sequence_number\":6,\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"ready λ\",\"annotations\":[]}]}}\n\nevent: response.completed\ndata: {\"response_id\":\"resp_fixture\",\"type\":\"response.completed\",\"sequence_number\":7,\"response\":{\"object\":\"response\",\"id\":\"resp_fixture\",\"created_at\":1,\"model\":\"gpt-4.1-mini-2025-04-14\",\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"id\":\"msg_fixture\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"ready λ\",\"annotations\":[]}]}],\"usage\":{\"input_tokens\":3,\"output_tokens\":2,\"total_tokens\":5}}}\n\n"
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 2
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

@@ -334,10 +334,27 @@ fn add_messages(
         }
         return Ok(());
     }
+    let paired;
+    let blocks = if role == "assistant" {
+        paired = crate::search_results::message_history(blocks)?;
+        &paired
+    } else {
+        blocks
+    };
+    let has_search = blocks
+        .iter()
+        .any(|block| block["type"] == "web_search_call");
     let group = (role == "assistant").then(|| ids.next("message"));
     let mut user = Vec::new();
     for (index, block) in blocks.iter().enumerate() {
         if role == "assistant" {
+            if block["type"] == "web_search_call" {
+                let mut item = block.clone();
+                item["assistantMessageId"] = json!(group);
+                item["idSource"] = json!("provider");
+                input.push(item);
+                continue;
+            }
             let allowed: &[&str] = match block["type"].as_str() {
                 Some("text") => &["type", "text", "citations", "cache_control"],
                 Some("thinking") => &["type", "thinking", "signature"],
@@ -358,7 +375,13 @@ fn add_messages(
             only_keys(block, "$.messages.content", allowed)?;
             let mut item = match block["type"].as_str() {
                 Some("text") => {
-                    let annotations=block["citations"].as_array().into_iter().flatten().map(|citation|json!({"type":"provider_citation","dialect":DIALECT,"citation":citation})).collect::<Vec<_>>();
+                    let annotations = block["citations"].as_array().into_iter().flatten().map(|citation| {
+                        if has_search && citation["type"] == "web_search_result_location" {
+                            crate::search_results::message_annotation(citation, &block["text"])
+                        } else {
+                            Ok(json!({"type":"provider_citation","dialect":DIALECT,"citation":citation}))
+                        }
+                    }).collect::<Result<Vec<_>,_>>()?;
                     json!({"type":"message","role":"assistant","content":[{"type":"output_text","text":block["text"],"annotations":annotations}]})
                 }
                 Some("thinking") => {
@@ -470,7 +493,7 @@ fn decode_native_messages_with_references(
     references: &[tokedex_core::ir::SensitiveReference],
 ) -> Result<CanonicalResponseRequest, RouterError> {
     object(value, "$")?;
-    super::web_search::refuse_hosted_search(value)?;
+    super::web_search::validate_search(value, DIALECT)?;
     super::messages_policy::validate_controls(value)?;
     let ids = tokedex_core::ir::create_canonical_id_generator();
     let mut input = Vec::new();
@@ -515,6 +538,39 @@ fn decode_native_messages_with_references(
             .ok_or_else(|| bad("$.tools", "expected tool array"))?;
         let mut converted = Vec::new();
         for tool in tools {
+            if tool["type"]
+                .as_str()
+                .is_some_and(|s| s.starts_with("web_search_"))
+            {
+                if tool.get("max_uses").is_some_and(|v| {
+                    !v.as_u64()
+                        .is_some_and(|n| (1..=9007199254740991).contains(&n))
+                }) || tool.get("allowed_domains").is_some()
+                    && tool.get("blocked_domains").is_some()
+                    || ["allowed_domains", "blocked_domains"].iter().any(|key| {
+                        tool.get(key).is_some_and(|a| {
+                            a.as_array().is_none_or(|v| {
+                                v.is_empty()
+                                    || v.iter().any(|d| {
+                                        d.as_str().is_none_or(|s| {
+                                            s.is_empty() || s.contains(char::is_whitespace)
+                                        })
+                                    })
+                            })
+                        })
+                    })
+                {
+                    return Err(bad("$.tools", "invalid search controls"));
+                }
+                let mut search = json!({"type":"web_search"});
+                for k in ["max_uses", "allowed_domains", "blocked_domains"] {
+                    if let Some(v) = tool.get(k) {
+                        search["extensions"][DIALECT][k] = v.clone();
+                    }
+                }
+                converted.push(search);
+                continue;
+            }
             only_keys(
                 tool,
                 "$.tools",
@@ -570,6 +626,14 @@ fn decode_native_messages_with_references(
             Some("auto") => json!("auto"),
             Some("none") => json!("none"),
             Some("any") => json!("required"),
+            Some("tool")
+                if choice["name"] == "web_search"
+                    && request["tools"].as_array().is_some_and(|tools| {
+                        tools.iter().any(|tool| tool["type"] == "web_search")
+                    }) =>
+            {
+                json!({"type":"web_search"})
+            }
             Some("tool") => json!({"type":"function","name":choice["name"]}),
             _ => return Err(bad("$.tool_choice", "unsupported tool choice")),
         };
@@ -778,6 +842,7 @@ fn blocks(value: &Value) -> Result<Vec<Value>, RouterError> {
             group = Some(id);
         }
         match item["type"].as_str() {
+            Some("web_search_call") => blocks.extend(crate::search_results::blocks(item)?),
             Some("message") => {
                 if let Some(text) = item["content"].as_str() {
                     blocks.push(json!({"type":"text","text":text}));
@@ -790,6 +855,10 @@ fn blocks(value: &Value) -> Result<Vec<Value>, RouterError> {
                         let mut block = json!({"type":"text","text":part["text"]});
                         let mut citations = Vec::new();
                         for annotation in part["annotations"].as_array().into_iter().flatten() {
+                            if annotation["type"] == "url_citation" {
+                                citations.push(crate::search_results::location(annotation)?);
+                                continue;
+                            }
                             if annotation["type"] != "provider_citation"
                                 || annotation["dialect"] != DIALECT
                             {
@@ -997,6 +1066,9 @@ impl MessagesProjector {
             if !self.started {
                 return Err(bad("$.stream", "event before response.created"));
             }
+            if crate::search_results::pending_search_event(&value) {
+                return Ok(vec![]);
+            }
             match kind {
                 "response.output_item.added" => {
                     let item = &value["item"];
@@ -1004,7 +1076,7 @@ impl MessagesProjector {
                     match item["type"].as_str() {
                         Some("function_call") => self.open(key, json!({"type":"tool_use","id":item["callId"],"name":item["name"],"input":{}}), &mut out)?,
                         Some("reasoning") => {self.pending.insert(key, item.clone());}
-                        Some("message") => {}
+                        Some("message"|"web_search_call") => {}
                         Some("opaque") if item["dialect"] == "anthropic.messages" && item["nativeType"] == "fallback" => {
                             super::validate_messages_fallback_block(&item["data"])?;
                             self.open(key, item["data"].clone(), &mut out)?;
@@ -1103,15 +1175,20 @@ impl MessagesProjector {
                 }
                 "response.output_text.annotation.added" => {
                     let annotation = &value["annotation"];
-                    if annotation["type"] != "provider_citation" || annotation["dialect"] != DIALECT
+                    let citation = if annotation["type"] == "url_citation" {
+                        crate::search_results::location(annotation)?
+                    } else if annotation["type"] == "provider_citation"
+                        && annotation["dialect"] == DIALECT
                     {
+                        annotation["citation"].clone()
+                    } else {
                         return Err(bad("$.annotation", "foreign citation"));
-                    }
+                    };
                     let block = self
                         .blocks
                         .get(&part_key)
                         .ok_or_else(|| bad("$.stream", "citation for inactive block"))?;
-                    out.push(json!({"type":"content_block_delta","index":block.0,"delta":{"type":"citations_delta","citation":annotation["citation"]}}));
+                    out.push(json!({"type":"content_block_delta","index":block.0,"delta":{"type":"citations_delta","citation":citation}}));
                 }
                 "response.content_part.done" => {
                     if value["part"]["type"] == "output_text" {
@@ -1121,6 +1198,12 @@ impl MessagesProjector {
                 "response.output_item.done" => {
                     let item = &value["item"];
                     let key = format!("item:{}", item["id"].as_str().unwrap_or(""));
+                    if item["type"] == "web_search_call" {
+                        for block in crate::search_results::blocks(item)? {
+                            self.open(key.clone(), block, &mut out)?;
+                            self.close(&key, &mut out);
+                        }
+                    }
                     self.pending.remove(&key);
                     self.close(&key, &mut out);
                 }

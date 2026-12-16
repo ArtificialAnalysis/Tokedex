@@ -1,6 +1,7 @@
 import { parseSse } from '@tokedex/codecs/anthropic';
 import type { ChatLane } from '@tokedex/core';
-import { FIDELITY_POLICY_HEADER, PROVIDER_ORDER_HEADER, PROVIDER_PIN_HEADER, formatProviderOrder, formatProviderPin, providerPinFromHeader, strictFidelityPolicyFromHeader, stringifyBatchJson } from '@tokedex/engine';
+import { fidelityDecisionSchema } from '@tokedex/core/ir';
+import { FIDELITY_REPORT_HEADER, FIDELITY_POLICY_HEADER, PROVIDER_ORDER_HEADER, PROVIDER_PIN_HEADER, formatProviderOrder, formatProviderPin, providerPinFromHeader, strictFidelityPolicyFromHeader, stringifyBatchJson } from '@tokedex/engine';
 import { gatewayLane } from './gateway-lane.js';
 import { gatewayBatches, type BatchClientError, type RouterBatches } from './batch.js';
 import { nativePath, type NativeOperation } from './native.js';
@@ -59,7 +60,7 @@ const REQUEST_HEADERS = new Set([
 const RESPONSE_HEADERS = new Set([
   'request-id', 'x-request-id', 'x-tokedex-request-id', 'x-should-retry', 'retry-after', 'retry-after-ms',
   'x-tokedex-provider', 'x-tokedex-local-provider', 'x-tokedex-model', 'x-tokedex-deployment', 'x-tokedex-strategy',
-  'x-tokedex-strategy-evidence', 'x-tokedex-trust', FIDELITY_POLICY_HEADER, 'x-tokedex-fidelity-v1',
+  'x-tokedex-strategy-evidence', 'x-tokedex-trust', FIDELITY_POLICY_HEADER, FIDELITY_REPORT_HEADER,
   'x-tokedex-token-count', 'x-tokedex-budget-limit-usd', 'x-tokedex-budget-remaining-usd',
   'x-tokedex-budget-reset', 'x-tokedex-budget-scope', 'x-tokedex-budget-window',
   'x-tokedex-ratelimit-limit', 'x-tokedex-ratelimit-remaining', 'x-tokedex-ratelimit-reset-ms',
@@ -241,7 +242,16 @@ export class GatewayHost {
   async respond(op: NativeOperation, options?: RouterNativeCallOptions): Promise<unknown> {
     const response = await this.#http.request('POST', nativePath(op, false), options?.signal, op.body, options);
     const body: unknown = await response.json();
-    if (op.count) return { input_tokens: (body as { input_tokens: number }).input_tokens, estimated: response.headers.get('x-tokedex-token-count') === 'estimated' };
+    if (op.count) {
+      const count = { input_tokens: (body as { input_tokens: number }).input_tokens, estimated: response.headers.get('x-tokedex-token-count') === 'estimated' };
+      const report = response.headers.get(FIDELITY_REPORT_HEADER);
+      if (report === null) return count;
+      try {
+        return { ...count, fidelity: fidelityDecisionSchema.parse(JSON.parse(report)) };
+      } catch {
+        throw new GatewayHttpError(response.status, 'Invalid gateway token count fidelity report');
+      }
+    }
     return body;
   }
 

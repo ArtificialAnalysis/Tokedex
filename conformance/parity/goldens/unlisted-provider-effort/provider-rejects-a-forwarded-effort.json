@@ -31,7 +31,8 @@
     "status": 0,
     "error": {
       "kind": "BadRequestError",
-      "message": "Unsupported effort"
+      "message": "Unsupported effort",
+      "subkind": "BadRequest"
     }
   },
   "caseDigest": "f2f3e1eef525502b603d174829972a6052dad4b5c567748dd3bc2b33ee0e3446"

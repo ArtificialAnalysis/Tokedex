@@ -426,6 +426,7 @@ impl CompiledEngine {
                         .into());
                     }
                     replay_loss = Some(FidelityDegradation {
+                        reasoning: None,
                         code: code.into(),
                         path: "$.input".into(),
                         related_paths: None,
@@ -521,6 +522,7 @@ impl CompiledEngine {
             }
             let related_paths = (path != "$.tools").then(|| vec!["$.tools".into()]);
             Some(FidelityDegradation {
+                reasoning: None,
                 code: code.into(),
                 path,
                 related_paths,
@@ -590,6 +592,7 @@ impl CompiledEngine {
                 .into());
             }
             loss = Some(FidelityDegradation {
+                reasoning: None,
                 code: code.into(),
                 path: path.into(),
                 related_paths: None,
@@ -649,6 +652,7 @@ impl CompiledEngine {
                 .into());
             }
             loss = Some(FidelityDegradation {
+                reasoning: None,
                 code: code.into(),
                 path: "$.reasoning.effort".into(),
                 related_paths: None,
@@ -722,6 +726,7 @@ impl CompiledEngine {
                 request.remove("stop");
             }
             stop_loss = Some(FidelityDegradation {
+                reasoning: None,
                 code: code.into(),
                 path: "$.stop".into(),
                 related_paths: None,
@@ -781,6 +786,7 @@ impl CompiledEngine {
                 request.remove("seed");
             }
             seed_loss = Some(FidelityDegradation {
+                reasoning: None,
                 code: code.into(),
                 path: "$.seed".into(),
                 related_paths: None,
@@ -799,7 +805,7 @@ impl CompiledEngine {
                 &self.inner.catalogue,
                 &mut effective,
                 &served_group,
-                operation,
+                (&target.deployment, operation),
                 preserved,
                 requires_none || forced_requires_none,
                 target.custom.is_some(),
@@ -841,7 +847,7 @@ impl CompiledEngine {
                 &self.inner.catalogue,
                 &mut effective,
                 &served_group,
-                operation,
+                (&target.deployment, operation),
                 preserved,
                 requires_none || forced_requires_none,
                 target.custom.is_some(),
@@ -934,7 +940,27 @@ impl CompiledEngine {
             }
         }
         if let Some(search) = search_loss {
-            fidelity.degradations.push(search);
+            if request["input"]
+                .as_array()
+                .is_some_and(|items| items.iter().any(|i| i["type"] == "web_search_call"))
+            {
+                fidelity.degradations.push(FidelityDegradation {
+                    path: "$.input".into(),
+                    related_paths: Some(vec!["$.tools".into()]),
+                    feature: "web search history".into(),
+                    source: "web_search_call".into(),
+                    target: Some("assistant_text".into()),
+                    reason: "Carry visible search actions and sources without provider state."
+                        .into(),
+                    ..search.clone()
+                });
+            }
+            if effective["tools"]
+                .as_array()
+                .is_some_and(|tools| tools.iter().any(|tool| tool["type"] == "web_search"))
+            {
+                fidelity.degradations.push(search);
+            }
             fidelity.fidelity = Fidelity::LossyTransform;
         }
         if let Some(custom) = custom_loss {
@@ -1645,6 +1671,7 @@ fn drop_foreign_tool_call_signatures(
         .as_str()
         .ok_or_else(|| config("compiled degradation lacks its report code"))?;
     Ok(Some(FidelityDegradation {
+        reasoning: None,
         code: code.into(),
         path: "$.input".into(),
         related_paths: None,
@@ -1714,6 +1741,7 @@ fn take_betas(
     let updates = betas.contains(&"thinking-display-updates-2026-08-18")
         && request["reasoning"]["display"] == "omitted";
     Ok(Some(FidelityDegradation {
+        reasoning: None,
         code: code.into(),
         path: PATH.into(),
         related_paths: updates.then(|| vec!["$.thinking.display".into()]),
@@ -1794,6 +1822,7 @@ fn take_tool_deferral(
         .as_str()
         .ok_or_else(|| config("compiled degradation lacks its report code"))?;
     Ok(Some(FidelityDegradation {
+        reasoning: None,
         code: code.into(),
         path: "$.publicDialect.anthropicToolDeferral".into(),
         related_paths: Some(deferred),

@@ -8,7 +8,7 @@ The shared tests in `conformance/` use TypeScript as the behavior reference. A c
 
 Apply [capability fidelity](../AGENTS.md#capability-fidelity) to every SDK request, including [coding agent requests](../AGENTS.md#coding-agent-compatibility).
 
-The embedded SDK preserves hosted search on reviewed native Responses routes. Under `best_effort` it also translates unrestricted Responses search to Google Search when the selected deployment approves that translation. Report cached-to-live conversion and reject requests the route cannot carry before dispatch. Keep gateway requests intact so the gateway can translate search. Test both modes without changing the client's tools or defaults.
+The embedded SDK preserves native hosted search and uses only catalogue-approved translations under `best_effort`. Check each fallback against the original request. Report translations, including any switch from cached to live search. Reject unsupported controls before dispatch. Keep gateway requests intact so the gateway can translate search. Test both modes with the client's usual tools and settings first. Verify documented client changes separately and keep the ordinary result visible.
 
 ## Catalogue and Generated Files
 

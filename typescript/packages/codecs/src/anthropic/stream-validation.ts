@@ -26,10 +26,11 @@ const STOP_REASONS = new Set([
   'model_context_window_exceeded',
 ]);
 
-/** What a Messages host's stream may leave out that Anthropic's always sends. */
+/** Reviewed differences from the standard Messages stream. */
 export interface AnthropicStreamHost {
   /** `message_start` may omit `stop_reason` and `stop_sequence`; a missing field reads as null. */
   readonly streamsMessageStartWithoutStopFields?: true;
+  readonly streamReasoningTokenField?: 'reasoning_tokens';
 }
 
 export function validateAnthropicStreamEvent(eventName: string | undefined, raw: unknown, host: AnthropicStreamHost = {}): void {
@@ -59,7 +60,7 @@ export function validateAnthropicStreamEvent(eventName: string | undefined, raw:
       if (message['stop_sequence'] !== null && !absent('stop_sequence')) {
         throw new TypeError('Anthropic message_start stop sequence must be null');
       }
-      validateUsage(record(message['usage']), { requireInput: true, requireOutput: true });
+      validateUsage(record(message['usage']), { requireInput: true, requireOutput: true }, host);
       return;
     }
     case 'content_block_start': {
@@ -150,7 +151,7 @@ export function validateAnthropicStreamEvent(eventName: string | undefined, raw:
         throw new TypeError('Anthropic stream stop sequence is inconsistent with stop reason');
       }
       validateRefusalStopDetails(delta['stop_details'], stopReason);
-      validateUsage(record(value['usage']), { requireInput: false, requireOutput: true });
+      validateUsage(record(value['usage']), { requireInput: false, requireOutput: true }, host);
       return;
     }
     case 'error': {
@@ -215,9 +216,19 @@ function requiredIndex(value: unknown): number {
   return value;
 }
 
+export function streamReasoningCount(details: Record<string, unknown>, host?: AnthropicStreamHost): unknown {
+  const field = host?.streamReasoningTokenField;
+  if (field === undefined || !(field in details)) return details['thinking_tokens'];
+  if ('thinking_tokens' in details && details['thinking_tokens'] !== details[field]) {
+    throw new TypeError('Conflicting Messages reasoning token counts');
+  }
+  return details[field];
+}
+
 function validateUsage(
   value: Record<string, unknown>,
   requirements: { readonly requireInput: boolean; readonly requireOutput: boolean },
+  host: AnthropicStreamHost,
 ): void {
   if (requirements.requireInput) requiredCount(value['input_tokens']);
   else if ('input_tokens' in value) optionalCount(value['input_tokens']);
@@ -229,8 +240,10 @@ function validateUsage(
   const details = value['output_tokens_details'];
   if (details !== undefined && details !== null) {
     const detailValue = record(details);
-    requiredCount(detailValue['thinking_tokens']);
-    if (typeof outputTokens === 'number' && (detailValue['thinking_tokens'] as number) > outputTokens) {
+    const count = streamReasoningCount(detailValue, host);
+    // A host using reasoning_tokens can send an empty object with thinking disabled.
+    if (!host.streamReasoningTokenField || Object.keys(detailValue).length !== 0) requiredCount(count);
+    if (typeof outputTokens === 'number' && (count as number) > outputTokens) {
       throw new TypeError('Anthropic stream reasoning token count exceeds output tokens');
     }
   }

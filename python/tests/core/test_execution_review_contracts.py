@@ -20,7 +20,12 @@ from tokedex.core import (
     stream_response,
 )
 from tokedex.core.documents import prepare_document_parts
-from tokedex.core.errors import AuthenticationError, DocumentInputError, ProviderErrorData
+from tokedex.core.errors import (
+    AuthenticationError,
+    DocumentInputError,
+    ProviderErrorData,
+    RateLimitError,
+)
 from tokedex.core.ir import CanonicalResponseRequest, ModelInvocationResult, ModelStreamEvent
 from tokedex.core.observers import RouterLifecycleEvent
 from tokedex.core.provider import RequestContext, define_provider
@@ -214,3 +219,69 @@ async def test_closing_public_run_stream_closes_the_retained_chat_lane_iterator_
     assert retained.reads == 1
     await run.aclose()
     assert retained.closes == 1
+
+
+async def test_an_error_event_before_anything_is_committed_is_the_providers_classified_error() -> (
+    None
+):
+    async def invoke(
+        request: CanonicalResponseRequest, context: RequestContext
+    ) -> ModelInvocationResult:
+        raise AssertionError("streamed only")
+
+    async def events(
+        request: CanonicalResponseRequest, context: RequestContext
+    ) -> AsyncIterator[ModelStreamEvent]:
+        event: dict[str, object]
+        if request.model == "first":
+            event = {
+                "type": "error",
+                "responseId": "failed",
+                "sequenceNumber": 0,
+                "error": {"code": "rate_limit_error", "message": "provider response failed"},
+            }
+        else:
+            event = {
+                "type": "response.completed",
+                "responseId": "served",
+                "sequenceNumber": 0,
+                "response": {
+                    "id": "served",
+                    "object": "response",
+                    "provider": "fixture",
+                    "model": request.model,
+                    "createdAt": 0,
+                    "status": "completed",
+                    "output": [],
+                },
+            }
+        yield ModelStreamEvent.model_validate(
+            {"responseIndex": 0, "inputIndex": 0, "candidateIndex": 0, "event": event}
+        )
+
+    provider = define_provider(
+        name="fixture", capabilities=[], chat=_unused_chat, invoke=invoke, stream_events=events
+    )
+    options = ResponseCallOptions(
+        classify_stream_failure=lambda error: (
+            {"subkind": "RateLimit", "status_code": 429, "provider_type": error["code"]}
+            if error.get("code") == "rate_limit_error"
+            else None
+        )
+    )
+    request = CanonicalResponseRequest(model="public", input="hello")
+    both = create_router(
+        routes=[Route(provider=provider, model="first"), Route(provider=provider, model="sibling")]
+    )
+    served = [event.event.type async for event in stream_response(both, request, options)]
+    assert served == ["response.completed"], "the next route serves"
+    alone = create_router(routes=[Route(provider=provider, model="first")])
+    with pytest.raises(RateLimitError) as caught:
+        assert not [event async for event in stream_response(alone, request, options)]
+    data = caught.value.data
+    assert (data.subkind, data.status_code, data.provider_type, data.provider) == (
+        "RateLimit",
+        429,
+        "rate_limit_error",
+        "fixture",
+    )

@@ -414,3 +414,10 @@ export function assertSupported(report: FidelityReport): void {
   const failures = report.issues.filter((issue) => issue.fidelity === 'unsupported');
   if (failures.length > 0) throw new FidelityError(failures);
 }
+
+/** Older stream readers reject extra fields. The opening header carries the
+ * typed request details, and terminal events retain the readable reason. */
+export function streamFidelityReport(decision: FidelityDecision | undefined): FidelityDecision | undefined {
+  if (!decision?.degradations.some((loss) => loss.reasoning !== undefined)) return decision;
+  return { ...decision, degradations: decision.degradations.map(({ reasoning: _reasoning, ...loss }) => loss) };
+}

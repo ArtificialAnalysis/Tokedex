@@ -36,7 +36,7 @@ function engine(groups: readonly CompiledGroupInventory[]): CompiledEngine {
     routes: () => ({ groups: groups.map(({ available: _available, nativeBatch: _batch, ...row }) => row), modelGroups: [] }),
     unavailableRouter: () => undefined, unplacedForeignMembers: () => [],
     inspectModelGroup: () => ({ candidates: [] }),
-    all: () => groups, modelGroups: () => [], listed: () => [], readyDeploymentIds: () => [], deploymentProfiles: () => [], resolve: () => { throw new Error('not used'); }, admittingDeploymentIds: () => { throw new Error('not used'); }, respond: async () => { throw new Error('not used'); }, respondProjected: async () => { throw new Error('not used'); }, countTokens: async () => { throw new Error('not used'); }, submitBatch: async () => { throw new Error('not used'); }, reopenBatch: async () => { throw new Error('not used'); }, providerFileAccount: () => { throw new Error('not used'); }, stream: async function* () {}, streamProjected: async function* () {}, replace: () => {},
+    all: () => groups, modelGroups: () => [], listed: () => [], readyDeploymentIds: () => [], deploymentProfiles: () => [], resolve: () => { throw new Error('not used'); }, inspectToolRequest: () => { throw new Error('not used'); }, admittingDeploymentIds: () => { throw new Error('not used'); }, respond: async () => { throw new Error('not used'); }, respondProjected: async () => { throw new Error('not used'); }, countTokens: async () => { throw new Error('not used'); }, submitBatch: async () => { throw new Error('not used'); }, reopenBatch: async () => { throw new Error('not used'); }, providerFileAccount: () => { throw new Error('not used'); }, stream: async function* () {}, streamProjected: async function* () {}, replace: () => {},
   };
 }
 

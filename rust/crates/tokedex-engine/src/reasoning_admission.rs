@@ -123,6 +123,7 @@ fn budget_as_level(
     }
     reasoning.insert("effort".into(), json!(effort));
     Ok(Some(FidelityDegradation {
+        reasoning: None,
         code: decision["resultContract"]["reportCode"]
             .as_str()
             .ok_or_else(|| config("compiled degradation lacks report code"))?
@@ -234,11 +235,29 @@ fn hosted_effort_refusal(available: &[&str]) -> EngineError {
     .into()
 }
 
+pub(super) fn accepts_disabled_thinking(deployment: &Value) -> bool {
+    deployment["native"]["messagesWire"]["disabledThinking"] == "accepted"
+}
+
+// Compatible hosts can merge both raw namespaces before encoding.
+fn has_chat_overrides(request: &Value, deployment: &Value) -> bool {
+    let other = &request["providerOptions"]["other"];
+    deployment["providerId"]
+        .as_str()
+        .into_iter()
+        .chain(["openai"])
+        .any(|key| {
+            other[key]
+                .as_object()
+                .is_some_and(|fields| !fields.is_empty())
+        })
+}
+
 pub(super) fn prepare(
     catalogue: &Catalogue,
     request: &mut Value,
     group: &Value,
-    operation: &Value,
+    (deployment, operation): (&Value, &Value),
     preserved: bool,
     pinned: bool,
     hosted: bool,
@@ -327,7 +346,7 @@ pub(super) fn prepare(
         .map(Vec::as_slice)
         .unwrap_or(&[]);
     let mut losses = levelled.into_iter().collect::<Vec<_>>();
-    let mut dropped = std::collections::BTreeSet::new();
+    let mut skip_domain = std::collections::BTreeSet::new();
     for (capability, requested) in [
         (
             "reasoning.control",
@@ -388,28 +407,58 @@ pub(super) fn prepare(
                 })
                 .filter(|parameter| parameter["parameterId"] == *id)
                 .collect::<Vec<_>>();
-            let off = *field == "effort"
-                && reasoning[*field] == "none"
-                && !selected.iter().any(|binding| {
-                    let effort = binding["parameterBindings"]
+            if *field == "effort" && reasoning[*field] == "none" {
+                if operation["effectiveBehaviorBindings"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|binding| {
+                        binding["behaviorContractId"] == "behavior.chat.reasoning-off-by-default.v1"
+                    })
+                    && (original["tools"]
                         .as_array()
-                        .into_iter()
-                        .flatten()
-                        .filter(|parameter| parameter["parameterId"] == "reasoning.effort")
-                        .collect::<Vec<_>>();
-                    !effort.is_empty()
-                        && effort.iter().all(|parameter| {
-                            domains
-                                .iter()
-                                .find(|domain| {
-                                    domain["parameterDomainId"] == parameter["parameterDomainId"]
-                                })
-                                .is_some_and(|domain| {
-                                    contains(&reasoning[*field], &domain["domain"])
-                                })
-                        })
-                });
-            if !parameters.is_empty() && !off {
+                        .is_some_and(|items| !items.is_empty())
+                        || !original["previousResponseId"].is_null()
+                        || !original["providerOptions"]["openai"].is_null()
+                        || has_chat_overrides(&original, deployment)
+                        || !(original["input"].is_string()
+                            || original["input"].as_array().is_some_and(|items| {
+                                items.len() == 1 && items[0]["role"] == "user"
+                            })))
+                {
+                    return Err(unsupported(
+                        "$.reasoning.effort",
+                        "cannot guarantee reasoning off for this turn",
+                    )
+                    .into());
+                }
+                if !selected.is_empty() && accepts_disabled_thinking(deployment) {
+                    // Disabled thinking exercises the Messages switch, not an effort level.
+                    skip_domain.insert(*id);
+                    continue;
+                }
+                if parameters.is_empty() || operation["providerDialectId"] == "anthropic.messages" {
+                    return Err(unsupported("$.reasoning.effort", OUTSIDE_AUTHORITY).into());
+                }
+            }
+            let switch_only = *field == "effort"
+                && reasoning[*field] != "none"
+                && original["fidelity"] == "best_effort"
+                && operation["effectiveBehaviorBindings"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|binding| {
+                        matches!(
+                            binding["behaviorContractId"].as_str(),
+                            Some(
+                                "behavior.chat.disable-thinking-switch.v1"
+                                    | "behavior.chat.reasoning-off-by-default.v1"
+                            )
+                        )
+                    })
+                && effort_domain(registry, &bindings) == ["none"];
+            if !parameters.is_empty() && !switch_only {
                 stated.push((*id, *field));
                 continue;
             }
@@ -429,14 +478,15 @@ pub(super) fn prepare(
             }
             let manual_mode = *field == "budgetTokens" && manual;
             losses.push(FidelityDegradation{
+                reasoning: None,
                 code:decision["resultContract"]["reportCode"].as_str().ok_or_else(||config("compiled degradation lacks report code"))?.into(),path,
                 related_paths:manual_mode.then(||vec!["$.reasoning.mode".into()]),
-                feature:if off{"reasoning off switch".into()}else{format!("unbound reasoning control {id}")},
+                feature:format!("unbound reasoning control {id}"),
                 action:serde_json::from_value(decision["action"].clone()).map_err(|_|config("invalid compiled degradation action"))?,
                 source:(*id).into(),target:Some("provider_default".into()),
-                reason:if off{"This Group selects no reviewed way to ask this target for no reasoning, so the target decides for itself.".into()}else{"This Group selects no reviewed authority for the control, so the target decides for itself.".into()},provider_profile_id:None,
+                reason:"This Group selects no reviewed authority for the control, so the target decides for itself.".into(),provider_profile_id:None,
             });
-            dropped.insert(*id);
+            skip_domain.insert(*id);
             request["reasoning"]
                 .as_object_mut()
                 .expect("reasoning")
@@ -484,7 +534,7 @@ pub(super) fn prepare(
                 else {
                     continue;
                 };
-                if dropped.contains(id) {
+                if skip_domain.contains(id) {
                     continue;
                 }
                 let domain = domains
@@ -529,6 +579,7 @@ pub(super) fn prepare(
                 .into());
             }
             losses.push(FidelityDegradation {
+                reasoning: None,
                 code: decision["resultContract"]["reportCode"]
                     .as_str()
                     .ok_or_else(|| config("compiled degradation lacks report code"))?

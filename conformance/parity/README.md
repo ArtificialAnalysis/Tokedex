@@ -110,8 +110,10 @@ for ten minutes so they can be rerun by hand.
   `issuePath` (an embedded refusal's `issues[].path`, or contained in the gateway
   message), `messageIncludes`, `streamErrorCode` with `streamIssuePath` (a
   refusal after the HTTP answer began: gateway clients see the code in the
-  stream, embedded SDKs a response-phase `FidelityError` naming the path), and
-  `upstreamBody` (fields the first upstream body carries unchanged).
+  stream, embedded SDKs a response-phase `FidelityError` naming the path),
+  `providerSubkind` (an embedded refusal is the provider's error with this
+  subkind), and `upstreamBody` (fields the first upstream body carries
+  unchanged).
 - **Modes.** `embedded`: the SDK serves the case's expanded authority with the
   case's credentials and upstream. `gateway-client`: the SDK is pointed at a
   gateway whose answers are the golden's. The reference runs curl, except for a

@@ -9,7 +9,7 @@ Point your coding agent at the gateway with the setup the dashboard writes, so e
 
 1. On **Home**, under **Connect your coding agent**, choose your agent, such as **Claude Code**.
 2. Under **Gateway key**, choose **Create API key**, then **Copy key line**, and add the line to your shell profile. Or export a key you have as `TOKEDEX_API_KEY`.
-3. Under **Model**, choose a model, such as `{{models.anthropic}}`.
+3. Under **Model**, choose a model, such as `{{models.anthropic}}`. Review the [fidelity policy](#choose-a-fidelity-policy). For **Codex**, [check web search](#choose-web-search-for-codex) before copying the setup.
 4. Choose **Copy setup prompt** and paste the prompt into a coding agent on this computer. It sets up yours.
 5. In a new session of your agent, ask it to run `printf gateway-ok`. It reports `gateway-ok`.
 
@@ -49,8 +49,22 @@ In **Observability**, the newest request names your key and model. Every agent b
 
 Give each computer you run an agent on its own key. Observability and the spend report then show each one's requests and spend apart, and revoking one key stops one computer only.
 
+## Choose a fidelity policy
+
+For Codex and Claude Code, the dashboard sets `x-tokedex-fidelity-policy` to `best_effort` when the selected model offers it. If you leave the header out, the model's [default policy](/gateway/models#check-feature-support) applies.
+
+- **Keep the requested behaviour.** Set the header to `strict`. If you get a `422`, choose a model that supports the feature or change the specific client setting you can do without. For example, if Codex requests an unsupported reasoning summary, set `model_reasoning_summary = "none"` to continue without summaries.
+- **Accept an approximation.** Use `best_effort` only if the change is acceptable. For example, [cached search can become a live query](#choose-web-search-for-codex). A model that cannot translate the request can still refuse it.
+
+For **Codex**, edit the `http_headers` entry under `[model_providers.tokedex]` in `config.toml`. Add or replace `"x-tokedex-fidelity-policy" = "strict"` inside the existing braces, keeping the other headers.
+
+For **Claude Code**, edit the header in `ANTHROPIC_CUSTOM_HEADERS` for the CLI or `inferenceCustomHeaders` for the desktop app. Check the setting again when you copy a new setup.
+
+Start a new session and test the feature you need. A successful shell command checks command execution alone.
+
 ## Troubleshoot Claude Code
 
+- **Web search returns `422` and mentions `max_uses`.** Claude Code can limit how many searches a request may run. DeepSeek Flash 1214 through Chat Completions cannot enforce that limit. Even with `best_effort`, the gateway refuses the search before sending it to DeepSeek. Choose a model that [supports the limit through Anthropic Messages](/gateway/models#check-web-search-support), such as Claude on Anthropic.
 - **401.** `ANTHROPIC_AUTH_TOKEN` must hold your API key and `ANTHROPIC_API_KEY` must be empty, in your shell and any saved environment. In the CLI, `/status` shows the gateway as the base URL.
 - **422 "the reasoning control $.reasoning.budgetTokens is not supported by this model".** Use the hyphenated model ID, such as `anthropic/claude-opus-4-7` rather than `anthropic/claude-opus-4.7`. Claude Code recognizes Claude Opus 4.6, 4.7 and 4.8 and Sonnet 4.6 only by their hyphenated names. With the dotted ID it sends a manual thinking budget, which these models refuse.
 - **The desktop app rejects the model.** Choose a Claude model under **Model**. Auto mode also needs a classifier model that the profile lists and the key can call.
@@ -60,7 +74,25 @@ Give each computer you run an agent on its own key. Observability and the spend 
 
 When its context fills during a tool loop, Claude Code asks the model for a text-only summary while a tool call is still pending. An OpenAI model can answer with another tool call instead, and Claude Code stops with "summarization produced empty response". This can happen on any model ID that an OpenAI model serves, including `{{models.openai}}` and routers that can choose an OpenAI model. To avoid it, choose a model that Anthropic serves, such as `{{models.anthropic}}`.
 
+## Choose web search for Codex
+
+Codex can declare web search even when you only ask it to write code. The dashboard first looks for a model your key can use with both native cached and live search. You can choose a different model. The choice does not change how a router ranks models.
+
+- **Native search.** Keep your search preference. Cached search uses an index. Live search can query the public web.
+- **Translated search.** With `best_effort`, a provider can run a cached request as a live public query and charge search fees. Choose a model with native cached search and use `strict` if your queries must stay in the cache.
+- **Cached search only.** Choose **Use cached web search** to set `web_search = "cached"`. If queries must stay in the cache, also set the fidelity policy to `strict` and choose a model with native cached search.
+- **Unavailable or unverified search.** Check the key's access. Choose a compatible model or select **Continue without web search** to set `web_search = "disabled"`. If the model also lacks the tools Codex needs to run commands, choose another model or agent.
+
+For Qwen4 35B A3B on Alibaba, keep `"x-tokedex-fidelity-policy" = "best_effort"` in the generated provider's `http_headers` to allow translated search. Both `web_search = "live"` and `web_search = "cached"` can send public queries and incur search fees. If you need `strict`, choose a model with native support for your search mode or set `web_search = "disabled"`. Disabling thinking alone leaves search enabled.
+
+The setup prompt, CLI and desktop instructions use your choice. In the shared `config.toml`, put `web_search` before the first table heading. Check any active profile for an older override. Keep intentional settings and remove an old workaround only if you want to restore search.
+
+Test coding by asking Codex to write and run a Python Fibonacci script. Test search separately by asking it to look up a page and cite its URL. Check for a completed [web search call](/gateway/models#check-web-search-support) and verify the answer against the source.
+
 ## Troubleshoot Codex
+
+- **Codex answers without searching.** In code mode with GPT-6 Luna on OpenAI, Codex can omit the web search tool even when you set `web_search = "live"`. The gateway cannot run a tool the client leaves out. If you need a sourced answer, use a client that sends `web_search` and check for a completed search and a source URL.
+- **A `422` error mentions web search.** The gateway refused a search setting the route cannot preserve. Check the model and key, [choose a supported search mode](#choose-web-search-for-codex) or explicitly disable search, then copy the updated setup and start a new session.
 
 - **An earlier configuration.** In `config.toml` and any active profile, replace the whole `[model_providers.tokedex]` table and its child tables, and remove `model_catalog_json` and `model_instructions_file` overrides. Restart Codex.
 - **"This chat uses model provider "tokedex", which is no longer configured".** The Codex CLI keeps a background server that read `config.toml` before the provider was added. Quit Codex, run `codex app-server daemon restart`, then start Codex again.
@@ -79,7 +111,7 @@ When you switch models in a coding agent, choose the full model ID from the gate
 
 In Mirror, save the models file from **Connect your coding agent** and start Mirror with the generated command. In `/model`, choose a gateway model ID directly from the first list. These entries keep the gateway URL and fit the session’s API and limits. Choosing a provider opens that provider’s own picker and can change the server. For a model with different limits, generate its setup in Connect.
 
-The first turn after you change model costs more. The new model has no prompt cache for the conversation, so that turn pays full price for the whole history and takes longer to start. A model from another provider also cannot read the earlier model's reasoning. The generated Claude Code and Codex setups drop that reasoning where the new model offers best effort; other agents—and OpenAI models on OpenAI Responses or recent Claude models on Anthropic Messages—refuse the request, so start a new session when switching providers.
+The first turn after you change model costs more. The new model has no prompt cache for the conversation, so that turn pays full price for the whole history and takes longer to start. A model from another provider also cannot read the earlier model's reasoning. Where the model allows it, explicit `best_effort` lets the gateway leave out that reasoning. To keep `strict`, start a new session if the new model refuses the history.
 
 The cost comes once for each new model, because each model keeps its own cache. Later turns read the new model's cache. On Claude models, switching back within the cache lifetime reads the earlier model's cache again.
 
@@ -89,7 +121,7 @@ Before you switch, finish the current step or run `/compact`, so the new model s
 
 ## Use Mirror on a model that accepts one tool
 
-On a single-tool route, Connect gives you a command for the HTTP worker bundled with Mirror. The worker exposes only Bash. Its local HTTP endpoint runs commands without asking for approval, so use a disposable sandbox with access to your gateway and keep the worker port inside it.
+On a single-tool route, Connect gives you a command for the HTTP worker bundled with Mirror. Choose this setup only if Bash is the only tool you need. Its local HTTP endpoint runs commands without asking for approval, so use a disposable sandbox with access to your gateway and keep the worker port inside it.
 
 For a `uv tool install reflection-mirror` installation, locate the worker inside the sandbox:
 

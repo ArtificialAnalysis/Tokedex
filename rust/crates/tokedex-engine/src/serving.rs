@@ -789,7 +789,8 @@ impl CompiledEngine {
                         );
 
                         tokedex_core::errors::redact_error_detail(&mut event, &sensitive_values);
-                        let public = if !chat {
+                        // An error event before commit is raised as the provider's error below, never projected.
+                        let public = if !chat || (!committed && event["type"] == "error") {
                             true
                         } else {
                             let delta = match tokedex_codecs::canonical::chat_delta(&event) {
@@ -839,24 +840,30 @@ impl CompiledEngine {
                             break 'frames;
                         }
                         if let Some(detail) = event.error() {
+                            // A provider error event before anything reached the caller is the
+                            // provider's error, not output, so retry and failover apply to it.
+                            let classified = (!committed && policy.dialect == "anthropic.messages")
+                                .then(|| tokedex_codecs::shared::errors::anthropic_stream_failure(&detail.code))
+                                .flatten();
                             in_band_error = Some(RouterError::Provider {
-                                subkind: ProviderErrorSubkind::ServerError,
+                                subkind: classified.map_or(ProviderErrorSubkind::ServerError, |(subkind, _)| subkind),
                                 provider: native.provider.clone(),
                                 model: native.model.clone(),
                                 message: detail.message.clone(),
                                 provider_code: Some(detail.code.clone()),
-                                status_code: None,
+                                status_code: classified.map(|(_, status)| status),
                                 invalid_response: false,
                                 credential_fault: false,
                                 signed_state_rejected: false,
                                 client_safe_detail: None,
                                 upstream: None,
                                 admitted_fidelity: None,
-                                provider_type: None,
+                                provider_type: classified.map(|_| detail.code.clone()),
                                 retry_after_ms: None,
                                 request_id: None,
                                 raw: None,
                             });
+                            if !committed { break 'frames; }
                         }
                         if !committed && public {
                             committed = true;

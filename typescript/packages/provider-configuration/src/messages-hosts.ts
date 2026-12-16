@@ -38,6 +38,8 @@ export interface MessagesHost {
    * stream keeps refusing a missing one.
    */
   readonly streamsMessageStartWithoutStopFields?: true;
+  /** Alternate spelling in streamed usage.output_tokens_details. */
+  readonly streamReasoningTokenField?: 'reasoning_tokens';
 }
 
 const HOST_ROWS = Object.freeze([
@@ -103,6 +105,7 @@ const HOST_ROWS = Object.freeze([
     continuationDomainId: 'alibaba.messages.conversation',
     reportsUnhonouredControls: true,
     streamsMessageStartWithoutStopFields: true,
+    streamReasoningTokenField: 'reasoning_tokens',
   }),
   // Z.ai lists an Anthropic Messages endpoint as a general endpoint beside its
   // Chat API (https://docs.z.ai/devpack/notice/api-key-management). A

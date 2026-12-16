@@ -55,7 +55,7 @@ Continue with the [Gateway quickstart](https://tokedex.artificialanalysis.ai/gat
 
 ### Connect a coding agent
 
-The dashboard writes the setup for Claude Code, Codex, Cursor and other coding agents.
+The dashboard writes the setup for Claude Code, Codex, Cursor and other coding agents. For Codex, review the web search setting before copying. Translated search can send public queries and incur fees.
 
 1. On **Home**, under **Connect your coding agent**, choose your agent.
 2. Choose **Create API key**, then **Copy key line**, and add the line to your shell profile.

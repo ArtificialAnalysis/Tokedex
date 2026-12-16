@@ -86,6 +86,7 @@ export function createCompiledOpenAiCompatibleClient(opts: CompiledOpenAiCompati
     ...(binds('behavior.chat.unfenced-tool-calls.v1') ? { unfencedToolCalls: true as const } : {}),
     ...(binds('behavior.chat.tool-message-text.v1') ? { toolMessageText: true as const } : {}),
     ...(binds('behavior.chat.json-tool-call-format-instruction.v1') ? { jsonToolCallFormatInstruction: true as const } : {}),
+    ...(binds('behavior.chat.reasoning-off-by-default.v1') ? { reasoningOffByDefault: true as const } : {}),
     ...(binds('behavior.chat.disable-thinking-switch.v1') ? { disableThinkingSwitch: true as const } : {}),
     ...(binds('behavior.chat.single-call-turns.v1') ? { singleCallTurns: true as const } : {}),
     ...(binds('behavior.chat.leading-system-message.v1') ? { systemMessages: 'leading-only' as const } : {}),

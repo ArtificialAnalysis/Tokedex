@@ -187,7 +187,7 @@ class WireResponsePartVariant1(WireModel):
     image_url: Union[str, None] = None
     file_id: Union[str, None] = None
     media_type: Union[str, None] = None
-    detail: Union[None, Literal["auto"], Literal["low"], Literal["high"], Literal["original"]] = (
+    detail: Union[None, Literal["low"], Literal["high"], Literal["auto"], Literal["original"]] = (
         None
     )
     prompt_cache_breakpoint: Union[WireResponsePartVariant1PromptCacheBreakpoint, None] = None
@@ -208,7 +208,7 @@ class WireResponsePartVariant2(WireModel):
     file_url: Union[str, None] = None
     filename: Union[None, str] = None
     media_type: Union[str, None] = None
-    detail: Union[None, Literal["auto"], Literal["low"], Literal["high"]] = None
+    detail: Union[None, Literal["low"], Literal["high"], Literal["auto"]] = None
 
 
 class WireResponsePartVariant3(WireModel):
@@ -468,16 +468,55 @@ class WireFidelityDegradation(WireModel):
     action: WireFidelityDegradationAction
     source: str
     target: Union[str, None] = None
+    reasoning: Union[WireFidelityDegradationReasoning, None] = None
     reason: str
     providerProfileId: Union[str, None] = None
 
 
 WireFidelityDegradationAction: TypeAlias = Union[
-    Literal["omit"],
     Literal["approximate"],
+    Literal["omit"],
     Literal["provider_default"],
     Literal["forward_unhonoured"],
     Literal["serialize"],
+]
+
+
+class WireFidelityDegradationReasoning(WireModel):
+    """Generated native FidelityDegradationReasoning value."""
+
+    requested: WireFidelityReasoningSettings
+    effective: WireFidelityReasoningSettings
+
+
+class WireFidelityReasoningSettings(WireModel):
+    """Generated native FidelityReasoningSettings value."""
+
+    mode: Union[
+        Union[
+            Literal["disabled"],
+            Literal["adaptive"],
+            Literal["standard"],
+            Literal["manual"],
+            Literal["pro"],
+        ],
+        None,
+    ] = None
+    effort: Union[WireReasoningEffort, None] = None
+    budgetTokens: Union[float, None] = None
+    summary: Union[Union[Literal["auto"], Literal["concise"], Literal["detailed"]], None] = None
+    display: Union[Union[Literal["summarized"], Literal["omitted"]], None] = None
+
+
+WireReasoningEffort: TypeAlias = Union[
+    float,
+    Literal["low"],
+    Literal["medium"],
+    Literal["high"],
+    Literal["none"],
+    Literal["minimal"],
+    Literal["xhigh"],
+    Literal["max"],
 ]
 
 
@@ -815,11 +854,11 @@ class WireReasoning(WireModel):
     budget_tokens: Union[None, int | float] = None
     effort: Union[
         None,
-        Literal["none"],
-        Literal["minimal"],
         Literal["low"],
         Literal["medium"],
         Literal["high"],
+        Literal["none"],
+        Literal["minimal"],
         Literal["xhigh"],
         Literal["max"],
     ] = None
@@ -997,7 +1036,13 @@ class Message(WireModel):
 
 
 WireMessageOutputBlock: TypeAlias = Union[
-    "TextBlock", "ThinkingBlock", "RedactedThinkingBlock", "ToolUseBlock", "FallbackBlock"
+    "TextBlock",
+    "WireMessageOutputBlockVariant1",
+    "WireMessageOutputBlockVariant2",
+    "ThinkingBlock",
+    "RedactedThinkingBlock",
+    "ToolUseBlock",
+    "FallbackBlock",
 ]
 
 
@@ -1015,6 +1060,57 @@ class WireCacheControl(WireModel):
 
     type: Literal["ephemeral"]
     ttl: Union[str, None] = None
+
+
+class WireMessageOutputBlockVariant1(WireModel):
+    """Generated native MessageOutputBlockVariant1 value."""
+
+    type: Literal["server_tool_use"]
+    id: str
+    name: Literal["web_search"]
+    input: WireReadonly
+    caller: Union[WireMessageOutputBlockVariant1Caller, None] = None
+
+
+class WireMessageOutputBlockVariant1Caller(WireModel):
+    """Generated native MessageOutputBlockVariant1Caller value."""
+
+    type: Literal["direct"]
+
+
+class WireMessageOutputBlockVariant2(WireModel):
+    """Generated native MessageOutputBlockVariant2 value."""
+
+    type: Literal["web_search_tool_result"]
+    tool_use_id: str
+    caller: Union[WireMessageOutputBlockVariant2Caller, None] = None
+    content: Union[
+        list[WireMessageOutputBlockVariant2ContentVariant0Item],
+        WireMessageOutputBlockVariant2ContentVariant1,
+    ]
+
+
+class WireMessageOutputBlockVariant2Caller(WireModel):
+    """Generated native MessageOutputBlockVariant2Caller value."""
+
+    type: Literal["direct"]
+
+
+class WireMessageOutputBlockVariant2ContentVariant0Item(WireModel):
+    """Generated native MessageOutputBlockVariant2ContentVariant0Item value."""
+
+    type: Literal["web_search_result"]
+    url: str
+    title: str
+    encrypted_content: str
+    page_age: Union[None, str] = None
+
+
+class WireMessageOutputBlockVariant2ContentVariant1(WireModel):
+    """Generated native MessageOutputBlockVariant2ContentVariant1 value."""
+
+    type: Literal["web_search_tool_result_error"]
+    error_code: str
 
 
 class ThinkingBlock(WireModel):
@@ -1172,6 +1268,7 @@ class WireMessageResponseContextManagementVariant1(WireModel):
 class MessageTokenCount(WireModel):
     """Generated native MessageTokenCount value."""
 
+    fidelity: Union[WireFidelityDecision, None] = None
     input_tokens: int
     estimated: bool
 
@@ -1916,6 +2013,10 @@ WireFidelityDecision.model_rebuild()
 
 WireFidelityDegradation.model_rebuild()
 
+WireFidelityDegradationReasoning.model_rebuild()
+
+WireFidelityReasoningSettings.model_rebuild()
+
 WireFidelityIssue.model_rebuild()
 
 WireFunctionTool.model_rebuild()
@@ -2013,6 +2114,18 @@ Message.model_rebuild()
 TextBlock.model_rebuild()
 
 WireCacheControl.model_rebuild()
+
+WireMessageOutputBlockVariant1.model_rebuild()
+
+WireMessageOutputBlockVariant1Caller.model_rebuild()
+
+WireMessageOutputBlockVariant2.model_rebuild()
+
+WireMessageOutputBlockVariant2Caller.model_rebuild()
+
+WireMessageOutputBlockVariant2ContentVariant0Item.model_rebuild()
+
+WireMessageOutputBlockVariant2ContentVariant1.model_rebuild()
 
 ThinkingBlock.model_rebuild()
 

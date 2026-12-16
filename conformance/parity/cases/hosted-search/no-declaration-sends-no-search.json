@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "hosted-search/no-declaration-sends-no-search",
+  "source": "a reviewed Chat search preserves provider execution and citations across caller APIs > no declaration sends no search",
+  "authority": "differential-hosted-search",
+  "credentials": {
+    "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "input": "Search for RFC 9110."
+      },
+      "headers": {
+        "x-tokedex-provider": "deepseek",
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort",
+      "providers": [
+        "deepseek"
+      ]
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "deepseek-flash",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "ready λ"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

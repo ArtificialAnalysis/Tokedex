@@ -96,8 +96,10 @@ function returned(
     if (!text.startsWith(prefix)) return;
     output = text
       .slice(prefix.length)
-      .split("\n\nREMINDER:")[0]!
-      .replace(/^Links: \[[^\n]*\]\n+/u, "");
+      .replace(
+        /\n\nREMINDER: You MUST include the sources above in your response to the user using markdown hyperlinks\.(?:\s*<system-reminder>.*<\/system-reminder>)?\s*$/su,
+        "",
+      );
   }
   if (output.trim())
     return { call, query: digest(query), answer: reply(output) };
@@ -128,7 +130,12 @@ function history(
     if (
       marker.role === "system" &&
       typeof marker.content === "string" &&
-      /^<total_tokens>[0-9]+ tokens left<\/total_tokens>$/u.test(marker.content)
+      (/^<total_tokens>[0-9]+ tokens left<\/total_tokens>$/u.test(
+        marker.content,
+      ) ||
+        /^<system-reminder>\n<total_tokens>[0-9]+ tokens left<\/total_tokens>\n<\/system-reminder>$/u.test(
+          marker.content,
+        ))
     )
       i--;
     if (i < 1) return;
@@ -193,6 +200,28 @@ function grokSearchResult(output: Frame[]) {
     .join("\n");
 }
 
+// Claude Code renders a Links list for each hosted result, interleaved
+// with the helper's text. Reconstruct that wrapper rather than trusting a
+// matching final line or discarding the sources supplied to the parent.
+function claudeSearchResult(content: Frame[]) {
+  const parts: string[] = [];
+  let text = "";
+  for (const block of content) {
+    if (block.type === "text" && typeof block.text === "string")
+      text += block.text;
+    if (block.type !== "web_search_tool_result") continue;
+    if (!Array.isArray(block.content)) return "";
+    const links = records(block.content).map(({ title, url }) => ({
+      title,
+      url,
+    }));
+    parts.push(text, "Links: " + JSON.stringify(links));
+    text = "";
+  }
+  if (!text.trim()) return "";
+  return [...parts, text].join("\n\n");
+}
+
 export function searchLineage(
   body: unknown,
   response: unknown,
@@ -216,13 +245,7 @@ export function searchLineage(
     const prefix = responses ? responsesPrompt : messagesPrompt;
     const text = responses
       ? grokSearchResult(output)
-      : renderedText(
-          content.slice(
-            content.findLastIndex(
-              (block) => block.type === "web_search_tool_result",
-            ) + 1,
-          ),
-        );
+      : claudeSearchResult(content);
     if (
       prompt.startsWith(prefix) &&
       prompt.length > prefix.length &&

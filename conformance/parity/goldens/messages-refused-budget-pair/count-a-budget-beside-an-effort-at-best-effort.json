@@ -1,0 +1,110 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "messages-refused-budget-pair/count-a-budget-beside-an-effort-at-best-effort",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages/count_tokens",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "qwen/qwen4-35b-a3b",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            }
+          ],
+          "max_tokens": 4096,
+          "thinking": {
+            "type": "enabled",
+            "budget_tokens": 1024
+          },
+          "output_config": {
+            "effort": "high"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.anthropic.thinking_budget_omitted\",\"path\":\"$.reasoning.mode\",\"feature\":\"a thinking budget beside an output effort\",\"action\":\"omit\",\"source\":\"reasoning.thinking_budget_omitted\",\"target\":\"anthropic.thinking.adaptive\",\"reason\":\"The host refuses a thinking budget beside an output effort, so it gets adaptive thinking at the caller's effort without the budget. Requested mode=manual, effort=high, budgetTokens=1024. Effective mode=adaptive, effort=high.\",\"providerProfileId\":\"anthropic:messages\",\"reasoning\":{\"requested\":{\"mode\":\"manual\",\"effort\":\"high\",\"budgetTokens\":1024},\"effective\":{\"mode\":\"adaptive\",\"effort\":\"high\"}}}],\"fidelity\":\"lossy_transform\",\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}"
+        },
+        "body": {
+          "input_tokens": 17
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages/count_tokens",
+      "body": {
+        "model": "qwen4-35b-a3b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Ready?"
+          }
+        ],
+        "thinking": {
+          "type": "adaptive"
+        },
+        "output_config": {
+          "effort": "high"
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "estimated": false,
+      "fidelity": {
+        "degradations": [
+          {
+            "action": "omit",
+            "code": "provider.degradation.anthropic.thinking_budget_omitted",
+            "feature": "a thinking budget beside an output effort",
+            "path": "$.reasoning.mode",
+            "providerProfileId": "anthropic:messages",
+            "reason": "The host refuses a thinking budget beside an output effort, so it gets adaptive thinking at the caller's effort without the budget. Requested mode=manual, effort=high, budgetTokens=1024. Effective mode=adaptive, effort=high.",
+            "reasoning": {
+              "effective": {
+                "effort": "high",
+                "mode": "adaptive"
+              },
+              "requested": {
+                "budgetTokens": 1024,
+                "effort": "high",
+                "mode": "manual"
+              }
+            },
+            "source": "reasoning.thinking_budget_omitted",
+            "target": "anthropic.thinking.adaptive"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "policy": "best_effort",
+        "providerProfileId": "anthropic:messages"
+      },
+      "input_tokens": 17
+    }
+  },
+  "caseDigest": "df65237ac5abc74856cb67487a4f4666a264b6505d5f25c86147061954da9d40"
+}

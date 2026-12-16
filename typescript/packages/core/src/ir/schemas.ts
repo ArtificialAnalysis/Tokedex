@@ -121,7 +121,15 @@ const reasoningConfigSchema = strictObject({
 });
 
 const fidelityPolicySchema = z.enum(['strict', 'best_effort']);
+const fidelityReasoningSettings = strictObject({
+  mode: z.enum(['standard', 'pro', 'manual', 'adaptive', 'disabled']).optional(),
+  effort: reasoningEffortSchema.optional(),
+  budgetTokens: finiteNumber.optional(),
+  summary: z.enum(['auto', 'concise', 'detailed']).optional(),
+  display: z.enum(['summarized', 'omitted']).optional(),
+});
 const fidelityDegradationSchema = strictObject({
+  reasoning: strictObject({ requested: fidelityReasoningSettings, effective: fidelityReasoningSettings }).optional(),
   code: z.string().regex(/^provider\.degradation\./),
   path: z.string(),
   relatedPaths: z.array(z.string()).optional(),

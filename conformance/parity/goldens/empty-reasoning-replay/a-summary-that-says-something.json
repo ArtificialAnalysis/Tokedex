@@ -11,7 +11,7 @@
           "authorization": "Bearer $api-key"
         },
         "body": {
-          "model": "qwen/qwen3.7-plus",
+          "model": "qwen/qwen3.6-plus",
           "instructions": "You are a coding agent. Use the tools to complete the task.",
           "input": [
             {
@@ -105,5 +105,5 @@
       "type": "invalid_request_error"
     }
   },
-  "caseDigest": "c21b7696a4c7bfa69e4d38991e91df3d27ae5f5fd522a0ed35387d9b278608b9"
+  "caseDigest": "f76460af1c7fc86cfe9c21426653ead082be0c9f04f04582d220be9cb70807bf"
 }

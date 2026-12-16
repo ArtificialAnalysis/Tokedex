@@ -1,13 +1,13 @@
 {
   "schemaVersion": "resolved-router-sidecar.v1",
-  "revision": "sha256:aa22b6845c41d903a8a5dbfaf1880a95700f374cf394f1fce97b8752a112b0ca",
-  "contentDigest": "sha256:1ec51cb93fad5a0ac52d50f4dec18a2ef59cf66e1f63da6d7f4f317a20f23879",
+  "revision": "sha256:cbb01c30b59a403fa991970952ea40c72fde2cf770ed5cde079b7be3bca10a87",
+  "contentDigest": "sha256:f03e8a5976017e579ae6f0681eccd79900e3afa63e415bd25e741c8083ef1827",
   "revisionInputs": {
-    "catalogueRevision": "sha256:69ca640d29bc97361a576b16abad0b2d966992d2c3244f64754ba0c1b1724143",
-    "configurationRevision": "sha256:f3f07a86b034e599dbedd12b8dff08da66b121c5fc72410498a6e8ca309e99a3",
-    "configurationContentDigest": "sha256:2e290cfeccb46591df9daab8877ee805b588fe417169ca2ca5dccfcf540dbe6a",
-    "modelMetadataContentDigest": "sha256:1a61e8de8b088779dd02530c3a648f9ea9c51342432b2bdaa993b9b348c6138d",
-    "selectionFactsDigest": "sha256:4459448879deffaede93f9ee0cc8381492c4190f7c7196bc727b27b7ab8e0ea2",
+    "catalogueRevision": "sha256:b3da03e43ef5f079e21033fe4642e3e29242eb2bdd98a06f00cb15ff875f8063",
+    "configurationRevision": "sha256:adc1bcf97ef617cad7f5d7de7debdfa2903210531afbfee027ba6b383a5a6972",
+    "configurationContentDigest": "sha256:0ecebac8047a26e7fd557e7e0f0be6e0550a489f539074859df7e92d6bfc6186",
+    "modelMetadataContentDigest": "sha256:19407a4d87a175d1958bc5c0a3d1ba474cb7e72eea889de7974e9ee8360fc999",
+    "selectionFactsDigest": "sha256:9db2c14b7098ed2e67ce5dbc9a136dcc39c0e54d11316bdc34d4b262fa29a7fe",
     "routerStrategyRegistryDigest": "sha256:d8562b75e56c1c7537f076a81ceb5a38e9c96468ada999aaf0c1b0713ae8738b",
     "resolverVersion": "catalogue-own-groups.v1"
   },
@@ -435,6 +435,19 @@
             ]
           },
           {
+            "modelId": "aa-release:qwen3-8-max",
+            "deploymentGroups": [
+              {
+                "clientDialectId": "anthropic.messages",
+                "groupId": "alibaba-qwen3-8-max-0902-messages"
+              },
+              {
+                "clientDialectId": "openai.responses",
+                "groupId": "alibaba-qwen3-8-max-0902-responses"
+              }
+            ]
+          },
+          {
             "modelId": "aa-release:qwen4-max",
             "deploymentGroups": [
               {
@@ -566,6 +579,10 @@
                 "groupId": "meta-muse-wonder-1-0-messages"
               },
               {
+                "modelId": "aa-release:qwen3-8-max",
+                "groupId": "alibaba-qwen3-8-max-0902-messages"
+              },
+              {
                 "modelId": "aa-release:qwen4-max",
                 "groupId": "alibaba-qwen4-max-messages"
               },
@@ -581,7 +598,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 262144,
-            "totalNativeAttemptCeiling": 33
+            "totalNativeAttemptCeiling": 34
           },
           {
             "clientDialectId": "openai.chat-completions",
@@ -760,6 +777,10 @@
                 "groupId": "meta-muse-ember-1-0-responses"
               },
               {
+                "modelId": "aa-release:qwen3-8-max",
+                "groupId": "alibaba-qwen3-8-max-0902-responses"
+              },
+              {
                 "modelId": "aa-release:qwen4-max",
                 "groupId": "alibaba-qwen4-max-responses"
               },
@@ -776,7 +797,7 @@
               "tools.function-roundtrip"
             ],
             "contextWindowTokens": 262144,
-            "totalNativeAttemptCeiling": 31
+            "totalNativeAttemptCeiling": 32
           }
         ]
       }

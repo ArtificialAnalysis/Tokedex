@@ -107,7 +107,9 @@ describe('a key\'s coding-agent setup effort, where a member fixed at max narrow
     // A key that may not call the model gets no setup efforts for it.
     const elsewhere = harness.catalogue()!.models.find((row) => row.id !== model && row.kind === 'group')!.id;
     const otherModel = await mint(nw.priya, { name: 'other-model', allowedModels: [elsewhere], owner });
-    assert.deepEqual(parseKeySetupEfforts(await ok(await nw.priya.get(controlRequests.keySetupEfforts(otherModel.id).url))), []);
+    const allowed = parseKeySetupEfforts(await ok(await nw.priya.get(controlRequests.keySetupEfforts(otherModel.id).url)));
+    assert.ok(allowed.every((row) => row.id === elsewhere && row.setupReasoningEfforts === undefined));
+    assert.equal(allowed.find((row) => row.clientDialect === 'openai.responses')?.codexSearch, 'disabled');
     const reached = await call(unrestricted.token, 'high');
     assert.equal(reached.status, 200, await reached.clone().text());
     assert.equal(reached.headers.get('x-tokedex-provider'), other);

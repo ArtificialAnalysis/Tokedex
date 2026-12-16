@@ -296,14 +296,14 @@ const count = await router.messages.countTokens({
   model: '{{models.openai}}',
   messages: [{ role: 'user', content: 'What is 2 + 2?' }],
 });
-console.log(count.input_tokens, count.estimated);
+console.log(count.input_tokens, count.estimated, count.fidelity);
 ```
 
 ```python tab=gen-count
 count = router.messages.count_tokens(
     model="{{models.openai}}", messages=[{"role": "user", "content": "What is 2 + 2?"}]
 )
-print(count.input_tokens, count.estimated)
+print(count.input_tokens, count.estimated, count.fidelity)
 ```
 
 ```rust tab=gen-count
@@ -311,10 +311,14 @@ use tokedex::wire;
 
 let request = wire::MessagesRequest::new("{{models.openai}}", vec![wire::Message::user("What is 2 + 2?")]);
 let count = router.messages().count_tokens(request).await?;
-println!("{} {}", count.input_tokens, count.estimated);
+println!("{} {} {:?}", count.input_tokens, count.estimated, count.fidelity);
 ```
 
 Counting is an Anthropic Messages call, and it works for any model that Messages serves. It generates nothing. `estimated` is true when the Router uses its own estimate because the provider has no counter or its counter is temporarily unavailable, such as when it returns a rate limit. Authentication errors and [timeouts](/sdk/errors-and-retries#set-a-timeout) (`Timeout`) still fail the count instead of returning an estimate.
+
+In both embedded and gateway modes, read `count.fidelity` for the [fidelity report](/sdk/translation). Each entry in `degradations` explains a change. Ask for `best_effort` to get a report even when the list is empty. A missing report means the Router has no report to show. A malformed gateway report fails the call. Existing header and decision callbacks still work.
+
+For an estimate, the report describes the settings the route accepted, even if the Router never contacted a provider. Counting does not reserve that route for generation.
 
 Count a long prompt before you send it, to check that it fits the model's context window, since a prompt that does not fit fails the call with `ContextWindowExceeded`. Leave room below the limit when `estimated` is true, because the number is then approximate.
 

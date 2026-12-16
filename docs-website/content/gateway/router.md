@@ -328,7 +328,9 @@ Each built-in router chooses candidates separately for OpenAI Responses, OpenAI 
 
 The built-in rankings measure performance across general tasks. To test the same models on your own tasks, choose **Compare in Optima** in the router preview. [Optima](https://artificialanalysis.ai/optima) opens with the current pick and the ready alternatives shown in the preview. Choose a benchmark to compare them. The comparison leaves your router unchanged.
 
-Candidates are ranked per benchmarked reasoning effort. With no effort set, the router sends each model once at its winning effort; with an effort set, it ranks the models benchmarked at that effort. If none matches, `strict` returns `422` `unsupported` listing the accepted efforts, while `best_effort` drops the effort where a candidate allows it.
+With no reasoning effort set, the router tries each model at its winning effort. When you set an effort, the router ranks models benchmarked at that effort. If none matches, `strict` returns `422` `unsupported` listing the accepted efforts. For positive efforts, `best_effort` can drop the setting where a candidate allows it.
+
+When you turn thinking off, both policies require a model benchmarked with thinking off and a provider that can keep it off for your request. The same rule applies to retries. If no candidate qualifies, the gateway returns `422` `unsupported`.
 
 IDs that start with `aa/` are reserved. Give an application a router of its own when it must keep the same candidate list across releases.
 

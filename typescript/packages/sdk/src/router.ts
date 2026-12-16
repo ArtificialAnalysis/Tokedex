@@ -698,7 +698,7 @@ class SdkHost {
     try {
       if (op.count) {
         const count = await session.countTokens(signal);
-        return { input_tokens: count.inputTokens, estimated: count.estimated };
+        return { input_tokens: count.inputTokens, estimated: count.estimated, ...(count.fidelity === undefined ? {} : { fidelity: count.fidelity }) };
       }
       return (await session.respond(signal)).body;
     } catch (error) {

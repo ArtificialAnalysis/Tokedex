@@ -25,6 +25,7 @@
         "headers": {
           "content-type": "application/json",
           "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"strict\",\"providerProfileId\":\"anthropic:messages\"}",
           "x-tokedex-token-count": "estimated"
         },
         "body": {
@@ -60,6 +61,22 @@
     "accepted": true,
     "result": {
       "estimated": true,
+      "fidelity": {
+        "degradations": [],
+        "fidelity": "native",
+        "issues": [
+          {
+            "code": "provider.max_output_tokens.provider_default",
+            "feature": "maximum output tokens",
+            "fidelity": "native",
+            "path": "$.maxOutputTokens",
+            "providerProfileId": "anthropic:messages",
+            "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent"
+          }
+        ],
+        "policy": "strict",
+        "providerProfileId": "anthropic:messages"
+      },
       "input_tokens": 12
     }
   },

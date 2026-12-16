@@ -483,7 +483,7 @@ export function createAccessControlApi(options: AccessControlApiOptions) {
 
   const catalogueModels = app.get('/catalogue/models', (c) => send(c, {
     object: 'list',
-    data: (options.catalogue()?.models ?? []).map((model) => ({ object: 'catalogue_model' as const, id: model.id, clientDialects: model.clientDialects, kind: model.kind, ...(model.clientProfiles === undefined ? {} : { clientProfiles: model.clientProfiles }) })),
+    data: (options.catalogue()?.models ?? []).map((model) => ({ object: 'catalogue_model' as const, id: model.id, clientDialects: model.clientDialects, kind: model.kind, ...(model.codexSearch === undefined ? {} : { codexSearch: model.codexSearch }), ...(model.clientProfiles === undefined ? {} : { clientProfiles: model.clientProfiles }) })),
   }));
 
   app.get('/catalogue/providers', (c) => {

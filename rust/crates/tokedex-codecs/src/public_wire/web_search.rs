@@ -74,10 +74,134 @@ pub fn hosted_search_path(body: &Value) -> Option<String> {
     None
 }
 
+/// Leave only declarations decoded by a native ingress for later admission.
+/// Typed deserialization must not discard a caller's unsupported restrictions.
+pub fn validate_search(body: &Value, dialect: &str) -> Result<(), RouterError> {
+    if hosted_search_path(body).is_none() {
+        return Ok(());
+    }
+    let mut residual = body.clone();
+    if dialect == "openai.chat-completions"
+        && residual["web_search_options"] == serde_json::json!({})
+    {
+        residual
+            .as_object_mut()
+            .unwrap()
+            .remove("web_search_options");
+    }
+    if let Some(tools) = residual.get_mut("tools").and_then(Value::as_array_mut) {
+        tools.retain(|tool| match dialect {
+            "google.generate-content" => tool != &serde_json::json!({"googleSearch":{}}),
+            "anthropic.messages" => {
+                !matches!(
+                    tool["type"].as_str(),
+                    Some("web_search_20250305" | "web_search_20260209" | "web_search_20260318")
+                ) || tool["name"] != "web_search"
+                    || tool.as_object().is_none_or(|o| {
+                        o.keys().any(|k| {
+                            !matches!(
+                                k.as_str(),
+                                "type"
+                                    | "name"
+                                    | "max_uses"
+                                    | "allowed_domains"
+                                    | "blocked_domains"
+                            )
+                        })
+                    })
+            }
+            _ => true,
+        });
+    }
+    if dialect == "anthropic.messages" {
+        for message in residual
+            .get_mut("messages")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            if message["role"] == "assistant"
+                && message["content"].as_array().is_some_and(|blocks| {
+                    blocks.iter().any(|b| b["type"] == "web_search_tool_result")
+                })
+            {
+                message["content"] = serde_json::json!([]);
+            }
+        }
+    }
+    refuse_hosted_search(&residual)
+}
+
 /// Refuse hosted search on paths without an admitted native binding or translation.
 pub fn refuse_hosted_search(body: &Value) -> Result<(), RouterError> {
     if let Some(path) = hosted_search_path(body) {
         return Err(crate::canonical::unsupported(&path, UNSUPPORTED_SEARCH));
+    }
+    Ok(())
+}
+
+/// Preserve completed actions as visible text, without a resumable provider identifier.
+pub fn visible_history(item: &mut Value) -> Result<(), RouterError> {
+    use crate::search_results::public_url;
+    use serde_json::json;
+    if item["type"] == "web_search_call" {
+        let status = item["status"]
+            .as_str()
+            .filter(|s| matches!(*s, "completed" | "failed"))
+            .ok_or_else(|| crate::canonical::unsupported("$.input", UNSUPPORTED_SEARCH))?;
+        let action = &item["action"];
+        let mut fields = vec![];
+        for key in ["type", "query"] {
+            if action[key].is_string() {
+                fields.push(format!(r#""{key}":{}"#, action[key]));
+            }
+        }
+        if let Some(values) = action["queries"].as_array() {
+            let queries = values.iter().filter_map(Value::as_str).collect::<Vec<_>>();
+            fields.push(format!(r#""queries":{}"#, json!(queries)));
+        }
+        if public_url(&action["url"]).is_some() {
+            fields.push(format!(r#""url":{}"#, action["url"]));
+        }
+        let urls = action["sources"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|s| public_url(&s["url"]))
+            .collect::<Vec<_>>();
+        fields.push(format!(r#""urls":{}"#, json!(urls)));
+        let mut visible = json!({"type":"message","role":"assistant","content":format!("Web search ({status}): {{{}}}",fields.join(","))});
+        if let Some(group) = item.get("assistantMessageId") {
+            visible["assistantMessageId"] = group.clone();
+        }
+        *item = visible;
+    } else if item["role"] == "assistant" && item["type"] == "message" {
+        for part in item
+            .get_mut("content")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            if part["type"] != "output_text" {
+                continue;
+            }
+            let mut text = part["text"].as_str().unwrap_or("").to_owned();
+            if let Some(entries) = part.get_mut("annotations").and_then(Value::as_array_mut) {
+                entries.retain(|a| {
+                    if a["type"] != "url_citation" {
+                        return true;
+                    }
+                    if let Some(url) = public_url(&a["url"])
+                        && !text.contains(url)
+                    {
+                        text.push('\n');
+                        text.push_str(url);
+                    }
+                    false
+                });
+            }
+            part["text"] = json!(text);
+        }
     }
     Ok(())
 }

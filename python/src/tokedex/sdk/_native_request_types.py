@@ -133,7 +133,7 @@ InputResponseInputImage = TypedDict(
         "file_id": str,
         "media_type": str,
         "detail": Union[
-            None, Literal["auto"], Literal["low"], Literal["high"], Literal["original"]
+            None, Literal["low"], Literal["high"], Literal["auto"], Literal["original"]
         ],
         "prompt_cache_breakpoint": "InputResponseInputImagePromptCacheBreakpoint",
     },
@@ -157,7 +157,7 @@ InputResponseInputFile = TypedDict(
         "file_url": str,
         "filename": Union[None, str],
         "media_type": str,
-        "detail": Union[None, Literal["auto"], Literal["low"], Literal["high"]],
+        "detail": Union[None, Literal["low"], Literal["high"], Literal["auto"]],
     },
     total=False,
 )
@@ -575,11 +575,11 @@ InputReasoning = TypedDict(
         "budget_tokens": Union[None, float],
         "effort": Union[
             None,
-            Literal["none"],
-            Literal["minimal"],
             Literal["low"],
             Literal["medium"],
             Literal["high"],
+            Literal["none"],
+            Literal["minimal"],
             Literal["xhigh"],
             Literal["max"],
         ],
@@ -664,7 +664,9 @@ InputMessageRequest = TypedDict(
         "top_k": Union[None, float],
         "cache_control": Union[None, "InputCacheControl"],
         "stop_sequences": Sequence[str],
-        "tools": Sequence["InputMessageRequestToolsItem"],
+        "tools": Sequence[
+            Union["InputMessageRequestToolsItemVariant0", "InputMessageRequestToolsItemVariant1"]
+        ],
         "mcp_servers": Sequence["InputMessageRequestMcpServersItem"],
         "tool_choice": Union[
             "InputMessageRequestToolChoiceVariant0", "InputMessageRequestToolChoiceVariant1"
@@ -703,6 +705,8 @@ InputMessageInputBlock: TypeAlias = Union[
     "InputMessageInputBlockVariant5",
     "InputMessageInputBlockVariant6",
     "InputMessageInputBlockVariant7",
+    "InputMessageInputBlockVariant8",
+    "InputMessageInputBlockVariant9",
 ]
 
 InputMessageTextBlock = TypedDict(
@@ -728,9 +732,19 @@ InputCacheControl = TypedDict(
 InputMessageInputBlockVariant1 = TypedDict(
     "InputMessageInputBlockVariant1",
     {
-        "type": Required[Literal["thinking"]],
-        "thinking": Required[str],
-        "signature": str,
+        "type": Required[Literal["server_tool_use"]],
+        "id": Required[str],
+        "name": Required[Literal["web_search"]],
+        "input": Required["InputReadonly"],
+        "caller": "InputMessageInputBlockVariant1Caller",
+    },
+    total=False,
+)
+
+InputMessageInputBlockVariant1Caller = TypedDict(
+    "InputMessageInputBlockVariant1Caller",
+    {
+        "type": Required[Literal["direct"]],
     },
     total=False,
 )
@@ -738,8 +752,44 @@ InputMessageInputBlockVariant1 = TypedDict(
 InputMessageInputBlockVariant2 = TypedDict(
     "InputMessageInputBlockVariant2",
     {
-        "type": Required[Literal["redacted_thinking"]],
-        "data": Required[str],
+        "type": Required[Literal["web_search_tool_result"]],
+        "tool_use_id": Required[str],
+        "caller": "InputMessageInputBlockVariant2Caller",
+        "content": Required[
+            Union[
+                Sequence["InputMessageInputBlockVariant2ContentVariant0Item"],
+                "InputMessageInputBlockVariant2ContentVariant1",
+            ]
+        ],
+    },
+    total=False,
+)
+
+InputMessageInputBlockVariant2Caller = TypedDict(
+    "InputMessageInputBlockVariant2Caller",
+    {
+        "type": Required[Literal["direct"]],
+    },
+    total=False,
+)
+
+InputMessageInputBlockVariant2ContentVariant0Item = TypedDict(
+    "InputMessageInputBlockVariant2ContentVariant0Item",
+    {
+        "type": Required[Literal["web_search_result"]],
+        "url": Required[str],
+        "title": Required[str],
+        "encrypted_content": Required[str],
+        "page_age": Union[None, str],
+    },
+    total=False,
+)
+
+InputMessageInputBlockVariant2ContentVariant1 = TypedDict(
+    "InputMessageInputBlockVariant2ContentVariant1",
+    {
+        "type": Required[Literal["web_search_tool_result_error"]],
+        "error_code": Required[str],
     },
     total=False,
 )
@@ -747,22 +797,9 @@ InputMessageInputBlockVariant2 = TypedDict(
 InputMessageInputBlockVariant3 = TypedDict(
     "InputMessageInputBlockVariant3",
     {
-        "type": Required[Literal["tool_use"]],
-        "id": Required[str],
-        "name": Required[str],
-        "input": Required["InputReadonly"],
+        "type": Required[Literal["thinking"]],
+        "thinking": Required[str],
         "signature": str,
-        "cache_control": "InputCacheControl",
-        "caller": "InputMessageInputBlockVariant3Caller",
-        "toolset_name": None,
-    },
-    total=False,
-)
-
-InputMessageInputBlockVariant3Caller = TypedDict(
-    "InputMessageInputBlockVariant3Caller",
-    {
-        "type": Required[Literal["direct"]],
     },
     total=False,
 )
@@ -770,32 +807,64 @@ InputMessageInputBlockVariant3Caller = TypedDict(
 InputMessageInputBlockVariant4 = TypedDict(
     "InputMessageInputBlockVariant4",
     {
-        "type": Required[Literal["fallback"]],
-        "from": Required["InputMessageInputBlockVariant4From"],
-        "to": Required["InputMessageInputBlockVariant4To"],
-        "trigger": Union[None, "InputReadonly"],
-    },
-    total=False,
-)
-
-InputMessageInputBlockVariant4From = TypedDict(
-    "InputMessageInputBlockVariant4From",
-    {
-        "model": Required[str],
-    },
-    total=False,
-)
-
-InputMessageInputBlockVariant4To = TypedDict(
-    "InputMessageInputBlockVariant4To",
-    {
-        "model": Required[str],
+        "type": Required[Literal["redacted_thinking"]],
+        "data": Required[str],
     },
     total=False,
 )
 
 InputMessageInputBlockVariant5 = TypedDict(
     "InputMessageInputBlockVariant5",
+    {
+        "type": Required[Literal["tool_use"]],
+        "id": Required[str],
+        "name": Required[str],
+        "input": Required["InputReadonly"],
+        "signature": str,
+        "cache_control": "InputCacheControl",
+        "caller": "InputMessageInputBlockVariant5Caller",
+        "toolset_name": None,
+    },
+    total=False,
+)
+
+InputMessageInputBlockVariant5Caller = TypedDict(
+    "InputMessageInputBlockVariant5Caller",
+    {
+        "type": Required[Literal["direct"]],
+    },
+    total=False,
+)
+
+InputMessageInputBlockVariant6 = TypedDict(
+    "InputMessageInputBlockVariant6",
+    {
+        "type": Required[Literal["fallback"]],
+        "from": Required["InputMessageInputBlockVariant6From"],
+        "to": Required["InputMessageInputBlockVariant6To"],
+        "trigger": Union[None, "InputReadonly"],
+    },
+    total=False,
+)
+
+InputMessageInputBlockVariant6From = TypedDict(
+    "InputMessageInputBlockVariant6From",
+    {
+        "model": Required[str],
+    },
+    total=False,
+)
+
+InputMessageInputBlockVariant6To = TypedDict(
+    "InputMessageInputBlockVariant6To",
+    {
+        "model": Required[str],
+    },
+    total=False,
+)
+
+InputMessageInputBlockVariant7 = TypedDict(
+    "InputMessageInputBlockVariant7",
     {
         "type": Required[Literal["image"]],
         "source": Required["InputMessageMediaSource"],
@@ -838,29 +907,29 @@ InputMessageMediaSourceVariant2 = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant6 = TypedDict(
-    "InputMessageInputBlockVariant6",
+InputMessageInputBlockVariant8 = TypedDict(
+    "InputMessageInputBlockVariant8",
     {
         "type": Required[Literal["document"]],
         "source": Required[
             Union[
-                "InputMessageInputBlockVariant6SourceVariant0",
-                "InputMessageInputBlockVariant6SourceVariant1",
-                "InputMessageInputBlockVariant6SourceVariant2",
-                "InputMessageInputBlockVariant6SourceVariant3",
-                "InputMessageInputBlockVariant6SourceVariant4",
+                "InputMessageInputBlockVariant8SourceVariant0",
+                "InputMessageInputBlockVariant8SourceVariant1",
+                "InputMessageInputBlockVariant8SourceVariant2",
+                "InputMessageInputBlockVariant8SourceVariant3",
+                "InputMessageInputBlockVariant8SourceVariant4",
             ]
         ],
         "title": Union[None, str],
         "context": Union[None, str],
-        "citations": Union[None, "InputMessageInputBlockVariant6CitationsVariant1"],
+        "citations": Union[None, "InputMessageInputBlockVariant8CitationsVariant1"],
         "cache_control": "InputCacheControl",
     },
     total=False,
 )
 
-InputMessageInputBlockVariant6SourceVariant0 = TypedDict(
-    "InputMessageInputBlockVariant6SourceVariant0",
+InputMessageInputBlockVariant8SourceVariant0 = TypedDict(
+    "InputMessageInputBlockVariant8SourceVariant0",
     {
         "type": Required[Literal["base64"]],
         "media_type": Required[str],
@@ -869,8 +938,8 @@ InputMessageInputBlockVariant6SourceVariant0 = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant6SourceVariant1 = TypedDict(
-    "InputMessageInputBlockVariant6SourceVariant1",
+InputMessageInputBlockVariant8SourceVariant1 = TypedDict(
+    "InputMessageInputBlockVariant8SourceVariant1",
     {
         "type": Required[Literal["url"]],
         "url": Required[str],
@@ -878,8 +947,8 @@ InputMessageInputBlockVariant6SourceVariant1 = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant6SourceVariant2 = TypedDict(
-    "InputMessageInputBlockVariant6SourceVariant2",
+InputMessageInputBlockVariant8SourceVariant2 = TypedDict(
+    "InputMessageInputBlockVariant8SourceVariant2",
     {
         "type": Required[Literal["file"]],
         "file_id": Required[str],
@@ -887,8 +956,8 @@ InputMessageInputBlockVariant6SourceVariant2 = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant6SourceVariant3 = TypedDict(
-    "InputMessageInputBlockVariant6SourceVariant3",
+InputMessageInputBlockVariant8SourceVariant3 = TypedDict(
+    "InputMessageInputBlockVariant8SourceVariant3",
     {
         "type": Required[Literal["text"]],
         "media_type": Required[Literal["text/plain"]],
@@ -897,8 +966,8 @@ InputMessageInputBlockVariant6SourceVariant3 = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant6SourceVariant4 = TypedDict(
-    "InputMessageInputBlockVariant6SourceVariant4",
+InputMessageInputBlockVariant8SourceVariant4 = TypedDict(
+    "InputMessageInputBlockVariant8SourceVariant4",
     {
         "type": Required[Literal["content"]],
         "content": Required[
@@ -906,8 +975,8 @@ InputMessageInputBlockVariant6SourceVariant4 = TypedDict(
                 str,
                 Sequence[
                     Union[
-                        "InputMessageInputBlockVariant6SourceVariant4Contentf816a1a3",
-                        "InputMessageInputBlockVariant6SourceVariant4Contentb8c10bc6",
+                        "InputMessageInputBlockVariant8SourceVariant4Content9d0699b6",
+                        "InputMessageInputBlockVariant8SourceVariant4Contentcb03f1cf",
                     ]
                 ],
             ]
@@ -916,8 +985,8 @@ InputMessageInputBlockVariant6SourceVariant4 = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant6SourceVariant4Contentf816a1a3 = TypedDict(
-    "InputMessageInputBlockVariant6SourceVariant4Contentf816a1a3",
+InputMessageInputBlockVariant8SourceVariant4Content9d0699b6 = TypedDict(
+    "InputMessageInputBlockVariant8SourceVariant4Content9d0699b6",
     {
         "type": Required[Literal["text"]],
         "text": Required[str],
@@ -925,8 +994,8 @@ InputMessageInputBlockVariant6SourceVariant4Contentf816a1a3 = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant6SourceVariant4Contentb8c10bc6 = TypedDict(
-    "InputMessageInputBlockVariant6SourceVariant4Contentb8c10bc6",
+InputMessageInputBlockVariant8SourceVariant4Contentcb03f1cf = TypedDict(
+    "InputMessageInputBlockVariant8SourceVariant4Contentcb03f1cf",
     {
         "type": Required[Literal["image"]],
         "source": Required["InputMessageMediaSource"],
@@ -934,16 +1003,16 @@ InputMessageInputBlockVariant6SourceVariant4Contentb8c10bc6 = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant6CitationsVariant1 = TypedDict(
-    "InputMessageInputBlockVariant6CitationsVariant1",
+InputMessageInputBlockVariant8CitationsVariant1 = TypedDict(
+    "InputMessageInputBlockVariant8CitationsVariant1",
     {
         "enabled": bool,
     },
     total=False,
 )
 
-InputMessageInputBlockVariant7 = TypedDict(
-    "InputMessageInputBlockVariant7",
+InputMessageInputBlockVariant9 = TypedDict(
+    "InputMessageInputBlockVariant9",
     {
         "type": Required[Literal["tool_result"]],
         "tool_use_id": Required[str],
@@ -953,8 +1022,8 @@ InputMessageInputBlockVariant7 = TypedDict(
             Sequence[
                 Union[
                     "InputMessageTextBlock",
-                    "InputMessageInputBlockVariant7ContentVariant2ItemVariant1",
-                    "InputMessageInputBlockVariant7ContentVariant2ItemVariant2",
+                    "InputMessageInputBlockVariant9ContentVariant2ItemVariant1",
+                    "InputMessageInputBlockVariant9ContentVariant2ItemVariant2",
                 ]
             ],
         ],
@@ -964,8 +1033,8 @@ InputMessageInputBlockVariant7 = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant7ContentVariant2ItemVariant1 = TypedDict(
-    "InputMessageInputBlockVariant7ContentVariant2ItemVariant1",
+InputMessageInputBlockVariant9ContentVariant2ItemVariant1 = TypedDict(
+    "InputMessageInputBlockVariant9ContentVariant2ItemVariant1",
     {
         "type": Required[Literal["image"]],
         "source": Required["InputMessageMediaSource"],
@@ -974,29 +1043,29 @@ InputMessageInputBlockVariant7ContentVariant2ItemVariant1 = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant7ContentVariant2ItemVariant2 = TypedDict(
-    "InputMessageInputBlockVariant7ContentVariant2ItemVariant2",
+InputMessageInputBlockVariant9ContentVariant2ItemVariant2 = TypedDict(
+    "InputMessageInputBlockVariant9ContentVariant2ItemVariant2",
     {
         "type": Required[Literal["document"]],
         "source": Required[
             Union[
-                "InputMessageInputBlockVariant7ContentVariant2ItemVabc3f86dd",
-                "InputMessageInputBlockVariant7ContentVariant2ItemVa7ac6bdeb",
-                "InputMessageInputBlockVariant7ContentVariant2ItemVaa3371756",
-                "InputMessageInputBlockVariant7ContentVariant2ItemVadce7549c",
-                "InputMessageInputBlockVariant7ContentVariant2ItemVadfe3126e",
+                "InputMessageInputBlockVariant9ContentVariant2ItemVa1490c6bf",
+                "InputMessageInputBlockVariant9ContentVariant2ItemVab18903ce",
+                "InputMessageInputBlockVariant9ContentVariant2ItemVac22b6bda",
+                "InputMessageInputBlockVariant9ContentVariant2ItemVa3d250c3c",
+                "InputMessageInputBlockVariant9ContentVariant2ItemVaf596972f",
             ]
         ],
         "title": Union[None, str],
         "context": Union[None, str],
-        "citations": Union[None, "InputMessageInputBlockVariant7ContentVariant2ItemVa6fe7ff15"],
+        "citations": Union[None, "InputMessageInputBlockVariant9ContentVariant2ItemVa9538bfad"],
         "cache_control": "InputCacheControl",
     },
     total=False,
 )
 
-InputMessageInputBlockVariant7ContentVariant2ItemVabc3f86dd = TypedDict(
-    "InputMessageInputBlockVariant7ContentVariant2ItemVabc3f86dd",
+InputMessageInputBlockVariant9ContentVariant2ItemVa1490c6bf = TypedDict(
+    "InputMessageInputBlockVariant9ContentVariant2ItemVa1490c6bf",
     {
         "type": Required[Literal["base64"]],
         "media_type": Required[str],
@@ -1005,8 +1074,8 @@ InputMessageInputBlockVariant7ContentVariant2ItemVabc3f86dd = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant7ContentVariant2ItemVa7ac6bdeb = TypedDict(
-    "InputMessageInputBlockVariant7ContentVariant2ItemVa7ac6bdeb",
+InputMessageInputBlockVariant9ContentVariant2ItemVab18903ce = TypedDict(
+    "InputMessageInputBlockVariant9ContentVariant2ItemVab18903ce",
     {
         "type": Required[Literal["url"]],
         "url": Required[str],
@@ -1014,8 +1083,8 @@ InputMessageInputBlockVariant7ContentVariant2ItemVa7ac6bdeb = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant7ContentVariant2ItemVaa3371756 = TypedDict(
-    "InputMessageInputBlockVariant7ContentVariant2ItemVaa3371756",
+InputMessageInputBlockVariant9ContentVariant2ItemVac22b6bda = TypedDict(
+    "InputMessageInputBlockVariant9ContentVariant2ItemVac22b6bda",
     {
         "type": Required[Literal["file"]],
         "file_id": Required[str],
@@ -1023,8 +1092,8 @@ InputMessageInputBlockVariant7ContentVariant2ItemVaa3371756 = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant7ContentVariant2ItemVadce7549c = TypedDict(
-    "InputMessageInputBlockVariant7ContentVariant2ItemVadce7549c",
+InputMessageInputBlockVariant9ContentVariant2ItemVa3d250c3c = TypedDict(
+    "InputMessageInputBlockVariant9ContentVariant2ItemVa3d250c3c",
     {
         "type": Required[Literal["text"]],
         "media_type": Required[Literal["text/plain"]],
@@ -1033,8 +1102,8 @@ InputMessageInputBlockVariant7ContentVariant2ItemVadce7549c = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant7ContentVariant2ItemVadfe3126e = TypedDict(
-    "InputMessageInputBlockVariant7ContentVariant2ItemVadfe3126e",
+InputMessageInputBlockVariant9ContentVariant2ItemVaf596972f = TypedDict(
+    "InputMessageInputBlockVariant9ContentVariant2ItemVaf596972f",
     {
         "type": Required[Literal["content"]],
         "content": Required[
@@ -1042,8 +1111,8 @@ InputMessageInputBlockVariant7ContentVariant2ItemVadfe3126e = TypedDict(
                 str,
                 Sequence[
                     Union[
-                        "InputMessageInputBlockVariant7ContentVariant2ItemVa305d2a68",
-                        "InputMessageInputBlockVariant7ContentVariant2ItemVa15a9066a",
+                        "InputMessageInputBlockVariant9ContentVariant2ItemVa6a361372",
+                        "InputMessageInputBlockVariant9ContentVariant2ItemVaa560a28f",
                     ]
                 ],
             ]
@@ -1052,8 +1121,8 @@ InputMessageInputBlockVariant7ContentVariant2ItemVadfe3126e = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant7ContentVariant2ItemVa305d2a68 = TypedDict(
-    "InputMessageInputBlockVariant7ContentVariant2ItemVa305d2a68",
+InputMessageInputBlockVariant9ContentVariant2ItemVa6a361372 = TypedDict(
+    "InputMessageInputBlockVariant9ContentVariant2ItemVa6a361372",
     {
         "type": Required[Literal["text"]],
         "text": Required[str],
@@ -1061,8 +1130,8 @@ InputMessageInputBlockVariant7ContentVariant2ItemVa305d2a68 = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant7ContentVariant2ItemVa15a9066a = TypedDict(
-    "InputMessageInputBlockVariant7ContentVariant2ItemVa15a9066a",
+InputMessageInputBlockVariant9ContentVariant2ItemVaa560a28f = TypedDict(
+    "InputMessageInputBlockVariant9ContentVariant2ItemVaa560a28f",
     {
         "type": Required[Literal["image"]],
         "source": Required["InputMessageMediaSource"],
@@ -1070,8 +1139,8 @@ InputMessageInputBlockVariant7ContentVariant2ItemVa15a9066a = TypedDict(
     total=False,
 )
 
-InputMessageInputBlockVariant7ContentVariant2ItemVa6fe7ff15 = TypedDict(
-    "InputMessageInputBlockVariant7ContentVariant2ItemVa6fe7ff15",
+InputMessageInputBlockVariant9ContentVariant2ItemVa9538bfad = TypedDict(
+    "InputMessageInputBlockVariant9ContentVariant2ItemVa9538bfad",
     {
         "enabled": bool,
     },
@@ -1100,8 +1169,8 @@ InputSystemMessageOutputConfig = TypedDict(
     total=False,
 )
 
-InputMessageRequestToolsItem = TypedDict(
-    "InputMessageRequestToolsItem",
+InputMessageRequestToolsItemVariant0 = TypedDict(
+    "InputMessageRequestToolsItemVariant0",
     {
         "name": Required[str],
         "description": str,
@@ -1110,6 +1179,24 @@ InputMessageRequestToolsItem = TypedDict(
         "cache_control": "InputCacheControl",
         "eager_input_streaming": bool,
         "defer_loading": bool,
+    },
+    total=False,
+)
+
+InputMessageRequestToolsItemVariant1 = TypedDict(
+    "InputMessageRequestToolsItemVariant1",
+    {
+        "type": Required[
+            Union[
+                Literal["web_search_20250305"],
+                Literal["web_search_20260209"],
+                Literal["web_search_20260318"],
+            ]
+        ],
+        "name": Required[Literal["web_search"]],
+        "max_uses": float,
+        "allowed_domains": Sequence[str],
+        "blocked_domains": Sequence[str],
     },
     total=False,
 )
@@ -1307,6 +1394,7 @@ InputChatCompletionRequest = TypedDict(
         "messages": Required[Sequence["InputChatMessage"]],
         "stream": bool,
         "stream_options": "InputChatCompletionRequestStreamOptions",
+        "web_search_options": Union[None, "InputChatCompletionRequestWebSearchOptionsVariant1"],
         "tools": Sequence[
             Union[
                 "InputChatCompletionRequestToolsItemVariant0",
@@ -1327,11 +1415,11 @@ InputChatCompletionRequest = TypedDict(
         "max_tokens": Union[None, float],
         "reasoning_effort": Union[
             None,
-            Literal["none"],
-            Literal["minimal"],
             Literal["low"],
             Literal["medium"],
             Literal["high"],
+            Literal["none"],
+            Literal["minimal"],
             Literal["xhigh"],
             Literal["max"],
         ],
@@ -1403,7 +1491,7 @@ InputChatPartVariant1ImageUrl = TypedDict(
 )
 
 InputImageDetail: TypeAlias = Union[
-    Literal["auto"], Literal["low"], Literal["high"], Literal["original"]
+    Literal["low"], Literal["high"], Literal["auto"], Literal["original"]
 ]
 
 InputChatPartVariant2 = TypedDict(
@@ -1447,12 +1535,33 @@ InputChatMessageVariant1 = TypedDict(
     "InputChatMessageVariant1",
     {
         "role": Required[Literal["assistant"]],
+        "annotations": Sequence["InputChatUrlCitation"],
         "content": Union[None, str, Sequence["InputAssistantChatPart"]],
         "name": str,
         "tool_calls": Sequence[Union["InputFunctionCall", "InputCustomCall"]],
         "refusal": Union[None, str],
         "reasoning_content": Union[None, str],
         "reasoning_details": Sequence["InputChatReasoningDetail"],
+    },
+    total=False,
+)
+
+InputChatUrlCitation = TypedDict(
+    "InputChatUrlCitation",
+    {
+        "type": Required[Literal["url_citation"]],
+        "url_citation": Required["InputChatUrlCitationUrlCitation"],
+    },
+    total=False,
+)
+
+InputChatUrlCitationUrlCitation = TypedDict(
+    "InputChatUrlCitationUrlCitation",
+    {
+        "url": Required[str],
+        "title": Required[str],
+        "start_index": Required[float],
+        "end_index": Required[float],
     },
     total=False,
 )
@@ -1574,6 +1683,35 @@ InputChatCompletionRequestStreamOptions = TypedDict(
     total=False,
 )
 
+InputChatCompletionRequestWebSearchOptionsVariant1 = TypedDict(
+    "InputChatCompletionRequestWebSearchOptionsVariant1",
+    {
+        "search_context_size": Union[Literal["low"], Literal["medium"], Literal["high"]],
+        "user_location": Union[None, "InputChatCompletionRequestWebSearchOptionsVariant1Uc6328d0c"],
+    },
+    total=False,
+)
+
+InputChatCompletionRequestWebSearchOptionsVariant1Uc6328d0c = TypedDict(
+    "InputChatCompletionRequestWebSearchOptionsVariant1Uc6328d0c",
+    {
+        "type": Required[Literal["approximate"]],
+        "approximate": Required["InputChatCompletionRequestWebSearchOptionsVariant1U9153ccf8"],
+    },
+    total=False,
+)
+
+InputChatCompletionRequestWebSearchOptionsVariant1U9153ccf8 = TypedDict(
+    "InputChatCompletionRequestWebSearchOptionsVariant1U9153ccf8",
+    {
+        "city": str,
+        "country": str,
+        "region": str,
+        "timezone": str,
+    },
+    total=False,
+)
+
 InputChatCompletionRequestToolsItemVariant0 = TypedDict(
     "InputChatCompletionRequestToolsItemVariant0",
     {
@@ -1687,7 +1825,9 @@ InputGeminiRequest = TypedDict(
         "contents": Required[Sequence["InputGeminiContent"]],
         "systemInstruction": "InputGeminiRequestSysteminstruction",
         "generationConfig": "InputGeminiGenerationConfig",
-        "tools": Sequence["InputGeminiRequestToolsItem"],
+        "tools": Sequence[
+            Union["InputGeminiRequestToolsItemVariant0", "InputGeminiRequestToolsItemVariant1"]
+        ],
         "toolConfig": "InputGeminiRequestToolconfig",
         "safetySettings": Sequence["InputGeminiRequestSafetysettingsItem"],
     },
@@ -1869,10 +2009,10 @@ InputGeminiGenerationConfigThinkingconfig = TypedDict(
     {
         "thinkingBudget": float,
         "thinkingLevel": Union[
-            Literal["minimal"],
             Literal["low"],
             Literal["medium"],
             Literal["high"],
+            Literal["minimal"],
             Literal["xhigh"],
             Literal["MINIMAL"],
             Literal["LOW"],
@@ -1885,23 +2025,31 @@ InputGeminiGenerationConfigThinkingconfig = TypedDict(
     total=False,
 )
 
-InputGeminiRequestToolsItem = TypedDict(
-    "InputGeminiRequestToolsItem",
+InputGeminiRequestToolsItemVariant0 = TypedDict(
+    "InputGeminiRequestToolsItemVariant0",
     {
         "functionDeclarations": Required[
-            Sequence["InputGeminiRequestToolsItemFunctiondeclarationsItem"]
+            Sequence["InputGeminiRequestToolsItemVariant0FunctiondeclarationsItem"]
         ],
     },
     total=False,
 )
 
-InputGeminiRequestToolsItemFunctiondeclarationsItem = TypedDict(
-    "InputGeminiRequestToolsItemFunctiondeclarationsItem",
+InputGeminiRequestToolsItemVariant0FunctiondeclarationsItem = TypedDict(
+    "InputGeminiRequestToolsItemVariant0FunctiondeclarationsItem",
     {
         "name": Required[str],
         "description": str,
         "parameters": Union[None, "InputReadonly6"],
         "parametersJsonSchema": Union[None, "InputReadonly6"],
+    },
+    total=False,
+)
+
+InputGeminiRequestToolsItemVariant1 = TypedDict(
+    "InputGeminiRequestToolsItemVariant1",
+    {
+        "googleSearch": Required["InputReadonly"],
     },
     total=False,
 )
@@ -2080,7 +2228,9 @@ MessageRequestCacheControl: TypeAlias = Union[None, "InputCacheControl"]
 
 MessageRequestStopSequences: TypeAlias = Sequence[str]
 
-MessageRequestTools: TypeAlias = Sequence["InputMessageRequestToolsItem"]
+MessageRequestTools: TypeAlias = Sequence[
+    Union["InputMessageRequestToolsItemVariant0", "InputMessageRequestToolsItemVariant1"]
+]
 
 MessageRequestMcpServers: TypeAlias = Sequence["InputMessageRequestMcpServersItem"]
 
@@ -2150,6 +2300,10 @@ ChatCompletionRequestMessages: TypeAlias = Sequence["InputChatMessage"]
 
 ChatCompletionRequestStreamOptions: TypeAlias = "InputChatCompletionRequestStreamOptions"
 
+ChatCompletionRequestWebSearchOptions: TypeAlias = Union[
+    None, "InputChatCompletionRequestWebSearchOptionsVariant1"
+]
+
 ChatCompletionRequestTools: TypeAlias = Sequence[
     Union[
         "InputChatCompletionRequestToolsItemVariant0", "InputChatCompletionRequestToolsItemVariant1"
@@ -2176,11 +2330,11 @@ ChatCompletionRequestMaxTokens: TypeAlias = Union[None, float]
 
 ChatCompletionRequestReasoningEffort: TypeAlias = Union[
     None,
-    Literal["none"],
-    Literal["minimal"],
     Literal["low"],
     Literal["medium"],
     Literal["high"],
+    Literal["none"],
+    Literal["minimal"],
     Literal["xhigh"],
     Literal["max"],
 ]
@@ -2216,6 +2370,7 @@ class ChatCompletionsOptions(CommonCallKeywordOptions, total=False):
 
     task_type: ChatCompletionRequestTaskType
     stream_options: ChatCompletionRequestStreamOptions
+    web_search_options: ChatCompletionRequestWebSearchOptions
     tools: ChatCompletionRequestTools
     tool_choice: ChatCompletionRequestToolChoice
     parallel_tool_calls: ChatCompletionRequestParallelToolCalls
@@ -2247,7 +2402,9 @@ GeminiRequestSysteminstruction: TypeAlias = "InputGeminiRequestSysteminstruction
 
 GeminiRequestGenerationconfig: TypeAlias = "InputGeminiGenerationConfig"
 
-GeminiRequestTools: TypeAlias = Sequence["InputGeminiRequestToolsItem"]
+GeminiRequestTools: TypeAlias = Sequence[
+    Union["InputGeminiRequestToolsItemVariant0", "InputGeminiRequestToolsItemVariant1"]
+]
 
 GeminiRequestToolconfig: TypeAlias = "InputGeminiRequestToolconfig"
 

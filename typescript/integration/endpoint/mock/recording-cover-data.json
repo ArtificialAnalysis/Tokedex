@@ -2206,6 +2206,24 @@
         [
           "chat.completions",
           "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.openai.chat-completions.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.reasoning-off-by-default.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
           "behavior.openai.chat-completions.streaming.v1",
           {}
         ],
@@ -2237,7 +2255,7 @@
           "chat.completions",
           "openai.chat-completions.create",
           "basic-response",
-          {}
+          { "reasoning.effort": { "state": "explicit", "value": "none" } }
         ]
       ]
     },
@@ -3801,12 +3819,6 @@
           "openai.chat-completions.create",
           "behavior.openai.chat-completions.custom-roundtrip.v1",
           {}
-        ],
-        [
-          "chat.completions",
-          "openai.chat-completions.create",
-          "basic-response",
-          { "reasoning.effort": { "state": "explicit", "value": "high" } }
         ]
       ]
     },
@@ -4175,6 +4187,21 @@
     {
       "witness": {
         "dialect": "openai.chat-completions",
+        "model": "qwen3.6-plus",
+        "provider": "alibaba"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "openai.chat-completions.create",
+          "behavior.chat.disable-thinking-switch.v1",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "openai.chat-completions",
         "model": "deepseek-ai/DeepSeek-R1-0528",
         "provider": "deepinfra"
       },
@@ -4273,21 +4300,6 @@
           "behavior.chat.unfenced-tool-calls.v1",
           {}
         ],
-        [
-          "chat.completions",
-          "openai.chat-completions.create",
-          "basic-response",
-          {}
-        ]
-      ]
-    },
-    {
-      "witness": {
-        "dialect": "openai.chat-completions",
-        "model": "qwen3.6-plus",
-        "provider": "alibaba"
-      },
-      "atoms": [
         [
           "chat.completions",
           "openai.chat-completions.create",

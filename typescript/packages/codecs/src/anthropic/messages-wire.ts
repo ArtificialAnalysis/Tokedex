@@ -15,6 +15,7 @@ export interface AnthropicMessagesWire {
   readonly disabledThinking: 'accepted' | 'refused' | 'absent';
   /** Sent when the request names no thinking mode; absent leaves the provider default. */
   readonly omittedReasoning?: 'adaptive' | undefined;
+  readonly webSearchClient?: 'cli' | undefined;
   /**
    * Ignored: taken but not honoured, sent unchanged and the loss reported.
    * Refused: the upstream refuses a forced choice (`tool` or `any`), so a

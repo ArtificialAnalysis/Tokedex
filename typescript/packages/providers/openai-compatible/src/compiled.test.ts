@@ -293,12 +293,12 @@ describe('compiled OpenAI-compatible client', () => {
   });
 
   it('encodes disabled reasoning with the switch bound by the selected operation', async () => {
-    const send = async (bound: boolean, effort?: 'none' | 'medium') => {
+    const send = async (bound: boolean | 'default', effort?: 'none' | 'medium') => {
       const wires: Record<string, unknown>[] = [];
       const provider = createCompiledOpenAiCompatibleClient({
         providerId: 'fixture', baseUrl: 'https://host.test', requestGuard: () => {},
         authorize: staticRequestAuthorizer({ type: 'bearer', header: 'Authorization' }, () => 'test-placeholder'),
-        operation: { operationId: 'chat.completions', effectiveBehaviorBindings: bound ? [{ behaviorContractId: 'behavior.chat.disable-thinking-switch.v1' }] : [] },
+        operation: { operationId: 'chat.completions', effectiveBehaviorBindings: bound ? [{ behaviorContractId: bound === 'default' ? 'behavior.chat.reasoning-off-by-default.v1' : 'behavior.chat.disable-thinking-switch.v1' }] : [] },
         fetch: async (_input, init) => {
           wires.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
           return json(completion({ content: 'done' }));
@@ -311,6 +311,7 @@ describe('compiled OpenAI-compatible client', () => {
     assert.deepEqual(await send(true), [undefined, undefined]);
     assert.deepEqual(await send(true, 'medium'), [undefined, 'medium']);
     assert.deepEqual(await send(false, 'none'), [undefined, 'none']);
+    assert.deepEqual(await send('default', 'none'), [undefined, undefined]);
   });
 
   it('sends one call a turn only for an operation that binds it', async () => {

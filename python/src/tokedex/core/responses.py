@@ -30,6 +30,7 @@ from tokedex.core.errors import (
     ProviderErrorData,
     RouterError,
     ServerError,
+    materialize_router_error,
 )
 from tokedex.core.ir import (
     CanonicalResponseRequest,
@@ -79,6 +80,9 @@ class ResponseCallOptions:
     continuation_session: ResponseContinuationSession | None = None
     route_policy: ResponseRouteSelectionPolicy | None = None
     commits_public_output: Callable[[ModelStreamEvent, dict[str, Any]], bool] | None = None
+    # Classifies a provider's stream error event that arrives before anything is
+    # committed, from the error its dialect decoded; otherwise a server error.
+    classify_stream_failure: Callable[[dict[str, Any]], dict[str, Any] | None] | None = None
     raw_event_budget_bytes: int = 1024 * 1024
     on_raw_events_truncated: Callable[[], None] | None = None
     tags: Sequence[str] | None = None
@@ -493,6 +497,25 @@ async def stream_response(
                             await _deployment_selected(router, route, options)
                             selection_reported = True
                     trusted = False
+                    if (
+                        not committed
+                        and isinstance(event.event, CanonicalStreamEvent)
+                        and event.event.type == "error"
+                    ):
+                        # A provider error event before anything reached the caller is the
+                        # provider's error, not output, so retry and failover apply to it.
+                        detail = event.event.error or {}
+                        provider_boundary = True
+                        fields: dict[str, Any] = {
+                            "subkind": "ServerError",
+                            "provider": route.provider.name,
+                            "model": route.model,
+                            "message": detail.get("message", "provider response failed"),
+                            **({"provider_code": detail["code"]} if "code" in detail else {}),
+                        }
+                        if options.classify_stream_failure is not None:
+                            fields.update(options.classify_stream_failure(detail) or {})
+                        raise materialize_router_error(ProviderErrorData(**fields))
                     visible = (
                         options.commits_public_output is None
                         or options.commits_public_output(

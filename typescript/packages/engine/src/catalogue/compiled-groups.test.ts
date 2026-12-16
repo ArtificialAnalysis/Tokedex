@@ -5961,6 +5961,38 @@ describe('compiled sibling reasoning bindings', () => {
     assert.deepEqual(seen.at(-1)!.reasoning, { effort: 'high' });
     assert.deepEqual(decisions.at(-1)!.degradations.map(({ code, path, action, source, target }) => ({ code, path, action, source, target })),
       [{ code: rule.resultContract.reportCode, path: '$.reasoning.budgetTokens', action: 'approximate', source: '3000', target: 'high' }]);
+    const changes = decisions[0]!.degradations;
+    assert.deepEqual(changes[0]?.reasoning, { requested: budgeted.reasoning, effective: { effort: 'high' } });
+    const count = await engine.countTokens(ADDRESS, { ...budgeted, fidelity: 'best_effort' }, {
+      ...executionContext(), onFidelityDecision: (decision) => { decisions.push(decision); },
+    });
+    assert.equal(count.estimated, true);
+    assert.deepEqual(decisions.map((decision) => decision.degradations), [changes, changes]);
+
+    // Refuse the rounded level during analysis. Only the sibling accepting
+    // the original budget can count it or supply the winning report.
+    const analyzed: CanonicalResponseRequest['reasoning'][] = [];
+    const fallback = new CompiledGroupEngine(source, options(source, ({ deployment }) => ({
+      ...provider(() => ({ kind: 'success' })),
+      analyzeRequest: (request, policy = 'strict') => {
+        analyzed.push(request.reasoning);
+        const exact = deployment.deploymentId === 'exact-sibling';
+        return { policy, fidelity: exact ? 'native' : 'unsupported', features: new Set(), degradations: [],
+          issues: exact ? [] : [{ path: '$.reasoning.effort', feature: 'level', fidelity: 'unsupported' }] };
+      },
+      async countInputTokens(request) {
+        assert.deepEqual(request.reasoning, budgeted.reasoning);
+        return 17;
+      },
+    }), adapters), enginePorts());
+    const selected: FidelityDecision[] = [];
+    const served = await fallback.countTokens(ADDRESS, { ...budgeted, fidelity: 'best_effort' }, {
+      ...executionContext(), onFidelityDecision: (decision) => { selected.push(decision); },
+    });
+    assert.equal(served.inputTokens, 17);
+    assert.deepEqual(analyzed[0], { effort: 'high' });
+    assert.deepEqual(analyzed.at(-1), budgeted.reasoning);
+    assert.deepEqual(selected.map((decision) => decision.degradations), [[]]);
   });
 
   describe('stop sequences on a member whose route refuses them', () => {
@@ -6097,7 +6129,7 @@ describe('compiled sibling reasoning bindings', () => {
 
 
 
-  it('omitted default effort never resurrects an explicit client effort dropped by reviewed admission', async () => {
+  it('an explicit off refusal does not prevent a reused request from selecting its default after omission', async () => {
     const { source, adapters } = defaultEffortFixture('drop');
     const seen: CanonicalResponseRequest[] = [];
     const engine = new CompiledGroupEngine(source, options(source, () => {
@@ -6105,8 +6137,8 @@ describe('compiled sibling reasoning bindings', () => {
       return { ...client, invoke: async (request, context) => { seen.push(request); return client.invoke!(request, context); } };
     }, adapters), enginePorts());
     const reused: Omit<CanonicalResponseRequest, 'reasoning'> & { reasoning?: NonNullable<CanonicalResponseRequest['reasoning']> } = { ...REQUEST, fidelity: 'best_effort', reasoning: { effort: 'none' } };
-    await engine.respond(ADDRESS, reused, executionContext());
-    assert.equal(seen.at(-1)!.reasoning?.effort, undefined);
+    await assert.rejects(engine.respond(ADDRESS, reused, executionContext()), /reasoning.effort/);
+    assert.equal(seen.length, 0);
     delete reused.reasoning;
     await engine.respond(ADDRESS, reused, executionContext());
     assert.equal(seen.at(-1)!.reasoning?.effort, 'high', 'original client objects must not retain provenance from a previous call');

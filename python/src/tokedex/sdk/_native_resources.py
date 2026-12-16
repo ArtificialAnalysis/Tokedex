@@ -1384,6 +1384,8 @@ class AsyncChatCompletionsResource(NativeResource[ChatCompletion, ChatCompletion
         on_served: Callable[[Served], Any] | None | NotGiven = NOT_GIVEN,
         task_type: request_types.ChatCompletionRequestTaskType | NotGiven = NOT_GIVEN,
         stream_options: request_types.ChatCompletionRequestStreamOptions | NotGiven = NOT_GIVEN,
+        web_search_options: request_types.ChatCompletionRequestWebSearchOptions
+        | NotGiven = NOT_GIVEN,
         tools: request_types.ChatCompletionRequestTools | NotGiven = NOT_GIVEN,
         tool_choice: request_types.ChatCompletionRequestToolChoice | NotGiven = NOT_GIVEN,
         parallel_tool_calls: request_types.ChatCompletionRequestParallelToolCalls
@@ -1421,6 +1423,7 @@ class AsyncChatCompletionsResource(NativeResource[ChatCompletion, ChatCompletion
             on_served=on_served,
             task_type=task_type,
             stream_options=stream_options,
+            web_search_options=web_search_options,
             tools=tools,
             tool_choice=tool_choice,
             parallel_tool_calls=parallel_tool_calls,
@@ -1464,6 +1467,8 @@ class AsyncChatCompletionsResource(NativeResource[ChatCompletion, ChatCompletion
         on_served: Callable[[Served], Any] | None | NotGiven = NOT_GIVEN,
         task_type: request_types.ChatCompletionRequestTaskType | NotGiven = NOT_GIVEN,
         stream_options: request_types.ChatCompletionRequestStreamOptions | NotGiven = NOT_GIVEN,
+        web_search_options: request_types.ChatCompletionRequestWebSearchOptions
+        | NotGiven = NOT_GIVEN,
         tools: request_types.ChatCompletionRequestTools | NotGiven = NOT_GIVEN,
         tool_choice: request_types.ChatCompletionRequestToolChoice | NotGiven = NOT_GIVEN,
         parallel_tool_calls: request_types.ChatCompletionRequestParallelToolCalls
@@ -1501,6 +1506,7 @@ class AsyncChatCompletionsResource(NativeResource[ChatCompletion, ChatCompletion
             on_served=on_served,
             task_type=task_type,
             stream_options=stream_options,
+            web_search_options=web_search_options,
             tools=tools,
             tool_choice=tool_choice,
             parallel_tool_calls=parallel_tool_calls,
@@ -1580,6 +1586,8 @@ class ChatCompletionsResource:
         on_served: Callable[[Served], Any] | None | NotGiven = NOT_GIVEN,
         task_type: request_types.ChatCompletionRequestTaskType | NotGiven = NOT_GIVEN,
         stream_options: request_types.ChatCompletionRequestStreamOptions | NotGiven = NOT_GIVEN,
+        web_search_options: request_types.ChatCompletionRequestWebSearchOptions
+        | NotGiven = NOT_GIVEN,
         tools: request_types.ChatCompletionRequestTools | NotGiven = NOT_GIVEN,
         tool_choice: request_types.ChatCompletionRequestToolChoice | NotGiven = NOT_GIVEN,
         parallel_tool_calls: request_types.ChatCompletionRequestParallelToolCalls
@@ -1619,6 +1627,7 @@ class ChatCompletionsResource:
                 on_served=on_served,
                 task_type=task_type,
                 stream_options=stream_options,
+                web_search_options=web_search_options,
                 tools=tools,
                 tool_choice=tool_choice,
                 parallel_tool_calls=parallel_tool_calls,
@@ -1667,6 +1676,8 @@ class ChatCompletionsResource:
         on_served: Callable[[Served], Any] | None | NotGiven = NOT_GIVEN,
         task_type: request_types.ChatCompletionRequestTaskType | NotGiven = NOT_GIVEN,
         stream_options: request_types.ChatCompletionRequestStreamOptions | NotGiven = NOT_GIVEN,
+        web_search_options: request_types.ChatCompletionRequestWebSearchOptions
+        | NotGiven = NOT_GIVEN,
         tools: request_types.ChatCompletionRequestTools | NotGiven = NOT_GIVEN,
         tool_choice: request_types.ChatCompletionRequestToolChoice | NotGiven = NOT_GIVEN,
         parallel_tool_calls: request_types.ChatCompletionRequestParallelToolCalls
@@ -1706,6 +1717,7 @@ class ChatCompletionsResource:
                 on_served=on_served,
                 task_type=task_type,
                 stream_options=stream_options,
+                web_search_options=web_search_options,
                 tools=tools,
                 tool_choice=tool_choice,
                 parallel_tool_calls=parallel_tool_calls,

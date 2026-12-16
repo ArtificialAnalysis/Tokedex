@@ -182,6 +182,62 @@ function routingCases(): RoutingCases {
     }, false, [hosts(multi)[0], hosts(multi)[0]], (run) => assert.match(outcomeText(run), /unavailable|503/iu));
   }
 
+  // A provider stream that is only an error event, before anything reached the caller, is the provider's
+  // error: the walk moves on as it would on the same HTTP error, and a lone member's caller gets what that
+  // HTTP error would give. Each in-band error has an HTTP twin case: the same envelope at its documented status.
+  const errorStream = (data: any): any => ({ text: `event: error\ndata: ${JSON.stringify({ type: 'error', ...data })}\n\n` });
+  const anthropicError = (type: string, message: string): any => errorStream({ error: { type, message } });
+  const anthropicHttp = (status: number, type: string, message: string): any => ({ status, json: { type: 'error', error: { type, message } } });
+  const messagesHosted = select(messages, (g, ds) => g.operation.providerDialectId === messages && g.routing.whenUnavailableGroupId === undefined
+    && new Set(ds.map((d) => d.providerId)).size >= 2);
+  const streamOf = (model: string): any => ({ operation: 'messages.stream', input: { model, messages: [{ role: 'user', content: 'Ready?' }], max_tokens: 64 } });
+  const errorWalk = alias(messagesHosted, 'stream-error-walk', { maxTotalNativeAttempts: 2 });
+  const errorAlone = alias(messagesHosted, 'stream-error-alone', { maxTotalNativeAttempts: 1 });
+  scenario('a stream that is only a provider error event moves to the next member', {
+    ...streamOf(errorWalk.publicModelId), fixtures: [anthropicError('overloaded_error', 'Overloaded'), success(messagesHosted, 1, true)],
+  }, true, hosts(messagesHosted).slice(0, 2));
+  scenario('a stream that is only a billing error event moves to the next member, as an HTTP 402 does', {
+    ...streamOf(errorWalk.publicModelId), fixtures: [anthropicError('billing_error', 'Your credit balance is too low'), success(messagesHosted, 1, true)],
+  }, true, hosts(messagesHosted).slice(0, 2));
+  scenario('a member\'s HTTP 402 billing error moves to the next member', {
+    ...streamOf(errorWalk.publicModelId), fixtures: [anthropicHttp(402, 'billing_error', 'Your credit balance is too low'), success(messagesHosted, 1, true)],
+  }, true, hosts(messagesHosted).slice(0, 2));
+  const lone = (name: string, fixture: any, status: number, providerSubkind: string): void => scenario(name, {
+    ...streamOf(errorAlone.publicModelId), fixtures: [fixture],
+  }, false, hosts(messagesHosted).slice(0, 1), (run) => assert.equal(refusedWith(run), status, outcomeText(run)), { errorStatus: status, providerSubkind });
+  lone('a lone member\'s overloaded error event is answered as its HTTP 529 would be', anthropicError('overloaded_error', 'Overloaded'), 503, 'ServiceUnavailable');
+  lone('a lone member\'s HTTP 529 overloaded error', anthropicHttp(529, 'overloaded_error', 'Overloaded'), 503, 'ServiceUnavailable');
+  lone('a lone member\'s rate limit error event is answered as its HTTP 429 would be', anthropicError('rate_limit_error', 'Slow down'), 429, 'RateLimit');
+  lone('a lone member\'s HTTP 429 rate limit error', anthropicHttp(429, 'rate_limit_error', 'Slow down'), 429, 'RateLimit');
+  lone('a lone member\'s billing error event is answered as its HTTP 402 would be', anthropicError('billing_error', 'Your credit balance is too low'), 502, 'BadRequest');
+  lone('a lone member\'s HTTP 402 billing error', anthropicHttp(402, 'billing_error', 'Your credit balance is too low'), 502, 'BadRequest');
+  lone('a lone member\'s timeout error event is answered as its HTTP 504 would be', anthropicError('timeout_error', 'Request timed out'), 503, 'ServerError');
+  lone('a lone member\'s HTTP 504 timeout error', anthropicHttp(504, 'timeout_error', 'Request timed out'), 503, 'ServerError');
+  const responsesHosted = select(responses, (g) => g.operation.providerDialectId === responses && g.routing.whenUnavailableGroupId === undefined);
+  const responsesAlone = alias(responsesHosted, 'responses-stream-error-alone', { maxTotalNativeAttempts: 1 });
+  for (const [label, store] of [['', false], [' with store left out', undefined], [' with store true', true]] as const) {
+    scenario(`a lone Responses member's error event is the provider's error, not a refusal${label}`, {
+      operation: 'responses.stream', input: { model: responsesAlone.publicModelId, input: 'Hello', ...(store === undefined ? {} : { store }) },
+      fixtures: [errorStream({ code: 'server_error', message: 'The server had an error', param: null, sequence_number: 0 })],
+    }, false, hosts(responsesHosted).slice(0, 1), (run) => assert.equal(refusedWith(run), 503, outcomeText(run)), { errorStatus: 503, providerSubkind: 'ServerError' });
+  }
+  // OpenAI's SDKs type a stream error's code as string | null: a null code moves on as a string code does.
+  // Every shipped Responses Group on two providers needs a tenant slot, so the walk is a fallback to a sibling Group.
+  const [responsesHost] = hosts(responsesHosted);
+  const responsesFirst = alias(responsesHosted, 'responses-error-first', { routingStrategyRef: SINGLE_STRATEGY, maxTotalNativeAttempts: 1, maxRequestNativeAttempts: 2,
+    fallbackRules: [{ failureClassId: 'provider-unavailable', fallbackGroupIds: ['fixture-responses-error-second'] }] });
+  alias(responsesHosted, 'responses-error-second', { routingStrategyRef: SINGLE_STRATEGY, maxTotalNativeAttempts: 1 });
+  for (const [label, code] of [['a null code', null], ['a string code', 'server_error']] as const) {
+    scenario(`a Responses stream that is only an error event with ${label} moves to the fallback Group`, {
+      operation: 'responses.stream', input: { model: responsesFirst.publicModelId, input: 'Hello', store: false },
+      fixtures: [errorStream({ code, message: 'The server had an error', param: null, sequence_number: 0 }), success(responsesHosted, 0, true)],
+    }, true, [responsesHost, responsesHost]);
+  }
+  scenario('a lone Responses member\'s error event with a null code is the provider\'s error, not a refusal', {
+    operation: 'responses.stream', input: { model: responsesAlone.publicModelId, input: 'Hello', store: false },
+    fixtures: [errorStream({ code: null, message: 'The server had an error', param: null, sequence_number: 0 })],
+  }, false, hosts(responsesHosted).slice(0, 1), (run) => assert.equal(refusedWith(run), 503, outcomeText(run)), { errorStatus: 503, providerSubkind: 'ServerError' });
+
   // A caller's provider order: curl sends the header, the SDKs the option, naming the same providers.
   const ordering = (order: readonly string[]): any => ({ nativeHeaders: { 'x-tokedex-provider-order': order.join(', ') }, providerOrder: order });
   const followUp = alias(multi, 'follow-up', { maxTotalNativeAttempts: 2 });

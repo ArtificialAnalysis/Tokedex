@@ -1,7 +1,7 @@
 {
   "authoring": {
     "catalogue": {
-      "contentDigest": "sha256:064725c9a0251a1e677c85abdc97b4a8c182f2bc75cace7f3cbe2a0ca3e0bef0",
+      "contentDigest": "sha256:c43db784cb76ef860cf9dbe10422d9cb58633a762d66e323f4705954378fead9",
       "endpoints": [
         {
           "contextWindowTokens": 1000000,
@@ -131,6 +131,19 @@
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
+                  "parameterBindings": []
                 }
               ],
               "degradationIds": [
@@ -194,6 +207,19 @@
                 },
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
                   "parameterBindings": []
                 }
               ],
@@ -372,6 +398,19 @@
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
+                  "parameterBindings": []
                 }
               ],
               "degradationIds": [
@@ -435,6 +474,19 @@
                 },
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
                   "parameterBindings": []
                 }
               ],
@@ -566,7 +618,8 @@
               "midConversationSystem": "absent",
               "outputEffort": "accepted",
               "parallelToolUse": "ignored",
-              "thinkingBlock": "accepted"
+              "thinkingBlock": "accepted",
+              "webSearchClient": "cli"
             }
           },
           "nativeBatch": {
@@ -646,7 +699,10 @@
                 "approximate-adaptive-thinking-manual-budget",
                 "approximate-reasoning-effort-manual-budget",
                 "omit-thinking-budget-beside-effort",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "translate-cached-web-search",
+                "translate-hosted-web-search",
+                "translate-hosted-web-search-explicit"
               ],
               "hostDefaultReasoningEffort": "high",
               "nativeOperationId": "anthropic.messages.create",
@@ -8714,6 +8770,19 @@
                 },
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.celeris.celeris-1.chat.reasoning-off.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.reasoning-off-by-default.v1",
                   "parameterBindings": []
                 }
               ],
@@ -39700,17 +39769,17 @@
           "providerId": "zai"
         }
       ],
-      "revision": "sha256:69ca640d29bc97361a576b16abad0b2d966992d2c3244f64754ba0c1b1724143",
+      "revision": "sha256:b3da03e43ef5f079e21033fe4642e3e29242eb2bdd98a06f00cb15ff875f8063",
       "revisionInputs": {
         "generatorContractVersion": "provider-catalogue-generator.v1",
         "kind": "source-projection",
         "selectorDigest": "sha256:f730a7cacd4c4a06915520f0ee8d3650b112b9859caf99769caaeefac95abc51",
-        "sourceSnapshotDigest": "sha256:4a427240e0d178e3b44cdb8d670cf076047780e9448e8578ccb4b0b927031dba"
+        "sourceSnapshotDigest": "sha256:7a36fa6d7fa261b631e2d11adcfa62e503d52692372a3ca49284c254d4596eea"
       },
       "schemaVersion": "catalogue.v1"
     },
     "tenantConfiguration": {
-      "contentDigest": "sha256:af253066d6cc94fb2d606d47832daea87606035d6fa22699241f4a183263eeef",
+      "contentDigest": "sha256:403cb302e776c560c80ba1ed69c5950ceaea80124441bdd8ebd9eb006f18e89d",
       "deploymentGroups": [
         {
           "behaviorSelections": [
@@ -63635,6 +63704,15 @@
                   "parameterId": "control.honoring"
                 }
               ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.celeris.celeris-1.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             }
           ],
           "clientDialectId": "openai.chat-completions",
@@ -63689,6 +63767,15 @@
                   "parameterId": "control.honoring"
                 }
               ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.celeris.celeris-1.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             }
           ],
           "clientDialectId": "anthropic.messages",
@@ -63741,6 +63828,15 @@
                 {
                   "parameterDomainId": "domain.control.honoring.exact.v1",
                   "parameterId": "control.honoring"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.celeris.celeris-1.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
                 }
               ]
             },
@@ -64741,6 +64837,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             }
           ],
           "clientDialectId": "openai.chat-completions",
@@ -64786,6 +64891,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             }
           ],
           "clientDialectId": "anthropic.messages",
@@ -64831,6 +64945,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
@@ -64881,6 +65004,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             }
           ],
           "clientDialectId": "openai.chat-completions",
@@ -64926,6 +65058,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             }
           ],
           "clientDialectId": "anthropic.messages",
@@ -64971,6 +65112,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
@@ -65021,6 +65171,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             }
           ],
           "clientDialectId": "openai.chat-completions",
@@ -65066,6 +65225,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             }
           ],
           "clientDialectId": "anthropic.messages",
@@ -65111,6 +65279,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
@@ -65161,6 +65338,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             }
           ],
           "clientDialectId": "openai.chat-completions",
@@ -65206,6 +65392,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             }
           ],
           "clientDialectId": "anthropic.messages",
@@ -65251,6 +65446,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
@@ -78511,6 +78715,15 @@
               "parameterBindings": []
             },
             {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.azure.kimi-k2-5.chat.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
+            },
+            {
               "behaviorContractId": "behavior.chat.image-input.v1",
               "parameterBindings": []
             }
@@ -78561,6 +78774,15 @@
               "parameterBindings": []
             },
             {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.azure.kimi-k2-5.chat.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
+            },
+            {
               "behaviorContractId": "behavior.chat.image-input.v1",
               "parameterBindings": []
             }
@@ -78609,6 +78831,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.azure.kimi-k2-5.chat.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
@@ -86176,6 +86407,19 @@
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
+                  "parameterBindings": []
                 }
               ],
               "operationId": "chat.completions"
@@ -86218,6 +86462,19 @@
                 },
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
                   "parameterBindings": []
                 }
               ],
@@ -86354,6 +86611,19 @@
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
+                  "parameterBindings": []
                 }
               ],
               "operationId": "chat.completions"
@@ -86396,6 +86666,19 @@
                 },
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
                   "parameterBindings": []
                 }
               ],
@@ -86554,7 +86837,7 @@
           "deploymentId": "alibaba-messages--qwen4-35b-a3b--default",
           "enabled": true,
           "endpointId": "alibaba-messages--qwen4-35b-a3b",
-          "fidelityPolicyId": "alibaba-messages-reviewed-acab952feaccb2fd5f21d7d1a7ae38ed1c0bb0593004776559b2683749b4bfc3-approximations-reviewed-chat-custom",
+          "fidelityPolicyId": "alibaba-messages-reviewed-acab952feaccb2fd5f21d7d1a7ae38ed1c0bb0593004776559b2683749b4bfc3-approximations-reviewed-chat-custom-live-search",
           "limits": {
             "maxNativeAttempts": 1
           },
@@ -92605,6 +92888,19 @@
                 },
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.celeris.celeris-1.chat.reasoning-off.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.reasoning-off-by-default.v1",
                   "parameterBindings": []
                 }
               ],
@@ -121265,6 +121561,53 @@
           "operationApprovals": [
             {
               "approvedDegradationIds": [
+                "drop-reasoning-summary",
+                "flatten-tool-namespace",
+                "hoist-non-leading-instruction",
+                "drop-unbound-reasoning-effort",
+                "custom-tool-as-string-function",
+                "drop-foreign-reasoning-replay",
+                "forward-unhonoured-parallel-false",
+                "translate-cached-web-search",
+                "translate-hosted-web-search"
+              ],
+              "clientDialectId": "openai.responses",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "drop-foreign-reasoning-replay",
+                "forward-unhonoured-parallel-false",
+                "hoist-non-leading-instruction",
+                "omit-thinking-budget-beside-effort",
+                "translate-hosted-web-search"
+              ],
+              "clientDialectId": "anthropic.messages",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "forward-unhonoured-parallel-false",
+                "drop-foreign-reasoning-replay",
+                "custom-tool-as-string-function",
+                "translate-hosted-web-search"
+              ],
+              "clientDialectId": "openai.chat-completions",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            }
+          ],
+          "policyId": "alibaba-messages-reviewed-acab952feaccb2fd5f21d7d1a7ae38ed1c0bb0593004776559b2683749b4bfc3-approximations-reviewed-chat-custom-live-search",
+          "policyVersion": "fidelity-admission-policy.v1"
+        },
+        {
+          "defaultMode": "best_effort",
+          "mode": "best_effort",
+          "operationApprovals": [
+            {
+              "approvedDegradationIds": [
                 "flatten-tool-namespace",
                 "drop-prompt-cache-hint",
                 "drop-unbound-reasoning-effort",
@@ -125924,9 +126267,9 @@
           "providerTenantId": "zai-default"
         }
       ],
-      "revision": "sha256:a82e6a812091d82daa15b2b3377853dbc89eb935144c165b31572a90e78a6d14",
+      "revision": "sha256:69aae4741c7a0fdb8b96e1d1190f4a1fdb1603ea276aa27caa9fa6b7e8a388a3",
       "revisionInputs": {
-        "authorityRevision": "sha256:4a427240e0d178e3b44cdb8d670cf076047780e9448e8578ccb4b0b927031dba"
+        "authorityRevision": "sha256:7a36fa6d7fa261b631e2d11adcfa62e503d52692372a3ca49284c254d4596eea"
       },
       "schemaVersion": "tenant-configuration.v1",
       "tenantId": "production"
@@ -125962,6 +126305,7 @@
         "behavior.chat.leading-system-message.v1",
         "behavior.chat.omit-blank-tool-reasoning.v1",
         "behavior.chat.original-image-detail.v1",
+        "behavior.chat.reasoning-off-by-default.v1",
         "behavior.chat.reasoning-output-observation.v1",
         "behavior.chat.single-call-turns.v1",
         "behavior.chat.tool-call-format-instruction.v1",
@@ -126020,6 +126364,7 @@
         "responses.tools.required-choice"
       ],
       "parameterDomainIds": [
+        "domain.alibaba.chat.reasoning-off.v1",
         "domain.alibaba.qwen3.7-plus.chat.reasoning-effort.v1",
         "domain.alibaba.qwen4-35b-a3b.reasoning-effort.v1",
         "domain.alibaba.qwen4-35b-a3b.reasoning-mode.v1",
@@ -126131,6 +126476,7 @@
         "domain.baseten.muse-spark-open.chat.reasoning-effort.v1",
         "domain.baseten.reflection-beam.chat.reasoning-effort.v1",
         "domain.bitdeer.glm-5-3.chat.reasoning-effort.v1",
+        "domain.celeris.celeris-1.chat.reasoning-off.v1",
         "domain.cerebras.gpt-oss-120b.chat.reasoning-effort.v1",
         "domain.chat.observation.final.explicit.output.ceiling.v1",
         "domain.chat.observation.final.omitted.output.ceiling.v1",
@@ -126418,7 +126764,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:2e290cfeccb46591df9daab8877ee805b588fe417169ca2ca5dccfcf540dbe6a",
+    "contentDigest": "sha256:0ecebac8047a26e7fd557e7e0f0be6e0550a489f539074859df7e92d6bfc6186",
     "deploymentGroups": [
       {
         "canonicalModelId": "reviewed-release:agnes-2-5-pro",
@@ -126979,6 +127325,7 @@
         "canonicalModelId": "aa-release:qwen3-6-plus",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
@@ -127003,6 +127350,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -127064,6 +127420,7 @@
         "canonicalModelId": "aa-release:qwen3-6-plus",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
@@ -127088,6 +127445,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -127259,6 +127625,7 @@
         "canonicalModelId": "aa-release:qwen3-6-plus",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.custom-roundtrip",
           "tools.function-roundtrip"
@@ -127288,6 +127655,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -127399,6 +127775,7 @@
         "canonicalModelId": "aa-release:qwen3-7-max",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
@@ -127423,6 +127800,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -127484,6 +127870,7 @@
         "canonicalModelId": "aa-release:qwen3-7-max",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
@@ -127508,6 +127895,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -127679,6 +128075,7 @@
         "canonicalModelId": "aa-release:qwen3-7-max",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.custom-roundtrip",
           "tools.function-roundtrip"
@@ -127708,6 +128105,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -128390,6 +128796,7 @@
         "canonicalModelId": "aa-release:qwen3-8-flash-next",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
@@ -128414,6 +128821,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -128475,6 +128891,7 @@
         "canonicalModelId": "aa-release:qwen3-8-flash-next",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
@@ -128499,6 +128916,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -128670,6 +129096,7 @@
         "canonicalModelId": "aa-release:qwen3-8-flash-next",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.custom-roundtrip",
           "tools.function-roundtrip"
@@ -128699,6 +129126,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -128810,6 +129246,7 @@
         "canonicalModelId": "aa-release:qwen3-8-max",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
@@ -128834,6 +129271,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -128895,6 +129341,7 @@
         "canonicalModelId": "aa-release:qwen3-8-max",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
@@ -128919,6 +129366,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -129090,6 +129546,7 @@
         "canonicalModelId": "aa-release:qwen3-8-max",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.custom-roundtrip",
           "tools.function-roundtrip"
@@ -129119,6 +129576,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -129298,6 +129764,11 @@
                 "forward-unhonoured-parallel-false",
                 "openai.chat-completions",
                 "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search",
+                "openai.chat-completions",
+                "fidelity-report-header"
               ]
             ],
             "requestModes": [
@@ -129319,6 +129790,11 @@
             ],
             [
               "forward-unhonoured-parallel-false",
+              "openai.chat-completions",
+              "fidelity-report-header"
+            ],
+            [
+              "translate-hosted-web-search",
               "openai.chat-completions",
               "fidelity-report-header"
             ]
@@ -129447,6 +129923,11 @@
                 "omit-thinking-budget-beside-effort",
                 "anthropic.messages",
                 "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search",
+                "anthropic.messages",
+                "fidelity-report-header"
               ]
             ],
             "requestModes": [
@@ -129478,6 +129959,11 @@
             ],
             [
               "omit-thinking-budget-beside-effort",
+              "anthropic.messages",
+              "fidelity-report-header"
+            ],
+            [
+              "translate-hosted-web-search",
               "anthropic.messages",
               "fidelity-report-header"
             ]
@@ -129626,6 +130112,16 @@
                 "hoist-non-leading-instruction",
                 "openai.responses",
                 "fidelity-report-header"
+              ],
+              [
+                "translate-cached-web-search",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search",
+                "openai.responses",
+                "fidelity-report-header"
               ]
             ],
             "requestModes": [
@@ -129672,6 +130168,16 @@
             ],
             [
               "hoist-non-leading-instruction",
+              "openai.responses",
+              "fidelity-report-header"
+            ],
+            [
+              "translate-cached-web-search",
+              "openai.responses",
+              "fidelity-report-header"
+            ],
+            [
+              "translate-hosted-web-search",
               "openai.responses",
               "fidelity-report-header"
             ]
@@ -145869,6 +146375,7 @@
         "capabilities": [
           "conversation.history",
           "input.image",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
@@ -145898,6 +146405,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.azure.kimi-k2-5.chat.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -145970,6 +146486,7 @@
         "capabilities": [
           "conversation.history",
           "input.image",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip"
         ],
@@ -145999,6 +146516,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.azure.kimi-k2-5.chat.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -146181,6 +146707,7 @@
         "capabilities": [
           "conversation.history",
           "input.image",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.custom-roundtrip",
           "tools.function-roundtrip"
@@ -146215,6 +146742,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.azure.kimi-k2-5.chat.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -148226,6 +148762,7 @@
         "canonicalModelId": "aa-release:celeris-1",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip",
           "tools.parallel-calls-disabled"
@@ -148251,6 +148788,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.celeris.celeris-1.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -148321,6 +148867,7 @@
         "canonicalModelId": "aa-release:celeris-1",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.function-roundtrip",
           "tools.parallel-calls-disabled"
@@ -148346,6 +148893,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.celeris.celeris-1.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -148526,6 +149082,7 @@
         "canonicalModelId": "aa-release:celeris-1",
         "capabilities": [
           "conversation.history",
+          "reasoning.control",
           "streaming.lifecycle",
           "tools.custom-roundtrip",
           "tools.function-roundtrip",
@@ -148556,6 +149113,15 @@
             {
               "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
               "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.celeris.celeris-1.chat.reasoning-off.v1",
+                  "parameterId": "reasoning.effort"
+                }
+              ]
             },
             {
               "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -223828,6 +224394,10 @@
             "continuationPolicyId": "canonical-history",
             "effectiveBehaviorBindings": [
               {
+                "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
+                "parameterBindings": []
+              },
+              {
                 "behaviorContractId": "behavior.chat.history.v1",
                 "parameterBindings": []
               },
@@ -223838,6 +224408,15 @@
               {
                 "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
                 "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
               },
               {
                 "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -224112,6 +224691,10 @@
             "continuationPolicyId": "canonical-history",
             "effectiveBehaviorBindings": [
               {
+                "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
+                "parameterBindings": []
+              },
+              {
                 "behaviorContractId": "behavior.chat.history.v1",
                 "parameterBindings": []
               },
@@ -224122,6 +224705,15 @@
               {
                 "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
                 "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
               },
               {
                 "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -224709,6 +225301,10 @@
             "continuationPolicyId": "canonical-history",
             "effectiveBehaviorBindings": [
               {
+                "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
+                "parameterBindings": []
+              },
+              {
                 "behaviorContractId": "behavior.chat.history.v1",
                 "parameterBindings": []
               },
@@ -224719,6 +225315,15 @@
               {
                 "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
                 "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
               },
               {
                 "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -224992,6 +225597,10 @@
             "continuationPolicyId": "canonical-history",
             "effectiveBehaviorBindings": [
               {
+                "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
+                "parameterBindings": []
+              },
+              {
                 "behaviorContractId": "behavior.chat.history.v1",
                 "parameterBindings": []
               },
@@ -225002,6 +225611,15 @@
               {
                 "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
                 "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
               },
               {
                 "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -225564,7 +226182,8 @@
             "midConversationSystem": "absent",
             "outputEffort": "accepted",
             "parallelToolUse": "ignored",
-            "thinkingBlock": "accepted"
+            "thinkingBlock": "accepted",
+            "webSearchClient": "cli"
           }
         },
         "nativeBatch": {
@@ -225709,6 +226328,26 @@
                   "omit-thinking-budget-beside-effort",
                   "anthropic.messages",
                   "fidelity-report-header"
+                ],
+                [
+                  "translate-cached-web-search",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-hosted-web-search",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-hosted-web-search",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-hosted-web-search",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
                 ]
               ],
               "requestModes": [
@@ -225792,6 +226431,26 @@
               [
                 "omit-thinking-budget-beside-effort",
                 "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-cached-web-search",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search",
+                "openai.responses",
                 "fidelity-report-header"
               ]
             ],
@@ -249194,12 +249853,25 @@
                 "parameterBindings": []
               },
               {
+                "behaviorContractId": "behavior.chat.reasoning-off-by-default.v1",
+                "parameterBindings": []
+              },
+              {
                 "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
                 "parameterBindings": []
               },
               {
                 "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
                 "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.celeris.celeris-1.chat.reasoning-off.v1",
+                    "parameterId": "reasoning.effort"
+                  }
+                ]
               },
               {
                 "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
@@ -339355,28 +340027,28 @@
         ]
       }
     ],
-    "revision": "sha256:f3f07a86b034e599dbedd12b8dff08da66b121c5fc72410498a6e8ca309e99a3",
+    "revision": "sha256:adc1bcf97ef617cad7f5d7de7debdfa2903210531afbfee027ba6b383a5a6972",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:18226943a337c0c566984edc657e81e0ecd92b5a6cfdbba768a22ef5de7281bc",
+      "adapterRegistryDigest": "sha256:57db2d38fe66469485a36f51aaae62a0f5b0d11107a16df89bdddcca4358b9a7",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:7c2ca311b5352e25350533566772d02276d2fb4d7141f80ea913d76651f6f30b",
-        "revision": "sha256:e5f95b5b8435dd972087d1f445bee6c2c6f133e9a565b2f310ef66ef61f00434"
+        "contentDigest": "sha256:24c56078e0de0d4a9e96efd1e07030a69dd6d0cb15a0eaf670e4da2bd0a4b8e3",
+        "revision": "sha256:42e468fbc35f621f8e553d1a7ab9b4936c85a5a2fc0c1fd04243a5a08107914d"
       },
-      "catalogueDigest": "sha256:064725c9a0251a1e677c85abdc97b4a8c182f2bc75cace7f3cbe2a0ca3e0bef0",
+      "catalogueDigest": "sha256:c43db784cb76ef860cf9dbe10422d9cb58633a762d66e323f4705954378fead9",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "modelGroupStrategyRegistryDigest": "sha256:2041b38d780802753feb48aedca5e3698cd35b56d760a1b3808cda855b07f9ed",
-      "projectionContractRegistryDigest": "sha256:8baf72f5117e92e44f85d6c7323be2e391ad3f6eedb80a091e9bcacc50648a84",
-      "reviewedSourceDigest": "sha256:4a427240e0d178e3b44cdb8d670cf076047780e9448e8578ccb4b0b927031dba",
-      "routingStrategyRegistryDigest": "sha256:a434d9c1dcb937faa66ad36b6c0e3b555b4787ca48bd592d4593ad51094179e7",
+      "modelGroupStrategyRegistryDigest": "sha256:de047275436b86edc4503bd068bca2fbe34467244515757d7b1f51647ecef204",
+      "projectionContractRegistryDigest": "sha256:f7816bd284e48687ed4cd83f20df4fbcffbb1a1f527e786f981f2fc7a8617b7a",
+      "reviewedSourceDigest": "sha256:7a36fa6d7fa261b631e2d11adcfa62e503d52692372a3ca49284c254d4596eea",
+      "routingStrategyRegistryDigest": "sha256:2e1fa98a725e4594e494581ce384b1d78843a0d8abe3ab5aaa72e3790d75d9d8",
       "schemaContractVersion": "provider-configuration-schema.v1",
       "selectorDigest": "sha256:f730a7cacd4c4a06915520f0ee8d3650b112b9859caf99769caaeefac95abc51",
-      "tenantConfigurationDigest": "sha256:af253066d6cc94fb2d606d47832daea87606035d6fa22699241f4a183263eeef"
+      "tenantConfigurationDigest": "sha256:403cb302e776c560c80ba1ed69c5950ceaea80124441bdd8ebd9eb006f18e89d"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
   },
   "modelMetadata": {
-    "contentDigest": "sha256:1a61e8de8b088779dd02530c3a648f9ea9c51342432b2bdaa993b9b348c6138d",
+    "contentDigest": "sha256:19407a4d87a175d1958bc5c0a3d1ba474cb7e72eea889de7974e9ee8360fc999",
     "endpoints": [
       {
         "endpointId": "agnes-ng-chat-completions--agnes-2.5-pro",
@@ -339753,7 +340425,9 @@
           "input": "0.06",
           "output": "0.36",
           "tiers": [],
-          "toolCalls": {}
+          "toolCalls": {
+            "web_search": "0.01"
+          }
         },
         "schedule": [
           {
@@ -339776,12 +340450,45 @@
               "at": "2026-12-13T00:00:00.000Z",
               "kind": "first-observed"
             }
+          },
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.003",
+              "input": "0.06",
+              "output": "0.36",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "rates": {
+                "capturedAt": "2026-12-13",
+                "kind": "capture"
+              },
+              "toolCalls": {
+                "documentation": "https://www.alibabacloud.com/help/en/model-studio/web-search",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-16"
+              }
+            },
+            "start": {
+              "at": "2026-12-16T00:00:00.000Z",
+              "kind": "first-observed"
+            }
           }
         ],
         "sources": {
           "rates": {
             "capturedAt": "2026-12-13",
             "kind": "capture"
+          },
+          "toolCalls": {
+            "documentation": "https://www.alibabacloud.com/help/en/model-studio/web-search",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-16"
           }
         }
       },
@@ -361878,19 +362585,19 @@
     ],
     "priceUnit": "usd-per-million-tokens",
     "qualityMetric": "aa-intelligence-index.v5",
-    "rankingAsOf": "2026-12-15T23:59:59.999Z",
-    "revision": "sha256:705cb5a073ecbf8fb55ffe74b35ee888b99241b62b67f39ea146fde96d827624",
+    "rankingAsOf": "2026-12-16T23:59:59.999Z",
+    "revision": "sha256:f868d157fe4449944b0d10d27777b7172d830a127e5ee1eef8a8dd8c28c04837",
     "revisionInputs": {
       "generatorContractVersion": "model-metadata-generator.v5",
       "metadataSnapshotDigest": "sha256:ccf0efa9bef2711e1aba7248d2416219b6cef2709788bc9a1e36fad0d2daea80",
-      "priceLedgerDigest": "sha256:ca5cb51704c04dcc9f48f4759b99345d70a8d5144af1f9367524d0dba9f68802",
+      "priceLedgerDigest": "sha256:f874f5358c14f2373d28e7a1a8fbfdc58924d978df90d81e0d243e1d1204b2e7",
       "projectionDigest": "sha256:f730a7cacd4c4a06915520f0ee8d3650b112b9859caf99769caaeefac95abc51"
     },
     "schemaVersion": "model-metadata.v3"
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:18226943a337c0c566984edc657e81e0ecd92b5a6cfdbba768a22ef5de7281bc",
+      "contentDigest": "sha256:57db2d38fe66469485a36f51aaae62a0f5b0d11107a16df89bdddcca4358b9a7",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -362286,6 +362993,10 @@
                 },
                 {
                   "behaviorContractId": "behavior.chat.file-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
                   "parameterBindings": []
                 },
                 {
@@ -362888,6 +363599,51 @@
                   "when": {
                     "canonicalPath": "$.stop",
                     "semanticFeatureId": "operational.stop-sequences"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "translate-cached-web-search",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.responses.cached_search_as_live_search"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.hosted-tool-access"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "translate-hosted-web-search",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.hosted_web_search_translated"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.hosted-tool-access"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "translate-hosted-web-search-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.hosted_web_search_translated"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.hosted-tool-access"
                   }
                 }
               ],
@@ -367446,7 +368202,20 @@
                   "parameterBindings": []
                 },
                 {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.celeris.chat-completions.model-reasoning-effort-ceiling.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
                   "behaviorContractId": "behavior.chat.file-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.reasoning-off-by-default.v1",
                   "parameterBindings": []
                 },
                 {
@@ -387779,9 +388548,9 @@
           "trustedImplementationId": "zai.messages"
         }
       ],
-      "revision": "sha256:6206ead7b8f8915ccea0b52ede38f29e5037e7aa3cb607a72b78a7ab7c4a3596",
+      "revision": "sha256:44de455ba97e830f93b85668b9fd84bdc8f3e8f0423799b8066c251532b5fab8",
       "revisionInputs": {
-        "authorityRevision": "sha256:4a427240e0d178e3b44cdb8d670cf076047780e9448e8578ccb4b0b927031dba"
+        "authorityRevision": "sha256:7a36fa6d7fa261b631e2d11adcfa62e503d52692372a3ca49284c254d4596eea"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -388096,6 +388865,17 @@
           "phase": "request",
           "requiredBehaviorContractIds": [
             "behavior.chat.image-input.v1"
+          ],
+          "semanticOperationId": "chat.completions"
+        },
+        {
+          "area": "reasoning",
+          "behaviorContractId": "behavior.chat.reasoning-off-by-default.v1",
+          "capabilityId": "reasoning.off-by-default",
+          "parameterRequirements": [],
+          "phase": "request",
+          "requiredBehaviorContractIds": [
+            "behavior.openai.chat-completions.reasoning.v1"
           ],
           "semanticOperationId": "chat.completions"
         },
@@ -388816,7 +389596,7 @@
           "semanticOperationId": "responses"
         }
       ],
-      "contentDigest": "sha256:7c2ca311b5352e25350533566772d02276d2fb4d7141f80ea913d76651f6f30b",
+      "contentDigest": "sha256:24c56078e0de0d4a9e96efd1e07030a69dd6d0cb15a0eaf670e4da2bd0a4b8e3",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -388834,6 +389614,37 @@
             ]
           },
           "parameterDomainId": "domain.alibaba.chat-completions.model-reasoning-effort-ceiling.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "alibaba-chat-completions",
+                "upstreamModelId": "qwen3.6-plus"
+              },
+              {
+                "providerApiId": "alibaba-chat-completions",
+                "upstreamModelId": "qwen3.7-max"
+              },
+              {
+                "providerApiId": "alibaba-chat-completions",
+                "upstreamModelId": "qwen3.8-flash"
+              },
+              {
+                "providerApiId": "alibaba-chat-completions",
+                "upstreamModelId": "qwen3.8-max-0902"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "none"
+            ]
+          },
+          "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
           "parameterId": "reasoning.effort"
         },
         {
@@ -388915,6 +389726,7 @@
           "domain": {
             "kind": "enum",
             "values": [
+              "none",
               "high",
               "xhigh"
             ]
@@ -391485,6 +392297,38 @@
             ]
           },
           "parameterDomainId": "domain.bitdeer.glm-5-3.chat.reasoning-effort.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "celeris-chat-completions",
+                "upstreamModelId": "celeris-1"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "none"
+            ]
+          },
+          "parameterDomainId": "domain.celeris.celeris-1.chat.reasoning-off.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "ceiling-only"
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "none"
+            ]
+          },
+          "parameterDomainId": "domain.celeris.chat-completions.model-reasoning-effort-ceiling.v1",
           "parameterId": "reasoning.effort"
         },
         {
@@ -398908,9 +399752,9 @@
           "parameterId": "reasoning.mode"
         }
       ],
-      "revision": "sha256:e5f95b5b8435dd972087d1f445bee6c2c6f133e9a565b2f310ef66ef61f00434",
+      "revision": "sha256:42e468fbc35f621f8e553d1a7ab9b4936c85a5a2fc0c1fd04243a5a08107914d",
       "revisionInputs": {
-        "authorityRevision": "sha256:4a427240e0d178e3b44cdb8d670cf076047780e9448e8578ccb4b0b927031dba"
+        "authorityRevision": "sha256:7a36fa6d7fa261b631e2d11adcfa62e503d52692372a3ca49284c254d4596eea"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -399027,6 +399871,19 @@
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
+                  "parameterBindings": []
                 }
               ],
               "degradationIds": [
@@ -399079,6 +399936,19 @@
                 },
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
                   "parameterBindings": []
                 }
               ],
@@ -399235,6 +400105,19 @@
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
                   "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
+                  "parameterBindings": []
                 }
               ],
               "degradationIds": [
@@ -399287,6 +400170,19 @@
                 },
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.alibaba.chat.reasoning-off.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.disable-thinking-switch.v1",
                   "parameterBindings": []
                 }
               ],
@@ -399401,7 +400297,8 @@
               "midConversationSystem": "absent",
               "outputEffort": "accepted",
               "parallelToolUse": "ignored",
-              "thinkingBlock": "accepted"
+              "thinkingBlock": "accepted",
+              "webSearchClient": "cli"
             }
           },
           "providerApiId": "alibaba-messages",
@@ -399474,7 +400371,10 @@
                 "approximate-adaptive-thinking-manual-budget",
                 "approximate-reasoning-effort-manual-budget",
                 "omit-thinking-budget-beside-effort",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "translate-cached-web-search",
+                "translate-hosted-web-search",
+                "translate-hosted-web-search-explicit"
               ],
               "hostDefaultReasoningEffort": "high",
               "nativeOperationId": "anthropic.messages.create",
@@ -406350,6 +407250,19 @@
                 },
                 {
                   "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.openai.chat-completions.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.celeris.celeris-1.chat.reasoning-off.v1",
+                      "parameterId": "reasoning.effort"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.chat.reasoning-off-by-default.v1",
                   "parameterBindings": []
                 }
               ],
@@ -432292,10 +433205,10 @@
       ]
     },
     "modelGroupStrategy": {
-      "contentDigest": "sha256:2041b38d780802753feb48aedca5e3698cd35b56d760a1b3808cda855b07f9ed",
-      "revision": "sha256:cccdd8188610710a0474b173ca418ac376cc35dde07c598d3cae65df9f455d33",
+      "contentDigest": "sha256:de047275436b86edc4503bd068bca2fbe34467244515757d7b1f51647ecef204",
+      "revision": "sha256:d8d859159b2881798e277de63dd8842ad7117490bffb4c5b0ae77b9919b21110",
       "revisionInputs": {
-        "authorityRevision": "sha256:4a427240e0d178e3b44cdb8d670cf076047780e9448e8578ccb4b0b927031dba"
+        "authorityRevision": "sha256:7a36fa6d7fa261b631e2d11adcfa62e503d52692372a3ca49284c254d4596eea"
       },
       "schemaVersion": "model-group-strategy-registry-snapshot.v1",
       "strategies": [
@@ -432381,7 +433294,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:8baf72f5117e92e44f85d6c7323be2e391ad3f6eedb80a091e9bcacc50648a84",
+      "contentDigest": "sha256:f7816bd284e48687ed4cd83f20df4fbcffbb1a1f527e786f981f2fc7a8617b7a",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -434282,17 +435195,17 @@
           "trustedImplementationVersion": "2.0.0"
         }
       ],
-      "revision": "sha256:ca470721cf8c8bfc1b48a968e4e816db416b46b588c86d47acb3936c5baed969",
+      "revision": "sha256:f33cf348d2f455c31f62ca4ecb81ede55a8b81180d0401266ab9948cca7ebed9",
       "revisionInputs": {
-        "authorityRevision": "sha256:4a427240e0d178e3b44cdb8d670cf076047780e9448e8578ccb4b0b927031dba"
+        "authorityRevision": "sha256:7a36fa6d7fa261b631e2d11adcfa62e503d52692372a3ca49284c254d4596eea"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:a434d9c1dcb937faa66ad36b6c0e3b555b4787ca48bd592d4593ad51094179e7",
-      "revision": "sha256:8dd41998285db1de08941cf8901f170d86fa63b0783a1e7197844024b723ad50",
+      "contentDigest": "sha256:2e1fa98a725e4594e494581ce384b1d78843a0d8abe3ab5aaa72e3790d75d9d8",
+      "revision": "sha256:426b8fa6874aace04627ac994d13b6b375a6e9420fb3be9afa0fa46881c3e8d4",
       "revisionInputs": {
-        "authorityRevision": "sha256:4a427240e0d178e3b44cdb8d670cf076047780e9448e8578ccb4b0b927031dba"
+        "authorityRevision": "sha256:7a36fa6d7fa261b631e2d11adcfa62e503d52692372a3ca49284c254d4596eea"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [

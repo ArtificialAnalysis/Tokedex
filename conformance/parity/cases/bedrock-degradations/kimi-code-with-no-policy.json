@@ -52,34 +52,12 @@
       }
     }
   ],
-  "upstream": [
-    {
-      "json": {
-        "output": {
-          "message": {
-            "role": "assistant",
-            "content": [
-              {
-                "text": "ready λ"
-              }
-            ]
-          }
-        },
-        "stopReason": "end_turn",
-        "usage": {
-          "inputTokens": 3,
-          "outputTokens": 2,
-          "totalTokens": 5
-        },
-        "metrics": {
-          "latencyMs": 1
-        }
-      }
-    }
-  ],
+  "upstream": [],
   "expect": {
-    "accepted": true,
-    "dispatches": 1
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "messageIncludes": "$.reasoning.effort"
   },
   "generatedClocks": [
     "completed_at",

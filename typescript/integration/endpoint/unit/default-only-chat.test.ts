@@ -308,7 +308,19 @@ test("default-only Chat omits effort and bounds and refuses strict efforts", asy
   }
 });
 
-for (const effort of ["none", "minimal", "low", "medium", "high"]) {
+test("default-only Chat refuses explicit off even with best-effort permission to drop effort", async () => {
+  const probe = fixture();
+  await assert.rejects(
+    probe.send({ reasoning_effort: "none" }, "best_effort"),
+    {
+      kind: "UnsupportedRequest",
+      publicReason: "reasoning-effort-unadmitted",
+    },
+  );
+  assert.deepEqual(probe.calls, []);
+});
+
+for (const effort of ["minimal", "low", "medium", "high"]) {
   test(`default-only Chat discloses best-effort ${effort} as provider default`, async () => {
     const probe = fixture();
     const result = await probe.send(

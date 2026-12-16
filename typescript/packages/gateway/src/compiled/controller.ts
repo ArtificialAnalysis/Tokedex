@@ -115,7 +115,7 @@ export function createCompiledGatewayController(
         deploymentPrices: fixed.deploymentPrices,
         get reach() { return reach(); },
         get providers() { return providers(); },
-        setupEfforts: (key) => catalogueSetupEfforts(runtime, keyDiscoveryScope(key)).filter((row) => keyAdmitsModel(key, row.id)),
+        setupEfforts: (key) => catalogueSetupEfforts(runtime, keyDiscoveryScope(key), (id) => keyAdmitsModel(key, id)),
       };
     },
     close: async () => {
@@ -201,7 +201,13 @@ function catalogueModels(runtime: CompiledRuntime): CatalogueModel[] {
       models.set(entry.publicModelId, model);
     }
   }
-  return [...models].map(([id, { clientDialects, kind, clientProfiles }]) => ({ id, clientDialects, kind, ...(Object.keys(clientProfiles).length === 0 ? {} : { clientProfiles }) }));
+  return [...models].map(([id, { clientDialects, kind, clientProfiles }]) => ({
+    id, clientDialects, kind,
+    ...(kind === 'custom' || !clientProfiles['openai.responses'] ? {} : {
+      codexSearch: runtime.codexSearch(id, clientProfiles['openai.responses'], {}),
+    }),
+    ...(Object.keys(clientProfiles).length === 0 ? {} : { clientProfiles }),
+  }));
 }
 
 /**
@@ -214,11 +220,25 @@ function withoutSetupEfforts(profile: CompiledClientProfile): CompiledClientProf
   return shared;
 }
 
-/** Each reviewed model's setup efforts on each dialect, read under one key's scope, where it has any. */
-function catalogueSetupEfforts(runtime: CompiledRuntime, scope: KeyDiscoveryScope): CatalogueSetupEfforts[] {
+/** Connect combines the shared profile with just this key's setup efforts.
+ * Inspect that same combination under the key's provider restrictions. */
+function catalogueSetupEfforts(runtime: CompiledRuntime, scope: KeyDiscoveryScope, allows: (id: string) => boolean): CatalogueSetupEfforts[] {
+  const shared = new Map([...runtime.discovery(), ...runtime.modelGroupDiscovery()]
+    .filter((entry) => entry.clientDialectId === 'openai.responses')
+    .map((entry) => [entry.publicModelId, entry.clientProfile]));
   return [...runtime.discovery(scope), ...runtime.modelGroupDiscovery(scope)].flatMap((entry) => {
+    if (!allows(entry.publicModelId)) return [];
     const efforts = entry.clientProfile?.setupReasoningEfforts;
-    return efforts === undefined ? [] : [{ id: entry.publicModelId, clientDialect: entry.clientDialectId, setupReasoningEfforts: efforts }];
+    const profile = shared.get(entry.publicModelId);
+    const codexSearch = entry.clientDialectId === 'openai.responses' && profile
+      ? runtime.codexSearch(entry.publicModelId, {
+        ...withoutSetupEfforts(profile), ...(efforts === undefined ? {} : { setupReasoningEfforts: efforts }),
+      }, scope) : undefined;
+    return efforts === undefined && codexSearch === undefined ? [] : [{
+      id: entry.publicModelId, clientDialect: entry.clientDialectId,
+      ...(efforts === undefined ? {} : { setupReasoningEfforts: efforts }),
+      ...(codexSearch === undefined ? {} : { codexSearch }),
+    }];
   });
 }
 

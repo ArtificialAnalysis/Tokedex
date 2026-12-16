@@ -81,7 +81,7 @@ def _admit(policy: FidelityPolicy, *, defaulted: bool = False) -> tuple[Json, li
     losses = prepare_reasoning(
         request,
         copy.deepcopy(GROUP),
-        copy.deepcopy(OPERATION),
+        {"operation": copy.deepcopy(OPERATION), "providerId": "fixture"},
         DEFINITIONS,
         DOMAINS,
         policy,

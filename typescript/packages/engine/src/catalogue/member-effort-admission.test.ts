@@ -102,7 +102,7 @@ describe('a Group member serves only the efforts its own domain admits', () => {
         assert.deepEqual((await servedBy(group, unready, fidelity)).origins, [originOf(member)], `${member.deploymentId} serves when it leads`);
         for (const effort of efforts) {
           const position = members.findIndex((_, position) => position >= index && (memberEfforts[position]!.includes(effort)
-            || (memberDrops[position] && (effort === 'none' || memberEfforts[position]!.length === 0))));
+            || (memberDrops[position] && effort !== 'none' && memberEfforts[position]!.length === 0)));
           if (position === -1) continue;
           const admitting = members[position]!;
           const served = await servedBy(group, unready, fidelity, effort);

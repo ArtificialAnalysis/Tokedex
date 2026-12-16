@@ -107,6 +107,7 @@ impl ResponseProjection {
     ) {
         if !self.losses.iter().any(|loss| loss.code == code) {
             self.losses.push(FidelityDegradation {
+                reasoning: None,
                 code: code.into(),
                 path: path.into(),
                 feature: feature.into(),

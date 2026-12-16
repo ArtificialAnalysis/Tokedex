@@ -19,7 +19,7 @@ type AssistantChatPart =
   | { readonly type: 'refusal'; readonly refusal: string };
 type ChatMessage =
   | { readonly role: 'system' | 'developer' | 'user'; readonly content: string | readonly ChatPart[]; readonly name?: string }
-  | { readonly role: 'assistant'; readonly content?: string | readonly AssistantChatPart[] | null; readonly name?: string; readonly tool_calls?: readonly (FunctionCall | CustomCall)[]; readonly refusal?: string | null; readonly reasoning_content?: string | null; readonly reasoning_details?: readonly ChatReasoningDetail[] }
+  | { readonly role: 'assistant'; readonly annotations?: readonly ChatUrlCitation[]; readonly content?: string | readonly AssistantChatPart[] | null; readonly name?: string; readonly tool_calls?: readonly (FunctionCall | CustomCall)[]; readonly refusal?: string | null; readonly reasoning_content?: string | null; readonly reasoning_details?: readonly ChatReasoningDetail[] }
   | { readonly role: 'tool'; readonly tool_call_id: string; readonly content: string | readonly ChatPart[] };
 type FunctionTool = { readonly type: 'function'; readonly name: string; readonly description?: string | null; readonly parameters?: Schema | null; readonly strict?: boolean | null; readonly output_schema?: Schema | null; readonly allowed_callers?: readonly string[] | null; readonly defer_loading?: boolean | null };
 type ResponseFormat =
@@ -39,6 +39,11 @@ export interface ChatCompletionRequest {
   readonly stream?: boolean;
   /** Provider-supported streaming controls. */
   readonly stream_options?: { readonly include_usage?: boolean; readonly include_obfuscation?: boolean };
+  /** Provider-hosted web search. An empty object requests automatic search. */
+  readonly web_search_options?: {
+    readonly search_context_size?: 'low' | 'medium' | 'high';
+    readonly user_location?: { readonly type: 'approximate'; readonly approximate: { readonly city?: string; readonly country?: string; readonly region?: string; readonly timezone?: string } } | null;
+  } | null;
   /** Function declarations using native JSON Schema. */
   readonly tools?: readonly ({ readonly type: 'function'; readonly function: Omit<FunctionTool, 'type'> } | { readonly type: 'custom'; readonly custom: { readonly name: string; readonly description?: string; readonly format?: JsonObject } })[];
   /** Native function selection. */
@@ -251,6 +256,10 @@ type MessageMediaBlock =
   | { readonly type: 'image'; readonly source: MessageMediaSource; readonly cache_control?: CacheControl }
   | { readonly type: 'document'; readonly source: MessageMediaSource | { readonly type: 'text'; readonly media_type: 'text/plain'; readonly data: string } | { readonly type: 'content'; readonly content: string | readonly ({ readonly type: 'text'; readonly text: string } | { readonly type: 'image'; readonly source: MessageMediaSource })[] }; readonly title?: string | null; readonly context?: string | null; readonly citations?: { readonly enabled?: boolean } | null; readonly cache_control?: CacheControl };
 type MessageOutputBlock = MessageTextBlock
+  | { readonly type: 'server_tool_use'; readonly id: string; readonly name: 'web_search'; readonly input: JsonObject; readonly caller?: { readonly type: 'direct' } }
+  | { readonly type: 'web_search_tool_result'; readonly tool_use_id: string; readonly caller?: { readonly type: 'direct' }; readonly content:
+      readonly { readonly type: 'web_search_result'; readonly url: string; readonly title: string; readonly encrypted_content: string; readonly page_age?: string | null }[]
+      | { readonly type: 'web_search_tool_result_error'; readonly error_code: string } }
   | { readonly type: 'thinking'; readonly thinking: string; readonly signature?: string }
   | { readonly type: 'redacted_thinking'; readonly data: string }
   | { readonly type: 'tool_use'; readonly id: string; readonly name: string; readonly input: JsonObject; readonly signature?: string; readonly cache_control?: CacheControl; readonly caller?: { readonly type: 'direct' }; readonly toolset_name?: null }
@@ -310,8 +319,11 @@ export interface MessageRequest {
   readonly cache_control?: CacheControl | null;
   /** Native stop sequences. */
   readonly stop_sequences?: readonly string[];
-  /** Client-side function declarations. */
-  readonly tools?: readonly { readonly name: string; readonly description?: string; readonly input_schema: Schema; readonly strict?: boolean; readonly cache_control?: CacheControl; readonly eager_input_streaming?: boolean; readonly defer_loading?: boolean }[];
+  /** Client functions and provider-hosted search. */
+  readonly tools?: readonly (
+    | { readonly name: string; readonly description?: string; readonly input_schema: Schema; readonly strict?: boolean; readonly cache_control?: CacheControl; readonly eager_input_streaming?: boolean; readonly defer_loading?: boolean }
+    | { readonly type: 'web_search_20250305' | 'web_search_20260209' | 'web_search_20260318'; readonly name: 'web_search'; readonly max_uses?: number; readonly allowed_domains?: readonly string[]; readonly blocked_domains?: readonly string[] }
+  )[];
   /** Remote MCP connectors. Authorization strings remain private to one invocation. */
   readonly mcp_servers?: readonly { readonly type: 'url'; readonly name: string; readonly url: string; readonly authorization_token?: string; readonly tool_configuration?: JsonObject | null }[];
   /** Native tool-selection controls. */
@@ -343,6 +355,8 @@ export type MessageCountTokensRequest = Pick<MessageRequest, 'model' | 'messages
 
 /** Native token count plus the gateway's explicit estimate disclosure. */
 export interface MessageTokenCount {
+  /** Report for the selected count route, when disclosed. */
+  readonly fidelity?: FidelityDecision;
   /** Count of input tokens; never includes generated output. */
   readonly input_tokens: number;
   /** True when the gateway's provider-independent estimate was used. */
@@ -433,7 +447,7 @@ export interface GeminiRequest {
     readonly parts: readonly { readonly text: string }[];
   };
   readonly generationConfig?: GeminiGenerationConfig;
-  readonly tools?: readonly { readonly functionDeclarations: readonly { readonly name: string; readonly description?: string; readonly parameters?: Schema | null; readonly parametersJsonSchema?: Schema | null }[] }[];
+  readonly tools?: readonly ({ readonly functionDeclarations: readonly { readonly name: string; readonly description?: string; readonly parameters?: Schema | null; readonly parametersJsonSchema?: Schema | null }[] } | { readonly googleSearch: JsonObject })[];
   readonly toolConfig?: { readonly functionCallingConfig: { readonly mode: 'AUTO' | 'NONE' | 'ANY'; readonly allowedFunctionNames?: readonly string[] } };
   readonly safetySettings?: readonly { readonly category: string; readonly threshold: string }[];
 }

@@ -67,7 +67,7 @@ A request sent to a router shows the model that answered, with the router ID as 
 
 ### Add a task to Optima
 
-If you can read a captured user message, choose **Add task in Optima**. Only the selected user message is included by default.
+If you can read a captured user message, choose **Create benchmark in Optima**. Only the selected user message is included by default.
 
 1. Review the message and remove secrets and personal data. If available, you can include the system prompt, the public model that served the request and its reasoning effort.
 2. Optionally, enter answer criteria or choose **Use response as correct answer**. Check the answer and edit it if needed. Only the final user message can use the recorded response.

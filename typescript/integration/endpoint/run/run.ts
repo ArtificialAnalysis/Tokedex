@@ -562,7 +562,12 @@ class EndpointIntegrationRun {
     if (this.target.protocol === "router") {
       this.admissionRefusals.set(
         cell.id,
-        admissionRules([cell], this, this.target.gatewayVariant),
+        admissionRules(
+          [cell],
+          this,
+          this.target.gatewayVariant,
+          this.target.reasoningEffort,
+        ),
       );
     }
   }
@@ -890,9 +895,13 @@ class EndpointIntegrationRun {
     let budget: RequestBudget | undefined;
     let row;
     const route = this.compiledCellRoute(cell, binding);
-    const verifySearchRefusal = this.admissionRefusals
+    const verifyNoDispatch = this.admissionRefusals
       .get(cell.id)
-      ?.some((rule) => rule.publicReason === "web-search-unsupported");
+      ?.some(
+        (rule) =>
+          rule.publicReason === "web-search-unsupported" ||
+          (rule.publicReason !== undefined && rule.unservedOnly === true),
+      );
     const modelHold = this.modelHold(cell, binding, route);
     const admittedPolicy = (deploymentId: string | undefined) =>
       route && admittedFidelityPolicy(route, deploymentId, cell.fidelity);
@@ -939,7 +948,7 @@ class EndpointIntegrationRun {
         },
         {
           modelHold:
-            verifySearchRefusal && modelHold
+            verifyNoDispatch && modelHold
               ? { ...modelHold, exclusive: true }
               : modelHold,
           maxPerProvider: [
@@ -995,8 +1004,8 @@ class EndpointIntegrationRun {
       const request = budget
         ?.sent()
         .find(({ path }) => path.startsWith("/v1/"));
-      const searchDispatch =
-        verifySearchRefusal && request && modelHold?.models.length
+      const refusalDispatch =
+        verifyNoDispatch && request && modelHold?.models.length
           ? reachedProvider(
               request,
               await readProviderExchanges(exchangeLedgerFrom(this.environment)),
@@ -1045,8 +1054,8 @@ class EndpointIntegrationRun {
           http_status: details.status,
           phase: "endpoint-integration",
           provider_dispatched:
-            verifySearchRefusal && dispatched !== true
-              ? (searchDispatch ?? ("unknown" as const))
+            verifyNoDispatch && dispatched !== true
+              ? (refusalDispatch ?? ("unknown" as const))
               : dispatched,
           reason,
           run_id: this.runId,

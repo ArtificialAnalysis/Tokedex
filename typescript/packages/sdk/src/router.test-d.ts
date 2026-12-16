@@ -119,6 +119,7 @@ void router.chat.completions.create({ model: 'fixture-native', messages: [{ role
 void router.messages.countTokens({ model: 'fixture-native', messages: [{ role: 'user', content: 'hello' }] }).then((count) => {
   count.input_tokens satisfies number;
   count.estimated satisfies boolean;
+  count.fidelity?.degradations[0]?.reasoning?.requested.budgetTokens satisfies number | undefined;
 });
 void router.messages.countTokens({ model: 'fixture-native', messages: [], mcp_servers: [{ type: 'url', name: 'fixture', url: 'https://mcp.invalid', authorization_token: 'obvious-placeholder' }] });
 // @ts-expect-error native secret fields accept strings, never internal reference objects

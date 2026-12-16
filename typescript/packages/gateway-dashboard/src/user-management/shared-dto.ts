@@ -16,7 +16,7 @@
 // `../alert-slack-install-codes.ts`.
 
 import type { SlackInstallSettingsReason } from '../alert-slack-install-codes.js';
-import type { CatalogueClientProfile } from '../model-choice.js';
+import type { CatalogueClientProfile, CodexSearch } from '../model-choice.js';
 
 /** Derived by the gateway from active people, pending invites and runnable identity providers. */
 export type IdentityTier = 'solo' | 'team' | 'enterprise';
@@ -123,6 +123,7 @@ export interface FeaturesView {
 }
 
 export interface CatalogueModelView {
+  readonly codexSearch?: CodexSearch;
   readonly id: string;
   /** The client dialects the Group serves. */
   readonly clientDialects: readonly string[];

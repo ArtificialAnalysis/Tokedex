@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "hosted-search/strict-domain-restriction-refuses-before-transport",
+  "source": "a reviewed Chat search preserves provider execution and citations across caller APIs > strict domain restriction refuses before transport",
+  "authority": "differential-hosted-search",
+  "credentials": {
+    "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
+    "NOVITA_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "responses.create",
+      "body": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "input": "Search for RFC 9110.",
+        "tools": [
+          {
+            "type": "web_search",
+            "filters": {
+              "allowed_domains": [
+                "example.org"
+              ]
+            }
+          }
+        ]
+      },
+      "headers": {
+        "x-tokedex-provider": "deepseek",
+        "x-tokedex-fidelity-policy": "strict"
+      },
+      "fidelity": "strict",
+      "providers": [
+        "deepseek"
+      ]
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

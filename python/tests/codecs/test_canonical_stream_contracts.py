@@ -12,10 +12,12 @@ import tokedex.providers.openai
 from tokedex.codecs.canonical import (
     CHAT,
     GOOGLE,
+    MESSAGES,
     RESPONSES,
     ChatStreamProjector,
     NativeModelStream,
     NativeStream,
+    decode_response,
 )
 from tokedex.codecs.custom_tools import CustomToolStreamProjection
 from tokedex.codecs.public import responses_event
@@ -24,6 +26,68 @@ from tokedex.core.ir import CanonicalStreamEvent, FidelityPolicy, ModelStreamEve
 from tokedex.core.responses import ResponseCallOptions
 
 Json = dict[str, Any]
+
+
+@pytest.mark.parametrize("stage", ["message_start", "message_delta"])
+def test_messages_stream_reasoning_requires_reviewed_host(stage: str) -> None:
+    def count(provider: str, details: Json) -> int | None:
+        decoder = NativeStream(MESSAGES, provider, "fixture-model")
+        usage = {"input_tokens": 2, "output_tokens": 3, "output_tokens_details": details}
+        decoder.feed(
+            {
+                "type": "message_start",
+                "message": {
+                    "id": "msg_fixture",
+                    "content": [],
+                    "usage": usage if stage == "message_start" else {},
+                },
+            }
+        )
+        decoder.feed(
+            {
+                "type": "message_delta",
+                "delta": {"stop_reason": "end_turn"},
+                "usage": usage if stage == "message_delta" else {},
+            }
+        )
+        decoder.feed({"type": "message_stop"})
+        decoder.finish()
+        assert decoder.response is not None
+        result = decoder.response.model_dump(by_alias=True, exclude_none=True)
+        return result["usage"].get("outputTokensDetails", {}).get("reasoningTokens")
+
+    assert count("anthropic", {"thinking_tokens": 1}) == 1
+    assert count("alibaba", {"reasoning_tokens": 2}) == 2
+    assert count("alibaba", {}) is None
+    with pytest.raises(ValueError, match="reasoning"):
+        count("anthropic", {})
+    with pytest.raises(ValueError, match="reasoning"):
+        count("anthropic", {"reasoning_tokens": 2})
+    for invalid in (-1, 1.5, "2", 4, None):
+        with pytest.raises(ValueError, match="reasoning"):
+            count("alibaba", {"reasoning_tokens": invalid})
+    with pytest.raises(ValueError, match="reasoning"):
+        count("alibaba", {"thinking_tokens": 1, "reasoning_tokens": 2})
+
+
+def test_messages_buffered_usage_uses_standard_reasoning_field() -> None:
+    response = decode_response(
+        {
+            "id": "msg_fixture",
+            "content": [],
+            "stop_reason": "end_turn",
+            "usage": {
+                "input_tokens": 2,
+                "output_tokens": 3,
+                "output_tokens_details": {"reasoning_tokens": 2},
+            },
+        },
+        MESSAGES,
+        "alibaba",
+        "fixture-model",
+    )
+    usage = response.model_dump(by_alias=True, exclude_none=True)["usage"]
+    assert "reasoningTokens" not in usage.get("outputTokensDetails", {})
 
 
 def test_google_stream_keeps_signatures_only_on_native_function_calls() -> None:

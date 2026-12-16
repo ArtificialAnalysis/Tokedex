@@ -139,9 +139,9 @@ impl<T: serde::Serialize + DeserializeOwned> wire::RequestBody<T> {
     }
     /// Check raw declarations before typed decoding can reject or discard them.
     /// Typed requests go through the same check in the native codec.
-    fn typed_without_hosted_search(self) -> Result<T, Error> {
+    fn checked_native(self, dialect: &str) -> Result<T, Error> {
         if let Self::Json(body) = &self {
-            codecs::web_search::refuse_hosted_search(body)?;
+            codecs::web_search::validate_search(body, dialect)?;
         }
         self.typed()
     }
@@ -248,8 +248,14 @@ fn stream<T: Send + 'static>(
         let input = input?;
         let mut events = engine.stream_with_fidelity(input, options, false);
         while let Some(event) = events.next().await {
-            let projected = event.map_err(Error::from)
-                .and_then(|event| project(&event.event, &event.fidelity).map_err(Error::from));
+            let projected = event.map_err(Error::from).and_then(|mut event| {
+                // Strict v1 stream readers accept the explanation but not the
+                // structured settings. Only narrow the event's owned decision.
+                for change in &mut event.fidelity.degradations {
+                    change.reasoning = None;
+                }
+                project(&event.event, &event.fidelity).map_err(Error::from)
+            });
             match projected {
                 Ok(values) => for value in values { yield value; },
                 Err(error) => {
@@ -425,7 +431,10 @@ impl MessagesResource<'_> {
         Ok((request, options))
     }
     /// Count admitted input tokens without generating output or storing a conversation.
-    /// The result explicitly marks estimates when the target has no available native tokenizer.
+    /// The result marks local estimates and carries any disclosed fidelity decision.
+    /// Embedded counts report explicit best effort, transformations and notices.
+    /// Gateway counts return the gateway's report when present. An absent report
+    /// does not guarantee that all controls were preserved.
     pub async fn count_tokens(
         &self,
         input: impl Into<wire::RequestBody<wire::MessagesRequest>>,
@@ -447,17 +456,33 @@ impl MessagesResource<'_> {
                 let estimated = response.headers.iter().any(|(k, v)| {
                     k.eq_ignore_ascii_case("x-tokedex-token-count") && v == "estimated"
                 });
+                let fidelity = response
+                    .headers
+                    .iter()
+                    .find(|(name, _)| name.eq_ignore_ascii_case("x-tokedex-fidelity-v1"))
+                    .map(|(_, header)| {
+                        let invalid = || crate::gateway::invalid("invalid gateway fidelity report");
+                        let report: Value = serde_json::from_str(header).map_err(|_| invalid())?;
+                        tokedex_core::ir::validate_canonical_value(
+                            "fidelityDecisionSchema",
+                            &report,
+                        )
+                        .map_err(|_| invalid())?;
+                        serde_json::from_value(report).map_err(|_| invalid())
+                    })
+                    .transpose()?;
                 #[derive(serde::Deserialize)]
                 struct Count {
                     input_tokens: u64,
                 }
                 return Ok(crate::InputTokenCount {
+                    fidelity,
                     input_tokens: http.read::<Count>(response).await?.input_tokens,
                     estimated,
                 });
             }
         };
-        let input = input.typed_without_hosted_search()?;
+        let input = input.checked_native("anthropic.messages")?;
         for key in ["fallbacks", "fallback_credit_token"] {
             if input.fields.get(key).is_some_and(|value| !value.is_null())
                 || (key == "fallbacks" && input.fallbacks.as_ref().is_some())
@@ -494,7 +519,7 @@ impl MessagesResource<'_> {
                     .await;
             }
         };
-        let input = input.typed_without_hosted_search()?;
+        let input = input.checked_native("anthropic.messages")?;
         let model = input.model.clone();
         let (request, options) = self.prepare(&input, false)?;
         let snapshot = options
@@ -525,7 +550,7 @@ impl MessagesResource<'_> {
                 );
             }
         };
-        let input = match input.typed_without_hosted_search() {
+        let input = match input.checked_native("anthropic.messages") {
             Ok(input) => input,
             Err(error) => return failed(error),
         };
@@ -574,7 +599,7 @@ impl ChatCompletionsResource<'_> {
                     .await;
             }
         };
-        let input = input.typed_without_hosted_search()?;
+        let input = input.checked_native("openai.chat-completions")?;
         let model = input.model.clone();
         let request = request(&input, false, codecs::decode_chat_request)?;
         let response = engine
@@ -604,7 +629,7 @@ impl ChatCompletionsResource<'_> {
                 );
             }
         };
-        let input = match input.typed_without_hosted_search() {
+        let input = match input.checked_native("openai.chat-completions") {
             Ok(input) => input,
             Err(error) => return failed(error),
         };
@@ -673,7 +698,7 @@ impl GenerateContentResource<'_> {
                     .await;
             }
         };
-        let body = provider_body(&input.typed_without_hosted_search()?)?;
+        let body = provider_body(&input.checked_native("google.generate-content")?)?;
         let contract = engine.gemini_contract(model)?;
         let request = codecs::decode_gemini_request(&body, model, false, &contract)?;
         let response = engine
@@ -702,7 +727,7 @@ impl GenerateContentResource<'_> {
             }
         };
         let body = input
-            .typed_without_hosted_search()
+            .checked_native("google.generate-content")
             .and_then(|input| provider_body(&input));
         let request = body.and_then(|body| {
             let contract = engine.gemini_contract(model)?;

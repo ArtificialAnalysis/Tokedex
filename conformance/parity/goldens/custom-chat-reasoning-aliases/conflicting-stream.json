@@ -34,7 +34,8 @@
     "status": 0,
     "error": {
       "kind": "ServerError",
-      "message": "operator: upstream returned a malformed canonical response (shape)"
+      "message": "operator: upstream returned a malformed canonical response (shape)",
+      "subkind": "ServerError"
     }
   },
   "caseDigest": "267b7d3d8c5cbc7be2f25cce124c2ac307fd01ee9ac748e669d6154fa78c058f"

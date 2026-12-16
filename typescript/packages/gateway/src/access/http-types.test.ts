@@ -69,12 +69,21 @@ test('public HTTP pilot: catalogue models keep their exact projected fields behi
   assert.equal(body.object, 'list');
   assert.ok(Array.isArray(body.data) && body.data.length > 0);
   for (const model of body.data as Record<string, unknown>[]) {
-    keys(model, ['object', 'id', 'clientDialects', 'kind', ...(model.kind === 'custom' ? [] : ['clientProfiles'])]);
     assert.equal(model.object, 'catalogue_model');
     assert.equal(typeof model.id, 'string');
     assert.ok(model.kind === 'group' || model.kind === 'model-group' || model.kind === 'custom');
     assert.ok(Array.isArray(model.clientDialects));
     assert.ok(model.clientDialects.every((dialect: unknown) => typeof dialect === 'string'));
+    const expectsCodexSearch = model.kind !== 'custom' && model.clientDialects.includes('openai.responses');
+    keys(model, [
+      'object', 'id', 'clientDialects', 'kind',
+      ...(model.kind === 'custom' ? [] : ['clientProfiles']),
+      ...(expectsCodexSearch ? ['codexSearch'] : []),
+    ]);
+    if (expectsCodexSearch) {
+      assert.ok(typeof model.codexSearch === 'string');
+      assert.ok(['native', 'translated', 'cached', 'cached-translated', 'disabled', 'incompatible'].includes(model.codexSearch));
+    }
     if (model.kind !== 'custom') {
       const profiles = model.clientProfiles as Record<string, Record<string, unknown>>;
       keys(profiles, model.clientDialects as string[]);

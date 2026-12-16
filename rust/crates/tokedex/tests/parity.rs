@@ -1153,9 +1153,11 @@ fn error_record(error: &Error) -> Value {
                     message,
                     status_code,
                     raw,
+                    subkind,
                     ..
                 } => {
                     record["kind"] = json!("Provider");
+                    record["subkind"] = json!(subkind);
                     record["message"] = json!(message);
                     if let Some(status) = status_code {
                         record["status"] = json!(status);
@@ -1408,6 +1410,9 @@ fn check_refusal(case: &Value, golden: &Value, error: &Value, mode: &str) -> Res
     }
     if !expected["issuePath"].is_null() && !issue(&expected["issuePath"]) {
         return fail("issue path");
+    }
+    if !expected["providerSubkind"].is_null() && error["subkind"] != expected["providerSubkind"] {
+        return fail("the provider's error");
     }
     Ok(())
 }

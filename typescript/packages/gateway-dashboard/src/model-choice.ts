@@ -78,8 +78,11 @@ export function preferredConcreteModel(candidates: readonly ModelCandidate[]): s
   return concrete.find(({ id, kind }) => id === QUICK_START_MODEL && kind !== 'custom')?.id ?? preferredModel(concrete);
 }
 
+export type CodexSearch = 'native' | 'translated' | 'cached' | 'cached-translated' | 'disabled' | 'incompatible';
+
 /** A catalogue row as the control API lists it. */
 export interface CatalogueModelRow {
+  readonly codexSearch?: CodexSearch;
   readonly id: string;
   readonly clientDialects: readonly string[];
   readonly kind?: ModelKind | undefined;

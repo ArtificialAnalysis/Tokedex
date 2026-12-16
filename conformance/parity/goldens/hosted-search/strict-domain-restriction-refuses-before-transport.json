@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "hosted-search/strict-domain-restriction-refuses-before-transport",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "deepseek",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "input": "Search for RFC 9110.",
+          "tools": [
+            {
+              "type": "web_search",
+              "filters": {
+                "allowed_domains": [
+                  "example.org"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "This route cannot preserve the requested web search. Choose a compatible model or turn off web search in your client if it supports that option.",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "This route cannot preserve the requested web search. Choose a compatible model or turn off web search in your client if it supports that option.",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "7955c2245dc1470ad302042e4d4de5bc982ba41acb81cdd8b0836615edc6164b"
+}

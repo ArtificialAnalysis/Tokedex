@@ -67,7 +67,7 @@ from tokedex.codecs.custom_tools import (
     restore_custom_calls,
     xai_custom_tool_names,
 )
-from tokedex.codecs.hosted_search import UNSUPPORTED_SEARCH
+from tokedex.codecs.hosted_search import UNSUPPORTED_SEARCH, refuse_hosted_search
 from tokedex.codecs.input_sources import (
     inline_data_urls,
     input_requirements,
@@ -82,6 +82,7 @@ from tokedex.codecs.public import (
     native_messages_snapshot,
     requested_messages_betas,
 )
+from tokedex.codecs.shared.errors import anthropic_stream_failure
 from tokedex.codecs.xai import normalized_xai_error_body
 from tokedex.core._internal.json import is_array, is_json_object_text, is_object
 from tokedex.core._internal.runner_shared import BackoffAborted, admitted_error, default_sleep
@@ -98,8 +99,10 @@ from tokedex.core.errors import (
     NetworkError,
     NetworkErrorData,
     ProviderErrorData,
+    RouterError,
     ServerError,
     is_credential_fault,
+    materialize_router_error,
 )
 from tokedex.core.ir import (
     CanonicalResponse,
@@ -176,6 +179,7 @@ from tokedex.engine.provider_pin import (
     order_by_providers,
     router_provider_order,
 )
+from tokedex.engine.reasoning_admission import prepare_reasoning, report_reasoning
 from tokedex.engine.request_admission import (
     admit_provider_state,
     admit_replay_capabilities,
@@ -260,6 +264,23 @@ LifecycleObserver = Callable[[Json], Any]
 
 
 _RouteKey = tuple[str, ...]
+
+
+def _pre_commit_stream_error(
+    projected: CanonicalStreamEvent, deployment: Json, group: Json
+) -> RouterError:
+    """A provider's stream error event, classified as its dialect documents it."""
+    detail = projected.error or {}
+    fields: Json = {
+        "subkind": "ServerError",
+        "provider": deployment["providerId"],
+        "model": deployment["upstreamModelId"],
+        "message": detail.get("message", "provider response failed"),
+        **({"provider_code": detail["code"]} if "code" in detail else {}),
+    }
+    if group["operation"]["providerDialectId"] == MESSAGES:
+        fields.update(anthropic_stream_failure(detail.get("code")) or {})
+    return materialize_router_error(ProviderErrorData(**fields))
 
 
 def _route_key(group: Json) -> _RouteKey:
@@ -2646,6 +2667,14 @@ class CompiledEngine:
                 )
                 if operation is None:
                     continue
+                from tokedex.engine.reasoning_admission import accepts_disabled_thinking
+
+                if accepts_disabled_thinking(
+                    deployment
+                ) and "reasoning.control" in self._member_capabilities(
+                    group, {**deployment, "operation": operation}
+                ):
+                    efforts["none"] = None
                 # The efforts the Group's operation admits that this deployment's also does.
                 admitted = self._effort_values(
                     group["operation"].get("effectiveBehaviorBindings", [])
@@ -2800,6 +2829,8 @@ class CompiledEngine:
         request: Json | None = None,
     ) -> tuple[list[Json], Json | None]:
         model_group = self._model_group(model)
+        if request is not None and model in self._custom and model_group is None:
+            refuse_hosted_search(request)
         if order is not None:
             if model in self._custom and model_group is None:
                 # A singleton custom model retains its existing order semantics.
@@ -3447,7 +3478,8 @@ class CompiledEngine:
                 capabilities=caps,
                 native_responses=group["clientDialectId"] == RESPONSES
                 and deployment["operation"]["providerDialectId"] == RESPONSES,
-                translated_search=translates_search(losses),
+                translated_search=translates_search(losses)
+                or (group["clientDialectId"] == GOOGLE and "tools.web-search" in caps),
             )
         except FidelityError as error:
             raise namespaces.caller_position(error, request.get("tools"))
@@ -3483,12 +3515,10 @@ class CompiledEngine:
             for capability, path in required.items()
             if capability not in caps
         ]
-        from tokedex.engine.reasoning_admission import prepare_reasoning
-
         reasoning_losses = prepare_reasoning(
             request,
             own,
-            deployment["operation"],
+            deployment,
             self._behaviors,
             self._domains,
             policy,
@@ -4568,13 +4598,11 @@ class CompiledEngine:
                     "the reasoning effort selected by the ModelGroup "
                     "conflicts with its tool admission",
                 )
-            from tokedex.engine.reasoning_admission import prepare_reasoning
-
             admitted.setdefault("reasoning", {})["effort"] = selected_effort
             selected_losses = prepare_reasoning(
                 admitted,
                 group,
-                deployment["operation"],
+                deployment,
                 self._behaviors,
                 self._domains,
                 decision.policy,
@@ -4627,6 +4655,23 @@ class CompiledEngine:
             group=_scoped_group(group, deployment),
             native_betas=native_messages_betas(value) if refused_betas(deployment) else (),
         )
+        if native_messages and deployment["operation"]["providerDialectId"] != MESSAGES:
+            # Cross-dialect Messages reports name the caller's cache_control field,
+            # not the internal breakpoint the target codec sees after decoding.
+            for index, loss in enumerate(decision.degradations):
+                if loss.source == "prompt_cache.breakpoint" and loss.action == "omit":
+                    decision.degradations[index] = FidelityDegradation(
+                        code=loss.code,
+                        path=loss.path,
+                        feature="Anthropic prompt-cache breakpoint",
+                        action=loss.action,
+                        source="anthropic.messages.cache_control",
+                        target="provider_default",
+                        reason=(
+                            "The target dialect has no per-block cache breakpoint, "
+                            "so the caller-chosen boundaries are not forwarded."
+                        ),
+                    )
         if defaulted:
             _refuse_undefaulted(decision.degradations, group, deployment)
         # A retry or fallback serves only the degradations the first admitted attempt reported.
@@ -4636,6 +4681,13 @@ class CompiledEngine:
             and _degradation_set(decision.degradations) != fixed_degradations
         ):
             raise _UnstableDegradationReport
+        decision = report_reasoning(
+            decision,
+            original,
+            self._with_messages_output_default(admitted, deployment),
+            deployment,
+            self.facts,
+        )
         # Admission finishes before document reads, sensitive-value access or provider traffic.
         decision = await caller_admitted(
             decision, options.admit_fidelity, options.on_fidelity_decision, options.cancel
@@ -4667,7 +4719,11 @@ class CompiledEngine:
             options,
             opened,
         )
-        native_body = native_messages_body(value, admitted, deployment, body, stream=stream)
+        native_body = (
+            None
+            if translates_search(decision.degradations, include_history=True)
+            else native_messages_body(value, admitted, deployment, body, stream=stream)
+        )
         if native_body is not None:
             # The native body may omit the required upstream maximum. Reuse the
             # same admitted ceiling resolved by the canonical encoder.
@@ -4966,7 +5022,7 @@ class CompiledEngine:
         self,
         value: CanonicalResponseRequest | Mapping[str, Any],
         options: CallOptions | None = None,
-    ) -> tuple[int, bool]:
+    ) -> tuple[int, bool, FidelityDecision | None]:
         """Admit a Messages count without generation, retries, or continuation writes."""
         options = _call_options(options, self._default_providers)
         original = inline_data_urls(request_dict(value))
@@ -4978,12 +5034,12 @@ class CompiledEngine:
         value: CanonicalResponseRequest | Mapping[str, Any],
         options: CallOptions,
         original: Json,
-    ) -> tuple[int, bool]:
+    ) -> tuple[int, bool, FidelityDecision | None]:
         from tokedex.core.errors import NetworkError, ProviderError
 
         deadline = CallDeadline(options.timeout_ms, options.cancel)
 
-        async def count() -> tuple[int, bool]:
+        async def count() -> tuple[int, bool, FidelityDecision | None]:
             roots, model_group = self._plan(
                 original["model"],
                 (MESSAGES,),
@@ -5044,6 +5100,17 @@ class CompiledEngine:
                     except FidelityError as error:
                         issues.extend(error.issues)
                         continue
+                    decision = attempt.decision
+                    report = (
+                        decision
+                        if (
+                            (not defaulted and policy == "best_effort")
+                            or decision.fidelity != "native"
+                            or decision.degradations
+                            or decision.issues
+                        )
+                        else None
+                    )
                     dialect = operation["providerDialectId"]
                     estimated = estimate_input_tokens(
                         attempt.admitted,
@@ -5054,7 +5121,7 @@ class CompiledEngine:
                         or deployment.get("nativeTransport") is not None
                         or dialect not in {MESSAGES, GOOGLE}
                     ):
-                        return estimated, True
+                        return estimated, True, report
                     try:
                         headers = await self._headers(attempt, accounts, options.cancel)
                         endpoint = self._url(attempt, False)
@@ -5119,20 +5186,20 @@ class CompiledEngine:
                                 raise invalid_response(
                                     deployment["providerId"], deployment["upstreamModelId"]
                                 )
-                            return int(number), False
+                            return int(number), False, report
                         finally:
                             await response.aclose()
                     except NetworkError as error:
                         if error.data.subkind == "Abort":
                             raise
-                        return estimated, True
+                        return estimated, True, report
                     except ProviderError as error:
                         if error.data.invalid_response or error.data.subkind in {
                             "RateLimit",
                             "ServerError",
                             "ServiceUnavailable",
                         }:
-                            return estimated, True
+                            return estimated, True, report
                         raise
             if issues:
                 raise FidelityError(issues, "request")
@@ -5848,6 +5915,11 @@ class CompiledEngine:
                                 event["response"]["id"] = response_id
                             projected = CanonicalStreamEvent.model_validate(event)
                             setattr(projected, "_fidelity", decision)
+                            if not committed and projected.type == "error":
+                                # A provider error event before anything reached the caller is the
+                                # provider's error, not output, so retry and failover apply to it.
+                                provider_boundary = True
+                                raise _pre_commit_stream_error(projected, deployment, group)
                             if custody is not None:
                                 provider_boundary = False
                                 await self._lifecycle(

@@ -456,7 +456,7 @@ fn deployment_efforts(catalogue: &Catalogue, group: &Value, ids: &[Value]) -> Ve
             .map_or(&[][..], Vec::as_slice);
         crate::reasoning_admission::effort_domain(registry, bindings)
     };
-    let ceiling = values(&group["operation"]);
+    let mut ceiling = values(&group["operation"]);
     let mut supported = BTreeSet::new();
     for id in ids.iter().filter_map(Value::as_str) {
         let member = catalogue
@@ -469,6 +469,17 @@ fn deployment_efforts(catalogue: &Catalogue, group: &Value, ids: &[Value]) -> Ve
             })
             .map(values)
             .unwrap_or_default();
+        if !ceiling.is_empty()
+            && !member.is_empty()
+            && catalogue
+                .deployment(id)
+                .is_some_and(crate::reasoning_admission::accepts_disabled_thinking)
+        {
+            if !ceiling.contains(&"none") {
+                ceiling.insert(0, "none");
+            }
+            supported.insert("none");
+        }
         supported.extend(member);
     }
     ceiling
@@ -768,6 +779,7 @@ pub(super) fn rank(
                     dropped_budget.insert(id.clone());
                 }
                 if !request["reasoning"]["effort"].is_null()
+                    && request["reasoning"]["effort"] != "none"
                     && prepared["reasoning"]["effort"].is_null()
                 {
                     dropped_effort.insert(id);
@@ -829,13 +841,14 @@ pub(super) fn rank(
         })?;
     }
     // A continuation stays on its pinned member even outside the request's
-    // slot, unless the strategy filters and that member fails the filter there.
+    // slot unless the strategy filters it out or the caller requires an off score.
     if aware
         && request.is_some()
         && let Some(Some(deployment)) = continued
-        && model_group["modelGroupStrategy"]["strategy"]["pipeline"]
-            .as_array()
-            .is_some_and(|pipeline| pipeline.iter().any(|step| step.get("filter").is_some()))
+        && (matches!(requested_basis, Basis::Disabled)
+            || model_group["modelGroupStrategy"]["strategy"]["pipeline"]
+                .as_array()
+                .is_some_and(|pipeline| pipeline.iter().any(|step| step.get("filter").is_some())))
         && let Some(member) = groups.iter().find(|group| {
             group["deploymentIds"]
                 .as_array()

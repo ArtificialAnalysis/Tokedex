@@ -809,7 +809,12 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       const pair = input({ thinking: budget, output_config: { effort: 'high' } });
       const reported = ({ golden }: ReferenceRun) => {
         const report = (golden.exchanges[0] as any).response.headers['x-tokedex-fidelity-v1'];
-        assert.deepEqual(JSON.parse(report).degradations.map((item: any) => item.code), ['provider.degradation.anthropic.thinking_budget_omitted']);
+        const { degradations } = JSON.parse(report);
+        assert.deepEqual(degradations.map((item: any) => item.code), ['provider.degradation.anthropic.thinking_budget_omitted']);
+        assert.deepEqual(degradations[0].reasoning, {
+          requested: { mode: 'manual', effort: 'high', budgetTokens: 1024 },
+          effective: { mode: 'adaptive', effort: 'high' },
+        });
       };
       return {
         authority: retainAuthorityClosure(withGroups(source, [preserved]), [preserved.groupId]),
@@ -817,6 +822,11 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
           { name: 'budget beside an effort at best effort', cell, operation: 'messages.create', input: pair, ...policy('best_effort'),
             accepted: true, fixtures: [nativeFixture(cell, false)], upstreamBody: { thinking: { type: 'adaptive' }, output_config: { effort: 'high' } },
             checkGateway: reported },
+          { name: 'count a budget beside an effort at best effort', cell, operation: 'native.messages.count_tokens', input: pair, ...policy('best_effort'),
+            accepted: true, fixtures: [{ json: { input_tokens: 17 } }], upstreamBody: { thinking: { type: 'adaptive' }, output_config: { effort: 'high' } },
+            checkGateway: reported },
+          { name: 'count a budget beside an effort under strict', cell, operation: 'native.messages.count_tokens', input: pair, ...policy('strict'),
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422 },
           { name: 'budget beside an effort under strict', cell, operation: 'messages.create', input: pair, ...policy('strict'),
             accepted: false, calls: 0, fixtures: [], errorStatus: 422 },
           { name: 'budget alone under strict', cell, operation: 'messages.create', input: input({ thinking: budget }), ...policy('strict'),
@@ -1002,15 +1012,34 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
         return { text: events.map((event, sequence_number) => `event: ${event.type}\ndata: ${JSON.stringify({ ...event, sequence_number })}\n\n`).join('') };
       };
       const cases: any[] = [];
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const groupIds = new Set<string>(authority.deploymentGroups.map((group: any) => group.groupId));
+      const combined = { ...source, deploymentGroups: [...authority.deploymentGroups,
+        ...source.deploymentGroups.filter((group: any) => !groupIds.has(group.groupId))] };
       for (const cell of cells.filter((row: any) => row.dialect === 'openai.responses' && ['openai.chat-completions', 'anthropic.messages'].includes(row.clientDialect))) {
         const chat = cell.clientDialect === 'openai.chat-completions';
-        for (const stage of ['buffered', 'completion', 'failure', 'interrupted']) {
+        // An effort-capable route would have no request loss to merge with the output omission.
+        const drops = source.deploymentGroups.find((group: any) => group.enabled && group.addressable !== false
+          && group.clientDialectId === cell.clientDialect && group.operation.providerDialectId === cell.dialect
+          && group.deploymentIds.length === 1 && deployments.get(group.deploymentIds[0]).providerId === 'openai'
+          && group.operation.fidelityAdmission.degradationDecisions.some((rule: any) => rule.degradationId === 'drop-unbound-reasoning-effort')
+          && !group.operation.effectiveBehaviorBindings.some((binding: any) => binding.parameterBindings.some((p: any) => p.parameterId === 'reasoning.effort')));
+        assert.ok(drops, `a Responses route that omits ${cell.clientDialect} effort`);
+        groupIds.add(drops.groupId);
+        const unbound = { ...cell, model: drops.publicModelId, deploymentId: drops.deploymentIds[0],
+          upstreamModelId: deployments.get(drops.deploymentIds[0]).upstreamModelId };
+        for (const stage of ['buffered', 'completion', 'completion with omitted effort', 'failure', 'interrupted']) {
           const failed = stage === 'failure' || stage === 'interrupted';
           const buffered = stage === 'buffered';
+          const omittedEffort = stage === 'completion with omitted effort';
+          const route = omittedEffort ? unbound : cell;
           cases.push({
-            name: `${cell.clientDialect} ${stage}`, cell, operation: `${chat ? 'chat.completions' : 'messages'}.${buffered ? 'create' : 'stream'}`,
-            input: { model: cell.model, messages: [{ role: 'user', content: 'Reply ready.' }], ...(chat ? {} : { max_tokens: 64 }) },
-            fixtures: [buffered ? bufferedFixture(cell) : responsesStream(cell, stage)], accepted: !failed, calls: 1,
+            name: `${cell.clientDialect} ${stage}`, cell: route, operation: `${chat ? 'chat.completions' : 'messages'}.${buffered ? 'create' : 'stream'}`,
+            input: { model: route.model, messages: [{ role: 'user', content: 'Reply ready.' }], ...(chat ? {} : { max_tokens: 64 }),
+              ...(omittedEffort ? (chat ? { reasoning_effort: 'high' } : { output_config: { effort: 'high' } }) : {}) },
+            ...(omittedEffort ? { fidelity: 'best_effort', nativeHeaders: { 'x-tokedex-fidelity-policy': 'best_effort' } } : {}),
+            fixtures: [buffered ? bufferedFixture(cell) : responsesStream(route, stage)], accepted: !failed, calls: 1,
             sensitiveValues: [ciphertext],
             // The reasoning summary is visible; the ciphertext is withheld and disclosed once, in the stream's report.
             checkGateway: ({ golden }: ReferenceRun) => {
@@ -1031,12 +1060,22 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
               assert.equal(frames.length, 1, 'one report per stream');
               if (chat) assert.deepEqual(frames[0].choices, []);
               else assert.equal(frames[0].type, 'message_delta');
-              assert.deepEqual(frames[0][reportField].degradations.map((item: any) => item.code), ['provider.degradation.response.encrypted_reasoning_omitted']);
+              const losses = frames[0][reportField].degradations;
+              assert.deepEqual(losses.map((item: any) => item.code), [
+                ...(omittedEffort ? ['provider.degradation.openai.reasoning_effort_omitted'] : []),
+                'provider.degradation.response.encrypted_reasoning_omitted',
+              ]);
+              if (omittedEffort) {
+                const header = JSON.parse((golden.exchanges[0] as any).response.headers[reportField]);
+                assert.deepEqual(header.degradations[0].reasoning, { requested: { effort: 'high' }, effective: {} });
+                assert.equal(losses[0].reason, header.degradations[0].reason);
+                assert.ok(!Object.hasOwn(losses[0], 'reasoning'), 'strict v1 readers require the original event shape');
+              }
             },
           });
         }
       }
-      return { authority, cases };
+      return { authority: retainAuthorityClosure(combined, [...groupIds]), cases };
     },
   },
   {
@@ -1168,7 +1207,7 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
           { name: 'Claude Code under strict', cell: cellOf(converseMessages), operation: 'messages.create', input: claudeCode, fidelity: 'strict', nativeHeaders: { ...betas, 'x-tokedex-fidelity-policy': 'strict' },
             accepted: false, calls: 0, fixtures: [], errorStatus: 422 },
           { name: 'Kimi Code with no policy', cell: cellOf(converseMessages), operation: 'messages.create', input: kimiCode,
-            accepted: true, fixtures: [answer], checkGateway: reportedOnMessages('cache_control_omitted', 'reasoning_effort_omitted', 'request_metadata_omitted') },
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422, messagePath: '$.reasoning.effort' },
           { name: 'Chat system message after a tool result', cell: cellOf(converseChat), operation: 'chat.completions.create', input: chat, ...policy(),
             accepted: true, fixtures: [answer],
             checkGateway: (run: ReferenceRun) => {
@@ -1231,7 +1270,7 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
           { name: 'Claude Code under strict', cell, operation: 'messages.create', input: claudeCode, fidelity: 'strict', ...headers({ ...betas, 'x-tokedex-fidelity-policy': 'strict' }),
             accepted: false, calls: 0, fixtures: [], errorStatus: 422 },
           { name: 'Kimi Code with no policy', cell, operation: 'messages.create', input: kimiCode,
-            accepted: true, fixtures: [nativeFixture(cell, false)], checkGateway: reported(['cache_control_omitted', 'reasoning_effort_omitted', 'request_metadata_omitted']) },
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422, messagePath: '$.reasoning.effort' },
           { name: 'request metadata under strict', cell, operation: 'messages.create', fidelity: 'strict', ...headers({ 'x-tokedex-fidelity-policy': 'strict' }),
             input: { model: group.publicModelId, max_tokens: 1024, metadata: { user_id: 'fixture-user' }, messages: [{ role: 'user', content: 'Reply ready.' }] },
             accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: '$.metadata' },
@@ -1421,6 +1460,83 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
             name: `${echo.content === undefined ? 'a summary' : 'content'} of other work`, cell, operation: 'responses.create', input: input(echo), ...policy,
             accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: `$.input[${reasoningIndex}].encryptedContent`,
           })),
+        ],
+      };
+    },
+  },
+  {
+    family: 'hosted-search', modes: ['embedded', 'gateway-client'],
+    test: 'a reviewed Chat search preserves provider execution and citations across caller APIs',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const member = [...deployments.values()].find((deployment) => deployment.enabled
+        && openAiCompatibleHost(deployment.providerId)?.webSearchTool === 'deepseek_web_search'
+        && deployment.operations.some((op: any) => op.fidelityAdmission.degradationDecisions
+          .some((d: any) => d.degradationId === 'translate-hosted-web-search' && d.clientDialectId === 'openai.responses')));
+      assert.ok(member, 'a reviewed DeepSeek hosted search deployment');
+      const pin = { providers: [member.providerId], nativeHeaders: { 'x-tokedex-provider': member.providerId, 'x-tokedex-fidelity-policy': 'best_effort' }, fidelity: 'best_effort' };
+      const cell = { dialect: 'openai.chat-completions', upstreamModelId: member.upstreamModelId };
+      const url = 'https://example.org/rfc';
+      const text = 'HTTP Semantics';
+      const query = 'RFC 9110';
+      const evidence = {
+        server_tool_calls: [{ calls: [{ type: 'deepseek_web_search', id: 'call_search', status: 'completed',
+          action: { type: 'search', queries: [query] }, sources: [{ url }] }] }],
+        annotations: [{ type: 'url_citation', url_citation: { url, title: text, start_index: 0, end_index: text.length } }],
+      };
+      const reply = nativeFixture(cell, false, text);
+      Object.assign(reply.json.choices[0].message, evidence);
+      const messages = [{ role: 'user', content: 'Search for RFC 9110.' }];
+      const search = { type: 'web_search' };
+      const declarations = [
+        ['openai.responses', 'responses.create', { input: messages[0]!.content, tools: [search] }],
+        ['openai.chat-completions', 'chat.completions.create', { messages, web_search_options: {} }],
+        ['anthropic.messages', 'messages.create', { messages, max_tokens: 1024, tools: [{ type: 'web_search_20250305', name: 'web_search' }] }],
+      ] as const;
+      const groups = declarations.map(([client]) => {
+        const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false && row.clientDialectId === client
+          && row.deploymentIds.includes(member.deploymentId) && row.operation.fidelityAdmission.degradationDecisions
+            .some((rule: any) => rule.clientDialectId === client && rule.degradationId === 'translate-hosted-web-search'));
+        assert.ok(group, `a searchable Group for ${client}`);
+        return group;
+      });
+      const request = { model: groups[0].publicModelId, input: messages[0]!.content };
+      const upstreamBody = { tools: [{ type: 'deepseek_web_search' }] };
+      return {
+        authority: retainAuthorityClosure(source, groups.map((group) => group.groupId)),
+        cases: [
+          ...declarations.map(([client, operation, body], index) => ({
+            name: `automatic live search from ${client}`, cell, operation, ...pin,
+            input: { ...body, model: groups[index].publicModelId }, accepted: true, fixtures: [reply], upstreamBody,
+            checkGateway: ({ results }: ReferenceRun) => {
+              const result = results[0] as any;
+              if (client === 'anthropic.messages') {
+                const [call, found, answer] = result.content;
+                assert.equal(call.type, 'server_tool_use');
+                assert.equal(found.type, 'web_search_tool_result');
+                assert.equal(found.tool_use_id, call.id);
+                assert.equal(found.content[0].url, url);
+                assert.equal(answer.citations[0].url, url);
+              } else if (client === 'openai.responses') {
+                assert.equal(result.output[0].status, 'completed');
+                assert.equal(result.output[0].action.query, query);
+                assert.equal(result.output[1].content[0].annotations[0].url, url);
+              } else {
+                assert.equal(result.choices[0].message.annotations[0].url_citation.url, url);
+              }
+            },
+          })),
+          { name: 'no declaration sends no search', cell, operation: 'responses.create', ...pin,
+            input: request, accepted: true, fixtures: [nativeFixture(cell, false)],
+            checkGateway: ({ upstream }: ReferenceRun) => assert.equal((upstream[0]!.body as any).tools, undefined) },
+          { name: 'cached search explicitly translated to live', cell, operation: 'responses.create', ...pin,
+            input: { ...request, tools: [{ ...search, external_web_access: false }] }, accepted: true, fixtures: [reply], upstreamBody },
+          { name: 'strict domain restriction refuses before transport', cell, operation: 'responses.create', ...pin,
+            fidelity: 'strict', nativeHeaders: { ...pin.nativeHeaders, 'x-tokedex-fidelity-policy': 'strict' },
+            input: { ...request, tools: [{ ...search, filters: { allowed_domains: ['example.org'] } }] }, accepted: false, calls: 0, fixtures: [], errorStatus: 422 },
+          { name: 'unsupported none refuses before transport', cell, operation: 'responses.create', ...pin,
+            input: { ...request, tools: [search], tool_choice: 'none' }, accepted: false, calls: 0, fixtures: [], errorStatus: 422 },
         ],
       };
     },

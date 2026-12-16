@@ -1,3 +1,5 @@
+export type { CodexSearch } from './model-choice.js';
+export { codexSetupControls } from './agent-configs.js';
 export {
   DASHBOARD_BUILD_COMMAND,
   FALLBACK_DASHBOARD_HTML,

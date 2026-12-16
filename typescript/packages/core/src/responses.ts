@@ -18,6 +18,7 @@ import type {
   ProviderProfile,
   ProviderContinuationTarget,
   ResponseCoordinate,
+  ResponseError,
   SensitiveValueResolver,
 } from "./ir/types.js";
 import { isCandidateModelStreamEvent } from './ir/types.js';
@@ -54,6 +55,7 @@ import type { LifecycleObserver, RouterLifecycleEvent } from "./observers.js";
 import type {
   AttemptData,
   ConfigurationErrorData,
+  ProviderErrorData,
   RouterErrorData,
 } from "./errors.js";
 import {
@@ -269,6 +271,12 @@ export interface ResponseStreamOptions extends CandidateExecutionHooks {
      */
     readonly attemptToken: string;
   }) => boolean;
+  /**
+   * Classifies a provider's stream `error` event that arrives before anything
+   * is committed, from the error the provider's dialect decoded. Without it,
+   * or when it returns nothing, the failure is a server error.
+   */
+  readonly classifyStreamFailure?: (error: ResponseError) => Pick<ProviderErrorData, 'subkind' | 'statusCode' | 'providerType'> | undefined;
 }
 
 /** Neutral route identity disclosed by canonical SDK execution. */
@@ -1981,6 +1989,21 @@ export async function* streamResponse(
                 inputIndex: event.inputIndex,
                 candidateIndex: event.candidateIndex,
               },
+            });
+          }
+          // A provider error event before anything reached the caller is the
+          // provider's error, not output, so retry and failover apply to it.
+          if (!committed && event.event.type === "error") {
+            const error = event.event.error;
+            providerBoundary = true;
+            throw materializeRouterError({
+              kind: "Provider",
+              subkind: "ServerError",
+              provider: route.provider.name,
+              model: routedRequest.model,
+              message: error.message,
+              providerCode: error.code,
+              ...options.classifyStreamFailure?.(error),
             });
           }
           // A successfully persisted lease is irreversible even when the

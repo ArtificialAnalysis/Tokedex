@@ -15,6 +15,7 @@ mod foreign_cache;
 pub mod inline_data;
 pub mod input_admission;
 mod responses_cache;
+mod search_results;
 pub mod shared;
 
 #[cfg(feature = "openai-chat")]

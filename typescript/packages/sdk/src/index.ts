@@ -34,7 +34,7 @@ export { AllRoutesFailedError, AuthenticationError, BadRequestError, Configurati
 export type { BinarySource, ChatCallOptions, ChatDelta, ChatRequest, ChatResponse, ContentPart, DocumentInputErrorData, LifecycleObserver, Message, NetworkErrorData, ProviderErrorData, RouterErrorData, RouterLifecycleEvent, RunEvent, RunOptions, RunResult, StreamCallOptions, ToolCall, ToolDef, ToolOptions } from '@tokedex/core';
 export { FidelityError } from '@tokedex/core/ir';
 export type {
-  ContinuationLeaseStore, FidelityDecision, FidelityDegradation, FidelityPolicy
+  ContinuationLeaseStore, FidelityDecision, FidelityDegradation, FidelityPolicy, FidelityReasoningSettings
 } from '@tokedex/core/ir';
 
 export {

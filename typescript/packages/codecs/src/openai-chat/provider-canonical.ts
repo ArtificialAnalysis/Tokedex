@@ -287,6 +287,8 @@ export interface OpenAiChatHostConventions {
   readonly separateReasoningField?: 'separate_reasoning' | 'reasoning_split';
   /** The operation disables reasoning with enable_thinking: false. */
   readonly disableThinkingSwitch?: true;
+  /** The reviewed request stays off without an effort field. */
+  readonly reasoningOffByDefault?: true;
   /**
    * The host's accepted/rejected prediction token counts are not OpenAI
    * Predicted Outputs (the request sends no `prediction`, and their sum can
@@ -1247,6 +1249,7 @@ export function encodeOpenAiChatRequest(request: CanonicalResponseRequest, conte
     ...(request.text?.format != null ? { response_format: encodeTextFormat(request.text.format) } : {}),
     ...(conventions.separateReasoningField === undefined ? {} : { [conventions.separateReasoningField]: true }),
     ...(request.reasoning?.effort === 'none' && conventions.disableThinkingSwitch ? { enable_thinking: false }
+      : request.reasoning?.effort === 'none' && conventions.reasoningOffByDefault ? {}
       : request.reasoning?.effort != null ? { reasoning_effort: request.reasoning.effort } : {}),
     ...(request.seed != null ? { [conventions.seedField ?? 'seed']: request.seed } : {}),
     ...(request.logprobs != null ? { logprobs: request.logprobs.enabled, ...(request.logprobs.topLogprobs != null ? { top_logprobs: request.logprobs.topLogprobs } : {}) } : {}),

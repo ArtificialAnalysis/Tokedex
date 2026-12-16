@@ -67,7 +67,7 @@ def route() -> tuple[str, str]:
 
 
 @pytest.mark.parametrize("streaming", [False, True])
-@pytest.mark.parametrize("variant", ["cached", "plain", "preview"])
+@pytest.mark.parametrize("variant", ["cached", "plain", "live", "preview"])
 async def test_direct_search_discloses_translation_and_projects_grounding(
     route: tuple[str, str], streaming: bool, variant: str
 ) -> None:
@@ -93,6 +93,8 @@ async def test_direct_search_discloses_translation_and_projects_grounding(
     tools: ResponseRequestTools
     if variant == "cached":
         tools = [{"type": "web_search", "external_web_access": False}]
+    elif variant == "live":
+        tools = [{"type": "web_search", "external_web_access": True}]
     elif variant == "plain":
         tools = [{"type": "web_search"}]
     else:
@@ -184,7 +186,7 @@ async def test_direct_search_refuses_unrepresentable_controls_before_dispatch(
             {"fidelity": "strict"},
             {"fidelity": "strict", "tools": [CACHED]},
             {"tools": [SEARCH, CACHED]},
-            {"tools": [{**SEARCH, "external_web_access": True}]},
+            {"tools": [{**SEARCH, "external_web_access": True, "search_context_size": "high"}]},
             {"tools": [{**SEARCH, "external_web_access": None}]},
             {"tools": [{**CACHED, "filters": {"allowed_domains": ["example.org"]}}]},
             {"tools": [{**SEARCH, "user_location": {"type": "approximate"}}]},

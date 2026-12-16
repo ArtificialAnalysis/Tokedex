@@ -17,6 +17,7 @@ from tokedex.codecs.canonical import (
     encrypted_reasoning_requested,
 )
 from tokedex.codecs.hosted_search import UNSUPPORTED_SEARCH, refuse_hosted_search
+from tokedex.codecs.search_results import visible_history
 from tokedex.codecs.xai import xai_reasoning_origin
 from tokedex.core._internal.json import array_value, is_array, is_object
 from tokedex.core.ir import FidelityDegradation, FidelityError, FidelityIssue, FidelityPolicy
@@ -65,18 +66,25 @@ NATIVE_REPLAY_STATE_TYPES: dict[str, tuple[str, ...]] = {
 
 _SEARCH_TRANSLATIONS = {
     "translate-cached-web-search": "provider.degradation.responses.cached_search_as_live_search",
+    "translate-hosted-web-search-explicit": "provider.degradation.hosted_web_search_translated",
     "translate-hosted-web-search": "provider.degradation.hosted_web_search_translated",
 }
 
 
-def translates_search(losses: Sequence[FidelityDegradation]) -> bool:
+def translates_search(
+    losses: Sequence[FidelityDegradation], *, include_history: bool = False
+) -> bool:
     return any(
-        loss.code in _SEARCH_TRANSLATIONS.values() and loss.path == "$.tools" for loss in losses
+        loss.code in _SEARCH_TRANSLATIONS.values()
+        and (loss.path == "$.tools" or (include_history and loss.path == "$.input"))
+        for loss in losses
     )
 
 
-def _gemini_search_rule(
+def _search_rule(
     request: Json,
+    client: str,
+    defaulted: bool,
     operation: Json,
     group_admission: Json,
     rules: dict[str, Json],
@@ -85,23 +93,66 @@ def _gemini_search_rule(
     """The Group and the member must both approve this exact translation."""
     declared: list[Json] = request.get("tools") or []
     searches = [tool for tool in declared if tool["type"] in {"web_search", "web_search_preview"}]
+    history_only = (
+        not searches
+        and is_array(request.get("input"))
+        and any(i["type"] == "web_search_call" for i in array_value(request.get("input")))
+    )
     if (
         policy != "best_effort"
-        or operation.get("requestContractId") != "google.generate-content.request.v2"
-        or len(searches) != 1
-        or request.get("toolChoice") not in (None, "auto")
+        or (
+            operation["providerDialectId"] == GOOGLE
+            and operation.get("requestContractId") != "google.generate-content.request.v2"
+        )
+        or (not history_only and len(searches) != 1)
+        or (
+            request.get("toolChoice") not in (None, "auto")
+            and not (
+                client == operation["providerDialectId"] == MESSAGES
+                and searches
+                and request.get("toolChoice") == {"type": "web_search"}
+            )
+        )
         or request.get("maxToolCalls") is not None
-        or any(tool.get("name") in ("web_search", "web_fetch") for tool in declared)
+        or (searches and any(tool.get("name") in ("web_search", "web_fetch") for tool in declared))
     ):
         return None
-    tool = searches[0]
-    if is_cached_search(tool) and tool == {
-        "type": "web_search",
-        "extensions": {RESPONSES: {"external_web_access": False}},
-    }:
+    tool = searches[0] if searches else None
+    if (
+        tool is not None
+        and client == RESPONSES
+        and is_cached_search(tool)
+        and tool
+        == {
+            "type": "web_search",
+            "extensions": {RESPONSES: {"external_web_access": False}},
+        }
+    ):
         identifier = "translate-cached-web-search"
-    elif tool.keys() == {"type"}:
-        identifier = "translate-hosted-web-search"
+    elif (
+        tool is None
+        or tool.keys() == {"type"}
+        or (
+            client == RESPONSES
+            and tool
+            == {"type": "web_search", "extensions": {RESPONSES: {"external_web_access": True}}}
+            and tool["extensions"][RESPONSES]["external_web_access"] is True
+        )
+        or (
+            client == operation["providerDialectId"] == MESSAGES
+            and tool["type"] == "web_search"
+            and set(tool) == {"type", "extensions"}
+            and set(tool["extensions"]) == {MESSAGES}
+            and is_object(tool["extensions"][MESSAGES])
+            and set(tool["extensions"][MESSAGES])
+            <= {"max_uses", "allowed_domains", "blocked_domains"}
+        )
+    ):
+        identifier = (
+            "translate-hosted-web-search"
+            if "translate-hosted-web-search" in rules
+            else "translate-hosted-web-search-explicit"
+        )
     else:
         return None
     rule = rules.get(identifier)
@@ -110,7 +161,8 @@ def _gemini_search_rule(
         or rule not in group_admission.get("degradationDecisions", [])
         or rule not in operation.get("fidelityAdmission", {}).get("degradationDecisions", [])
         or rule["operationId"] != operation["operationId"]
-        or rule["clientDialectId"] != RESPONSES
+        or rule["clientDialectId"] != client
+        or (defaulted and rule.get("defaultEligible") is False)
         or rule["when"]["semanticFeatureId"] != "operational.hosted-tool-access"
         or rule["when"]["canonicalPath"] != "$.tools"
         or rule["action"] != "approximate"
@@ -139,22 +191,78 @@ def project_request(
     admission = group_admission if member_admission is None else member_admission
     rules = {rule["degradationId"]: rule for rule in admission.get("degradationDecisions", [])}
     search_rule = (
-        _gemini_search_rule(request, deployment["operation"], group_admission, rules, policy)
-        if dialect == GOOGLE
-        and group["clientDialectId"] == RESPONSES
-        and not deployment.get("_custom")
+        _search_rule(
+            request,
+            group["clientDialectId"],
+            defaulted,
+            deployment["operation"],
+            group_admission,
+            rules,
+            policy,
+        )
+        if dialect in (CHAT, MESSAGES, RESPONSES, GOOGLE) and not deployment.get("_custom")
         else None
     )
-    if cross or dialect != RESPONSES:
+    history_search = (
+        search_rule
+        and is_array(request.get("input"))
+        and any(i["type"] == "web_search_call" for i in array_value(request.get("input")))
+    )
+    if history_search:
+        if dialect == MESSAGES:
+            used = 0
+            for item in reversed(request["input"]):
+                if item["type"] == "message" and item["role"] == "user":
+                    break
+                used += item["type"] == "web_search_call"
+            for index, tool in enumerate(array_value(request.get("tools"))):
+                if tool["type"] != "web_search":
+                    continue
+                options: Json = tool.get("extensions", {}).get(MESSAGES, {})
+                if "max_uses" in options:
+                    if used >= options["max_uses"]:
+                        raise FidelityError(
+                            [
+                                FidelityIssue(
+                                    path=f"$.tools[{index}].max_uses",
+                                    feature="web search limit exhausted on this turn",
+                                )
+                            ],
+                            "request",
+                        )
+                    options["max_uses"] -= used
+        request["input"] = [visible_history(i) for i in request["input"]]
+    native_google = (
+        not cross
+        and dialect == GOOGLE
+        and "tools.web-search" in capabilities
+        and sum(t["type"] == "web_search" for t in array_value(request.get("tools"))) == 1
+        and not deployment.get("_custom")
+    )
+    if cross or dialect != RESPONSES or search_rule:
         # The translation covers one top-level declaration only. Selectors,
         # nested tools and replayed searches still need their own carriers.
-        if search_rule:
+        if native_google:
+            refuse_hosted_search(
+                {
+                    **request,
+                    "tools": [
+                        t
+                        for t in array_value(request.get("tools"))
+                        if t != {"type": "web_search", "extensions": {GOOGLE: {"googleSearch": {}}}}
+                    ],
+                }
+            )
+        elif search_rule:
             residual = [
                 tool
-                for tool in request["tools"]
+                for tool in array_value(request.get("tools"))
                 if tool["type"] not in {"web_search", "web_search_preview"}
             ]
-            refuse_hosted_search({**request, "tools": residual})
+            remaining_request = {**request, "tools": residual}
+            if request.get("toolChoice") == {"type": "web_search"}:
+                remaining_request.pop("toolChoice")
+            refuse_hosted_search(remaining_request)
             # The Gemini projection always includes available search sources.
             if "web_search_call.action.sources" in (request.get("include") or []):
                 remaining = [
@@ -215,6 +323,16 @@ def project_request(
         if not any(prior.code == loss.code and prior.path == loss.path for prior in losses):
             losses.append(loss)
 
+    if history_search and search_rule:
+        declare(
+            search_rule,
+            "web search history",
+            path="$.input",
+            related_paths=["$.tools"],
+            source="web_search_call",
+            target="assistant_text",
+            reason="Carry visible search actions and sources without provider state.",
+        )
     if values and cross:
         if policy != "best_effort" or "drop-anthropic-no-op-beta" not in rules:
             raise FidelityError(
@@ -290,7 +408,7 @@ def project_request(
                 declare(
                     search_rule,
                     "hosted web search",
-                    source="cached_search" if cached else RESPONSES,
+                    source="cached_search" if cached else group["clientDialectId"],
                     target="live_search" if cached else "provider_web_search",
                     reason=(
                         "The provider may query the public web instead of a cache and incur fees. "
@@ -300,7 +418,10 @@ def project_request(
                         "citations and available source details may differ."
                     ),
                 )
-                tools.append({"type": "web_search"})
+                # Only a Messages route can retain its native search controls.
+                tools.append(
+                    tool if group["clientDialectId"] == MESSAGES else {"type": "web_search"}
+                )
                 continue
             # A closed declaration asks the provider to search its cache. Even
             # when this turn forbids calls, preserve both the tool and choice.

@@ -849,6 +849,28 @@ describe('canonical failover predicate', () => {
     assert.equal(secondCalls, 0, 'a committed stream never falls back');
   });
 
+  it("raises a provider error event that arrives before anything is committed as the provider's error, classified for its dialect", async () => {
+    const value = response('ma');
+    const event = { type: 'error' as const, sequenceNumber: 0, responseId: value.id, error: { code: 'rate_limit_error', message: 'provider response failed' } };
+    const failing = () => streaming('a', [{ responseIndex: 0, inputIndex: 0, candidateIndex: 0, event }]);
+    const options = { classifyStreamFailure: (error: { readonly code: string }) => error.code === 'rate_limit_error' ? { subkind: 'RateLimit' as const, statusCode: 429, providerType: error.code } : undefined };
+    const served: string[] = [];
+    for await (const streamed of streamResponse(createRouter({ routes: [{ provider: failing(), model: 'ma' }, { provider: succeeding('b'), model: 'mb' }] }), REQUEST, options)) served.push(streamed.event.type);
+    assert.deepEqual(served, ['response.completed'], 'the next route serves');
+    await assert.rejects(
+      (async () => {
+        for await (const _event of streamResponse(createRouter({ routes: [{ provider: failing(), model: 'ma' }] }), REQUEST, options)) {
+          // A lone route's failure reaches the caller as the provider's error.
+        }
+      })(),
+      (error: unknown) => {
+        assert.ok(error instanceof ProviderError);
+        assert.deepEqual([error.data.subkind, error.data.statusCode, error.data.providerType, error.data.provider], ['RateLimit', 429, 'rate_limit_error', 'a']);
+        return true;
+      },
+    );
+  });
+
   it('makes a successful continuation lease terminal before a projection callback can throw', async () => {
     let puts = 0;
     let secondCalls = 0;

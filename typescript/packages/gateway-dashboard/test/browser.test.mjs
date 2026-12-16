@@ -7383,7 +7383,7 @@ async function openOptimaTrace(page) {
   await page.goto(new URL('/observability/?view=sessions&trace=trace-task&request=summary-call', base).href);
   const drawer = page.getByRole('dialog', { name: trace.title });
   await drawer.getByText(/Text not captured/).first().waitFor();
-  const action = drawer.getByRole('button', { name: 'Add task in Optima' });
+  const action = drawer.getByRole('button', { name: 'Create benchmark in Optima', exact: true });
   assert.equal(await action.count(), 0);
   await drawer.getByRole('button', { name: /fixture-text/ }).click();
   await action.click();
@@ -7451,7 +7451,7 @@ test('Optima cancellation discards the edited task and a blocked popup can be re
   const review = await openOptimaTrace(page);
   await review.getByLabel('Include system prompt').check();
   await review.getByRole('button', { name: 'Cancel' }).click();
-  await page.getByRole('button', { name: 'Add task in Optima' }).click();
+  await page.getByRole('button', { name: 'Create benchmark in Optima', exact: true }).click();
   assert.equal(await review.getByLabel('Include system prompt').isChecked(), false);
   await review.getByLabel('Answer criteria (optional)').fill('Keep it short');
   await page.evaluate(() => {

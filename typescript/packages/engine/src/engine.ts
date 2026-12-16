@@ -43,6 +43,8 @@ export interface CompiledEngineOptions {
 
 export interface CompiledEngine {
   readonly mode: 'compiled';
+  /** Search translation needed by any eligible member, or undefined when none admits the tools. */
+  inspectToolRequest: CompiledGroupEngine['inspectToolRequest'];
   /** Given the request, the Group that would serve it, which a capability route may change. */
   resolve(address: CompiledPublicAddress, request?: CanonicalResponseRequest, scope?: CompiledDiscoveryContext): CompiledPublicTarget;
   /**
@@ -104,6 +106,7 @@ export function createEngine(options: CompiledEngineOptions): CompiledEngine {
   const facade: CompiledEngine = {
     mode: 'compiled',
     resolve: (address, request, scope) => compiled.resolve(address, request, scope),
+    inspectToolRequest: (address, request, scope) => compiled.inspectToolRequest(address, request, scope),
     admittingDeploymentIds: (address, request, scope) => compiled.admittingDeploymentIds(address, request, scope),
     all: (scope) => compiled.all(scope),
     deploymentProfiles: (scope) => compiled.deploymentProfiles(scope),

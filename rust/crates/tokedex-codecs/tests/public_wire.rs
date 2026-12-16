@@ -920,3 +920,19 @@ fn chat_refuses_malformed_custom_calls_and_ambiguous_or_reversed_results() {
         assert!(decode_chat_request(&json!({"model":"fixture","messages":messages})).is_err());
     }
 }
+
+#[test]
+fn generated_defaults_survive_search_schema_reordering() {
+    use request_types::{
+        ContentBlockInputFileDetail, ContentBlockInputImageDetail,
+        GeminiGenerationConfigThinkingConfigThinkingLevel,
+    };
+    assert_eq!(
+        json!([
+            ContentBlockInputImageDetail::default(),
+            ContentBlockInputFileDetail::default(),
+            GeminiGenerationConfigThinkingConfigThinkingLevel::default()
+        ]),
+        json!(["auto", "auto", "minimal"])
+    );
+}

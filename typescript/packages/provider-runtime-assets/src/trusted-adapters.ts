@@ -358,7 +358,7 @@ function anthropicFactory(input: CompiledProviderFactoryInput): ProviderClient {
   return createCompiledAnthropicClient({
     ...options(input), providerId: input.deployment.providerId, ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }), messagesWire: read.wire,
     thinkingOrigin: input.deployment.trustedImplementationId === 'minimax.messages' ? 'minimax' : 'anthropic',
-    ...(row?.streamsMessageStartWithoutStopFields === true ? { streamHost: { streamsMessageStartWithoutStopFields: true } } : {}),
+    ...(row === undefined ? {} : { streamHost: row }),
   }, input.requestGuard);
 }
 

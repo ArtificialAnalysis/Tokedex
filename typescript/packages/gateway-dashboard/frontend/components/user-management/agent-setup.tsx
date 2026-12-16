@@ -186,7 +186,13 @@ export function AgentSetupFor({ agent, catalogue, token, allowedModels, keyPanel
   const candidates = agentModelCandidates(agent, rows ?? [], allowedModels);
   const models = agentSetupModels(agent, rows ?? [], allowedModels, { chosen, desktop: kind === 'desktop' });
   const model = models[api];
-  const setup = agentSetup(agent, { origin: window.location.origin, models, token, allowedModels, ...(rows === null ? {} : { catalogue: rows }) });
+  const [consent, setConsent] = useState<string | null>(null);
+  const capability = agent === 'codex' ? rows?.find((row) => row.id === model)?.codexSearch : undefined;
+  const choice = capability === 'cached' || capability === 'cached-translated' ? 'cached'
+    : capability === 'disabled' || (agent === 'codex' && capability === undefined) ? 'disabled' : undefined;
+  const selection = JSON.stringify([model, capability]);
+  const accepted = consent === selection;
+  const setup = agentSetup(agent, { ...(accepted && choice ? { codexSearchMode: choice } : {}), origin: window.location.origin, models, token, allowedModels, ...(rows === null ? {} : { catalogue: rows }) });
   const presentation = agentSetupPresentation(setup, token);
   const prompt = presentation.tabs.find((candidate) => candidate.kind === 'prompt')!.methods[0]!;
   const manualTabs = presentation.tabs.filter((candidate) => candidate.kind !== 'prompt');
@@ -213,7 +219,7 @@ export function AgentSetupFor({ agent, catalogue, token, allowedModels, keyPanel
           <div>
             {candidates.length > 0 ? (
               <span className="select">
-                <select id={modelId} className="input mono" value={model ?? ''} onChange={(event) => setChosen({ ...chosen, [api]: event.target.value })}>
+                <select id={modelId} className="input mono" value={model ?? ''} onChange={(event) => { setConsent(null); setChosen({ ...chosen, [api]: event.target.value }); }}>
                   {candidates.map((candidate) => (
                     <option key={candidate.id} value={candidate.id}>
                       {candidate.id}
@@ -241,47 +247,69 @@ export function AgentSetupFor({ agent, catalogue, token, allowedModels, keyPanel
         )}
         {setup.note !== null && <p className="notice">{setup.note}</p>}
       </div>
-      <section className="agent-prompt-setup" aria-labelledby={promptTitleId}>
-        <h4 id={promptTitleId}>Set up with a prompt</h4>
-        <p className="field-hint">
-          Paste the prompt into a coding agent on this computer.
-          {manualTabs.length > 1 && ` It will ask whether to configure the ${setup.label} CLI, desktop app, or both.`}
-        </p>
-        <div className="agent-prompt-actions">
-          <CopyButton
-            key={prompt.text}
-            text={prompt.text}
-            label={<><Icon name="copy" />Copy setup prompt</>}
-            className="btn btn-primary"
-            successMessage="Copied. Paste the prompt into your coding agent."
-            onCopyFailed={() => setPreviewOpen(true)}
-            failureAction="Copy the text from the prompt preview."
-          />
-          <button type="button" className="btn btn-ghost" aria-expanded={previewOpen} aria-controls={previewId} onClick={() => setPreviewOpen(!previewOpen)}>
-            {previewOpen ? 'Hide preview' : 'Preview prompt'}
-          </button>
+      {agent === 'codex' && (
+        <div className="notice">
+          {capability === 'native' ? 'This setup supports native cached and live web search. Keep your existing search preferences.'
+            : capability === 'translated' ? 'Keep the best_effort header to allow translated search. Cached requests can send live queries to the public web and incur search fees. For strict fidelity, choose a model with native support for your search mode or disable web search in Codex.'
+            : capability === 'cached-translated' ? 'Only the cached setting is supported. The gateway translates it to live public web queries that may incur search fees.'
+            : capability === 'cached' ? 'Only cached web search is available. Choose another model for live search.'
+            : capability === 'disabled' ? 'This setup cannot run web search. Choose a model with search or continue without it.'
+            : capability === 'incompatible' ? 'This key cannot use the required Codex tools on this model. Choose another model or agent.'
+            : 'Web search compatibility is unverified for this key. Check your access or choose a verified model.'}
+          {choice && (
+            <div>
+              <button type="button" className="btn btn-ghost" onClick={() => setConsent(accepted ? null : selection)}>
+                {accepted ? 'Review search choice' : choice === 'cached' ? 'Use cached web search' : 'Continue without web search'}
+              </button>
+            </div>
+          )}
         </div>
-        <pre className="agent-prompt-preview" id={previewId} hidden={!previewOpen} aria-label={`${setup.label} prompt`}><HighlightedCode text={prompt.text} language="text" /></pre>
-      </section>
-      <details className="agent-manual-setup">
-        <summary><Icon name="terminal" />Manual instructions</summary>
-        <div className="agent-manual-content">
-          {manualTabs.length > 1 && <Tabs className="agent-method-tabs" label={`${setup.label} manual setup`} values={manualTabs.map(({ label }) => label)} active={tab.label} onChange={(label) => setKind(manualTabs.find((candidate) => candidate.label === label)!.kind as 'cli' | 'desktop')} />}
-          {presentation.sharedConfig !== undefined && <SetupSnippet label={setup.label} method={presentation.sharedConfig} />}
-          {tab.methods.map((method, index) => <SetupSnippet key={`${tab.kind}-${index}`} label={setup.label} method={method} />)}
-          <p className="docs-context-links">
-            <DocumentationLink slug="coding-agents">
-              Connecting coding agents
-            </DocumentationLink>
-            {CODING_AGENT_DOCS[agent].map(({ label, url }) => <a key={url} href={url} target="_blank" rel="noreferrer">{label}</a>)}
-            {agent === 'claude-code' && (
-              <DocumentationLink slug="coding-agents" anchor="claude-code-compaction-on-openai-models">
-                Claude Code compaction
-              </DocumentationLink>
-            )}
-          </p>
-        </div>
-      </details>
+      )}
+      {capability !== 'incompatible' && (!choice || accepted) && (
+        <>
+          <section className="agent-prompt-setup" aria-labelledby={promptTitleId}>
+            <h4 id={promptTitleId}>Set up with a prompt</h4>
+            <p className="field-hint">
+              Paste the prompt into a coding agent on this computer.
+              {manualTabs.length > 1 && ` It will ask whether to configure the ${setup.label} CLI, desktop app, or both.`}
+            </p>
+            <div className="agent-prompt-actions">
+              <CopyButton
+                key={prompt.text}
+                text={prompt.text}
+                label={<><Icon name="copy" />Copy setup prompt</>}
+                className="btn btn-primary"
+                successMessage="Copied. Paste the prompt into your coding agent."
+                onCopyFailed={() => setPreviewOpen(true)}
+                failureAction="Copy the text from the prompt preview."
+              />
+              <button type="button" className="btn btn-ghost" aria-expanded={previewOpen} aria-controls={previewId} onClick={() => setPreviewOpen(!previewOpen)}>
+                {previewOpen ? 'Hide preview' : 'Preview prompt'}
+              </button>
+            </div>
+            <pre className="agent-prompt-preview" id={previewId} hidden={!previewOpen} aria-label={`${setup.label} prompt`}><HighlightedCode text={prompt.text} language="text" /></pre>
+          </section>
+          <details className="agent-manual-setup">
+            <summary><Icon name="terminal" />Manual instructions</summary>
+            <div className="agent-manual-content">
+              {manualTabs.length > 1 && <Tabs className="agent-method-tabs" label={`${setup.label} manual setup`} values={manualTabs.map(({ label }) => label)} active={tab.label} onChange={(label) => setKind(manualTabs.find((candidate) => candidate.label === label)!.kind as 'cli' | 'desktop')} />}
+              {presentation.sharedConfig !== undefined && <SetupSnippet label={setup.label} method={presentation.sharedConfig} />}
+              {tab.methods.map((method, index) => <SetupSnippet key={`${tab.kind}-${index}`} label={setup.label} method={method} />)}
+              <p className="docs-context-links">
+                <DocumentationLink slug="coding-agents">
+                  Connecting coding agents
+                </DocumentationLink>
+                {CODING_AGENT_DOCS[agent].map(({ label, url }) => <a key={url} href={url} target="_blank" rel="noreferrer">{label}</a>)}
+                {agent === 'claude-code' && (
+                  <DocumentationLink slug="coding-agents" anchor="claude-code-compaction-on-openai-models">
+                    Claude Code compaction
+                  </DocumentationLink>
+                )}
+              </p>
+            </div>
+          </details>
+        </>
+      )}
     </div>
   );
 }

@@ -388,6 +388,19 @@ describe('Messages server web search', () => {
     ]);
   });
 
+  it('preserves all provider queries without inventing a primary query', () => {
+    const decode = (input: unknown) => decodeAnthropicResponse({
+      ...message, content: [{ ...server, input }, result],
+    }, context, 'anthropic', options).responses[0]!.output[0];
+    const queries = ['first', 'second'];
+    const call = decode({ queries });
+    assert.ok(call?.type === 'web_search_call');
+    assert.deepEqual(call.action, { type: 'search', queries, sources: search.action.sources });
+    for (const input of [{}, { queries: [] }, { queries: [' '] }, { query: 'ok', queries: [42] }, { type: 'open_page', url }]) {
+      assert.throws(() => decode(input), /search/i);
+    }
+  });
+
   it('marks server errors as failed and rejects unpaired blocks or malformed sources', () => {
     const decode = (...content: unknown[]) => decodeAnthropicResponse({ ...message, content }, context, 'anthropic', options).responses[0]!;
     const error = { ...result, content: { type: 'web_search_tool_result_error', error_code: 'unavailable' } };

@@ -928,7 +928,16 @@ fn anthropic_manual_alias_uses_reviewed_tiers_and_adaptive_requires_disclosure()
     )
     .unwrap();
     assert_eq!(report.policy, FidelityPolicy::BestEffort);
-    assert!(!report.degradations.is_empty());
+    let mut losses = report.degradations;
+    tokedex_codecs::canonical::report_reasoning_changes(&mut losses, &adaptive, &adaptive, &policy)
+        .unwrap();
+    assert_eq!(
+        json!(losses[0].reasoning),
+        json!({
+            "requested": {"mode": "adaptive"},
+            "effective": {"mode": "manual", "budgetTokens": expected}
+        })
+    );
     assert_eq!(
         encode_request(&adaptive, &policy).unwrap()["thinking"]["budget_tokens"],
         expected
@@ -1012,7 +1021,15 @@ fn a_budget_beside_an_effort_goes_out_as_adaptive_thinking_where_the_host_refuse
             "{pair}"
         );
         pair["fidelity"] = json!("best_effort");
-        let codes: Vec<_> = analyze(&pair, &refuses_pair)
+        let mut report = analyze(&pair, &refuses_pair);
+        tokedex_codecs::canonical::report_reasoning_changes(
+            &mut report.degradations,
+            &pair,
+            &pair,
+            &with_wire(&refuses_pair),
+        )
+        .unwrap();
+        let codes: Vec<_> = report
             .degradations
             .iter()
             .map(|degradation| degradation.code.clone())
@@ -1022,6 +1039,15 @@ fn a_budget_beside_an_effort_goes_out_as_adaptive_thinking_where_the_host_refuse
             ["provider.degradation.anthropic.thinking_budget_omitted"],
             "{pair}"
         );
+        let loss = &report.degradations[0];
+        assert_eq!(
+            json!(loss.reasoning),
+            json!({
+                "requested": {"mode":"manual","effort":"low","budgetTokens":2048},
+                "effective": {"mode":"adaptive","effort":"low"}
+            })
+        );
+        assert!(loss.reason.ends_with(" Requested mode=manual, effort=low, budgetTokens=2048. Effective mode=adaptive, effort=low."));
         let wire = encode_request(&pair, &with_wire(&refuses_pair)).unwrap();
         assert_eq!(wire["thinking"], json!({"type":"adaptive"}), "{pair}");
         assert_eq!(wire["output_config"], json!({"effort":"low"}), "{pair}");
@@ -2814,4 +2840,55 @@ fn a_messages_wire_refusing_forced_tool_choice_refuses_required_and_named_before
             assert_eq!(wire["tool_choice"], json!({"type":choice}));
         }
     }
+}
+
+#[test]
+fn reasoning_disclosures_use_closed_values_and_the_effective_group_controls() {
+    use tokedex_codecs::canonical::report_reasoning_changes;
+    use tokedex_core::ir::FidelityDegradation;
+    let mut changes: Vec<FidelityDegradation> =
+        ["$.reasoning.budgetTokens", "$.reasoning.display", "$.stop"]
+            .map(|path| {
+                serde_json::from_value(json!({
+                    "path":path, "action":"omit", "code":"provider.degradation.fixture.drop",
+                    "feature":"test", "source":"fixture", "reason":"Dropped."
+                }))
+                .unwrap()
+            })
+            .into();
+    let requested = json!({
+        "input":"private",
+        "reasoning":{"mode":"private-mode","effort":2,"budgetTokens":3000,"display":"omitted",
+            "extensions":{"fixture":{"secret":"private"}}}
+    });
+    let mut effective = json!({"reasoning":{"effort":"high","display":"omitted"}});
+    let policy = policy("google.generate-content");
+    report_reasoning_changes(&mut changes, &requested, &effective, &policy).unwrap();
+    for change in &changes[..2] {
+        assert_eq!(
+            json!(change.reasoning),
+            json!({
+                "requested":{"effort":2, "budgetTokens":3000,"display":"omitted"},
+                "effective":{"effort":"high"}
+            })
+        );
+        assert_eq!(
+            change.reason,
+            "Dropped. Requested effort=2, budgetTokens=3000, display=omitted. Effective effort=high."
+        );
+    }
+    assert_eq!(changes[2].reason, "Dropped.");
+    assert!(changes[2].reasoning.is_none());
+    assert!(!json!(changes).to_string().contains("private"));
+    let dropped = &mut changes[2];
+    dropped.path = "$.reasoning.effort".into();
+    effective["reasoning"] = json!({});
+    report_reasoning_changes(
+        std::slice::from_mut(dropped),
+        &requested,
+        &effective,
+        &policy,
+    )
+    .unwrap();
+    assert!(dropped.reason.ends_with("Effective provider default."));
 }

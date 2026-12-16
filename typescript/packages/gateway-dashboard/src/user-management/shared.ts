@@ -16,7 +16,7 @@
 
 import type { RequestSpec } from '../client.js';
 import { JSON_HEADERS, get, num, numOrNull, passiveRead, queryString, str, strOrNull, strings } from '../client-kit.js';
-import { ROUTER_PREFIX, preferredCatalogueModel } from '../model-choice.js';
+import { ROUTER_PREFIX, preferredCatalogueModel, type CodexSearch } from '../model-choice.js';
 import { MODEL_PLACEHOLDER, agentSetup, agentSetupModels, shellQuote, type SetupMethodKind } from '../agent-configs.js';
 import type { SignInErrorCode } from '../sign-in-error-codes.js';
 import type { DocumentationSlug } from '../documentation.js';
@@ -1083,6 +1083,11 @@ function fidelityModes(value: unknown): readonly ('strict' | 'best_effort')[] {
   return strings(value).filter((mode): mode is 'strict' | 'best_effort' => mode === 'strict' || mode === 'best_effort');
 }
 
+function searchCapability(value: unknown) {
+  return value === 'native' || value === 'translated' || value === 'cached' || value === 'cached-translated' || value === 'disabled' || value === 'incompatible'
+    ? { codexSearch: value } as const : {};
+}
+
 export function parseCatalogueModels(json: unknown): readonly CatalogueModelView[] {
   return list(expectObject(json, '/control/v1/catalogue/models')['data'])
     .map(obj)
@@ -1092,6 +1097,7 @@ export function parseCatalogueModels(json: unknown): readonly CatalogueModelView
       const profiles = model['clientProfiles'];
       return {
         id: str(model['id']),
+        ...searchCapability(model['codexSearch']),
         clientDialects: strings(model['clientDialects']),
         ...(kind === 'group' || kind === 'model-group' || kind === 'custom' ? { kind } : {}),
         ...(profiles === undefined ? {} : { clientProfiles: Object.fromEntries(Object.entries(obj(profiles)).map(([dialect, value]) => {
@@ -1121,14 +1127,18 @@ export function parseCatalogueModels(json: unknown): readonly CatalogueModelView
 export interface KeySetupEffortsView {
   readonly id: string;
   readonly clientDialect: string;
-  readonly setupReasoningEfforts: readonly string[];
+  readonly setupReasoningEfforts?: readonly string[];
+  readonly codexSearch?: CodexSearch;
 }
 
 export function parseKeySetupEfforts(json: unknown): readonly KeySetupEffortsView[] {
   return list(expectObject(json, '/control/v1/inference-keys/:keyId/setup-efforts')['data'])
     .map(obj)
     .filter((row) => typeof row['id'] === 'string' && typeof row['clientDialect'] === 'string')
-    .map((row) => ({ id: str(row['id']), clientDialect: str(row['clientDialect']), setupReasoningEfforts: strings(row['setupReasoningEfforts']) }));
+    .map((row) => ({
+      id: str(row['id']), clientDialect: str(row['clientDialect']), ...searchCapability(row['codexSearch']),
+      ...(row['setupReasoningEfforts'] === undefined ? {} : { setupReasoningEfforts: strings(row['setupReasoningEfforts']) }),
+    }));
 }
 
 /**
@@ -1136,23 +1146,27 @@ export function parseKeySetupEfforts(json: unknown): readonly KeySetupEffortsVie
  * the efforts every member shares; a key's own reach adds what its setups
  * may default from instead (`agentSetupEfforts`).
  */
-export function withKeySetupEfforts(rows: readonly CatalogueModelView[], efforts: readonly KeySetupEffortsView[]): readonly CatalogueModelView[] {
-  if (efforts.length === 0) return rows;
-  return rows.map((row) => {
+export function withKeySetupEfforts(rows: readonly CatalogueModelView[], efforts: readonly KeySetupEffortsView[] | null): readonly CatalogueModelView[] {
+  // A failed read leaves the key unverified. A successful read with no
+  // Responses entry for a reviewed model means the key cannot reach it.
+  if (efforts === null) return withoutKeySetupEfforts(rows);
+  return rows.map(({ codexSearch: globalSearch, ...row }) => {
     const keyed = efforts.filter((effort) => effort.id === row.id);
-    if (keyed.length === 0 || row.clientProfiles === undefined) return row;
+    if (row.clientProfiles === undefined) return row;
     const profiles = { ...row.clientProfiles };
     for (const { clientDialect, setupReasoningEfforts } of keyed) {
       const profile = profiles[clientDialect];
-      if (profile !== undefined) profiles[clientDialect] = { ...profile, setupReasoningEfforts };
+      if (profile !== undefined && setupReasoningEfforts !== undefined) profiles[clientDialect] = { ...profile, setupReasoningEfforts };
     }
-    return { ...row, clientProfiles: profiles };
+    const codexSearch = keyed.find((entry) => entry.clientDialect === 'openai.responses')?.codexSearch
+      ?? (globalSearch === undefined ? undefined : 'incompatible');
+    return { ...row, clientProfiles: profiles, ...(codexSearch === undefined ? {} : { codexSearch }) };
   });
 }
 
 /** The catalogue as it is without any key's setup efforts: what every member of each route shares. */
 export function withoutKeySetupEfforts(rows: readonly CatalogueModelView[]): readonly CatalogueModelView[] {
-  return rows.map((row) => row.clientProfiles === undefined ? row : {
+  return rows.map(({ codexSearch: _previous, ...row }) => row.clientProfiles === undefined ? row : {
     ...row,
     clientProfiles: Object.fromEntries(Object.entries(row.clientProfiles).map(([dialect, { setupReasoningEfforts: _keyed, ...profile }]) => [dialect, profile])),
   });
@@ -2414,8 +2428,23 @@ export function buildKeySnippets(context: SnippetContext): readonly KeySnippet[]
     },
     // Four coding agents, as the key's Connect tab shows them, reading the key the Shell tab sets: the tab lists the rest.
     ...KEY_SNIPPET_AGENTS.map((id) => {
-      const setup = agentSetup(id, { origin: context.origin, models: agentModels(id, context), token: null, allowedModels: context.allowedModels ?? null, ...(context.catalogue === undefined ? {} : { catalogue: context.catalogue }) });
+      const models = agentModels(id, context);
+      const setup = agentSetup(id, { origin: context.origin, models, token: null, allowedModels: context.allowedModels ?? null, ...(context.catalogue === undefined ? {} : { catalogue: context.catalogue }) });
       const method = AGENT_SNIPPET_METHODS.map((kind) => setup.methods.find((candidate) => candidate.kind === kind)).find((found) => found !== undefined)!;
+      if (id === 'codex' && method.language !== 'text') {
+        const search = context.catalogue?.find((row) => row.id === models.responses)?.codexSearch;
+        if (search !== 'native' && search !== 'translated') {
+          const reason = search === 'cached-translated' ? 'Cached search can send queries to the public web and incur search fees.'
+            : search === 'cached' ? 'Only cached search is available.'
+            : search === 'disabled' ? 'Web search is unavailable.'
+            : search === 'incompatible' ? 'This key cannot use the required Codex tools on this model.'
+            : 'Web search compatibility is unverified.';
+          return { id, label: setup.label, language: 'text' as const, text: `${reason} Open this key’s Connect tab and choose Codex to review your options before copying a setup.`, containsSecret: false };
+        }
+        if (search === 'translated') return { id, label: setup.label, language: method.language,
+          text: `# Cached search can send queries to the public web and incur search fees.
+${method.text}`, containsSecret: false };
+      }
       return { id, label: setup.label, language: method.language, text: method.text, containsSecret: false };
     }),
   ];

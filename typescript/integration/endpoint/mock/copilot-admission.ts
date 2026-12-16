@@ -91,7 +91,18 @@ function copilotEffortUnadmitted(cell: EffortTurn, route: RouteFacts) {
       route,
       (deployment) =>
         !effortPinnedWithTools(deployment) &&
-        (deployment.reasoningEffortValues === undefined
+        (deployment.reasoningEffortValues === undefined ||
+        (deployment.reasoningEffortValues.length === 1 &&
+          deployment.reasoningEffortValues[0] === "none" &&
+          deployment.operations?.some((operation) =>
+            operation.effectiveBehaviorBindings.some(
+              ({ behaviorContractId }) =>
+                behaviorContractId ===
+                  "behavior.chat.disable-thinking-switch.v1" ||
+                behaviorContractId ===
+                  "behavior.chat.reasoning-off-by-default.v1",
+            ),
+          ))
           ? !canDropEffort(cell, deployment)
           : !deployment.reasoningEffortValues.includes(
               COPILOT_REASONING_EFFORT,

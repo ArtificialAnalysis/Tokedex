@@ -481,7 +481,7 @@ async def test_per_dialect_ranking_respects_default_eligibility_when_dropping_ef
 ) -> None:
     compiled = ranked_runtime["compiled"]
     compiled["modelGroups"][0]["candidateCoverage"] = "per-dialect"
-    # Neither member can disable thinking. Only beta may omit the switch by default.
+    # Neither member can disable thinking. Only beta allows ordinary effort drops by default.
     for definition in compiled["parameterDomainDefinitions"]:
         if definition["parameterId"] == "reasoning.effort":
             definition["domain"]["values"] = ["low", "high"]
@@ -504,7 +504,6 @@ async def test_per_dialect_ranking_respects_default_eligibility_when_dropping_ef
             operation["fidelityAdmission"]["defaultMode"] = "best_effort"
 
     sent: list[Json] = []
-    decisions: list[FidelityDecision] = []
 
     def capture(request: httpx2.Request) -> httpx2.Response:
         sent.append(json.loads(request.content))
@@ -515,25 +514,15 @@ async def test_per_dialect_ranking_respects_default_eligibility_when_dropping_ef
         async with ManagedEngine(
             credentials={"OPENAI_API_KEY": "fixture"}, http_client=client
         ) as router:
-            with pytest.raises(GatewayError) as error:
-                await router.create(request, CallOptions(fidelity="strict"))
-            assert error.value.code == "reasoning-effort-value-unadmitted"
-            assert not sent
-
-            groups, model_group = router._plan("ranked", ("openai.responses",))
-            ranked = router._rank(groups, model_group, request=request)
-            assert [g["canonicalModelId"] for g in ranked] == ["beta"]
-            assert ranked[0]["_rankedEffort"] == "low"
-            await router.create(request, CallOptions(on_fidelity_decision=decisions.append))
-            await router.create(request, CallOptions(fidelity="best_effort"))
-
-    assert [(body["model"], body["reasoning"]["effort"]) for body in sent] == [
-        ("fixture-beta", "low"),
-        ("fixture-alpha", "high"),
-    ]
-    assert any(
-        d.code == "provider.degradation.fixture.effort-dropped" for d in decisions[0].degradations
-    )
+            for options in (
+                CallOptions(fidelity="strict"),
+                CallOptions(),
+                CallOptions(fidelity="best_effort"),
+            ):
+                with pytest.raises(GatewayError) as error:
+                    await router.create(request, options)
+                assert error.value.code == "reasoning-effort-value-unadmitted"
+                assert not sent
 
 
 async def test_manual_budget_approved_for_omission_ranks_at_the_served_effort(

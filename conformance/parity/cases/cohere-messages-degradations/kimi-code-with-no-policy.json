@@ -55,32 +55,12 @@
       }
     }
   ],
-  "upstream": [
-    {
-      "json": {
-        "id": "cohere_fixture",
-        "finish_reason": "COMPLETE",
-        "message": {
-          "role": "assistant",
-          "content": [
-            {
-              "type": "text",
-              "text": "ready λ"
-            }
-          ]
-        },
-        "usage": {
-          "tokens": {
-            "input_tokens": 3,
-            "output_tokens": 2
-          }
-        }
-      }
-    }
-  ],
+  "upstream": [],
   "expect": {
-    "accepted": true,
-    "dispatches": 1
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422,
+    "messageIncludes": "$.reasoning.effort"
   },
   "generatedClocks": [
     "completed_at",

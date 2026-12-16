@@ -45,7 +45,7 @@ export const methods: Record<string, (router: Router, body: JsonObject, call: Re
 export interface Observation {
   readonly ok: boolean;
   readonly results: unknown[];
-  readonly error?: { kind?: string; message: string; status?: number; code?: string | number; phase?: string; issues?: { path: string }[]; projectionReport?: unknown };
+  readonly error?: { kind?: string; subkind?: string; message: string; status?: number; code?: string | number; phase?: string; issues?: { path: string }[]; projectionReport?: unknown };
   /** Everything a thrown refusal hands the caller (its message, body and cause), searched for sensitive values. */
   readonly exposed?: string;
 }
@@ -85,6 +85,7 @@ export function refusal(thrown: unknown, results: unknown[] = []): Observation {
   const error = thrown as Record<string, unknown> & Error;
   return { ok: false, results, error: {
     kind: (error.kind as string | undefined) ?? error.name, message: error.message,
+    ...(typeof (error.data as { subkind?: unknown } | undefined)?.subkind === 'string' ? { subkind: (error.data as { subkind: string }).subkind } : {}),
     ...(typeof error.status === 'number' ? { status: error.status } : {}),
     ...(typeof error.code === 'string' || typeof error.code === 'number' ? { code: error.code } : {}),
     ...(typeof error.phase === 'string' ? { phase: error.phase } : {}),

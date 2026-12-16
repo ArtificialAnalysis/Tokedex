@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { describe, test } from 'vitest';
 import { ApiError, GoogleGenAI } from '@google/genai';
 import { defineProvider, NetworkError, type CanonicalRequestContext, type ChatRequest, type ChatResponse } from '@tokedex/core';
-import { createInMemoryContinuationLeaseStore, REQUEST_LIST_TOTAL_MAX_ITEMS, REQUEST_OBJECT_MAX_KEYS, type CanonicalResponseRequest, type ContinuationLeaseStore, type InputItem } from '@tokedex/core/ir';
+import { createInMemoryContinuationLeaseStore, fidelityDecisionSchema, REQUEST_LIST_TOTAL_MAX_ITEMS, REQUEST_OBJECT_MAX_KEYS, type CanonicalResponseRequest, type ContinuationLeaseStore, type InputItem } from '@tokedex/core/ir';
 import { BehaviorContractRegistrySnapshotSchema, CatalogueArtifactSchema, ProjectionContractRegistrySnapshotSchema, sealArtifact} from '@tokedex/provider-configuration';
 
 import { indexModelMetadata, validateModelMetadataArtifact } from '@tokedex/provider-configuration/model-metadata';
@@ -546,7 +546,7 @@ function providerHarness(options: {
     const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     calls.push({ url: requested, headers: new Headers(init?.headers), body });
     events.push('fakeFetch');
-    if (url === 'https://api.anthropic.com/v1/messages/count_tokens') return json({ input_tokens: 4242 });
+    if (url.endsWith('/v1/messages/count_tokens')) return json({ input_tokens: 4242 });
     if (url.includes('generativelanguage.googleapis.com') && url.endsWith(':countTokens')) return json({ totalTokens: 321 });
     if (url === 'https://api.openai.com/v1/chat/completions' && body.stream === true) return sse(options.openAiChatStreams?.[openAiChatStreams++] ?? options.openAiChatStream ?? OPENAI_CHAT_STREAM);
     if (url === 'https://api.openai.com/v1/responses' && body.stream === true) return sse(options.openAiResponsesStream ?? OPENAI_RESPONSES_STREAM);
@@ -3373,6 +3373,15 @@ test('compiled Google countTokens takes a whole generateContentRequest naming on
   assert.equal(whole.status, 200, await whole.clone().text());
   assert.deepEqual(await whole.json(), { totalTokens: 321 });
   assert.deepEqual((provider.calls[0]!.body.generateContentRequest as Record<string, unknown>).systemInstruction, { parts: [{ text: 'Be terse.' }] });
+  const explicit = await app.request(`/v1/models/${GOOGLE}:countTokens`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': 'master', 'x-tokedex-fidelity-policy': 'best_effort' },
+    body: JSON.stringify({ generateContentRequest: request }),
+  });
+  assert.deepEqual(await explicit.json(), { totalTokens: 321 });
+  // The fixture only admits strict. The caller still asked for a report.
+  assert.equal(explicit.headers.get('x-tokedex-fidelity-policy'), 'strict');
+  const report = fidelityDecisionSchema.parse(JSON.parse(explicit.headers.get('x-tokedex-fidelity-v1')!));
+  assert.deepEqual(report.degradations, []);
   for (const body of [
     { generateContentRequest: { model: `models/${GOOGLE_NO_CONTEXT_WINDOW}`, ...request } },
     { generateContentRequest: { ...request, stream: true } },
@@ -3385,7 +3394,7 @@ test('compiled Google countTokens takes a whole generateContentRequest naming on
   const unknown = await count({ contents: request.contents }, 'absent-fixture-model');
   assert.equal(unknown.status, 404);
   assert.equal((await unknown.json() as { error: { status: string } }).error.status, 'NOT_FOUND');
-  assert.equal(provider.calls.length, 1);
+  assert.equal(provider.calls.length, 2);
 });
 
 test('Google discovery shows a key only the models it may call, and the rest as absent', async () => {
@@ -5251,37 +5260,57 @@ test('a shipped Messages Group whose hosts refuse a thinking budget beside an ef
   const groups = original.deploymentGroups.filter((candidate) => servesCalls(candidate)
     && candidate.clientDialectId === 'anthropic.messages' && candidate.deploymentIds.every(refusesPair));
   if (groups.length === 0) throw new Error('the shipped catalogue serves no Messages Group whose hosts refuse a thinking budget beside an effort');
-  const send = async (group: (typeof groups)[number], controls: Record<string, unknown>, policy?: string) => {
-    const provider = providerHarness();
-    const response = await createCompiledGatewayApp(depsWithCompiledInput(provider, original, shipped)).app.request('/v1/messages', {
+  const provider = providerHarness();
+  const { app } = createCompiledGatewayApp(depsWithCompiledInput(provider, original, shipped));
+  const send = async (group: (typeof groups)[number], controls: Record<string, unknown>, policy?: string, count = false) => {
+    const start = provider.calls.length;
+    const response = await app.request(count ? '/v1/messages/count_tokens' : '/v1/messages', {
       method: 'POST', headers: { ...masterHeaders, ...(policy === undefined ? {} : { 'x-tokedex-fidelity-policy': policy }) },
       body: JSON.stringify({ model: group.publicModelId, max_tokens: 32_000, messages: [{ role: 'user', content: 'Hi' }], ...controls }),
     });
-    const report = response.headers.get('x-tokedex-fidelity-v1');
+    const header = response.headers.get('x-tokedex-fidelity-v1');
+    const report = header === null ? undefined : fidelityDecisionSchema.parse(JSON.parse(header));
     return {
-      response, calls: provider.calls, label: `${group.publicModelId} ${JSON.stringify(controls)} ${policy ?? 'no policy'}`,
-      degradations: (report === null ? [] : JSON.parse(report).degradations as { code: string }[]).map((entry) => entry.code),
+      response, calls: provider.calls.slice(start), label: `${group.publicModelId} ${JSON.stringify(controls)} ${policy ?? 'no policy'}`,
+      report, degradations: report?.degradations.map((entry) => entry.code) ?? [],
     };
   };
   const pair = { thinking: { type: 'enabled', budget_tokens: 1024 }, output_config: { effort: 'high' } };
   for (const group of groups) {
-    for (const policy of [undefined, 'best_effort']) {
-      const sent = await send(group, pair, policy);
-      assert.equal(sent.response.status, 200, `${sent.label}: ${await sent.response.clone().text()}`);
-      assert.deepEqual(sent.calls[0]!.body.thinking, { type: 'adaptive' }, sent.label);
-      assert.deepEqual(sent.calls[0]!.body.output_config, { effort: 'high' }, sent.label);
-      assert.deepEqual(sent.degradations, ['provider.degradation.anthropic.thinking_budget_omitted'], sent.label);
+    for (const [effort, budgetTokens, policy] of [['high', 1024, 'best_effort'], ['medium', 2048, undefined]] as const) {
+      const controls = { thinking: { type: 'enabled', budget_tokens: budgetTokens }, output_config: { effort } };
+      const counted = await send(group, controls, policy, true);
+      assert.deepEqual(await counted.response.json(), { input_tokens: 4242 });
+      assert.equal(counted.response.headers.get('x-tokedex-token-count'), null);
+      const streamed = await send(group, { ...controls, stream: true }, policy);
+      assert.match(await streamed.response.text(), /message_stop/);
+      for (const sent of [counted, streamed, await send(group, controls, policy)]) {
+        assert.equal(sent.response.status, 200, sent.label);
+        assert.equal(sent.calls.length, 1, sent.label);
+        assert.deepEqual(sent.calls[0]!.body.thinking, { type: 'adaptive' }, sent.label);
+        assert.deepEqual(sent.calls[0]!.body.output_config, { effort }, sent.label);
+        assert.deepEqual(sent.degradations, ['provider.degradation.anthropic.thinking_budget_omitted'], sent.label);
+        assert.deepEqual(sent.report, counted.report);
+        const change = sent.report!.degradations[0]!;
+        assert.deepEqual(change.reasoning, { requested: { mode: 'manual', effort, budgetTokens }, effective: { mode: 'adaptive', effort } });
+        assert.ok(change.reason.includes(`budgetTokens=${budgetTokens}`) && change.reason.includes(`effort=${effort}`));
+      }
     }
-    const strict = await send(group, pair, 'strict');
-    assert.equal(strict.response.status, 422, `${strict.label}: ${await strict.response.clone().text()}`);
-    assert.equal(strict.calls.length, 0, strict.label);
-    // A budget alone or adaptive thinking at an effort goes out as sent and native, in strict too.
-    for (const controls of [{ thinking: { type: 'enabled', budget_tokens: 1024 } }, { thinking: { type: 'adaptive' }, output_config: { effort: 'high' } }]) {
-      const sent = await send(group, controls, 'strict');
-      assert.equal(sent.response.status, 200, `${sent.label}: ${await sent.response.clone().text()}`);
-      assert.deepEqual(sent.calls[0]!.body.thinking, controls.thinking, sent.label);
-      assert.deepEqual(sent.calls[0]!.body.output_config, controls.output_config, sent.label);
-      assert.deepEqual(sent.degradations, [], sent.label);
+    const moved = await send(group, MESSAGES_SHAPES['system-between-turns']!, 'best_effort', true);
+    assert.deepEqual(moved.degradations, [INSTRUCTION_HOISTED]);
+    assert.equal(moved.report!.degradations[0]!.reasoning, undefined);
+    for (const count of [true, false]) {
+      const strict = await send(group, pair, 'strict', count);
+      assert.equal(strict.response.status, 422, `${strict.label}: ${await strict.response.clone().text()}`);
+      assert.equal(strict.calls.length, 0, strict.label);
+      // A budget alone or adaptive thinking at an effort goes out as sent and native, in strict too.
+      for (const controls of [{ thinking: { type: 'enabled', budget_tokens: 1024 } }, { thinking: { type: 'adaptive' }, output_config: { effort: 'high' } }]) {
+        const sent = await send(group, controls, 'strict', count);
+        assert.equal(sent.response.status, 200, `${sent.label}: ${await sent.response.clone().text()}`);
+        assert.deepEqual(sent.calls[0]!.body.thinking, controls.thinking, sent.label);
+        assert.deepEqual(sent.calls[0]!.body.output_config, controls.output_config, sent.label);
+        assert.deepEqual(sent.degradations, [], sent.label);
+      }
     }
   }
 });
@@ -5427,21 +5456,39 @@ test('a compiled manual-budget Anthropic model budgets each reviewed effort and 
   assert.equal(adaptive.response.status, 200, adaptive.text);
   assert.deepEqual(adaptive.calls[0]?.body.thinking, { type: 'enabled', budget_tokens: 16_384 });
   assert.deepEqual(fidelityReport(adaptive.response).degradations, [{ code: ADAPTIVE_MANUAL_BUDGET, path: '$.reasoning.mode' }]);
+  for (const path of ['/v1/messages', '/v1/messages/count_tokens']) {
+    const capped = await send(path, { max_tokens: 4096, thinking: { type: 'adaptive' } });
+    assert.equal(capped.response.status, 200, capped.text);
+    assert.deepEqual(capped.calls[0]?.body.thinking, { type: 'enabled', budget_tokens: 1024 });
+    const report = fidelityDecisionSchema.parse(JSON.parse(capped.response.headers.get('x-tokedex-fidelity-v1')!));
+    assert.deepEqual(report.degradations[0]?.reasoning, {
+      requested: { mode: 'adaptive' }, effective: { mode: 'manual', budgetTokens: 1024 },
+    });
+  }
   // The caller's own manual budget is exact: sent as is, with nothing to report.
   const manual = { max_tokens: 32_000, thinking: { type: 'enabled', budget_tokens: 2048 } };
   const exact = await send('/v1/messages', manual);
   assert.equal(exact.response.status, 200, exact.text);
   assert.deepEqual(exact.calls[0]?.body, { model: memberUpstream(ANTHROPIC_LENIENT), messages, ...manual });
   assert.deepEqual(fidelityReport(exact.response).degradations, []);
-  // Efforts outside the reviewed tiers, and an off switch Haiku's domain does
-  // not state, are refused before any credential or dispatch.
-  for (const effort of ['minimal', 'xhigh', 'none'] as const) {
+  // The disabled switch is independent of the manual budget tiers.
+  for (const [path, body] of [
+    ['/v1/chat/completions', { reasoning_effort: 'none' }],
+    ['/v1/messages', { max_tokens: 32_000, thinking: { type: 'disabled' } }],
+  ] as const) {
+    const off = await send(path, body);
+    assert.equal(off.response.status, 200, off.text);
+    assert.deepEqual(off.calls[0]?.body.thinking, { type: 'disabled' });
+    assert.equal(off.calls[0]?.body.output_config, undefined);
+    assert.deepEqual(fidelityReport(off.response).degradations, []);
+  }
+  for (const effort of ['minimal', 'xhigh'] as const) {
     const refused = await send('/v1/chat/completions', { reasoning_effort: effort });
     assert.equal(refused.response.status, 422, `chat ${effort}: ${refused.text}`);
     assert.equal(refused.calls.length, 0, `chat ${effort}`);
     assert.equal(refused.credentials(), 0, `chat ${effort}`);
   }
-  for (const body of [{ output_config: { effort: 'max' } }, { thinking: { type: 'disabled' } }]) {
+  for (const body of [{ output_config: { effort: 'max' } }]) {
     const refused = await send('/v1/messages', { max_tokens: 32_000, ...body });
     assert.equal(refused.response.status, 422, `${JSON.stringify(body)}: ${refused.text}`);
     assert.equal(refused.calls.length, 0, JSON.stringify(body));
@@ -8886,7 +8933,11 @@ test('reviewed hosted search preserves ordinary functions, Messages limits and c
   const chat = { messages, max_tokens: 128, web_search_options: {}, tools: [{ type: 'function', function: { name: 'shell', parameters: schema } }] };
   const anthropic = { messages, max_tokens: 128, tools: [{ name: 'shell', input_schema: schema }, declaration], tool_choice: { type: 'auto' } };
   const preview = { input: 'find a source', max_output_tokens: 128, tools: [{ type: 'web_search_preview' }] };
-  const requests = [['/v1/chat/completions', chat], ['/v1/messages', anthropic], ['/v1/responses', preview]] as const;
+  const live = { ...preview, tools: [{ type: 'function', name: 'shell', parameters: schema }, { type: 'web_search', external_web_access: true }] };
+  const requests = [['/v1/chat/completions', chat], ['/v1/messages', anthropic], ['/v1/responses', preview], ['/v1/responses', live]] as const;
+  for (const options of [{ external_web_access: null }, { external_web_access: true, filters: { allowed_domains: ['example.org'] } }]) {
+    assert.equal((await send('/v1/responses', { ...live, tools: [{ type: 'web_search', ...options }] })).status, 422);
+  }
   for (const [path, body] of requests) {
     const refusal = await send(path, body, 'strict');
     assert.equal(refusal.status, 422);
@@ -8910,6 +8961,7 @@ test('reviewed hosted search preserves ordinary functions, Messages limits and c
     const native = provider.calls.at(-1)!.body;
     assert.match(JSON.stringify(native), /web_search_20250305/);
     if (body !== preview) assert.match(JSON.stringify(native), /shell/);
+    if (body === live) assert.doesNotMatch(JSON.stringify(native), /external_web_access/);
     if (body === anthropic) assert.match(JSON.stringify(native), /"max_uses":8/);
   }
   const named = { type: 'tool', name: 'web_search' };
@@ -8927,7 +8979,7 @@ test('Responses translates only automatic cached search on the reviewed member a
   const { app } = createCompiledGatewayApp(depsWithCompiledInput(provider, input, on));
   const cached = { type: 'web_search', external_web_access: false };
   const shell = { type: 'function', name: 'shell', parameters: { type: 'object', properties: {} } };
-  const send = (policy: string, extra: Record<string, unknown> = {}) => app.request('/v1/responses', {
+  const send = (policy: string, extra: Record<string, unknown> = {}, gateway = app) => gateway.request('/v1/responses', {
     method: 'POST', headers: { ...masterHeaders, ...(policy ? { 'x-tokedex-fidelity-policy': policy } : {}) },
     body: JSON.stringify({ model: ANTHROPIC, input: 'find a source', max_output_tokens: 32, store: false,
       tools: [shell, cached], tool_choice: 'auto', ...extra }),
@@ -8963,7 +9015,7 @@ test('Responses translates only automatic cached search on the reviewed member a
   const body = JSON.stringify(provider.calls.at(-1)?.body);
   assert.match(body, /web_search_20250305/);
   assert.match(body, /shell/);
-  const replay = await send('best_effort', { tools: [shell], input: [
+  const prior = { tools: [shell], input: [
     { type: 'web_search_call', id: 'ws_history', status: 'completed', action: {
       type: 'search', query: 'a query', private: 'opaque-value',
       sources: [{ type: 'url', url: 'https://example.org/source' }, { type: 'url', url: 'https://reader@private.example/' }],
@@ -8974,9 +9026,24 @@ test('Responses translates only automatic cached search on the reviewed member a
       { type: 'url_citation', url: 'https://reader:placeholder@private.example/', title: 'other', start_index: 0, end_index: 6 },
     ] }] },
     { type: 'message', role: 'user', content: 'summarise' },
-  ] });
+  ] };
+  // With no cached tool on this turn, its translation grant cannot authorise history.
+  const beforeReplay = provider.calls.length;
+  const refused = await send('best_effort', prior);
+  assert.equal(refused.status, 422);
+  assert.equal((await refused.json() as { error: { message: string } }).error.message, SEARCH_REFUSAL);
+  assert.equal(provider.calls.length, beforeReplay);
+
+  const hosted = searchTranslationAuthority(true);
+  const both = createCompiledGatewayApp(depsWithCompiledInput(provider, hosted.input, hosted.on));
+  const replay = await send('best_effort', prior, both.app);
   assert.equal(replay.status, 200, await replay.text());
+  assert.equal(provider.calls.length, beforeReplay + 1);
+  const replayReport = replay.headers.get('x-tokedex-fidelity-v1')!;
+  assert.match(replayReport, /hosted_web_search_translated/);
+  assert.doesNotMatch(replayReport, /cached_search_as_live_search/);
   const history = JSON.stringify(provider.calls.at(-1)?.body);
+  assert.match(history, /shell/);
   assert.match(history, /a query/);
   assert.match(history, /example\.org\/source/);
   assert.match(history, /example\.org\/cited/);
@@ -9008,12 +9075,12 @@ test('a translated search counts against the deployment tool limit without displ
 });
 
 test('a router keeps its ranking, skips incapable fallbacks and refuses incompatible provider pins before dispatch', async () => {
-  const { input, on } = searchTranslationAuthority(false, ANTHROPIC_TWIN, { translatedFirst: true });
+  const { input, on } = searchTranslationAuthority(true, ANTHROPIC_TWIN, { translatedFirst: true });
   const cached = { type: 'web_search', external_web_access: false };
   for (const stream of [false, true]) {
     const provider = providerHarness();
     let failTranslation = false;
-    const { app } = createCompiledGatewayApp(depsWithCompiledInput({
+    const { app, runtime } = createCompiledGatewayApp(depsWithCompiledInput({
       ...provider, fetch: async (url, init) => {
         const response = await provider.fetch(url, init);
         if (failTranslation && provider.calls.at(-1)?.body.model === memberUpstream(ANTHROPIC_TWIN)) {
@@ -9022,9 +9089,12 @@ test('a router keeps its ranking, skips incapable fallbacks and refuses incompat
         return response;
       },
     }, input, on));
-    const send = (policy: string, pin?: string) => app.request('/v1/responses', {
+    const profile = runtime.modelGroupDiscovery().find((row) => row.publicModelId === 'aa/fast' && row.clientDialectId === 'openai.responses')!.clientProfile!;
+    assert.equal(runtime.codexSearch('aa/fast', profile, {}), 'translated');
+    assert.equal(runtime.codexSearch('aa/fast', profile, { providerConfinement: [{ source: 'key', providers: ['openai'] }] }), 'native');
+    const send = (policy: string, pin?: string, tool: object = cached) => app.request('/v1/responses', {
       method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy, ...(pin && { 'x-tokedex-provider': pin }) },
-      body: JSON.stringify({ model: 'aa/fast', input: 'Find the source.', store: false, max_output_tokens: 64, stream, tools: [cached] }),
+      body: JSON.stringify({ model: 'aa/fast', input: 'Find the source.', store: false, max_output_tokens: 64, stream, tools: [tool] }),
     });
     const refused = await send('best_effort', 'google');
     assert.equal(refused.status, 422, await refused.clone().text());
@@ -9045,6 +9115,13 @@ test('a router keeps its ranking, skips incapable fallbacks and refuses incompat
     assert.equal(fallback.status, 200, await fallback.text());
     assert.deepEqual(provider.calls.slice(2).map(({ body }) => body.tools), [[{ type: 'web_search_20250305', name: 'web_search' }], [cached]]);
     assert.doesNotMatch(fallback.headers.get('x-tokedex-fidelity-v1') ?? '', /cached_search_as_live_search/);
+    for (const tool of [{ type: 'web_search' }, { type: 'web_search', external_web_access: true }]) {
+      const before: number = provider.calls.length;
+      const live = await send('best_effort', undefined, tool);
+      assert.equal(live.status, 200, await live.text());
+      assert.deepEqual(provider.calls.slice(before).map(({ body }) => body.tools), [[{ type: 'web_search_20250305', name: 'web_search' }], [tool]]);
+      assert.doesNotMatch(live.headers.get('x-tokedex-fidelity-v1') ?? '', /hosted_web_search_translated/);
+    }
   }
 });
 
@@ -11007,9 +11084,7 @@ test('compiled construction refuses plaintext credentials instead of dropping th
 });
 
 // Fireworks documents reasoning_effort low to high; each is sent natively and
-// any other effort is refused by name before dispatch. The off switch alone is
-// omitted and disclosed at best effort, as on every Group with no reviewed way
-// to ask for no reasoning.
+// any other effort, including off, is refused by name before dispatch.
 const OPENAI_COMPATIBLE_EFFORTS = [
   { model: 'aa/fireworks', url: 'https://api.fireworks.ai/inference/v1/chat/completions', admitted: ['low', 'medium', 'high'], refused: ['none', 'xhigh'] },
 ] as const;
@@ -11039,7 +11114,6 @@ test('aa/fireworks sends each documented reasoning effort natively and refuses t
     }
     for (const effort of refused) {
       for (const policy of ['strict', 'best_effort']) {
-        if (effort === 'none' && policy === 'best_effort') continue;
         const provider = providerHarness();
         const response = await createCompiledGatewayApp(deps(provider)).app.request('/v1/responses', {
           method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy }, body: JSON.stringify({ model, reasoning: { effort }, input: 'Hi' }),
@@ -11052,14 +11126,6 @@ test('aa/fireworks sends each documented reasoning effort natively and refuses t
         assert.equal(provider.calls.length, 0, `${model} ${effort} ${policy}`);
       }
     }
-    const provider = providerHarness();
-    const off = await createCompiledGatewayApp(deps(provider)).app.request('/v1/responses', {
-      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'best_effort' }, body: JSON.stringify({ model, reasoning: { effort: 'none' }, input: 'Hi' }),
-    });
-    assert.equal(off.status, 200, model);
-    assert.equal('reasoning_effort' in (provider.calls[0]?.body ?? {}), false, model);
-    const report = JSON.parse(off.headers.get('x-tokedex-fidelity-v1') ?? 'null') as { degradations?: readonly { path: string; feature: string }[] } | null;
-    assert.deepEqual(report?.degradations?.map(({ path, feature }) => [path, feature]), [['$.reasoning.effort', 'reasoning off switch']], model);
   }
 });
 

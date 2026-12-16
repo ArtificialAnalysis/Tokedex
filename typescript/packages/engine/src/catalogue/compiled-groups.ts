@@ -9,7 +9,7 @@ import { prepareDocumentParts, prepareImageUrlParts, requestAuthorization } from
 import { documentUrlsFetchedFor, INLINE_IMAGE_ONLY_CAPABILITY } from './document-input.js';
 import { isImmutableUpstreamCapabilityAuthority, type UpstreamCapabilityAuthority } from '@tokedex/provider-configuration/upstream-capability-authority';
 import { CHAT_REASONING_OUTPUT, CHAT_REASONING_OUTPUT_STATES, ReasoningEffortSchema } from '@tokedex/provider-configuration/schemas';
-import { assertCanonicalInput, canonicalStringify, continuableTerminalResponse, type JsonObject } from '@tokedex/core/ir';
+import { assertCanonicalInput, canonicalStringify, continuableTerminalResponse, streamFidelityReport, type JsonObject } from '@tokedex/core/ir';
 import type {
   CompiledProviderConfiguration,
   CompiledDeployment,
@@ -59,11 +59,12 @@ import { isPublicSearchUrl } from '@tokedex/codecs/internal/public-wire';
 import { builtInToolOfPart, geminiBuiltInTools, isGeminiServerToolItem, type GeminiBuiltInTool } from '@tokedex/codecs/google';
 import { assertCompiledOpenAiResponsesNamespacedCustomTools, xaiReasoningOrigin } from '@tokedex/codecs/responses';
 import { TOOL_FAMILIES, admitsToolControl, assertToolFamilyReplay, chosenToolFamily, declaredToolFamily, inputToolFamily, nativeInputTypes, nestedLookupSearch, requestedRegistryCapability, toolDeclarations, unnestableTool, type ToolDeclaration } from './tool-families.js';
-import { analyzeAnthropicRequest, validAnthropicSearchOptions, ANTHROPIC_MESSAGES_PROFILE, compiledAnthropicFallbackIntent, compiledNativeDefaultReasoningEffort, withCompiledAnthropicDefaultEffort, analyzeCompiledAnthropicFallbackRequest, assertCompiledAnthropicCountControls, hasCompiledAnthropicMessageEffort, omitCompiledAnthropicReasoning, hasNativeRequestEnvelope, compiledAnthropicOpenAiReasoning, resolveAnthropicMaxOutputTokens, withCompiledAnthropicReasoning, type CompiledAnthropicFallbackTarget } from '@tokedex/codecs/anthropic';
+import { analyzeAnthropicRequest, anthropicStreamFailure, validAnthropicSearchOptions, ANTHROPIC_MESSAGES_PROFILE, compiledAnthropicFallbackIntent, compiledNativeDefaultReasoningEffort, withCompiledAnthropicDefaultEffort, analyzeCompiledAnthropicFallbackRequest, assertCompiledAnthropicCountControls, hasCompiledAnthropicMessageEffort, omitCompiledAnthropicReasoning, hasNativeRequestEnvelope, compiledAnthropicOpenAiReasoning, resolveAnthropicMaxOutputTokens, withCompiledAnthropicReasoning, type CompiledAnthropicFallbackTarget } from '@tokedex/codecs/anthropic';
 import { NamedFallbackObservationSession, type NamedFallbackTerminalObservation, type NativeFallbackMemberPlan } from './named-fallback-observation.js';
 import { NativeFallbackWitness, nativeWitnessTarget } from './native-fallback-witness.js';
 export { NativeFallbackCustodyCeilingError, NativeWitnessCapacityError } from './native-fallback-witness.js';
 import { GatewayError, isProviderAccountRefusal } from '../errors.js';
+import { reasoningSettings, reportReasoningChanges } from './reasoning-report.js';
 import { fidelityReportHeader } from '../dialects/fidelity.js';
 import { CHAT_REASONING_DETAILS_KEY, CHAT_REASONING_ECHO_EXTENSION, chatReasoningReplay, encryptedReasoningRequested, reasoningOrigin, sameReasoningOrigin, withReasoningOrigin, withoutReasoningOrigin, type ReasoningOrigin } from '@tokedex/codecs/openai-chat';
 import type { HealthSnapshot, HealthTracker, KeyAttempt } from '../router/index.js';
@@ -510,7 +511,7 @@ function excludesProvider(context: ProviderExclusion | undefined, deployment: Co
 
 const snapshotExcludedDeployments = (value: unknown) => snapshotExcludedProviders(value, 'excludedDeployments', 'deployment ids');
 
-function assertProviderConfinement(context: CredentialContext | undefined, deployments: readonly CompiledDeployment[]): void {
+function assertProviderConfinement(context: CredentialContext | undefined, deployments: readonly CompiledDeployment[], request?: CanonicalResponseRequest): void {
   const layers = context?.providerConfinement;
   if (layers === undefined || deployments.length === 0) return;
   let remaining = deployments;
@@ -524,7 +525,10 @@ function assertProviderConfinement(context: CredentialContext | undefined, deplo
         const blocker = layer.providers.flatMap((provider) => limitedBy.get(provider) ?? [])[0];
         if (blocker !== undefined) throw new CompiledProviderConfinementError(blocker);
         // The request's own pin emptied what every authority allowed: name what it left out.
-        throw new CompiledProviderNotServedError(layer.providers, remaining.map((deployment) => deployment.providerId), 'unservable');
+        const refusal = new CompiledProviderNotServedError(layer.providers, remaining.map((deployment) => deployment.providerId), 'unservable');
+        // Keep the pin error and its alternatives. Other controls may also limit the request.
+        if (request?.reasoning?.effort === 'none') refusal.message += ' This request requires reasoning to stay off ($.reasoning.effort = "none").';
+        throw refusal;
       }
       throw new CompiledProviderConfinementError(layer.source);
     }
@@ -1251,11 +1255,11 @@ function requestRanking(handle: CompiledPublicModelGroup, approved: ApprovedMode
   }
   // The group exists, so a slot no member qualifies for is the request's to
   // change; a continuation stays on its pinned candidate instead, unless the
-  // strategy filters and the pinned model fails that filter at this effort.
+  // request requires an off score or the strategy filters out the pinned model.
   // With no effort offered there is no list to name.
   const filtered = approved.tree.strategy.pipeline.some((step) => 'filter' in step);
   if (pinned === undefined ? ranking.selection.ranked.length === 0
-    : filtered && !ranking.selection.ranked.some((member) => member.modelId === pinned)) {
+    : (filtered || requested === 'none') && !ranking.selection.ranked.some((member) => member.modelId === pinned)) {
     throw effortSlotRefusal(handle, efforts, request, pinned === undefined ? undefined : `the continued member ${pinned} fails the strategy filter there`);
   }
   return fromRanking(ranking);
@@ -1380,7 +1384,7 @@ function smallestKnown(values: readonly (number | undefined)[]): number | undefi
 }
 
 /** The reasoning efforts one deployment's bound operation admits within its Group's own operation. */
-function deploymentEfforts(approved: ApprovedCompiledGroup, operation: CompiledDeployment['operations'][number] | undefined): readonly string[] {
+function deploymentEfforts(approved: ApprovedCompiledGroup, deployment: CompiledDeployment, operation: CompiledDeployment['operations'][number] | undefined): readonly string[] {
   if (operation === undefined) return [];
   const values = (bindings: readonly BehaviorContractBinding[]): readonly string[] => sharedValues(bindings
     .flatMap((binding) => binding.parameterBindings)
@@ -1389,7 +1393,13 @@ function deploymentEfforts(approved: ApprovedCompiledGroup, operation: CompiledD
       const domain = approved.parameterDomains.get(binding.parameterDomainId)?.domain;
       return domain?.kind === 'enum' ? domain.values.filter((value): value is string => typeof value === 'string') : [];
     }));
-  return sharedValues([values(approved.group.operation.effectiveBehaviorBindings), values(operation.effectiveBehaviorBindings)]);
+  const ceiling = approved.group.operation.effectiveBehaviorBindings;
+  const efforts = sharedValues([values(ceiling), values(operation.effectiveBehaviorBindings)]);
+  if (operation.providerDialectId !== 'anthropic.messages') return efforts;
+  const acceptsOff = deploymentMessagesWire(deployment).disabledThinking === 'accepted'
+    && pairedBehaviorBindings(ceiling, operation.effectiveBehaviorBindings).some((binding) =>
+      approved.behaviorContracts.get(binding.behaviorContractId)?.capabilityId === 'reasoning.control');
+  return [...(acceptsOff ? ['none'] : []), ...efforts.filter((value) => value !== 'none')];
 }
 
 // A Group advertises what its most capable member serves: a request over a
@@ -1469,9 +1479,10 @@ function computedGroupClientProfile(group: CompiledPublicGroup, profileMembers: 
     && !routing.whenUnavailableGroupId && !routing.fallbackRules.length;
   const reasoningSummaries = sharedParameterValues('reasoning.summary');
   // The Group offers every effort some member admits; a request goes only to the members that admit its effort.
-  const memberEffortSets = operations.map((entry) => deploymentEfforts(approved, entry));
+  const memberEffortSets = operations.map((entry, index) => deploymentEfforts(approved, members[index]!, entry));
   const memberEfforts = new Set(memberEffortSets.flat());
   const reasoningEfforts = parameterValues(operation.effectiveBehaviorBindings, 'reasoning.effort').filter((effort) => memberEfforts.has(effort));
+  if (memberEfforts.has('none') && !reasoningEfforts.includes('none')) reasoningEfforts.unshift('none');
   const sharedEfforts = sharedParameterValues('reasoning.effort');
   // Where members fixed at max narrow the shared efforts to max, a setup's default may pick from what the others share.
   const fixedAtMax = (efforts: readonly string[]) => efforts.length === 1 && efforts[0] === 'max';
@@ -1540,7 +1551,7 @@ function rankedOutputMaximum(group: CompiledPublicGroup, maximum: number | undef
   if (members.length < 2) return maximum;
   const approved = APPROVED_GROUPS.get(group)!;
   const limits = members.map(({ binding: { deployment } }) => ({
-    efforts: deploymentEfforts(approved, deployment.operations.find((op) => op.operationId === group.group.operation.operationId)),
+    efforts: deploymentEfforts(approved, deployment, deployment.operations.find((op) => op.operationId === group.group.operation.operationId)),
     maximum: deployment.limits.maxOutputTokens,
   }));
   for (const effort of efforts) {
@@ -2043,6 +2054,11 @@ function providerNotServedMessage(requested: readonly string[], providers: reado
 // to the one the gateway sends, including the narrower cached-only contract.
 const SEARCH_GUIDANCE = 'Choose a compatible model or turn off web search in your client if it supports that option.';
 export const WEB_SEARCH_UNSUPPORTED = `This route cannot preserve the requested web search. ${SEARCH_GUIDANCE}`;
+export function unsupportedSearchMessage(control?: string): string {
+  return control === 'max_uses'
+    ? 'This route cannot enforce the web search limit (max_uses). Choose a model that supports limited web search through Anthropic Messages.'
+    : WEB_SEARCH_UNSUPPORTED;
+}
 export function cachedSearchOnlyMessage(path = 'this request'): string {
   return `${path} requires a different search mode. This model supports only web_search with external_web_access set to false and tool_choice omitted or "auto". ${SEARCH_GUIDANCE}`;
 }
@@ -2070,7 +2086,7 @@ export class CompiledGroupError extends Error {
       readonly publicFieldOmitted?: boolean;
     },
   ) {
-    super(options?.publicReason === 'web-search-unsupported' ? WEB_SEARCH_UNSUPPORTED
+    super(options?.publicReason === 'web-search-unsupported' ? unsupportedSearchMessage(options.publicValues?.[0])
       : options?.publicReason === 'cached-web-search-only' ? cachedSearchOnlyMessage(options.publicValues?.[0])
       : `compiled public group: ${message}`, options);
     this.name = 'CompiledGroupError';
@@ -4337,18 +4353,15 @@ function dropUnboundControls(
     // Manual mode only says the budget is the control, so it leaves with it.
     const manualMode = parameterId === 'reasoning.thinking-budget-tokens' && reasoning.mode === 'manual';
     if (manualMode) delete reasoning.mode;
-    const offSwitch = parameterId === 'reasoning.effort' && request.reasoning?.effort === 'none';
     degradations.push({
       code: decision.resultContract.reportCode as FidelityDegradation['code'],
       path,
       ...(manualMode ? { relatedPaths: [CANONICAL_PARAMETER_PATHS['reasoning.mode']!] } : {}),
-      feature: offSwitch ? 'reasoning off switch' : `unbound reasoning control ${parameterId}`,
+      feature: `unbound reasoning control ${parameterId}`,
       action: decision.action,
       source: parameterId,
       target: 'provider_default',
-      reason: offSwitch
-        ? 'This Group selects no reviewed way to ask this target for no reasoning, so the target decides for itself.'
-        : 'This Group selects no reviewed authority for the control, so the target decides for itself.',
+      reason: 'This Group selects no reviewed authority for the control, so the target decides for itself.',
     });
   }
   const { reasoning: _reasoning, ...withoutReasoning } = request;
@@ -4751,6 +4764,21 @@ function assertRequestBehavior(
   // model thinks, so it rides beside the off switch as a native option. Only a
   // same-protocol Group replays it, and only inside its reviewed effort domain.
   const outputEffort = request.providerOptions?.anthropic?.outputConfig?.['effort'];
+  if (request.reasoning?.effort === 'none' && memberOperation.effectiveBehaviorBindings.some(
+    (binding) => binding.behaviorContractId === 'behavior.chat.reasoning-off-by-default.v1',
+  )) {
+    // Only a fresh user turn is covered by the reviewed default. Never infer
+    // the same behavior for a tool continuation or provider-specific override.
+    const input = request.input;
+    // OpenAI-compatible hosts can merge both namespaces before encoding.
+    const raw = request.providerOptions?.other;
+    const overrides = [member.binding.deployment.providerId, 'openai'].some((key) => Object.keys(raw?.[key] ?? {}).length > 0);
+    if (request.tools?.length || request.previousResponseId != null || request.providerOptions?.openai !== undefined
+      || overrides
+      || (typeof input !== 'string' && !(Array.isArray(input) && input.length === 1 && input[0]?.role === 'user'))) {
+      throw unsupportedRequestError('The selected deployment cannot guarantee reasoning off for this turn', 'reasoning-effort-unadmitted');
+    }
+  }
   if (outputEffort !== undefined) {
     if (!sameProtocolTarget(group)) {
       throw requestError(`Group ${group.group.groupId} has no carrier for output_config.effort with thinking.type disabled`);
@@ -4927,17 +4955,15 @@ function assertRequestBehavior(
       });
     }
     const requestedParameters = [...requestedBehaviorParameters(request, capabilityId)].map(([parameterId]) => parameterId);
-    // A translated Messages request has lost its native envelope. Its
-    // disabled-thinking switch still goes straight to the Messages encoder,
-    // independently of output_config.effort (checked above). It exercises
-    // neither a named effort nor a required manual thinking budget.
-    if (capabilityId === 'reasoning.control' && selected.length > 0
-      && requestedParameters.length === 1 && requestedParameters[0] === 'reasoning.effort'
-      && request.reasoning?.effort === 'none' && request.fidelity === 'best_effort'
-      && group.group.clientDialectId === 'anthropic.messages' && sameProtocolTarget(group)
-      && !hasNativeRequestEnvelope(request) && deploymentMessagesWire(member.binding.deployment).disabledThinking === 'accepted') continue;
+    // Messages has a separate thinking switch. It does not exercise a
+    // named output effort or a manual budget. Keep any other controls bound.
+    const nativeOff = capabilityId === 'reasoning.control' && selected.length > 0
+      && request.reasoning?.effort === 'none' && memberOperation.providerDialectId === 'anthropic.messages'
+      && deploymentMessagesWire(member.binding.deployment).disabledThinking === 'accepted';
+    if (nativeOff && requestedParameters.length === 1 && requestedParameters[0] === 'reasoning.effort') continue;
     const droppable = (parameterId: string): boolean => (
-      request.fidelity === 'best_effort' && parameterDecision(group, parameterId, 'drop', own) !== undefined
+      !(parameterId === 'reasoning.effort' && request.reasoning?.effort === 'none')
+      && request.fidelity === 'best_effort' && parameterDecision(group, parameterId, 'drop', own) !== undefined
     );
     if (selected.length === 0) {
       if (requestedParameters.length === 0 || !requestedParameters.every(droppable)) {
@@ -4949,7 +4975,7 @@ function assertRequestBehavior(
         if (refusal !== undefined) throw refusal;
         const message = `Group ${group.group.groupId} does not admit requested behavior ${capabilityId}`;
         if (requestedParameters.includes('reasoning.effort') && !droppable('reasoning.effort')) {
-          throw unsupportedRequestError(message, 'reasoning-effort-unadmitted');
+          throw unsupportedRequestError(request.reasoning?.effort === 'none' ? `${message} ($.reasoning.effort cannot be disabled)` : message, 'reasoning-effort-unadmitted');
         }
         const control = requestedParameters.find((parameterId) => !droppable(parameterId) && CANONICAL_PARAMETER_PATHS[parameterId] !== undefined);
         if (control !== undefined) throw unadmittedReasoningControl(message, control);
@@ -4985,22 +5011,6 @@ function assertRequestBehavior(
       continue;
     }
     const admittedParameterIds = new Set(selected.flatMap((binding) => binding.parameterBindings.map((parameter) => parameter.parameterId)));
-    // Effort `none` asks for no reasoning rather than for a level, so a route
-    // whose reviewed effort domain has no off switch cannot state it at all.
-    // That is the same loss as an unbound control — the target keeps its own
-    // default — so it degrades where the Group approves a drop instead of
-    // failing a request that asked for less than the route already does.
-    const unstatableOffSwitch = (parameterId: string): boolean => (
-      parameterId === 'reasoning.effort'
-      && request.reasoning?.effort === 'none'
-      // On a hosted route with an effort domain, every value outside it is a
-      // caller error. Keep the unbound behavior where the route has no domain.
-      && !(providerHosted && admittedParameterIds.has(parameterId))
-      && !selected.some((binding) => binding.parameterBindings.filter((parameter) => parameter.parameterId === 'reasoning.effort').length > 0 && binding.parameterBindings.every((parameter) => (
-        parameter.parameterId !== 'reasoning.effort'
-        || inParameterDomain('none', approved.parameterDomains.get(parameter.parameterDomainId)?.domain ?? { kind: 'enum', values: [] })
-      )))
-    );
     const effortValues = (): readonly string[] => {
       const values = [...new Set(selected.flatMap((binding) => binding.parameterBindings
         .filter((parameter) => parameter.parameterId === 'reasoning.effort')
@@ -5012,10 +5022,21 @@ function assertRequestBehavior(
           .every((parameter) => inParameterDomain(value, approved.parameterDomains.get(parameter.parameterDomainId)?.domain ?? { kind: 'enum', values: [] }))));
       return clientEffortValues(values, group.group.clientDialectId, providerHosted);
     };
+    // A standalone switch grants no positive effort levels. Preserve a
+    // reviewed unbound-effort drop for those levels only.
+    const switchOnly = request.reasoning?.effort != null && request.reasoning.effort !== 'none'
+      && memberOperation.effectiveBehaviorBindings.some(({ behaviorContractId: id }) =>
+        id === 'behavior.chat.disable-thinking-switch.v1' || id === 'behavior.chat.reasoning-off-by-default.v1')
+      && effortValues().every((value) => value === 'none');
     const capabilityDropped: string[] = [];
     for (const parameterId of requestedParameters) {
-      const offSwitch = unstatableOffSwitch(parameterId);
-      if (admittedParameterIds.has(parameterId) && !offSwitch) continue;
+      if (nativeOff && parameterId === 'reasoning.effort') continue;
+      const offSwitch = parameterId === 'reasoning.effort' && request.reasoning?.effort === 'none';
+      // Native Messages fallback analysis checks each wire separately and
+      // identifies the failing target. Translated requests lack that envelope.
+      const refusedSwitch = offSwitch && memberOperation.providerDialectId === 'anthropic.messages' && !sameProtocolTarget(group);
+      if (admittedParameterIds.has(parameterId) && !refusedSwitch
+        && !(switchOnly && parameterId === 'reasoning.effort' && droppable(parameterId))) continue;
       if (!droppable(parameterId)) {
         if (offSwitch) {
           // The model cannot turn thinking off, so the caller is told which
@@ -5040,7 +5061,7 @@ function assertRequestBehavior(
     // Every control the caller sent here is dropped, so this Group is not
     // exercising the behavior and its required parameters do not apply.
     if (requestedParameters.length > 0 && capabilityDropped.length === requestedParameters.length) continue;
-    const stated = requestedParameters.filter((parameterId) => !capabilityDropped.includes(parameterId));
+    const stated = requestedParameters.filter((parameterId) => !capabilityDropped.includes(parameterId) && !(nativeOff && parameterId === 'reasoning.effort'));
     // A request exercises a binding by stating one of its parameters. Once it
     // exercises some, the bindings it leaves untouched are alternatives it did
     // not choose, so their required parameters do not apply. A request that
@@ -5057,7 +5078,7 @@ function assertRequestBehavior(
           throw new CompiledGroupError(`Group ${group.group.groupId} has an unknown behavior parameter domain`);
         }
         if (!Object.hasOwn(CANONICAL_PARAMETER_EXTRACTORS, parameter.parameterId)) continue;
-        if (capabilityDropped.includes(parameter.parameterId)) continue;
+        if (capabilityDropped.includes(parameter.parameterId) || (nativeOff && parameter.parameterId === 'reasoning.effort')) continue;
         const value = requestedParameter(request, parameter.parameterId);
         if (value === undefined || value === null) {
           if (required.get(parameter.parameterId) === true) {
@@ -5549,12 +5570,21 @@ function namedSearch(request: CanonicalResponseRequest): boolean {
   return typeof request.toolChoice === 'object' && request.toolChoice?.type === 'web_search';
 }
 
+// Responses defaults to live access. Only the exact boolean option is
+// redundant. A filter or any other extension still needs its own translation.
+function plainSearchAccess(tool: ToolDefinition, access: boolean): boolean {
+  return tool.type === 'web_search' && sameJson(tool, {
+    type: 'web_search', extensions: { 'openai.responses': { external_web_access: access } },
+  });
+}
+
 function portableSearch(group: CompiledPublicGroup, request: CanonicalResponseRequest, tool: ToolDefinition): boolean {
   const messages = group.group.clientDialectId === 'anthropic.messages' && group.group.operation.providerDialectId === 'anthropic.messages';
   // A provider without an enforceable use limit must never receive an
   // unbounded search in its place. Preserve a caller's named choice as well.
   return (tool.type === 'web_search' || (tool.type === 'web_search_preview' && group.group.clientDialectId === 'openai.responses'))
-    && (Object.keys(tool).length === 1 || (messages && validAnthropicSearchOptions(tool) !== undefined))
+    && (Object.keys(tool).length === 1 || (group.group.clientDialectId === 'openai.responses' && plainSearchAccess(tool, true))
+      || (messages && validAnthropicSearchOptions(tool) !== undefined))
     && (request.toolChoice == null || request.toolChoice === 'auto' || (messages && namedSearch(request)))
     && !requestsGeminiBuiltIn(request, 'googleSearch')
     && !request.tools?.some((entry) => 'name' in entry && (entry.name === 'web_search' || entry.name === 'web_fetch'))
@@ -5563,10 +5593,7 @@ function portableSearch(group: CompiledPublicGroup, request: CanonicalResponseRe
 }
 
 function plainCachedSearch(request: CanonicalResponseRequest, tool: ToolDefinition): boolean {
-  return tool.type === 'web_search' && closedWebSearch(tool) && !requestsGeminiBuiltIn(request, 'googleSearch')
-    && Object.keys(tool).every((key) => key === 'type' || key === 'extensions')
-    && Object.keys(tool.extensions ?? {}).length === 1
-    && Object.keys(tool.extensions?.['openai.responses'] ?? {}).length === 1
+  return plainSearchAccess(tool, false) && !requestsGeminiBuiltIn(request, 'googleSearch')
     && (request.toolChoice == null || request.toolChoice === 'auto')
     && !request.tools?.some((entry) => 'name' in entry && (entry.name === 'web_search' || entry.name === 'web_fetch'))
     && toolDeclarations(request).filter(({ tool: entry }) =>
@@ -5660,13 +5687,19 @@ function projectUnsupportedToolFamilies(
             : 'The provider runs its own web search. Dynamic filtering, rankings, citations and available source details may differ.',
         };
         degradations.push(loss);
-        tools.push(translateCache || tool.type === 'web_search_preview' ? { type: 'web_search' } : tool);
+        tools.push(translateCache || group.group.clientDialectId === 'openai.responses' ? { type: 'web_search' } : tool);
         translatedSearch = translation;
       } else if (native && group.group.clientDialectId === 'openai.responses') {
         // Same dialect is not a grant. Check the original options and choice
         // against each member's native full or cached-only binding below.
         tools.push(tool);
       } else {
+        if (group.group.clientDialectId === 'anthropic.messages' && group.group.operation.providerDialectId !== 'anthropic.messages'
+          && validAnthropicSearchOptions(tool)?.['max_uses'] !== undefined) {
+          throw new CompiledGroupError('Cannot enforce the requested web search limit', {
+            kind: 'UnsupportedRequest', publicReason: 'web-search-unsupported', publicTool: { index, type: tool.type }, publicValues: ['max_uses'],
+          });
+        }
         throw unsupportedToolError(`Group request tool ${index} requires hosted web search`, 'web-search-unsupported', index, tool);
       }
       return;
@@ -5719,7 +5752,8 @@ function projectUnsupportedToolFamilies(
     );
   }
   let input = request.input;
-  const search = translatedSearch ?? cached ?? live;
+  // Only a cached tool on this turn can trigger the cached-to-live warning.
+  const search = translatedSearch ?? live;
   if (search !== undefined && Array.isArray(input) && input.some((item) => item.type === 'web_search_call')) {
     input = input.map(visibleSearchHistory);
     degradations.push({
@@ -5805,6 +5839,7 @@ function candidateDegradations(request: CanonicalResponseRequest, degradations: 
 }
 // Only owned request copies carry origin. A later drop must not turn a client
 // control into omission, and reusing the caller's object starts a fresh call.
+const REQUESTED_REASONING = new WeakMap<object, ReturnType<typeof reasoningSettings>>();
 const REASONING_CONTROL_ORIGIN = new WeakMap<object, 'client' | 'group-default'>();
 
 // Custody restores history into a new request object, which is still the
@@ -5814,6 +5849,8 @@ function carryRequestAdmission(from: CanonicalResponseRequest, to: CanonicalResp
   if (declared !== undefined && from !== to) PROJECTION_DEGRADATIONS.set(to, declared);
   const projectionOmissions = REQUEST_PROJECTION_OMISSIONS.get(from);
   if (projectionOmissions !== undefined && from !== to) REQUEST_PROJECTION_OMISSIONS.set(to, projectionOmissions);
+  const requested = REQUESTED_REASONING.get(from);
+  if (requested !== undefined && from !== to) REQUESTED_REASONING.set(to, requested);
   const origin = REASONING_CONTROL_ORIGIN.get(from);
   if (origin !== undefined && from !== to) REASONING_CONTROL_ORIGIN.set(to, origin);
   if (EFFORT_NOT_SET_BY_ROUTER.has(from)) EFFORT_NOT_SET_BY_ROUTER.add(to);
@@ -6351,7 +6388,7 @@ export class CompiledGroupConfiguration {
     if (operation === undefined) throw new CompiledGroupError('admitted member operation is missing');
     const own = memberAdmissionFor(request, operation, group.group.projectionContract.fidelityCeiling);
     const rankedEffort = EFFORT_SELECTED_BY_ROUTER.get(request);
-    if (rankedEffort !== undefined && !deploymentEfforts(approved, operation).includes(rankedEffort)) {
+    if (rankedEffort !== undefined && !deploymentEfforts(approved, deployment, operation).includes(rankedEffort)) {
       throw new CompiledGroupError('Deployment cannot send the effort used to rank this model', {
         kind: 'UnsupportedRequest', publicReason: 'reasoning-effort-value-unadmitted',
       });
@@ -6516,6 +6553,46 @@ export class CompiledGroupConfiguration {
     return Object.freeze(this.#capableMembers(target, prepared)
       .filter((member) => scope === undefined || this.#discoverable(scope, target.tenantId, member.binding.deployment))
       .map((member) => member.deploymentId));
+  }
+
+  /** Inspect a fresh tool request without acquiring a credential or advancing
+   * a routing cursor. A translation on any eligible fallback needs disclosure. */
+  inspectToolRequest(address: CompiledPublicAddress, request: CanonicalResponseRequest, scope: CompiledDiscoveryContext): 'native' | 'translated' | undefined {
+    const target = this.resolve(address, request, scope);
+    const inspect = (group: CompiledPublicGroup, context: CredentialContext, ranking?: RequestRanking) => {
+      try {
+        const admission = ranking ? candidateAdmission(group, request) : { request, policy: request.fidelity };
+        if (ranking && !admission.policy) return undefined;
+        const prepared = this.#preparedRequest(group, admission.request);
+        const effective = ranking ? withRankedEffort(prepared, ranking, group.group.canonicalModelId) : prepared;
+        if (!this.#capableMembers(group, effective).some(({ binding }) =>
+          this.#own(group).#discoverable(context, group.tenantId, binding.deployment))) return undefined;
+        return PROJECTION_DEGRADATIONS.get(prepared)?.some((loss) =>
+          loss.code === 'provider.degradation.responses.cached_search_as_live_search'
+          || loss.code === 'provider.degradation.hosted_web_search_translated') ? 'translated' as const : 'native' as const;
+      } catch (error) {
+        if (!admissionRefusal(error)) throw error;
+        return undefined;
+      }
+    };
+    if (target instanceof CompiledPublicGroup) return inspect(target, scope);
+    const configured = this.#admittedModelGroup(target, scope);
+    const contextFor = (group: CompiledPublicGroup) => modelGroupProviderContext(configured.modelGroup, group, scope);
+    const approved = scopedRanking(configured, (group) => this.#eligibleMembers(group, contextFor(group)));
+    try {
+      const ranking = requestRanking(target, approved, request, undefined, this.#budgetDroppingCandidates(approved, request),
+        this.#effortDroppingCandidates(approved, request));
+      let result: 'native' | undefined;
+      for (const group of this.#rankedModelGroupCandidates({ ...approved, selection: ranking.selection })) {
+        const mode = inspect(group, contextFor(group), ranking);
+        if (mode === 'translated') return mode;
+        if (mode) result = mode;
+      }
+      return result;
+    } catch (error) {
+      if (!admissionRefusal(error)) throw error;
+      return undefined;
+    }
   }
 
   #pinnedProviders: ReadonlySet<string> | undefined;
@@ -7107,7 +7184,7 @@ export class CompiledGroupConfiguration {
           ?? { deployment, tenantId: group.tenantId, groups: [], efforts: new Set<string>(), batch: false };
         entry.groups.push(Object.freeze({ groupId: group.group.groupId, publicModelId: group.group.publicModelId, clientDialectId: group.group.clientDialectId, addressable: group.group.addressable !== false }));
         const deploymentOperation = deployment.operations.find((candidate) => candidate.operationId === operation.operationId);
-        for (const effort of deploymentEfforts(approval, deploymentOperation)) entry.efforts.add(effort);
+        for (const effort of deploymentEfforts(approval, deployment, deploymentOperation)) entry.efforts.add(effort);
         entry.batch ||= deploymentOperation !== undefined && nativeBatchCapability(deployment, deploymentOperation, this.#ports.nativeBatch)?.status === 'supported';
         profiles.set(deployment.deploymentId, entry);
       }
@@ -7334,6 +7411,7 @@ export class CompiledGroupConfiguration {
       ...('degradations' in result ? result.degradations : []),
     ];
     const prepared = carryRequestAdmission(admitted, pinned);
+    if (request.reasoning != null) REQUESTED_REASONING.set(prepared, reasoningSettings(request));
     if (prepared.fidelity !== admitted.fidelity) {
       throw new CompiledGroupError(`Projection ${approval.projection.implementationId} changed the admitted fidelity policy`);
     }
@@ -7963,7 +8041,7 @@ export class CompiledGroupConfiguration {
    */
   #effortDroppingCandidates(approved: ApprovedModelGroup, request: CanonicalResponseRequest): ReadonlySet<string> | undefined {
     const requested = request.reasoning?.effort;
-    if (approved.efforts === undefined || requested == null || request.fidelity === 'strict') return undefined;
+    if (approved.efforts === undefined || requested == null || requested === 'none' || request.fidelity === 'strict') return undefined;
     const ranked = new Set(statedEffortSlot(approved.efforts, requested).ranking.selection.ranked.map((member) => member.modelId));
     const dropped = new Set<string>();
     for (const candidate of approved.candidates) {
@@ -8178,9 +8256,9 @@ export class CompiledGroupConfiguration {
       // elsewhere in the catalogue must not turn that refusal into a 404.
       const unsupported = searchRefusals.find((entry) => this.#eligibleMembers(entry.candidate, entry.context).length > 0);
       if (unsupported !== undefined) throw unsupported.error;
-      assertProviderConfinement(context, admitted.flatMap((entry) => capableMembers(entry.candidate, entry.prepared).map((member) => member.binding.deployment)));
+      assertProviderConfinement(context, admitted.flatMap((entry) => capableMembers(entry.candidate, entry.prepared).map((member) => member.binding.deployment)), request);
       for (const entry of admitted) {
-        assertProviderConfinement(entry.context, capableMembers(entry.candidate, entry.prepared).map((member) => member.binding.deployment));
+        assertProviderConfinement(entry.context, capableMembers(entry.candidate, entry.prepared).map((member) => member.binding.deployment), request);
       }
       // Ahead of the lease refusal, so a turn pinned by lease, receipt or both
       // to an excluded provider is refused as the caller's exclusion.
@@ -8477,8 +8555,12 @@ export class CompiledGroupConfiguration {
         const failure = compiledFailure(new RouterError(data));
         return failure !== undefined && retryGroup.group.routing.withinGroupRetryableFailureClasses.includes(failure);
       },
-      admitFidelity: async (decision: FidelityDecision) => {
-        const merged = decisionWithProjectionDrops(candidateRequest ?? request, decision);
+      admitFidelity: async (decision: FidelityDecision, countingMember?: CompiledGroupMember) => {
+        const prepared = candidateRequest ?? request;
+        const member = candidateMember ?? countingMember;
+        const merged = reportReasoningChanges(decisionWithProjectionDrops(prepared, decision),
+          REQUESTED_REASONING.get(prepared), prepared,
+          retryGroup.group.operation.providerDialectId === 'anthropic.messages' ? member?.binding.deployment : undefined);
         const servingOperation = candidateMember?.binding.deployment.operations.find((operation) => operation.operationId === retryGroup.group.operation.operationId);
         assertFidelity(root, merged, servingOperation === undefined ? undefined : memberAdmissionFor(candidateRequest ?? request, servingOperation, retryGroup.group.projectionContract.fidelityCeiling));
         if (scope === undefined && !REQUEST_DEGRADATION_SET.has(request)) REQUEST_DEGRADATION_SET.set(request, degradationSetKey(merged.degradations));
@@ -8532,7 +8614,7 @@ export class CompiledGroupConfiguration {
     }
     const eligible = capable.filter((member) => this.#dispatchable(context, group.tenantId, member.binding.deployment));
     if (eligible.length === 0) {
-      assertProviderConfinement(context, capable.map((member) => member.binding.deployment));
+      assertProviderConfinement(context, capable.map((member) => member.binding.deployment), request);
       const refusal = this.#capabilityRefusal(group, request, scope?.handle.publicModelId);
       if (refusal !== undefined) throw refusal;
       const effortRefusal = pinnedDeploymentId === undefined ? this.#reachableEffortRefusal(group, request, context) : undefined;
@@ -8981,7 +9063,7 @@ export class CompiledGroupConfiguration {
     if (pinnedDeploymentId === undefined) bindFileReferences();
     const members = capable.filter((candidate) => this.#dispatchable(context, root.tenantId, candidate.binding.deployment));
     if (members.length === 0) {
-      assertProviderConfinement(context, capable.map((member) => member.binding.deployment));
+      assertProviderConfinement(context, capable.map((member) => member.binding.deployment), publicRequest);
       if (capable.length === 0) {
         const refusal = this.#capabilityRefusal(serving, publicRequest, modelGroup?.publicModelId);
         if (refusal !== undefined) throw refusal;
@@ -9020,7 +9102,7 @@ export class CompiledGroupConfiguration {
           ...(options.secrets === undefined ? {} : { secrets: options.secrets }),
           ...(options.promptCachePlacement === undefined ? {} : { promptCachePlacement: options.promptCachePlacement }),
           admitFidelity: async (decision: FidelityDecision) => {
-            const admitted = await options.admitFidelity(decision);
+            const admitted = await options.admitFidelity(decision, member);
             if (admitted.policy !== decision.policy) raised = admitted.policy;
             return admitted;
           },
@@ -9073,7 +9155,7 @@ export class CompiledGroupConfiguration {
     }
     if (scope === undefined && pinnedDeploymentId === undefined) bindFileReferences();
     if (!capable.some((member) => this.#dispatchable(context, target.tenantId, member.binding.deployment))) {
-      assertProviderConfinement(context, capable.map((member) => member.binding.deployment));
+      assertProviderConfinement(context, capable.map((member) => member.binding.deployment), preparedRequest);
       // Preserve the image or file refusal when the public Group is available
       // but no admitted member is ready. An entirely unavailable Group or a
       // capable but unavailable pin retains NotFound, without moving readiness
@@ -9391,7 +9473,7 @@ export class CompiledGroupConfiguration {
       : this.#approval(root).projection.createStreamProjection({
         tenantId: root.tenantId,
         group: scope === undefined ? root.group : { ...root.group, publicModelId: scope.handle.publicModelId },
-        responseProjectionReport: () => responseReport,
+        responseProjectionReport: () => streamFidelityReport(responseReport),
         encryptedReasoningRequested: request.include?.includes('reasoning.encrypted_content') === true,
       }));
     // A failed pre-commit attempt can have emitted lifecycle-only events and
@@ -9466,6 +9548,7 @@ export class CompiledGroupConfiguration {
           };
           const streamOptions = {
             ...this.#callOptions(root, current, budget, groupBudget, streamContext, preparedRequest, scope, namedSession, unleasedToolCalls, () => { actuallyUnleased = true; }, custody, assertUnleasedRequest, partialToolCallHit, followUp ? 'stream' : undefined),
+            ...(current.group.operation.providerDialectId === 'anthropic.messages' ? { classifyStreamFailure: anthropicStreamFailure } : {}),
             commitsPublicOutput: (event: ModelStreamEvent, state: { readonly continuationPersisted: boolean; readonly attemptToken: string }) => {
               // Core already latched this before calling us. Mirror the
               // irreversible state before projection can throw, otherwise the
@@ -9699,6 +9782,10 @@ export class CompiledGroupEngine {
 
   resolve(address: CompiledPublicAddress, request?: CanonicalResponseRequest, scope?: CompiledDiscoveryContext): CompiledPublicTarget {
     return this.#configuration.resolve(address, request, scope);
+  }
+
+  inspectToolRequest(address: CompiledPublicAddress, request: CanonicalResponseRequest, scope: CompiledDiscoveryContext) {
+    return this.#configuration.inspectToolRequest(address, request, scope);
   }
 
   admittingDeploymentIds(address: CompiledPublicAddress, request: CanonicalResponseRequest, scope?: CompiledDiscoveryContext): readonly string[] {

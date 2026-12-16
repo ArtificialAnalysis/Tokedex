@@ -1,15 +1,15 @@
 {
   "schemaVersion": "sdk-provider-facts.v1",
   "revisionInputs": {
-    "runtimeDigest": "sha256:73b3b9dfe34fa2796d9fccc370b7557450831aa6c9355c2aa26d6017023a9508",
-    "catalogueRevision": "sha256:69ca640d29bc97361a576b16abad0b2d966992d2c3244f64754ba0c1b1724143",
-    "resolvedRoutersDigest": "sha256:1ec51cb93fad5a0ac52d50f4dec18a2ef59cf66e1f63da6d7f4f317a20f23879",
-    "reviewedSupplementDigest": "sha256:f25ce3c7f9825b139e9a1b247b1a067e58563a3a6914e3950c1c116db200617b",
+    "runtimeDigest": "sha256:870840b494f4e6e8d8d30e6ac81f750cecd709ef16c6b4b1aee8e53acd891ea0",
+    "catalogueRevision": "sha256:b3da03e43ef5f079e21033fe4642e3e29242eb2bdd98a06f00cb15ff875f8063",
+    "resolvedRoutersDigest": "sha256:f03e8a5976017e579ae6f0681eccd79900e3afa63e415bd25e741c8083ef1827",
+    "reviewedSupplementDigest": "sha256:0acd77756a0b4a25104824b5d546e7269859270e6514c3b9043a7ed8aaccadd8",
     "compatibleHostsDigest": "sha256:646b31fff9f39d6206b5527a54607348cc3d7e0011d9663c6e803cd77a4a4728",
     "staticAuthProfilesDigest": "sha256:8b6b697595b42da713f58f215f0257db86dfc9b1c9d4cffae0b2d5f0d0d65209",
     "reservedCredentialsDigest": "sha256:e7a98c2a1d6c146cb63f714d37142f8558a97113d2da3e704a77d284a24ac8c0",
     "protocolProfilesDigest": "sha256:ef4d73df331d4df58a19cf54ebb39aca8ea4a15d4310cd121e5d2a9888513855",
-    "anthropicThinkingDigest": "sha256:b77ff13619a0a31a1cf27c2f4c8561500f3cdea6f91bde5745e213115d20ff4f",
+    "anthropicThinkingDigest": "sha256:633138dfe206b6c0c0ac24fac087d1897ff63bc68a181d1c88665f021dbca454",
     "toolFamiliesSourceDigest": "sha256:216da5cf5dd149ce9c77e62bae9c7b79866d378c89a9fd3d15b14d245c924348"
   },
   "anthropic": {
@@ -229,7 +229,10 @@
       "medium": 4096,
       "high": 16384
     },
-    "adaptiveDefaultEffort": "high"
+    "adaptiveDefaultEffort": "high",
+    "streamReasoningTokenFields": {
+      "alibaba": "reasoning_tokens"
+    }
   },
   "google": {
     "thinkingLevels": [
@@ -3372,6 +3375,6 @@
       "credential": "ZAI_API_KEY"
     }
   ],
-  "revision": "sha256:143e124099814a33a0aa5403817040dcd5f80efab70d17d39dbbd689bbc07061",
-  "contentDigest": "sha256:ff85248450714309edb69a4b32a6ecc0c27d4da51b509d1d3873eb6bca513930"
+  "revision": "sha256:cc6dbc846e90accd57230773cd35952c5ac896eee0c5b97ebaf47f03117f5c2a",
+  "contentDigest": "sha256:31602c2804ea758b899ac60caf723af741b43b77712a288f0a3d753b53d4e9cd"
 }

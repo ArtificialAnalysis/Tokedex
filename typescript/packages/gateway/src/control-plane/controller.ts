@@ -1,3 +1,4 @@
+import type { CodexSearch } from '@tokedex/gateway-dashboard';
 import type { StoreState } from '../config/store-state.js';
 import type { CataloguePrices } from '../pricing/catalogue-prices.js';
 import type { DeploymentPriceIndex } from '../pricing/pricer.js';
@@ -41,6 +42,7 @@ export interface GatewayController {
 }
 
 export interface CatalogueModel {
+  readonly codexSearch?: CodexSearch;
   readonly id: string;
   // The client dialects serving it.
   readonly clientDialects: readonly string[];
@@ -92,11 +94,12 @@ export interface ControllerCatalogue {
   setupEfforts?(key: Pick<SnapshotKey, 'limitSubject' | 'deniedProviders' | 'providerConfinement' | 'modelLayers' | 'deniedModels'>): readonly CatalogueSetupEfforts[];
 }
 
-/** One model's `setupReasoningEfforts` on one client dialect, for one key. */
+/** One key's effort choices and Codex search support for a model and dialect. */
 export interface CatalogueSetupEfforts {
+  readonly codexSearch?: CodexSearch;
   readonly id: string;
   readonly clientDialect: string;
-  readonly setupReasoningEfforts: readonly string[];
+  readonly setupReasoningEfforts?: readonly string[];
 }
 
 export interface CatalogueReach {
