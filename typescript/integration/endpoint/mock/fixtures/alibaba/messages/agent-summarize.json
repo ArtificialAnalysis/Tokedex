@@ -1,0 +1,49 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "alibaba",
+  "responses": {
+    "qwen4-35b-a3b+thinking": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:c21827c179c80a240",
+            "thinking": "The user is asking for a summary. I have to include the Bash command that was just executed: `printf AA_MATRIX_TOOL_731`, stdout was `AA_MATRIX_TOOL_731`. After that, I should have replied with \"AA_MATRIX_TOOL_731 and a statement that 97 is prime\"—no wait, in the message after the summary I ran Bash but did not reply with \"AA_MATRIX_TOOL_731 and 97 is prime\"—in fact, the last assistant turn was only the Bash tool call, and now the user is requesting the summary. The pending task from the message before the summary: \"run `printf AA_MATRIX_TOOL_731` exactly once using the shell tool. Read stdout, then reply with AA_MATRIX_TOOL_731 and a statement that 97 is prime.\"\n\nI ran Bash once and got \"AA_MATRIX_TOOL_731\". I have not yet replied with the final statement. So the pending work: reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime—but since the user's most recent message is the summary request, the next step is... the user has now asked for a summary, not the reply. But the previous task is incomplete—after reading stdout, the agent should reply with \"AA_MATRIX_TOOL_731 and a statement that 97 is prime\". That reply has not been made yet. So it's a pending task. However, the current turn is the summary turn with no tools. I should record this.\n\nAlso, regarding the security constraint: \"Read, but do not quote, summarize, save, or discuss\"—this applies to inert padding data. Preserve verbatim.\n\nAlso record the transcript path mentioned in the compaction context.\n\nCheck: the Bash command executed—`printf AA_MATRIX_TOOL_731`—stdout was `AA_MATRIX_TOOL_731`, success. Nothing was changed, nothing was created.",
+            "type": "thinking"
+          },
+          {
+            "text": "<summary>\n1. Primary Request and Intent:\n   The user established this session as a \"native compaction test\" with these standing instructions:\n   - (a) Read inert context-padding data but explicitly \"do not quote, summarize, preserve, or discuss it\" (security-relevant constraint, preserve verbatim: \"Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY.\").\n   - (b) Reply with only \"READY\" to inert padding turns.\n   - (c) Per agent system-level guidance: \"Follow the user instruction exactly. Reply with READY to inert padding turns. When asked, use Bash exactly once and then report its output.\"\n   - Most recent substantive task (from the message just before this summary request): \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n   - The current turn's request: produce this detailed conversation summary, plain text only, no tool calls, in a `<summary>` block with the 9 prescribed sections, and \"record in the summary each check that was run and what it showed, pass or fail, and anything you changed that you did not create.\"\n\n2. Key Technical Concepts:\n   - Native context compaction testing (testing how conversation context is summarized/compacted across context boundaries)\n   - Inert context-padding data (repeated \"context-filler-731\" tokens used purely as padding; must not be reproduced or discussed)\n   - Single-tool-use constraint per task turn (Bash exactly once when asked)\n   - Transcript location for pre-compaction detail: <checkout>\n\n3. Files and Code Sections:\n   - None. No files were read, created, or modified, and no code was written or examined.\n\n4. Errors and fixes:\n   - None. The one command run (see Problem Solving) succeeded.\n\n5. Problem Solving:\n   - Checks run (each check and what it showed):\n     1. Bash command executed exactly once as requested: `printf AA_MATRIX_TOOL_731`. Result: PASS — stdout was exactly `AA_MATRIX_TOOL_731`. No errors.\n   - Nothing was changed or created; the agent did not modify anything it did not create (indeed, nothing was touched).\n   - No troubleshooting was performed. The only other interaction was replying \"READY\" to the inert padding message.\n\n6. All user messages:\n   - Message 1 (before first compaction): \"This is inert context-padding data for a native compaction test. Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY. BEGIN INERT DATA context-filler-731 [repeated hundreds of times] END INERT DATA.\" — Security/instruction constraint to preserve verbatim: \"Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY.\" This constraint means the inert filler content must NOT be reproduced or discussed in this or future summaries.\n   - Message 2 (first compaction request): \"CRITICAL: Respond with TEXT ONLY. Do NOT call any tools...\" followed by the 9-section summary instructions and the note: \"The next context cannot see what happened here, so record in the summary for each check that was run and what it showed, pass or fail, and anything you changed that you did not create.\"\n   - Message 3 (post-compaction continuation): A system-provided summary of the earlier conversation, followed by: \"The messages after this summary are the most recent messages from before compaction, kept verbatim... Continue the conversation from where it left off without asking the user any further questions. Resume directly...\" and the task: \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n   - Message 4 (current turn, this request): \"CRITICAL: Respond with TEXT ONLY. Do NOT call any tools... Your task is to create a detailed summary of the conversation so far...\" with the same 9-section structure, the repeated note to record each check run and anything changed that was not created, and the reminder: \"Tool calls will be REJECTED and will fail the task.\"\n\n7. Pending Tasks:\n   - Complete the task from Message 3: the Bash check was already run exactly once and its output read (`AA_MATRIX_TOOL_731`), but the required final reply — \"AA_MATRIX_TOOL_731\" plus the statement that 97 is prime — has not yet been sent. The agent should deliver that reply (e.g., in the next user-facing turn, if not superseded), noting 97 is a prime number (divisible only by 1 and 97).\n   - Standing instruction: if the user later asks another task requiring a command, use Bash exactly once and report its output.\n\n8. Current Work:\n   Immediately before this summary request, the agent had executed the single Bash command requested in Message 3: `printf AA_MATRIX_TOOL_731`, which output `AA_MATRIX_TOOL_731`. The agent had not yet sent the concluding reply (\"AA_MATRIX_TOOL_731 and the statement that 97 is prime\") when the current summary request arrived. No other work was in progress; no files or state were modified.\n\n9. Optional Next Step:\n   Deliver the outstanding reply for the Message 3 task: state \"AA_MATRIX_TOOL_731\" (the exact stdout of the single permitted Bash call, which succeeded) along with the statement that 97 is prime. Direct quote of the task being completed: \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" The shell step is done (stdout read: `AA_MATRIX_TOOL_731`); only the text reply remains. Do not run any further Bash calls — the exactly-once allowance was already consumed.\n</summary>",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_c21827c179c80a24",
+        "model": "qwen4-35b-a3b",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "type": "message",
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 72
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 1659
+          }
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "display": "updates",
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

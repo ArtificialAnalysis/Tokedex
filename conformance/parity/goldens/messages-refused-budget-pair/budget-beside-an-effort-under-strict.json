@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "messages-refused-budget-pair/budget-beside-an-effort-under-strict",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict"
+        },
+        "body": {
+          "model": "qwen/qwen4-35b-a3b",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            }
+          ],
+          "max_tokens": 4096,
+          "thinking": {
+            "type": "enabled",
+            "budget_tokens": 1024
+          },
+          "output_config": {
+            "effort": "high"
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request cannot be represented by this deployment without losing required state: $.reasoning.mode"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request cannot be represented by this deployment without losing required state: $.reasoning.mode"
+    }
+  },
+  "caseDigest": "ebcc8e2d23b2d9676f8cddb6833ebc59b50cdaf03d942b467ef2ea30046f76db"
+}

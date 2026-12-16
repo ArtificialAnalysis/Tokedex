@@ -27,8 +27,10 @@ test('registered approximations require approved degradation only in their clien
     ['midConversationSystem', 'hoist-non-leading-instruction', ['anthropic.messages']],
     ['adaptiveThinking', 'approximate-adaptive-thinking-manual-budget', ['anthropic.messages']],
     ['outputEffort', 'approximate-reasoning-effort-manual-budget', ['anthropic.messages', 'openai.chat-completions', 'openai.responses']],
+    ['budgetWithEffort', 'omit-thinking-budget-beside-effort', ['anthropic.messages']],
   ] as const) for (const clientDialectId of ['anthropic.messages', 'openai.chat-completions', 'openai.responses', 'google.generate-content']) {
-    const deployment = structuredClone(original); (deployment.native as MessagesNativeBlock).messagesWire[capability] = 'absent';
+    const deployment = structuredClone(original);
+    Object.assign((deployment.native as MessagesNativeBlock).messagesWire, { [capability]: capability === 'budgetWithEffort' ? 'refused' : 'absent' });
     const candidate = structuredClone(group); candidate.clientDialectId = clientDialectId; candidate.deploymentIds = [deployment.deploymentId];
     candidate.operation.fidelityAdmission.degradationDecisions = [];
     const run = () => assertWireApprovals([candidate], [deployment]);

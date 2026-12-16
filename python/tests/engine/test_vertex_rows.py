@@ -160,6 +160,12 @@ def _native_group(compiled: Json, dialect: str) -> tuple[Json, Json]:
         and entry["clientDialectId"] == dialect
         and len(entry["deploymentIds"]) == 1
         and deployments[entry["deploymentIds"][0]]["operations"][0]["providerDialectId"] == dialect
+        # Claude's row stands in for Anthropic's own Group: a Messages host
+        # serving another maker's model binds none of Claude's signed state.
+        and (
+            dialect != "anthropic.messages"
+            or deployments[entry["deploymentIds"][0]]["providerId"] == "anthropic"
+        )
     )
     group["publicModelId"] = MODEL
     return group, deployments[group["deploymentIds"][0]]

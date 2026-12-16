@@ -467,6 +467,10 @@ pub(super) fn native_replay_state_types(domain: &str) -> Option<&'static [&'stat
         // Messages hosts (Baseten, Verda, FriendliAI, GMI Cloud), which share this
         // domain: each accepts the others' blocks, and none checks a signature.
         "zai.messages.conversation" => Some(&["anthropic.thinking", "anthropic.redacted_thinking"]),
+        // Alibaba serves Qwen on the Messages wire; its thinking returns unsigned.
+        "alibaba.messages.conversation" => {
+            Some(&["anthropic.thinking", "anthropic.redacted_thinking"])
+        }
         "google.generate-content.conversation" => Some(&["google.thought_signature"]),
         // Gemini on Vertex holds its own domain; Claude on Vertex shares Anthropic's.
         "vertex.generate-content.conversation" => Some(&["google.thought_signature"]),

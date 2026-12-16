@@ -18,6 +18,9 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['qwen3.8-max-0902', []],
     ['qwen4-max', ['image', 'file']],
   ]) },
+  { providerId: 'alibaba', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'alibaba-messages', models: new Map([
+    ['qwen4-35b-a3b', ['image']],
+  ]) },
   { providerId: 'amazon-bedrock', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'amazon-bedrock-chat-completions', models: new Map([
     ['deepseek.v3.2', []],
     ['mistral.magistral-small-2509', []],
@@ -313,6 +316,7 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['deepseek/deepseek-v4-pro-0813', []],
     ['deepseek/deepseek-v4.1-flash', ['image']],
     ['deepseek/deepseek-v4.1-flash-1017', ['image']],
+    ['deepseek/deepseek-v4.1-flash-1214', []],
     ['minimax/minimax-m3.1-flash', ['image']],
     ['moonshotai/kimi-k2-0905', []],
     ['moonshotai/kimi-k2-instruct', []],

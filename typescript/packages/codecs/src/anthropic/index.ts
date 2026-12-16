@@ -32,7 +32,7 @@ export {
   ANTHROPIC_ERROR_TYPES,
   knownAnthropicErrorType,
 } from './errors.js';
-export { validateAnthropicStreamEvent } from './stream-validation.js';
+export { validateAnthropicStreamEvent, type AnthropicStreamHost } from './stream-validation.js';
 export { validateAnthropicMessageResponse } from './response-validation.js';
 
 // ── Server directions (gateway dialect side) ──────────────────────────
@@ -54,6 +54,7 @@ export {
   analyzeCompiledAnthropicFallbackRequest,
   assertCompiledAnthropicCountControls,
   compiledAnthropicOpenAiReasoning,
+  withCompiledAnthropicDefaultEffort,
   withCompiledAnthropicReasoning,
 } from './compiled-native.js';
 export type { CompiledAnthropicResponseMeta, CompiledAnthropicFallbackIntent, CompiledAnthropicFallbackTarget, NativeRequestAssociation } from './compiled-native.js';

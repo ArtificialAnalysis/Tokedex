@@ -36,11 +36,11 @@
         "headers": {
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
-          "x-tokedex-deployment": "meta-messages--muse-ember-1.1--default",
+          "x-tokedex-deployment": "alibaba-messages--qwen4-35b-a3b--default",
           "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.chat.reasoning_echo_omitted\",\"path\":\"$.messages\",\"feature\":\"unsigned assistant reasoning echo\",\"action\":\"omit\",\"source\":\"chat.unsigned-reasoning-echo\",\"reason\":\"The Chat history carries plain reasoning text without the state needed to replay it on this target; the assistant answer is retained and its unsigned reasoning echo is omitted.\"}],\"fidelity\":\"lossy_transform\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
-          "x-tokedex-model": "muse-ember-1.1",
-          "x-tokedex-provider": "meta",
+          "x-tokedex-model": "qwen4-35b-a3b",
+          "x-tokedex-provider": "alibaba",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "events": [
@@ -190,9 +190,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.meta.ai/v1/messages",
+      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
       "body": {
-        "model": "muse-ember-1.1",
+        "model": "qwen4-35b-a3b",
         "messages": [
           {
             "role": "user",
@@ -225,8 +225,11 @@
             ]
           }
         ],
-        "max_tokens": 524288,
-        "stream": true
+        "max_tokens": 131072,
+        "stream": true,
+        "output_config": {
+          "effort": "xhigh"
+        }
       },
       "headers": {
         "content-type": "application/json"
@@ -365,5 +368,5 @@
       }
     ]
   },
-  "caseDigest": "e15eb23b99fd080f2442481b1720e6062576c3590d1ee0ad580989f6ad25f016"
+  "caseDigest": "0fe52b6132d733a827d67d9af15736fed049b4465444907143b61b0558b8738d"
 }

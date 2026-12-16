@@ -12,22 +12,26 @@
           "x-tokedex-provider": "deepseek"
         },
         "body": {
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "messages": [
             {
               "role": "user",
-              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+              "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
             },
             {
               "role": "assistant",
               "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "The user wants me to look up keys \"alpha\" and \"beta\". These are independent calls, so I should make them in the same block."
+                },
                 {
                   "type": "text",
                   "text": ""
                 },
                 {
                   "type": "tool_use",
-                  "id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                  "id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
                   "name": "lookup",
                   "input": {
                     "key": "alpha"
@@ -35,7 +39,7 @@
                 },
                 {
                   "type": "tool_use",
-                  "id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                  "id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
                   "name": "lookup",
                   "input": {
                     "key": "beta"
@@ -48,13 +52,13 @@
               "content": [
                 {
                   "type": "tool_result",
-                  "tool_use_id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                  "tool_use_id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
                   "content": "Error: the lookup service is busy. Call lookup again with the same key.",
                   "is_error": true
                 },
                 {
                   "type": "tool_result",
-                  "tool_use_id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                  "tool_use_id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
                   "content": "Error: the lookup service is busy. Call lookup again with the same key.",
                   "is_error": true
                 }
@@ -90,7 +94,7 @@
           "content-type": "text/event-stream; charset=utf-8",
           "x-tokedex-deployment": "deepseek-chat-completions--deepseek-flash--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"lossless_transform\",\"issues\":[{\"code\":\"provider.openai.tool_error_flag_inlined\",\"path\":\"$.input[4].isError\",\"feature\":\"tool-result error flag\",\"fidelity\":\"lossless_transform\",\"reason\":\"Chat Completions tool messages have no error flag, so 2 failed tool results are sent with \\\"Error: \\\" before the result.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"deepseek:openai-chat\"}",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"lossless_transform\",\"issues\":[{\"code\":\"provider.openai.tool_error_flag_inlined\",\"path\":\"$.input[5].isError\",\"feature\":\"tool-result error flag\",\"fidelity\":\"lossless_transform\",\"reason\":\"Chat Completions tool messages have no error flag, so 2 failed tool results are sent with \\\"Error: \\\" before the result.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"deepseek:openai-chat\"}",
           "x-tokedex-model": "deepseek-flash",
           "x-tokedex-provider": "deepseek",
           "x-tokedex-strategy": "routing.ordered.v1"
@@ -104,7 +108,7 @@
                 "id": "$identity-0",
                 "type": "message",
                 "role": "assistant",
-                "model": "deepseek/deepseek-v4.1-flash-1017",
+                "model": "deepseek/deepseek-v4.1-flash-1214",
                 "content": [],
                 "stop_reason": null,
                 "stop_sequence": null,
@@ -134,7 +138,7 @@
               "index": 0,
               "delta": {
                 "type": "thinking_delta",
-                "thinking": "Both"
+                "thinking": "The"
               }
             }
           },
@@ -145,7 +149,7 @@
               "index": 0,
               "delta": {
                 "type": "thinking_delta",
-                "thinking": " erro"
+                "thinking": " service"
               }
             }
           },
@@ -156,7 +160,7 @@
               "index": 0,
               "delta": {
                 "type": "thinking_delta",
-                "thinking": "red"
+                "thinking": " is"
               }
             }
           },
@@ -167,7 +171,139 @@
               "index": 0,
               "delta": {
                 "type": "thinking_delta",
-                "thinking": ","
+                "thinking": " busy"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": " and"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": " says"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": " to"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": " call"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": " again"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": " with"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": " the"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": " same"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": " key"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": "."
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": " Let"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": " me"
               }
             }
           },
@@ -200,6 +336,17 @@
               "index": 0,
               "delta": {
                 "type": "thinking_delta",
+                "thinking": " both"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
                 "thinking": "."
               }
             }
@@ -218,7 +365,7 @@
               "index": 1,
               "content_block": {
                 "type": "tool_use",
-                "id": "call_00_cZO4po5NwwDxRXioxGBL7625",
+                "id": "call_00_sejc8jeunTPsDBsTjpLX6786",
                 "name": "lookup",
                 "input": {}
               }
@@ -308,7 +455,7 @@
               "index": 2,
               "content_block": {
                 "type": "tool_use",
-                "id": "call_01_XuDkdHXqoS6r7sAgknVC4874",
+                "id": "call_01_unqXwoDGaTAoI0KiBp993010",
                 "name": "lookup",
                 "input": {}
               }
@@ -414,11 +561,11 @@
                 "stop_sequence": null
               },
               "usage": {
-                "input_tokens": 202,
-                "output_tokens": 73,
+                "input_tokens": 210,
+                "output_tokens": 86,
                 "cache_read_input_tokens": 256,
                 "output_tokens_details": {
-                  "thinking_tokens": 7
+                  "thinking_tokens": 20
                 }
               }
             }
@@ -442,14 +589,15 @@
         "messages": [
           {
             "role": "user",
-            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
           },
           {
             "role": "assistant",
             "content": "",
+            "reasoning_content": "The user wants me to look up keys \"alpha\" and \"beta\". These are independent calls, so I should make them in the same block.",
             "tool_calls": [
               {
-                "id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                "id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
                 "type": "function",
                 "function": {
                   "name": "lookup",
@@ -457,7 +605,7 @@
                 }
               },
               {
-                "id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                "id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
                 "type": "function",
                 "function": {
                   "name": "lookup",
@@ -468,12 +616,12 @@
           },
           {
             "role": "tool",
-            "tool_call_id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+            "tool_call_id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
             "content": "Error: Error: the lookup service is busy. Call lookup again with the same key."
           },
           {
             "role": "tool",
-            "tool_call_id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+            "tool_call_id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
             "content": "Error: Error: the lookup service is busy. Call lookup again with the same key."
           }
         ],
@@ -502,7 +650,8 @@
               }
             }
           }
-        ]
+        ],
+        "reasoning_effort": "max"
       },
       "headers": {
         "content-type": "application/json"
@@ -520,7 +669,7 @@
         "message": {
           "content": [],
           "id": "$identity-0",
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "role": "assistant",
           "stop_reason": null,
           "stop_sequence": null,
@@ -543,7 +692,7 @@
       },
       {
         "delta": {
-          "thinking": "Both",
+          "thinking": "The",
           "type": "thinking_delta"
         },
         "index": 0,
@@ -551,7 +700,7 @@
       },
       {
         "delta": {
-          "thinking": " erro",
+          "thinking": " service",
           "type": "thinking_delta"
         },
         "index": 0,
@@ -559,7 +708,7 @@
       },
       {
         "delta": {
-          "thinking": "red",
+          "thinking": " is",
           "type": "thinking_delta"
         },
         "index": 0,
@@ -567,7 +716,103 @@
       },
       {
         "delta": {
-          "thinking": ",",
+          "thinking": " busy",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " and",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " says",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " to",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " call",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " again",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " with",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " the",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " same",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " key",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": ".",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " Let",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " me",
           "type": "thinking_delta"
         },
         "index": 0,
@@ -591,6 +836,14 @@
       },
       {
         "delta": {
+          "thinking": " both",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
           "thinking": ".",
           "type": "thinking_delta"
         },
@@ -603,7 +856,7 @@
       },
       {
         "content_block": {
-          "id": "call_00_cZO4po5NwwDxRXioxGBL7625",
+          "id": "call_00_sejc8jeunTPsDBsTjpLX6786",
           "input": {},
           "name": "lookup",
           "type": "tool_use"
@@ -669,7 +922,7 @@
       },
       {
         "content_block": {
-          "id": "call_01_XuDkdHXqoS6r7sAgknVC4874",
+          "id": "call_01_unqXwoDGaTAoI0KiBp993010",
           "input": {},
           "name": "lookup",
           "type": "tool_use"
@@ -749,10 +1002,10 @@
         "type": "message_delta",
         "usage": {
           "cache_read_input_tokens": 256,
-          "input_tokens": 202,
-          "output_tokens": 73,
+          "input_tokens": 210,
+          "output_tokens": 86,
           "output_tokens_details": {
-            "thinking_tokens": 7
+            "thinking_tokens": 20
           }
         }
       },
@@ -761,5 +1014,5 @@
       }
     ]
   },
-  "caseDigest": "87cdb314ed8b6c24e5918e4c32ae7696713468c4fedc5d8bf3f20b62dec62650"
+  "caseDigest": "42b3ad7839a05f07e13265cb61633ba3be10dd0eb2b1d43f2223c22ceb2d3bc8"
 }

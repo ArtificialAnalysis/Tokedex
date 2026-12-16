@@ -141,14 +141,14 @@ test("a Messages host row that names its own bearer profile is held to it, not t
 });
 
 test("generated preload seals authorization grammar and credential digest without holding the value", () => {
+  // The x-api-key grammar is the fact under test: select by auth profile, not by
+  // catalogue order, since other Messages hosts authenticate with a bearer.
+  const isApiKeyMessages = (item: { providerDialectId: string; authProfileId: string }) =>
+    item.providerDialectId === "anthropic.messages" && item.authProfileId === "anthropic.api-key";
   const deployment = compiled.deployments.find((item) =>
-    !postSdkWithoutStaticKeyV2(item) && item.operations.some(
-      (operation) => operation.providerDialectId === "anthropic.messages",
-    ),
+    !postSdkWithoutStaticKeyV2(item) && item.operations.some(isApiKeyMessages),
   )!;
-  const operation = deployment.operations.find(
-    (item) => item.providerDialectId === "anthropic.messages",
-  )!;
+  const operation = deployment.operations.find(isApiKeyMessages)!;
   const source = createExternalGatewayPreloadV2({
     proxyEndpoint: "http://127.0.0.1:4312/post-sdk-final-fetch",
     relayCapability: "test-only-relay-capability",

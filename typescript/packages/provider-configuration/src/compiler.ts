@@ -957,6 +957,9 @@ function compileDeploymentGroups(
     const { fidelityAdmission, ...approvals } = deriveGroupOperationFidelity(selected, projection, exactControlFeatures(effectiveBehaviorBindings, behaviorRegistry));
     assertGroupBehaviorCoverage(effectiveBehaviorBindings, selected.map((operation) => operation.effectiveBehaviorBindings),
       targetOperationId, behaviorRegistry, `Public exposure Group ${group.groupId}`);
+    if (group.alwaysSendDefaultReasoningEffort && group.defaultReasoningEffort === undefined) {
+      throw new Error(`Public exposure Group ${group.groupId} requires a default reasoning effort to send`);
+    }
     assertDefaultSummaryAdmitted(`Public exposure Group ${group.groupId}`, group.defaultReasoningSummary, selected, behaviorRegistry);
     const memberCapacity = members.reduce((sum, member) => sum + member.limits.maxNativeAttempts, 0);
     const totalNativeAttemptCeiling = deploymentGroupNativeAttemptCeiling(group);
@@ -995,6 +998,7 @@ function compileDeploymentGroups(
       operation: {
         operationId: firstOperation.operationId,
         ...(group.defaultReasoningEffort === undefined ? {} : { defaultReasoningEffort: group.defaultReasoningEffort }),
+        ...(group.alwaysSendDefaultReasoningEffort ? { alwaysSendDefaultReasoningEffort: true as const } : {}),
         ...(group.defaultReasoningSummary === undefined ? {} : { defaultReasoningSummary: group.defaultReasoningSummary }),
       clientDialectId: projection.clientDialectId,
       // The selected operation remains the independent provider target; the
@@ -1923,6 +1927,9 @@ function validateCompiledProviderConfigurationInFull(input: unknown, authority: 
     if (!exactJson(shared.bindings, stored.effectiveBehaviorBindings)) throw new Error('Compiled Group selects unavailable provider-managed fallback');
     assertGroupBehaviorCoverage(stored.effectiveBehaviorBindings, selected.map((operation) => operation.effectiveBehaviorBindings),
       stored.operationId, behaviorRegistry, `Compiled Deployment Group ${group.groupId}`);
+    if (stored.alwaysSendDefaultReasoningEffort && stored.defaultReasoningEffort === undefined) {
+      throw new Error(`Compiled Deployment Group ${group.groupId} requires a default reasoning effort to send`);
+    }
     assertDefaultSummaryAdmitted(`Compiled Deployment Group ${group.groupId}`, stored.defaultReasoningSummary, selected, behaviorRegistry);
     const projectionIntersection = narrowBehaviorBindings(
       stored.effectiveBehaviorBindings,

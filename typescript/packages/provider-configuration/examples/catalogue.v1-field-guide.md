@@ -223,7 +223,8 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deploymentGroups[].discovery.listed` | Whether the Group is advertised in model listings; unlisted Groups still serve direct requests. |
 | `deploymentGroups[].deploymentIds` | The Deployments behind the Group, in the intended failover order. |
 | `deploymentGroups[].operationId` | The single public operation this Group serves. |
-| `deploymentGroups[].defaultReasoningEffort` | Optional authored semantic default for omitted effort, sent explicitly only when a member's known host default differs and no client reasoning control is present. |
+| `deploymentGroups[].defaultReasoningEffort` | Optional default for callers who omit reasoning controls. By default, the Group sends it when a member's known host default differs. |
+| `deploymentGroups[].alwaysSendDefaultReasoningEffort` | Set to `true` to send the Group's default on every member when the caller omits reasoning controls, even if the host default matches or is unknown. Requires `defaultReasoningEffort`. |
 | `deploymentGroups[].defaultReasoningSummary` | Optional reasoning summary (`auto`, `concise` or `detailed`) for a Group that targets Responses, sent when the caller asks for none, and only to members whose reasoning-summary binding admits it. At least one member must admit it. |
 | `deploymentGroups[].behaviorSelections` | What the Group exposes on its client dialect; it can only narrow the projection’s ceiling and its Deployments’ selections. |
 | `deploymentGroups[].behaviorSelections[].behaviorContractId` | Names the behavior definition this binding selects from the behavior registry. |
@@ -557,6 +558,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deploymentGroups[].operation.operationId` | The canonical operation actually executed, which may differ from the client dialect’s default. |
 | `deploymentGroups[].operation.clientDialectId` | The client dialect callers reach it on. |
 | `deploymentGroups[].operation.defaultReasoningEffort` | The authored Group default, checked against the public and selected member's effort domains before synthesis and dispatch. |
+| `deploymentGroups[].operation.alwaysSendDefaultReasoningEffort` | Whether every member must receive the Group's explicit default when the caller omits reasoning controls. |
 | `deploymentGroups[].operation.defaultReasoningSummary` | The authored summary default, applied after member admission to each member whose reasoning-summary binding admits the value. |
 | `deploymentGroups[].operation.providerDialectId` | The provider wire protocol the call is made in. |
 | `deploymentGroups[].operation.nativeOperationId` | The exact provider operation invoked. |

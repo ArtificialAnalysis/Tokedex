@@ -296,3 +296,14 @@ test("a Chat Completions stream keeps reasoning under the name the host used", (
     assert.deepEqual(reassembleStream("chat-completions", stream), completion, carrier);
   }
 });
+
+test("Alibaba's Messages wire is its own host's under /apps/anthropic, sent a bearer key only, beside its Chat wire", () => {
+  const host = "dashscope-intl.aliyuncs.com";
+  assert.equal(provider("/apps/anthropic/v1/messages", host), "alibaba");
+  const entry = matchProviderWire(new URL("/apps/anthropic/v1/messages", "http://localhost"), host)!.entry;
+  assert.equal(entry.credential, "DASHSCOPE_API_KEY");
+  assert.equal(entry.wire, "messages");
+  assert.deepEqual(entry.authHeaders("fixture-alibaba-key", { "anthropic-version": "2023-06-01", "x-api-key": "dropped", authorization: "Bearer dropped" }),
+    { authorization: "Bearer fixture-alibaba-key", "anthropic-version": "2023-06-01" });
+  assert.equal(matchProviderWire(new URL("/compatible-mode/v1/chat/completions", "http://localhost"), host)!.entry.wire, "chat-completions");
+});

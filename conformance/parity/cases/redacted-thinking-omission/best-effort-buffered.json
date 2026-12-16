@@ -4,7 +4,7 @@
   "source": "all SDK paths drop redacted thinking from a Chat answer under best effort and refuse it under strict > best_effort buffered",
   "authority": "differential-redacted-thinking-omission",
   "credentials": {
-    "META_API_KEY": "obvious-offline-fixture-key"
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -33,7 +33,7 @@
         "id": "msg_fixture",
         "type": "message",
         "role": "assistant",
-        "model": "muse-ember-1.1",
+        "model": "qwen4-35b-a3b",
         "content": [
           {
             "type": "redacted_thinking",

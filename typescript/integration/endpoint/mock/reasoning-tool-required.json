@@ -14,6 +14,8 @@
   "agent-tool-turn::curl::chat-completions::deepseek/deepseek-v4.1-flash-1017-fast::strict",
   "agent-tool-turn::curl::chat-completions::deepseek/deepseek-v4.1-flash-1017::best_effort",
   "agent-tool-turn::curl::chat-completions::deepseek/deepseek-v4.1-flash-1017::strict",
+  "agent-tool-turn::curl::chat-completions::deepseek/deepseek-v4.1-flash-1214::best_effort",
+  "agent-tool-turn::curl::chat-completions::deepseek/deepseek-v4.1-flash-1214::strict",
   "agent-tool-turn::curl::chat-completions::deepseek/deepseek-v4.1-flash::best_effort",
   "agent-tool-turn::curl::chat-completions::deepseek/deepseek-v4.1-flash::strict",
   "agent-tool-turn::curl::chat-completions::google/gemma-4-31b-it::best_effort",

@@ -2,19 +2,10 @@
   "schemaVersion": "parity-case.v1",
   "id": "agentic/error/deepseek/deepseek-chat-completions-deepseek-flash-default/messages/create-turn-3",
   "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/deepseek-chat-completions--deepseek-flash--default anthropic.messages turn 3",
-  "authority": "agentic-deepinfra-deepseek-v4-1-flash-1017-messages",
+  "authority": "agentic-deepseek-deepseek-v4-1-flash-1214-messages",
   "credentials": {
-    "BASETEN_API_KEY": "obvious-offline-fixture-key",
-    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
-    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
-    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
-    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
-    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
-    "NOVITA_API_KEY": "obvious-offline-fixture-key",
-    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
-    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
-    "VERDA_API_KEY": "obvious-offline-fixture-key"
+    "NOVITA_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -23,22 +14,26 @@
     {
       "operation": "messages.create",
       "body": {
-        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
         "messages": [
           {
             "role": "user",
-            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
           },
           {
             "role": "assistant",
             "content": [
+              {
+                "type": "thinking",
+                "thinking": "The user wants me to look up keys \"alpha\" and \"beta\". These are independent calls, so I should make them in the same block."
+              },
               {
                 "type": "text",
                 "text": ""
               },
               {
                 "type": "tool_use",
-                "id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                "id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
                 "name": "lookup",
                 "input": {
                   "key": "alpha"
@@ -46,7 +41,7 @@
               },
               {
                 "type": "tool_use",
-                "id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                "id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
                 "name": "lookup",
                 "input": {
                   "key": "beta"
@@ -59,13 +54,13 @@
             "content": [
               {
                 "type": "tool_result",
-                "tool_use_id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                "tool_use_id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
                 "content": "Error: the lookup service is busy. Call lookup again with the same key.",
                 "is_error": true
               },
               {
                 "type": "tool_result",
-                "tool_use_id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                "tool_use_id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
                 "content": "Error: the lookup service is busy. Call lookup again with the same key.",
                 "is_error": true
               }
@@ -76,15 +71,15 @@
             "content": [
               {
                 "type": "thinking",
-                "thinking": "Both errored, told to retry with same key. Retry."
+                "thinking": "The service says to retry with the same key. Let me retry both."
               },
               {
                 "type": "text",
-                "text": ""
+                "text": "Both lookups returned a \"service is busy\" error asking me to retry with the same key, so I'll try again."
               },
               {
                 "type": "tool_use",
-                "id": "call_00_4EwMGC0g0vAM71r9ZM9h5985",
+                "id": "call_00_4GcajqayPXheTk5WC4Ua9541",
                 "name": "lookup",
                 "input": {
                   "key": "alpha"
@@ -92,7 +87,7 @@
               },
               {
                 "type": "tool_use",
-                "id": "call_01_xHkKBcZhIHbFIJnGAxQ19575",
+                "id": "call_01_baZaUWbMZrO0HRySC05s5401",
                 "name": "lookup",
                 "input": {
                   "key": "beta"
@@ -105,13 +100,13 @@
             "content": [
               {
                 "type": "tool_result",
-                "tool_use_id": "call_00_4EwMGC0g0vAM71r9ZM9h5985",
-                "content": "A23CB 52"
+                "tool_use_id": "call_00_4GcajqayPXheTk5WC4Ua9541",
+                "content": "AspenHeron 52"
               },
               {
                 "type": "tool_result",
-                "tool_use_id": "call_01_xHkKBcZhIHbFIJnGAxQ19575",
-                "content": "B68E5 26"
+                "tool_use_id": "call_01_baZaUWbMZrO0HRySC05s5401",
+                "content": "BasilSwan 26"
               }
             ]
           }
@@ -151,16 +146,16 @@
         "content-type": "application/json"
       },
       "json": {
-        "id": "24c1cf42-e4f5-44eb-84db-5ec35d309404",
+        "id": "25d3bdda-4e78-4e69-9c2d-5b865e49e366",
         "object": "chat.completion",
-        "created": 1795929816,
+        "created": 1797311500,
         "model": "deepseek-flash",
         "choices": [
           {
             "index": 0,
             "message": {
               "role": "assistant",
-              "content": "A23CB 52-B68E5 26",
+              "content": "Retried and both succeeded:\n\n- **alpha**: AspenHeron 52\n- **beta**: BasilSwan 26\n\n(The first attempt hit a transient \"service is busy\" error.)",
               "reasoning_content": ""
             },
             "logprobs": null,
@@ -168,9 +163,9 @@
           }
         ],
         "usage": {
-          "prompt_tokens": 569,
-          "completion_tokens": 12,
-          "total_tokens": 581,
+          "prompt_tokens": 607,
+          "completion_tokens": 41,
+          "total_tokens": 648,
           "prompt_tokens_details": {
             "cached_tokens": 384
           },
@@ -178,9 +173,9 @@
             "reasoning_tokens": 0
           },
           "prompt_cache_hit_tokens": 384,
-          "prompt_cache_miss_tokens": 185
+          "prompt_cache_miss_tokens": 223
         },
-        "system_fingerprint": "bc19ba97cbe016479903222bb1578db6"
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397"
       }
     }
   ],

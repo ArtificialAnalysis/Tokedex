@@ -4,7 +4,9 @@ The Cargo workspace for the Rust SDK: the `tokedex` crate family under `crates/`
 
 The shared tests in `conformance/` use TypeScript as the behavior reference. Record an intentional Rust difference as a `rust` skip in `typescript/packages/gateway/src/compiled/parity/skips.fixtures.ts`. `CHANGELOG.md` follows Keep a Changelog: changes collect under **Unreleased**, and a breaking change leads with **Breaking:**.
 
-Follow the [coding agent compatibility rule](../AGENTS.md#coding-agent-compatibility). The embedded SDK preserves hosted search on reviewed native Responses routes. Under `best_effort`, it also translates unrestricted automatic Responses searches on approved Gemini routes and reports the change, including any switch from cached to live search. Reject unsupported controls before dispatch in both modes. Keep gateway requests intact so the gateway can translate search. Test both modes without changing the client's tools or defaults.
+Apply [capability fidelity](../AGENTS.md#capability-fidelity) to every SDK request, including [coding agent requests](../AGENTS.md#coding-agent-compatibility).
+
+The embedded SDK preserves hosted search on reviewed native Responses routes. Under `best_effort`, it also translates unrestricted automatic Responses searches on approved Gemini routes and reports the change, including any switch from cached to live search. Reject unsupported controls before dispatch in both modes. Keep gateway requests intact so the gateway can translate search. Test both modes without changing the client's tools or defaults.
 
 ## Catalogue and Generated Files
 

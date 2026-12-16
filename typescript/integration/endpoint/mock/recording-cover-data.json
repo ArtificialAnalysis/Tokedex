@@ -1038,6 +1038,168 @@
     {
       "witness": {
         "dialect": "anthropic.messages",
+        "model": "qwen4-35b-a3b",
+        "provider": "alibaba"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.signed-tool-continuation.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.chat.history.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.chat.image-input.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "high" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "low" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "max" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "medium" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "explicit", "value": "xhigh" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.effort": { "state": "omitted" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.mode": { "state": "explicit", "value": "adaptive" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          { "reasoning.mode": { "state": "omitted" } }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.adaptive-reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.reasoning.v1",
+          {
+            "reasoning.thinking-budget-tokens": {
+              "state": "explicit",
+              "value": 1024
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.reasoning.v1",
+          {
+            "reasoning.thinking-budget-tokens": {
+              "state": "explicit",
+              "value": 32512
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.reasoning.v1",
+          {
+            "reasoning.thinking-budget-tokens": {
+              "state": "explicit",
+              "value": 64000
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.reasoning.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.signed-reasoning-state.v1",
+          {
+            "continuation.signed-state-kind": {
+              "state": "explicit",
+              "value": "thinking-signature"
+            }
+          }
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.signed-reasoning-state.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.streaming.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.custom-roundtrip.v1",
+          {}
+        ],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "behavior.anthropic.messages.function-roundtrip.v1",
+          {}
+        ],
+        ["chat.completions", "anthropic.messages.create", "basic-response", {}],
+        [
+          "chat.completions",
+          "anthropic.messages.create",
+          "image-recognition-with-text-negative-control",
+          {}
+        ]
+      ]
+    },
+    {
+      "witness": {
+        "dialect": "anthropic.messages",
         "model": "muse-ember-1.1",
         "provider": "meta"
       },

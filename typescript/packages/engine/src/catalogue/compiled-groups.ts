@@ -59,7 +59,7 @@ import { isPublicSearchUrl } from '@tokedex/codecs/internal/public-wire';
 import { builtInToolOfPart, geminiBuiltInTools, isGeminiServerToolItem, type GeminiBuiltInTool } from '@tokedex/codecs/google';
 import { assertCompiledOpenAiResponsesNamespacedCustomTools, xaiReasoningOrigin } from '@tokedex/codecs/responses';
 import { TOOL_FAMILIES, admitsToolControl, assertToolFamilyReplay, chosenToolFamily, declaredToolFamily, inputToolFamily, nativeInputTypes, nestedLookupSearch, requestedRegistryCapability, toolDeclarations, unnestableTool, type ToolDeclaration } from './tool-families.js';
-import { analyzeAnthropicRequest, validAnthropicSearchOptions, ANTHROPIC_MESSAGES_PROFILE, compiledAnthropicFallbackIntent, compiledNativeDefaultReasoningEffort, analyzeCompiledAnthropicFallbackRequest, assertCompiledAnthropicCountControls, hasCompiledAnthropicMessageEffort, omitCompiledAnthropicReasoning, hasNativeRequestEnvelope, compiledAnthropicOpenAiReasoning, resolveAnthropicMaxOutputTokens, withCompiledAnthropicReasoning, type CompiledAnthropicFallbackTarget } from '@tokedex/codecs/anthropic';
+import { analyzeAnthropicRequest, validAnthropicSearchOptions, ANTHROPIC_MESSAGES_PROFILE, compiledAnthropicFallbackIntent, compiledNativeDefaultReasoningEffort, withCompiledAnthropicDefaultEffort, analyzeCompiledAnthropicFallbackRequest, assertCompiledAnthropicCountControls, hasCompiledAnthropicMessageEffort, omitCompiledAnthropicReasoning, hasNativeRequestEnvelope, compiledAnthropicOpenAiReasoning, resolveAnthropicMaxOutputTokens, withCompiledAnthropicReasoning, type CompiledAnthropicFallbackTarget } from '@tokedex/codecs/anthropic';
 import { NamedFallbackObservationSession, type NamedFallbackTerminalObservation, type NativeFallbackMemberPlan } from './named-fallback-observation.js';
 import { NativeFallbackWitness, nativeWitnessTarget } from './native-fallback-witness.js';
 export { NativeFallbackCustodyCeilingError, NativeWitnessCapacityError } from './native-fallback-witness.js';
@@ -3702,7 +3702,7 @@ function budgetedProvider(
         const [request, context] = args;
         assertNamedPlan(request);
         revalidate(request);
-        if (nativeRequestPreservationCapability(request) !== admittedCapability) throw unsupportedRequestError('native request preservation capability was replaced before provider dispatch');
+        if (!dispatchesAdmittedCapability(request, admittedCapability)) throw unsupportedRequestError('native request preservation capability was replaced before provider dispatch');
         if (admittedCapability === undefined) return countTokens.call(provider, ...args);
         if (request.model !== upstreamModel) throw unsupportedRequestError('native request preservation model was changed before provider dispatch');
         const permit = issueNativeRequestPreservationPermit(request, association);
@@ -3721,7 +3721,7 @@ function budgetedProvider(
         const prepared = prepareDocuments === undefined || admittedCapability !== undefined ? request : await prepareDocuments(request, context.signal);
         const abandonKey = reserve();
         try {
-          if (nativeRequestPreservationCapability(request) !== admittedCapability) throw unsupportedRequestError('native request preservation capability was replaced before provider dispatch');
+          if (!dispatchesAdmittedCapability(request, admittedCapability)) throw unsupportedRequestError('native request preservation capability was replaced before provider dispatch');
           if (admittedCapability === undefined) return await invoke.call(provider, prepared, context);
           if (request.model !== upstreamModel) throw unsupportedRequestError('native request preservation model was changed before provider dispatch');
           const permit = issueNativeRequestPreservationPermit(request, association);
@@ -3748,7 +3748,7 @@ function budgetedProvider(
         const prepared = prepareDocuments === undefined || admittedCapability !== undefined ? request : await prepareDocuments(request, context.signal);
         const abandonKey = reserve();
         try {
-          if (nativeRequestPreservationCapability(request) !== admittedCapability) throw unsupportedRequestError('native request preservation capability was replaced before provider dispatch');
+          if (!dispatchesAdmittedCapability(request, admittedCapability)) throw unsupportedRequestError('native request preservation capability was replaced before provider dispatch');
           if (admittedCapability === undefined) {
             yield* streamEvents.call(provider, prepared, context);
             return;
@@ -4487,20 +4487,28 @@ function hasReasoningControl(request: CanonicalResponseRequest): boolean {
 }
 
 /**
- * The request a member is asked to serve when its Group states a default
- * effort the host does not share and the caller sent no reasoning control:
- * the Group's default, stated. Otherwise the request itself.
+ * Apply an omitted effort when the Group requires an explicit default
+ * or the member has a different known default. Client controls win.
  */
 export function compiledGroupDefaultEffortRequest(
-  groupOperation: Pick<CompiledPublicGroup['group']['operation'], 'defaultReasoningEffort'>,
+  groupOperation: Pick<CompiledPublicGroup['group']['operation'], 'defaultReasoningEffort' | 'alwaysSendDefaultReasoningEffort'>,
   memberOperation: Pick<CompiledDeployment['operations'][number], 'hostDefaultReasoningEffort'> | undefined,
   request: CanonicalResponseRequest,
 ): CanonicalResponseRequest {
   const effort = groupOperation.defaultReasoningEffort;
   const hostDefault = memberOperation?.hostDefaultReasoningEffort;
-  // Unknown host defaults are not evidence of a mismatch.
-  if (effort === undefined || hostDefault === undefined || effort === hostDefault || hasReasoningControl(request)) return request;
+  if (effort === undefined || hasReasoningControl(request)) return request;
+  if (!groupOperation.alwaysSendDefaultReasoningEffort && (hostDefault === undefined || effort === hostDefault)) return request;
   return { ...request, reasoning: { ...request.reasoning, effort } };
+}
+
+// A member's preserved request rebound to state its Group's default effort,
+// by the capability it was admitted with: the one change made after admission.
+const DEFAULT_EFFORT_REBINDS = new WeakMap<object, object>();
+
+function dispatchesAdmittedCapability(request: CanonicalResponseRequest, admitted: object | undefined): boolean {
+  const capability = nativeRequestPreservationCapability(request);
+  return capability === admitted || (capability !== undefined && admitted !== undefined && DEFAULT_EFFORT_REBINDS.get(capability) === admitted);
 }
 
 function withMemberDefaultEffort(group: CompiledPublicGroup, member: CompiledGroupMember, request: CanonicalResponseRequest): CanonicalResponseRequest {
@@ -4509,8 +4517,12 @@ function withMemberDefaultEffort(group: CompiledPublicGroup, member: CompiledGro
   const defaulted = compiledGroupDefaultEffortRequest(group.group.operation,
     member.binding.deployment.operations.find((operation) => operation.operationId === group.group.operation.operationId), request);
   if (defaulted === request) return request;
-  if (sameProtocolTarget(group) && nativeRequestPreservationCapability(request) !== undefined) throw unsupportedRequestError('member default effort cannot preserve the native request');
-  const prepared = carryRequestAdmission(request, defaulted);
+  // A replayed native body states the default the way its caller could have,
+  // in its own output effort, so the effort judged is the effort sent.
+  const capability = sameProtocolTarget(group) ? nativeRequestPreservationCapability(request) : undefined;
+  const stated = capability === undefined ? defaulted : withCompiledAnthropicDefaultEffort(request, defaulted.reasoning!.effort!);
+  if (capability !== undefined) DEFAULT_EFFORT_REBINDS.set(nativeRequestPreservationCapability(stated)!, capability);
+  const prepared = carryRequestAdmission(request, stated);
   REASONING_CONTROL_ORIGIN.set(prepared, 'group-default');
   return prepared;
 }
@@ -5159,6 +5171,8 @@ const NATIVE_REPLAY_STATE_TYPES: Readonly<Record<string, readonly string[]>> = O
   // Messages hosts (Baseten, Verda, FriendliAI, GMI Cloud), which share this
   // domain: each accepts the others' blocks, and none checks a signature.
   'zai.messages.conversation': ['anthropic.thinking', 'anthropic.redacted_thinking'],
+  // Alibaba serves Qwen on the Messages wire; its thinking returns unsigned.
+  'alibaba.messages.conversation': ['anthropic.thinking', 'anthropic.redacted_thinking'],
   'google.generate-content.conversation': ['google.thought_signature'],
   // Gemini on Vertex holds its own domain, reading its family's state type:
   // Vertex and the Gemini API refuse each other's signatures (compiler.ts).

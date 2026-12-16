@@ -67,6 +67,7 @@ export type CompiledAuthorityDeployment = {
     operationId: string;
     effectiveBehaviorBindings: BehaviorBinding[];
     requiresExplicitToolChoice?: true;
+    fidelityAdmission?: { degradationDecisions?: ControlDegradation[] };
     reviewedDegradationApprovals?: ControlDegradation[];
   }[];
 };
@@ -499,7 +500,7 @@ export function admitsReasoningToolControls(
   deployment: CompiledRouteDeployment,
   requested: string,
   effort?: string,
-  turn?: "required" | "none",
+  turn?: "required" | "none" | "auto",
 ) {
   const group = authority.deploymentGroups.find(
     (group) => group.groupId === deployment.groupId,
@@ -722,6 +723,23 @@ function assertReasoningToolWitness(
   }
 }
 
+/** Forcing a tool must not turn off the reasoning this cell checks. */
+export function reasoningToolChoice(route: CompiledRoute) {
+  return route.deployments.every((member) =>
+    member.operations?.some(
+      (operation) =>
+        operation.operationId === "chat.completions" &&
+        operation.fidelityAdmission?.degradationDecisions?.some(
+          (decision) =>
+            decision.degradationId ===
+            "pin-reasoning-effort-none-with-forced-tool-choice",
+        ),
+    ),
+  )
+    ? "auto"
+    : "required";
+}
+
 /** First-turn selection is per deployment, including members of one Group. */
 export function reasoningToolRoute(
   authority: CompiledAuthorityDocument,
@@ -729,6 +747,7 @@ export function reasoningToolRoute(
   fidelity: string,
   effort?: string,
 ): CompiledRoute | undefined {
+  const choice = reasoningToolChoice(route);
   const deployments = route.deployments.filter(
     (deployment) =>
       deployment.capabilities.includes("tools.function-roundtrip") &&
@@ -737,7 +756,7 @@ export function reasoningToolRoute(
         deployment,
         fidelity,
         effort,
-        "required",
+        choice,
       ),
   );
   return deployments.length === 0 ? undefined : { ...route, deployments };

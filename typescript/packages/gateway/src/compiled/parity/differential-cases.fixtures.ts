@@ -90,6 +90,49 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
     },
   },
   {
+    family: 'explicit-default-effort', modes: ['embedded', 'gateway-client'],
+    test: 'an explicit Group default survives automatic tools and refuses incompatible forced choices before dispatch',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
+        && row.clientDialectId === 'openai.chat-completions' && row.operation.providerDialectId === 'openai.chat-completions'
+        && row.operation.alwaysSendDefaultReasoningEffort && row.operation.defaultReasoningEffort === 'max'
+        && row.deploymentIds.every((id: string) => deployments.get(id).operations.some((op: any) => op.operationId === row.operation.operationId
+          && op.fidelityAdmission.degradationDecisions.some((rule: any) => rule.degradationId === 'pin-reasoning-effort-none-with-forced-tool-choice'))));
+      assert.ok(group, 'a Chat Group that sends Max and requires reasoning off for forced calls');
+      const authority = retainAuthorityClosure(source, [group.groupId]);
+      const members = group.deploymentIds.map((id: string) => deployments.get(id));
+      const cellFor = (member: any) => ({ dialect: group.operation.providerDialectId, upstreamModelId: member.upstreamModelId });
+      const input = { model: group.publicModelId, messages: [{ role: 'user', content: 'Call lookup.' }], max_completion_tokens: 64,
+        tools: [{ type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] } } }] };
+      return {
+        authority,
+        cases: [false, true].flatMap((streamed) => {
+          const mode = streamed ? 'stream' : 'create';
+          const operation = `chat.completions.${mode}`;
+          return [
+            ...members.map((member: any) => ({
+              name: `automatic ${mode} on ${member.providerId}`, operation, cell: cellFor(member),
+              providers: [member.providerId], nativeHeaders: { 'x-tokedex-provider': member.providerId },
+              input: { ...input, tool_choice: 'auto' }, accepted: true, fixtures: [nativeToolFixture(cellFor(member), streamed)],
+              upstreamBody: { reasoning_effort: 'max' },
+            })),
+            ...['strict', 'best_effort'].flatMap((fidelity) => ['required', { type: 'function', function: { name: 'lookup' } }].map((choice) => ({
+              name: `${fidelity} ${typeof choice === 'string' ? choice : 'named'} ${mode}`, operation, cell: cellFor(members[0]),
+              input: { ...input, tool_choice: choice }, fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity },
+              accepted: false, calls: 0, fixtures: [],
+            }))),
+            { name: `explicit off required ${mode}`, operation, cell: cellFor(members[0]),
+              input: { ...input, reasoning_effort: 'none', tool_choice: 'required' },
+              accepted: true, fixtures: [nativeToolFixture(cellFor(members[0]), streamed)],
+              upstreamBody: { reasoning_effort: 'none', tool_choice: 'required' } },
+          ];
+        }),
+      };
+    },
+  },
+  {
     family: 'forced-choice-effort', modes: ['embedded', 'gateway-client'],
     test: 'a forced tool choice reaches a member that reasons only without one at best effort with effort none, and is refused there under strict',
     build: () => {
@@ -104,6 +147,7 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       assert.ok(group, 'a reviewed Chat member that takes a forced tool choice only with effort none');
       const authority = retainAuthorityClosure(source, [group.groupId]);
       const member = authority.deployments.find((row: any) => pins(row.deploymentId));
+      const allRequireOff = group.deploymentIds.every(pins);
       const cell = { dialect: group.operation.providerDialectId, upstreamModelId: member.upstreamModelId };
       const input = { model: group.publicModelId, messages: [{ role: 'user', content: 'Call lookup.' }], max_completion_tokens: 64, reasoning_effort: 'high',
         tools: [{ type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] } } }],
@@ -113,13 +157,17 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       return {
         authority,
         cases: [
-          // Strict passes the member over: alone it refuses before any call, and beside its siblings one of them serves the effort as asked.
+          // Strict can fall back only when a sibling supports the requested effort with forced choice.
           { name: 'strict create on the member', cell, operation: 'chat.completions.create', input, ...pinned('strict'),
             accepted: false, calls: 0, fixtures: [] },
           { name: 'strict create on the Group', cell, operation: 'chat.completions.create', input, fidelity: 'strict',
-            nativeHeaders: { 'x-tokedex-fidelity-policy': 'strict' }, accepted: true, fixtures: [nativeToolFixture(cell, false)],
-            upstreamBody: { reasoning_effort: 'high', tool_choice: 'required' },
+            nativeHeaders: { 'x-tokedex-fidelity-policy': 'strict' },
+            ...(allRequireOff ? { accepted: false, calls: 0, fixtures: [] } : {
+              accepted: true, fixtures: [nativeToolFixture(cell, false)],
+              upstreamBody: { reasoning_effort: 'high', tool_choice: 'required' },
+            }),
             checkGateway: ({ upstream }: ReferenceRun) => {
+              if (allRequireOff) return assert.equal(upstream.length, 0);
               assert.equal(upstream.length, 1);
               assert.ok(!upstream[0]!.url.startsWith(member.providerApiOrigin), `a sibling serves: ${upstream[0]!.url}`);
             } },
@@ -685,6 +733,94 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
             } },
           { name: 'a summary of other work', cell, operation: 'responses.stream', input: input('A summary of other work.'), ...fidelity,
             accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: `$.input[${reasoningIndex}].summary` },
+        ],
+      };
+    },
+  },
+  {
+    family: 'messages-default-effort', modes: ['embedded', 'gateway-client'],
+    test: 'a same-protocol Messages Group whose default effort differs from its host default sends it in a plain request, in strict too',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const messages = 'anthropic.messages';
+      const hostDefault = (row: any, id: string) => deployments.get(id)?.operations
+        .find((operation: any) => operation.operationId === row.operation.operationId)?.hostDefaultReasoningEffort;
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
+        && row.clientDialectId === messages && row.operation.providerDialectId === messages && row.operation.defaultReasoningEffort
+        && row.deploymentIds.every((id: string) => hostDefault(row, id) !== undefined && hostDefault(row, id) !== row.operation.defaultReasoningEffort));
+      assert.ok(group, 'a same-protocol Messages Group whose default effort differs from every host default');
+      const member = deployments.get(group.deploymentIds[0]);
+      const preserved = servingAlone(source, group, member.deploymentId);
+      const cell = { dialect: messages, upstreamModelId: member.upstreamModelId };
+      const policy = (fidelity?: string) => fidelity === undefined ? {} : { fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } };
+      const input = { model: preserved.publicModelId, messages: [{ role: 'user', content: 'Ready?' }], max_tokens: 4096 };
+      // An output format is not a reasoning control: the default effort joins it.
+      const format = { type: 'json_schema', schema: { type: 'object', properties: { ready: { type: 'boolean' } }, required: ['ready'], additionalProperties: false } };
+      return {
+        authority: retainAuthorityClosure(withGroups(source, [preserved]), [preserved.groupId]),
+        cases: [
+          ...[undefined, 'strict'].map((fidelity) => ({
+            name: `plain request ${fidelity ?? 'with no policy'}`, cell, operation: 'messages.create', input, ...policy(fidelity),
+            accepted: true, fixtures: [nativeFixture(cell, false)],
+            upstreamBody: { output_config: { effort: preserved.operation.defaultReasoningEffort } },
+          })),
+          ...[undefined, 'strict', 'best_effort'].map((fidelity) => ({
+            name: `output format ${fidelity ?? 'with no policy'}`, cell, operation: 'messages.create',
+            input: { ...input, output_config: { format } }, ...policy(fidelity),
+            accepted: true, fixtures: [nativeFixture(cell, false)],
+            upstreamBody: { output_config: { format, effort: preserved.operation.defaultReasoningEffort } },
+          })),
+          // An empty output_config names no effort either.
+          ...[undefined, 'strict', 'best_effort'].map((fidelity) => ({
+            name: `empty output_config ${fidelity ?? 'with no policy'}`, cell, operation: 'messages.create',
+            input: { ...input, output_config: {} }, ...policy(fidelity),
+            accepted: true, fixtures: [nativeFixture(cell, false)],
+            upstreamBody: { output_config: { effort: preserved.operation.defaultReasoningEffort } },
+          })),
+          // Native token counting is admitted as its create request is.
+          ...[[undefined, {}], [undefined, { format }], ['strict', { format }], ['best_effort', { format }]].map(([fidelity, config]: any) => ({
+            name: `token count${config.format === undefined ? '' : ' with an output format'} ${fidelity ?? 'with no policy'}`, cell,
+            operation: 'native.messages.count_tokens',
+            input: { model: preserved.publicModelId, messages: input.messages, ...(config.format === undefined ? {} : { output_config: config }) }, ...policy(fidelity),
+            accepted: true, fixtures: [{ json: { input_tokens: 17 } }],
+            upstreamBody: { output_config: { ...config, effort: preserved.operation.defaultReasoningEffort } },
+          })),
+        ],
+      };
+    },
+  },
+  {
+    family: 'messages-refused-budget-pair', modes: ['embedded', 'gateway-client'],
+    test: 'a Messages host that refuses a thinking budget beside an effort gets adaptive thinking at the effort at best effort, and strict refuses the pair',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const messages = 'anthropic.messages';
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
+        && row.clientDialectId === messages && row.deploymentIds.every((id: string) => deployments.get(id)?.native?.messagesWire?.budgetWithEffort === 'refused'));
+      assert.ok(group, 'a Messages Group whose hosts refuse a thinking budget beside an effort');
+      const member = deployments.get(group.deploymentIds[0]);
+      const preserved = servingAlone(source, group, member.deploymentId);
+      const cell = { dialect: messages, upstreamModelId: member.upstreamModelId };
+      const policy = (fidelity: string) => ({ fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } });
+      const input = (controls: Record<string, unknown>) => ({ model: preserved.publicModelId, messages: [{ role: 'user', content: 'Ready?' }], max_tokens: 4096, ...controls });
+      const budget = { type: 'enabled', budget_tokens: 1024 };
+      const pair = input({ thinking: budget, output_config: { effort: 'high' } });
+      const reported = ({ golden }: ReferenceRun) => {
+        const report = (golden.exchanges[0] as any).response.headers['x-tokedex-fidelity-v1'];
+        assert.deepEqual(JSON.parse(report).degradations.map((item: any) => item.code), ['provider.degradation.anthropic.thinking_budget_omitted']);
+      };
+      return {
+        authority: retainAuthorityClosure(withGroups(source, [preserved]), [preserved.groupId]),
+        cases: [
+          { name: 'budget beside an effort at best effort', cell, operation: 'messages.create', input: pair, ...policy('best_effort'),
+            accepted: true, fixtures: [nativeFixture(cell, false)], upstreamBody: { thinking: { type: 'adaptive' }, output_config: { effort: 'high' } },
+            checkGateway: reported },
+          { name: 'budget beside an effort under strict', cell, operation: 'messages.create', input: pair, ...policy('strict'),
+            accepted: false, calls: 0, fixtures: [], errorStatus: 422 },
+          { name: 'budget alone under strict', cell, operation: 'messages.create', input: input({ thinking: budget }), ...policy('strict'),
+            accepted: true, fixtures: [nativeFixture(cell, false)], upstreamBody: { thinking: budget } },
         ],
       };
     },

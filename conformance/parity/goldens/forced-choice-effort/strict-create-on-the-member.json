@@ -13,7 +13,7 @@
           "x-tokedex-provider": "deepseek"
         },
         "body": {
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "messages": [
             {
               "role": "user",
@@ -51,20 +51,9 @@
         },
         "body": {
           "error": {
-            "code": "provider_not_served",
-            "message": "None of the requested providers (deepseek) can serve this request. Providers that can serve it here: baseten, coreweave, deepinfra, digitalocean, fireworks, nebius, novita, verda.",
-            "type": "invalid_request_error",
-            "param": "x-tokedex-provider",
-            "providers": [
-              "baseten",
-              "coreweave",
-              "deepinfra",
-              "digitalocean",
-              "fireworks",
-              "nebius",
-              "novita",
-              "verda"
-            ]
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.reasoning.effort",
+            "type": "invalid_request_error"
           }
         }
       }
@@ -75,21 +64,10 @@
     "accepted": false,
     "status": 422,
     "error": {
-      "code": "provider_not_served",
-      "message": "None of the requested providers (deepseek) can serve this request. Providers that can serve it here: baseten, coreweave, deepinfra, digitalocean, fireworks, nebius, novita, verda.",
-      "type": "invalid_request_error",
-      "param": "x-tokedex-provider",
-      "providers": [
-        "baseten",
-        "coreweave",
-        "deepinfra",
-        "digitalocean",
-        "fireworks",
-        "nebius",
-        "novita",
-        "verda"
-      ]
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.reasoning.effort",
+      "type": "invalid_request_error"
     }
   },
-  "caseDigest": "f91eb36b31aa93160e903c2abdcd55d57f1002e90e60099ef0eed78da1904b95"
+  "caseDigest": "ff2a10a6cf85cd06a176debdb0c39ad262a4c341ca10135ac3f620b33bed6e4f"
 }

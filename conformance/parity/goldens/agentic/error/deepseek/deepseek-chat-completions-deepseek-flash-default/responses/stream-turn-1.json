@@ -12,11 +12,11 @@
           "x-tokedex-provider": "deepseek"
         },
         "body": {
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "input": [
             {
               "role": "user",
-              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+              "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
             }
           ],
           "store": false,
@@ -69,8 +69,8 @@
               "response": {
                 "id": "$identity-0",
                 "object": "response",
-                "created_at": 1795929816,
-                "model": "deepseek/deepseek-v4.1-flash-1017",
+                "created_at": 1797311501,
+                "model": "deepseek/deepseek-v4.1-flash-1214",
                 "status": "in_progress",
                 "output": []
               }
@@ -86,7 +86,7 @@
                 "type": "function_call",
                 "id": "$identity-1",
                 "status": "in_progress",
-                "call_id": "call_00_ET_s7oTa9n7Saj6oArTQmKi6422",
+                "call_id": "call_00_ET_5mpInFkpWQdnI6PJ8XaB1538",
                 "name": "lookup",
                 "arguments": ""
               }
@@ -172,7 +172,7 @@
                 "type": "function_call",
                 "id": "$identity-2",
                 "status": "in_progress",
-                "call_id": "call_01_ET_QD13KvinmNelHME0yROS2251",
+                "call_id": "call_01_ET_7tF7RfPibKc8xu1nhcx04590",
                 "name": "lookup",
                 "arguments": ""
               }
@@ -269,7 +269,7 @@
                 "type": "function_call",
                 "id": "$identity-1",
                 "status": "completed",
-                "call_id": "call_00_ET_s7oTa9n7Saj6oArTQmKi6422",
+                "call_id": "call_00_ET_5mpInFkpWQdnI6PJ8XaB1538",
                 "name": "lookup",
                 "arguments": "{\"key\": \"alpha\"}"
               }
@@ -296,7 +296,7 @@
                 "type": "function_call",
                 "id": "$identity-2",
                 "status": "completed",
-                "call_id": "call_01_ET_QD13KvinmNelHME0yROS2251",
+                "call_id": "call_01_ET_7tF7RfPibKc8xu1nhcx04590",
                 "name": "lookup",
                 "arguments": "{\"key\": \"beta\"}"
               }
@@ -310,16 +310,16 @@
               "response": {
                 "id": "$identity-0",
                 "object": "response",
-                "created_at": 1795929816,
+                "created_at": 1797311501,
                 "completed_at": 1767225600,
-                "model": "deepseek/deepseek-v4.1-flash-1017",
+                "model": "deepseek/deepseek-v4.1-flash-1214",
                 "status": "completed",
                 "output": [
                   {
                     "type": "function_call",
                     "id": "$identity-1",
                     "status": "completed",
-                    "call_id": "call_00_ET_s7oTa9n7Saj6oArTQmKi6422",
+                    "call_id": "call_00_ET_5mpInFkpWQdnI6PJ8XaB1538",
                     "name": "lookup",
                     "arguments": "{\"key\": \"alpha\"}"
                   },
@@ -327,15 +327,15 @@
                     "type": "function_call",
                     "id": "$identity-2",
                     "status": "completed",
-                    "call_id": "call_01_ET_QD13KvinmNelHME0yROS2251",
+                    "call_id": "call_01_ET_7tF7RfPibKc8xu1nhcx04590",
                     "name": "lookup",
                     "arguments": "{\"key\": \"beta\"}"
                   }
                 ],
                 "usage": {
-                  "input_tokens": 342,
+                  "input_tokens": 320,
                   "output_tokens": 66,
-                  "total_tokens": 408,
+                  "total_tokens": 386,
                   "input_tokens_details": {
                     "cached_tokens": 128,
                     "cache_write_tokens": 0
@@ -360,7 +360,7 @@
         "messages": [
           {
             "role": "user",
-            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
           }
         ],
         "max_tokens": 2048,
@@ -388,7 +388,8 @@
               }
             }
           }
-        ]
+        ],
+        "reasoning_effort": "max"
       },
       "headers": {
         "content-type": "application/json"
@@ -404,9 +405,9 @@
     "result": [
       {
         "response": {
-          "created_at": 1795929816,
+          "created_at": 1797311501,
           "id": "$identity-0",
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "object": "response",
           "output": [],
           "status": "in_progress"
@@ -423,7 +424,7 @@
       {
         "item": {
           "arguments": "",
-          "call_id": "call_00_ET_s7oTa9n7Saj6oArTQmKi6422",
+          "call_id": "call_00_ET_5mpInFkpWQdnI6PJ8XaB1538",
           "id": "$identity-1",
           "name": "lookup",
           "status": "in_progress",
@@ -485,7 +486,7 @@
       {
         "item": {
           "arguments": "",
-          "call_id": "call_01_ET_QD13KvinmNelHME0yROS2251",
+          "call_id": "call_01_ET_7tF7RfPibKc8xu1nhcx04590",
           "id": "$identity-2",
           "name": "lookup",
           "status": "in_progress",
@@ -555,7 +556,7 @@
       {
         "item": {
           "arguments": "{\"key\": \"alpha\"}",
-          "call_id": "call_00_ET_s7oTa9n7Saj6oArTQmKi6422",
+          "call_id": "call_00_ET_5mpInFkpWQdnI6PJ8XaB1538",
           "id": "$identity-1",
           "name": "lookup",
           "status": "completed",
@@ -576,7 +577,7 @@
       {
         "item": {
           "arguments": "{\"key\": \"beta\"}",
-          "call_id": "call_01_ET_QD13KvinmNelHME0yROS2251",
+          "call_id": "call_01_ET_7tF7RfPibKc8xu1nhcx04590",
           "id": "$identity-2",
           "name": "lookup",
           "status": "completed",
@@ -589,14 +590,14 @@
       {
         "response": {
           "completed_at": "$clock",
-          "created_at": 1795929816,
+          "created_at": 1797311501,
           "id": "$identity-0",
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "object": "response",
           "output": [
             {
               "arguments": "{\"key\": \"alpha\"}",
-              "call_id": "call_00_ET_s7oTa9n7Saj6oArTQmKi6422",
+              "call_id": "call_00_ET_5mpInFkpWQdnI6PJ8XaB1538",
               "id": "$identity-1",
               "name": "lookup",
               "status": "completed",
@@ -604,7 +605,7 @@
             },
             {
               "arguments": "{\"key\": \"beta\"}",
-              "call_id": "call_01_ET_QD13KvinmNelHME0yROS2251",
+              "call_id": "call_01_ET_7tF7RfPibKc8xu1nhcx04590",
               "id": "$identity-2",
               "name": "lookup",
               "status": "completed",
@@ -613,7 +614,7 @@
           ],
           "status": "completed",
           "usage": {
-            "input_tokens": 342,
+            "input_tokens": 320,
             "input_tokens_details": {
               "cache_write_tokens": 0,
               "cached_tokens": 128
@@ -622,7 +623,7 @@
             "output_tokens_details": {
               "reasoning_tokens": 0
             },
-            "total_tokens": 408
+            "total_tokens": 386
           }
         },
         "sequence_number": 21,
@@ -630,5 +631,5 @@
       }
     ]
   },
-  "caseDigest": "eef8449c2320b0b59e08ecad2395a241b07f6d36fd7d2b5eb8d5b75933b8d8f4"
+  "caseDigest": "9bfb75f78c96d56f65fd3ca77c76a3a26177cdf21a4e3a0e9a28d0457ce6ad85"
 }

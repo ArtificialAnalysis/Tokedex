@@ -882,6 +882,27 @@ def _text_document_source(text: Any) -> Json:
 _THINKING_DISPLAY_UPDATES_BETA = "thinking-display-updates-2026-08-18"
 
 
+_NATIVE_OUTPUT_EFFORTS = frozenset({"low", "medium", "high", "xhigh", "max"})
+
+
+def _stated_default_effort(expected: Json, actual: Json, body: Json) -> str | None:
+    """The Group default effort admission gave a request that named no reasoning, if that is all."""
+    reasoning: Json = actual.get("reasoning") or Json()
+    effort = reasoning.get("effort")
+    if (
+        effort not in _NATIVE_OUTPUT_EFFORTS
+        or "reasoning" in expected
+        or actual["reasoning"] != {"effort": effort}
+        or {key: child for key, child in actual.items() if key != "reasoning"} != expected
+        or body.keys() & {"thinking", "fallbacks", "fallback_credit_token"}
+        or not isinstance(body.get("output_config", {}), dict)
+        or "effort" in body.get("output_config", {})
+        or any("output_config" in message for message in body.get("messages", []))
+    ):
+        return None
+    return str(effort)
+
+
 class _MessagesRequest(CanonicalResponseRequest):
     """A request-local native snapshot, never a serialized canonical field."""
 
@@ -1041,9 +1062,18 @@ class _MessagesRequest(CanonicalResponseRequest):
             for key, child in admitted.items()
             if key not in {"model", "stream", "fidelity"}
         }
-        if actual != expected or request_dict(self) != self._public_canonical:
+        stated = (
+            None
+            if actual == expected
+            else _stated_default_effort(expected, actual, self._public_body)
+        )
+        if (actual != expected and stated is None) or request_dict(self) != self._public_canonical:
             refuse("$", "native Messages request changed during admission")
         body = copy.deepcopy(self._public_body)
+        if stated is not None:
+            # A Group default effort reaches a plain native request as its own output
+            # effort, beside any output control it already carries, such as a format.
+            body["output_config"] = {**body.get("output_config", {}), "effort": stated}
         body["model"] = deployment.get("wireModelId", deployment["upstreamModelId"])
         for message in body.get("messages", []):
             if message["role"] == "assistant" and isinstance(message["content"], list):
@@ -1053,6 +1083,15 @@ class _MessagesRequest(CanonicalResponseRequest):
         wire = deployment.get("native", {}).get("messagesWire", {})
         thinking: Json = body.get("thinking") or {}
         config: Json = body.get("output_config") or {}
+        if (
+            wire.get("budgetWithEffort") == "refused"
+            and thinking.get("type") == "enabled"
+            and config.get("effort") is not None
+        ):
+            # The host refuses the pair, so it gets adaptive thinking at the effort.
+            thinking = {key: child for key, child in thinking.items() if key != "budget_tokens"}
+            thinking["type"] = "adaptive"
+            body["thinking"] = thinking
         manual = wire.get("thinkingBlock") == "accepted" and (
             (thinking.get("type") == "adaptive" and wire.get("adaptiveThinking") == "absent")
             or (not thinking and "effort" in config and wire.get("outputEffort") == "absent")

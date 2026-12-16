@@ -39,9 +39,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://api.meta.ai/v1/messages",
+      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
       "body": {
-        "model": "muse-ember-1.1",
+        "model": "qwen4-35b-a3b",
         "messages": [
           {
             "role": "user",
@@ -53,7 +53,10 @@
             ]
           }
         ],
-        "max_tokens": 524288,
+        "max_tokens": 131072,
+        "output_config": {
+          "effort": "xhigh"
+        },
         "stream": false
       },
       "headers": {
@@ -75,5 +78,5 @@
       "type": "invalid_request_error"
     }
   },
-  "caseDigest": "f3eb2b0b38d16ffb4095fd8a80909cd2540314fffcf13307426e908d3be3e663"
+  "caseDigest": "0b8df5554026a75a5876b515568b6fe5954252d8e71d59ecd5ce7ad3eb277440"
 }

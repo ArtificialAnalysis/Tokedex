@@ -11,7 +11,7 @@ export const nativeResources: Record<string, string> = {
 export const frame = (data: unknown, event?: string): string => `${event === undefined ? '' : `event: ${event}\n`}data: ${JSON.stringify(data)}\n\n`;
 
 /** A JSON or SSE answer of `cell.dialect` saying `text`, with token usage. */
-export function nativeFixture(cell: { readonly dialect: string; readonly upstreamModelId: string; readonly streamsTextWithoutLogprobs?: true }, streamed: boolean, text = 'ready λ'): any {
+export function nativeFixture(cell: { readonly dialect: string; readonly upstreamModelId: string; readonly streamsTextWithoutLogprobs?: true; readonly streamsMessageStartWithoutStopFields?: true }, streamed: boolean, text = 'ready λ'): any {
   const model = cell.upstreamModelId;
   switch (cell.dialect) {
     case 'openai.chat-completions': {
@@ -42,8 +42,10 @@ export function nativeFixture(cell: { readonly dialect: string; readonly upstrea
     }
     case 'anthropic.messages': {
       const response = { id: 'msg_fixture', type: 'message', role: 'assistant', model, content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 3, output_tokens: 2 } };
+      const { stop_reason: _reason, stop_sequence: _sequence, ...withoutStop } = response;
+      const start = cell.streamsMessageStartWithoutStopFields === true ? withoutStop : { ...response, stop_reason: null };
       return streamed ? { text: [
-        frame({ type: 'message_start', message: { ...response, content: [], stop_reason: null, usage: { input_tokens: 3, output_tokens: 0 } } }, 'message_start'),
+        frame({ type: 'message_start', message: { ...start, content: [], usage: { input_tokens: 3, output_tokens: 0 } } }, 'message_start'),
         frame({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, 'content_block_start'),
         frame({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }, 'content_block_delta'),
         frame({ type: 'content_block_stop', index: 0 }, 'content_block_stop'),

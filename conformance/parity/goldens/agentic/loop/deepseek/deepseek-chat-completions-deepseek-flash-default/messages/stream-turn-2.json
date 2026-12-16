@@ -12,22 +12,26 @@
           "x-tokedex-provider": "deepseek"
         },
         "body": {
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "messages": [
             {
               "role": "user",
-              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+              "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
             },
             {
               "role": "assistant",
               "content": [
                 {
+                  "type": "thinking",
+                  "thinking": "We need need use lookup tool for alpha, beta in parallel. Then reply briefly. Need see results."
+                },
+                {
                   "type": "text",
-                  "text": "I'll look up both keys."
+                  "text": ""
                 },
                 {
                   "type": "tool_use",
-                  "id": "call_00_ET_21WEElBdJWsxIlwT9bRR8943",
+                  "id": "call_00_cyAGcdWpmuIlaW80SwyU7281",
                   "name": "lookup",
                   "input": {
                     "key": "alpha"
@@ -35,7 +39,7 @@
                 },
                 {
                   "type": "tool_use",
-                  "id": "call_01_ET_Mtwv1RwppuYRyK4qhraN6576",
+                  "id": "call_01_EMel9IG7sZOQ6LpAYg2Q3135",
                   "name": "lookup",
                   "input": {
                     "key": "beta"
@@ -48,13 +52,13 @@
               "content": [
                 {
                   "type": "tool_result",
-                  "tool_use_id": "call_00_ET_21WEElBdJWsxIlwT9bRR8943",
-                  "content": "A8BAC 56"
+                  "tool_use_id": "call_00_cyAGcdWpmuIlaW80SwyU7281",
+                  "content": "AnchorWren 56"
                 },
                 {
                   "type": "tool_result",
-                  "tool_use_id": "call_01_ET_Mtwv1RwppuYRyK4qhraN6576",
-                  "content": "B9EBD 45"
+                  "tool_use_id": "call_01_EMel9IG7sZOQ6LpAYg2Q3135",
+                  "content": "BluebellBadger 45"
                 }
               ]
             }
@@ -101,7 +105,7 @@
                 "id": "$identity-0",
                 "type": "message",
                 "role": "assistant",
-                "model": "deepseek/deepseek-v4.1-flash-1017",
+                "model": "deepseek/deepseek-v4.1-flash-1214",
                 "content": [],
                 "stop_reason": null,
                 "stop_sequence": null,
@@ -118,9 +122,9 @@
               "type": "content_block_start",
               "index": 0,
               "content_block": {
-                "type": "text",
-                "text": "",
-                "citations": []
+                "type": "thinking",
+                "thinking": "",
+                "signature": ""
               }
             }
           },
@@ -130,8 +134,8 @@
               "type": "content_block_delta",
               "index": 0,
               "delta": {
-                "type": "text_delta",
-                "text": "A"
+                "type": "thinking_delta",
+                "thinking": "Need"
               }
             }
           },
@@ -141,8 +145,8 @@
               "type": "content_block_delta",
               "index": 0,
               "delta": {
-                "type": "text_delta",
-                "text": "8"
+                "type": "thinking_delta",
+                "thinking": " reply"
               }
             }
           },
@@ -152,8 +156,8 @@
               "type": "content_block_delta",
               "index": 0,
               "delta": {
-                "type": "text_delta",
-                "text": "BAC"
+                "type": "thinking_delta",
+                "thinking": " briefly"
               }
             }
           },
@@ -163,8 +167,8 @@
               "type": "content_block_delta",
               "index": 0,
               "delta": {
-                "type": "text_delta",
-                "text": " "
+                "type": "thinking_delta",
+                "thinking": " likely"
               }
             }
           },
@@ -174,8 +178,8 @@
               "type": "content_block_delta",
               "index": 0,
               "delta": {
-                "type": "text_delta",
-                "text": "56"
+                "type": "thinking_delta",
+                "thinking": " include"
               }
             }
           },
@@ -185,8 +189,8 @@
               "type": "content_block_delta",
               "index": 0,
               "delta": {
-                "type": "text_delta",
-                "text": "-B"
+                "type": "thinking_delta",
+                "thinking": " values"
               }
             }
           },
@@ -196,8 +200,8 @@
               "type": "content_block_delta",
               "index": 0,
               "delta": {
-                "type": "text_delta",
-                "text": "9"
+                "type": "thinking_delta",
+                "thinking": "."
               }
             }
           },
@@ -207,8 +211,8 @@
               "type": "content_block_delta",
               "index": 0,
               "delta": {
-                "type": "text_delta",
-                "text": "E"
+                "type": "thinking_delta",
+                "thinking": " \""
               }
             }
           },
@@ -218,8 +222,8 @@
               "type": "content_block_delta",
               "index": 0,
               "delta": {
-                "type": "text_delta",
-                "text": "BD"
+                "type": "thinking_delta",
+                "thinking": "alpha"
               }
             }
           },
@@ -229,8 +233,8 @@
               "type": "content_block_delta",
               "index": 0,
               "delta": {
-                "type": "text_delta",
-                "text": " "
+                "type": "thinking_delta",
+                "thinking": ":"
               }
             }
           },
@@ -240,8 +244,162 @@
               "type": "content_block_delta",
               "index": 0,
               "delta": {
-                "type": "text_delta",
-                "text": "45"
+                "type": "thinking_delta",
+                "thinking": " Anchor"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": "W"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": "ren"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": " "
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": "56"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": ";"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": " beta"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": ":"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": " Blue"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": "bell"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": "Bad"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": "ger"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": " "
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": "45"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 0,
+              "delta": {
+                "type": "thinking_delta",
+                "thinking": ".\""
               }
             }
           },
@@ -253,6 +411,201 @@
             }
           },
           {
+            "event": "content_block_start",
+            "data": {
+              "type": "content_block_start",
+              "index": 1,
+              "content_block": {
+                "type": "text",
+                "text": "",
+                "citations": []
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": "alpha"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": ":"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": " Anchor"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": "W"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": "ren"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": " "
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": "56"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": "  \n"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": "beta"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": ":"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": " Blue"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": "bell"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": "Bad"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": "ger"
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": " "
+              }
+            }
+          },
+          {
+            "event": "content_block_delta",
+            "data": {
+              "type": "content_block_delta",
+              "index": 1,
+              "delta": {
+                "type": "text_delta",
+                "text": "45"
+              }
+            }
+          },
+          {
+            "event": "content_block_stop",
+            "data": {
+              "type": "content_block_stop",
+              "index": 1
+            }
+          },
+          {
             "event": "message_delta",
             "data": {
               "type": "message_delta",
@@ -261,11 +614,11 @@
                 "stop_sequence": null
               },
               "usage": {
-                "input_tokens": 188,
-                "output_tokens": 12,
+                "input_tokens": 182,
+                "output_tokens": 42,
                 "cache_read_input_tokens": 256,
                 "output_tokens_details": {
-                  "thinking_tokens": 0
+                  "thinking_tokens": 25
                 }
               }
             }
@@ -289,14 +642,15 @@
         "messages": [
           {
             "role": "user",
-            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
           },
           {
             "role": "assistant",
-            "content": "I'll look up both keys.",
+            "content": "",
+            "reasoning_content": "We need need use lookup tool for alpha, beta in parallel. Then reply briefly. Need see results.",
             "tool_calls": [
               {
-                "id": "call_00_ET_21WEElBdJWsxIlwT9bRR8943",
+                "id": "call_00_cyAGcdWpmuIlaW80SwyU7281",
                 "type": "function",
                 "function": {
                   "name": "lookup",
@@ -304,7 +658,7 @@
                 }
               },
               {
-                "id": "call_01_ET_Mtwv1RwppuYRyK4qhraN6576",
+                "id": "call_01_EMel9IG7sZOQ6LpAYg2Q3135",
                 "type": "function",
                 "function": {
                   "name": "lookup",
@@ -315,13 +669,13 @@
           },
           {
             "role": "tool",
-            "tool_call_id": "call_00_ET_21WEElBdJWsxIlwT9bRR8943",
-            "content": "A8BAC 56"
+            "tool_call_id": "call_00_cyAGcdWpmuIlaW80SwyU7281",
+            "content": "AnchorWren 56"
           },
           {
             "role": "tool",
-            "tool_call_id": "call_01_ET_Mtwv1RwppuYRyK4qhraN6576",
-            "content": "B9EBD 45"
+            "tool_call_id": "call_01_EMel9IG7sZOQ6LpAYg2Q3135",
+            "content": "BluebellBadger 45"
           }
         ],
         "max_tokens": 2048,
@@ -349,7 +703,8 @@
               }
             }
           }
-        ]
+        ],
+        "reasoning_effort": "max"
       },
       "headers": {
         "content-type": "application/json"
@@ -367,7 +722,7 @@
         "message": {
           "content": [],
           "id": "$identity-0",
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "role": "assistant",
           "stop_reason": null,
           "stop_sequence": null,
@@ -381,35 +736,264 @@
       },
       {
         "content_block": {
-          "citations": [],
-          "text": "",
-          "type": "text"
+          "signature": "",
+          "thinking": "",
+          "type": "thinking"
         },
         "index": 0,
         "type": "content_block_start"
       },
       {
         "delta": {
-          "text": "A",
-          "type": "text_delta"
+          "thinking": "Need",
+          "type": "thinking_delta"
         },
         "index": 0,
         "type": "content_block_delta"
       },
       {
         "delta": {
-          "text": "8",
-          "type": "text_delta"
+          "thinking": " reply",
+          "type": "thinking_delta"
         },
         "index": 0,
         "type": "content_block_delta"
       },
       {
         "delta": {
-          "text": "BAC",
-          "type": "text_delta"
+          "thinking": " briefly",
+          "type": "thinking_delta"
         },
         "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " likely",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " include",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " values",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": ".",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " \"",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": "alpha",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": ":",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " Anchor",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": "W",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": "ren",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " ",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": "56",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": ";",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " beta",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": ":",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " Blue",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": "bell",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": "Bad",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": "ger",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": " ",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": "45",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "thinking": ".\"",
+          "type": "thinking_delta"
+        },
+        "index": 0,
+        "type": "content_block_delta"
+      },
+      {
+        "index": 0,
+        "type": "content_block_stop"
+      },
+      {
+        "content_block": {
+          "citations": [],
+          "text": "",
+          "type": "text"
+        },
+        "index": 1,
+        "type": "content_block_start"
+      },
+      {
+        "delta": {
+          "text": "alpha",
+          "type": "text_delta"
+        },
+        "index": 1,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "text": ":",
+          "type": "text_delta"
+        },
+        "index": 1,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "text": " Anchor",
+          "type": "text_delta"
+        },
+        "index": 1,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "text": "W",
+          "type": "text_delta"
+        },
+        "index": 1,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "text": "ren",
+          "type": "text_delta"
+        },
+        "index": 1,
         "type": "content_block_delta"
       },
       {
@@ -417,7 +1001,7 @@
           "text": " ",
           "type": "text_delta"
         },
-        "index": 0,
+        "index": 1,
         "type": "content_block_delta"
       },
       {
@@ -425,39 +1009,63 @@
           "text": "56",
           "type": "text_delta"
         },
-        "index": 0,
+        "index": 1,
         "type": "content_block_delta"
       },
       {
         "delta": {
-          "text": "-B",
+          "text": "  \n",
           "type": "text_delta"
         },
-        "index": 0,
+        "index": 1,
         "type": "content_block_delta"
       },
       {
         "delta": {
-          "text": "9",
+          "text": "beta",
           "type": "text_delta"
         },
-        "index": 0,
+        "index": 1,
         "type": "content_block_delta"
       },
       {
         "delta": {
-          "text": "E",
+          "text": ":",
           "type": "text_delta"
         },
-        "index": 0,
+        "index": 1,
         "type": "content_block_delta"
       },
       {
         "delta": {
-          "text": "BD",
+          "text": " Blue",
           "type": "text_delta"
         },
-        "index": 0,
+        "index": 1,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "text": "bell",
+          "type": "text_delta"
+        },
+        "index": 1,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "text": "Bad",
+          "type": "text_delta"
+        },
+        "index": 1,
+        "type": "content_block_delta"
+      },
+      {
+        "delta": {
+          "text": "ger",
+          "type": "text_delta"
+        },
+        "index": 1,
         "type": "content_block_delta"
       },
       {
@@ -465,7 +1073,7 @@
           "text": " ",
           "type": "text_delta"
         },
-        "index": 0,
+        "index": 1,
         "type": "content_block_delta"
       },
       {
@@ -473,11 +1081,11 @@
           "text": "45",
           "type": "text_delta"
         },
-        "index": 0,
+        "index": 1,
         "type": "content_block_delta"
       },
       {
-        "index": 0,
+        "index": 1,
         "type": "content_block_stop"
       },
       {
@@ -488,10 +1096,10 @@
         "type": "message_delta",
         "usage": {
           "cache_read_input_tokens": 256,
-          "input_tokens": 188,
-          "output_tokens": 12,
+          "input_tokens": 182,
+          "output_tokens": 42,
           "output_tokens_details": {
-            "thinking_tokens": 0
+            "thinking_tokens": 25
           }
         }
       },
@@ -500,5 +1108,5 @@
       }
     ]
   },
-  "caseDigest": "a7ef18991bf5cec7b3083039e1c13fb7cf29ab1ea460d55ba9cbd4f14e66dc35"
+  "caseDigest": "9217ab93886bd6422f8e193b4d320a5a14917ed73f1ba15ebba591ac5a48b224"
 }

@@ -388,6 +388,36 @@ export function withCompiledAnthropicReasoning(request: CanonicalResponseRequest
   return result;
 }
 
+const NATIVE_OUTPUT_EFFORTS: ReadonlySet<unknown> = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
+
+/**
+ * States a Group's default effort on a preserved request whose caller named no
+ * reasoning: the effort joins the original body as `output_config.effort` and
+ * the canonical request as `reasoning.effort`, which is what decoding that body
+ * gives, and preservation is rebound to the result; any other output control,
+ * such as a format, stays beside it. A body that states thinking or an effort,
+ * a server-side fallback or a fallback credit is refused: the default fills only
+ * an omission, and a fallback inherits or matches the body's controls.
+ */
+export function withCompiledAnthropicDefaultEffort(request: CanonicalResponseRequest, effort: ReasoningEffort): CanonicalResponseRequest {
+  const marker = nativeRequestPreservation(request);
+  const state = marker === undefined ? undefined : protectedBody(request, marker.association);
+  const refused = (path: string): never => { throw new FidelityError([{ path, feature: 'a Group default effort on a native request that carries reasoning or fallback controls', fidelity: 'unsupported' }], 'request'); };
+  if (marker === undefined || state === undefined) throw new FidelityError([{ path: '$', feature: 'native default effort preservation integrity', fidelity: 'unsupported' }]);
+  if (!NATIVE_OUTPUT_EFFORTS.has(effort)) refused('$.reasoning.effort');
+  const body = state.originalBody;
+  for (const key of ['thinking', 'fallbacks', 'fallback_credit_token']) if (Object.hasOwn(body, key)) refused(`$.${key}`);
+  const config = body.output_config;
+  if (config !== undefined && (typeof config !== 'object' || config === null || Array.isArray(config) || Object.hasOwn(config, 'effort'))) refused('$.output_config');
+  if (hasCompiledAnthropicMessageEffort(request)) refused('$.messages');
+  const result = { ...request, reasoning: { ...request.reasoning, effort } };
+  const capability = issueNativeRequestPreservationMarker(result, marker);
+  bodiesByCapability.set(capability, Object.freeze({ ...state, originalBody: { ...body, output_config: { ...(config as JsonObject | undefined), effort } }, fingerprint: fingerprint(result) }));
+  const headers = headersByCapability.get(nativeRequestPreservationCapability(request)!);
+  if (headers !== undefined) headersByCapability.set(capability, headers);
+  return result;
+}
+
 export function rehydrateCompiledAnthropicRequest(
   request: CanonicalResponseRequest,
   association: NativeRequestAssociation,
@@ -409,7 +439,7 @@ export function rehydrateCompiledAnthropicRequest(
   restoreOriginThinkingSignatures(nativeBody, origin);
   const servers = request.providerOptions?.anthropic?.mcpServers;
   if (servers != null) (nativeBody as Record<string, unknown>).mcp_servers = encodeMcpServers(servers, secrets);
-  const preserved = withHoistedInstructions(withManualThinking(withOmittedReasoning(nativeBody, messagesWire), upstreamModel, messagesWire), messagesWire);
+  const preserved = withHoistedInstructions(withManualThinking(withAdaptiveForRefusedPair(withOmittedReasoning(nativeBody, messagesWire), messagesWire), upstreamModel, messagesWire), messagesWire);
   assertFallbackCreditFieldsKept(body.originalBody, preserved);
   // Preservation replays what the caller sent, but the Messages wire requires a
   // maximum the caller may have omitted, so this lane resolves it the way the
@@ -569,6 +599,16 @@ function withHoistedInstructions(wire: JsonObject, messagesWire: AnthropicMessag
 function withOmittedReasoning(wire: JsonObject, messagesWire: AnthropicMessagesWire | undefined): JsonObject {
   if (messagesWire?.omittedReasoning !== 'adaptive' || Object.hasOwn(wire, 'thinking')) return wire;
   return { ...wire, thinking: { type: 'adaptive' } } as JsonObject;
+}
+
+// A host that refuses a thinking budget beside an output effort gets adaptive
+// thinking at that effort; the analysis reports the dropped budget.
+function withAdaptiveForRefusedPair(wire: JsonObject, messagesWire: AnthropicMessagesWire | undefined): JsonObject {
+  const thinking = wire.thinking as NativeObject | undefined;
+  const effort = (wire.output_config as NativeObject | undefined)?.effort;
+  if (messagesWire?.budgetWithEffort !== 'refused' || thinking?.type !== 'enabled' || effort === undefined || effort === null) return wire;
+  const { budget_tokens: _budget, ...rest } = thinking;
+  return { ...wire, thinking: { ...rest, type: 'adaptive' } } as JsonObject;
 }
 
 function withManualThinking(wire: JsonObject, model: string, messagesWire: AnthropicMessagesWire | undefined): JsonObject {

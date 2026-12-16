@@ -2,19 +2,10 @@
   "schemaVersion": "parity-case.v1",
   "id": "agentic/error/deepseek/deepseek-chat-completions-deepseek-flash-default/responses/create-turn-1",
   "source": "recorded agentic conversations match the gateway in every API format their model is served on > error/deepseek-chat-completions--deepseek-flash--default openai.responses turn 1",
-  "authority": "agentic-deepinfra-deepseek-v4-1-flash-1017-responses",
+  "authority": "agentic-deepseek-deepseek-v4-1-flash-1214-responses",
   "credentials": {
-    "BASETEN_API_KEY": "obvious-offline-fixture-key",
-    "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
-    "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
-    "DIGITALOCEAN_API_KEY": "obvious-offline-fixture-key",
-    "FIREWORKS_API_KEY": "obvious-offline-fixture-key",
-    "NEBIUS_API_KEY": "obvious-offline-fixture-key",
-    "NOVITA_API_KEY": "obvious-offline-fixture-key",
-    "SILICONFLOW_API_KEY": "obvious-offline-fixture-key",
-    "TOGETHERAI_API_KEY": "obvious-offline-fixture-key",
-    "VERDA_API_KEY": "obvious-offline-fixture-key"
+    "NOVITA_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -23,11 +14,11 @@
     {
       "operation": "responses.create",
       "body": {
-        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
         "input": [
           {
             "role": "user",
-            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
           }
         ],
         "store": false,
@@ -67,9 +58,9 @@
         "content-type": "application/json"
       },
       "json": {
-        "id": "f9ba18a9-9ab8-4991-a9e6-94ac88a509a0",
+        "id": "b624c4e4-0e26-440b-aca9-ea4d2c1ac9c6",
         "object": "chat.completion",
-        "created": 1795929814,
+        "created": 1797311499,
         "model": "deepseek-flash",
         "choices": [
           {
@@ -77,11 +68,11 @@
             "message": {
               "role": "assistant",
               "content": "",
-              "reasoning_content": "",
+              "reasoning_content": "The user wants me to look up keys \"alpha\" and \"beta\". These are independent calls, so I should make them in the same block.",
               "tool_calls": [
                 {
                   "index": 0,
-                  "id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                  "id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
                   "type": "function",
                   "function": {
                     "name": "lookup",
@@ -90,7 +81,7 @@
                 },
                 {
                   "index": 1,
-                  "id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                  "id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
                   "type": "function",
                   "function": {
                     "name": "lookup",
@@ -104,19 +95,19 @@
           }
         ],
         "usage": {
-          "prompt_tokens": 342,
-          "completion_tokens": 66,
-          "total_tokens": 408,
+          "prompt_tokens": 320,
+          "completion_tokens": 96,
+          "total_tokens": 416,
           "prompt_tokens_details": {
             "cached_tokens": 128
           },
           "completion_tokens_details": {
-            "reasoning_tokens": 0
+            "reasoning_tokens": 30
           },
           "prompt_cache_hit_tokens": 128,
-          "prompt_cache_miss_tokens": 214
+          "prompt_cache_miss_tokens": 192
         },
-        "system_fingerprint": "bc19ba97cbe016479903222bb1578db6"
+        "system_fingerprint": "73542ed2c8053d571c85d712aa4ac397"
       }
     }
   ],

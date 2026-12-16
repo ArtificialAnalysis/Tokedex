@@ -978,6 +978,75 @@ fn anthropic_manual_alias_uses_reviewed_tiers_and_adaptive_requires_disclosure()
 }
 
 #[test]
+fn a_budget_beside_an_effort_goes_out_as_adaptive_thinking_where_the_host_refuses_the_pair() {
+    use tokedex_core::ir::CanonicalResponseRequest;
+    let takes_pair = json!({"midConversationSystem":"accepted","thinkingBlock":"accepted","adaptiveThinking":"accepted","outputEffort":"accepted","disabledThinking":"accepted"});
+    let mut refuses_pair = takes_pair.clone();
+    refuses_pair["budgetWithEffort"] = json!("refused");
+    let with_wire = |wire: &Value| NativePolicy {
+        model: "fixture-model".into(),
+        messages_wire: Some(wire.clone()),
+        ..policy("anthropic.messages")
+    };
+    let analyze = |request: &Value, wire: &Value| {
+        tokedex_codecs::canonical::analyze_native_request_with_policy(
+            "anthropic",
+            "anthropic.messages",
+            &CanonicalResponseRequest::from_value(request.clone()).unwrap(),
+            None,
+            Some(wire),
+            None,
+            None,
+        )
+        .unwrap()
+    };
+    // A canonical manual budget with an effort, Messages ingress's paired form,
+    // and the native decoder's budget with an output effort option.
+    for mut pair in [
+        json!({"model":"fixture-model","input":"hello","maxOutputTokens":6000,"reasoning":{"mode":"manual","budgetTokens":2048,"effort":"low"}}),
+        json!({"model":"fixture-model","input":"hello","maxOutputTokens":6000,"reasoning":{"mode":"adaptive","effort":"low","extensions":{"anthropic.messages":{"budget_tokens":2048}}}}),
+        json!({"model":"fixture-model","input":"hello","maxOutputTokens":6000,"reasoning":{"mode":"manual","budgetTokens":2048},"providerOptions":{"anthropic":{"outputConfig":{"effort":"low"}}}}),
+    ] {
+        assert!(
+            encode_request(&pair, &with_wire(&refuses_pair)).is_err(),
+            "{pair}"
+        );
+        pair["fidelity"] = json!("best_effort");
+        let codes: Vec<_> = analyze(&pair, &refuses_pair)
+            .degradations
+            .iter()
+            .map(|degradation| degradation.code.clone())
+            .collect();
+        assert_eq!(
+            codes,
+            ["provider.degradation.anthropic.thinking_budget_omitted"],
+            "{pair}"
+        );
+        let wire = encode_request(&pair, &with_wire(&refuses_pair)).unwrap();
+        assert_eq!(wire["thinking"], json!({"type":"adaptive"}), "{pair}");
+        assert_eq!(wire["output_config"], json!({"effort":"low"}), "{pair}");
+    }
+    // A host without the fact gets a manual budget and its effort as sent.
+    let manual = json!({"model":"fixture-model","input":"hello","maxOutputTokens":6000,"reasoning":{"mode":"manual","budgetTokens":2048,"effort":"low"}});
+    let wire = encode_request(&manual, &with_wire(&takes_pair)).unwrap();
+    assert_eq!(
+        wire["thinking"],
+        json!({"type":"enabled","budget_tokens":2048})
+    );
+    assert_eq!(wire["output_config"], json!({"effort":"low"}));
+    assert!(analyze(&manual, &takes_pair).degradations.is_empty());
+    // A budget alone stays a manual budget, unreported.
+    let budget = json!({"model":"fixture-model","input":"hello","maxOutputTokens":6000,"reasoning":{"mode":"manual","budgetTokens":2048}});
+    let wire = encode_request(&budget, &with_wire(&refuses_pair)).unwrap();
+    assert_eq!(
+        wire["thinking"],
+        json!({"type":"enabled","budget_tokens":2048})
+    );
+    assert!(wire.get("output_config").is_none());
+    assert!(analyze(&budget, &refuses_pair).degradations.is_empty());
+}
+
+#[test]
 fn an_anthropic_output_config_without_an_encoded_effort_is_still_refused() {
     let policy = policy("anthropic.messages");
     for config in [

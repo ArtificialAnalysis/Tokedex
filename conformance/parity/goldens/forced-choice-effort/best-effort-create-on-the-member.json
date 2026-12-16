@@ -13,7 +13,7 @@
           "x-tokedex-provider": "deepseek"
         },
         "body": {
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "messages": [
             {
               "role": "user",
@@ -59,7 +59,7 @@
           "id": "upstream-fixture",
           "object": "chat.completion",
           "created": 1767225600,
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "choices": [
             {
               "index": 0,
@@ -163,7 +163,7 @@
       ],
       "created": "$clock",
       "id": "upstream-fixture",
-      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
       "object": "chat.completion",
       "usage": {
         "completion_tokens": 2,
@@ -172,5 +172,5 @@
       }
     }
   },
-  "caseDigest": "70f23293446d06501fa497ac05d03d028277e663b82919a5644862928ae38ac5"
+  "caseDigest": "7e466da9ec6847904524ffff47c1a5facacf0638f82b1d3d2ea4673d6b264641"
 }

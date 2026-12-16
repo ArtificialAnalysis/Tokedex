@@ -904,12 +904,27 @@ pub fn provider_profile(
     Ok(profile)
 }
 
+/// A request after the Messages thinking rewrites, and the losses each one reports.
+struct ThinkingRewrite {
+    request: Value,
+    adaptive_budgeted: bool,
+    output_effort_omitted: bool,
+    /// A thinking budget beside an output effort left out for a host that refuses the pair.
+    budget_omitted: bool,
+}
+
 /// Protocol notices accompany the shared profile-owned admission decision.
 fn anthropic_thinking_request(
     request: &Value,
     catalogue: &Catalogue,
     wire: Option<&Value>,
-) -> Result<(Value, bool, bool), RouterError> {
+) -> Result<ThinkingRewrite, RouterError> {
+    let unchanged = |request: Value| ThinkingRewrite {
+        request,
+        adaptive_budgeted: false,
+        output_effort_omitted: false,
+        budget_omitted: false,
+    };
     let mut result = request.clone();
     let reasoning = &request["reasoning"];
     if !reasoning.is_object()
@@ -917,7 +932,7 @@ fn anthropic_thinking_request(
             .as_object()
             .is_some_and(|fields| fields.values().all(Value::is_null))
     {
-        return Ok((result, false, false));
+        return Ok(unchanged(result));
     }
     if wire.is_none()
         && reasoning
@@ -928,7 +943,7 @@ fn anthropic_thinking_request(
             .is_none_or(|mode| mode.is_null() || mode == "manual")
         && reasoning.get("effort").is_none_or(Value::is_null)
     {
-        return Ok((result, false, false));
+        return Ok(unchanged(result));
     }
     let wire =
         wire.ok_or_else(|| unsupported("$.reasoning", "model has no reviewed thinking contract"))?;
@@ -943,6 +958,7 @@ fn anthropic_thinking_request(
         ));
     }
     let mut output_effort_omitted = false;
+    let mut budget_omitted = false;
     if reasoning["mode"] == "adaptive"
         && reasoning
             .pointer("/extensions/anthropic.messages/budget_tokens")
@@ -968,6 +984,10 @@ fn anthropic_thinking_request(
                 .expect("reasoning")
                 .remove("extensions");
         }
+        // A host that takes adaptive thinking gets the adaptive form; one that
+        // refuses the pair loses the budget it would otherwise also refuse.
+        budget_omitted =
+            wire["adaptiveThinking"] == "accepted" && wire["budgetWithEffort"] == "refused";
         if wire["adaptiveThinking"] != "accepted" {
             result["reasoning"]["mode"] = json!("manual");
             result["reasoning"]["budgetTokens"] = budget;
@@ -983,6 +1003,44 @@ fn anthropic_thinking_request(
                 output_effort_omitted = true;
             }
         }
+    }
+    // A host that refuses a thinking budget beside an output effort gets
+    // adaptive thinking at that effort, as Messages ingress gives the pair.
+    let option_effort = result
+        .pointer("/providerOptions/anthropic/outputConfig/effort")
+        .cloned();
+    let stated_effort = result["reasoning"]
+        .get("effort")
+        .filter(|value| !value.is_null())
+        .cloned()
+        .or(option_effort.clone());
+    if wire["budgetWithEffort"] == "refused"
+        && result["reasoning"]
+            .get("budgetTokens")
+            .is_some_and(|value| !value.is_null())
+        && stated_effort
+            .as_ref()
+            .and_then(Value::as_str)
+            .is_some_and(|effort| effort != "none")
+    {
+        if wire["adaptiveThinking"] != "accepted" {
+            return Err(unsupported(
+                "$.reasoning.budgetTokens",
+                "a thinking budget beside an output effort, on a host that takes neither the pair nor adaptive thinking",
+            ));
+        }
+        let fields = result["reasoning"].as_object_mut().expect("reasoning");
+        fields.remove("budgetTokens");
+        fields.insert("mode".into(), json!("adaptive"));
+        fields.insert("effort".into(), stated_effort.expect("stated effort"));
+        if option_effort.is_some()
+            && let Some(config) = result
+                .pointer_mut("/providerOptions/anthropic")
+                .and_then(Value::as_object_mut)
+        {
+            config.remove("outputConfig");
+        }
+        budget_omitted = true;
     }
     let reasoning = &result["reasoning"];
     if reasoning["effort"] == "none"
@@ -1019,7 +1077,12 @@ fn anthropic_thinking_request(
         ));
     }
     if !adaptive && !named {
-        return Ok((result, false, output_effort_omitted));
+        return Ok(ThinkingRewrite {
+            request: result,
+            adaptive_budgeted: false,
+            output_effort_omitted,
+            budget_omitted,
+        });
     }
     if wire["thinkingBlock"] == "absent" {
         return Err(unsupported(
@@ -1074,7 +1137,12 @@ fn anthropic_thinking_request(
             .expect("reasoning")
             .remove("effort");
     }
-    Ok((result, adaptive, output_effort_omitted))
+    Ok(ThinkingRewrite {
+        request: result,
+        adaptive_budgeted: adaptive,
+        output_effort_omitted,
+        budget_omitted,
+    })
 }
 
 fn responses_document_analysis(
@@ -2677,6 +2745,7 @@ pub fn analyze_native_request_with_policy(
     }
     let mut adaptive_budgeted = false;
     let mut output_effort_omitted = false;
+    let mut budget_omitted = false;
     if dialect == "anthropic.messages"
         && !matches!(request.reasoning, Presence::Absent | Presence::Null)
     {
@@ -2691,10 +2760,11 @@ pub fn analyze_native_request_with_policy(
                 catalogue.anthropic_messages_wire(catalogue_model.unwrap_or(&request.model))
             }),
         ) {
-            Ok((value, adaptive, omitted)) => {
-                semantic = tokedex_core::ir::CanonicalResponseRequest::from_value(value)?;
-                adaptive_budgeted = adaptive;
-                output_effort_omitted = omitted;
+            Ok(rewrite) => {
+                semantic = tokedex_core::ir::CanonicalResponseRequest::from_value(rewrite.request)?;
+                adaptive_budgeted = rewrite.adaptive_budgeted;
+                output_effort_omitted = rewrite.output_effort_omitted;
+                budget_omitted = rewrite.budget_omitted;
             }
             Err(RouterError::FidelityError(error)) => {
                 return Ok(tokedex_core::ir::fidelity_report(
@@ -3063,6 +3133,27 @@ pub fn analyze_native_request_with_policy(
             ),
         );
         issue.code = Some("provider.degradation.anthropic.output_effort_omitted".into());
+        let extra = tokedex_core::ir::apply_provider_degradations(
+            &profile,
+            &features,
+            vec![issue],
+            request.fidelity.unwrap_or_default(),
+        )?;
+        report.fidelity = report.fidelity.max(extra.fidelity);
+        report.issues.extend(extra.issues);
+        report.degradations.extend(extra.degradations);
+    }
+    if budget_omitted {
+        let features =
+            std::collections::BTreeSet::from(["reasoning.thinking_budget_omitted".to_owned()]);
+        let mut issue = tokedex_core::ir::unsupported(
+            "$.reasoning.mode",
+            "a thinking budget beside an output effort on a host that refuses the pair",
+            Some(
+                "The host refuses a thinking budget beside an output effort; best effort sends adaptive thinking at the effort without the budget.",
+            ),
+        );
+        issue.code = Some("provider.degradation.anthropic.thinking_budget_omitted".into());
         let extra = tokedex_core::ir::apply_provider_degradations(
             &profile,
             &features,
@@ -6272,7 +6363,7 @@ fn encode_anthropic(
     gateway: bool,
 ) -> Result<Value, RouterError> {
     let catalogue = Catalogue::bundled().map_err(|_| unsupported("$", "catalogue unavailable"))?;
-    let (effective, adaptive_budgeted, output_effort_omitted) = anthropic_thinking_request(
+    let rewrite = anthropic_thinking_request(
         request,
         catalogue,
         policy.messages_wire.as_ref().or_else(|| {
@@ -6280,13 +6371,21 @@ fn encode_anthropic(
                 .anthropic_messages_wire(policy.catalogue_model.as_deref().unwrap_or(&policy.model))
         }),
     )?;
-    if (adaptive_budgeted || output_effort_omitted) && request["fidelity"] != "best_effort" {
+    if (rewrite.adaptive_budgeted || rewrite.output_effort_omitted)
+        && request["fidelity"] != "best_effort"
+    {
         return Err(unsupported(
             "$.reasoning.mode",
             "adaptive thinking requires an approved manual-budget degradation",
         ));
     }
-    let request = &effective;
+    if rewrite.budget_omitted && request["fidelity"] != "best_effort" {
+        return Err(unsupported(
+            "$.reasoning.mode",
+            "a thinking budget beside an output effort requires an approved degradation",
+        ));
+    }
+    let request = &rewrite.request;
     let mut messages: Vec<Value> = Vec::new();
     let mut system = Vec::new();
     let mut groups = MessagesAssistantGroups::default();

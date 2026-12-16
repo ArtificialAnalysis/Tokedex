@@ -24,7 +24,7 @@ Provider authority is compiled offline. `catalogue/` holds the compiled outputs,
 
 Per-model and per-provider facts come from the compiled catalogue; runtime code holds no hand-maintained tables of them and no quoted catalogue model ids. The maintainers' model-literal check scans `packages/` on every change, so a model id that slips in here fails it.
 
-Apply the [web search and coding agent policy](../AGENTS.md#coding-agent-compatibility) in the shared engine before selection and every retry. Check both the gateway and embedded SDK with `pnpm exec vitest run --project parity:gateway --project parity:typescript`. Include native, translated, refused, streaming and continued requests.
+Enforce [capability fidelity](../AGENTS.md#capability-fidelity) in the shared engine before selection and every retry. Preserve the [ordinary coding agent setup](../AGENTS.md#coding-agent-compatibility). Check both the gateway and embedded SDK with `pnpm exec vitest run --project parity:gateway --project parity:typescript`. Include native, translated, refused, streaming and continued requests.
 
 ## Commands & Change-Specific Validation
 

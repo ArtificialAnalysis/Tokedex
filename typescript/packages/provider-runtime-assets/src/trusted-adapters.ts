@@ -354,7 +354,12 @@ function anthropicFactory(input: CompiledProviderFactoryInput): ProviderClient {
   const read = readMessagesWire(input.deployment.native);
   if (read.kind === 'unregistered') throw new CompiledBindingError(`Anthropic deployment ${input.deployment.deploymentId} has no reviewed Messages wire record`);
   if (read.kind === 'invalid') throw new CompiledBindingError(`Anthropic deployment ${input.deployment.deploymentId} has an invalid Messages native block`);
-  return createCompiledAnthropicClient({ ...options(input), providerId: input.deployment.providerId, ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }), messagesWire: read.wire, thinkingOrigin: input.deployment.trustedImplementationId === 'minimax.messages' ? 'minimax' : 'anthropic' }, input.requestGuard);
+  const row = MESSAGES_HOSTS.find((host) => host.implementationId === input.deployment.trustedImplementationId);
+  return createCompiledAnthropicClient({
+    ...options(input), providerId: input.deployment.providerId, ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }), messagesWire: read.wire,
+    thinkingOrigin: input.deployment.trustedImplementationId === 'minimax.messages' ? 'minimax' : 'anthropic',
+    ...(row?.streamsMessageStartWithoutStopFields === true ? { streamHost: { streamsMessageStartWithoutStopFields: true } } : {}),
+  }, input.requestGuard);
 }
 
 function googleFactory(input: CompiledProviderFactoryInput): ProviderClient {

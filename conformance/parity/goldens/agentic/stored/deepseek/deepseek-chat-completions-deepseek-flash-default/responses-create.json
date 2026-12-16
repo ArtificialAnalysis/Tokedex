@@ -12,11 +12,11 @@
           "x-tokedex-provider": "deepseek"
         },
         "body": {
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "input": [
             {
               "role": "user",
-              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+              "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
             }
           ],
           "store": true,
@@ -55,8 +55,8 @@
         "body": {
           "id": "$identity-0",
           "object": "response",
-          "created_at": 1795929814,
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "created_at": 1797311479,
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "status": "completed",
           "output": [
             {
@@ -66,7 +66,7 @@
               "content": [
                 {
                   "type": "reasoning_text",
-                  "text": ""
+                  "text": "We need need use lookup tool for alpha, beta in parallel. Then reply briefly. Need see results."
                 }
               ],
               "summary": []
@@ -79,7 +79,7 @@
               "content": [
                 {
                   "type": "output_text",
-                  "text": "I'll look up both keys.",
+                  "text": "",
                   "annotations": []
                 }
               ]
@@ -88,7 +88,7 @@
               "type": "function_call",
               "id": "$identity-3",
               "status": "completed",
-              "call_id": "call_00_ET_21WEElBdJWsxIlwT9bRR8943",
+              "call_id": "call_00_cyAGcdWpmuIlaW80SwyU7281",
               "name": "lookup",
               "arguments": "{\"key\": \"alpha\"}"
             },
@@ -96,21 +96,21 @@
               "type": "function_call",
               "id": "$identity-4",
               "status": "completed",
-              "call_id": "call_01_ET_Mtwv1RwppuYRyK4qhraN6576",
+              "call_id": "call_01_EMel9IG7sZOQ6LpAYg2Q3135",
               "name": "lookup",
               "arguments": "{\"key\": \"beta\"}"
             }
           ],
           "usage": {
-            "input_tokens": 342,
-            "output_tokens": 72,
-            "total_tokens": 414,
+            "input_tokens": 320,
+            "output_tokens": 87,
+            "total_tokens": 407,
             "input_tokens_details": {
               "cached_tokens": 128,
               "cache_write_tokens": 0
             },
             "output_tokens_details": {
-              "reasoning_tokens": 0
+              "reasoning_tokens": 21
             }
           },
           "x-tokedex-fidelity-v1": {
@@ -132,7 +132,7 @@
           "x-tokedex-provider": "deepseek"
         },
         "body": {
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "store": true,
           "max_output_tokens": 2048,
           "tools": [
@@ -158,13 +158,13 @@
           "input": [
             {
               "type": "function_call_output",
-              "call_id": "call_00_ET_21WEElBdJWsxIlwT9bRR8943",
-              "output": "A8BAC 56"
+              "call_id": "call_00_cyAGcdWpmuIlaW80SwyU7281",
+              "output": "AnchorWren 56"
             },
             {
               "type": "function_call_output",
-              "call_id": "call_01_ET_Mtwv1RwppuYRyK4qhraN6576",
-              "output": "B9EBD 45"
+              "call_id": "call_01_EMel9IG7sZOQ6LpAYg2Q3135",
+              "output": "BluebellBadger 45"
             }
           ]
         }
@@ -182,8 +182,8 @@
         "body": {
           "id": "$identity-5",
           "object": "response",
-          "created_at": 1795929815,
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "created_at": 1797311480,
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "status": "completed",
           "output": [
             {
@@ -206,15 +206,15 @@
               "content": [
                 {
                   "type": "output_text",
-                  "text": "A8BAC 56-B9EBD 45",
+                  "text": "alpha: AnchorWren 56; beta: BluebellBadger 45.",
                   "annotations": []
                 }
               ]
             }
           ],
           "usage": {
-            "input_tokens": 444,
-            "output_tokens": 12,
+            "input_tokens": 438,
+            "output_tokens": 18,
             "total_tokens": 456,
             "input_tokens_details": {
               "cached_tokens": 256,
@@ -243,7 +243,7 @@
         "messages": [
           {
             "role": "user",
-            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
           }
         ],
         "max_tokens": 2048,
@@ -268,6 +268,7 @@
             }
           }
         ],
+        "reasoning_effort": "max",
         "stream": false
       },
       "headers": {
@@ -286,15 +287,15 @@
         "messages": [
           {
             "role": "user",
-            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
           },
           {
             "role": "assistant",
-            "content": "I'll look up both keys.",
-            "reasoning_content": "",
+            "content": "",
+            "reasoning_content": "We need need use lookup tool for alpha, beta in parallel. Then reply briefly. Need see results.",
             "tool_calls": [
               {
-                "id": "call_00_ET_21WEElBdJWsxIlwT9bRR8943",
+                "id": "call_00_cyAGcdWpmuIlaW80SwyU7281",
                 "type": "function",
                 "function": {
                   "name": "lookup",
@@ -302,7 +303,7 @@
                 }
               },
               {
-                "id": "call_01_ET_Mtwv1RwppuYRyK4qhraN6576",
+                "id": "call_01_EMel9IG7sZOQ6LpAYg2Q3135",
                 "type": "function",
                 "function": {
                   "name": "lookup",
@@ -313,13 +314,13 @@
           },
           {
             "role": "tool",
-            "tool_call_id": "call_00_ET_21WEElBdJWsxIlwT9bRR8943",
-            "content": "A8BAC 56"
+            "tool_call_id": "call_00_cyAGcdWpmuIlaW80SwyU7281",
+            "content": "AnchorWren 56"
           },
           {
             "role": "tool",
-            "tool_call_id": "call_01_ET_Mtwv1RwppuYRyK4qhraN6576",
-            "content": "B9EBD 45"
+            "tool_call_id": "call_01_EMel9IG7sZOQ6LpAYg2Q3135",
+            "content": "BluebellBadger 45"
           }
         ],
         "max_tokens": 2048,
@@ -344,6 +345,7 @@
             }
           }
         ],
+        "reasoning_effort": "max",
         "stream": false
       },
       "headers": {
@@ -359,15 +361,15 @@
     "accepted": true,
     "result": [
       {
-        "created_at": 1795929814,
+        "created_at": 1797311479,
         "id": "$identity-0",
-        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
         "object": "response",
         "output": [
           {
             "content": [
               {
-                "text": "",
+                "text": "We need need use lookup tool for alpha, beta in parallel. Then reply briefly. Need see results.",
                 "type": "reasoning_text"
               }
             ],
@@ -380,7 +382,7 @@
             "content": [
               {
                 "annotations": [],
-                "text": "I'll look up both keys.",
+                "text": "",
                 "type": "output_text"
               }
             ],
@@ -391,7 +393,7 @@
           },
           {
             "arguments": "{\"key\": \"alpha\"}",
-            "call_id": "call_00_ET_21WEElBdJWsxIlwT9bRR8943",
+            "call_id": "call_00_cyAGcdWpmuIlaW80SwyU7281",
             "id": "$identity-3",
             "name": "lookup",
             "status": "completed",
@@ -399,7 +401,7 @@
           },
           {
             "arguments": "{\"key\": \"beta\"}",
-            "call_id": "call_01_ET_Mtwv1RwppuYRyK4qhraN6576",
+            "call_id": "call_01_EMel9IG7sZOQ6LpAYg2Q3135",
             "id": "$identity-4",
             "name": "lookup",
             "status": "completed",
@@ -408,16 +410,16 @@
         ],
         "status": "completed",
         "usage": {
-          "input_tokens": 342,
+          "input_tokens": 320,
           "input_tokens_details": {
             "cache_write_tokens": 0,
             "cached_tokens": 128
           },
-          "output_tokens": 72,
+          "output_tokens": 87,
           "output_tokens_details": {
-            "reasoning_tokens": 0
+            "reasoning_tokens": 21
           },
-          "total_tokens": 414
+          "total_tokens": 407
         },
         "x-tokedex-fidelity-v1": {
           "degradations": [],
@@ -427,9 +429,9 @@
         }
       },
       {
-        "created_at": 1795929815,
+        "created_at": 1797311480,
         "id": "$identity-5",
-        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
         "object": "response",
         "output": [
           {
@@ -448,7 +450,7 @@
             "content": [
               {
                 "annotations": [],
-                "text": "A8BAC 56-B9EBD 45",
+                "text": "alpha: AnchorWren 56; beta: BluebellBadger 45.",
                 "type": "output_text"
               }
             ],
@@ -460,12 +462,12 @@
         ],
         "status": "completed",
         "usage": {
-          "input_tokens": 444,
+          "input_tokens": 438,
           "input_tokens_details": {
             "cache_write_tokens": 0,
             "cached_tokens": 256
           },
-          "output_tokens": 12,
+          "output_tokens": 18,
           "output_tokens_details": {
             "reasoning_tokens": 0
           },
@@ -480,5 +482,5 @@
       }
     ]
   },
-  "caseDigest": "fc74f60e24c107f606e9839b384291585fc3d523783f03f491a15c1af1bfd9cd"
+  "caseDigest": "6ea157eefef0038ec7137b400e86b40f8d3e2b1f5a5056779d2458d2a41eb916"
 }

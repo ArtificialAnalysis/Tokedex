@@ -25,6 +25,18 @@ Per-model and per-provider facts (prices, limits, context windows, capabilities,
 
 The architecture is TypeScript-first. Python and Rust use the TypeScript implementation and `conformance/` as behavior references. Each port has its own package boundaries and state adapters.
 
+## Capability fidelity
+
+Preserve every capability the caller requests or explicitly refuse the request. Apply this rule to every client, including coding agents, across the gateway and the TypeScript, Python and Rust SDKs. It covers the request, the response and subsequent turns. Examples include tool choice and results, structured output, reasoning controls, images and hosted search.
+
+- Under `strict`, require exact semantics. Translate between APIs only when the behavior stays the same.
+- Under `best_effort`, use only verified approximations approved for the deployment and caller API. Use the fidelity report to explain what changed and its consequences. A reviewed rule may omit a hint such as a prompt cache key. Never remove a requested capability, even with disclosure. For example, if the caller requires a tool call, a text description of the call cannot satisfy it.
+- Check each enabled deployment against the original request before dispatch, including retries and fallback. Keep the router's usual ranking among compatible candidates. If none qualifies, identify the unsupported capability and explain how the caller can select a compatible route or explicitly change the request. Leave that choice to the caller.
+
+In embedded mode, an SDK that lacks a necessary translation must reject the request. In gateway mode, forward the intact request for the gateway to evaluate.
+
+For each capability change, test the provider request and the result the client receives, including streaming and follow-up turns where applicable. Verify that unsupported requests never reach incompatible providers. If a provider fails after streaming starts, surface the failure to the client.
+
 ## The Model Catalogue
 
 `typescript/catalogue/` and everything generated from it (the codec facts in `*.generated.ts`, `packages/provider-runtime-config/generated/`, `packages/provider-runtime-assets/generated/`, the docs data and the parity corpus) are produced by the maintainers' catalogue generator, which regenerates them in the same change as its reviewed inputs. Never edit them by hand: the next regeneration overwrites the edit. A catalogue change starts with those inputs; an issue is the route for anyone outside the team (`CONTRIBUTING.md`).
@@ -86,7 +98,7 @@ Ordinary tests are credential-free. Live provider runs (the SDK live suite, live
 
 A coding agent should work through Tokedex using its ordinary provider configuration. If a model cannot support the agent's normal behavior, we should accurately report that limitation.
 
-Configure the gateway URL, API key and model ID as a user would. Preserve the agent's usual tools, tool selection, system instructions and ability to take multiple turns. Tokedex can translate between APIs while preserving those behaviors.
+Apply [capability fidelity](#capability-fidelity) to the agent's ordinary requests, including helper and subagent turns. Configure the gateway URL, API key and model ID as a user would. Preserve the agent's usual tools, tool selection, system instructions and ability to take multiple turns.
 
 Use workarounds such as forcing a shell call or hiding tools only to diagnose a failure. A compatibility pass requires the ordinary setup to succeed. If Tokedex changed the agent's intended behavior, fix the translation and retest. If the model or provider lacks a required capability, report the agent, model, provider and evidence for that limitation. A timeout or quota error alone leaves compatibility unknown.
 

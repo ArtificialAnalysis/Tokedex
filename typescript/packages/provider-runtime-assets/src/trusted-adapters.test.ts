@@ -888,6 +888,64 @@ test('the xAI Messages binding serves the Anthropic client at xAI\'s origin with
   assert.equal(sent[0]!.headers.get('anthropic-version'), '2023-06-01');
 });
 
+test('only a Messages host row that streams message_start without stop fields gets a decoder that reads them as null', async () => {
+  const catalogue = testCatalogue();
+  const template = selectGroup(catalogue, traits.onProviderApi('anthropic-messages')).deployments[0];
+  assert.ok(template !== undefined);
+  const manifest = catalogue.registries.adapter.manifests.find((entry) => entry.trustedImplementationId === template.trustedImplementationId);
+  assert.ok(manifest !== undefined);
+  assert.ok(MESSAGES_HOSTS.some((host) => host.streamsMessageStartWithoutStopFields === true), 'a row with the fact is exercised');
+  assert.ok(MESSAGES_HOSTS.some((host) => host.streamsMessageStartWithoutStopFields !== true), 'a row without the fact is exercised');
+  // A text answer whose message_start has no stop_reason or stop_sequence, as Alibaba streams it.
+  const sse = [
+    { type: 'message_start', message: { id: 'msg_fixture', type: 'message', role: 'assistant', model: 'fixture', content: [], usage: { input_tokens: 1, output_tokens: 0 } } },
+    { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'ok' } },
+    { type: 'content_block_stop', index: 0 },
+    { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 1 } },
+    { type: 'message_stop' },
+  ].map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('');
+  for (const host of MESSAGES_HOSTS) {
+    const implementation = installTrustedAdapters({
+      ...catalogue.registries.adapter,
+      manifests: [{ ...manifest, adapterId: host.implementationId, trustedImplementationId: host.implementationId }],
+    }, []).get(host.implementationId);
+    assert.ok(implementation !== undefined, host.implementationId);
+    const { nativeBatchTransport: _batch, ...realtime } = template;
+    const deployment: CompiledDeployment = {
+      ...realtime,
+      deploymentId: `${host.providerId}-messages-fixture-deployment`,
+      endpointId: `${host.providerId}-messages-fixture-endpoint`,
+      providerId: host.providerId,
+      providerApiId: host.providerApiId,
+      providerApiOrigin: host.origin,
+      adapterManifestRef: { ...template.adapterManifestRef, adapterId: host.implementationId },
+      trustedImplementationId: host.implementationId,
+      providerTenantId: host.providerTenantId,
+      credentialResolverRef: { kind: 'environment', reference: host.credential },
+    };
+    const [operation] = deployment.operations;
+    assert.ok(operation !== undefined);
+    const provider = implementation.createProvider({
+      deployment, operation, capabilityIds: [], parameterDomains: [],
+      endpoint: () => ({ origin: deployment.providerApiOrigin, headers: {} }),
+      requestGuard: implementation.resolveRequestGuard(operation, []),
+      authorize: createRequestAuthorizerRegistry({ kinds: ['static-header'] }).authorizer(resolveAuthProfile(operation), { tenantId: 'fixture-tenant', providerTenantId: 'fixture-account', reference: 'FIXTURE_KEY' }, { candidateId: 'fixture', read: () => 'fixture-host-key' }),
+      fetchImpl: async () => new Response(sse, { headers: { 'content-type': 'text/event-stream' } }),
+    });
+    const drain = async () => {
+      const types: string[] = [];
+      for await (const event of provider.streamEvents!(
+        { model: deployment.upstreamModelId, input: 'Hello.', maxOutputTokens: 64, stream: true },
+        { signal: new AbortController().signal, fidelity: { policy: 'strict', providerProfileId: provider.profile?.id ?? '', fidelity: 'native', degradations: [] } },
+      )) types.push(event.event.type);
+      return types;
+    };
+    if (host.streamsMessageStartWithoutStopFields === true) assert.ok((await drain()).includes('response.completed'), host.implementationId);
+    else await assert.rejects(drain(), Error, host.implementationId);
+  }
+});
+
 // Each row is literal on purpose: a host row is the trust root for where its
 // key is sent, so a wrong origin, tenant, credential or auth profile must fail here.
 for (const host of [

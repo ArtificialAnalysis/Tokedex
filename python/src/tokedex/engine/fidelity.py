@@ -39,6 +39,8 @@ NATIVE_REPLAY_STATE_TYPES: dict[str, tuple[str, ...]] = {
     # Messages hosts (Baseten, Verda, FriendliAI, GMI Cloud), which share this
     # domain: each accepts the others' blocks, and none checks a signature.
     "zai.messages.conversation": ("anthropic.thinking", "anthropic.redacted_thinking"),
+    # Alibaba serves Qwen on the Messages wire; its thinking returns unsigned.
+    "alibaba.messages.conversation": ("anthropic.thinking", "anthropic.redacted_thinking"),
     "google.generate-content.conversation": ("google.thought_signature",),
     # Gemini on Vertex holds its own domain, reading its family's state type: Vertex and
     # the Gemini API refuse each other's signatures, and a Group serving both retries on

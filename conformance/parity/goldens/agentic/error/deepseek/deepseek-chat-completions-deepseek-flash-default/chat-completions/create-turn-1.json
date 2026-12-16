@@ -12,11 +12,11 @@
           "x-tokedex-provider": "deepseek"
         },
         "body": {
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "messages": [
             {
               "role": "user",
-              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+              "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
             }
           ],
           "max_completion_tokens": 2048,
@@ -54,19 +54,20 @@
           "x-tokedex-strategy": "routing.ordered.v1"
         },
         "body": {
-          "id": "f9ba18a9-9ab8-4991-a9e6-94ac88a509a0",
+          "id": "b624c4e4-0e26-440b-aca9-ea4d2c1ac9c6",
           "object": "chat.completion",
           "created": 1767225600,
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "choices": [
             {
               "index": 0,
               "message": {
                 "role": "assistant",
                 "content": null,
+                "reasoning_content": "The user wants me to look up keys \"alpha\" and \"beta\". These are independent calls, so I should make them in the same block.",
                 "tool_calls": [
                   {
-                    "id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                    "id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
                     "type": "function",
                     "function": {
                       "name": "lookup",
@@ -74,7 +75,7 @@
                     }
                   },
                   {
-                    "id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                    "id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
                     "type": "function",
                     "function": {
                       "name": "lookup",
@@ -88,14 +89,14 @@
             }
           ],
           "usage": {
-            "prompt_tokens": 342,
-            "completion_tokens": 66,
-            "total_tokens": 408,
+            "prompt_tokens": 320,
+            "completion_tokens": 96,
+            "total_tokens": 416,
             "prompt_tokens_details": {
               "cached_tokens": 128
             },
             "completion_tokens_details": {
-              "reasoning_tokens": 0
+              "reasoning_tokens": 30
             }
           }
         }
@@ -111,7 +112,7 @@
         "messages": [
           {
             "role": "user",
-            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
           }
         ],
         "max_tokens": 2048,
@@ -137,6 +138,7 @@
             }
           }
         ],
+        "reasoning_effort": "max",
         "stream": false
       },
       "headers": {
@@ -158,6 +160,7 @@
           "logprobs": null,
           "message": {
             "content": null,
+            "reasoning_content": "The user wants me to look up keys \"alpha\" and \"beta\". These are independent calls, so I should make them in the same block.",
             "role": "assistant",
             "tool_calls": [
               {
@@ -165,7 +168,7 @@
                   "arguments": "{\"key\":\"alpha\"}",
                   "name": "lookup"
                 },
-                "id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                "id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
                 "type": "function"
               },
               {
@@ -173,7 +176,7 @@
                   "arguments": "{\"key\":\"beta\"}",
                   "name": "lookup"
                 },
-                "id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                "id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
                 "type": "function"
               }
             ]
@@ -181,21 +184,21 @@
         }
       ],
       "created": "$clock",
-      "id": "f9ba18a9-9ab8-4991-a9e6-94ac88a509a0",
-      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "id": "b624c4e4-0e26-440b-aca9-ea4d2c1ac9c6",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
       "object": "chat.completion",
       "usage": {
-        "completion_tokens": 66,
+        "completion_tokens": 96,
         "completion_tokens_details": {
-          "reasoning_tokens": 0
+          "reasoning_tokens": 30
         },
-        "prompt_tokens": 342,
+        "prompt_tokens": 320,
         "prompt_tokens_details": {
           "cached_tokens": 128
         },
-        "total_tokens": 408
+        "total_tokens": 416
       }
     }
   },
-  "caseDigest": "d670202cf42f95a42457aa718cf88312592519bd3148484e6f452413f87fd7c7"
+  "caseDigest": "15d75a90137d139dba1a310c3fe8ec5b76568eacc2551544b5d32288445e3584"
 }

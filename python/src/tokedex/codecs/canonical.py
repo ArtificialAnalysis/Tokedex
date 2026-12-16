@@ -1510,10 +1510,13 @@ def encode_request(
                 body.get("thinking") == {"type": "disabled"}
                 and wire.get("disabledThinking", "accepted") == "accepted"
                 or thinking_type == "enabled"
+                or thinking_type == "adaptive"
+                and thinking_budget_omitted(request, wire)
             )
             and wire.get("outputEffort", "accepted") == "accepted"
         ):
-            # Native Messages keeps output effort beside thinking off or a manual budget.
+            # Native Messages keeps output effort beside thinking off or a manual budget, and
+            # beside the adaptive thinking a host that refuses the pair gets instead.
             body.setdefault("output_config", {})["effort"] = output["effort"]
             selected.pop("outputConfig")
     elif dialect == RESPONSES:
@@ -2808,6 +2811,27 @@ def _messages_context_value(value: Any) -> Any:
     return value
 
 
+def thinking_budget_omitted(request: Json, wire: Json) -> bool:
+    """Whether a host refusing a thinking budget beside an effort gets adaptive thinking."""
+    if wire.get("budgetWithEffort") != "refused":
+        return False
+    reasoning = request.get("reasoning") or Json()
+    paired = ((reasoning.get("extensions") or Json()).get(MESSAGES) or Json()).get("budget_tokens")
+    if (
+        reasoning.get("mode") == "adaptive"
+        and isinstance(paired, (int, float))
+        and not isinstance(paired, bool)
+    ):
+        return True
+    effort = reasoning.get("effort")
+    if effort is None:
+        options: Json = (request.get("providerOptions") or Json()).get("anthropic") or Json()
+        effort = (options.get("outputConfig") or Json()).get("effort")
+    return (
+        reasoning.get("budgetTokens") is not None and isinstance(effort, str) and effort != "none"
+    )
+
+
 def _messages_request(
     request: Json, deployment: Json, facts: Json, prompt_cache_placement: str | None = None
 ) -> Json:
@@ -3092,6 +3116,17 @@ def _messages_request(
             budget = paired_budget
             if wire.get("outputEffort", "accepted") == "absent":
                 effort = None
+    if budget is not None and thinking_budget_omitted(request, wire):
+        # The host refuses the pair, so it gets adaptive thinking at the effort.
+        if wire.get("adaptiveThinking", "accepted") != "accepted":
+            refuse(
+                "$.reasoning.budgetTokens",
+                "a thinking budget beside an output effort, on a host that takes neither"
+                " the pair nor adaptive thinking",
+            )
+        reasoning = {key: value for key, value in reasoning.items() if key != "budgetTokens"}
+        reasoning["mode"] = "adaptive"
+        budget = None
     if effort == "none":
         if reasoning.get("mode") is not None:
             refuse("$.reasoning.mode", "thinking mode with reasoning effort none")

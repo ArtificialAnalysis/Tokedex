@@ -90,7 +90,16 @@ async fn inline_auth_profiles_override_static_profiles_in_buffered_and_streamed_
                     && group["deploymentIds"].as_array().unwrap().len() == 1
                     && catalogue
                         .deployment(group["deploymentIds"][0].as_str().unwrap())
-                        .is_some_and(|deployment| deployment.get("slots").is_none())
+                        .is_some_and(|deployment| {
+                            // The static profile the inline one must replace sends x-api-key.
+                            deployment.get("slots").is_none()
+                                && deployment["operations"][0]["authProfileId"]
+                                    .as_str()
+                                    .is_some_and(|id| {
+                                        catalogue.facts()["staticAuthProfiles"][id]
+                                            == json!({"type":"api-key","header":"x-api-key"})
+                                    })
+                        })
             })
             .unwrap();
         group["publicModelId"] = json!("fixture-auth-profile");

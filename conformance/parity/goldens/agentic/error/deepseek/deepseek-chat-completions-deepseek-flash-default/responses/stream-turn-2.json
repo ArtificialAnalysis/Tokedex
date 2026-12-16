@@ -12,27 +12,27 @@
           "x-tokedex-provider": "deepseek"
         },
         "body": {
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "input": [
             {
               "role": "user",
-              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+              "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
             },
             {
               "type": "reasoning",
-              "id": "rs_tokedex_e68f0719c7824d49acb3e2912065b7cc",
+              "id": "rs_tokedex_6460edc77b3c441b8475ffd8b3067299",
               "status": "completed",
               "content": [
                 {
                   "type": "reasoning_text",
-                  "text": ""
+                  "text": "The user wants me to look up keys \"alpha\" and \"beta\". These are independent calls, so I should make them in the same block."
                 }
               ],
               "summary": []
             },
             {
               "type": "message",
-              "id": "msg_4c12308ab6f64e93a868bbe20fa968ed",
+              "id": "msg_7731295e61b043088bc7e915f6ea43ab",
               "role": "assistant",
               "status": "completed",
               "content": [
@@ -45,28 +45,28 @@
             },
             {
               "type": "function_call",
-              "id": "call_e16b04c878d64532820a125e80c3b6e0",
+              "id": "call_f513bc9ef8124f0986aa06cbd9b6657e",
               "status": "completed",
-              "call_id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+              "call_id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
               "name": "lookup",
               "arguments": "{\"key\": \"alpha\"}"
             },
             {
               "type": "function_call",
-              "id": "call_942be82285cb45fbb91789c0c5cba8dd",
+              "id": "call_fdbb347504354c418206de7e8436e35e",
               "status": "completed",
-              "call_id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+              "call_id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
               "name": "lookup",
               "arguments": "{\"key\": \"beta\"}"
             },
             {
               "type": "function_call_output",
-              "call_id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+              "call_id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
               "output": "Error: the lookup service is busy. Call lookup again with the same key."
             },
             {
               "type": "function_call_output",
-              "call_id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+              "call_id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
               "output": "Error: the lookup service is busy. Call lookup again with the same key."
             }
           ],
@@ -120,8 +120,8 @@
               "response": {
                 "id": "$identity-0",
                 "object": "response",
-                "created_at": 1795929818,
-                "model": "deepseek/deepseek-v4.1-flash-1017",
+                "created_at": 1797311501,
+                "model": "deepseek/deepseek-v4.1-flash-1214",
                 "status": "in_progress",
                 "output": []
               }
@@ -169,7 +169,7 @@
               "item_id": "rs_tokedex_00000000000000000000000000000001",
               "output_index": 0,
               "content_index": 0,
-              "delta": "Both"
+              "delta": "The"
             }
           },
           {
@@ -180,7 +180,7 @@
               "item_id": "rs_tokedex_00000000000000000000000000000001",
               "output_index": 0,
               "content_index": 0,
-              "delta": " erro"
+              "delta": " service"
             }
           },
           {
@@ -191,7 +191,7 @@
               "item_id": "rs_tokedex_00000000000000000000000000000001",
               "output_index": 0,
               "content_index": 0,
-              "delta": "red"
+              "delta": " is"
             }
           },
           {
@@ -202,7 +202,7 @@
               "item_id": "rs_tokedex_00000000000000000000000000000001",
               "output_index": 0,
               "content_index": 0,
-              "delta": ","
+              "delta": " busy"
             }
           },
           {
@@ -213,7 +213,7 @@
               "item_id": "rs_tokedex_00000000000000000000000000000001",
               "output_index": 0,
               "content_index": 0,
-              "delta": " ret"
+              "delta": " and"
             }
           },
           {
@@ -224,7 +224,7 @@
               "item_id": "rs_tokedex_00000000000000000000000000000001",
               "output_index": 0,
               "content_index": 0,
-              "delta": "ry"
+              "delta": " says"
             }
           },
           {
@@ -235,6 +235,149 @@
               "item_id": "rs_tokedex_00000000000000000000000000000001",
               "output_index": 0,
               "content_index": 0,
+              "delta": " to"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 10,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " call"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 11,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " again"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 12,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " with"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 13,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " the"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 14,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " same"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 15,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " key"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 16,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "."
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 17,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " Let"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 18,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " me"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 19,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " ret"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 20,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "ry"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 21,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": " both"
+            }
+          },
+          {
+            "event": "response.reasoning_text.delta",
+            "data": {
+              "type": "response.reasoning_text.delta",
+              "sequence_number": 22,
+              "item_id": "rs_tokedex_00000000000000000000000000000001",
+              "output_index": 0,
+              "content_index": 0,
               "delta": "."
             }
           },
@@ -242,24 +385,24 @@
             "event": "response.reasoning_text.done",
             "data": {
               "type": "response.reasoning_text.done",
-              "sequence_number": 10,
+              "sequence_number": 23,
               "item_id": "rs_tokedex_00000000000000000000000000000001",
               "output_index": 0,
               "content_index": 0,
-              "text": "Both errored, retry."
+              "text": "The service is busy and says to call again with the same key. Let me retry both."
             }
           },
           {
             "event": "response.content_part.done",
             "data": {
               "type": "response.content_part.done",
-              "sequence_number": 11,
+              "sequence_number": 24,
               "item_id": "rs_tokedex_00000000000000000000000000000001",
               "output_index": 0,
               "content_index": 0,
               "part": {
                 "type": "reasoning_text",
-                "text": "Both errored, retry."
+                "text": "The service is busy and says to call again with the same key. Let me retry both."
               }
             }
           },
@@ -267,7 +410,7 @@
             "event": "response.output_item.done",
             "data": {
               "type": "response.output_item.done",
-              "sequence_number": 12,
+              "sequence_number": 25,
               "output_index": 0,
               "item": {
                 "type": "reasoning",
@@ -276,7 +419,7 @@
                 "content": [
                   {
                     "type": "reasoning_text",
-                    "text": "Both errored, retry."
+                    "text": "The service is busy and says to call again with the same key. Let me retry both."
                   }
                 ],
                 "summary": []
@@ -287,13 +430,13 @@
             "event": "response.output_item.added",
             "data": {
               "type": "response.output_item.added",
-              "sequence_number": 13,
+              "sequence_number": 26,
               "output_index": 1,
               "item": {
                 "type": "function_call",
                 "id": "$identity-2",
                 "status": "in_progress",
-                "call_id": "call_00_cZO4po5NwwDxRXioxGBL7625",
+                "call_id": "call_00_sejc8jeunTPsDBsTjpLX6786",
                 "name": "lookup",
                 "arguments": ""
               }
@@ -303,7 +446,7 @@
             "event": "response.function_call_arguments.delta",
             "data": {
               "type": "response.function_call_arguments.delta",
-              "sequence_number": 14,
+              "sequence_number": 27,
               "item_id": "$identity-2",
               "output_index": 1,
               "delta": "{\""
@@ -313,7 +456,7 @@
             "event": "response.function_call_arguments.delta",
             "data": {
               "type": "response.function_call_arguments.delta",
-              "sequence_number": 15,
+              "sequence_number": 28,
               "item_id": "$identity-2",
               "output_index": 1,
               "delta": "key"
@@ -323,7 +466,7 @@
             "event": "response.function_call_arguments.delta",
             "data": {
               "type": "response.function_call_arguments.delta",
-              "sequence_number": 16,
+              "sequence_number": 29,
               "item_id": "$identity-2",
               "output_index": 1,
               "delta": "\""
@@ -333,7 +476,7 @@
             "event": "response.function_call_arguments.delta",
             "data": {
               "type": "response.function_call_arguments.delta",
-              "sequence_number": 17,
+              "sequence_number": 30,
               "item_id": "$identity-2",
               "output_index": 1,
               "delta": ": \""
@@ -343,7 +486,7 @@
             "event": "response.function_call_arguments.delta",
             "data": {
               "type": "response.function_call_arguments.delta",
-              "sequence_number": 18,
+              "sequence_number": 31,
               "item_id": "$identity-2",
               "output_index": 1,
               "delta": "alpha"
@@ -353,7 +496,7 @@
             "event": "response.function_call_arguments.delta",
             "data": {
               "type": "response.function_call_arguments.delta",
-              "sequence_number": 19,
+              "sequence_number": 32,
               "item_id": "$identity-2",
               "output_index": 1,
               "delta": "\""
@@ -363,7 +506,7 @@
             "event": "response.function_call_arguments.delta",
             "data": {
               "type": "response.function_call_arguments.delta",
-              "sequence_number": 20,
+              "sequence_number": 33,
               "item_id": "$identity-2",
               "output_index": 1,
               "delta": "}"
@@ -373,13 +516,13 @@
             "event": "response.output_item.added",
             "data": {
               "type": "response.output_item.added",
-              "sequence_number": 21,
+              "sequence_number": 34,
               "output_index": 2,
               "item": {
                 "type": "function_call",
                 "id": "$identity-3",
                 "status": "in_progress",
-                "call_id": "call_01_XuDkdHXqoS6r7sAgknVC4874",
+                "call_id": "call_01_unqXwoDGaTAoI0KiBp993010",
                 "name": "lookup",
                 "arguments": ""
               }
@@ -389,7 +532,7 @@
             "event": "response.function_call_arguments.delta",
             "data": {
               "type": "response.function_call_arguments.delta",
-              "sequence_number": 22,
+              "sequence_number": 35,
               "item_id": "$identity-3",
               "output_index": 2,
               "delta": "{\""
@@ -399,7 +542,7 @@
             "event": "response.function_call_arguments.delta",
             "data": {
               "type": "response.function_call_arguments.delta",
-              "sequence_number": 23,
+              "sequence_number": 36,
               "item_id": "$identity-3",
               "output_index": 2,
               "delta": "key"
@@ -409,7 +552,7 @@
             "event": "response.function_call_arguments.delta",
             "data": {
               "type": "response.function_call_arguments.delta",
-              "sequence_number": 24,
+              "sequence_number": 37,
               "item_id": "$identity-3",
               "output_index": 2,
               "delta": "\""
@@ -419,7 +562,7 @@
             "event": "response.function_call_arguments.delta",
             "data": {
               "type": "response.function_call_arguments.delta",
-              "sequence_number": 25,
+              "sequence_number": 38,
               "item_id": "$identity-3",
               "output_index": 2,
               "delta": ": \""
@@ -429,7 +572,7 @@
             "event": "response.function_call_arguments.delta",
             "data": {
               "type": "response.function_call_arguments.delta",
-              "sequence_number": 26,
+              "sequence_number": 39,
               "item_id": "$identity-3",
               "output_index": 2,
               "delta": "beta"
@@ -439,7 +582,7 @@
             "event": "response.function_call_arguments.delta",
             "data": {
               "type": "response.function_call_arguments.delta",
-              "sequence_number": 27,
+              "sequence_number": 40,
               "item_id": "$identity-3",
               "output_index": 2,
               "delta": "\""
@@ -449,7 +592,7 @@
             "event": "response.function_call_arguments.delta",
             "data": {
               "type": "response.function_call_arguments.delta",
-              "sequence_number": 28,
+              "sequence_number": 41,
               "item_id": "$identity-3",
               "output_index": 2,
               "delta": "}"
@@ -459,7 +602,7 @@
             "event": "response.function_call_arguments.done",
             "data": {
               "type": "response.function_call_arguments.done",
-              "sequence_number": 29,
+              "sequence_number": 42,
               "item_id": "$identity-2",
               "output_index": 1,
               "name": "lookup",
@@ -470,13 +613,13 @@
             "event": "response.output_item.done",
             "data": {
               "type": "response.output_item.done",
-              "sequence_number": 30,
+              "sequence_number": 43,
               "output_index": 1,
               "item": {
                 "type": "function_call",
                 "id": "$identity-2",
                 "status": "completed",
-                "call_id": "call_00_cZO4po5NwwDxRXioxGBL7625",
+                "call_id": "call_00_sejc8jeunTPsDBsTjpLX6786",
                 "name": "lookup",
                 "arguments": "{\"key\": \"alpha\"}"
               }
@@ -486,7 +629,7 @@
             "event": "response.function_call_arguments.done",
             "data": {
               "type": "response.function_call_arguments.done",
-              "sequence_number": 31,
+              "sequence_number": 44,
               "item_id": "$identity-3",
               "output_index": 2,
               "name": "lookup",
@@ -497,13 +640,13 @@
             "event": "response.output_item.done",
             "data": {
               "type": "response.output_item.done",
-              "sequence_number": 32,
+              "sequence_number": 45,
               "output_index": 2,
               "item": {
                 "type": "function_call",
                 "id": "$identity-3",
                 "status": "completed",
-                "call_id": "call_01_XuDkdHXqoS6r7sAgknVC4874",
+                "call_id": "call_01_unqXwoDGaTAoI0KiBp993010",
                 "name": "lookup",
                 "arguments": "{\"key\": \"beta\"}"
               }
@@ -513,13 +656,13 @@
             "event": "response.completed",
             "data": {
               "type": "response.completed",
-              "sequence_number": 33,
+              "sequence_number": 46,
               "response": {
                 "id": "$identity-0",
                 "object": "response",
-                "created_at": 1795929818,
+                "created_at": 1797311501,
                 "completed_at": 1767225600,
-                "model": "deepseek/deepseek-v4.1-flash-1017",
+                "model": "deepseek/deepseek-v4.1-flash-1214",
                 "status": "completed",
                 "output": [
                   {
@@ -529,7 +672,7 @@
                     "content": [
                       {
                         "type": "reasoning_text",
-                        "text": "Both errored, retry."
+                        "text": "The service is busy and says to call again with the same key. Let me retry both."
                       }
                     ],
                     "summary": []
@@ -538,7 +681,7 @@
                     "type": "function_call",
                     "id": "$identity-2",
                     "status": "completed",
-                    "call_id": "call_00_cZO4po5NwwDxRXioxGBL7625",
+                    "call_id": "call_00_sejc8jeunTPsDBsTjpLX6786",
                     "name": "lookup",
                     "arguments": "{\"key\": \"alpha\"}"
                   },
@@ -546,21 +689,21 @@
                     "type": "function_call",
                     "id": "$identity-3",
                     "status": "completed",
-                    "call_id": "call_01_XuDkdHXqoS6r7sAgknVC4874",
+                    "call_id": "call_01_unqXwoDGaTAoI0KiBp993010",
                     "name": "lookup",
                     "arguments": "{\"key\": \"beta\"}"
                   }
                 ],
                 "usage": {
-                  "input_tokens": 458,
-                  "output_tokens": 73,
-                  "total_tokens": 531,
+                  "input_tokens": 466,
+                  "output_tokens": 86,
+                  "total_tokens": 552,
                   "input_tokens_details": {
                     "cached_tokens": 256,
                     "cache_write_tokens": 0
                   },
                   "output_tokens_details": {
-                    "reasoning_tokens": 7
+                    "reasoning_tokens": 20
                   }
                 }
               }
@@ -579,15 +722,15 @@
         "messages": [
           {
             "role": "user",
-            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
           },
           {
             "role": "assistant",
             "content": "",
-            "reasoning_content": "",
+            "reasoning_content": "The user wants me to look up keys \"alpha\" and \"beta\". These are independent calls, so I should make them in the same block.",
             "tool_calls": [
               {
-                "id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                "id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
                 "type": "function",
                 "function": {
                   "name": "lookup",
@@ -595,7 +738,7 @@
                 }
               },
               {
-                "id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                "id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
                 "type": "function",
                 "function": {
                   "name": "lookup",
@@ -606,12 +749,12 @@
           },
           {
             "role": "tool",
-            "tool_call_id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+            "tool_call_id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
             "content": "Error: the lookup service is busy. Call lookup again with the same key."
           },
           {
             "role": "tool",
-            "tool_call_id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+            "tool_call_id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
             "content": "Error: the lookup service is busy. Call lookup again with the same key."
           }
         ],
@@ -640,7 +783,8 @@
               }
             }
           }
-        ]
+        ],
+        "reasoning_effort": "max"
       },
       "headers": {
         "content-type": "application/json"
@@ -656,9 +800,9 @@
     "result": [
       {
         "response": {
-          "created_at": 1795929818,
+          "created_at": 1797311501,
           "id": "$identity-0",
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "object": "response",
           "output": [],
           "status": "in_progress"
@@ -702,7 +846,7 @@
       },
       {
         "content_index": 0,
-        "delta": "Both",
+        "delta": "The",
         "item_id": "$identity-1",
         "output_index": 0,
         "sequence_number": 3,
@@ -710,7 +854,7 @@
       },
       {
         "content_index": 0,
-        "delta": " erro",
+        "delta": " service",
         "item_id": "$identity-1",
         "output_index": 0,
         "sequence_number": 4,
@@ -718,7 +862,7 @@
       },
       {
         "content_index": 0,
-        "delta": "red",
+        "delta": " is",
         "item_id": "$identity-1",
         "output_index": 0,
         "sequence_number": 5,
@@ -726,7 +870,7 @@
       },
       {
         "content_index": 0,
-        "delta": ",",
+        "delta": " busy",
         "item_id": "$identity-1",
         "output_index": 0,
         "sequence_number": 6,
@@ -734,7 +878,7 @@
       },
       {
         "content_index": 0,
-        "delta": " ret",
+        "delta": " and",
         "item_id": "$identity-1",
         "output_index": 0,
         "sequence_number": 7,
@@ -742,7 +886,7 @@
       },
       {
         "content_index": 0,
-        "delta": "ry",
+        "delta": " says",
         "item_id": "$identity-1",
         "output_index": 0,
         "sequence_number": 8,
@@ -750,7 +894,7 @@
       },
       {
         "content_index": 0,
-        "delta": ".",
+        "delta": " to",
         "item_id": "$identity-1",
         "output_index": 0,
         "sequence_number": 9,
@@ -758,10 +902,114 @@
       },
       {
         "content_index": 0,
+        "delta": " call",
         "item_id": "$identity-1",
         "output_index": 0,
         "sequence_number": 10,
-        "text": "Both errored, retry.",
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " again",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 11,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " with",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 12,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " the",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 13,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " same",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 14,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " key",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 15,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": ".",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 16,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " Let",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 17,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " me",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 18,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " ret",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 19,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": "ry",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 20,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": " both",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 21,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "delta": ".",
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 22,
+        "type": "response.reasoning_text.delta"
+      },
+      {
+        "content_index": 0,
+        "item_id": "$identity-1",
+        "output_index": 0,
+        "sequence_number": 23,
+        "text": "The service is busy and says to call again with the same key. Let me retry both.",
         "type": "response.reasoning_text.done"
       },
       {
@@ -769,17 +1017,17 @@
         "item_id": "$identity-1",
         "output_index": 0,
         "part": {
-          "text": "Both errored, retry.",
+          "text": "The service is busy and says to call again with the same key. Let me retry both.",
           "type": "reasoning_text"
         },
-        "sequence_number": 11,
+        "sequence_number": 24,
         "type": "response.content_part.done"
       },
       {
         "item": {
           "content": [
             {
-              "text": "Both errored, retry.",
+              "text": "The service is busy and says to call again with the same key. Let me retry both.",
               "type": "reasoning_text"
             }
           ],
@@ -789,131 +1037,131 @@
           "type": "reasoning"
         },
         "output_index": 0,
-        "sequence_number": 12,
+        "sequence_number": 25,
         "type": "response.output_item.done"
       },
       {
         "item": {
           "arguments": "",
-          "call_id": "call_00_cZO4po5NwwDxRXioxGBL7625",
+          "call_id": "call_00_sejc8jeunTPsDBsTjpLX6786",
           "id": "$identity-2",
           "name": "lookup",
           "status": "in_progress",
           "type": "function_call"
         },
         "output_index": 1,
-        "sequence_number": 13,
+        "sequence_number": 26,
         "type": "response.output_item.added"
       },
       {
         "delta": "{\"",
         "item_id": "$identity-2",
         "output_index": 1,
-        "sequence_number": 14,
+        "sequence_number": 27,
         "type": "response.function_call_arguments.delta"
       },
       {
         "delta": "key",
         "item_id": "$identity-2",
         "output_index": 1,
-        "sequence_number": 15,
+        "sequence_number": 28,
         "type": "response.function_call_arguments.delta"
       },
       {
         "delta": "\"",
         "item_id": "$identity-2",
         "output_index": 1,
-        "sequence_number": 16,
+        "sequence_number": 29,
         "type": "response.function_call_arguments.delta"
       },
       {
         "delta": ": \"",
         "item_id": "$identity-2",
         "output_index": 1,
-        "sequence_number": 17,
+        "sequence_number": 30,
         "type": "response.function_call_arguments.delta"
       },
       {
         "delta": "alpha",
         "item_id": "$identity-2",
         "output_index": 1,
-        "sequence_number": 18,
+        "sequence_number": 31,
         "type": "response.function_call_arguments.delta"
       },
       {
         "delta": "\"",
         "item_id": "$identity-2",
         "output_index": 1,
-        "sequence_number": 19,
+        "sequence_number": 32,
         "type": "response.function_call_arguments.delta"
       },
       {
         "delta": "}",
         "item_id": "$identity-2",
         "output_index": 1,
-        "sequence_number": 20,
+        "sequence_number": 33,
         "type": "response.function_call_arguments.delta"
       },
       {
         "item": {
           "arguments": "",
-          "call_id": "call_01_XuDkdHXqoS6r7sAgknVC4874",
+          "call_id": "call_01_unqXwoDGaTAoI0KiBp993010",
           "id": "$identity-3",
           "name": "lookup",
           "status": "in_progress",
           "type": "function_call"
         },
         "output_index": 2,
-        "sequence_number": 21,
+        "sequence_number": 34,
         "type": "response.output_item.added"
       },
       {
         "delta": "{\"",
         "item_id": "$identity-3",
         "output_index": 2,
-        "sequence_number": 22,
+        "sequence_number": 35,
         "type": "response.function_call_arguments.delta"
       },
       {
         "delta": "key",
         "item_id": "$identity-3",
         "output_index": 2,
-        "sequence_number": 23,
+        "sequence_number": 36,
         "type": "response.function_call_arguments.delta"
       },
       {
         "delta": "\"",
         "item_id": "$identity-3",
         "output_index": 2,
-        "sequence_number": 24,
+        "sequence_number": 37,
         "type": "response.function_call_arguments.delta"
       },
       {
         "delta": ": \"",
         "item_id": "$identity-3",
         "output_index": 2,
-        "sequence_number": 25,
+        "sequence_number": 38,
         "type": "response.function_call_arguments.delta"
       },
       {
         "delta": "beta",
         "item_id": "$identity-3",
         "output_index": 2,
-        "sequence_number": 26,
+        "sequence_number": 39,
         "type": "response.function_call_arguments.delta"
       },
       {
         "delta": "\"",
         "item_id": "$identity-3",
         "output_index": 2,
-        "sequence_number": 27,
+        "sequence_number": 40,
         "type": "response.function_call_arguments.delta"
       },
       {
         "delta": "}",
         "item_id": "$identity-3",
         "output_index": 2,
-        "sequence_number": 28,
+        "sequence_number": 41,
         "type": "response.function_call_arguments.delta"
       },
       {
@@ -921,20 +1169,20 @@
         "item_id": "$identity-2",
         "name": "lookup",
         "output_index": 1,
-        "sequence_number": 29,
+        "sequence_number": 42,
         "type": "response.function_call_arguments.done"
       },
       {
         "item": {
           "arguments": "{\"key\": \"alpha\"}",
-          "call_id": "call_00_cZO4po5NwwDxRXioxGBL7625",
+          "call_id": "call_00_sejc8jeunTPsDBsTjpLX6786",
           "id": "$identity-2",
           "name": "lookup",
           "status": "completed",
           "type": "function_call"
         },
         "output_index": 1,
-        "sequence_number": 30,
+        "sequence_number": 43,
         "type": "response.output_item.done"
       },
       {
@@ -942,34 +1190,34 @@
         "item_id": "$identity-3",
         "name": "lookup",
         "output_index": 2,
-        "sequence_number": 31,
+        "sequence_number": 44,
         "type": "response.function_call_arguments.done"
       },
       {
         "item": {
           "arguments": "{\"key\": \"beta\"}",
-          "call_id": "call_01_XuDkdHXqoS6r7sAgknVC4874",
+          "call_id": "call_01_unqXwoDGaTAoI0KiBp993010",
           "id": "$identity-3",
           "name": "lookup",
           "status": "completed",
           "type": "function_call"
         },
         "output_index": 2,
-        "sequence_number": 32,
+        "sequence_number": 45,
         "type": "response.output_item.done"
       },
       {
         "response": {
           "completed_at": "$clock",
-          "created_at": 1795929818,
+          "created_at": 1797311501,
           "id": "$identity-0",
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "object": "response",
           "output": [
             {
               "content": [
                 {
-                  "text": "Both errored, retry.",
+                  "text": "The service is busy and says to call again with the same key. Let me retry both.",
                   "type": "reasoning_text"
                 }
               ],
@@ -980,7 +1228,7 @@
             },
             {
               "arguments": "{\"key\": \"alpha\"}",
-              "call_id": "call_00_cZO4po5NwwDxRXioxGBL7625",
+              "call_id": "call_00_sejc8jeunTPsDBsTjpLX6786",
               "id": "$identity-2",
               "name": "lookup",
               "status": "completed",
@@ -988,7 +1236,7 @@
             },
             {
               "arguments": "{\"key\": \"beta\"}",
-              "call_id": "call_01_XuDkdHXqoS6r7sAgknVC4874",
+              "call_id": "call_01_unqXwoDGaTAoI0KiBp993010",
               "id": "$identity-3",
               "name": "lookup",
               "status": "completed",
@@ -997,22 +1245,22 @@
           ],
           "status": "completed",
           "usage": {
-            "input_tokens": 458,
+            "input_tokens": 466,
             "input_tokens_details": {
               "cache_write_tokens": 0,
               "cached_tokens": 256
             },
-            "output_tokens": 73,
+            "output_tokens": 86,
             "output_tokens_details": {
-              "reasoning_tokens": 7
+              "reasoning_tokens": 20
             },
-            "total_tokens": 531
+            "total_tokens": 552
           }
         },
-        "sequence_number": 33,
+        "sequence_number": 46,
         "type": "response.completed"
       }
     ]
   },
-  "caseDigest": "23db133ebfd446c5f4dafd38bc0c496d1ef815731bd7a0e6c22322f5973c5176"
+  "caseDigest": "e4788170ba3f105fe3ff7d19ea1acc43984d795d131ebf2daa0c7a0a55186bb2"
 }

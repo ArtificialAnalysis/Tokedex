@@ -19,6 +19,9 @@ export const MessagesWireSchema = z.strictObject({
   toolChoice: z.enum(['ignored', 'refused', 'unsupported']).optional(),
   parallelToolUse: z.literal('ignored').optional(),
   stopSequences: z.literal('ignored').optional(),
+  // Refused: the host refuses a thinking budget beside an output effort, so
+  // the pair is sent as adaptive thinking at that effort and the loss reported.
+  budgetWithEffort: z.literal('refused').optional(),
 });
 export type MessagesWire = z.infer<typeof MessagesWireSchema>;
 /** A native block on any Messages adapter: the members of the native union that carry `messagesWire`. */
@@ -33,6 +36,7 @@ const rules = [
   { capability: 'toolChoice', lacking: 'ignored', clientDialectIds: EVERY_DIALECT, degradationId: 'forward-unhonoured-required-choice' },
   { capability: 'parallelToolUse', lacking: 'ignored', clientDialectIds: EVERY_DIALECT, degradationId: 'forward-unhonoured-parallel-false' },
   { capability: 'stopSequences', lacking: 'ignored', clientDialectIds: EVERY_DIALECT, degradationId: 'forward-unhonoured-stop-sequences' },
+  { capability: 'budgetWithEffort', lacking: 'refused', clientDialectIds: ['anthropic.messages'], degradationId: 'omit-thinking-budget-beside-effort' },
 ] as const;
 
 function messagesNative<const AdapterId extends string>(adapterId: AdapterId) {

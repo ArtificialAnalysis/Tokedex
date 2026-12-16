@@ -189,6 +189,50 @@
       },
       "status": 200
     },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nThe user instructed a single, minimal operation:\n- Call `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` in the **reason** field and an **empty paths array** (since the command modifies no files).\n- The user's message also contained a large amount of harmless padding text (\"context-filler-731\" repeated many times) that was to be retained/ignored — it had no semantic meaning.\n\n### 2. Progress Made\n- **Tool call made (complete):** `exec_command` invoked once with `cmd: \"printf AA_MATRIX_TOOL_731\"`.\n- **Tool output received (complete):** The output was exactly `AA_MATRIX_TOOL_731`.\n- **No files** were created, modified, or read. No other tools were used.\n\n### 3. Current State\n- The `exec_command` step is finished and satisfied the \"exactly once\" constraint.\n- The only remaining action is the final `finish` tool call.\n\n### 4. Next Steps\n- Call the `finish` tool with:\n  - `reason`: a brief explanation that includes the string `AA_MATRIX_TOOL_731` (e.g., \"Executed `printf AA_MATRIX_TOOL_731`, output: AA_MATRIX_TOOL_731. Command changed no files.\")\n  - `paths`: `[]` (empty array — no files were created or modified)\n\n### 5. Important Context\n- **Do not call `exec_command` again** — the task specified exactly one invocation, which has already occurred.\n- The `paths` field in `finish` must be an empty array; directories must not be included, and no files exist to report.\n- The filler text in the prompt is irrelevant and requires no action.\n- The task is effectively complete pending only the `finish` call.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_cf0ceca8850440ee",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "image_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0,
+            "text_tokens": 0,
+            "video_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
     "minimax/minimax-m3.1-flash": {
       "body": {
         "choices": [

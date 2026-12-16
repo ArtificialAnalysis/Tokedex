@@ -285,9 +285,10 @@ impl CompiledEngine {
         let group_default = target.group["operation"]["defaultReasoningEffort"]
             .as_str()
             .filter(|effort| {
-                operation["hostDefaultReasoningEffort"]
-                    .as_str()
-                    .is_some_and(|host| host != *effort)
+                (target.group["operation"]["alwaysSendDefaultReasoningEffort"] == true
+                    || operation["hostDefaultReasoningEffort"]
+                        .as_str()
+                        .is_some_and(|host| host != *effort))
                     && target.ranked_effort.send.is_none()
                     && crate::strategy::omits_reasoning_control(request)
             });

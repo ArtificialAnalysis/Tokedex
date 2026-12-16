@@ -18,7 +18,12 @@ import type { MatrixCell } from "../matrix/cells.ts";
 
 type Cell = Pick<
   MatrixCell,
-  "client" | "scenario" | "protocol" | "fidelity" | "reasoningToolEffort"
+  | "client"
+  | "scenario"
+  | "protocol"
+  | "fidelity"
+  | "reasoningToolEffort"
+  | "reasoningToolAutoChoice"
 >;
 
 const SHELL_TOOL = Object.freeze({
@@ -58,13 +63,15 @@ function forcedToolChoice(cell: Cell, key: string) {
   // Chat recording does.
   if (cell.client === "copilot-cli" && key === "agent-summarize")
     return "none" as const;
-  // The curl tool turn forces the first call (scenarios/reasoning-tool.ts).
+  // Match the first turn in scenarios/reasoning-tool.ts.
   if (
     cell.client === "curl" &&
     cell.scenario === "agent-tool-turn" &&
     key === "agent-tool"
   )
-    return "required" as const;
+    return cell.reasoningToolAutoChoice
+      ? ("auto" as const)
+      : ("required" as const);
   return undefined;
 }
 

@@ -10,6 +10,7 @@ export function reasoningToolExpectation(
   reasoningEffort?: string,
 ) {
   return {
+    autoChoice: cell.reasoningToolAutoChoice,
     allowAbsentReasoning:
       cell.reasoningToolAllowAbsentReasoning === true &&
       !(cell.reasoningToolEffort ?? reasoningEffort) &&
@@ -23,7 +24,7 @@ export function reasoningToolExpectation(
 export async function reasoningToolTurn(
   model: string,
   request: (body: Record<string, unknown>) => Promise<Record<string, unknown>>,
-  expectation: { allowAbsentReasoning?: boolean } = {},
+  expectation: { allowAbsentReasoning?: boolean; autoChoice?: boolean } = {},
 ) {
   const messages: Record<string, unknown>[] = [
     { role: "user", content: toolPrompt() },
@@ -46,7 +47,10 @@ export async function reasoningToolTurn(
     },
   ];
   const body = { model, messages, tools, stream: false };
-  const first = await request({ ...body, tool_choice: "required" });
+  const first = await request({
+    ...body,
+    tool_choice: expectation.autoChoice ? "auto" : "required",
+  });
   const choices = first.choices;
   const choice = Array.isArray(choices) ? choices[0] : undefined;
   const assistant = isRecord(choice) ? choice.message : undefined;

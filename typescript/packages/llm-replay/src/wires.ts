@@ -437,6 +437,8 @@ const PROVIDER_WIRES: readonly ProviderWireEntry[] = Object.freeze([
   bearerJsonWire("makora", "MAKORA_API_KEY", "https://inference.makora.com", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("crusoe", "CRUSOE_API_KEY", "https://managed-inference-api-proxy.crusoecloud.com", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("alibaba", "DASHSCOPE_API_KEY", "https://dashscope-intl.aliyuncs.com", "/compatible-mode/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
+  // And on the Anthropic Messages wire, under /apps/anthropic, with the same bearer key.
+  bearerMessagesWire("alibaba", "DASHSCOPE_API_KEY", "https://dashscope-intl.aliyuncs.com", "/apps/anthropic/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   bearerJsonWire("bitdeer", "BITDEER_API_KEY", "https://api-inference.bitdeer.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("cerebras", "CEREBRAS_API_KEY", "https://api.cerebras.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("celeris", "CELERIS_API_KEY", "https://inference.celeris.ai", "/celeris-1/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),

@@ -28,6 +28,7 @@ import {
   decodeCompiledAnthropicRequest,
   encodeCompiledAnthropicResponse,
   rehydrateCompiledAnthropicRequest as rehydrateWithRecord,
+  withCompiledAnthropicDefaultEffort,
   type NativeRequestAssociation,
 } from './compiled-native.js';
 import type { AnthropicMessagesWire } from './messages-wire.js';
@@ -865,6 +866,34 @@ describe('the Anthropic wire record, not the model spelling, decides encoding', 
 
 
 
+  it('replays a budget beside an effort as adaptive thinking at the effort to a host that refuses the pair, and reports the budget', () => {
+    const takesPair: AnthropicMessagesWire = { ...reviewedMessagesWire(HAIKU), adaptiveThinking: 'accepted', outputEffort: 'accepted' };
+    const refusesPair: AnthropicMessagesWire = { ...takesPair, budgetWithEffort: 'refused' };
+    const base = { max_tokens: 32_000, messages: [{ role: 'user', content: 'Hi' }] };
+    const pair = { ...base, thinking: { type: 'enabled', budget_tokens: 1024 }, output_config: { effort: 'high' } };
+    const refused = replay(RENAMED, refusesPair, pair);
+    assert.deepEqual(refused.body(), { ...base, model: RENAMED, thinking: { type: 'adaptive' }, output_config: { effort: 'high' } });
+    assert.deepEqual(refused.report.degradations.map((entry) => [entry.code, entry.path, entry.action]), [
+      ['provider.degradation.anthropic.thinking_budget_omitted', '$.reasoning.mode', 'omit'],
+    ]);
+    const preserved = { ...decodeCompiledAnthropicRequest({ ...pair, model: 'claude-haiku-4-5' }, association), model: RENAMED };
+    assert.equal(analyzeWithRecord(preserved, ANTHROPIC_MESSAGES_PROFILE, 'strict', refusesPair).fidelity, 'unsupported');
+    // A host that takes the pair gets it as sent.
+    const taken = replay(RENAMED, takesPair, pair);
+    assert.deepEqual(taken.body(), without(pair, RENAMED));
+    assert.deepEqual(taken.report.degradations, []);
+    // A budget alone, an effort alone and adaptive thinking at an effort go out as sent, unreported.
+    for (const body of [
+      { ...base, thinking: { type: 'enabled', budget_tokens: 1024 } },
+      { ...base, output_config: { effort: 'high' } },
+      { ...base, thinking: { type: 'adaptive' }, output_config: { effort: 'high' } },
+    ]) {
+      const alone = replay(RENAMED, refusesPair, body);
+      assert.deepEqual(alone.body(), without(body, RENAMED), JSON.stringify(body));
+      assert.deepEqual(alone.report.degradations, [], JSON.stringify(body));
+    }
+  });
+
   it('refuses before dispatch a request that needs a decision no record was supplied for', () => {
     const refused = (body: Record<string, unknown>, path: string) => {
       const unknown = replay(HAIKU, undefined, body);
@@ -979,5 +1008,56 @@ describe('compiled native per-message output effort', () => {
       { when: { canonicalPath: '$.publicDialect.anthropicBeta' }, action: 'omit', resultContract: { reportCode: 'provider.degradation.google.public_beta_omitted' } },
       { when: { canonicalPath: '$.promptCacheBreakpoint' }, action: 'omit', resultContract: { reportCode: 'provider.degradation.google.cache_control_omitted' } },
     ] }), /per-message effort on a cross-dialect Group/);
+  });
+});
+
+
+describe('a Group default effort on a preserved native request', () => {
+  const association = { clientDialectId: 'anthropic.messages', requestContractId: 'anthropic.messages.request.v2' } as const;
+  const plain = { model: 'claude-fable-5-1', max_tokens: 64, messages: [{ role: 'user', content: 'hello' }] };
+  it('states the effort in the replayed body and the canonical request, as a caller naming it would', () => {
+    for (const effort of ['low', 'xhigh', 'max'] as const) {
+      const request = decodeCompiledAnthropicRequest(plain, association);
+      const stated = withCompiledAnthropicDefaultEffort(request, effort);
+      const named = decodeCompiledAnthropicRequest({ ...plain, output_config: { effort } }, association);
+      assert.deepEqual(stated, named);
+      assert.deepEqual(rehydrateCompiledAnthropicRequest(stated, association, plain.model), { ...plain, output_config: { effort } });
+      // The request it was derived from still replays as its caller sent it.
+      assert.deepEqual(rehydrateCompiledAnthropicRequest(request, association, plain.model), plain);
+      assert.throws(() => rehydrateCompiledAnthropicRequest({ ...stated, reasoning: { effort: effort === 'max' ? 'low' : 'max' } }, association, plain.model), /integrity/);
+    }
+    // An output format is not a reasoning control: the effort joins it.
+    const format = { type: 'json_schema', schema: { type: 'object', properties: { ready: { type: 'boolean' } }, required: ['ready'], additionalProperties: false } };
+    const formatted = { ...plain, output_config: { format } };
+    const stated = withCompiledAnthropicDefaultEffort(decodeCompiledAnthropicRequest(formatted, association), 'xhigh');
+    assert.deepEqual(stated, decodeCompiledAnthropicRequest({ ...plain, output_config: { format, effort: 'xhigh' } }, association));
+    assert.deepEqual(rehydrateCompiledAnthropicRequest(stated, association, plain.model), { ...plain, output_config: { format, effort: 'xhigh' } });
+    // An empty output_config names no effort either.
+    const empty = withCompiledAnthropicDefaultEffort(decodeCompiledAnthropicRequest({ ...plain, output_config: {} }, association), 'xhigh');
+    assert.deepEqual(rehydrateCompiledAnthropicRequest(empty, association, plain.model), { ...plain, output_config: { effort: 'xhigh' } });
+  });
+  it('leaves a body with any thinking, output effort, fallback or credit control as its caller sent it', () => {
+    const headers = new Headers({ 'anthropic-beta': 'mid-conversation-output-config-2026-07-01' });
+    for (const [fields, path] of [
+      [{ thinking: { type: 'adaptive' } }, '$.thinking'],
+      [{ thinking: { type: 'enabled', budget_tokens: 1024 } }, '$.thinking'],
+      [{ thinking: { type: 'disabled' } }, '$.thinking'],
+      [{ output_config: { effort: 'low' } }, '$.output_config'],
+      [{ output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object' } } } }, '$.output_config'],
+      [{ fallbacks: [{ model: 'claude-opus-5' }] }, '$.fallbacks'],
+      [{ fallbacks: 'default' }, '$.fallbacks'],
+      [{ fallback_credit_token: { token: 'credit-sentinel' } }, '$.fallback_credit_token'],
+      [{ messages: [...plain.messages, { role: 'system', content: [], output_config: { effort: 'low' } }] }, '$.messages'],
+    ] as const) {
+      const body = { ...plain, ...fields };
+      const request = decodeCompiledAnthropicRequest(body, association, headers);
+      assert.throws(() => withCompiledAnthropicDefaultEffort(request, 'xhigh'), (error: unknown) => error instanceof FidelityError && error.issues[0]?.path === path, path);
+      assert.deepEqual(rehydrateCompiledAnthropicRequest(request, association, plain.model), body, path);
+    }
+  });
+  it('states only an effort the native grammar carries, and only on a request this codec preserved', () => {
+    const request = decodeCompiledAnthropicRequest(plain, association);
+    for (const effort of ['none', 'minimal', 2] as const) assert.throws(() => withCompiledAnthropicDefaultEffort(request, effort), /reasoning or fallback controls/);
+    assert.throws(() => withCompiledAnthropicDefaultEffort({ model: plain.model, input: 'hello' }, 'high'), /preservation integrity/);
   });
 });

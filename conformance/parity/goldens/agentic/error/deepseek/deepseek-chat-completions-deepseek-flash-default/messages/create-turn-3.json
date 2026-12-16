@@ -12,22 +12,26 @@
           "x-tokedex-provider": "deepseek"
         },
         "body": {
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "messages": [
             {
               "role": "user",
-              "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+              "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
             },
             {
               "role": "assistant",
               "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "The user wants me to look up keys \"alpha\" and \"beta\". These are independent calls, so I should make them in the same block."
+                },
                 {
                   "type": "text",
                   "text": ""
                 },
                 {
                   "type": "tool_use",
-                  "id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                  "id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
                   "name": "lookup",
                   "input": {
                     "key": "alpha"
@@ -35,7 +39,7 @@
                 },
                 {
                   "type": "tool_use",
-                  "id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                  "id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
                   "name": "lookup",
                   "input": {
                     "key": "beta"
@@ -48,13 +52,13 @@
               "content": [
                 {
                   "type": "tool_result",
-                  "tool_use_id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                  "tool_use_id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
                   "content": "Error: the lookup service is busy. Call lookup again with the same key.",
                   "is_error": true
                 },
                 {
                   "type": "tool_result",
-                  "tool_use_id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                  "tool_use_id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
                   "content": "Error: the lookup service is busy. Call lookup again with the same key.",
                   "is_error": true
                 }
@@ -65,15 +69,15 @@
               "content": [
                 {
                   "type": "thinking",
-                  "thinking": "Both errored, told to retry with same key. Retry."
+                  "thinking": "The service says to retry with the same key. Let me retry both."
                 },
                 {
                   "type": "text",
-                  "text": ""
+                  "text": "Both lookups returned a \"service is busy\" error asking me to retry with the same key, so I'll try again."
                 },
                 {
                   "type": "tool_use",
-                  "id": "call_00_4EwMGC0g0vAM71r9ZM9h5985",
+                  "id": "call_00_4GcajqayPXheTk5WC4Ua9541",
                   "name": "lookup",
                   "input": {
                     "key": "alpha"
@@ -81,7 +85,7 @@
                 },
                 {
                   "type": "tool_use",
-                  "id": "call_01_xHkKBcZhIHbFIJnGAxQ19575",
+                  "id": "call_01_baZaUWbMZrO0HRySC05s5401",
                   "name": "lookup",
                   "input": {
                     "key": "beta"
@@ -94,13 +98,13 @@
               "content": [
                 {
                   "type": "tool_result",
-                  "tool_use_id": "call_00_4EwMGC0g0vAM71r9ZM9h5985",
-                  "content": "A23CB 52"
+                  "tool_use_id": "call_00_4GcajqayPXheTk5WC4Ua9541",
+                  "content": "AspenHeron 52"
                 },
                 {
                   "type": "tool_result",
-                  "tool_use_id": "call_01_xHkKBcZhIHbFIJnGAxQ19575",
-                  "content": "B68E5 26"
+                  "tool_use_id": "call_01_baZaUWbMZrO0HRySC05s5401",
+                  "content": "BasilSwan 26"
                 }
               ]
             }
@@ -132,7 +136,7 @@
           "content-type": "application/json; charset=UTF-8",
           "x-tokedex-deployment": "deepseek-chat-completions--deepseek-flash--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"lossless_transform\",\"issues\":[{\"code\":\"provider.openai.tool_error_flag_inlined\",\"path\":\"$.input[4].isError\",\"feature\":\"tool-result error flag\",\"fidelity\":\"lossless_transform\",\"reason\":\"Chat Completions tool messages have no error flag, so 2 failed tool results are sent with \\\"Error: \\\" before the result.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"deepseek:openai-chat\"}",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"lossless_transform\",\"issues\":[{\"code\":\"provider.openai.tool_error_flag_inlined\",\"path\":\"$.input[5].isError\",\"feature\":\"tool-result error flag\",\"fidelity\":\"lossless_transform\",\"reason\":\"Chat Completions tool messages have no error flag, so 2 failed tool results are sent with \\\"Error: \\\" before the result.\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"deepseek:openai-chat\"}",
           "x-tokedex-model": "deepseek-flash",
           "x-tokedex-provider": "deepseek",
           "x-tokedex-strategy": "routing.ordered.v1"
@@ -141,18 +145,18 @@
           "id": "$identity-0",
           "type": "message",
           "role": "assistant",
-          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
           "content": [
             {
               "type": "text",
-              "text": "A23CB 52-B68E5 26"
+              "text": "Retried and both succeeded:\n\n- **alpha**: AspenHeron 52\n- **beta**: BasilSwan 26\n\n(The first attempt hit a transient \"service is busy\" error.)"
             }
           ],
           "stop_reason": "end_turn",
           "stop_sequence": null,
           "usage": {
-            "input_tokens": 185,
-            "output_tokens": 12,
+            "input_tokens": 223,
+            "output_tokens": 41,
             "cache_read_input_tokens": 384,
             "output_tokens_details": {
               "thinking_tokens": 0
@@ -171,14 +175,15 @@
         "messages": [
           {
             "role": "user",
-            "content": "Call the lookup tool for the key \"alpha\" and for the key \"beta\" (both at once or one after the other). Then reply with the two values joined by a hyphen, and nothing else."
+            "content": "Use the lookup tool for these keys: alpha, beta. After the lookups, reply briefly."
           },
           {
             "role": "assistant",
             "content": "",
+            "reasoning_content": "The user wants me to look up keys \"alpha\" and \"beta\". These are independent calls, so I should make them in the same block.",
             "tool_calls": [
               {
-                "id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+                "id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
                 "type": "function",
                 "function": {
                   "name": "lookup",
@@ -186,7 +191,7 @@
                 }
               },
               {
-                "id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+                "id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
                 "type": "function",
                 "function": {
                   "name": "lookup",
@@ -197,21 +202,21 @@
           },
           {
             "role": "tool",
-            "tool_call_id": "call_00_ET_ecrgf7yzcFz0f4wnQ56q9268",
+            "tool_call_id": "call_00_EN5JheqAIhr2C9E0YCSp6891",
             "content": "Error: Error: the lookup service is busy. Call lookup again with the same key."
           },
           {
             "role": "tool",
-            "tool_call_id": "call_01_ET_A3t1PX4cIZeWTfpPZiyR2160",
+            "tool_call_id": "call_01_QszgFeiDxt1ct33rMa6Z1151",
             "content": "Error: Error: the lookup service is busy. Call lookup again with the same key."
           },
           {
             "role": "assistant",
-            "content": "",
-            "reasoning_content": "Both errored, told to retry with same key. Retry.",
+            "content": "Both lookups returned a \"service is busy\" error asking me to retry with the same key, so I'll try again.",
+            "reasoning_content": "The service says to retry with the same key. Let me retry both.",
             "tool_calls": [
               {
-                "id": "call_00_4EwMGC0g0vAM71r9ZM9h5985",
+                "id": "call_00_4GcajqayPXheTk5WC4Ua9541",
                 "type": "function",
                 "function": {
                   "name": "lookup",
@@ -219,7 +224,7 @@
                 }
               },
               {
-                "id": "call_01_xHkKBcZhIHbFIJnGAxQ19575",
+                "id": "call_01_baZaUWbMZrO0HRySC05s5401",
                 "type": "function",
                 "function": {
                   "name": "lookup",
@@ -230,13 +235,13 @@
           },
           {
             "role": "tool",
-            "tool_call_id": "call_00_4EwMGC0g0vAM71r9ZM9h5985",
-            "content": "A23CB 52"
+            "tool_call_id": "call_00_4GcajqayPXheTk5WC4Ua9541",
+            "content": "AspenHeron 52"
           },
           {
             "role": "tool",
-            "tool_call_id": "call_01_xHkKBcZhIHbFIJnGAxQ19575",
-            "content": "B68E5 26"
+            "tool_call_id": "call_01_baZaUWbMZrO0HRySC05s5401",
+            "content": "BasilSwan 26"
           }
         ],
         "max_tokens": 2048,
@@ -261,6 +266,7 @@
             }
           }
         ],
+        "reasoning_effort": "max",
         "stream": false
       },
       "headers": {
@@ -277,25 +283,25 @@
     "result": {
       "content": [
         {
-          "text": "A23CB 52-B68E5 26",
+          "text": "Retried and both succeeded:\n\n- **alpha**: AspenHeron 52\n- **beta**: BasilSwan 26\n\n(The first attempt hit a transient \"service is busy\" error.)",
           "type": "text"
         }
       ],
       "id": "$identity-0",
-      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
       "role": "assistant",
       "stop_reason": "end_turn",
       "stop_sequence": null,
       "type": "message",
       "usage": {
         "cache_read_input_tokens": 384,
-        "input_tokens": 185,
-        "output_tokens": 12,
+        "input_tokens": 223,
+        "output_tokens": 41,
         "output_tokens_details": {
           "thinking_tokens": 0
         }
       }
     }
   },
-  "caseDigest": "285781c6fa56c50aca692ccb83cd893ef048ed4c889393623ab4bbf2b8e4fc19"
+  "caseDigest": "98ee3cde0e5af84932aeedebf97b9cc89e4604a6fddf887f1da9a01a3589b191"
 }

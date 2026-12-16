@@ -284,6 +284,11 @@ async def test_catalogue_native_routes_use_configured_auth_and_limits() -> None:
             # auth and limits.
             and not deployments[entry["deploymentIds"][0]].get("slots")
             and not deployments[entry["deploymentIds"][0]].get("slotResolverRefs")
+            # Another maker's Messages host may authenticate another way.
+            and (
+                dialect != "anthropic.messages"
+                or deployments[entry["deploymentIds"][0]]["providerId"] == "anthropic"
+            )
         )
         deployment = deployments[group["deploymentIds"][0]]
         credential_name = deployment["credentialResolverRef"]["reference"]
