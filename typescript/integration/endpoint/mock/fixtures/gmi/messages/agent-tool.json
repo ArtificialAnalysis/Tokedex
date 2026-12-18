@@ -1,0 +1,42 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "gmi",
+  "responses": {
+    "zai-org/GLM-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:9d926202ad7f65cf0",
+            "thinking": "I need execute exactly once command. Then finish with reason containing token, empty paths. Should comply. Tool exec description run only printf exact. I'll call.",
+            "type": "thinking"
+          },
+          {
+            "id": "call_091a680d43d948a99dc5a521",
+            "input": {
+              "cmd": "printf AA_MATRIX_TOOL_731"
+            },
+            "name": "exec_command",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_9d926202ad7f65cf",
+        "model": "zai-org/GLM-5.4",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "type": "message",
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 33
+          }
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

@@ -1520,15 +1520,21 @@ impl MessagesRequestSnapshot {
         stream: bool,
         origin: MessagesThinkingOrigin,
         messages_wire: Option<&Value>,
+        stop_emulated: bool,
     ) -> Result<Option<Value>, RouterError> {
-        fn semantic(mut value: Value) -> Value {
+        // Admission takes away stop sequences the engine applies itself, and
+        // the restored body leaves them out.
+        let semantic = |mut value: Value| {
             if let Some(object) = value.as_object_mut() {
                 for key in ["model", "stream", "store", "fidelity"] {
                     object.remove(key);
                 }
+                if stop_emulated {
+                    object.remove("stop");
+                }
             }
             value
-        }
+        };
         let mut expected = semantic(serial(&self.request)?);
         let actual = semantic(admitted.clone());
         if expected.get("maxOutputTokens").is_none()
@@ -1551,6 +1557,9 @@ impl MessagesRequestSnapshot {
             return Ok(None);
         }
         let mut body = self.body.clone();
+        if stop_emulated && let Some(object) = body.as_object_mut() {
+            object.remove("stop_sequences");
+        }
         if let Some(effort) = stated {
             // Indexing a missing or null output_config makes it an object.
             body["output_config"]["effort"] = effort;

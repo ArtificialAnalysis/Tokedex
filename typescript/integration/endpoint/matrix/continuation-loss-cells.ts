@@ -20,6 +20,7 @@ export type ContinuationLossStateAuthority = {
   }[];
   readonly deployments: readonly {
     readonly deploymentId: string;
+    readonly providerId: string;
     readonly providerTenantId: string;
     readonly credentialResolverRef: unknown;
   }[];
@@ -34,7 +35,9 @@ const STATE_DIALECTS = Object.freeze([
 /**
  * The models whose signed thinking survives a lost continuation: listed on
  * every client dialect onto Anthropic Messages, with signed reasoning state,
- * and every member of their Groups on one credential. The engine refuses a
+ * and every member of their Groups on one credential of Anthropic's own host:
+ * a replay leaves the cloud hosts unready, so a model served only there could
+ * seed no lease. The engine refuses a
  * strict signed continuation whose router-held state is gone when a Group
  * could send it to another credential, so a host joining a model's Group
  * (another Claude host) moves the thinking cells to the next such model. The
@@ -51,6 +54,11 @@ export function continuationLossStateModels(
         deployment.credentialResolverRef,
       ]),
     ]),
+  );
+  const anthropic = new Set(
+    compiled.deployments
+      .filter(({ providerId }) => providerId === "anthropic")
+      .map(({ deploymentId }) => deploymentId),
   );
   const listed = compiled.deploymentGroups.filter(
     (group) =>
@@ -76,6 +84,7 @@ export function continuationLossStateModels(
         (group) => group.operation.providerDialectId === "anthropic.messages",
       ) &&
       messages!.capabilities.includes("reasoning.signed-state") &&
+      members.every((id) => anthropic.has(id)) &&
       new Set(members.map((id) => credential.get(id) ?? id)).size === 1
     );
   };

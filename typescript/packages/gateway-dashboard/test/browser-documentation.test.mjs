@@ -129,7 +129,12 @@ test('a page in views shows one view at a time and remembers each choice across 
   assert.ok(await prose.locator('pre').filter({ hasText: '/control/v1/budgets' }).count() > 0);
   await openGuide(page, 'quickstart', 'Gateway quickstart');
   assert.equal(await bar.getByRole('radiogroup', { name: 'Run with', exact: true }).getByRole('radio', { checked: true }).textContent(), 'Docker');
-  assert.match(await prose.locator('pre').first().textContent(), /docker compose up/);
+  assert.match(await prose.locator('pre').first().textContent(), /^docker context inspect /);
+  assert.equal(await prose.locator('pre').filter({ hasText: 'docker run --rm --name tokedex-gateway' }).count(), 1);
+  await bar.getByRole('radio', { name: 'npm', exact: true }).click();
+  await page.reload();
+  await prose.getByText('npx @tokedex/cli gateway run', { exact: true }).waitFor();
+  assert.equal(await bar.getByRole('radio', { checked: true }).textContent(), 'npm');
   await openGuide(page, 'budgets', 'Budgets');
   assert.equal(await using.getByRole('radio', { checked: true }).textContent(), 'HTTP API', 'the choice applies on the next visit');
   assert.equal(await page.locator('.docs-view-bar').count(), 1);
@@ -163,8 +168,8 @@ test('search finds words that only one view of a page shows', async ({ t }) => {
   await openGuide(page, 'quickstart', 'Gateway quickstart');
   await page.getByRole('button', { name: 'Search documentation', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Search documentation', exact: true });
-  // The quickstart shows npm start only in its npm view, which is not the default.
-  await dialog.getByRole('searchbox', { name: 'Search documentation', exact: true }).fill('npm start');
+  // Only the non-default npm view describes the runtime cache.
+  await dialog.getByRole('searchbox', { name: 'Search documentation', exact: true }).fill('tokedex-runtime');
   await dialog.locator('a[href="/docs/quickstart/"]').waitFor();
 });
 
@@ -229,38 +234,44 @@ test('article code copies its visible text without running a request', async ({ 
   const page = await publicPage(t);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
   await openGuide(page, 'quickstart', 'Gateway quickstart');
-  const block = page.locator('.docs-code-block').first();
-  const text = await block.locator('code').textContent();
-  assert.ok(text?.includes('git clone'));
-  assert.ok(await block.locator('.syntax-code .token').count() > 0, 'copyable documentation is highlighted');
-  await block.getByRole('button', { name: 'Copy code', exact: true }).click();
-  await page.getByRole('status').filter({ hasText: 'Code copied to clipboard.' }).waitFor();
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), text);
-  assert.equal(await block.getByRole('button', { name: 'Copy code', exact: true }).textContent(), 'Copied');
+  for (const command of ['docker run --rm --name tokedex-gateway', 'npx @tokedex/cli gateway run']) {
+    if (command.startsWith('npx')) await page.getByRole('radio', { name: 'npm', exact: true }).click();
+    const block = page.locator('.docs-code-block').filter({ hasText: command });
+    const text = await block.locator('code').textContent();
+    assert.equal(text.split(' \\\n')[0], command);
+    assert.ok(await block.locator('.syntax-code .token').count() > 0, 'copyable documentation is highlighted');
+    await block.getByRole('button', { name: 'Copy code', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'Code copied to clipboard.' }).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), text);
+    assert.equal(await block.getByRole('button', { name: 'Copy code', exact: true }).textContent(), 'Copied');
+  }
 });
 
 test('documentation highlighting preserves code across themes and narrow screens', async ({ t }) => {
   const page = await publicPage(t);
   await openGuide(page, 'quickstart', 'Gateway quickstart');
-  const blocks = page.locator('.docs-code-block');
-  const original = await blocks.locator('code').allTextContents();
-  // The guide also shows responses as plain text, which has nothing to colour.
-  const shell = blocks.filter({ has: page.getByRole('region', { name: 'bash code example', exact: true }) });
-  assert.ok(await shell.count() > 1, 'the guide includes shell setup and a request');
-  for (const viewport of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
-    await page.setViewportSize(viewport);
-    for (const theme of ['Light', 'Dark']) {
-      await chooseTheme(page, theme);
-      // A short block may hold one token kind; the guide's shell code as a whole must not be monochrome.
-      const colors = new Set();
-      for (const block of await shell.all()) {
-        const blockColors = await block.locator('.syntax-code .token').evaluateAll((tokens) => tokens.map((token) => getComputedStyle(token).color));
-        assert.ok(blockColors.length > 0, `every shell block is highlighted in ${theme}`);
-        for (const color of blockColors) colors.add(color);
+  for (const platform of ['Docker', 'npm']) {
+    await page.getByRole('radio', { name: platform, exact: true }).click();
+    const blocks = page.locator('.docs-code-block');
+    const original = await blocks.locator('code').allTextContents();
+    // The guide also shows responses as plain text, which has nothing to colour.
+    const shell = blocks.filter({ has: page.getByRole('region', { name: 'bash code example', exact: true }) });
+    assert.ok(await shell.count() > 1, 'the guide includes shell setup and a request');
+    for (const viewport of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      for (const theme of ['Light', 'Dark']) {
+        await chooseTheme(page, theme);
+        // A short block may hold one token kind; the guide's shell code as a whole must not be monochrome.
+        const colors = new Set();
+        for (const block of await shell.all()) {
+          const blockColors = await block.locator('.syntax-code .token').evaluateAll((tokens) => tokens.map((token) => getComputedStyle(token).color));
+          assert.ok(blockColors.length > 0, `every shell block is highlighted in ${theme}`);
+          for (const color of blockColors) colors.add(color);
+        }
+        assert.ok(colors.size > 1, `shell code has distinct colors in ${theme}`);
+        assert.deepEqual(await blocks.locator('code').allTextContents(), original, 'theme and width never change the code');
+        await noHorizontalOverflow(page);
       }
-      assert.ok(colors.size > 1, `shell code has distinct colors in ${theme}`);
-      assert.deepEqual(await blocks.locator('code').allTextContents(), original, 'theme and width never change the code');
-      await noHorizontalOverflow(page);
     }
   }
 });

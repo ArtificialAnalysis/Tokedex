@@ -53,7 +53,9 @@ describe("loadDashboardAssets", () => {
     ];
 
     for (const [name, tree, manifest] of cases) {
-      const assets = (await isolatedLoader(tree, manifest))();
+      const load = await isolatedLoader(tree, manifest);
+      assert.throws(() => load({ required: true }), /missing or unreadable/, name);
+      const assets = load();
       assert.match(assets.html, /dashboard assets have not been built/i, name);
       assert.match(assets.html, /<title>Tokedex dashboard assets missing<\/title>/, name);
       assert.ok(assets.html.includes(DASHBOARD_BUILD_COMMAND), name);
@@ -74,6 +76,7 @@ describe("loadDashboardAssets", () => {
       "index.html": Buffer.from("<p>dashboard</p>"),
       [file]: Buffer.from("original asset"),
     }, ["index.html", file]);
+    assert.equal(load({ required: true }).html, "<p>dashboard</p>");
     const root = fixtures.at(-1)!;
     const target = join(root, "private.js");
     writeFileSync(target, "private asset");
@@ -87,7 +90,7 @@ describe("loadDashboardAssets", () => {
 async function isolatedLoader(
   tree: Record<string, Uint8Array>,
   manifest: unknown,
-): Promise<() => DashboardAssets> {
+): Promise<(options?: { required?: boolean }) => DashboardAssets> {
   const root = mkdtempSync(join(tmpdir(), "tokedex-dashboard-runtime-"));
   fixtures.push(root);
   mkdirSync(join(root, "src"), { recursive: true });
@@ -117,7 +120,7 @@ async function isolatedLoader(
   const module = (await import(
     pathToFileURL(join(root, "src", "runtime.ts")).href
   )) as {
-    loadDashboardAssets: () => DashboardAssets;
+    loadDashboardAssets: (options?: { required?: boolean }) => DashboardAssets;
   };
   return module.loadDashboardAssets;
 }

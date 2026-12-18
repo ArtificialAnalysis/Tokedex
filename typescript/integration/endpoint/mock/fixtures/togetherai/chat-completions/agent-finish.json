@@ -45,7 +45,10 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -82,9 +85,13 @@
         "system_fingerprint": "fp_mock_838fba03cfda6fd4",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -121,9 +128,13 @@
         "system_fingerprint": "fp_mock_b3087bedc603d3f2",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -172,7 +183,10 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -221,11 +235,68 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
       "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 1,
+            "message": {
+              "annotations": [],
+              "content": null,
+              "reasoning_content": "I've called exec_command once with the requested command and got the output. Now I should call finish with AA_MATRIX_TOOL_731 in the reason and empty paths array.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\":\"Ran exec_command exactly once with `printf AA_MATRIX_TOOL_731`, which printed AA_MATRIX_TOOL_731. The command created or modified no files, so the paths array is empty.\",\"paths\":[]}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_e481414f06230daf_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_e481414f06230daf",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_e481414f06230daf",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
       "status": 200
     },
     "meta-models/Muse-Glimmer-30B": {
@@ -315,9 +386,13 @@
         "system_fingerprint": "fp_mock_f38e04fed21a979c",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -354,9 +429,13 @@
         "system_fingerprint": "fp_mock_f942e64ad97ec9c0",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -392,9 +471,13 @@
         "system_fingerprint": "fp_mock_a0d22fa824a09b28",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -431,9 +514,13 @@
         "system_fingerprint": "fp_mock_26bfbac123a8cbe2",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -470,9 +557,13 @@
         "system_fingerprint": "fp_mock_355482d6973313c4",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -521,7 +612,10 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -570,7 +664,10 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -619,7 +716,10 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -657,7 +757,9 @@
         "usage": {
           "completion_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },

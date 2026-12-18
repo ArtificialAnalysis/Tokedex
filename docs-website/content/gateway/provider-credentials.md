@@ -108,20 +108,22 @@ A key saved on the gateway wins over the environment variable of the same name, 
 
 ## Use workload identity in place of a key
 
-On a gateway set up for [workload identity](/gateway/workload-identity), OpenAI and Anthropic take a principal in place of an API key: the ids from the provider's console and the name of an identity source. The gateway then gets short-lived tokens for its requests, and stores no provider key.
+On a gateway set up for [workload identity](/gateway/workload-identity), Amazon Bedrock, OpenAI, Anthropic and Google Vertex AI take a principal in place of a stored key. Enter the ids from the provider's console and the name of an identity source. The gateway then gets short-lived credentials for its requests, and stores no provider key.
 
 | Provider | Credential name | Principal |
 |---|---|---|
 | OpenAI | `OPENAI_WORKLOAD_IDENTITY` | `{"identityProviderId":"…","serviceAccountId":"…","source":"…"}`, with an optional `clientId` |
+| Amazon Bedrock | `AWS_BEDROCK_WORKLOAD_IDENTITY` | `{"roleArn":"arn:aws:iam::000000000000:role/example","source":"bedrock"}`, with an optional `roleSessionName` |
 | Anthropic | `ANTHROPIC_WORKLOAD_IDENTITY` | `{"organizationId":"…","federationRuleId":"…","source":"…"}`, with an optional `serviceAccountId` and `workspaceId` |
+| Google Vertex AI | `VERTEX_WORKLOAD_IDENTITY` | `{"projectNumber":"123456789012","poolId":"gateway-pool","providerId":"cluster-oidc","source":"vertex"}`, with an optional `serviceAccountEmail` |
 
 Ask the operator for the `source` name. The gateway refuses a principal whose source is not bound to that credential name, or that has a field it does not read, and says which.
 
 :::when interface=dashboard
 
 1. Open **Providers** and choose **+ Add key**.
-2. Under **Provider**, select OpenAI or Anthropic, and choose **Workload identity** as the **Configuration method**.
-3. Paste the principal into **Principal JSON**, then choose **Save key**.
+2. Under **Provider**, select your provider, and choose **Workload identity** as the **Configuration method**.
+3. Paste the principal into **Principal JSON**. Fill in any provider settings, such as the region for Amazon Bedrock or the project ID in **Project** for Vertex AI. Choose **Save key**.
 
 :::
 
@@ -145,7 +147,7 @@ jq -c '{ value: tojson }' principal.json \
 
 With the CLI, run `chmod 600 principal.json` first, because `tdx` refuses a file that is not owner-only, then `tdx providers keys set --name OPENAI_WORKLOAD_IDENTITY --value-file principal.json`. `tdx providers keys list` then lists the credential with `"source": "store"`, and a `warning` on any row to fix.
 
-**Connected** on **Providers** shows only that the principal is valid and names a bound source. To check that the provider accepts the token, send a request to one of the provider's models, or look for `workload identity for OPENAI_WORKLOAD_IDENTITY: minted` in the gateway log.
+**Connected** on **Providers** shows only that the principal is valid and names a bound source. To check that the provider accepts the token, send a request to one of the provider's models.
 
 A principal wins over the provider's API key from the moment it is saved: the gateway ignores the key, and a principal that fails never falls back to it. The key's row on **Providers** gets a warning icon whose tip says `Not used: OPENAI_WORKLOAD_IDENTITY is set and takes precedence. Remove this key.` Once a request succeeds with the principal, remove the key.
 
@@ -155,13 +157,13 @@ Some providers need a setting beside their key, such as the account or region th
 
 | Provider | Credential | Setting |
 | --- | --- | --- |
-| Amazon Bedrock | `AWS_BEDROCK_API_KEY`, or a key pair (below) | `AWS_BEDROCK_REGION` |
+| Amazon Bedrock | `AWS_BEDROCK_WORKLOAD_IDENTITY`, `AWS_BEDROCK_API_KEY` or a key pair (below) | `AWS_BEDROCK_REGION` |
 | Azure | `AZURE_API_KEY` | `AZURE_RESOURCE_NAME` |
 | Cloudflare Workers AI | `CLOUDFLARE_WORKERS_AI_API_KEY` | `CLOUDFLARE_WORKERS_AI_ACCOUNT_ID` |
 | Databricks | `DATABRICKS_API_KEY` | `DATABRICKS_WORKSPACE` |
-| Google Vertex AI | `VERTEX_SERVICE_ACCOUNT_JSON`, a service-account key | `VERTEX_PROJECT` |
+| Google Vertex AI | `VERTEX_WORKLOAD_IDENTITY` or `VERTEX_SERVICE_ACCOUNT_JSON` | `VERTEX_PROJECT` |
 
-A credential holds no whitespace. A service-account key is the exception: one JSON object, with no whitespace before or after it. With the CLI, save a downloaded service-account key from its file, which must be readable by you only (mode `600`):
+A credential holds no whitespace. A service-account key or workload identity principal can contain whitespace inside its JSON object. With the CLI, save a downloaded service-account key from its file, which must be readable by you only (mode `600`):
 
 ```bash
 chmod 600 service-account.json
@@ -171,8 +173,9 @@ tdx providers keys set --name VERTEX_SERVICE_ACCOUNT_JSON \
 
 ## Amazon Bedrock
 
-Bedrock accepts a key pair or a Bedrock API key. Supply a region with either method.
+Supply `AWS_BEDROCK_REGION` with any of the three methods.
 
+- **Workload identity** uses `AWS_BEDROCK_WORKLOAD_IDENTITY`. Replace the example role ARN above with your own. The optional `roleSessionName` defaults to `tokedex`. [Provide a token file](/gateway/workload-identity#set-up-amazon-bedrock) on every replica before saving the principal.
 - **Key pair:** `AWS_BEDROCK_ACCESS_KEY_ID` and `AWS_BEDROCK_SECRET_ACCESS_KEY`, plus `AWS_BEDROCK_SESSION_TOKEN` for temporary credentials. The gateway signs each request with them.
 - **Bedrock API key:** `AWS_BEDROCK_API_KEY`. AWS gives a new API key as `AWS_BEARER_TOKEN_BEDROCK`; paste that value under `AWS_BEDROCK_API_KEY`.
 
@@ -183,7 +186,9 @@ tdx providers keys set --name AWS_BEDROCK_API_KEY \
   --value-env AWS_BEARER_TOKEN_BEDROCK --setting AWS_BEDROCK_REGION=us-west-2
 ```
 
-When both halves of the key pair are set, the gateway signs with them, even if the API key is set too. When the pair is incomplete, it sends the API key. If a stored half of the pair can't be read, the request fails rather than falling back to the API key, which may belong to another AWS account or role.
+A saved principal takes precedence even when the exchange fails. **Providers** marks each configured access key ID, secret access key, session token and API key as **Not used**. To switch back, restore the key credentials first and then remove the principal from both the store and the environment.
+
+Without a principal, when both halves of the key pair are set, the gateway signs with them, even if the API key is set too. When the pair is incomplete, it sends the API key. If a stored half of the pair can't be read, the request fails rather than falling back to the API key, which may belong to another AWS account or role.
 
 The gateway never reads `AWS_BEARER_TOKEN_BEDROCK` or the other `AWS_*` names that AWS tools read, so a key meant for those tools never reaches Bedrock through the gateway.
 

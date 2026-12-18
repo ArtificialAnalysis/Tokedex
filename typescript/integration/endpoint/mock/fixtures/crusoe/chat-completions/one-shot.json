@@ -3,6 +3,58 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "crusoe",
   "responses": {
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "audio": null,
+              "content": "The identifier AA_MATRIX_ONE_SHOT_419 appears in the message.",
+              "function_call": null,
+              "reasoning": "We need answer. User asks identifier appears in message: AA_MATRIX_ONE_SHOT_419? Answer one short sentence. Do not call tools. Need say yes it appears, likely \"The identifier AA_MATRIX_ONE_SHOT_419 appears in the message.\" One short sentence.",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_626b9b0d21433a91",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
     "zai-org/GLM-5.3-Flash": {
       "body": {
         "choices": [

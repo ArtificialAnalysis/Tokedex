@@ -2,7 +2,7 @@ import { ConfigurationError } from '../errors.js';
 import { awsSigV4Authorizer, type AwsSigV4AuthProfile } from './aws-sigv4-auth.js';
 import { createOAuth2JwtBearerExchanger, type OAuth2JwtBearerAuthProfile, type OAuth2JwtBearerExchanger } from './oauth2-jwt-bearer.js';
 import { createSnowflakeKeyPairJwtSigner, type SnowflakeKeyPairJwtAuthProfile, type SnowflakeKeyPairJwtSigner } from './snowflake-keypair-jwt.js';
-import { staticRequestAuthorizer, type RequestAuthorizer, type StaticAuthProfile } from './request-authorization.js';
+import { staticRequestAuthorizer, type RequestAuthorizer, type RequestAuthorizationContext, type StaticAuthProfile } from './request-authorization.js';
 import { workloadIdentityPrincipalSet, workloadIdentityUse, type WorkloadIdentityMinter, type WorkloadIdentityProfile } from './workload-identity.js';
 
 export type { OAuth2JwtBearerAuthProfile } from './oauth2-jwt-bearer.js';
@@ -70,8 +70,8 @@ export interface RequestAuthorizerRegistry {
   admitsWorkloadIdentity(profile: WorkloadIdentityProfile, principal: string): boolean;
   /**
    * An authorizer for one scope and candidate; an uninstalled kind is refused here, before any read.
-   * A first-party static profile also takes its reviewed workload identity: a principal set in its
-   * binding is exchanged for a token and the key beside it is ignored; the key is used when no principal is set.
+   * A first-party profile can also accept a reviewed workload identity. A configured principal
+   * mints a bearer or a signing session. Only its absence selects the ordinary credential.
    */
   authorizer(profile: AuthProfile, scope: CredentialScope, candidate: CredentialCandidate, workloadIdentity?: WorkloadIdentityProfile): RequestAuthorizer;
 }
@@ -114,12 +114,24 @@ export function createRequestAuthorizerRegistry(options: RequestAuthorizerRegist
         const kind = kindOf(profile.type) ?? 'unknown';
         configuration(`request authorization kind ${kind} is not installed on this host`);
       }
-      if (profile.type === 'oauth2-jwt-bearer') return exchanger!.authorizer(profile, scope, candidate);
-      if (profile.type === 'aws-sigv4') return awsSigV4Authorizer(profile, scope, candidate, now);
-      if (profile.type === 'snowflake-keypair-jwt') return snowflake!.authorizer(profile, scope, candidate);
-      const fixed = staticRequestAuthorizer(profile, () => candidate.read());
-      if (workloadIdentity === undefined) return fixed;
-      return workloadIdentityAuthorizer(profile, fixed, workloadIdentity, scope, candidate, minter);
+      if (profile.type === 'aws-sigv4') {
+        if (workloadIdentity === undefined) return awsSigV4Authorizer(profile, scope, candidate, now);
+        if (workloadIdentity.exchange !== 'aws-web-identity' || workloadIdentity.reference !== 'AWS_BEDROCK_WORKLOAD_IDENTITY'
+          || workloadIdentity.tokenEndpoint !== 'https://sts.{region}.amazonaws.com/') refused();
+        return awsSigV4Authorizer(profile, scope, candidate, now, async (region, context) => {
+          const principal = await principalOf(candidate, workloadIdentity, context);
+          if (principal === undefined) return undefined;
+          if (minter === undefined) refused();
+          return minter.aws(workloadIdentity, region, scope, candidate.candidateId, principal, context);
+        });
+      }
+      if (workloadIdentity?.exchange === 'aws-web-identity') refused();
+      if (profile.type === 'snowflake-keypair-jwt') {
+        if (workloadIdentity !== undefined) refused();
+        return snowflake!.authorizer(profile, scope, candidate);
+      }
+      const fixed = profile.type === 'oauth2-jwt-bearer' ? exchanger!.authorizer(profile, scope, candidate) : staticRequestAuthorizer(profile, () => candidate.read());
+      return workloadIdentity === undefined ? fixed : workloadIdentityAuthorizer(profile, fixed, workloadIdentity, scope, candidate, minter);
     },
   };
 }
@@ -128,17 +140,22 @@ function refused(): never {
   configuration('Request authorization is unavailable');
 }
 
+async function principalOf(candidate: CredentialCandidate, identity: WorkloadIdentityProfile, context: RequestAuthorizationContext): Promise<string | undefined> {
+  let principal: string | undefined;
+  try { principal = await candidate.readCompanion?.(identity.reference); } catch { refused(); }
+  if (!workloadIdentityUse(workloadIdentityPrincipalSet(principal)).principal || principal === undefined) return undefined;
+  context.registerSensitiveValues(principal);
+  return principal;
+}
+
 // A principal set in the binding mints a token, sent as `Authorization: Bearer`
 // in place of the profile's key header. Without a principal the key is used. A
 // key set beside a principal is ignored: a principal that fails never falls back to it.
-function workloadIdentityAuthorizer(profile: StaticAuthProfile, fixed: RequestAuthorizer, workloadIdentity: WorkloadIdentityProfile, scope: CredentialScope, candidate: CredentialCandidate, minter: WorkloadIdentityMinter | undefined): RequestAuthorizer {
+function workloadIdentityAuthorizer(profile: StaticAuthProfile | OAuth2JwtBearerAuthProfile, fixed: RequestAuthorizer, workloadIdentity: WorkloadIdentityProfile, scope: CredentialScope, candidate: CredentialCandidate, minter: WorkloadIdentityMinter | undefined): RequestAuthorizer {
   return async (request, context) => {
-    let principal: string | undefined;
-    try { principal = await candidate.readCompanion?.(workloadIdentity.reference); } catch { refused(); }
-    // `principal === undefined` only narrows the type: the rule already says no principal is set.
-    if (!workloadIdentityUse(workloadIdentityPrincipalSet(principal)).principal || principal === undefined) return fixed(request, context);
+    const principal = await principalOf(candidate, workloadIdentity, context);
+    if (principal === undefined) return fixed(request, context);
     if (minter === undefined) configuration('request authorization kind workload-identity is not installed on this host');
-    context.registerSensitiveValues(principal);
     const token = await minter.token(workloadIdentity, scope, candidate.candidateId, principal, context);
     const headers = { ...request.headers };
     for (const name of Object.keys(headers)) {

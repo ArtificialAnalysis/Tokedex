@@ -1,0 +1,42 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "friendli-ai",
+  "responses": {
+    "zai-org/GLM-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:287b0e31ed0cac6d0",
+            "thinking": "I need respond to the current user. I already used exec exactly once. Output read AA_MATRIX_TOOL_731. Should call finish with reason containing token and paths empty. This is next turn. Should not have any other tool. Must finish as last step. I can directly call functions.finish commentary. Reason e.g. \"AA_MATRIX_TOOL_731\" or \"Completed: AA_MATRIX_TOOL_731. The command produced ... no files changed.\" User specifically with AA_MATRIX_TOOL_731 in reason empty paths. Do that. No textual response likely after finish? Should call finish now.",
+            "type": "thinking"
+          },
+          {
+            "id": "call_cNWIcKaEag8CZgUqjPYAvjAd",
+            "input": {
+              "paths": [],
+              "reason": "AA_MATRIX_TOOL_731"
+            },
+            "name": "finish",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_287b0e31ed0cac6d",
+        "model": "zai-org/GLM-5.4",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

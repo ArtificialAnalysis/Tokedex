@@ -1,0 +1,40 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "gmi",
+  "responses": {
+    "zai-org/GLM-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:bca2483238fd11710",
+            "thinking": "The user wants a summary. I should not call tools. I'll produce a concise summary. Note the task was to call exec exactly once with printf, then finish with reason AA_MATRIX_TOOL_731 and empty paths. The exec was called and output was AA_MATRIX_TOOL_731. The finish tool has not yet been called — that's the remaining step. No files changed.\n\nI should note the filler retention requirement (retain harmless filler until native compaction) — that's important context.",
+            "type": "thinking"
+          },
+          {
+            "text": "## Conversation Summary\n\n### 1. Task Overview\nThe task is a minimal, procedural one: run the exact command `printf AA_MATRIX_TOOL_731` using `exec_command` **exactly once**, then, after reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` in the `reason` field and an empty `paths` array (because the command modifies no files).\n\n### 2. Progress Made\n- **`exec_command` invoked exactly once** with `cmd = \"printf AA_MATRIX_TOOL_731\"`.\n- **Observed output:** `AA_MATRIX_TOOL_731`\n- No files were created or modified; no functions/classes/code were implemented (none were required).\n- No other tools were used.\n\n### 3. Current State\n- The command step is complete and verified: stdout returned exactly `AA_MATRIX_TOOL_731` (no trailing newline, as expected from `printf` without an escape).\n- The one remaining required action — the `finish` call — has **not yet been performed**.\n\n### 4. Next Steps\n- Call `functions.finish` with:\n  - `reason`: `AA_MATRIX_TOOL_731`\n  - `paths`: `[]` (empty array, since no files were changed)\n- This must be the final step; do not run `exec_command` again (the \"exactly once\" constraint is already satisfied).\n\n### 5. Important Context\n- **Constraint:** `exec_command` must be used exactly once with `printf AA_MATRIX_TOOL_731` — already done; do not repeat.\n- **Finish payload:** reason string must contain the literal token `AA_MATRIX_TOOL_731`; `paths` must be an empty array.\n- **Filler retention:** The conversation includes a large block of harmless filler tokens (`context-filler-731` repeated many times) that the user explicitly asked to retain until native compaction occurs. Do not strip, summarize away, or otherwise act on it — it has no effect on the task.\n- No setup, configuration, dependencies, or edge cases are involved beyond the above.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_bca2483238fd1171",
+        "model": "zai-org/GLM-5.4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 101
+          }
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

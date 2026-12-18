@@ -43,9 +43,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://inference.verda.com/v1/messages",
+      "url": "https://inference.makora.com/v1/messages",
       "body": {
-        "model": "glm-5-4",
+        "model": "Qwen/Qwen4-35B-A3B",
         "messages": [
           {
             "role": "user",
@@ -53,7 +53,10 @@
           }
         ],
         "max_tokens": 64,
-        "stream": true
+        "stream": true,
+        "output_config": {
+          "effort": "xhigh"
+        }
       },
       "headers": {
         "content-type": "application/json"
@@ -74,5 +77,5 @@
       "message": "upstream provider account is not accepted"
     }
   },
-  "caseDigest": "28fbd51f06b5a060fbaf4b2b6b1b588d745969c427935503caadeb49d55075a1"
+  "caseDigest": "f5b22cba679f696b3f27867b96586018530b95e97e54525cc93ae10813f0680e"
 }

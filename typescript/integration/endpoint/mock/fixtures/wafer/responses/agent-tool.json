@@ -1,0 +1,47 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "wafer",
+  "responses": {
+    "Ergo": {
+      "body": {
+        "created_at": 1700000000,
+        "id": "resp_mock_4cb742d260c03d46",
+        "model": "Ergo",
+        "object": "response",
+        "output": [
+          {
+            "id": "rs_mock_4cb742d260c03d46_0",
+            "status": "completed",
+            "summary": [
+              {
+                "text": "I'll perform exactly as instructed. I should call exec_command once with printf AA_MATRIX_TOOL_731. Then, after reading the output, I'll call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array. I should be careful with the tool schema: cmd only. I'll do it.",
+                "type": "summary_text"
+              }
+            ],
+            "type": "reasoning"
+          },
+          {
+            "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
+            "call_id": "call_mock_4cb742d260c03d46_1",
+            "id": "fc_mock_4cb742d260c03d46_1",
+            "name": "exec_command",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "responses"
+}

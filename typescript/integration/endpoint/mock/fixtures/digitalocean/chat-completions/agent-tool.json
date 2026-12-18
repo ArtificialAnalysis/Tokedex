@@ -40,9 +40,13 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -86,9 +90,13 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -132,11 +140,15 @@
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "glm-5.3-flash": {
@@ -176,12 +188,67 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "inkling-2-small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": null,
+              "reasoning_content": "The user wants me to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Then read stdout and reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\n\nLet me call the bash tool once.",
+              "refusal": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Print marker\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_39dd5e3b48ecea8b_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_39dd5e3b48ecea8b",
+        "model": "inkling-2-small",
+        "object": "chat.completion",
+        "usage": {
+          "cache_created_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_read_input_tokens": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "speed": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
       "status": 200
     },
     "kimi-k3.1-pro": {
@@ -221,9 +288,13 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -267,9 +338,13 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "speed": null,
           "total_tokens": 0
         }
@@ -314,14 +389,20 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "speed": null,
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "reflection-beam": {
@@ -361,9 +442,13 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },

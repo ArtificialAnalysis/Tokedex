@@ -32,7 +32,9 @@
             "rejected_prediction_tokens": null
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -68,11 +70,53 @@
             "rejected_prediction_tokens": null
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
       "request_parameters": {},
+      "status": 200
+    },
+    "accounts/fireworks/models/deepseek-v4p1-flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename you mentioned is violet-731.",
+              "reasoning_content": "We need answer one short sentence. The codename is violet-731. Need not extra. Ensure short sentence.",
+              "role": "assistant"
+            },
+            "raw_output": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_0f055b38bef8908a",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
       "status": 200
     },
     "accounts/fireworks/models/glm-5p3": {
@@ -104,7 +148,9 @@
             "rejected_prediction_tokens": null
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -131,12 +177,58 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
-          "output_tokens_details": { "reasoning_tokens": 49 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 49
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
+      },
+      "status": 200
+    },
+    "accounts/fireworks/models/hy4-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "The project codename was violet-731.",
+              "reasoning_content": "We need answer user asks recall. Need answer one short sentence. The codename is violet-731. Need provide concise. Need maybe \"The project codename was violet-731.\" Ensure one short sentence.",
+              "role": "assistant"
+            },
+            "raw_output": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d549845c8fce506c",
+        "model": "accounts/fireworks/models/hy4-flash",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
       },
       "status": 200
     },
@@ -168,7 +260,9 @@
             "rejected_prediction_tokens": null
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -195,10 +289,16 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
-          "output_tokens_details": { "reasoning_tokens": 37 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 37
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -233,7 +333,9 @@
             "rejected_prediction_tokens": null
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -258,10 +360,16 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
-          "output_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -286,10 +394,16 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
-          "output_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -316,10 +430,16 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
-          "output_tokens_details": { "reasoning_tokens": 173 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 173
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -347,7 +467,9 @@
         "usage": {
           "completion_tokens": 0,
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -373,10 +495,16 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
-          "output_tokens_details": { "reasoning_tokens": 300 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 300
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -403,10 +531,16 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
-          "output_tokens_details": { "reasoning_tokens": 33 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 33
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },

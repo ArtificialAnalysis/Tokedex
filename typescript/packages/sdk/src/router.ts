@@ -27,7 +27,7 @@ import {
   type FidelityDecision,
   type FidelityPolicy,
 } from '@tokedex/core/ir';
-import { AMBIENT_AWS_CREDENTIAL_NAMES, authorizationReady, companionReferences, createRequestAuthorizerRegistry, createWorkloadIdentityMinter, publicDocumentFetch, workloadIdentityPrincipalSet, type WorkloadIdentityMinter } from '@tokedex/core/provider-utils';
+import { AMBIENT_AWS_CREDENTIAL_NAMES, authorizationReady, companionReferences, createRequestAuthorizerRegistry, createWorkloadIdentityMinter, publicAwsRegion, publicDocumentFetch, workloadIdentityPrincipalSet, type WorkloadIdentityMinter } from '@tokedex/core/provider-utils';
 import {
   OPERATOR_INPUTS,
   OPERATOR_MESSAGES_API_VERSION,
@@ -112,6 +112,7 @@ import {
   createTrustedGatewayRoutingStrategyRegistry,
   resolveAuthProfile,
   trustedBindingCredentials,
+  assertCloudCredentialBinding,
   workloadIdentityOf,
 } from '@tokedex/provider-runtime-assets/trusted-composition';
 import type { ZodTypeAny, z } from 'zod';
@@ -1080,6 +1081,7 @@ function reviewedAuthentication(credential: (name: string) => string | undefined
   const installed = (operation: Parameters<typeof resolveAuthProfile>[0], reference: string, credentialSet: () => boolean, deployment: Parameters<typeof workloadIdentityOf>[0]) => {
     try {
       const profile = resolveAuthProfile(operation);
+      assertCloudCredentialBinding(deployment, profile, reference);
       // A signing profile never reads an ambient AWS name. It is ready with its credential and required
       // companions, or with its Bedrock API key alone.
       return authorizers.supports(profile) && !(profile.type === 'aws-sigv4' && AMBIENT_AWS_CREDENTIAL_NAMES.includes(reference))
@@ -1091,6 +1093,7 @@ function reviewedAuthentication(credential: (name: string) => string | undefined
   const identityOf = (deployment: Parameters<typeof workloadIdentityOf>[0]) => {
     const identity = workloadIdentityOf(deployment);
     return identity === undefined ? undefined : { principalSet: workloadIdentityPrincipalSet(credential(identity.reference)), admits: () => {
+      if (identity.exchange === 'aws-web-identity' && !publicAwsRegion(credential('AWS_BEDROCK_REGION') ?? '')) return false;
       const principal = present(credential(identity.reference));
       return principal !== undefined && authorizers.admitsWorkloadIdentity(identity, principal);
     } };
@@ -1099,6 +1102,7 @@ function reviewedAuthentication(credential: (name: string) => string | undefined
     resolve: ({ tenantId, deployment }, operation) => {
       const name = reference(deployment);
       const profile = resolveAuthProfile(operation);
+      assertCloudCredentialBinding(deployment, profile, name);
       const identity = workloadIdentityOf(deployment);
       const signed = companionReferences(profile);
       const required = signed.required;

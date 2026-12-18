@@ -272,6 +272,8 @@ The body must be JSON, or it gets `400` `invalid_json`, and at most 12,000,000 b
 | `tools` with `web_search` or `web_search_preview` | `strict` requires native support for the requested [search settings](/gateway/models#check-web-search-support). For `web_search`, omitted `external_web_access` and `true` both request live search. Under `best_effort`, the gateway can translate automatic search and may use live search for a cached `web_search` request |
 | The other fields of the OpenAI Responses API, such as `instructions`, `tool_choice`, `reasoning`, `include` and `max_output_tokens` | Sent to the model |
 
+**After a signed web search**, repeat the same `tools` with `previous_response_id`. For manual replay, send the original input and all output items in order, including the opaque search IDs and signed reasoning. Keep the same API key, provider and model. A changed tool list or missing search state can return `422`. To continue without search, omit `previous_response_id` and start a new conversation with the visible answer and source URLs as text.
+
 A field of the wrong type, such as a string in `temperature`, returns `400`, except a `stream`, `tools` or `instructions` of the wrong type, which the gateway ignores. The operator sets how long responses are kept with `TOKEDEX_CONTINUATION_TTL_SECONDS`.
 
 :::
@@ -287,7 +289,7 @@ A field of the wrong type, such as a string in `temperature`, returns `400`, exc
 | `max_completion_tokens`, `max_tokens` | When you send both, `max_completion_tokens` applies |
 | `temperature`, `top_p`, `seed`, `logprobs`, `parallel_tool_calls` | Sent to the model |
 | `top_logprobs` | Sent to the model with `logprobs: true`; without it, dropped |
-| `stop` | A string or an array of strings; anything else returns `400` |
+| `stop` | A string or an array of strings; anything else returns `400`. The Router applies it itself for some models, including most that reason ([Stop sequences the Router applies](/sdk/translation#stop-sequences-the-router-applies)) |
 | `tools` | `function` and `custom` tools; another type returns `400` |
 | `web_search_options` | Send `{}` at the top level for [web search](/gateway/models#check-web-search-support) with `best_effort` and automatic tool selection. Translation requires the default search settings |
 | `tool_choice` | `auto`, `none`, `required`, or one named function or custom tool; another form returns `400` |
@@ -307,10 +309,16 @@ The gateway ignores a value of the wrong type in `temperature`, `top_p`, `seed`,
 | `max_tokens` | Optional. Left out, an Anthropic model gets its maximum output |
 | `stream` | `true` streams the message; a value that is not a boolean returns `400` |
 | `temperature`, `top_p` | Numbers; anything else returns `400` |
-| `stop_sequences` | An array of strings; anything else returns `400` |
+| `stop_sequences` | An array of strings; anything else returns `400`. The Router applies it itself for some models, including most that reason ([Stop sequences the Router applies](/sdk/translation#stop-sequences-the-router-applies)) |
 | `tools` | Client tools (`name`, `input_schema`, `description`, `strict`, `cache_control`, `defer_loading`, `eager_input_streaming`). Other providers drop `defer_loading` under `best_effort` (or return `422` under `strict`) and return `422` for `eager_input_streaming`. [Supported web search versions](/gateway/models#check-web-search-support) require `best_effort` on a compatible model and return `422` under `strict`. Other `type` values return `400` |
 | `system`, `tool_choice`, `thinking`, `output_config`, `metadata`, `context_management` | Sent to the model. A key inside them that the gateway does not know returns `400` |
 | Any other field, such as `top_k` or `service_tier` | Sent unchanged to a model the gateway reaches over Anthropic's own API. Another model returns `400` |
+
+**After a signed web search**, send the assistant's entire `content` array in order. Keep `thinking`, `server_tool_use` and `web_search_tool_result` together with their original signatures and IDs. Use the same API key, provider, model and tools.
+
+If you supply native history from outside the gateway, pin the original provider with `x-tokedex-provider`. If several deployments could still receive the history, including through fallback, the gateway returns `422` before sending it. For MiniMax, replay the gateway’s output. Raw MiniMax signatures lack the gateway’s provider marker and cannot identify their origin.
+
+The provider can reject a changed prefix with `400`, even if the answer text matches. To recover, start a new conversation with the answer and source URLs as text.
 
 :::
 

@@ -996,7 +996,8 @@ function assistantItems(content: unknown, path: string, ids: ReturnType<typeof c
     return [{ type: 'message', role: 'assistant', assistantMessageId, content: [{ type: 'output_text', text: content, annotations: [] }] }];
   }
   if (!Array.isArray(content)) bad(`${path}: expected a string or an array of content blocks`);
-  const searches = new AnthropicSearches('history');
+  const signed = content.some((entry) => (entry?.type === 'thinking' && entry.signature) || entry?.type === 'redacted_thinking');
+  const searches = new AnthropicSearches('history', signed);
   const hasSearch = content.some((entry) => (entry as NativeObject | null)?.type === 'web_search_tool_result');
   const items = content.map((entry, index): InputItem | undefined => {
     const block = object(entry, `${path}[${index}]`);
@@ -1008,6 +1009,10 @@ function assistantItems(content: unknown, path: string, ids: ReturnType<typeof c
         : ['type', 'tool_use_id', 'content', 'caller', 'cache_control']);
       cacheControl(block.cache_control, `${at}.cache_control`);
       if (block.caller !== undefined && object(block.caller, `${at}.caller`).type !== 'direct') bad(`${at}: only direct web search is supported`);
+      // Collapsing a non-adjacent pair into one item would reorder the signed prefix.
+      if (signed && block.type === 'web_search_tool_result' && content[index - 1]?.id !== block.tool_use_id) {
+        bad(`${at}: signed web search history requires adjacent calls and results`);
+      }
       try {
         if (block.type === 'web_search_tool_result') return searches.result(block, assistantMessageId);
         searches.capture(block);
@@ -1024,7 +1029,12 @@ function assistantItems(content: unknown, path: string, ids: ReturnType<typeof c
       const annotations = Array.isArray(block.citations)
         ? block.citations.map((citation, citationIndex) => {
           const at = `${path}[${index}].citations[${citationIndex}]`;
-          try { return citationAnnotation(finiteJson(citation, at), text, hasSearch); }
+          try {
+            // A native citation can be replayed as-is. Translated Messages
+            // carry an empty handle, which is only a public URL annotation.
+            const original = signed && typeof citation?.encrypted_index === 'string' && citation.encrypted_index !== '';
+            return citationAnnotation(finiteJson(citation, at), text, hasSearch && !original);
+          }
           catch { bad(`${at}: invalid citation`); }
         })
         : [];

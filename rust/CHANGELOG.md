@@ -5,6 +5,14 @@ This changelog tracks notable changes to the Tokedex Rust SDK. It follows
 
 ## [Unreleased]
 
+- Set `AWS_BEDROCK_WORKLOAD_IDENTITY` and bind a projected token source to
+  sign Bedrock requests with a temporary regional STS session. The role
+  takes precedence over the static key pair, session token and API key.
+
+- Google Vertex AI accepts `VERTEX_WORKLOAD_IDENTITY` with an OIDC token
+  from a private file. Set `serviceAccountEmail` to impersonate a service
+  account. A failed exchange never falls back to the service-account key.
+
 - **Breaking:** `InputTokenCount` now owns an optional `fidelity` decision
   in embedded and gateway modes. Borrow it or use `.clone()` where you
   relied on `Copy`. Add `fidelity` to struct literals and use `..` in patterns

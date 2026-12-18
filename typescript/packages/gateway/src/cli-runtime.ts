@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { accessStoresOf, coordinatorBackendOf as coordinatorBackend, createBackendsFromEnv } from './runtime/backends.js';
 import { readCatalogueKeyScopes } from './config/catalogue-key-scopes.js';
+import { loadDashboardAssets } from './runtime/dashboard.js';
 import { startStandaloneServer } from './runtime/standalone.js';
 import { readCatalogueAtBoot } from './runtime/catalogue-recovery.js';
 import { serveCatalogueRecovery, withRecoverySignIn } from './runtime/catalogue-approval.js';
@@ -38,8 +39,9 @@ import { persistGatewayMasterKey, pinKeylessVerifierRoot, prepareGatewayMasterKe
 
 const DEFAULT_PORT = 4000;
 
-export async function runStoreMode(quickstart: boolean): Promise<void> {
-  if (quickstart) loadQuickstartEnv();
+export async function runStoreMode(mode: 'local' | 'quickstart' | 'wizard'): Promise<void> {
+  const quickstart = mode !== 'wizard';
+  if (mode === 'quickstart') loadQuickstartEnv();
   const stateDirectory = resolveGatewayStateDirectory(process.env);
   reportUnsavedMasterKeyFile(process.env, stateDirectory);
   if (quickstart) prepareGatewayStateKeys(process.env, stateDirectory);
@@ -176,6 +178,7 @@ export async function runStoreMode(quickstart: boolean): Promise<void> {
   const server = await startStandaloneServer({
     store,
     baseEnv: process.env,
+    ...(mode === 'local' ? { dashboardAssets: loadDashboardAssets({ required: true }) } : {}),
     backends,
     compiled,
     userManagement: await accessStoresOf(backends),
@@ -201,8 +204,9 @@ export async function runStoreMode(quickstart: boolean): Promise<void> {
     console.log(formatReady(style, {
       base,
       dashboard: parsePublicUrl(process.env[PUBLIC_URL_ENV])?.origin ?? `http://${browserHost}:${server.port}`,
-      ...(preparedKey?.location === undefined ? {} : { masterKey: { value: preparedKey.masterKey, location: preparedKey.location, copied: copyToClipboard(preparedKey.masterKey) } }),
+      ...(mode === 'local' || preparedKey?.location === undefined ? {} : { masterKey: { value: preparedKey.masterKey, location: preparedKey.location, copied: copyToClipboard(preparedKey.masterKey) } }),
     }));
+    if (mode === 'local' && preparedKey?.location !== undefined) console.log(`Read the master key privately from ${preparedKey.location}.`);
     return;
   }
   if (preparedKey === undefined) console.log(formatStandaloneBanner(server.host, server.port, process.env[PUBLIC_URL_ENV]));
@@ -212,7 +216,8 @@ export async function runStoreMode(quickstart: boolean): Promise<void> {
   for (const line of backends.describe()) console.log(`  ${line}`);
 
   if (preparedKey?.location !== undefined) {
-    announceQuickstart(`http://${server.host}:${server.port}`, preparedKey.masterKey, { keyLocation: preparedKey.location });
+    announceQuickstart(`http://${server.host}:${server.port}`, preparedKey.masterKey, { keyLocation: preparedKey.location,
+      ...(mode === 'local' ? { showKey: false, copyKey: false } : {}) });
   } else if (preparedKey !== undefined) announceUnsavedMasterKey(`http://${server.host}:${server.port}`);
 }
 

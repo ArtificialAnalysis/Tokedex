@@ -12,7 +12,7 @@
           "x-tokedex-fidelity-policy": "best_effort"
         },
         "body": {
-          "model": "amazon/ergo-1.0",
+          "model": "openai/gpt-5-codex",
           "messages": [
             {
               "role": "user",
@@ -31,11 +31,11 @@
         "headers": {
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
-          "x-tokedex-deployment": "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default",
+          "x-tokedex-deployment": "azure-responses--gpt-5-codex--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"amazon-bedrock:responses\"}",
-          "x-tokedex-model": "global.amazon.ergo-1.0",
-          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"azure:responses\"}",
+          "x-tokedex-model": "gpt-5-codex",
+          "x-tokedex-provider": "azure",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "events": [
@@ -47,7 +47,7 @@
                 "id": "$identity-0",
                 "type": "message",
                 "role": "assistant",
-                "model": "amazon/ergo-1.0",
+                "model": "openai/gpt-5-codex",
                 "content": [],
                 "stop_reason": null,
                 "stop_sequence": null,
@@ -115,9 +115,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/responses",
+      "url": "https://fixture-tenant.services.ai.azure.com/openai/v1/responses",
       "body": {
-        "model": "global.amazon.ergo-1.0",
+        "model": "gpt-5-codex",
         "input": [
           {
             "type": "message",
@@ -134,8 +134,7 @@
       },
       "headerNames": [
         "authorization",
-        "content-type",
-        "x-amz-date"
+        "content-type"
       ]
     }
   ],
@@ -146,7 +145,7 @@
         "message": {
           "content": [],
           "id": "$identity-0",
-          "model": "amazon/ergo-1.0",
+          "model": "openai/gpt-5-codex",
           "role": "assistant",
           "stop_reason": null,
           "stop_sequence": null,
@@ -195,5 +194,5 @@
       }
     ]
   },
-  "caseDigest": "4753499b42f731cd44d2280ab687bfb47bf6734dbfbccb7957c39a4583d81276"
+  "caseDigest": "f3dc61b4f06cad501e87d0ce576c89b36ae65a451aa5f5886a7e702df91a1a48"
 }

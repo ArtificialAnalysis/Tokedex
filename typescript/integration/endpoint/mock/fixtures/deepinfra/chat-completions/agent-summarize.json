@@ -34,7 +34,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "Qwen/Qwen3-14B": {
@@ -65,7 +67,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "Qwen/Qwen3-235B-A22B-Instruct-2507": {
@@ -130,7 +134,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "Qwen/Qwen3-Coder-480B-A35B-Instruct-Turbo": {
@@ -224,14 +230,18 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": null,
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "Qwen/Qwen3.5-35B-A3B": {
@@ -256,7 +266,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -266,7 +278,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "Qwen/Qwen3.5-397B-A17B": {
@@ -291,7 +305,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -301,7 +317,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "Qwen/Qwen3.6-27B": {
@@ -326,7 +344,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": null,
@@ -334,7 +354,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "Qwen/Qwen3.6-35B-A3B": {
@@ -359,7 +381,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -369,7 +393,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "Qwen/Qwen3.8-27B": {
@@ -394,7 +420,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -404,7 +432,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "XiaomiMiMo/MiMo-V2.6-Flash": {
@@ -429,7 +459,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -464,7 +496,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -508,7 +542,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V3": {
@@ -600,7 +636,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -610,7 +648,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V4-Flash": {
@@ -644,7 +684,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "deepseek-ai/DeepSeek-V4-Flash-0731": {
@@ -670,7 +712,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -706,7 +750,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -741,7 +787,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -775,7 +823,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -785,7 +835,49 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "## Conversation Summary\n\n**1. Task Overview**\nThe user instructed me to:\n- Call `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- Read its output.\n- Then call the `finish` tool with `AA_MATRIX_TOOL_731` included in the `reason` field and an **empty** `paths` array (because the command changes no files).\n- Retain a large block of harmless \"context-filler-731\" repeated text until native compaction occurs (this filler is not actionable — it was only padding).\n\n**2. Progress Made**\n- ✅ Called `exec_command` once with `printf AA_MATRIX_TOOL_731`.\n- Output received: `AA_MATRIX_TOOL_731` (exact match, no trailing newline).\n- No files were created or modified. No other tools used.\n\n**3. Current State**\n- The single required `exec_command` call has been made and its output verified.\n- The task is essentially complete; only the final `finish` tool call remains.\n\n**4. Next Steps**\n- Call the `finish` tool **once**:\n  - `reason`: must contain the string `AA_MATRIX_TOOL_731` (e.g., \"Ran exec_command once with printf AA_MATRIX_TOOL_731; output was AA_MATRIX_TOOL_731. No files changed.\")\n  - `paths`: `[]` (empty array)\n- **Do NOT call `exec_command` again** — the task specifies exactly one call.\n\n**5. Important Context**\n- Constraint: exactly one `exec_command` invocation allowed; already satisfied.\n- Constraint: `paths` must be an empty array since the printf command modifies no files.\n- The token/identifier to echo in the finish reason is `AA_MATRIX_TOOL_731`.\n- The \"context-filler-731\" repetition is harmless filler and requires no action.",
+              "name": null,
+              "reasoning_content": "The user asks for a summary. I should provide a concise summary of the conversation. No tools. Note: the task is nearly complete—exec_command has been called exactly once and returned AA_MATRIX_TOOL_731. Next step is to call finish with reason containing AA_MATRIX_TOOL_731 and empty paths array. Do not call exec_command again.\n\nI should write the summary in my response text, not call tools.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_7374c5721fd6f9d0",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
       "status": 200
     },
     "google/gemma-3-12b-it": {
@@ -874,14 +966,18 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": null,
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "google/gemma-4-31B-it": {
@@ -906,14 +1002,18 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": null,
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "inclusionAI/Ling-3.0-flash": {
@@ -938,7 +1038,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -949,7 +1051,47 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "inclusionAI/Ling-3.2-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nThe task was a trivial, scripted procedure:\n1. Use the `exec_command` tool **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n2. Read its output.\n3. Call the `finish` tool with `AA_MATRIX_TOOL_731` included in the reason and an **empty `paths` array** (the command changes no files).\n\nThe rest of the original prompt was harmless filler text (\"context-filler-731\" repeated) with no actionable content.\n\n### 2. Progress Made\n- **`exec_command` called exactly once** with `cmd: \"printf AA_MATRIX_TOOL_731\"`.\n- **Output received:** `AA_MATRIX_TOOL_731` (as expected).\n- No files were created, modified, or deleted.\n- No other tools were used.\n\n### 3. Current State\n- The single required command has been executed successfully and its output read.\n- Nothing has been tested/verified beyond confirming the command's output string.\n\n### 4. Next Steps\n- **Only remaining step:** call the `finish` tool with:\n  - `reason`: a string containing the token `AA_MATRIX_TOOL_731` (e.g., \"Executed `printf AA_MATRIX_TOOL_731` exactly once; output was `AA_MATRIX_TOOL_731`. The command changes no files, so paths is empty.\" )\n  - `paths`: `[]` (empty array)\n- No outstanding TODOs, bugs, or features.\n\n### 5. Important Context\n- **Do not call `exec_command` again** — the task requires it to be used exactly once, and that has already been done.\n- The `finish` call must include `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array.\n- `paths` must contain only file paths (no directories); since no files were touched, it must be `[]`.\n- There are no dependencies, configurations, or edge cases beyond the above.",
+              "name": null,
+              "reasoning_content": "The task is nearly complete. I ran exec_command exactly once with `printf AA_MATRIX_TOOL_731` and got output \"AA_MATRIX_TOOL_731\". Now I need to call finish with AA_MATRIX_TOOL_731 in the reason and an empty paths array. But the user is asking for a summary first. I should provide the summary and then in the next step call finish.\n\nActually, the instructions say I need to call finish as my last step. The user now asks for a summary. I'll provide the summary concisely. But then I still need to call finish in a subsequent turn. Let me give the summary now without tools, then call finish next.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_264a7a9a43542627",
+        "model": "inclusionAI/Ling-3.2-flash",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
       "status": 200
     },
     "meta-llama/Llama-4-Scout-17B-16E-Instruct": {
@@ -1047,7 +1189,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "mistralai/Mistral-Small-3.2-24B-Instruct-2506": {
@@ -1106,7 +1250,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1142,7 +1288,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1177,14 +1325,18 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": null,
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B": {
@@ -1209,7 +1361,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1219,7 +1373,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "nvidia/NVIDIA-Nemotron-3.5-Super-VL": {
@@ -1244,7 +1400,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1254,7 +1412,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "openai/gpt-oss-120b": {
@@ -1288,7 +1448,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "openai/gpt-oss-20b": {
@@ -1322,7 +1484,49 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "tencent/Hy4-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "1. **Task Overview**:  \n   Execute exactly one command: `printf AA_MATRIX_TOOL_731`. After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array, since no files are changed.\n\n2. **Progress Made**:  \n   - Used `exec_command` exactly once with:\n     ```sh\n     printf AA_MATRIX_TOOL_731\n     ```\n   - Command output was:\n     ```text\n     AA_MATRIX_TOOL_731\n     ```\n   - No files were created or modified.\n\n3. **Current State**:  \n   - Required command execution is complete and verified.\n   - The output exactly matches the expected token: `AA_MATRIX_TOOL_731`.\n   - The task is ready for final completion.\n\n4. **Next Steps**:  \n   - Call the `finish` tool as the final step.\n   - Use a reason containing `AA_MATRIX_TOOL_731`.\n   - Pass:\n     ```json\n     \"paths\": []\n     ```\n\n5. **Important Context**:  \n   - Do **not** call `exec_command` again.\n   - Do **not** list any paths, because the command changed no files.\n   - No outstanding TODOs, bugs, or implementation work exist.",
+              "name": null,
+              "reasoning_content": "We need answer summary, no tools. Need be careful: original task specifically instructed after reading output call finish with reason token and empty paths. We did exec once and saw output. User now asks summarize due context. This seems interruption? Need produce concise summary and mention next step finish tool. Since no tools allowed by user. Need include details. We should not call finish now because user asks summary and says do not use tools, plus system says need call finish as last step maybe next turn. We need summarize. Key details: goal exactly once exec_command with printf AA_MATRIX_TOOL_731, after output finish reason containing AA_MATRIX_TOOL_731 and empty paths because no files changed. Progress: command executed exactly once; output AA_MATRIX_TOOL_731; no files. Current state: ready for finish. Next steps: call finish tool with reason includes token and paths []. Important: no further exec calls; do not modify paths; harmless filler retained maybe not relevant. Also mention no files created/modified. Concise comprehensive.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_987d56be49310fb9",
+        "model": "tencent/Hy4-flash",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
       "status": 200
     },
     "thinkingmachines/Inkling-2-Mini": {
@@ -1347,7 +1551,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1357,7 +1563,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "thinkingmachines/Inkling-2-Small": {
@@ -1382,7 +1590,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1392,7 +1602,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "thinkingmachines/Inkling-Small": {
@@ -1418,7 +1630,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1452,7 +1666,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1462,7 +1678,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "zai-org/GLM-4.7": {
@@ -1487,7 +1705,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1497,7 +1717,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "zai-org/GLM-5.2": {
@@ -1523,7 +1745,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1557,7 +1781,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1591,7 +1817,9 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {

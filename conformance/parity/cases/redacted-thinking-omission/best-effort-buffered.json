@@ -4,7 +4,7 @@
   "source": "all SDK paths drop redacted thinking from a Chat answer under best effort and refuse it under strict > best_effort buffered",
   "authority": "differential-redacted-thinking-omission",
   "credentials": {
-    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key"
+    "MAKORA_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -33,7 +33,7 @@
         "id": "msg_fixture",
         "type": "message",
         "role": "assistant",
-        "model": "qwen4-35b-a3b",
+        "model": "Qwen/Qwen4-35B-A3B",
         "content": [
           {
             "type": "redacted_thinking",

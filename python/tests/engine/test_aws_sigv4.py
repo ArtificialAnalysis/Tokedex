@@ -342,9 +342,10 @@ def test_a_signing_host_row_pins_only_deployments_on_its_own_origin() -> None:
     from types import SimpleNamespace
 
     from tokedex.engine.runtime import CompiledEngine
+    from tokedex.providers.bedrock_converse import CREDENTIAL_REF, PROFILE
 
-    mantle = {"type": "aws-sigv4", "service": "bedrock-mantle"}
-    runtime_profile = {"type": "aws-sigv4", "service": "bedrock"}
+    mantle = {**PROFILE, "service": "bedrock-mantle"}
+    runtime_profile = dict(PROFILE)
 
     def auth_profile(operation: dict[str, Any]) -> Any:
         return operation["profile"]
@@ -364,7 +365,14 @@ def test_a_signing_host_row_pins_only_deployments_on_its_own_origin() -> None:
     )
 
     def pinned(origin: str, profile: dict[str, str]) -> bool:
-        deployment = {"providerId": "amazon-bedrock", "providerApiOrigin": origin}
+        deployment = {
+            "providerId": "amazon-bedrock",
+            "providerApiOrigin": origin,
+            "trustedImplementationId": "amazon-bedrock.openai-compatible"
+            if "mantle" in origin
+            else "amazon-bedrock-runtime.chat-completions",
+            "credentialResolverRef": CREDENTIAL_REF,
+        }
         operation = {"providerDialectId": "openai.chat-completions", "profile": profile}
         return CompiledEngine._signing_pinned(engine, deployment, operation)  # type: ignore[arg-type]
 

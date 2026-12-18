@@ -1,0 +1,43 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "crusoe",
+  "responses": {
+    "zai-org/GLM-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:2d901590933da5e70",
+            "thinking": "I need respond to user. I have already used exec exactly once and got output. Now call finish with reason includes AA_MATRIX_TOOL_731 and empty paths. Should not call exec again. I should call finish. Then likely final response. Must ensure last step finish? User says separate turn to finish. I'll do tool now.",
+            "type": "thinking"
+          },
+          {
+            "id": "call_b3d005ddfa6b4aa1ad49e375",
+            "input": {
+              "paths": [],
+              "reason": "AA_MATRIX_TOOL_731"
+            },
+            "name": "finish",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_2d901590933da5e7",
+        "model": "zai-org/GLM-5.4",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

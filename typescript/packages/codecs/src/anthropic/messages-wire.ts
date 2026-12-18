@@ -17,11 +17,11 @@ export interface AnthropicMessagesWire {
   readonly omittedReasoning?: 'adaptive' | undefined;
   readonly webSearchClient?: 'cli' | undefined;
   /**
-   * Ignored: taken but not honoured, sent unchanged and the loss reported.
-   * Refused: the upstream refuses a forced choice (`tool` or `any`), so a
-   * required or named choice is refused before dispatch; auto and none are sent.
-   * Unsupported: the reviewed contract does not admit forced choices, which
-   * are refused before dispatch. Auto and none keep their existing handling.
+   * Ignored: the model takes a forced choice (`tool` or `any`) but does not
+   * honour it. Refused: the upstream refuses a forced choice. Unsupported: the
+   * reviewed contract does not admit forced choices. Each refuses a required or
+   * named choice before dispatch under either policy, since a text answer
+   * cannot stand in for the tool call; auto and none keep their handling.
    */
   readonly toolChoice?: 'ignored' | 'refused' | 'unsupported' | undefined;
   readonly parallelToolUse?: 'ignored' | undefined;

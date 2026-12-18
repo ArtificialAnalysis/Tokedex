@@ -22,8 +22,8 @@ curl -sS http://127.0.0.1:4000/readyz
 :::when platform=docker
 
 ```bash
-docker compose ps -a
-docker compose logs gateway
+docker ps -a --filter name=tokedex-gateway
+docker logs tokedex-gateway
 curl -sS http://127.0.0.1:4000/readyz
 ```
 
@@ -41,7 +41,7 @@ You need: `kubectl` access to the release (here `tokedex` in namespace `tokedex`
 
 :::when platform=docker
 
-Run these commands from your [Gateway quickstart](/gateway/quickstart) clone. For request errors, see [Errors, limits and request IDs](/gateway/errors-and-limits).
+For the [Gateway quickstart](/gateway/quickstart), read the foreground log if the container has already stopped. With Compose, run `docker compose ps -a` and `docker compose logs gateway` from the project directory. For request errors, see [Errors, limits and request IDs](/gateway/errors-and-limits).
 
 :::
 

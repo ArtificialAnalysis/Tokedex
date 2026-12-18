@@ -1089,7 +1089,16 @@ test('only a first-party implementation at its own origin has a workload identit
     assert.deepEqual(workloadIdentityOf({ trustedImplementationId, providerId: 'azure', providerApiOrigin: `${foundry}${path}` }), entra);
     assert.equal(workloadIdentityOf({ trustedImplementationId, providerId: 'azure', providerApiOrigin: `${foundry}${path === '/openai' ? '/anthropic' : '/openai'}` }), undefined);
   }
+  // Runtime Chat is a template fixture only.
+  const chat = { trustedImplementationId: 'amazon-bedrock-runtime.chat-completions', providerId: 'amazon-bedrock', providerApiOrigin: 'https://bedrock-runtime.{region}.amazonaws.com/openai' };
+  assert.equal(workloadIdentityOf(chat)?.exchange, 'aws-web-identity');
+  assert.equal(workloadIdentityOf({ ...chat, providerApiOrigin: 'https://bedrock-runtime.{region}.amazonaws.com' }), undefined);
   for (const host of [...OPENAI_COMPATIBLE_HOSTS, ...MESSAGES_HOSTS] as readonly { readonly providerId: string; readonly origin: string }[]) {
+    if (host.providerId === 'amazon-bedrock') {
+      const trustedImplementationId = host.origin.includes('mantle') ? 'amazon-bedrock.openai-compatible' : 'amazon-bedrock.messages';
+      assert.equal(workloadIdentityOf({ trustedImplementationId, providerId: host.providerId, providerApiOrigin: host.origin })?.exchange, 'aws-web-identity');
+      continue;
+    }
     if (host.providerId === 'azure') continue;
     assert.equal(workloadIdentityOf({ trustedImplementationId: `${host.providerId}.openai-compatible`, providerId: host.providerId, providerApiOrigin: host.origin }), undefined);
     assert.equal(workloadIdentityOf({ trustedImplementationId: `${host.providerId}.messages`, providerId: host.providerId, providerApiOrigin: host.origin }), undefined);

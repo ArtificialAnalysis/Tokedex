@@ -1,0 +1,38 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "crusoe",
+  "responses": {
+    "zai-org/GLM-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:f6f60a659c07f8930",
+            "thinking": "The user is asking for a summary of the conversation so far. Let me review what happened:\n\n1. The task was to use exec_command exactly once with `printf AA_MATRIX_TOOL_731`, then call finish tool with AA_MATRIX_TOOL_731 in the reason and empty paths array.\n\n2. I called exec_command with `printf AA_MATRIX_TOOL_731` and got output `AA_MATRIX_TOOL_731`.\n\n3. Now the user is asking for a summary of the conversation. I should not use any tools per the instruction \"Do not use any tools.\"\n\nI need to provide a concise summary covering the requested points. The next step is to call the finish tool with AA_MATRIX_TOOL_731 in the reason and empty paths array.",
+            "type": "thinking"
+          },
+          {
+            "text": "## Conversation Summary\n\n### 1. Task Overview\nThe task is a simple, single-command verification exercise:\n- Call `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` included in the `reason` field and an **empty `paths` array** (since no files are created or modified).\n- A large block of harmless filler text (`context-filler-731` repeated many times) was included in the prompt to be retained until native context compaction occurs.\n\n### 2. Progress Made\n- **Command executed:** `exec_command` was called exactly once with `cmd: \"printf AA_MATRIX_TOOL_731\"`.\n- **Outcome:** The command succeeded and returned the output `AA_MATRIX_TOOL_731` (no trailing newline, as expected from `printf`).\n- **Files created/modified:** None. The command only prints to stdout and changes no files.\n\n### 3. Current State\n- The sole required `exec_command` invocation has been completed and its output verified as `AA_MATRIX_TOOL_731`.\n- No other work, files, functions, or classes are involved in this task.\n\n### 4. Next Steps\n- **Only remaining action:** Call the `finish` tool with:\n  - `reason`: must contain the string `AA_MATRIX_TOOL_731` (e.g., \"AA_MATRIX_TOOL_731 printed successfully by the single exec_command invocation; no files were changed.\").\n  - `paths`: `[]` (empty array), because the command changed no files.\n- Do **not** call `exec_command` again — the \"exactly once\" constraint has already been satisfied.\n\n### 5. Important Context\n- **Constraint:** `exec_command` must be used exactly once — this has been fulfilled; any further use would violate the instructions.\n- **Output verified:** The tool output was exactly `AA_MATRIX_TOOL_731`.\n- **Finish tool usage:** A separate turn is required to call `finish`; the `paths` array must be empty.\n- **Filler text:** The repeated `context-filler-731` strings in the prompt are harmless padding and require no action beyond retention until native compaction.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_f6f60a659c07f893",
+        "model": "zai-org/GLM-5.4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

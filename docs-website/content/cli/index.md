@@ -9,11 +9,15 @@ description: What the tdx command does for a running gateway, how to install it 
 
 ## Install and sign in
 
-You need a running gateway and an account on its dashboard. [Install the CLI](/cli/quickstart#install-the-cli), then sign in.
+Start one locally with [`tdx gateway run`](/cli/reference/gateway) or connect to an existing gateway. For management commands, you need a running gateway and an account on its dashboard. [Install the CLI](/cli/quickstart#install-the-cli), then sign in.
+
+Set `TOKEDEX_URL` to your gateway’s address. For `tdx gateway run`, use the address it prints after starting, including the saved port.
 
 ```bash
-tdx auth login --host http://127.0.0.1:4000
+tdx auth login --host "${TOKEDEX_URL:?Set the gateway address}"
 ```
+
+Example output for the default port (4000) follows.
 
 ```text
 Open http://127.0.0.1:4000/cli-sign-in

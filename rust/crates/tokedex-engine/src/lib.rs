@@ -8,6 +8,7 @@ pub use response_projection::has_output_omission;
 mod resources;
 pub use resources::{BatchDriver, BatchTarget};
 mod aws_sigv4;
+mod aws_sts;
 mod bedrock_converse;
 mod catalogue_cache;
 mod cohere_direct;

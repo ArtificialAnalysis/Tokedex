@@ -295,6 +295,8 @@ Each model has its own short list of changes on each API. For example, `best_eff
 
 When the Router translates a tool, check that your client can read the arguments, match the result to the call and continue the conversation.
 
+`best_effort` never relaxes a required or named `tool_choice`. The Router skips a model that might answer in text instead of making the call you required, including on fallback. If no model is left, it refuses the request before contacting a provider.
+
 Under `best_effort`, pass [[onFidelityDecision|on_fidelity_decision|on_fidelity_decision]] as the opening sample does and log what it reports, so a dropped field shows in your logs and not only as a different answer.
 
 ## Web search
@@ -329,35 +331,47 @@ Add `{"type": "web_search_20250305", "name": "web_search"}` to `tools`. Use a pr
 
 Live queries can reach the public web and incur fees. With `strict`, the Router refuses a translation that would change search behaviour. With `best_effort`, it reports an approved translation as `provider.degradation.hosted_web_search_translated`. Read [[onFidelityDecision|on_fidelity_decision|on_fidelity_decision]] in embedded mode or the `x-tokedex-fidelity-v1` response header on the gateway. The report describes the request. The model decides whether to search.
 
-## Stop sequences on the Responses API
+## Stop sequences the Router applies
+
+The Router applies your stop sequences itself, and never sends them to the provider, when:
+
+- the model is on the Responses API, which has no stop sequences, as every OpenAI model is;
+- the model reasons and is served on Chat Completions or Messages. Many providers match a stop sequence inside the model's reasoning too and end the reply before it writes any answer; others ignore it. The exception is a model on a provider that tests showed ends only the answer at a stop sequence: the Router sends your stop sequences on to it. A model or provider not yet tested gets the Router's cut;
+- the provider rejects stop sequences for that model.
 
 :::when api=responses
 
-The Responses API has no stop sequences. A Chat Completions `stop` or a Messages `stop_sequences` sent to a model on the Responses API is applied by the Router, as the Chat Completions and Messages versions of this page describe.
+A Chat Completions `stop` or a Messages `stop_sequences` sent to such a model is applied by the Router, as the Chat Completions and Messages versions of this page describe.
 
 :::
 
 :::when api=chat
 
-The Responses API has no stop sequences, and the Router sends every OpenAI model there. When `stop` reaches a model on that API, the Router applies it itself, under either policy:
+When `stop` reaches such a model, the Router applies it under either policy:
 
 - the answer ends just before the first stop sequence, which is not included, and `finish_reason` is `stop`;
+- `logprobs` lists only the tokens that lie wholly within the answer you receive;
+- with `n` above 1, each choice ends at its own first stop sequence, and one choice stopping leaves the others streaming;
 - in a stream, the Router holds back the last few characters of text until it knows they don't start a stop sequence, and sends nothing after the match;
-- tool calls and reasoning pass through unchanged.
+- tool calls and reasoning pass through unchanged, so the reasoning can contain the stop sequence.
 
 :::
 
 :::when api=messages
 
-The Responses API has no stop sequences, and the Router sends every OpenAI model there. When `stop_sequences` reaches a model on that API, the Router applies it itself, under either policy:
+When `stop_sequences` reaches such a model, the Router applies it under either policy, and a request it otherwise sends as you wrote it goes without `stop_sequences`:
 
 - the answer ends just before the first stop sequence, which is not included, `stop_reason` is `stop_sequence` and `stop_sequence` names the one that matched;
 - in a stream, the Router holds back the last few characters of text until it knows they don't start a stop sequence, and sends nothing after the match;
-- tool calls and thinking pass through unchanged.
+- tool calls and thinking pass through unchanged, so the thinking can contain the stop sequence.
+
+With `fallbacks`, the provider applies `stop_sequences` to whichever model serves, and the Router can't cut a reply the provider hands to another model. Your `stop_sequences` go to the provider only when the model you call and every model in `fallbacks` were tested to end only the answer at a stop sequence. Otherwise, and always with `"fallbacks": "default"` or a fallback credit, the request is refused before it is sent, with an error at `$.stop` naming stop sequences with provider-managed fallback. Drop `stop_sequences` or `fallbacks`, or name fallback models that keep them.
 
 :::
 
-The provider never sees the stop sequence, so it writes its whole answer and bills all of it, streamed or not. A stream ends when the provider's answer does, which can be well after the match: the Router reads the rest without sending it, for the usage the provider reports at the end. `usage` reports the tokens the provider counted, so it can be more than the text you receive. Set `max_tokens` to bound the cost and the wait.
+The provider never sees the stop sequence, so it writes its whole answer and bills all of it, streamed or not. A stream ends when the provider's answer does, which can be well after the match: the Router reads the rest without sending it, for the usage the provider reports at the end. `usage` reports the tokens the provider counted, so it can be more than the text you receive. Set `max_tokens` to bound the cost and the wait. The fidelity report lists nothing for it, because you get the answer you asked for.
+
+To check, ask for text that contains one of your stop sequences: the answer ends just before it, whichever of the Router or the provider applied it.
 
 ## Set the policy
 

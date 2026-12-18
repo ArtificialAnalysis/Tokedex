@@ -1,0 +1,148 @@
+"""A Chat member that honours a forced tool choice only with a loss never receives one.
+
+No reviewed loss can stand in for a required or named tool choice, so a member whose own binding
+admits only ``LOSS_REQUIRED`` is refused under either policy, even when its Group binds nothing
+stricter. A sibling that honours the choice exactly still serves it. The invented authority is the
+generic one with one member's choice bindings moved to a loss domain. The TypeScript reference is
+the engine's ``compiled-groups.test.ts``.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from typing import Any, Literal, cast
+
+import httpx2
+import pytest
+from tests.engine.support import GENERIC_AUTHORITY, ManagedEngine, omit_installed_router_rows
+
+from tokedex.catalogue import load_runtime
+from tokedex.core.ir import FidelityDecision, FidelityError
+from tokedex.engine.runtime import CallOptions
+
+Json = dict[str, Any]
+LOSS_DOMAIN = "domain.control.honoring.fixture-loss.v1"
+CEILING_DOMAIN = "domain.control.honoring.ceiling.v1"
+CHOICES = ("chat.tools.required-choice", "chat.tools.named-function-choice")
+TOOLS: list[Json] = [{"type": "function", "name": "lookup", "parameters": {"type": "object"}}]
+FORCED: list[Json] = [
+    {"tools": TOOLS, "toolChoice": "required"},
+    {"tools": TOOLS, "toolChoice": {"type": "function", "name": "lookup"}},
+]
+
+
+def install(monkeypatch: pytest.MonkeyPatch, group_id: str, lossy: str) -> None:
+    """Serve ``group_id`` with ``lossy`` honouring both forced choices only with a loss."""
+    document: Json = json.loads(GENERIC_AUTHORITY.read_text())
+    member = next(row for row in document["deployments"] if row["deploymentId"] == lossy)
+    document["parameterDomainDefinitions"].append(
+        {
+            "parameterDomainId": LOSS_DOMAIN,
+            "parameterId": "control.honoring",
+            "bindingScope": {
+                "kind": "upstreams",
+                "upstreams": [
+                    {
+                        "providerApiId": member["providerApiId"],
+                        "upstreamModelId": member["upstreamModelId"],
+                    }
+                ],
+            },
+            "domain": {"kind": "enum", "values": ["LOSS_REQUIRED"]},
+        }
+    )
+    for operation in member["operations"]:
+        for binding in operation["effectiveBehaviorBindings"]:
+            if binding["behaviorContractId"] in CHOICES:
+                binding["parameterBindings"][0]["parameterDomainId"] = LOSS_DOMAIN
+    # The Group binds the choices to the union of its members' domains, as a compiled
+    # Group does, so nothing stricter than its members holds them to exact honouring.
+    group = next(row for row in document["deploymentGroups"] if row["groupId"] == group_id)
+    for binding in group["operation"]["effectiveBehaviorBindings"]:
+        if binding["behaviorContractId"] in CHOICES:
+            binding["parameterBindings"][0]["parameterDomainId"] = (
+                LOSS_DOMAIN if group["deploymentIds"] == [lossy] else CEILING_DOMAIN
+            )
+    runtime = load_runtime()
+    runtime["compiled"] = document
+    monkeypatch.setattr("tokedex.engine.runtime.load_runtime", lambda: copy.deepcopy(runtime))
+    omit_installed_router_rows(monkeypatch)
+
+
+async def serve(
+    model: str, requests: list[tuple[Json, CallOptions]]
+) -> tuple[list[Json], list[Any]]:
+    bodies: list[Json] = []
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        bodies.append(body)
+        return httpx2.Response(
+            200,
+            json={
+                "id": "chatcmpl_native",
+                "object": "chat.completion",
+                "created": 1,
+                "model": body["model"],
+                "choices": [
+                    {
+                        "index": 0,
+                        "finish_reason": "tool_calls",
+                        "message": {
+                            "role": "assistant",
+                            "content": None,
+                            "tool_calls": [
+                                {
+                                    "id": "call_1",
+                                    "type": "function",
+                                    "function": {"name": "lookup", "arguments": "{}"},
+                                }
+                            ],
+                        },
+                    }
+                ],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+            },
+        )
+
+    outcomes: list[Any] = []
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
+        async with ManagedEngine(
+            credentials={"OPENAI_API_KEY": "fixture"}, http_client=client
+        ) as engine:
+            for request, options in requests:
+                try:
+                    response = await engine.create(
+                        {"model": model, "input": "hi", **request}, options
+                    )
+                    outcomes.append(cast(FidelityDecision, getattr(response, "_fidelity")))
+                except FidelityError as error:
+                    outcomes.append(error)
+    return bodies, outcomes
+
+
+@pytest.mark.parametrize("fidelity", ["strict", "best_effort"])
+async def test_a_member_that_honours_a_forced_choice_only_with_a_loss_is_refused(
+    monkeypatch: pytest.MonkeyPatch, fidelity: Literal["strict", "best_effort"]
+) -> None:
+    install(monkeypatch, "fixture-alpha", "fixture-alpha")
+    bodies, outcomes = await serve(
+        "fixture-alpha", [(request, CallOptions(fidelity=fidelity)) for request in FORCED]
+    )
+    for outcome in outcomes:
+        assert isinstance(outcome, FidelityError)
+        assert [issue.path for issue in outcome.issues] == ["$.toolChoice"]
+    assert bodies == [], "no provider receives a forced choice it does not honour"
+
+
+async def test_a_forced_choice_falls_back_to_the_member_that_honours_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    install(monkeypatch, "fixture-fallback", "fixture-alpha")
+    bodies, outcomes = await serve(
+        "fixture-fallback",
+        [(request, CallOptions(fidelity="best_effort")) for request in FORCED],
+    )
+    assert all(isinstance(outcome, FidelityDecision) for outcome in outcomes)
+    assert [body["model"] for body in bodies] == ["fixture-beta", "fixture-beta"]

@@ -304,6 +304,8 @@ async fn cancellation_drops_pending_admission_and_never_advances_to_another_cand
             group["enabled"] == true
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.chat-completions"
+                // The recorded reply is a Chat Completions one.
+                && group["operation"]["providerDialectId"] == "openai.chat-completions"
                 && group["deploymentIds"]
                     .as_array()
                     .is_some_and(|ids| ids.len() > 1)

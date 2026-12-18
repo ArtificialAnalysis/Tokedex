@@ -1,0 +1,37 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "friendli-ai",
+  "responses": {
+    "zai-org/GLM-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:ada3c7ead797fbd90",
+            "thinking": "The user wants a summary of the conversation so far. Let me review what happened:\n\n1. The user gave a task: Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`, then call finish tool with AA_MATRIX_TOOL_731 in reason and empty paths array.\n\n2. I called exec_command with `printf AA_MATRIX_TOOL_731` and got output \"AA_MATRIX_TOOL_731\".\n\n3. Then the user (system) injected a context compaction request asking for a summary. Wait, actually the last message is the compaction request.\n\nSo now I need to produce a summary. Note: I should NOT call any tools per the instruction \"Do not use any tools.\" So I just write the summary as text.\n\nKey details:\n- Task: one-shot command execution test.\n- Progress: exec_command called exactly once with `printf AA_MATRIX_TOOL_731`, output was `AA_MATRIX_TOOL_731`.\n- No files created/modified.\n- Next step: call finish tool with reason containing AA_MATRIX_TOOL_731 and empty paths array. This is still outstanding — must be done in a separate turn.\n- Important: exec_command must NOT be called again (already used exactly once). The finish call must have paths: [].\n- The filler context is to be retained until native compaction occurs — but now compaction is occurring, so this summary replaces it. Actually the instruction said retain filler until native compaction. Now we're compacting, so we can drop it in summary. But I should note that the finish reason should include AA_MATRIX_TOOL_731.\n\nLet me write a concise but comprehensive summary.",
+            "type": "thinking"
+          },
+          {
+            "text": "## Conversation Summary\n\n### 1. Task Overview\nA minimal, scripted tool-use task (appears to be an evaluation/harness check):\n- Call `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call the `finish` tool with the reason containing the string `AA_MATRIX_TOOL_731` and an **empty paths array** (`[]`), since the command changes no files.\n- A large block of harmless filler text (`context-filler-731` repeated many times) was included in the prompt and was to be retained only until native compaction occurred (which is now happening, so it can be dropped).\n\n### 2. Progress Made\n- **Tool used**: `functions.exec_command` — called exactly once with `cmd: \"printf AA_MATRIX_TOOL_731\"`.\n- **Outcome**: The command executed successfully and returned the output:\n  ```\n  AA_MATRIX_TOOL_731\n  ```\n- **Files created/modified**: None. No functions/classes implemented (no code generation involved).\n\n### 3. Current State\n- The single required `exec_command` call has been completed and its output verified as exactly `AA_MATRIX_TOOL_731` (no trailing newline/additional text issues observed).\n- The prerequisite for the final step (\"After reading its output, call the finish tool...\") has been satisfied.\n- Nothing has been written to disk; the workspace is unchanged.\n\n### 4. Next Steps\n- **One remaining action**: Call the `finish` tool (in a separate turn) with:\n  - `reason`: must include the string `AA_MATRIX_TOOL_731` (e.g., \"AA_MATRIX_TOOL_731 printed successfully; the command changed no files.\")\n  - `paths`: `[]` (empty array — explicitly required because no files were created or modified).\n- **Critical constraint**: Do **NOT** call `exec_command` again — it has already been used exactly once as required.\n\n### 5. Important Context\n- `exec_command` is restricted to running `printf AA_MATRIX_TOOL_731` only (per tool description); it has already been used, so it must not be invoked again.\n- The finish call must occur as the last step of the task.\n- No dependencies, environment setup, or edge cases are involved beyond the exact-once command constraint and the empty paths array requirement.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_ada3c7ead797fbd9",
+        "model": "zai-org/GLM-5.4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

@@ -519,3 +519,289 @@ async fn an_azure_principal_mints_one_entra_token_that_responses_and_messages_on
         "the key beside a principal was read"
     );
 }
+
+#[derive(Default)]
+struct Bedrock(Mutex<Vec<HttpRequest>>);
+
+#[async_trait]
+impl HttpTransport for Bedrock {
+    async fn send(
+        &self,
+        request: HttpRequest,
+        _: RequestContext,
+    ) -> Result<HttpResponse, RouterError> {
+        let url = request.url.clone();
+        self.0.lock().unwrap().push(request);
+        if url == "https://sts.us-west-2.amazonaws.com/" {
+            return Ok(HttpResponse::bytes(
+                200,
+                concat!(
+                    "<AssumeRoleWithWebIdentityResponse><AssumeRoleWithWebIdentityResult>",
+                    "<Credentials><AccessKeyId>FIXTURETEMP</AccessKeyId><SecretAccessKey>fixture-secret</SecretAccessKey>",
+                    "<SessionToken>fixture-session</SessionToken><Expiration>2099-01-01T01:00:00Z</Expiration>",
+                    "</Credentials></AssumeRoleWithWebIdentityResult></AssumeRoleWithWebIdentityResponse>"
+                ),
+            ));
+        }
+        let body = if url.ends_with("/converse") {
+            json!({"output":{"message":{"role":"assistant","content":[{"text":"hosted"}]}},"stopReason":"end_turn",
+                "usage":{"inputTokens":3,"outputTokens":2,"totalTokens":5},"metrics":{"latencyMs":1}})
+        } else if url.ends_with("/responses") {
+            json!({"id":"resp_hosted","object":"response","created_at":1,"model":"fixture","status":"completed",
+                "output":[{"type":"message","id":"msg_hosted","role":"assistant","status":"completed",
+                    "content":[{"type":"output_text","text":"hosted","annotations":[]}]}],
+                "usage":{"input_tokens":3,"output_tokens":2,"total_tokens":5}})
+        } else if url.ends_with("/invoke") {
+            json!({"id":"msg_hosted","type":"message","role":"assistant","model":"fixture","content":[{"type":"text","text":"hosted"}],
+                "stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":3,"output_tokens":2}})
+        } else {
+            json!({"id":"chatcmpl-hosted","object":"chat.completion","created":1,"model":"fixture",
+                "choices":[{"index":0,"message":{"role":"assistant","content":"hosted"},"finish_reason":"stop"}],
+                "usage":{"prompt_tokens":3,"completion_tokens":2,"total_tokens":5}})
+        };
+        Ok(HttpResponse::bytes(200, body.to_string()))
+    }
+}
+
+fn bedrock_router(
+    transport: Arc<Bedrock>,
+    region: &'static str,
+    principal: bool,
+    reads: Arc<Mutex<Vec<String>>>,
+) -> Router {
+    let source_reads = reads.clone();
+    let model = |name, protocol| {
+        RouterCustomModel::on_provider(name, "amazon-bedrock", "fixture").with_protocol(protocol)
+    };
+    Router::builder()
+        .providers(["amazon-bedrock"])
+        .credentials(Arc::new(move |name| match name {
+            "AWS_BEDROCK_REGION" => Some(region.to_owned()),
+            "AWS_BEDROCK_WORKLOAD_IDENTITY" => principal.then(|| {
+                json!({"source":"ci","roleArn":"arn:aws:iam::000000000000:role/fixture"})
+                    .to_string()
+            }),
+            "AWS_BEDROCK_ACCESS_KEY_ID"
+            | "AWS_BEDROCK_SECRET_ACCESS_KEY"
+            | "AWS_BEDROCK_SESSION_TOKEN"
+            | "AWS_BEDROCK_API_KEY" => {
+                reads.lock().unwrap().push(name.to_owned());
+                Some("FIXTURESTATIC".to_owned())
+            }
+            _ => None,
+        }))
+        .transport(transport)
+        .custom_model(model("team/mantle", RouterCustomProtocol::ChatCompletions))
+        .custom_model(model(
+            "team/invoke",
+            RouterCustomProtocol::Messages {
+                api_version: "2023-06-01".into(),
+                max_output_tokens: 1024,
+            },
+        ))
+        .custom_model(model(
+            "team/converse",
+            RouterCustomProtocol::BedrockConverse,
+        ))
+        .identity_source(
+            "ci",
+            RouterIdentitySource {
+                binding: "AWS_BEDROCK_WORKLOAD_IDENTITY".into(),
+                read: Arc::new(move || {
+                    source_reads.lock().unwrap().push("source".into());
+                    Box::pin(async { Some(IDENTITY_TOKEN.to_owned()) })
+                }),
+            },
+        )
+        .build()
+        .unwrap()
+}
+
+#[tokio::test]
+async fn bedrock_native_routes_share_a_regional_session_without_reading_static_credentials() {
+    let transport = Arc::new(Bedrock::default());
+    let reads = Arc::new(Mutex::new(Vec::new()));
+    let router = bedrock_router(transport.clone(), "us-west-2", true, reads.clone());
+    router
+        .chat()
+        .completions()
+        .create(wire::ChatCompletionsRequest::new(
+            "team/mantle",
+            vec![wire::Message::user("hi")],
+        ))
+        .await
+        .unwrap();
+    router.messages().create(json!({"model":"team/invoke","max_tokens":16,"messages":[{"role":"user","content":"hi"}]})).await.unwrap();
+    let catalogue = tokedex_catalogue::Catalogue::bundled().unwrap();
+    let compiled = catalogue.compiled();
+    let runtime = compiled["deployments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| {
+            d["enabled"] == true
+                && d["trustedImplementationId"] == "amazon-bedrock-runtime.responses"
+        })
+        .unwrap();
+    let group = compiled["deploymentGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|g| {
+            g["enabled"] == true
+                && g["clientDialectId"] == "openai.responses"
+                && g["deploymentIds"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&runtime["deploymentId"])
+        })
+        .unwrap();
+    for model in ["team/converse", group["publicModelId"].as_str().unwrap()] {
+        router
+            .responses()
+            .create(wire::ResponsesRequest::new(model, "hi"))
+            .await
+            .unwrap();
+    }
+    assert_eq!(*reads.lock().unwrap(), ["source"]);
+    let calls = transport.0.lock().unwrap();
+    assert_eq!(calls.len(), 5);
+    assert_eq!(calls[0].url, "https://sts.us-west-2.amazonaws.com/");
+    assert!(!calls[0].headers.contains_key("authorization"));
+    assert!(calls[0].body.as_str().unwrap().contains(IDENTITY_TOKEN));
+    for (call, path) in calls[1..].iter().zip([
+        "/v1/chat/completions",
+        "/model/fixture/invoke",
+        "/model/fixture/converse",
+        "/openai/v1/responses",
+    ]) {
+        assert!(call.url.ends_with(path));
+        let service = if call.url.contains("mantle") {
+            "bedrock-mantle"
+        } else {
+            "bedrock"
+        };
+        assert!(call.headers["authorization"].contains("Credential=FIXTURETEMP/"));
+        assert!(
+            call.headers["authorization"].contains(&format!("/us-west-2/{service}/aws4_request"))
+        );
+        assert_eq!(call.headers["x-amz-security-token"], "fixture-session");
+    }
+}
+
+#[tokio::test]
+async fn a_legacy_region_still_signs_statically_but_never_reads_an_assertion() {
+    let transport = Arc::new(Bedrock::default());
+    let reads = Arc::new(Mutex::new(Vec::new()));
+    for principal in [false, true] {
+        reads.lock().unwrap().clear();
+        let router = bedrock_router(transport.clone(), "us-gov-west-1", principal, reads.clone());
+        let request =
+            wire::ChatCompletionsRequest::new("team/mantle", vec![wire::Message::user("hi")]);
+        assert_eq!(
+            router.chat().completions().create(request).await.is_err(),
+            principal
+        );
+    }
+    assert!(reads.lock().unwrap().is_empty());
+    let calls = transport.0.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    assert!(calls[0].headers["authorization"].contains("Credential=FIXTURESTATIC/"));
+}
+
+struct Vertex {
+    denied: bool,
+    requests: Mutex<Vec<HttpRequest>>,
+}
+
+#[async_trait]
+impl HttpTransport for Vertex {
+    async fn send(
+        &self,
+        request: HttpRequest,
+        _: RequestContext,
+    ) -> Result<HttpResponse, RouterError> {
+        let url = request.url.clone();
+        self.requests.lock().unwrap().push(request);
+        let body = if url == "https://sts.googleapis.com/v1/token" {
+            json!({"access_token":"fixture-intermediate","token_type":"Bearer","expires_in":3600})
+        } else if url.starts_with("https://iamcredentials.googleapis.com/") {
+            if self.denied {
+                return Ok(HttpResponse::bytes(
+                    403,
+                    r#"{"error":"fixture-intermediate"}"#,
+                ));
+            }
+            json!({"accessToken":"fixture-final","expireTime":"2026-01-01T01:00:00Z"})
+        } else {
+            json!({"candidates":[{"content":{"role":"model","parts":[{"text":"ready"}]},"finishReason":"STOP","index":0}],
+                "usageMetadata":{"promptTokenCount":1,"candidatesTokenCount":1,"totalTokenCount":2}})
+        };
+        Ok(HttpResponse::bytes(200, body.to_string()))
+    }
+}
+
+#[tokio::test]
+async fn vertex_impersonation_never_uses_the_intermediate_bearer_or_key_for_inference() {
+    for denied in [false, true] {
+        let stub = Arc::new(Vertex {
+            denied,
+            requests: Mutex::default(),
+        });
+        let credentials: RouterCredentials = Arc::new(|name| match name {
+            "VERTEX_WORKLOAD_IDENTITY" => Some(
+                json!({"source":"ci","projectNumber":"12345","poolId":"pool","providerId":"issuer",
+                "serviceAccountEmail":"fixture-project@appspot.gserviceaccount.com"})
+                .to_string(),
+            ),
+            "VERTEX_PROJECT" => Some("fixture-project".to_owned()),
+            "VERTEX_SERVICE_ACCOUNT_JSON" => panic!("unexpected key read"),
+            _ => None,
+        });
+        let router = Router::builder()
+            .providers(["vertex"])
+            .clock(Arc::new(|| 1_767_225_600_000))
+            .credentials(credentials)
+            .transport(stub.clone())
+            .custom_model(
+                RouterCustomModel::on_provider("team/vertex", "vertex", "fixture-gemini")
+                    .with_protocol(RouterCustomProtocol::GoogleGenerateContent),
+            )
+            .identity_source(
+                "ci",
+                identity_source("VERTEX_WORKLOAD_IDENTITY", Some(IDENTITY_TOKEN)),
+            )
+            .build()
+            .unwrap();
+        let call: wire::ChatCompletionsRequest = serde_json::from_value(
+            json!({"model":"team/vertex","messages":[{"role":"user","content":"hi"}]}),
+        )
+        .unwrap();
+        let result = router.chat().completions().create(call).await;
+        if denied {
+            let error = result.unwrap_err();
+            assert!(!format!("{error} {error:?}").contains("fixture-intermediate"));
+        } else {
+            result.unwrap();
+        }
+        let sent = stub.requests.lock().unwrap();
+        assert_eq!(sent.len(), if denied { 2 } else { 3 });
+        assert_eq!(sent[0].url, "https://sts.googleapis.com/v1/token");
+        assert!(!sent[0].headers.contains_key("authorization"));
+        assert_eq!(
+            sent[1].url,
+            "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/fixture-project%40appspot.gserviceaccount.com:generateAccessToken"
+        );
+        assert_eq!(
+            sent[1].headers["authorization"],
+            "Bearer fixture-intermediate"
+        );
+        if !denied {
+            assert_eq!(
+                sent[2].url,
+                "https://aiplatform.googleapis.com/v1/projects/fixture-project/locations/global/publishers/google/models/fixture-gemini:generateContent"
+            );
+            assert_eq!(sent[2].headers["authorization"], "Bearer fixture-final");
+        }
+    }
+}

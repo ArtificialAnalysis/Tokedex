@@ -11,7 +11,7 @@ export async function AgentStart() {
   const prompt = sample(HOME, "text");
   const [installHtml, promptHtml] = await Promise.all([highlightToHtml(install, "bash"), highlightToHtml(prompt, "text")]);
   return (
-    <section id="start-with-your-agent" aria-labelledby="home-agent">
+    <section className="agent-start" id="start-with-your-agent" aria-labelledby="home-agent">
       <h2 className="home-heading" id="home-agent">
         Start with your agent
       </h2>

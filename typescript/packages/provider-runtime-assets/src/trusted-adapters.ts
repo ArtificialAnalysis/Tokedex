@@ -634,9 +634,30 @@ function implementation(manifests: readonly AdapterManifest[], reviewedEndpoints
 export function workloadIdentityOf(deployment: { readonly trustedImplementationId: string; readonly providerId: string; readonly providerApiOrigin?: string }): WorkloadIdentityProfile | undefined {
   if (!Object.hasOwn(workloadIdentityBindings, deployment.trustedImplementationId)) return undefined;
   const binding = workloadIdentityBindings[deployment.trustedImplementationId as keyof typeof workloadIdentityBindings];
-  if (binding.providerId !== deployment.providerId || binding.origin !== deployment.providerApiOrigin) return undefined;
-  const { providerId: _providerId, origin: _origin, ...profile } = binding;
+  if (binding.providerId !== deployment.providerId || deployment.providerApiOrigin === undefined
+    || (binding.origin !== deployment.providerApiOrigin && binding.globalOrigin !== deployment.providerApiOrigin)) return undefined;
+  const { providerId: _providerId, origin: _origin, globalOrigin: _globalOrigin, ...profile } = binding;
   return Object.freeze(profile);
+}
+
+// Reject an unreviewed binding before the host can read a principal or
+// interpret a missing federation as permission to use the static key.
+export function assertCloudCredentialBinding(deployment: Parameters<typeof workloadIdentityOf>[0], profile: AuthProfileDefinition, reference: string): void {
+  const id = deployment.trustedImplementationId;
+  const vertex = VERTEX_ROWS.get(id);
+  if (deployment.providerId === VERTEX_CHAT_HOST.providerId || vertex !== undefined) {
+    if (vertex === undefined || workloadIdentityOf(deployment)?.exchange !== 'google-sts' || reference !== vertex.credential
+      || canonicalJson(profile as JsonValue) !== canonicalJson(VERTEX_SERVICE_ACCOUNT_PROFILE)) {
+      throw new CompiledBindingError('compiled identity is outside the reviewed Vertex binding');
+    }
+    return;
+  }
+  if (deployment.providerId !== BEDROCK_CONVERSE_HOST.providerId && !id.startsWith('amazon-bedrock')) return;
+  const expected = id === 'amazon-bedrock.openai-compatible' ? hostAuthProfile('amazon-bedrock.aws-sigv4') : BEDROCK_CONVERSE_PROFILE;
+  if (workloadIdentityOf(deployment)?.exchange !== 'aws-web-identity' || reference !== BEDROCK_CONVERSE_HOST.credential
+    || expected === undefined || canonicalJson(profile as JsonValue) !== canonicalJson(expected as JsonValue)) {
+    throw new CompiledBindingError('compiled identity is outside the reviewed Bedrock binding');
+  }
 }
 
 /** Every binding that holds a workload identity principal, once, with its Provider; several implementations may share one. */

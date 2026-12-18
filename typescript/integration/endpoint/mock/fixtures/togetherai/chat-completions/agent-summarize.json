@@ -35,7 +35,10 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -63,9 +66,13 @@
         "system_fingerprint": "fp_mock_972461018923c333",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -93,9 +100,13 @@
         "system_fingerprint": "fp_mock_482df1ec9162455a",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -134,7 +145,10 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -173,11 +187,58 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
       "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 1,
+            "message": {
+              "annotations": [],
+              "content": "## Summary\n\n1. **Task Overview**\n   - Use `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n   - After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array (the command changes no files).\n   - The user also included a long, harmless \"context-filler-731\" filler string to be retained until native compaction occurs.\n\n2. **Progress Made**\n   - Called `exec_command` once with `cmd: \"printf AA_MATRIX_TOOL_731\"`.\n   - Output returned: `AA_MATRIX_TOOL_731`.\n   - No files were created or modified. No other tools used.\n\n3. **Current State**\n   - The single required `exec_command` call has been successfully completed and verified.\n   - The task is effectively done except for the final `finish` call.\n\n4. **Next Steps**\n   - Call the `finish` tool **without** any further `exec_command` calls (calling it again would violate the \"exactly once\" constraint).\n   - Use reason text containing `AA_MATRIX_TOOL_731`.\n   - Pass `paths: []` (empty array).\n\n5. **Important Context**\n   - Do NOT call `exec_command` again — the instruction was strictly \"exactly once.\"\n   - `finish` parameters: `reason` (string including `AA_MATRIX_TOOL_731`) and `paths` (empty array).\n   - The `context-filler-731` text is benign filler; no action needed regarding it.",
+              "reasoning_content": "The user asks for a summary. I should not use tools. I need to summarize the conversation: task was to call exec_command once with printf AA_MATRIX_TOOL_731, then call finish with AA_MATRIX_TOOL_731 in reason and empty paths array. I already called exec_command once and got output \"AA_MATRIX_TOOL_731\". Next step: call finish tool with reason containing AA_MATRIX_TOOL_731 and paths []. I must not call exec_command again.\n\nInclude the filler context mention maybe. Keep concise.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_04d8118575d1d452",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "system_fingerprint": "fp_mock_04d8118575d1d452",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
       "status": 200
     },
     "meta-models/Muse-Glimmer-30B": {
@@ -256,11 +317,16 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "moonshotai/Kimi-K3": {
@@ -295,7 +361,10 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -334,7 +403,10 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -362,9 +434,13 @@
         "system_fingerprint": "fp_mock_b2ca9f134221a8fd",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -403,7 +479,10 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -442,7 +521,10 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -481,7 +563,10 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -520,7 +605,10 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -547,9 +635,13 @@
         "system_fingerprint": "fp_mock_e1e0353466ec9277",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },

@@ -487,6 +487,7 @@ pub(super) fn native_replay_state_types(domain: &str) -> Option<&'static [&'stat
         // Nebius's Responses API, under its own custody of OpenAI-shaped reasoning.
         "nebius.responses.conversation" => Some(&["openai.reasoning"]),
         "upstage.responses.conversation" => Some(&["openai.reasoning"]),
+        "wafer.responses.conversation" => Some(&["openai.reasoning"]),
         "bedrock.converse.conversation" => {
             Some(&["bedrock.reasoning", "bedrock.redacted_reasoning"])
         }

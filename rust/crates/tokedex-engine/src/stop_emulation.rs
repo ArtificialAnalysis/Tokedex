@@ -1,10 +1,50 @@
-//! Responses has no `stop`, so the engine cuts the answer at the match itself.
+//! Stop sequences the engine cuts the answer at itself, never sending them.
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
-/// Whether a member speaking `dialect` has its stop sequences emulated.
-pub(crate) fn emulates(dialect: &str) -> bool {
-    dialect == "openai.responses"
+/// A reasoning model's native stop also matches inside its reasoning on many Chat
+/// and Messages hosts, which then end the reply before any answer; some hosts
+/// ignore it.
+const REASONING_CONTRACTS: [&str; 4] = [
+    "behavior.openai.chat-completions.reasoning.v1",
+    "behavior.chat.reasoning-output-observation.v1",
+    "behavior.anthropic.messages.reasoning.v1",
+    "behavior.anthropic.messages.adaptive-reasoning.v1",
+];
+
+/// Whether the member's compiled `operation` has its stop sequences emulated:
+/// Responses has no `stop`, a route that refuses stop sequences has none
+/// either, and a reasoning member on Chat Completions or Messages may apply a
+/// native stop to its reasoning too, unless reviewed live evidence shows its
+/// host ends only the answer there.
+pub(crate) fn emulates(operation: &Value) -> bool {
+    let dialect = operation["providerDialectId"].as_str().unwrap_or("");
+    if dialect == "openai.responses" || operation["stopSequencesRefused"] == true {
+        return true;
+    }
+    if operation["stopSequencesAnswerOnly"] == true {
+        return false;
+    }
+    matches!(dialect, "openai.chat-completions" | "anthropic.messages")
+        && operation["effectiveBehaviorBindings"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|binding| {
+                binding["behaviorContractId"]
+                    .as_str()
+                    .is_some_and(|id| REASONING_CONTRACTS.contains(&id))
+            })
+}
+
+/// Whether the target member's selected operation has its stop sequences emulated.
+pub(crate) fn emulates_member(deployment: &Value, group: &Value) -> bool {
+    deployment["operations"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|operation| operation["operationId"] == group["operation"]["operationId"])
+        .is_some_and(emulates)
 }
 
 /// The request's stop sequences, empty ones left out.
@@ -70,6 +110,61 @@ fn logprobs_within(logprobs: &[Value], length: usize) -> Vec<Value> {
         .collect()
 }
 
+/// Chat's own `logprobs` object, which a Chat decoder keeps verbatim beside
+/// the tokens on a text part or delta and a Chat caller reads first.
+fn chat_logprobs(node: &Value) -> Option<&Value> {
+    node.pointer("/extensions/openai.chat/logprobs")
+        .filter(|logprobs| logprobs.is_object())
+}
+
+/// Chat logprobs keeping only the tokens within the first `length` UTF-16 units.
+fn chat_logprobs_within(logprobs: &Value, length: usize) -> Value {
+    let mut kept = logprobs.clone();
+    if let Some(content) = logprobs["content"].as_array() {
+        kept["content"] = json!(logprobs_within(content, length));
+    }
+    kept
+}
+
+/// Several deltas' Chat logprobs as one delta's, their tokens in order.
+fn joined_chat_logprobs(all: Vec<Value>) -> Option<Value> {
+    if all.len() <= 1 {
+        return all.into_iter().next();
+    }
+    let content: Vec<Value> = all
+        .iter()
+        .flat_map(|each| each["content"].as_array().into_iter().flatten().cloned())
+        .collect();
+    let mut joined = all[0].clone();
+    joined["content"] = json!(content);
+    Some(joined)
+}
+
+/// Replaces the node's Chat logprobs, or leaves them out when there are none.
+fn set_chat_logprobs(node: &mut Value, logprobs: Option<Value>) {
+    let Some(fields) = node.as_object_mut() else {
+        return;
+    };
+    let mut extensions = match fields.remove("extensions") {
+        Some(Value::Object(extensions)) => extensions,
+        _ => serde_json::Map::new(),
+    };
+    let mut chat = match extensions.remove("openai.chat") {
+        Some(Value::Object(chat)) => chat,
+        _ => serde_json::Map::new(),
+    };
+    chat.remove("logprobs");
+    if let Some(logprobs) = logprobs {
+        chat.insert("logprobs".into(), logprobs);
+    }
+    if !chat.is_empty() {
+        extensions.insert("openai.chat".into(), Value::Object(chat));
+    }
+    if !extensions.is_empty() {
+        fields.insert("extensions".into(), Value::Object(extensions));
+    }
+}
+
 fn cut_text_part(part: &Value, start: usize, logprobs: Option<Vec<Value>>) -> Value {
     let text = &part["text"].as_str().unwrap_or("")[..start];
     let length = units(text);
@@ -99,6 +194,10 @@ fn cut_text_part(part: &Value, start: usize, logprobs: Option<Vec<Value>>) -> Va
     if let Some(logprobs) = logprobs.filter(|logprobs| !logprobs.is_empty()) {
         fields.insert("logprobs".into(), json!(logprobs));
     }
+    set_chat_logprobs(
+        &mut cut,
+        chat_logprobs(part).map(|logprobs| chat_logprobs_within(logprobs, length)),
+    );
     cut
 }
 
@@ -191,6 +290,22 @@ struct Pending {
     start: usize,
     end: usize,
     logprobs: Vec<Value>,
+    /// The delta's Chat logprobs, kept verbatim.
+    chat: Option<Value>,
+}
+
+impl Segment {
+    /// The pending deltas wholly within `until`: their tokens and Chat logprobs.
+    fn take_pending(&mut self, until: usize) -> (Vec<Value>, Vec<Value>) {
+        let mut logprobs = Vec::new();
+        let mut chat = Vec::new();
+        while self.pending.front().is_some_and(|entry| entry.end <= until) {
+            let entry = self.pending.pop_front().expect("pending tokens");
+            logprobs.extend(entry.logprobs);
+            chat.extend(entry.chat);
+        }
+        (logprobs, chat)
+    }
 }
 
 /// One assistant text part, placed in the stream's joined text.
@@ -225,7 +340,7 @@ struct Cut {
 
 type PartKey = (u64, u64);
 
-fn delta_event(template: &Value, delta: &str, logprobs: Vec<Value>) -> Value {
+fn delta_event(template: &Value, delta: &str, logprobs: Vec<Value>, chat: Vec<Value>) -> Value {
     let mut event = json!({
         "type":"response.output_text.delta",
         "sequenceNumber":template["sequenceNumber"],
@@ -238,6 +353,7 @@ fn delta_event(template: &Value, delta: &str, logprobs: Vec<Value>) -> Value {
     if !logprobs.is_empty() {
         event["logprobs"] = json!(logprobs);
     }
+    set_chat_logprobs(&mut event, joined_chat_logprobs(chat));
     event
 }
 
@@ -291,20 +407,7 @@ impl StoppedStream {
         for index in 0..self.segments.len() {
             let segment = &mut self.segments[index];
             let until = up_to.min(segment.end);
-            let mut logprobs = Vec::new();
-            while segment
-                .pending
-                .front()
-                .is_some_and(|entry| entry.end <= until)
-            {
-                logprobs.extend(
-                    segment
-                        .pending
-                        .pop_front()
-                        .expect("pending tokens")
-                        .logprobs,
-                );
-            }
+            let (logprobs, chat) = segment.take_pending(until);
             segment.released.extend(logprobs.iter().cloned());
             let delta = if until > self.sent {
                 self.text[self.sent.max(segment.start)..until].to_owned()
@@ -319,8 +422,8 @@ impl StoppedStream {
             } else {
                 Vec::new()
             };
-            if !delta.is_empty() || !logprobs.is_empty() {
-                let event = delta_event(&template, &delta, logprobs);
+            if !delta.is_empty() || !logprobs.is_empty() || !chat.is_empty() {
+                let event = delta_event(&template, &delta, logprobs, chat);
                 out.push(self.numbered(event));
             }
             if !finished {
@@ -489,15 +592,16 @@ impl StoppedStream {
         let start = self.text.len();
         self.text.push_str(arriving);
         segment.end = self.text.len();
-        if delta
-            && let Some(logprobs) = event["logprobs"]
-                .as_array()
-                .filter(|tokens| !tokens.is_empty())
-        {
+        let tokens = event["logprobs"]
+            .as_array()
+            .filter(|tokens| !tokens.is_empty());
+        let chat = chat_logprobs(event).cloned();
+        if delta && (tokens.is_some() || chat.is_some()) {
             segment.pending.push_back(Pending {
                 start,
                 end: self.text.len(),
-                logprobs: logprobs.clone(),
+                logprobs: tokens.cloned().unwrap_or_default(),
+                chat,
             });
         }
         if let Some(found) = earliest_match(&self.text, self.sent, &self.stops) {
@@ -528,35 +632,26 @@ impl StoppedStream {
         let mut events = Vec::new();
         let segment = &mut self.segments[position];
         let delta = self.text[self.sent.max(segment.start)..found.start].to_owned();
-        let mut logprobs = Vec::new();
-        while segment
-            .pending
-            .front()
-            .is_some_and(|entry| entry.end <= found.start)
-        {
-            logprobs.extend(
-                segment
-                    .pending
-                    .pop_front()
-                    .expect("pending tokens")
-                    .logprobs,
-            );
-        }
+        let (mut logprobs, mut chat) = segment.take_pending(found.start);
         if let Some(straddling) = segment.pending.front()
             && straddling.start < found.start
         {
-            logprobs.extend(logprobs_within(
-                &straddling.logprobs,
-                units(&self.text[straddling.start..found.start]),
-            ));
+            let length = units(&self.text[straddling.start..found.start]);
+            logprobs.extend(logprobs_within(&straddling.logprobs, length));
+            chat.extend(
+                straddling
+                    .chat
+                    .as_ref()
+                    .map(|raw| chat_logprobs_within(raw, length)),
+            );
         }
         let all: Vec<Value> = segment.released.iter().chain(&logprobs).cloned().collect();
         let key = segment.key;
         let template = segment.template(sequence);
         let seen = self.text[segment.start..segment.end].to_owned();
         let offset = found.start - segment.start;
-        if !delta.is_empty() || !logprobs.is_empty() {
-            events.push(delta_event(&template, &delta, logprobs));
+        if !delta.is_empty() || !logprobs.is_empty() || !chat.is_empty() {
+            events.push(delta_event(&template, &delta, logprobs, chat));
         }
         let mut current = self
             .parts
@@ -617,6 +712,78 @@ impl StoppedStream {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn operation(dialect: &str, contracts: &[&str], facts: Value) -> Value {
+        let mut operation = json!({
+            "providerDialectId": dialect,
+            "effectiveBehaviorBindings": contracts.iter().map(|id| json!({"behaviorContractId": id})).collect::<Vec<_>>(),
+        });
+        for (key, value) in facts.as_object().into_iter().flatten() {
+            operation[key] = value.clone();
+        }
+        operation
+    }
+
+    #[test]
+    fn emulates_on_responses_a_refusing_route_and_a_reasoning_member_unless_its_host_ends_only_the_answer()
+     {
+        assert!(emulates(&operation("openai.responses", &[], json!({}))));
+        assert!(emulates(&operation(
+            "openai.chat-completions",
+            &[],
+            json!({"stopSequencesRefused": true})
+        )));
+        for (dialect, contract) in [
+            (
+                "openai.chat-completions",
+                "behavior.openai.chat-completions.reasoning.v1",
+            ),
+            (
+                "openai.chat-completions",
+                "behavior.chat.reasoning-output-observation.v1",
+            ),
+            (
+                "anthropic.messages",
+                "behavior.anthropic.messages.reasoning.v1",
+            ),
+            (
+                "anthropic.messages",
+                "behavior.anthropic.messages.adaptive-reasoning.v1",
+            ),
+        ] {
+            assert!(
+                emulates(&operation(
+                    dialect,
+                    &["behavior.chat.history.v1", contract],
+                    json!({})
+                )),
+                "{contract}"
+            );
+            assert!(
+                !emulates(&operation(
+                    dialect,
+                    &[contract],
+                    json!({"stopSequencesAnswerOnly": true})
+                )),
+                "{contract}"
+            );
+        }
+        assert!(!emulates(&operation(
+            "openai.chat-completions",
+            &["behavior.chat.history.v1"],
+            json!({})
+        )));
+        assert!(!emulates(&operation(
+            "google.generate-content",
+            &["behavior.anthropic.messages.reasoning.v1"],
+            json!({})
+        )));
+        assert!(emulates(&operation(
+            "openai.chat-completions",
+            &[],
+            json!({"stopSequencesRefused": true, "stopSequencesAnswerOnly": true})
+        )));
+    }
 
     const RESPONSE_ID: &str = "response-fixture";
 
@@ -810,6 +977,30 @@ mod tests {
         );
         assert_eq!(cut.get("incompleteDetails"), None);
         assert_eq!(cut["status"], "completed");
+    }
+
+    #[test]
+    fn sends_each_deltas_chat_logprobs_with_its_text_and_none_past_the_stop() {
+        let chat = |tokens: &[&str]| json!({"openai.chat":{"logprobs":{"content":tokens.iter().map(|token| json!({"token":token,"logprob":-1.0,"bytes":null,"top_logprobs":[]})).collect::<Vec<_>>(),"refusal":null}}});
+        // 'one ' arrives whole; 'EN' could begin the stop and is held; 'D hidden' completes it.
+        let mut events = text_stream(&["one ", "EN", "D hidden"], &[]);
+        for (index, tokens) in [&["one", " "][..], &["EN"], &["D", " hidden"]]
+            .into_iter()
+            .enumerate()
+        {
+            events[3 + index]["extensions"] = chat(tokens);
+        }
+        let mut stream = StoppedStream::new(stops(&["END"]));
+        let sent = run(&mut stream, events);
+        assert_eq!(deltas(&sent).concat(), "one ");
+        let tokens: Vec<&str> = sent
+            .iter()
+            .filter(|event| event["type"] == "response.output_text.delta")
+            .filter_map(|event| event.pointer("/extensions/openai.chat/logprobs/content"))
+            .flat_map(|content| content.as_array().unwrap())
+            .map(|entry| entry["token"].as_str().unwrap())
+            .collect();
+        assert_eq!(tokens, ["one", " "]);
     }
 
     #[test]

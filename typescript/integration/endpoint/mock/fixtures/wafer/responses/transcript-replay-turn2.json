@@ -1,0 +1,55 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "wafer",
+  "responses": {
+    "Ergo": {
+      "body": {
+        "created_at": 1700000000,
+        "id": "resp_mock_515822a3cf3c3f52",
+        "model": "Ergo",
+        "object": "response",
+        "output": [
+          {
+            "id": "rs_mock_515822a3cf3c3f52_0",
+            "status": "completed",
+            "summary": [
+              {
+                "text": "I'll respond with one short sentence giving the project codename violet-731. I'll make sure there's no issue. User asks earlier context. Response: \"The project codename is violet-731.\" One sentence. I have to follow the user. Done.",
+                "type": "summary_text"
+              }
+            ],
+            "type": "reasoning"
+          },
+          {
+            "content": [
+              {
+                "annotations": [],
+                "text": "The project codename is **violet-731**.",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_515822a3cf3c3f52_1",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "responses"
+}

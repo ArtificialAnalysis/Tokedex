@@ -5198,16 +5198,19 @@ test('a shipped Messages Group whose default effort differs from its host defaul
     .find((operation) => operation.operationId === operationId)?.hostDefaultReasoningEffort;
   const groups = original.deploymentGroups.filter((candidate) => servesCalls(candidate)
     && candidate.clientDialectId === 'anthropic.messages' && candidate.operation.providerDialectId === 'anthropic.messages'
-    && candidate.operation.defaultReasoningEffort !== undefined
-    && candidate.deploymentIds.every((id) => {
+    && candidate.operation.defaultReasoningEffort !== undefined)
+    // Other hosts may share the default or not state one, so each call is pinned to a host that differs.
+    // No tenant setting is configured here, so a host that needs one can't serve.
+    .flatMap((candidate) => candidate.deploymentIds.flatMap((id) => {
       const host = hostDefault(id, candidate.operation.operationId);
-      return host !== undefined && host !== candidate.operation.defaultReasoningEffort;
+      return host !== undefined && host !== candidate.operation.defaultReasoningEffort && deployments.get(id)!.slotResolverRefs === undefined
+        ? [{ ...candidate, provider: deployments.get(id)!.providerId }] : [];
     }));
-  if (groups.length === 0) throw new Error('the shipped catalogue has no same-protocol Messages Group whose default effort differs from its hosts\' defaults');
+  if (groups.length === 0) throw new Error('the shipped catalogue has no same-protocol Messages Group whose default effort differs from a host\'s default');
   const send = async (group: (typeof groups)[number], controls: Record<string, unknown>, policy?: string, path = '/v1/messages') => {
     const provider = providerHarness();
     const response = await createCompiledGatewayApp(depsWithCompiledInput(provider, original, shipped)).app.request(path, {
-      method: 'POST', headers: { ...masterHeaders, ...(policy === undefined ? {} : { 'x-tokedex-fidelity-policy': policy }) },
+      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-provider': group.provider, ...(policy === undefined ? {} : { 'x-tokedex-fidelity-policy': policy }) },
       body: JSON.stringify({ model: group.publicModelId, max_tokens: 32_000, messages: [{ role: 'user', content: 'Hi' }], ...controls }),
     });
     const label = `${path} ${group.publicModelId} ${JSON.stringify(controls)} ${policy ?? 'no policy'}`;
@@ -5258,14 +5261,16 @@ test('a shipped Messages Group whose hosts refuse a thinking budget beside an ef
     return native !== undefined && 'messagesWire' in native && native.messagesWire.budgetWithEffort === 'refused';
   };
   const groups = original.deploymentGroups.filter((candidate) => servesCalls(candidate)
-    && candidate.clientDialectId === 'anthropic.messages' && candidate.deploymentIds.every(refusesPair));
+    && candidate.clientDialectId === 'anthropic.messages')
+    // Other hosts may accept the pair, so each call is pinned to a host that refuses it.
+    .flatMap((candidate) => candidate.deploymentIds.filter(refusesPair).map((id) => ({ ...candidate, provider: deployments.get(id)!.providerId })));
   if (groups.length === 0) throw new Error('the shipped catalogue serves no Messages Group whose hosts refuse a thinking budget beside an effort');
   const provider = providerHarness();
   const { app } = createCompiledGatewayApp(depsWithCompiledInput(provider, original, shipped));
   const send = async (group: (typeof groups)[number], controls: Record<string, unknown>, policy?: string, count = false) => {
     const start = provider.calls.length;
     const response = await app.request(count ? '/v1/messages/count_tokens' : '/v1/messages', {
-      method: 'POST', headers: { ...masterHeaders, ...(policy === undefined ? {} : { 'x-tokedex-fidelity-policy': policy }) },
+      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-provider': group.provider, ...(policy === undefined ? {} : { 'x-tokedex-fidelity-policy': policy }) },
       body: JSON.stringify({ model: group.publicModelId, max_tokens: 32_000, messages: [{ role: 'user', content: 'Hi' }], ...controls }),
     });
     const header = response.headers.get('x-tokedex-fidelity-v1');
@@ -5354,9 +5359,11 @@ test('a shipped Chat Group over Messages drops redacted thinking with a report u
   const shipped = productionGatewayTestAuthority();
   const original = validateCompiledProviderConfiguration(productionArtifact('compiled.v1.json'));
   const deployments = new Map(original.deployments.map((deployment) => [deployment.deploymentId, deployment]));
-  // Every shipped Chat projection contract lists the omission, so any Chat Group over Messages shows it.
+  // Every shipped Chat projection contract lists the omission, so any Chat Group over Messages shows it,
+  // except on a host that needs a tenant setting, which isn't configured here.
   const group = original.deploymentGroups.find((candidate) => servesCalls(candidate) && candidate.clientDialectId === 'openai.chat-completions'
-    && candidate.operation.providerDialectId === 'anthropic.messages' && candidate.deploymentIds.length === 1);
+    && candidate.operation.providerDialectId === 'anthropic.messages' && candidate.deploymentIds.length === 1
+    && deployments.get(candidate.deploymentIds[0]!)?.slotResolverRefs === undefined);
   if (group === undefined) throw new Error('the shipped catalogue serves no single-member Chat Group over Messages');
   const model = deployments.get(group.deploymentIds[0]!)!.upstreamModelId;
   const data = 'synthetic-redacted-thinking-data';
@@ -5393,7 +5400,7 @@ test('a shipped Chat Group over Messages drops redacted thinking with a report u
   }
 });
 
-test('a shipped Messages route that refuses stop sequences drops a Chat client\'s under best effort and refuses a Messages client\'s in both modes', async () => {
+test('a shipped Messages route that refuses stop sequences never receives them, and the engine applies them for Chat and Messages clients in both modes', async () => {
   const shipped = productionGatewayTestAuthority();
   const original = validateCompiledProviderConfiguration(productionArtifact('compiled.v1.json'));
   const refusing = new Set(original.deployments.filter((deployment) => deployment.operations.some((operation) => operation.stopSequencesRefused === true))
@@ -5403,29 +5410,83 @@ test('a shipped Messages route that refuses stop sequences drops a Chat client\'
   const native = groups.find((candidate) => candidate.clientDialectId === 'anthropic.messages' && candidate.publicModelId === chat?.publicModelId);
   if (chat === undefined || native === undefined) throw new Error('the shipped catalogue serves no Chat and Messages Groups on a route that refuses stop sequences');
   const send = async (path: string, fidelity: 'strict' | 'best_effort', body: Record<string, unknown>) => {
-    const provider = providerHarness();
+    const provider = providerHarness({ anthropicMessagesResponse: {
+      id: 'msg_refusing', type: 'message', role: 'assistant', model: 'upstream', stop_reason: 'end_turn', stop_sequence: null,
+      content: [{ type: 'text', text: 'one two END three' }], usage: { input_tokens: 3, output_tokens: 5 },
+    } });
     const response = await createCompiledGatewayApp(depsWithCompiledInput(provider, original, shipped)).app.request(path, {
       method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': fidelity },
       body: JSON.stringify({ messages: [{ role: 'user', content: 'Hi' }], ...body }),
     });
     return { response, text: await response.clone().text(), calls: provider.calls };
   };
-  const dropped = await send('/v1/chat/completions', 'best_effort', { model: chat.publicModelId, stop: ['END'] });
-  assert.equal(dropped.response.status, 200, dropped.text);
-  assert.equal(dropped.calls.length, 1);
-  assert.equal(dropped.calls[0]!.body.stop_sequences, undefined);
-  assert.ok(fidelityReport(dropped.response).degradations.some((entry) => entry.code === 'provider.degradation.output.stop_sequences_omitted'), dropped.text);
-  const refusedChat = await send('/v1/chat/completions', 'strict', { model: chat.publicModelId, stop: ['END'] });
-  assert.equal(refusedChat.response.status, 422, refusedChat.text);
-  assert.equal(refusedChat.calls.length, 0);
-  // A native Messages request is sent as the client wrote it, so a field Meta refuses can't be dropped from it.
   for (const fidelity of ['best_effort', 'strict'] as const) {
-    const refused = await send('/v1/messages', fidelity, { model: native.publicModelId, max_tokens: 1024, stop_sequences: ['END'] });
-    assert.equal(refused.response.status, 422, `${fidelity}: ${refused.text}`);
-    assert.equal(refused.calls.length, 0, fidelity);
+    const fromChat = await send('/v1/chat/completions', fidelity, { model: chat.publicModelId, stop: ['END'] });
+    assert.equal(fromChat.response.status, 200, `${fidelity}: ${fromChat.text}`);
+    const completion = JSON.parse(fromChat.text) as { choices: { message: { content: string }; finish_reason: string }[] };
+    assert.equal(completion.choices[0]!.message.content, 'one two ', fidelity);
+    assert.equal(completion.choices[0]!.finish_reason, 'stop', fidelity);
+    assert.equal(fromChat.calls.length, 1, fidelity);
+    assert.equal(fromChat.calls[0]!.body.stop_sequences, undefined, fidelity);
+    assert.ok(!fidelityReport(fromChat.response).degradations.some((entry) => entry.path === '$.stop'), fromChat.text);
+    // A native Messages request is sent as the client wrote it, less the stop sequences the engine applies.
+    const fromMessages = await send('/v1/messages', fidelity, { model: native.publicModelId, max_tokens: 1024, stop_sequences: ['END'] });
+    assert.equal(fromMessages.response.status, 200, `${fidelity}: ${fromMessages.text}`);
+    const message = JSON.parse(fromMessages.text) as { content: { type: string; text?: string }[]; stop_reason: string; stop_sequence: string | null };
+    assert.deepEqual(message.content, [{ type: 'text', text: 'one two ' }], fidelity);
+    assert.deepEqual([message.stop_reason, message.stop_sequence], ['stop_sequence', 'END'], fidelity);
+    assert.equal(fromMessages.calls.length, 1, fidelity);
+    assert.equal(fromMessages.calls[0]!.body.stop_sequences, undefined, fidelity);
   }
-  const plain = await send('/v1/messages', 'best_effort', { model: native.publicModelId, max_tokens: 1024 });
-  assert.equal(plain.response.status, 200, plain.text);
+});
+
+test('a shipped reasoning member whose host ends only the answer at a stop sequence receives it, and one without that evidence never does', async () => {
+  const shipped = productionGatewayTestAuthority();
+  const original = validateCompiledProviderConfiguration(productionArtifact('compiled.v1.json'));
+  const REASONING = new Set(['behavior.openai.chat-completions.reasoning.v1', 'behavior.anthropic.messages.adaptive-reasoning.v1', 'behavior.anthropic.messages.reasoning.v1']);
+  // A Group with a member of the kind asked for on a host this harness answers for, pinned to that member's provider.
+  const HARNESS_HOSTS = new Set(['anthropic-messages', 'deepseek-chat-completions', 'deepinfra-chat-completions']);
+  const pick = (clientDialectId: string, providerDialectId: string, answerOnly: boolean) => {
+    for (const group of original.deploymentGroups.filter((candidate) => servesCalls(candidate) && candidate.clientDialectId === clientDialectId)) {
+      const deployment = original.deployments.find((candidate) => group.deploymentIds.includes(candidate.deploymentId) && HARNESS_HOSTS.has(candidate.providerApiId)
+        && candidate.operations.every((operation) => operation.providerDialectId === providerDialectId && operation.stopSequencesRefused !== true
+          && (operation.stopSequencesAnswerOnly === true) === answerOnly
+          && operation.effectiveBehaviorBindings.some((binding) => REASONING.has(binding.behaviorContractId))));
+      if (deployment !== undefined) return { model: group.publicModelId, provider: deployment.providerId };
+    }
+    throw new Error(`the shipped catalogue serves no ${clientDialectId} Group with a reasoning member that is ${answerOnly ? '' : 'not '}answer-only`);
+  };
+  const chatAnswerOnly = pick('openai.chat-completions', 'openai.chat-completions', true);
+  const chatEmulated = pick('openai.chat-completions', 'openai.chat-completions', false);
+  const messagesAnswerOnly = pick('anthropic.messages', 'anthropic.messages', true);
+  const send = async (path: string, target: { readonly model: string; readonly provider: string }, body: Record<string, unknown>, text: string) => {
+    const provider = providerHarness({
+      openAiChatResponse: { id: 'chatcmpl-stop', object: 'chat.completion', created: 1, model: 'upstream',
+        choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }], usage: { prompt_tokens: 3, completion_tokens: 5, total_tokens: 8 } },
+      anthropicMessagesResponse: { id: 'msg_stop', type: 'message', role: 'assistant', model: 'upstream', stop_reason: 'stop_sequence', stop_sequence: 'END',
+        content: [{ type: 'text', text }], usage: { input_tokens: 3, output_tokens: 5 } },
+    });
+    const response = await createCompiledGatewayApp(depsWithCompiledInput(provider, original, shipped)).app.request(path, {
+      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-provider': target.provider },
+      body: JSON.stringify({ model: target.model, messages: [{ role: 'user', content: 'Hi' }], ...body }),
+    });
+    const reply = await response.text();
+    assert.equal(response.status, 200, reply);
+    assert.equal(provider.calls.length, 1, reply);
+    return { reply: JSON.parse(reply) as Record<string, unknown>, sent: provider.calls[0]!.body };
+  };
+  // The host ends the answer at the stop itself, so it is sent on and the host's answer returned as it is.
+  const native = await send('/v1/chat/completions', chatAnswerOnly, { stop: ['END'] }, 'one two ');
+  assert.deepEqual(native.sent.stop, ['END'], chatAnswerOnly.model);
+  assert.equal((native.reply as { choices: { message: { content: string } }[] }).choices[0]!.message.content, 'one two ');
+  const messages = await send('/v1/messages', messagesAnswerOnly, { max_tokens: 1024, stop_sequences: ['END'] }, 'one two ');
+  assert.deepEqual(messages.sent.stop_sequences, ['END'], messagesAnswerOnly.model);
+  assert.deepEqual([messages.reply['stop_reason'], messages.reply['stop_sequence']], ['stop_sequence', 'END']);
+  // Without that evidence the engine keeps the stop from the host and cuts the answer itself.
+  const emulated = await send('/v1/chat/completions', chatEmulated, { stop: ['END'] }, 'one two END three');
+  assert.equal(Object.hasOwn(emulated.sent, 'stop'), false, chatEmulated.model);
+  const choice = (emulated.reply as { choices: { message: { content: string }; finish_reason: string }[] }).choices[0]!;
+  assert.deepEqual([choice.message.content, choice.finish_reason], ['one two ', 'stop']);
 });
 
 test('a compiled manual-budget Anthropic model budgets each reviewed effort and keeps its exact manual route', async () => {
@@ -8865,6 +8926,257 @@ test('Messages web search carries domain restrictions to the reviewed provider o
   }
 });
 
+const searchPrefix = [
+  { type: 'thinking', thinking: 'Check.', signature: 'signed-before' },
+  { type: 'server_tool_use', name: 'web_search', id: 'srvtoolu_check', input: { query: 'reference' } },
+  { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_check', content: [
+    { type: 'web_search_result', url: 'https://example.org', title: 'Reference', page_age: null, encrypted_content: 'private-result' },
+  ] },
+  { type: 'thinking', thinking: 'Found it.', signature: 'signed-after' },
+];
+const searchAnswer = {
+  id: 'msg_search', type: 'message', role: 'assistant', model: ANTHROPIC,
+  content: [...searchPrefix, { type: 'text', text: 'Reference.', citations: [{
+    type: 'web_search_result_location', url: 'https://example.org', title: 'Reference', cited_text: 'Reference', encrypted_index: 'private-index',
+  }] }],
+  stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 4, output_tokens: 20 },
+};
+
+function signedSearchStream() {
+  const frames: Record<string, unknown>[] = [
+    { type: 'message_start', message: { ...searchAnswer, content: [], stop_reason: null, usage: { input_tokens: 4, output_tokens: 0 } } },
+  ];
+  searchAnswer.content.forEach((block, index) => {
+    const start = block.type === 'thinking' ? { type: 'thinking', thinking: '', signature: '' }
+      : block.type === 'server_tool_use' ? { ...block, input: {} } : block.type === 'text' ? { type: 'text', text: '' } : block;
+    frames.push({ type: 'content_block_start', index, content_block: start });
+    const delta = (delta: object) => frames.push({ type: 'content_block_delta', index, delta });
+    if ('signature' in block && block.signature) {
+      delta({ type: 'thinking_delta', thinking: block.thinking });
+      delta({ type: 'signature_delta', signature: block.signature });
+    }
+    if ('input' in block && block.input) delta({ type: 'input_json_delta', partial_json: JSON.stringify(block.input) });
+    if ('citations' in block && block.citations) delta({ type: 'citations_delta', citation: block.citations[0] });
+    if ('text' in block) delta({ type: 'text_delta', text: block.text });
+    frames.push({ type: 'content_block_stop', index });
+  });
+  frames.push({ type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 20 } }, { type: 'message_stop' });
+  return frames.map((frame) => `event: ${frame.type}\ndata: ${JSON.stringify(frame)}\n\n`).join('');
+}
+
+for (const stream of [false, true]) for (const api of ['messages', 'responses'] as const) {
+  test(`signed search replay preserves the native prefix on ${api} (stream=${stream})`, async () => {
+    const provider = providerHarness({ anthropicMessagesResponse: searchAnswer, anthropicStreamBody: signedSearchStream() });
+    const { input, on } = searchTranslationAuthority(true);
+    const { app } = createCompiledGatewayApp(depsWithCompiledInput(provider, input, on));
+    const post = (fields: object) => app.request('/v1/' + api, {
+      method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'best_effort' },
+      body: JSON.stringify({ model: ANTHROPIC, ...fields }),
+    });
+    const user = { role: 'user', content: 'Find a reference.' };
+    const next = { role: 'user', content: 'Repeat the title.' };
+    const messages = api === 'messages';
+    const tools = messages ? [{ type: 'web_search_20250305', name: 'web_search' }] : [{ type: 'web_search' }];
+    const initial = messages ? { messages: [user], max_tokens: 1024 } : { input: user.content };
+    for (const store of messages ? [false] : [true, false]) {
+      const first = await post({ ...initial, tools, stream, ...(messages ? {} : { store }) });
+      const wire = await first.text();
+      assert.equal(first.status, 200, wire);
+      assert.doesNotMatch(wire, /private-result|private-index/);
+      assert.match(wire, /srvtoolu_tokedex_v1_/);
+      assert.match(wire, messages ? /web_search_result_location/ : /url_citation/);
+      const result = (!stream ? JSON.parse(wire) : messages ? { content: anthropicStreamContent(wire) }
+        : sseFrames(wire).find((event) => event.type === 'response.completed')?.response) as {
+          id: string; output: unknown[]; content: unknown[];
+        };
+      const manual = messages
+        ? { max_tokens: 1024, messages: [user, { role: 'assistant', content: result.content }, next] }
+        : { input: [user, ...result.output, next] };
+      const turns = store ? [manual, { previous_response_id: result.id, input: next.content }]
+        : messages ? [manual, { max_tokens: 1024, messages: [user, { role: 'assistant', content: searchAnswer.content }, next] }] : [manual];
+      for (const turn of turns) {
+        const replay = await post({ ...turn, tools });
+        assert.equal(replay.status, 200, await replay.text());
+        const outbound = provider.calls.at(-1)!.body;
+        const native = messages && turn !== manual;
+        assert.deepEqual((outbound.messages as { content: unknown[] }[])[1]!.content,
+          native ? searchAnswer.content : [...searchPrefix, { type: 'text', text: 'Reference.' }]);
+        assert.deepEqual(outbound.tools, provider.calls[0]!.body.tools);
+        const count = provider.calls.length;
+        const refused = await post({ ...turn, stream: true });
+        assert.equal(refused.status, 422);
+        assert.match(await refused.text(), /same tools/);
+        assert.equal(provider.calls.length, count);
+      }
+    }
+  });
+}
+
+for (const route of ['alternate', 'fallback'] as const) {
+  test(`raw signed search history refuses an ambiguous ${route} deployment before dispatch`, async () => {
+    const { input, on } = searchTranslationAuthority(true);
+    const { contentDigest: _digest, ...body } = input;
+    const root = input.deploymentGroups.find((group) => group.clientDialectId === 'anthropic.messages' && group.publicModelId === ANTHROPIC)!;
+    const deployment = input.deployments.find((entry) => entry.deploymentId === root.deploymentIds[0])!;
+    const sibling = { ...deployment, deploymentId: `${deployment.deploymentId}-other` };
+    const groupId = `${root.groupId}-other`;
+    const strategy = { ...root.routingStrategy, maximumNativeAttempts: 2 };
+    const routing = route === 'alternate' ? { ...root.routing, whenUnavailableGroupId: groupId } : {
+      ...root.routing, maxTotalNativeAttempts: 1, maxRequestNativeAttempts: 2,
+      fallbackRules: [{ failureClassId: 'provider-unavailable', fallbackGroupIds: [groupId] }],
+    };
+    const source = sealArtifact('compiled-provider-configuration.v1', {
+      ...withoutModelGroups(body), routingStrategies: [strategy],
+      deployments: [...body.deployments, sibling],
+      deploymentGroups: [
+        ...body.deploymentGroups.map((group) => ({ ...group, routingStrategy: strategy, ...(group === root ? { routing } : {}) })),
+        { ...root, groupId, routingStrategy: strategy, deploymentIds: [sibling.deploymentId], addressable: false, discovery: { listed: false } },
+      ],
+    });
+    const provider = providerHarness();
+    const admitted = compiled({
+      ...provider, authentication: testStaticAuthentication(() => () => 'test-key',
+        ({ deployment }) => route === 'fallback' || deployment.deploymentId === sibling.deploymentId),
+    }, source, strategy, on);
+    const { app } = createCompiledGatewayApp({ ...depsWithCompiledInput(provider, input, on), ...admitted });
+    const history = JSON.stringify({
+      model: ANTHROPIC, tools: [{ type: 'web_search_20250305', name: 'web_search' }], max_tokens: 1024,
+      messages: [{ role: 'user', content: 'Search.' }, { role: 'assistant', content: searchAnswer.content }, { role: 'user', content: 'Repeat.' }],
+    });
+    for (const headers of [masterHeaders, { ...masterHeaders, 'x-tokedex-fidelity-policy': 'best_effort' }]) {
+      const result = await app.request('/v1/messages', { method: 'POST', headers, body: history });
+      assert.equal(result.status, 422, await result.text());
+      assert.equal(provider.calls.length, 0);
+    }
+  });
+}
+
+// Use real routing groups here. One has multiple hosts for the same model,
+// the other has a distinct signed thinking format on the Messages wire.
+test('signed search replay follows the issuing deployment across shipped Messages hosts', async () => {
+  const shipped = productionGatewayTestAuthority();
+  const catalogue = shipped.validator.validate(shipped.input);
+  const calls: { url: string; body: { messages: { content: unknown[] }[] } }[] = [];
+  const deps = depsWithCompiledInput(providerHarness(), shipped.input, shipped);
+  const { app } = createCompiledGatewayApp({
+    ...deps, compiled: { ...deps.compiled, ports: {
+      ...deps.compiled.ports,
+      slotResolver: { resolve: () => 'fixture-resource' },
+      fetchImpl: async (input, init) => {
+        const body = JSON.parse(String(init?.body)) as { model: string; messages: { content: unknown[] }[] };
+        calls.push({ url: String(input), body });
+        return Response.json({ ...searchAnswer, model: body.model });
+      },
+    } },
+  });
+  const user = { role: 'user', content: 'Find a reference.' };
+  const next = { role: 'user', content: 'Repeat the title.' };
+  for (const provider of ['azure', 'minimax']) {
+    const member = catalogue.deployments.find((deployment) => deployment.providerId === provider && deployment.enabled
+      && deployment.operations.some((operation) => operation.providerDialectId === 'anthropic.messages'
+        && operation.fidelityAdmission.degradationDecisions.some((decision) =>
+          decision.resultContract.reportCode === 'provider.degradation.hosted_web_search_translated')));
+    assert.ok(member);
+    const group = catalogue.deploymentGroups.find((entry) => entry.clientDialectId === 'anthropic.messages'
+      && entry.deploymentIds.includes(member.deploymentId) && servesCalls(entry));
+    assert.ok(group);
+    for (const messages of [true, false]) {
+      const tools = messages ? [{ type: 'web_search_20250305', name: 'web_search' }] : [{ type: 'web_search' }];
+      const post = async (fields: object, pin: string = provider): Promise<Response> => app.request(messages ? '/v1/messages' : '/v1/responses', {
+        method: 'POST', headers: { ...masterHeaders, ...(pin && { 'x-tokedex-provider': pin }), 'x-tokedex-fidelity-policy': 'best_effort' },
+        body: JSON.stringify({ model: group.publicModelId, ...fields }),
+      });
+      const first = await post(messages ? { messages: [user], max_tokens: 1024, tools } : { input: [user], tools });
+      const wire = await first.text();
+      assert.equal(first.status, 200, wire);
+      assert.doesNotMatch(wire, /private-result|private-index/);
+      const answer = JSON.parse(wire);
+      const replay = messages
+        ? { messages: [user, { role: 'assistant', content: answer.content }, next], max_tokens: 1024 }
+        : { input: [user, ...answer.output, next] };
+      const count = calls.length;
+      assert.equal((await post(replay)).status, 422);
+      if (provider === 'azure') {
+        assert.ok(catalogue.deployments.some((d) => d.providerId === 'anthropic' && group.deploymentIds.includes(d.deploymentId)));
+        assert.equal((await post({ ...replay, tools }, 'anthropic')).status, 422);
+      }
+      if (messages) {
+        // No host pin for a multi-host model, or no MiniMax origin
+        // envelope for a raw signature. Neither is safe to guess.
+        const native = { max_tokens: 1024, tools, messages: [user, { role: 'assistant', content: searchAnswer.content }, next] };
+        assert.equal((await post(native, '')).status, 422);
+      }
+      assert.equal(calls.length, count);
+      // The protected ID alone must keep the follow-up on the original host.
+      const second = await post({ ...replay, tools }, '');
+      assert.equal(second.status, 200, await second.text());
+      assert.equal(calls.length, count + 1);
+      assert.equal(calls[count]!.url, calls[count - 1]!.url);
+      assert.deepEqual(calls[count]!.body.messages[1]!.content.slice(0, searchPrefix.length), searchPrefix);
+    }
+  }
+});
+
+test('signed search history refuses a different owner, altered results, changed tools and a foreign provider before dispatch', async () => {
+  const provider = providerHarness({ anthropicMessagesResponse: searchAnswer });
+  const { input, on } = searchTranslationAuthority(true);
+  const config = depsWithCompiledInput(provider, input, on);
+  const virtual = mintVirtualKey(0, ENV);
+  const { app } = createCompiledGatewayApp({
+    ...config, auth: { ...config.auth, virtualKeys: [{ ...virtual.entry, allowedModels: [ANTHROPIC] }] },
+  });
+  const tools = [{ type: 'web_search', external_web_access: true }];
+  const user = { role: 'user', content: 'Find a reference.' };
+  const send = (fields: object, authorization = masterHeaders.authorization) => app.request('/v1/responses', {
+    method: 'POST', headers: { ...masterHeaders, authorization, 'x-tokedex-fidelity-policy': 'best_effort' },
+    body: JSON.stringify({ model: ANTHROPIC, store: false, tools, ...fields }),
+  });
+  const first = await send({ input: [user] });
+  assert.equal(first.status, 200);
+  const { output } = await first.json() as { output: Record<string, unknown>[] };
+  const replay = (items = output) => ({ input: [user, ...items, { role: 'user', content: 'Again?' }] });
+  const accepted = await send(replay());
+  assert.equal(accepted.status, 200, await accepted.text());
+  const calls = provider.calls.length;
+  const altered = (fields: object) => replay(output.map((item) => item.type === 'web_search_call' ? { ...item, ...fields } : item));
+  for (const refused of [
+    await send(replay(), `Bearer ${virtual.token}`),
+    await send(altered({ action: { type: 'search', query: 'edited' } })),
+    await send(altered({ id: 'srvtoolu_missing' })),
+    await send({ ...replay(), tools: [...tools, { type: 'function', name: 'other', parameters: { type: 'object' } }] }),
+    await send({ ...replay(), model: GOOGLE }),
+  ]) {
+    assert.equal(refused.status, 422, await refused.clone().text());
+    assert.match(await refused.text(), /same tools/);
+  }
+  assert.equal(provider.calls.length, calls);
+});
+
+test('signed Messages search keeps the original limit when the provider sees the prior use', async () => {
+  const provider = providerHarness();
+  const { input, on } = searchTranslationAuthority(true);
+  const { app } = createCompiledGatewayApp(depsWithCompiledInput(provider, input, on));
+  const client = { name: 'lookup', input_schema: { type: 'object', properties: {} } };
+  const send = (max_uses: number) => app.request('/v1/messages', {
+    method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': 'best_effort' },
+    body: JSON.stringify({
+      model: ANTHROPIC, max_tokens: 1024,
+      tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses }, client],
+      messages: [
+        { role: 'user', content: 'Look it up.' },
+        { role: 'assistant', content: [...searchPrefix, { type: 'tool_use', name: 'lookup', id: 'call', input: {} }] },
+        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'call', content: 'done' }] },
+      ],
+    }),
+  });
+  assert.equal((await send(1)).status, 422);
+  assert.equal(provider.calls.length, 0);
+  const result = await send(2);
+  assert.equal(result.status, 200, await result.text());
+  assert.deepEqual(provider.calls[0]!.body.tools, [{ type: 'web_search_20250305', name: 'web_search', max_uses: 2 }, client]);
+  assert.deepEqual((provider.calls[0]!.body.messages as { content: unknown[] }[])[1]!.content.slice(0, 4), searchPrefix);
+});
+
 test('Messages rejects an exhausted search limit and preserves the remaining allowance across a client tool result', async () => {
   const provider = providerHarness();
   const { input, on } = searchTranslationAuthority(true);
@@ -9360,17 +9672,37 @@ test('text-only image requests refuse before upstream or streaming headers acros
   }
 });
 
-test('shipped Meta Groups refuse Chat stop and a none tool choice before upstream, strict and best effort', async () => {
+test('shipped Meta Groups apply Chat stop in the engine and refuse a none tool choice before upstream, strict and best effort', async () => {
   const shipped = productionGatewayTestAuthority();
   const tool = { type: 'function', function: { name: 'lookup', description: 'Look up a word.', parameters: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] } } };
   const cases = [
-    { field: 'stop', body: { stop: ['SYNTHETIC_MARKER'] }, code: '\\$\\.stop' },
-    { field: 'stop', body: { stop: 'SYNTHETIC_MARKER' }, code: '\\$\\.stop' },
     { field: 'tool_choice', body: { tools: [tool], tool_choice: 'none' }, code: '\\$\\.toolChoice' },
   ];
+  const answer = {
+    id: 'chatcmpl-meta', object: 'chat.completion', created: 1, model: 'upstream',
+    choices: [{ index: 0, message: { role: 'assistant', content: 'OK SYNTHETIC_MARKER and more' }, finish_reason: 'stop' }],
+    usage: { prompt_tokens: 3, completion_tokens: 5, total_tokens: 8 },
+  };
   await withBlockedAmbientFetch(async () => {
     for (const model of ['meta/muse-wonder-1.0', 'meta/muse-spark-1.2']) {
       for (const policy of ['strict', 'best_effort'] as const) {
+        // The host refuses stop sequences, so the engine never sends them and cuts the answer at them itself.
+        for (const stop of [['SYNTHETIC_MARKER'], 'SYNTHETIC_MARKER']) {
+          const provider = providerHarness({ openAiChatResponse: answer });
+          const { app } = createCompiledGatewayApp({ ...deps(provider), ...compiled(provider, undefined, undefined, shipped) });
+          const response = await app.request('/v1/chat/completions', {
+            method: 'POST', headers: { ...masterHeaders, 'x-tokedex-fidelity-policy': policy },
+            body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Say OK.' }], max_tokens: 64, stop }),
+          });
+          const text = await response.text();
+          const label = `${model} ${policy} stop ${JSON.stringify(stop)}`;
+          assert.equal(response.status, 200, `${label}: ${text}`);
+          const completion = JSON.parse(text) as { choices: { message: { content: string }; finish_reason: string }[] };
+          assert.equal(completion.choices[0]!.message.content, 'OK ', label);
+          assert.equal(completion.choices[0]!.finish_reason, 'stop', label);
+          assert.equal(provider.calls.length, 1, label);
+          assert.equal(Object.hasOwn(provider.calls[0]!.body, 'stop'), false, label);
+        }
         for (const { field, body, code } of cases) {
           const provider = providerHarness();
           const { app } = createCompiledGatewayApp({ ...deps(provider), ...compiled(provider, undefined, undefined, shipped) });
@@ -13488,7 +13820,13 @@ function anthropicStreamContent(wire: string): Record<string, unknown>[] {
     if (frame.type === 'content_block_start') { blocks[frame.index] = { ...frame.content_block }; json[frame.index] = ''; }
     if (frame.type === 'content_block_delta' && frame.delta?.type === 'thinking_delta') blocks[frame.index]!.thinking = `${String(blocks[frame.index]!.thinking)}${frame.delta.thinking}`;
     if (frame.type === 'content_block_delta' && frame.delta?.type === 'input_json_delta') json[frame.index] = `${json[frame.index] ?? ''}${frame.delta.partial_json ?? ''}`;
-    if (frame.type === 'content_block_stop' && blocks[frame.index]!.type === 'tool_use') blocks[frame.index]!.input = JSON.parse(json[frame.index]!);
+    if (frame.type === 'content_block_delta' && frame.delta?.type === 'citations_delta') {
+      const citations = (blocks[frame.index]!.citations ??= []) as unknown[];
+      citations.push(frame.delta.citation);
+    }
+    if (frame.type === 'content_block_delta' && frame.delta?.type === 'signature_delta') blocks[frame.index]!.signature = frame.delta.signature;
+    if (frame.type === 'content_block_delta' && frame.delta?.type === 'text_delta') blocks[frame.index]!.text = frame.delta.text;
+    if (frame.type === 'content_block_stop' && ['tool_use', 'server_tool_use'].includes(String(blocks[frame.index]!.type))) blocks[frame.index]!.input = JSON.parse(json[frame.index]!);
   }
   return blocks;
 }

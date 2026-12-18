@@ -2717,6 +2717,18 @@ pub fn analyze_native_request_with_policy(
         native_contract.is_some_and(|contract| contract.reviewed_chat),
         None,
     )?;
+    // Refused before any candidate is chosen, so a caller's veto or a sibling
+    // that honours the choice decides, never the encoder.
+    if dialect == "anthropic.messages" {
+        let catalogue =
+            Catalogue::bundled().map_err(|_| unsupported("$", "catalogue unavailable"))?;
+        let wire = messages_wire.or_else(|| {
+            catalogue.anthropic_messages_wire(catalogue_model.unwrap_or(&request.model))
+        });
+        if let Some(feature) = refused_messages_tool_choice(&raw, provider, wire) {
+            controls.push(tokedex_core::ir::unsupported("$.toolChoice", feature, None));
+        }
+    }
     if dialect == "google.generate-content" {
         controls.extend(google_custom_tool_issue(
             &raw,
@@ -6771,20 +6783,8 @@ fn encode_anthropic(
         catalogue
             .anthropic_messages_wire(policy.catalogue_model.as_deref().unwrap_or(&policy.model))
     });
-    let tool_choice_support = wire.and_then(|wire| wire["toolChoice"].as_str());
-    if let Some(support @ ("refused" | "unsupported")) = tool_choice_support
-        && request
-            .get("toolChoice")
-            .is_some_and(|choice| choice == "required" || choice.is_object())
-    {
-        return Err(unsupported(
-            "$.toolChoice",
-            if support == "refused" {
-                "a forced tool choice, which this model refuses"
-            } else {
-                "a forced tool choice outside the reviewed Messages contract"
-            },
-        ));
+    if let Some(feature) = refused_messages_tool_choice(request, &policy.provider, wire) {
+        return Err(unsupported("$.toolChoice", feature));
     }
     if let Some(effort) = request
         .pointer("/reasoning/effort")
@@ -6976,6 +6976,44 @@ fn encode_anthropic(
             anthropic_cache_marker(&json!({"ttl":marker["ttl"]}));
     }
     Ok(body)
+}
+
+/// A choice the Messages body carries as `any` (required) or `tool` (named):
+/// the canonical choice, or one a native carrier merges in when it is absent.
+fn forced_messages_tool_choice(request: &Value, provider: &str) -> bool {
+    let choice = &request["toolChoice"];
+    if choice == "required" || choice.is_object() {
+        return true;
+    }
+    let options = &request["providerOptions"];
+    [
+        &request["extensions"]["anthropic.messages"],
+        &options["anthropic"],
+        &options["other"][provider],
+    ]
+    .iter()
+    .any(|carrier| {
+        ["tool_choice", "toolChoice"]
+            .iter()
+            .any(|key| matches!(carrier[*key]["type"].as_str(), Some("any" | "tool")))
+    })
+}
+
+/// Why a Messages model's reviewed wire refuses the request's forced tool
+/// choice, if it does. An ignored one is refused too: a text answer cannot
+/// stand in for the call.
+fn refused_messages_tool_choice(
+    request: &Value,
+    provider: &str,
+    wire: Option<&Value>,
+) -> Option<&'static str> {
+    let feature = match wire.and_then(|wire| wire["toolChoice"].as_str())? {
+        "refused" => "a forced tool choice, which this model refuses",
+        "ignored" => "a forced tool choice, which this model does not honour",
+        "unsupported" => "a forced tool choice outside the reviewed Messages contract",
+        _ => return None,
+    };
+    forced_messages_tool_choice(request, provider).then_some(feature)
 }
 
 fn anthropic_cache_control(value: &Value) -> Option<Value> {

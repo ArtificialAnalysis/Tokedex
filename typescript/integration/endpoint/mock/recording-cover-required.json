@@ -79,8 +79,6 @@
     "openai.gpt-oss-120b"
   ],
   ["amazon-bedrock", "chat-completions", "agent-tool", "openai.gpt-oss-120b"],
-  ["amazon-bedrock", "responses", "agent-post-tool", "global.amazon.ergo-1.0"],
-  ["amazon-bedrock", "responses", "agent-tool", "global.amazon.ergo-1.0"],
   ["anthropic", "messages", "agent-finish", "claude-fable-5-2"],
   ["anthropic", "messages", "agent-finish", "claude-haiku-5-5"],
   ["anthropic", "messages", "agent-finish", "claude-opus-5-5"],
@@ -178,6 +176,12 @@
     "baseten",
     "chat-completions",
     "agent-finish",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "baseten",
+    "chat-completions",
+    "agent-finish",
     "meta-models/muse-spark-open"
   ],
   ["baseten", "chat-completions", "agent-finish", "moonshotai/Kimi-K3.1-Pro"],
@@ -209,6 +213,12 @@
     "chat-completions",
     "agent-post-tool",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast"
+  ],
+  [
+    "baseten",
+    "chat-completions",
+    "agent-post-tool",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
   ],
   [
     "baseten",
@@ -251,6 +261,12 @@
     "agent-seed",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast"
   ],
+  [
+    "baseten",
+    "chat-completions",
+    "agent-seed",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["baseten", "chat-completions", "agent-seed", "meta-models/muse-spark-open"],
   ["baseten", "chat-completions", "agent-seed", "openai/gpt-oss-120b"],
   ["baseten", "chat-completions", "agent-seed", "reflection/Beam-1.0"],
@@ -280,6 +296,12 @@
     "chat-completions",
     "agent-summarize",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast"
+  ],
+  [
+    "baseten",
+    "chat-completions",
+    "agent-summarize",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
   ],
   [
     "baseten",
@@ -322,6 +344,12 @@
     "agent-tool",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast"
   ],
+  [
+    "baseten",
+    "chat-completions",
+    "agent-tool",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["baseten", "chat-completions", "agent-tool", "meta-models/muse-spark-open"],
   ["baseten", "chat-completions", "agent-tool", "moonshotai/Kimi-K3.1-Pro"],
   ["baseten", "chat-completions", "agent-tool", "openai/gpt-oss-120b"],
@@ -353,6 +381,12 @@
     "one-shot",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast"
   ],
+  [
+    "baseten",
+    "chat-completions",
+    "one-shot",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["baseten", "chat-completions", "one-shot", "meta-models/muse-spark-open"],
   ["baseten", "chat-completions", "one-shot", "moonshotai/Kimi-K3.1-Pro"],
   ["baseten", "chat-completions", "one-shot", "openai/gpt-oss-120b"],
@@ -383,6 +417,12 @@
     "chat-completions",
     "transcript-replay-turn1",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast"
+  ],
+  [
+    "baseten",
+    "chat-completions",
+    "transcript-replay-turn1",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
   ],
   [
     "baseten",
@@ -449,6 +489,12 @@
     "baseten",
     "chat-completions",
     "transcript-replay-turn2",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "baseten",
+    "chat-completions",
+    "transcript-replay-turn2",
     "meta-models/muse-spark-open"
   ],
   [
@@ -490,12 +536,60 @@
   ["baseten", "messages", "one-shot", "zai-org/GLM-5.4"],
   ["baseten", "messages", "transcript-replay-turn1", "zai-org/GLM-5.4"],
   ["baseten", "messages", "transcript-replay-turn2", "zai-org/GLM-5.4"],
+  [
+    "bitdeer",
+    "chat-completions",
+    "agent-finish",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["bitdeer", "chat-completions", "agent-finish", "zai-org/GLM-5.3"],
+  [
+    "bitdeer",
+    "chat-completions",
+    "agent-post-tool",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["bitdeer", "chat-completions", "agent-post-tool", "zai-org/GLM-5.3"],
+  [
+    "bitdeer",
+    "chat-completions",
+    "agent-seed",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "bitdeer",
+    "chat-completions",
+    "agent-summarize",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["bitdeer", "chat-completions", "agent-summarize", "zai-org/GLM-5.3"],
+  [
+    "bitdeer",
+    "chat-completions",
+    "agent-tool",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["bitdeer", "chat-completions", "agent-tool", "zai-org/GLM-5.3"],
+  [
+    "bitdeer",
+    "chat-completions",
+    "one-shot",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["bitdeer", "chat-completions", "one-shot", "zai-org/GLM-5.3"],
+  [
+    "bitdeer",
+    "chat-completions",
+    "transcript-replay-turn1",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["bitdeer", "chat-completions", "transcript-replay-turn1", "zai-org/GLM-5.3"],
+  [
+    "bitdeer",
+    "chat-completions",
+    "transcript-replay-turn2",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["bitdeer", "chat-completions", "transcript-replay-turn2", "zai-org/GLM-5.3"],
   ["celeris", "chat-completions", "agent-finish", "celeris-1"],
   ["celeris", "chat-completions", "agent-post-tool", "celeris-1"],
@@ -559,6 +653,12 @@
     "coreweave",
     "chat-completions",
     "agent-finish",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "coreweave",
+    "chat-completions",
+    "agent-finish",
     "google/gemma-4-26B-A4B-it"
   ],
   ["coreweave", "chat-completions", "agent-finish", "google/gemma-4-31B-it"],
@@ -613,6 +713,12 @@
     "chat-completions",
     "agent-post-tool",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+  ],
+  [
+    "coreweave",
+    "chat-completions",
+    "agent-post-tool",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
   ],
   [
     "coreweave",
@@ -709,6 +815,12 @@
     "coreweave",
     "chat-completions",
     "agent-summarize",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "coreweave",
+    "chat-completions",
+    "agent-summarize",
     "google/gemma-4-26B-A4B-it"
   ],
   ["coreweave", "chat-completions", "agent-summarize", "google/gemma-4-31B-it"],
@@ -764,6 +876,12 @@
     "agent-tool",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017"
   ],
+  [
+    "coreweave",
+    "chat-completions",
+    "agent-tool",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["coreweave", "chat-completions", "agent-tool", "google/gemma-4-26B-A4B-it"],
   ["coreweave", "chat-completions", "agent-tool", "google/gemma-4-31B-it"],
   ["coreweave", "chat-completions", "agent-tool", "ibm-granite/granite-4.2-8b"],
@@ -807,6 +925,12 @@
     "chat-completions",
     "one-shot",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+  ],
+  [
+    "coreweave",
+    "chat-completions",
+    "one-shot",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
   ],
   ["coreweave", "chat-completions", "one-shot", "google/gemma-4-26B-A4B-it"],
   ["coreweave", "chat-completions", "one-shot", "google/gemma-4-31B-it"],
@@ -866,6 +990,12 @@
     "coreweave",
     "chat-completions",
     "transcript-replay-turn1",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "coreweave",
+    "chat-completions",
+    "transcript-replay-turn1",
     "google/gemma-4-26B-A4B-it"
   ],
   [
@@ -950,6 +1080,12 @@
     "coreweave",
     "chat-completions",
     "transcript-replay-turn2",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "coreweave",
+    "chat-completions",
+    "transcript-replay-turn2",
     "google/gemma-4-26B-A4B-it"
   ],
   [
@@ -1006,12 +1142,54 @@
     "transcript-replay-turn2",
     "zai-org/GLM-5.3-Flash"
   ],
+  [
+    "crusoe",
+    "chat-completions",
+    "agent-finish",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["crusoe", "chat-completions", "agent-finish", "zai-org/GLM-5.3-Flash"],
+  [
+    "crusoe",
+    "chat-completions",
+    "agent-post-tool",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["crusoe", "chat-completions", "agent-post-tool", "zai-org/GLM-5.3-Flash"],
+  [
+    "crusoe",
+    "chat-completions",
+    "agent-seed",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["crusoe", "chat-completions", "agent-seed", "zai-org/GLM-5.3-Flash"],
+  [
+    "crusoe",
+    "chat-completions",
+    "agent-summarize",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["crusoe", "chat-completions", "agent-summarize", "zai-org/GLM-5.3-Flash"],
+  [
+    "crusoe",
+    "chat-completions",
+    "agent-tool",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["crusoe", "chat-completions", "agent-tool", "zai-org/GLM-5.3-Flash"],
+  [
+    "crusoe",
+    "chat-completions",
+    "one-shot",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["crusoe", "chat-completions", "one-shot", "zai-org/GLM-5.3-Flash"],
+  [
+    "crusoe",
+    "chat-completions",
+    "transcript-replay-turn1",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   [
     "crusoe",
     "chat-completions",
@@ -1022,8 +1200,22 @@
     "crusoe",
     "chat-completions",
     "transcript-replay-turn2",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "crusoe",
+    "chat-completions",
+    "transcript-replay-turn2",
     "zai-org/GLM-5.3-Flash"
   ],
+  ["crusoe", "messages", "agent-finish", "zai-org/GLM-5.4"],
+  ["crusoe", "messages", "agent-post-tool", "zai-org/GLM-5.4"],
+  ["crusoe", "messages", "agent-seed", "zai-org/GLM-5.4"],
+  ["crusoe", "messages", "agent-summarize", "zai-org/GLM-5.4"],
+  ["crusoe", "messages", "agent-tool", "zai-org/GLM-5.4"],
+  ["crusoe", "messages", "one-shot", "zai-org/GLM-5.4"],
+  ["crusoe", "messages", "transcript-replay-turn1", "zai-org/GLM-5.4"],
+  ["crusoe", "messages", "transcript-replay-turn2", "zai-org/GLM-5.4"],
   ["deepinfra", "chat-completions", "agent-finish", "MiniMaxAI/MiniMax-M3"],
   ["deepinfra", "chat-completions", "agent-finish", "Qwen/Qwen3-14B"],
   [
@@ -1107,6 +1299,12 @@
     "agent-finish",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017"
   ],
+  [
+    "deepinfra",
+    "chat-completions",
+    "agent-finish",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["deepinfra", "chat-completions", "agent-finish", "google/gemma-3-12b-it"],
   ["deepinfra", "chat-completions", "agent-finish", "google/gemma-3-27b-it"],
   [
@@ -1121,6 +1319,12 @@
     "chat-completions",
     "agent-finish",
     "inclusionAI/Ling-3.0-flash"
+  ],
+  [
+    "deepinfra",
+    "chat-completions",
+    "agent-finish",
+    "inclusionAI/Ling-3.2-flash"
   ],
   [
     "deepinfra",
@@ -1168,6 +1372,7 @@
   ],
   ["deepinfra", "chat-completions", "agent-finish", "openai/gpt-oss-120b"],
   ["deepinfra", "chat-completions", "agent-finish", "openai/gpt-oss-20b"],
+  ["deepinfra", "chat-completions", "agent-finish", "tencent/Hy4-flash"],
   [
     "deepinfra",
     "chat-completions",
@@ -1263,6 +1468,12 @@
     "deepinfra",
     "chat-completions",
     "agent-post-tool",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "deepinfra",
+    "chat-completions",
+    "agent-post-tool",
     "google/gemma-4-26B-A4B-it"
   ],
   ["deepinfra", "chat-completions", "agent-post-tool", "google/gemma-4-31B-it"],
@@ -1271,6 +1482,12 @@
     "chat-completions",
     "agent-post-tool",
     "inclusionAI/Ling-3.0-flash"
+  ],
+  [
+    "deepinfra",
+    "chat-completions",
+    "agent-post-tool",
+    "inclusionAI/Ling-3.2-flash"
   ],
   [
     "deepinfra",
@@ -1305,6 +1522,7 @@
   ],
   ["deepinfra", "chat-completions", "agent-post-tool", "openai/gpt-oss-120b"],
   ["deepinfra", "chat-completions", "agent-post-tool", "openai/gpt-oss-20b"],
+  ["deepinfra", "chat-completions", "agent-post-tool", "tencent/Hy4-flash"],
   [
     "deepinfra",
     "chat-completions",
@@ -1376,9 +1594,16 @@
     "agent-seed",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017"
   ],
+  [
+    "deepinfra",
+    "chat-completions",
+    "agent-seed",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["deepinfra", "chat-completions", "agent-seed", "google/gemma-4-26B-A4B-it"],
   ["deepinfra", "chat-completions", "agent-seed", "google/gemma-4-31B-it"],
   ["deepinfra", "chat-completions", "agent-seed", "inclusionAI/Ling-3.0-flash"],
+  ["deepinfra", "chat-completions", "agent-seed", "inclusionAI/Ling-3.2-flash"],
   [
     "deepinfra",
     "chat-completions",
@@ -1406,6 +1631,7 @@
   ],
   ["deepinfra", "chat-completions", "agent-seed", "openai/gpt-oss-120b"],
   ["deepinfra", "chat-completions", "agent-seed", "openai/gpt-oss-20b"],
+  ["deepinfra", "chat-completions", "agent-seed", "tencent/Hy4-flash"],
   [
     "deepinfra",
     "chat-completions",
@@ -1527,6 +1753,12 @@
     "agent-summarize",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017"
   ],
+  [
+    "deepinfra",
+    "chat-completions",
+    "agent-summarize",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["deepinfra", "chat-completions", "agent-summarize", "google/gemma-3-12b-it"],
   ["deepinfra", "chat-completions", "agent-summarize", "google/gemma-3-27b-it"],
   [
@@ -1541,6 +1773,12 @@
     "chat-completions",
     "agent-summarize",
     "inclusionAI/Ling-3.0-flash"
+  ],
+  [
+    "deepinfra",
+    "chat-completions",
+    "agent-summarize",
+    "inclusionAI/Ling-3.2-flash"
   ],
   [
     "deepinfra",
@@ -1593,6 +1831,7 @@
   ],
   ["deepinfra", "chat-completions", "agent-summarize", "openai/gpt-oss-120b"],
   ["deepinfra", "chat-completions", "agent-summarize", "openai/gpt-oss-20b"],
+  ["deepinfra", "chat-completions", "agent-summarize", "tencent/Hy4-flash"],
   [
     "deepinfra",
     "chat-completions",
@@ -1684,11 +1923,18 @@
     "agent-tool",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017"
   ],
+  [
+    "deepinfra",
+    "chat-completions",
+    "agent-tool",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["deepinfra", "chat-completions", "agent-tool", "google/gemma-3-12b-it"],
   ["deepinfra", "chat-completions", "agent-tool", "google/gemma-3-27b-it"],
   ["deepinfra", "chat-completions", "agent-tool", "google/gemma-4-26B-A4B-it"],
   ["deepinfra", "chat-completions", "agent-tool", "google/gemma-4-31B-it"],
   ["deepinfra", "chat-completions", "agent-tool", "inclusionAI/Ling-3.0-flash"],
+  ["deepinfra", "chat-completions", "agent-tool", "inclusionAI/Ling-3.2-flash"],
   [
     "deepinfra",
     "chat-completions",
@@ -1735,6 +1981,7 @@
   ],
   ["deepinfra", "chat-completions", "agent-tool", "openai/gpt-oss-120b"],
   ["deepinfra", "chat-completions", "agent-tool", "openai/gpt-oss-20b"],
+  ["deepinfra", "chat-completions", "agent-tool", "tencent/Hy4-flash"],
   [
     "deepinfra",
     "chat-completions",
@@ -1821,12 +2068,19 @@
     "one-shot",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017"
   ],
+  [
+    "deepinfra",
+    "chat-completions",
+    "one-shot",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["deepinfra", "chat-completions", "one-shot", "google/gemma-3-12b-it"],
   ["deepinfra", "chat-completions", "one-shot", "google/gemma-3-27b-it"],
   ["deepinfra", "chat-completions", "one-shot", "google/gemma-3-4b-it"],
   ["deepinfra", "chat-completions", "one-shot", "google/gemma-4-26B-A4B-it"],
   ["deepinfra", "chat-completions", "one-shot", "google/gemma-4-31B-it"],
   ["deepinfra", "chat-completions", "one-shot", "inclusionAI/Ling-3.0-flash"],
+  ["deepinfra", "chat-completions", "one-shot", "inclusionAI/Ling-3.2-flash"],
   [
     "deepinfra",
     "chat-completions",
@@ -1875,6 +2129,7 @@
   ],
   ["deepinfra", "chat-completions", "one-shot", "openai/gpt-oss-120b"],
   ["deepinfra", "chat-completions", "one-shot", "openai/gpt-oss-20b"],
+  ["deepinfra", "chat-completions", "one-shot", "tencent/Hy4-flash"],
   [
     "deepinfra",
     "chat-completions",
@@ -2040,6 +2295,12 @@
     "deepinfra",
     "chat-completions",
     "transcript-replay-turn1",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "deepinfra",
+    "chat-completions",
+    "transcript-replay-turn1",
     "google/gemma-3-12b-it"
   ],
   [
@@ -2071,6 +2332,12 @@
     "chat-completions",
     "transcript-replay-turn1",
     "inclusionAI/Ling-3.0-flash"
+  ],
+  [
+    "deepinfra",
+    "chat-completions",
+    "transcript-replay-turn1",
+    "inclusionAI/Ling-3.2-flash"
   ],
   [
     "deepinfra",
@@ -2149,6 +2416,12 @@
     "chat-completions",
     "transcript-replay-turn1",
     "openai/gpt-oss-20b"
+  ],
+  [
+    "deepinfra",
+    "chat-completions",
+    "transcript-replay-turn1",
+    "tencent/Hy4-flash"
   ],
   [
     "deepinfra",
@@ -2340,6 +2613,12 @@
     "deepinfra",
     "chat-completions",
     "transcript-replay-turn2",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "deepinfra",
+    "chat-completions",
+    "transcript-replay-turn2",
     "google/gemma-3-12b-it"
   ],
   [
@@ -2371,6 +2650,12 @@
     "chat-completions",
     "transcript-replay-turn2",
     "inclusionAI/Ling-3.0-flash"
+  ],
+  [
+    "deepinfra",
+    "chat-completions",
+    "transcript-replay-turn2",
+    "inclusionAI/Ling-3.2-flash"
   ],
   [
     "deepinfra",
@@ -2454,6 +2739,12 @@
     "deepinfra",
     "chat-completions",
     "transcript-replay-turn2",
+    "tencent/Hy4-flash"
+  ],
+  [
+    "deepinfra",
+    "chat-completions",
+    "transcript-replay-turn2",
     "thinkingmachines/Inkling-2-Mini"
   ],
   [
@@ -2498,6 +2789,14 @@
     "transcript-replay-turn2",
     "zai-org/GLM-5.3-Flash"
   ],
+  ["deepinfra", "messages", "agent-finish", "Qwen/Qwen4-35B-A3B"],
+  ["deepinfra", "messages", "agent-post-tool", "Qwen/Qwen4-35B-A3B"],
+  ["deepinfra", "messages", "agent-seed", "Qwen/Qwen4-35B-A3B"],
+  ["deepinfra", "messages", "agent-summarize", "Qwen/Qwen4-35B-A3B"],
+  ["deepinfra", "messages", "agent-tool", "Qwen/Qwen4-35B-A3B"],
+  ["deepinfra", "messages", "one-shot", "Qwen/Qwen4-35B-A3B"],
+  ["deepinfra", "messages", "transcript-replay-turn1", "Qwen/Qwen4-35B-A3B"],
+  ["deepinfra", "messages", "transcript-replay-turn2", "Qwen/Qwen4-35B-A3B"],
   ["deepseek", "chat-completions", "agent-finish", "deepseek-flash"],
   ["deepseek", "chat-completions", "agent-finish", "deepseek-v4-pro"],
   ["deepseek", "chat-completions", "agent-post-tool", "deepseek-flash"],
@@ -2531,6 +2830,7 @@
   ],
   ["digitalocean", "chat-completions", "agent-finish", "glm-5.3"],
   ["digitalocean", "chat-completions", "agent-finish", "glm-5.3-flash"],
+  ["digitalocean", "chat-completions", "agent-finish", "inkling-2-small"],
   ["digitalocean", "chat-completions", "agent-finish", "kimi-k3.1-pro"],
   ["digitalocean", "chat-completions", "agent-finish", "nemotron-3.5-super-vl"],
   ["digitalocean", "chat-completions", "agent-finish", "qwen3.8-max"],
@@ -2549,6 +2849,7 @@
   ],
   ["digitalocean", "chat-completions", "agent-post-tool", "glm-5.3"],
   ["digitalocean", "chat-completions", "agent-post-tool", "glm-5.3-flash"],
+  ["digitalocean", "chat-completions", "agent-post-tool", "inkling-2-small"],
   ["digitalocean", "chat-completions", "agent-post-tool", "kimi-k3.1-pro"],
   [
     "digitalocean",
@@ -2566,6 +2867,7 @@
   ],
   ["digitalocean", "chat-completions", "agent-seed", "glm-5.3"],
   ["digitalocean", "chat-completions", "agent-seed", "glm-5.3-flash"],
+  ["digitalocean", "chat-completions", "agent-seed", "inkling-2-small"],
   ["digitalocean", "chat-completions", "agent-seed", "qwen3.8-max"],
   [
     "digitalocean",
@@ -2581,6 +2883,7 @@
   ],
   ["digitalocean", "chat-completions", "agent-summarize", "glm-5.3"],
   ["digitalocean", "chat-completions", "agent-summarize", "glm-5.3-flash"],
+  ["digitalocean", "chat-completions", "agent-summarize", "inkling-2-small"],
   ["digitalocean", "chat-completions", "agent-summarize", "kimi-k3.1-pro"],
   [
     "digitalocean",
@@ -2599,6 +2902,7 @@
   ],
   ["digitalocean", "chat-completions", "agent-tool", "glm-5.3"],
   ["digitalocean", "chat-completions", "agent-tool", "glm-5.3-flash"],
+  ["digitalocean", "chat-completions", "agent-tool", "inkling-2-small"],
   ["digitalocean", "chat-completions", "agent-tool", "kimi-k3.1-pro"],
   ["digitalocean", "chat-completions", "agent-tool", "nemotron-3.5-super-vl"],
   ["digitalocean", "chat-completions", "agent-tool", "qwen3.8-max"],
@@ -2607,6 +2911,7 @@
   ["digitalocean", "chat-completions", "one-shot", "deepseek-v4.1-flash-1017"],
   ["digitalocean", "chat-completions", "one-shot", "glm-5.3"],
   ["digitalocean", "chat-completions", "one-shot", "glm-5.3-flash"],
+  ["digitalocean", "chat-completions", "one-shot", "inkling-2-small"],
   ["digitalocean", "chat-completions", "one-shot", "kimi-k3.1-pro"],
   ["digitalocean", "chat-completions", "one-shot", "nemotron-3.5-super-vl"],
   ["digitalocean", "chat-completions", "one-shot", "qwen3.8-max"],
@@ -2629,6 +2934,12 @@
     "chat-completions",
     "transcript-replay-turn1",
     "glm-5.3-flash"
+  ],
+  [
+    "digitalocean",
+    "chat-completions",
+    "transcript-replay-turn1",
+    "inkling-2-small"
   ],
   [
     "digitalocean",
@@ -2677,6 +2988,12 @@
     "digitalocean",
     "chat-completions",
     "transcript-replay-turn2",
+    "inkling-2-small"
+  ],
+  [
+    "digitalocean",
+    "chat-completions",
+    "transcript-replay-turn2",
     "kimi-k3.1-pro"
   ],
   [
@@ -2713,6 +3030,12 @@
     "fireworks",
     "chat-completions",
     "agent-finish",
+    "accounts/fireworks/models/deepseek-v4p1-flash-1214"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "agent-finish",
     "accounts/fireworks/models/glm-5p3"
   ],
   [
@@ -2720,6 +3043,12 @@
     "chat-completions",
     "agent-finish",
     "accounts/fireworks/models/glm-5p3-flash"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "agent-finish",
+    "accounts/fireworks/models/hy4-flash"
   ],
   [
     "fireworks",
@@ -2791,6 +3120,12 @@
     "fireworks",
     "chat-completions",
     "agent-post-tool",
+    "accounts/fireworks/models/deepseek-v4p1-flash-1214"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "agent-post-tool",
     "accounts/fireworks/models/glm-5p3"
   ],
   [
@@ -2798,6 +3133,12 @@
     "chat-completions",
     "agent-post-tool",
     "accounts/fireworks/models/glm-5p3-flash"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "agent-post-tool",
+    "accounts/fireworks/models/hy4-flash"
   ],
   [
     "fireworks",
@@ -2869,6 +3210,12 @@
     "fireworks",
     "chat-completions",
     "agent-seed",
+    "accounts/fireworks/models/deepseek-v4p1-flash-1214"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "agent-seed",
     "accounts/fireworks/models/glm-5p3"
   ],
   [
@@ -2876,6 +3223,12 @@
     "chat-completions",
     "agent-seed",
     "accounts/fireworks/models/glm-5p3-flash"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "agent-seed",
+    "accounts/fireworks/models/hy4-flash"
   ],
   [
     "fireworks",
@@ -2941,6 +3294,12 @@
     "fireworks",
     "chat-completions",
     "agent-summarize",
+    "accounts/fireworks/models/deepseek-v4p1-flash-1214"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "agent-summarize",
     "accounts/fireworks/models/glm-5p3"
   ],
   [
@@ -2948,6 +3307,12 @@
     "chat-completions",
     "agent-summarize",
     "accounts/fireworks/models/glm-5p3-flash"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "agent-summarize",
+    "accounts/fireworks/models/hy4-flash"
   ],
   [
     "fireworks",
@@ -3019,6 +3384,12 @@
     "fireworks",
     "chat-completions",
     "agent-tool",
+    "accounts/fireworks/models/deepseek-v4p1-flash-1214"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "agent-tool",
     "accounts/fireworks/models/glm-5p3"
   ],
   [
@@ -3026,6 +3397,12 @@
     "chat-completions",
     "agent-tool",
     "accounts/fireworks/models/glm-5p3-flash"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "agent-tool",
+    "accounts/fireworks/models/hy4-flash"
   ],
   [
     "fireworks",
@@ -3097,6 +3474,12 @@
     "fireworks",
     "chat-completions",
     "one-shot",
+    "accounts/fireworks/models/deepseek-v4p1-flash-1214"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "one-shot",
     "accounts/fireworks/models/glm-5p3"
   ],
   [
@@ -3104,6 +3487,12 @@
     "chat-completions",
     "one-shot",
     "accounts/fireworks/models/glm-5p3-flash"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "one-shot",
+    "accounts/fireworks/models/hy4-flash"
   ],
   [
     "fireworks",
@@ -3175,6 +3564,12 @@
     "fireworks",
     "chat-completions",
     "transcript-replay-turn1",
+    "accounts/fireworks/models/deepseek-v4p1-flash-1214"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "transcript-replay-turn1",
     "accounts/fireworks/models/glm-5p3"
   ],
   [
@@ -3182,6 +3577,12 @@
     "chat-completions",
     "transcript-replay-turn1",
     "accounts/fireworks/models/glm-5p3-flash"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "transcript-replay-turn1",
+    "accounts/fireworks/models/hy4-flash"
   ],
   [
     "fireworks",
@@ -3253,6 +3654,12 @@
     "fireworks",
     "chat-completions",
     "transcript-replay-turn2",
+    "accounts/fireworks/models/deepseek-v4p1-flash-1214"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "transcript-replay-turn2",
     "accounts/fireworks/models/glm-5p3"
   ],
   [
@@ -3260,6 +3667,12 @@
     "chat-completions",
     "transcript-replay-turn2",
     "accounts/fireworks/models/glm-5p3-flash"
+  ],
+  [
+    "fireworks",
+    "chat-completions",
+    "transcript-replay-turn2",
+    "accounts/fireworks/models/hy4-flash"
   ],
   [
     "fireworks",
@@ -3332,6 +3745,12 @@
     "transcript-replay-turn2",
     "zai-org/GLM-5.3"
   ],
+  ["friendli-ai", "messages", "agent-finish", "zai-org/GLM-5.4"],
+  ["friendli-ai", "messages", "agent-summarize", "zai-org/GLM-5.4"],
+  ["friendli-ai", "messages", "agent-tool", "zai-org/GLM-5.4"],
+  ["friendli-ai", "messages", "one-shot", "zai-org/GLM-5.4"],
+  ["friendli-ai", "messages", "transcript-replay-turn1", "zai-org/GLM-5.4"],
+  ["friendli-ai", "messages", "transcript-replay-turn2", "zai-org/GLM-5.4"],
   ["gmi", "chat-completions", "agent-finish", "zai-org/GLM-5.3-Flash"],
   ["gmi", "chat-completions", "agent-post-tool", "zai-org/GLM-5.3-Flash"],
   ["gmi", "chat-completions", "agent-seed", "zai-org/GLM-5.3-Flash"],
@@ -3350,6 +3769,12 @@
     "transcript-replay-turn2",
     "zai-org/GLM-5.3-Flash"
   ],
+  ["gmi", "messages", "agent-finish", "zai-org/GLM-5.4"],
+  ["gmi", "messages", "agent-summarize", "zai-org/GLM-5.4"],
+  ["gmi", "messages", "agent-tool", "zai-org/GLM-5.4"],
+  ["gmi", "messages", "one-shot", "zai-org/GLM-5.4"],
+  ["gmi", "messages", "transcript-replay-turn1", "zai-org/GLM-5.4"],
+  ["gmi", "messages", "transcript-replay-turn2", "zai-org/GLM-5.4"],
   ["google", "generate-content", "agent-finish", "gemini-3.5-flash-lite"],
   ["google", "generate-content", "agent-finish", "gemini-3.8-flash"],
   ["google", "generate-content", "agent-finish", "gemini-4-carbon"],
@@ -3501,12 +3926,54 @@
   ["liquid-ai", "chat-completions", "transcript-replay-turn1", "lfm3-vl-2b"],
   ["liquid-ai", "chat-completions", "transcript-replay-turn2", "lfm3-1.7b"],
   ["liquid-ai", "chat-completions", "transcript-replay-turn2", "lfm3-vl-2b"],
+  [
+    "makora",
+    "chat-completions",
+    "agent-finish",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["makora", "chat-completions", "agent-finish", "zai-org/GLM-5.3-Flash"],
+  [
+    "makora",
+    "chat-completions",
+    "agent-post-tool",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["makora", "chat-completions", "agent-post-tool", "zai-org/GLM-5.3-Flash"],
+  [
+    "makora",
+    "chat-completions",
+    "agent-seed",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["makora", "chat-completions", "agent-seed", "zai-org/GLM-5.3-Flash"],
+  [
+    "makora",
+    "chat-completions",
+    "agent-summarize",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["makora", "chat-completions", "agent-summarize", "zai-org/GLM-5.3-Flash"],
+  [
+    "makora",
+    "chat-completions",
+    "agent-tool",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["makora", "chat-completions", "agent-tool", "zai-org/GLM-5.3-Flash"],
+  [
+    "makora",
+    "chat-completions",
+    "one-shot",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   ["makora", "chat-completions", "one-shot", "zai-org/GLM-5.3-Flash"],
+  [
+    "makora",
+    "chat-completions",
+    "transcript-replay-turn1",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   [
     "makora",
     "chat-completions",
@@ -3517,8 +3984,22 @@
     "makora",
     "chat-completions",
     "transcript-replay-turn2",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "makora",
+    "chat-completions",
+    "transcript-replay-turn2",
     "zai-org/GLM-5.3-Flash"
   ],
+  ["makora", "messages", "agent-finish", "Qwen/Qwen4-35B-A3B"],
+  ["makora", "messages", "agent-post-tool", "Qwen/Qwen4-35B-A3B"],
+  ["makora", "messages", "agent-seed", "Qwen/Qwen4-35B-A3B"],
+  ["makora", "messages", "agent-summarize", "Qwen/Qwen4-35B-A3B"],
+  ["makora", "messages", "agent-tool", "Qwen/Qwen4-35B-A3B"],
+  ["makora", "messages", "one-shot", "Qwen/Qwen4-35B-A3B"],
+  ["makora", "messages", "transcript-replay-turn1", "Qwen/Qwen4-35B-A3B"],
+  ["makora", "messages", "transcript-replay-turn2", "Qwen/Qwen4-35B-A3B"],
   ["meta", "chat-completions", "agent-finish", "muse-ember-1.0"],
   ["meta", "chat-completions", "agent-finish", "muse-spark-1.1"],
   ["meta", "chat-completions", "agent-finish", "muse-spark-1.2"],
@@ -3602,21 +4083,31 @@
   ["mistral", "chat-completions", "agent-finish", "ministral-14b-2512"],
   ["mistral", "chat-completions", "agent-finish", "ministral-3b-2512"],
   ["mistral", "chat-completions", "agent-finish", "ministral-8b-2512"],
+  ["mistral", "chat-completions", "agent-finish", "mistral-5-0-flash"],
+  ["mistral", "chat-completions", "agent-finish", "mistral-5-0-nano"],
   ["mistral", "chat-completions", "agent-finish", "mistral-large-4-0"],
   ["mistral", "chat-completions", "agent-finish", "mistral-small-2603"],
+  ["mistral", "chat-completions", "agent-post-tool", "mistral-5-0-flash"],
+  ["mistral", "chat-completions", "agent-post-tool", "mistral-5-0-nano"],
   ["mistral", "chat-completions", "agent-post-tool", "mistral-large-4-0"],
   ["mistral", "chat-completions", "agent-post-tool", "mistral-small-2603"],
   ["mistral", "chat-completions", "agent-seed", "mistral-large-4-0"],
+  ["mistral", "chat-completions", "agent-summarize", "mistral-5-0-flash"],
+  ["mistral", "chat-completions", "agent-summarize", "mistral-5-0-nano"],
   ["mistral", "chat-completions", "agent-summarize", "mistral-large-4-0"],
   ["mistral", "chat-completions", "agent-summarize", "mistral-small-2603"],
   ["mistral", "chat-completions", "agent-tool", "ministral-14b-2512"],
   ["mistral", "chat-completions", "agent-tool", "ministral-3b-2512"],
   ["mistral", "chat-completions", "agent-tool", "ministral-8b-2512"],
+  ["mistral", "chat-completions", "agent-tool", "mistral-5-0-flash"],
+  ["mistral", "chat-completions", "agent-tool", "mistral-5-0-nano"],
   ["mistral", "chat-completions", "agent-tool", "mistral-large-4-0"],
   ["mistral", "chat-completions", "agent-tool", "mistral-small-2603"],
   ["mistral", "chat-completions", "one-shot", "ministral-14b-2512"],
   ["mistral", "chat-completions", "one-shot", "ministral-3b-2512"],
   ["mistral", "chat-completions", "one-shot", "ministral-8b-2512"],
+  ["mistral", "chat-completions", "one-shot", "mistral-5-0-flash"],
+  ["mistral", "chat-completions", "one-shot", "mistral-5-0-nano"],
   ["mistral", "chat-completions", "one-shot", "mistral-large-4-0"],
   ["mistral", "chat-completions", "one-shot", "mistral-small-2603"],
   [
@@ -3636,6 +4127,18 @@
     "chat-completions",
     "transcript-replay-turn1",
     "ministral-8b-2512"
+  ],
+  [
+    "mistral",
+    "chat-completions",
+    "transcript-replay-turn1",
+    "mistral-5-0-flash"
+  ],
+  [
+    "mistral",
+    "chat-completions",
+    "transcript-replay-turn1",
+    "mistral-5-0-nano"
   ],
   [
     "mistral",
@@ -3666,6 +4169,18 @@
     "chat-completions",
     "transcript-replay-turn2",
     "ministral-8b-2512"
+  ],
+  [
+    "mistral",
+    "chat-completions",
+    "transcript-replay-turn2",
+    "mistral-5-0-flash"
+  ],
+  [
+    "mistral",
+    "chat-completions",
+    "transcript-replay-turn2",
+    "mistral-5-0-nano"
   ],
   [
     "mistral",
@@ -4330,6 +4845,14 @@
     "transcript-replay-turn2",
     "zai-org/glm-5.3-flash"
   ],
+  ["novita", "messages", "agent-finish", "zai-org/glm-5.4"],
+  ["novita", "messages", "agent-post-tool", "zai-org/glm-5.4"],
+  ["novita", "messages", "agent-seed", "zai-org/glm-5.4"],
+  ["novita", "messages", "agent-summarize", "zai-org/glm-5.4"],
+  ["novita", "messages", "agent-tool", "zai-org/glm-5.4"],
+  ["novita", "messages", "one-shot", "zai-org/glm-5.4"],
+  ["novita", "messages", "transcript-replay-turn1", "zai-org/glm-5.4"],
+  ["novita", "messages", "transcript-replay-turn2", "zai-org/glm-5.4"],
   ["openai", "responses", "agent-finish", "gpt-5.6-luna"],
   ["openai", "responses", "agent-finish", "gpt-6-luna"],
   ["openai", "responses", "agent-finish", "gpt-6.1-terra"],
@@ -4834,12 +5357,6 @@
     "siliconflow",
     "chat-completions",
     "agent-post-tool",
-    "meituan-longcat/LongCat-2.0"
-  ],
-  [
-    "siliconflow",
-    "chat-completions",
-    "agent-post-tool",
     "moonshotai/Kimi-K3.1-Pro"
   ],
   [
@@ -5078,12 +5595,20 @@
   ["stepfun", "chat-completions", "transcript-replay-turn1", "step-5-preview"],
   ["stepfun", "chat-completions", "transcript-replay-turn2", "step-5-preview"],
   ["tencent", "chat-completions", "agent-finish", "hy4"],
+  ["tencent", "chat-completions", "agent-finish", "hy4-flash"],
   ["tencent", "chat-completions", "agent-post-tool", "hy4"],
+  ["tencent", "chat-completions", "agent-post-tool", "hy4-flash"],
+  ["tencent", "chat-completions", "agent-seed", "hy4-flash"],
   ["tencent", "chat-completions", "agent-summarize", "hy4"],
+  ["tencent", "chat-completions", "agent-summarize", "hy4-flash"],
   ["tencent", "chat-completions", "agent-tool", "hy4"],
+  ["tencent", "chat-completions", "agent-tool", "hy4-flash"],
   ["tencent", "chat-completions", "one-shot", "hy4"],
+  ["tencent", "chat-completions", "one-shot", "hy4-flash"],
   ["tencent", "chat-completions", "transcript-replay-turn1", "hy4"],
+  ["tencent", "chat-completions", "transcript-replay-turn1", "hy4-flash"],
   ["tencent", "chat-completions", "transcript-replay-turn2", "hy4"],
+  ["tencent", "chat-completions", "transcript-replay-turn2", "hy4-flash"],
   [
     "thinking-machines",
     "chat-completions",
@@ -5161,6 +5686,12 @@
     "togetherai",
     "chat-completions",
     "agent-finish",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "togetherai",
+    "chat-completions",
+    "agent-finish",
     "meta-models/Muse-Glimmer-30B"
   ],
   [
@@ -5226,6 +5757,12 @@
     "togetherai",
     "chat-completions",
     "agent-post-tool",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "togetherai",
+    "chat-completions",
+    "agent-post-tool",
     "meta-models/Muse-Glimmer-30B"
   ],
   [
@@ -5271,6 +5808,12 @@
     "togetherai",
     "chat-completions",
     "agent-seed",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "togetherai",
+    "chat-completions",
+    "agent-seed",
     "meta-models/Muse-Spark-Open-816B-A42B"
   ],
   [
@@ -5297,6 +5840,12 @@
     "chat-completions",
     "agent-summarize",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast"
+  ],
+  [
+    "togetherai",
+    "chat-completions",
+    "agent-summarize",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
   ],
   [
     "togetherai",
@@ -5372,6 +5921,12 @@
     "togetherai",
     "chat-completions",
     "agent-tool",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
+  [
+    "togetherai",
+    "chat-completions",
+    "agent-tool",
     "meta-models/Muse-Glimmer-30B"
   ],
   [
@@ -5427,6 +5982,12 @@
     "chat-completions",
     "one-shot",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast"
+  ],
+  [
+    "togetherai",
+    "chat-completions",
+    "one-shot",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
   ],
   [
     "togetherai",
@@ -5492,6 +6053,12 @@
     "chat-completions",
     "transcript-replay-turn1",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast"
+  ],
+  [
+    "togetherai",
+    "chat-completions",
+    "transcript-replay-turn1",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
   ],
   [
     "togetherai",
@@ -5582,6 +6149,12 @@
     "chat-completions",
     "transcript-replay-turn2",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast"
+  ],
+  [
+    "togetherai",
+    "chat-completions",
+    "transcript-replay-turn2",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214"
   ],
   [
     "togetherai",
@@ -5670,16 +6243,22 @@
   ["upstage", "responses", "transcript-replay-turn1", "solar-mini-4-5"],
   ["upstage", "responses", "transcript-replay-turn2", "solar-mini-4-5"],
   ["verda", "chat-completions", "agent-finish", "deepseek-4-1-flash-1017"],
+  ["verda", "chat-completions", "agent-finish", "deepseek-4-1-flash-1214"],
   ["verda", "chat-completions", "agent-finish", "kimi-k3-1-pro"],
   ["verda", "chat-completions", "agent-post-tool", "deepseek-4-1-flash-1017"],
+  ["verda", "chat-completions", "agent-post-tool", "deepseek-4-1-flash-1214"],
   ["verda", "chat-completions", "agent-post-tool", "kimi-k3-1-pro"],
   ["verda", "chat-completions", "agent-seed", "deepseek-4-1-flash-1017"],
+  ["verda", "chat-completions", "agent-seed", "deepseek-4-1-flash-1214"],
   ["verda", "chat-completions", "agent-seed", "kimi-k3-1-pro"],
   ["verda", "chat-completions", "agent-summarize", "deepseek-4-1-flash-1017"],
+  ["verda", "chat-completions", "agent-summarize", "deepseek-4-1-flash-1214"],
   ["verda", "chat-completions", "agent-summarize", "kimi-k3-1-pro"],
   ["verda", "chat-completions", "agent-tool", "deepseek-4-1-flash-1017"],
+  ["verda", "chat-completions", "agent-tool", "deepseek-4-1-flash-1214"],
   ["verda", "chat-completions", "agent-tool", "kimi-k3-1-pro"],
   ["verda", "chat-completions", "one-shot", "deepseek-4-1-flash-1017"],
+  ["verda", "chat-completions", "one-shot", "deepseek-4-1-flash-1214"],
   ["verda", "chat-completions", "one-shot", "kimi-k3-1-pro"],
   [
     "verda",
@@ -5687,12 +6266,24 @@
     "transcript-replay-turn1",
     "deepseek-4-1-flash-1017"
   ],
+  [
+    "verda",
+    "chat-completions",
+    "transcript-replay-turn1",
+    "deepseek-4-1-flash-1214"
+  ],
   ["verda", "chat-completions", "transcript-replay-turn1", "kimi-k3-1-pro"],
   [
     "verda",
     "chat-completions",
     "transcript-replay-turn2",
     "deepseek-4-1-flash-1017"
+  ],
+  [
+    "verda",
+    "chat-completions",
+    "transcript-replay-turn2",
+    "deepseek-4-1-flash-1214"
   ],
   ["verda", "chat-completions", "transcript-replay-turn2", "kimi-k3-1-pro"],
   ["verda", "messages", "agent-finish", "glm-5-4"],
@@ -5704,30 +6295,56 @@
   ["verda", "messages", "transcript-replay-turn2", "glm-5-4"],
   ["vertex", "generate-content", "agent-post-tool", "gemini-4-argon"],
   ["vertex", "generate-content", "agent-tool", "gemini-4-argon"],
+  ["wafer", "chat-completions", "agent-finish", "DeepSeek-V4.1-Flash-1214"],
   ["wafer", "chat-completions", "agent-finish", "GLM-5.3"],
   ["wafer", "chat-completions", "agent-finish", "GLM-5.3-Flash"],
   ["wafer", "chat-completions", "agent-finish", "Qwen3.8-27B"],
+  ["wafer", "chat-completions", "agent-post-tool", "DeepSeek-V4.1-Flash-1214"],
   ["wafer", "chat-completions", "agent-post-tool", "GLM-5.3"],
   ["wafer", "chat-completions", "agent-post-tool", "GLM-5.3-Flash"],
   ["wafer", "chat-completions", "agent-post-tool", "Qwen3.8-27B"],
+  ["wafer", "chat-completions", "agent-seed", "DeepSeek-V4.1-Flash-1214"],
   ["wafer", "chat-completions", "agent-seed", "GLM-5.3"],
   ["wafer", "chat-completions", "agent-seed", "GLM-5.3-Flash"],
   ["wafer", "chat-completions", "agent-seed", "Qwen3.8-27B"],
+  ["wafer", "chat-completions", "agent-summarize", "DeepSeek-V4.1-Flash-1214"],
   ["wafer", "chat-completions", "agent-summarize", "GLM-5.3"],
   ["wafer", "chat-completions", "agent-summarize", "GLM-5.3-Flash"],
   ["wafer", "chat-completions", "agent-summarize", "Qwen3.8-27B"],
+  ["wafer", "chat-completions", "agent-tool", "DeepSeek-V4.1-Flash-1214"],
   ["wafer", "chat-completions", "agent-tool", "GLM-5.3"],
   ["wafer", "chat-completions", "agent-tool", "GLM-5.3-Flash"],
   ["wafer", "chat-completions", "agent-tool", "Qwen3.8-27B"],
+  ["wafer", "chat-completions", "one-shot", "DeepSeek-V4.1-Flash-1214"],
   ["wafer", "chat-completions", "one-shot", "GLM-5.3"],
   ["wafer", "chat-completions", "one-shot", "GLM-5.3-Flash"],
   ["wafer", "chat-completions", "one-shot", "Qwen3.8-27B"],
+  [
+    "wafer",
+    "chat-completions",
+    "transcript-replay-turn1",
+    "DeepSeek-V4.1-Flash-1214"
+  ],
   ["wafer", "chat-completions", "transcript-replay-turn1", "GLM-5.3"],
   ["wafer", "chat-completions", "transcript-replay-turn1", "GLM-5.3-Flash"],
   ["wafer", "chat-completions", "transcript-replay-turn1", "Qwen3.8-27B"],
+  [
+    "wafer",
+    "chat-completions",
+    "transcript-replay-turn2",
+    "DeepSeek-V4.1-Flash-1214"
+  ],
   ["wafer", "chat-completions", "transcript-replay-turn2", "GLM-5.3"],
   ["wafer", "chat-completions", "transcript-replay-turn2", "GLM-5.3-Flash"],
   ["wafer", "chat-completions", "transcript-replay-turn2", "Qwen3.8-27B"],
+  ["wafer", "responses", "agent-finish", "Ergo"],
+  ["wafer", "responses", "agent-post-tool", "Ergo"],
+  ["wafer", "responses", "agent-seed", "Ergo"],
+  ["wafer", "responses", "agent-summarize", "Ergo"],
+  ["wafer", "responses", "agent-tool", "Ergo"],
+  ["wafer", "responses", "one-shot", "Ergo"],
+  ["wafer", "responses", "transcript-replay-turn1", "Ergo"],
+  ["wafer", "responses", "transcript-replay-turn2", "Ergo"],
   ["xai", "responses", "agent-finish", "grok-4.20-0309-reasoning"],
   ["xai", "responses", "agent-finish", "grok-4.3"],
   ["xai", "responses", "agent-finish", "grok-4.5"],
@@ -5791,9 +6408,6 @@
   ["zai", "chat-completions", "agent-finish", "glm-5.2"],
   ["zai", "chat-completions", "agent-finish", "glm-5.3"],
   ["zai", "chat-completions", "agent-finish", "glm-5.3-flash"],
-  ["zai", "chat-completions", "agent-post-tool", "glm-4.6"],
-  ["zai", "chat-completions", "agent-post-tool", "glm-5"],
-  ["zai", "chat-completions", "agent-post-tool", "glm-5.1"],
   ["zai", "chat-completions", "agent-post-tool", "glm-5.3"],
   ["zai", "chat-completions", "agent-post-tool", "glm-5.3-flash"],
   ["zai", "chat-completions", "agent-summarize", "glm-4.6"],

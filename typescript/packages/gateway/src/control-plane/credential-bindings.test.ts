@@ -189,3 +189,24 @@ describe('credential bindings — every compiled credential kind, as the init wi
     }
   });
 });
+
+it('Bedrock shows the projected identity method with its region and marks each supplied key and companion as ignored', () => {
+  const state: StoreState = { ...compiled(), compiledAuthoring: createInstalledCompiledGatewayAuthority().authoring };
+  const binding = 'AWS_BEDROCK_WORKLOAD_IDENTITY';
+  const pair = ['AWS_BEDROCK_SECRET_ACCESS_KEY', 'AWS_BEDROCK_ACCESS_KEY_ID', 'AWS_BEDROCK_SESSION_TOKEN'];
+  for (const names of [['AWS_BEDROCK_API_KEY'], ['AWS_BEDROCK_API_KEY', ...pair]]) {
+    const env = testEnv({
+      ...Object.fromEntries(names.map((name) => [name, 'fixture-secret'])),
+      AWS_BEDROCK_REGION: 'us-west-2',
+      [binding]: JSON.stringify({ source: 'pod', roleArn: 'arn:aws:iam::000000000000:role/fixture' }),
+      TOKEDEX_IDENTITY_SOURCES: JSON.stringify({ pod: { file: '/nonexistent/token', binding } }),
+    });
+    const rows = listCredentialBindings(state, env);
+    const ignored = rows.filter((row) => row.ignored?.by === binding);
+    assert.deepEqual(ignored.map((row) => row.name).sort(), [...names].sort());
+    for (const row of ignored) assert.match(row.warning!, /^Not used: AWS_BEDROCK_WORKLOAD_IDENTITY/u);
+    const method = rows.flatMap((row) => row.configuration ?? []).find((entry) => entry.binding === binding);
+    assert.deepEqual(method?.fields.map(({ name, kind }) => [name, kind]), [[binding, 'secret-json'], ['AWS_BEDROCK_REGION', 'setting']]);
+    assert.ok(!JSON.stringify(rows).includes('fixture-secret'));
+  }
+});

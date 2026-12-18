@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as client from '../../src/client.js';
 import { Drawer, Empty } from './common.js';
+import { optimaRouter } from './optima-router.js';
 import { DocumentationLink } from './documentation-link.js';
 import { useGateway } from './gateway.js';
 import { ModelGroupServing } from './model-group-serving.js';
@@ -457,6 +458,8 @@ export function RouterDrawer({ view, groups, customModels = [], capabilities, mo
     routerMember(view, member, customModels, savedStatus?.find((entry) => entry.position === index))) ?? []);
   const [providers, setProviders] = useState<readonly string[] | undefined>(saved?.providers);
   const providerChoices = [...new Set(groups.flatMap((group) => group.providerIds ?? []))].sort();
+  const [pasted, setPasted] = useState('');
+  const [pasteError, setPasteError] = useState('');
   const [pickerOpen, setPickerOpen] = useState(!editing);
   const [query, setQuery] = useState('');
   const [failureClasses, setFailureClasses] = useState<ReadonlySet<string>>(() => new Set(saved?.fallbackEligibleFailureClasses ?? defaultFailureClasses(capabilities.failureClasses)));
@@ -640,6 +643,27 @@ export function RouterDrawer({ view, groups, customModels = [], capabilities, mo
         {error}
       </div>
       <fieldset disabled={pending} className="contents">
+        {!editing && createdId === null && members.length === 0 && cards.some((entry) => entry.kind === 'ordered') && (
+          <details className="rt-picker rt-definition">
+            <summary>Paste from Optima</summary>
+            <div className="field">
+              <label className="field-hint" htmlFor="rt-optima">Paste the configuration from your benchmark report to try models in score order.</label>
+              <textarea id="rt-optima" aria-label="Optima router configuration" className="input mono" rows={9}
+                value={pasted} onChange={(event) => { setPasted(event.target.value); setPasteError(''); }} />
+              {pasteError && <span role="alert" className="field-hint rt-error">{pasteError}</span>}
+              <span className="row">
+                <button type="button" className="btn btn-secondary" disabled={!pasted.trim()} onClick={() => {
+                  const draft = optimaRouter(pasted, choices);
+                  if ('error' in draft) { setPasteError(draft.error); return; }
+                  setStrategyKey('ordered');
+                  setMembers(draft.members);
+                  setQuery('');
+                  setPickerOpen(false);
+                }}>Apply to draft</button>
+              </span>
+            </div>
+          </details>
+        )}
         <div className="field">
           <label className="field-label" htmlFor="rt-model-id"><span className="rt-step">1</span>Model ID</label>
           <input id="rt-model-id" className="input mono" placeholder="team/coding-fallback" value={modelId} disabled={idLocked}

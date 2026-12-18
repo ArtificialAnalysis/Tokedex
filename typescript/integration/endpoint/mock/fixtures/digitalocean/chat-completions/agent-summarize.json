@@ -30,9 +30,13 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -66,9 +70,13 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -102,13 +110,19 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "glm-5.3-flash": {
@@ -138,12 +152,57 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "inkling-2-small": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "1. **Task Overview**: The original user instruction was to run exactly one command, `printf AA_MATRIX_TOOL_731`, using `exec_command`, read its output, then call `finish` with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array because the command changes no files. The prompt also contained a long repeated “context-filler-731” string asking to retain the filler until native compaction.\n\n2. **Progress Made**: `exec_command` was called exactly once with `printf AA_MATRIX_TOOL_731`. Output was: `AA_MATRIX_TOOL_731`. No files were created or modified. `finish` has not yet been called.\n\n3. **Current State**: The command executed successfully and produced the expected output. No other work has been done. The most recent instruction asks for a summary and says not to use tools.\n\n4. **Next Steps**: If resuming the original task after compaction, call `finish` with reason containing `AA_MATRIX_TOOL_731` and `paths` set to `[]`. Do not call `exec_command` again, since it was already used exactly once.\n\n5. **Important Context**: The filler consists of many repeated `context-filler-731` tokens and is harmless; it does not need to be reproduced verbatim. Critical constraints: use `exec_command` only once total, include `AA_MATRIX_TOOL_731` in the finish reason, and pass an empty paths array. No file paths, configs, APIs, or code changes are involved.",
+              "reasoning_content": "The user is asking for a summary. But I need to consider: the original task asked to call exec_command exactly once and then call finish tool. I called exec_command once, output AA_MATRIX_TOOL_731. Then the context compaction prompt asks for summary, and says do not use tools. There's a conflict: original instruction says after reading output call finish tool. But the current user message asks to create concise summary and says no tools. I should obey current user? It says please create summary. We can output summary as final without finish? But the overall task may expect finish eventually. The summary request likely replaces next step? We need not call finish because user explicitly says do not use any tools. So provide summary only.\n\nNeed include important context: user asked to retain harmless filler until native compaction, but we shouldn't reproduce entire huge filler. Summary can mention original prompt included repeated context-filler-731 tokens; not necessary to retain? User asked summary preserve important info. We should note command output and pending finish call. Need include that after compaction, if continuing original task, next step is call finish with AA_MATRIX_TOOL_731 in reason and empty paths, and do not call exec_command again. Also mention the filler tokens should not be reproduced, just context consisted of many repeats. We must be truthful: exec_command output was AA_MATRIX_TOOL_731.\n\nNeed final answer only, concise but comprehensive. No tools.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_9122b72510bbde57",
+        "model": "inkling-2-small",
+        "object": "chat.completion",
+        "usage": {
+          "cache_created_input_tokens": 0,
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_read_input_tokens": 0,
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "speed": null,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
       "status": 200
     },
     "kimi-k3.1-pro": {
@@ -173,9 +232,13 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "speed": null,
           "total_tokens": 0
         }
@@ -210,9 +273,13 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "speed": null,
           "total_tokens": 0
         }
@@ -247,9 +314,13 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "speed": null,
           "total_tokens": 0
         }
@@ -284,9 +355,13 @@
           },
           "cache_read_input_tokens": 0,
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "speed": null,
           "total_tokens": 0
         }

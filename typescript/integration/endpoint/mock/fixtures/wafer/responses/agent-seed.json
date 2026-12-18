@@ -1,0 +1,56 @@
+{
+  "key": "agent-seed",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "wafer",
+  "responses": {
+    "Ergo": {
+      "body": {
+        "created_at": 1700000000,
+        "id": "resp_mock_ba2625c340902d0d",
+        "model": "Ergo",
+        "object": "response",
+        "output": [
+          {
+            "id": "rs_mock_ba2625c340902d0d_0",
+            "status": "completed",
+            "summary": [
+              {
+                "text": "My aim is to respond to the user with only READY. I should consider that the user explicitly asks for inert context padding to be read, not quoted, and so on. I should reply with only READY. Do I need to use tools? No, I don't. I'll make sure the final response is exactly READY. This seems straightforward. But I'll inspect the nuances: this is a task, likely a native compaction test. The user demands only READY. I should comply. I'll respond READY.",
+                "type": "summary_text"
+              }
+            ],
+            "type": "reasoning"
+          },
+          {
+            "content": [
+              {
+                "annotations": [],
+                "text": "READY",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_ba2625c340902d0d_1",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "responses"
+}

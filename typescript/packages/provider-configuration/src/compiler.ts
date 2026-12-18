@@ -181,14 +181,8 @@ const DEGRADABLE_SEMANTIC_FEATURES: Readonly<Record<string, {
   /** The operations that may leave the control out; Chat Completions unless named. */
   readonly omitOperationIds?: readonly string[];
 }>> = {
-  'operational.named-tool-choice': {
-    canonicalPath: '$.toolChoice', semanticClass: 'operational',
-    reportCode: 'provider.degradation.tools.named_choice_unhonoured', forwardOperationIds: CLASSIFIED_CONTROL_OPERATIONS,
-  },
-  'operational.required-tool-choice': {
-    canonicalPath: '$.toolChoice', semanticClass: 'operational',
-    reportCode: 'provider.degradation.tools.required_choice_unhonoured', forwardOperationIds: CLASSIFIED_CONTROL_OPERATIONS,
-  },
+  // A required or named tool choice has no degradation: a caller who forces a
+  // tool call cannot be served by a model that may answer in text instead.
   'operational.parallel-tool-calls-false': {
     canonicalPath: '$.parallelToolCalls', semanticClass: 'operational',
     reportCode: 'provider.degradation.tools.parallel_false_unhonoured', forwardOperationIds: CLASSIFIED_CONTROL_OPERATIONS,
@@ -1546,6 +1540,7 @@ function compileProviderConfigurationInFull(input: {
         ...(route.hostDefaultReasoningEffort === undefined ? {} : { hostDefaultReasoningEffort: route.hostDefaultReasoningEffort }),
         ...(route.thinkingBudgetLevels === undefined ? {} : { thinkingBudgetLevels: route.thinkingBudgetLevels }),
         ...(route.stopSequencesRefused === undefined ? {} : { stopSequencesRefused: route.stopSequencesRefused }),
+        ...(route.stopSequencesAnswerOnly === undefined ? {} : { stopSequencesAnswerOnly: route.stopSequencesAnswerOnly }),
         ...(route.maxToolDefinitions === undefined ? {} : { maxToolDefinitions: route.maxToolDefinitions }),
         ...(route.requiresExplicitToolChoice ? { requiresExplicitToolChoice: true as const } : {}),
         authProfileId: manifestOperation.authProfileId,

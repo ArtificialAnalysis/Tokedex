@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/friendli-ai/friendli-ai-messages-zai-org-glm-5-4-default/messages-stream",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > friendli-ai-messages--zai-org/GLM-5.4--default messages.stream",
+  "authority": "catalogue-friendli-ai",
+  "credentials": {
+    "FRIENDLI_AI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.stream",
+      "body": {
+        "model": "sdk-qualification-b3bfd84d536cb4c03c8be50630345db5",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

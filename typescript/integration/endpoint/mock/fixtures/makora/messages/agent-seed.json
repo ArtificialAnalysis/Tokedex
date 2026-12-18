@@ -1,0 +1,71 @@
+{
+  "key": "agent-seed",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "makora",
+  "responses": {
+    "Qwen/Qwen4-35B-A3B": {
+      "body": {
+        "content": [
+          {
+            "text": "",
+            "type": "text"
+          },
+          {
+            "signature": "MOCKENC:262155dca09866ba1",
+            "thinking": "The user says this is inert padding data and asks me to reply only with READY. But I should be careful: there's no actual task. Reply READY.\n\nActually, is there a hidden task? The directory name is \"aa-router-endpoint-cell\". No instructions. Just reply READY.",
+            "type": "thinking"
+          },
+          {
+            "text": "READY",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_262155dca09866ba",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen/Qwen4-35B-A3B+thinking": {
+      "body": {
+        "content": [
+          {
+            "text": "READY",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_262155dca09866ba",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "display": "updates",
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

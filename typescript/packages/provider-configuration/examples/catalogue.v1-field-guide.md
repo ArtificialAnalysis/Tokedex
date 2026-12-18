@@ -117,7 +117,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `endpoints[].native.messagesWire.outputEffort` | Named output effort support. |
 | `endpoints[].native.messagesWire.disabledThinking` | Disabled thinking support. |
 | `endpoints[].native.messagesWire.omittedReasoning` | Thinking mode sent when the request names none; absent leaves the provider default. |
-| `endpoints[].native.messagesWire.toolChoice` | Omitted means honoured. `ignored` means the provider accepts the choice without honouring it. An approved `best_effort` request can forward it and report the loss. Do not claim support for forced selection on that basis. `refused` records an upstream rejection. `unsupported` means the reviewed contract does not admit required or named choices. Both `refused` and `unsupported` reject forced choices before dispatch. |
+| `endpoints[].native.messagesWire.toolChoice` | Omitted means honoured. `ignored` means the provider accepts a required or named choice without honouring it. `refused` records an upstream rejection. `unsupported` means the reviewed contract does not admit required or named choices. All three reject forced choices before dispatch under either policy, because a text answer cannot stand in for the tool call. |
 | `endpoints[].native.messagesWire.parallelToolUse` | `ignored` when the model takes disable_parallel_tool_use but does not honour it; absent means honoured. |
 | `endpoints[].native.messagesWire.stopSequences` | `ignored` when the model takes stop_sequences but does not honour it; absent means honoured. |
 | `endpoints[].native.converseWire` | The reviewed Bedrock Converse wire facts that are model-gated on the one Converse request shape. |
@@ -133,7 +133,8 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `endpoints[].routes[].thinkingBudgetLevels` | On a route that takes named thinking levels but no token budget, the budget each level stands for, in strictly increasing order. With the route's reviewed approximation, best effort sends a requested budget as the nearest level; a tie goes to the lower level. |
 | `endpoints[].routes[].thinkingBudgetLevels[].effort` | A named reasoning effort the route takes. |
 | `endpoints[].routes[].thinkingBudgetLevels[].budgetTokens` | The thinking budget, in tokens, that the level stands for. |
-| `endpoints[].routes[].stopSequencesRefused` | Present, always `true`, when the upstream answers an error to stop sequences on this route. A member whose route refuses them never receives them: best effort leaves them out only with the operation's own reviewed omission, and otherwise the member is skipped. |
+| `endpoints[].routes[].stopSequencesRefused` | Present, always `true`, when the upstream answers an error to stop sequences on this route. A member whose route refuses them never receives them: the engine cuts the answer at them itself, whatever the fidelity policy. |
+| `endpoints[].routes[].stopSequencesAnswerOnly` | Present, always `true`, when reviewed live evidence shows the reasoning upstream ends the answer at a stop sequence and never at one in its reasoning on this route. The engine sends stop sequences there; on any other Chat Completions or Messages route of a reasoning model it never sends them and cuts the answer itself. |
 | `endpoints[].routes[].maxToolDefinitions` | Maximum number of tools the caller can declare in one request to this route. |
 | `endpoints[].routes[].requiresExplicitToolChoice` | When true, a request declaring tools must require a tool, name one, or disable tool selection. Automatic selection is unavailable. |
 | `endpoints[].routes[].behaviorBindings` | Exactly what this route supports; absence means unsupported, and capability booleans are never a second planning authority. |
@@ -415,7 +416,8 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deployments[].operations[].thinkingBudgetLevels` | The exact route's budget for each named thinking level, carried from Endpoint authority; the engine reads it only with the operation's own reviewed budget-as-level approximation. |
 | `deployments[].operations[].thinkingBudgetLevels[].effort` | A named reasoning effort the route takes. |
 | `deployments[].operations[].thinkingBudgetLevels[].budgetTokens` | The thinking budget, in tokens, that the level stands for. |
-| `deployments[].operations[].stopSequencesRefused` | Carried from Endpoint authority: the upstream refuses stop sequences on this route. The engine reads it whatever the fidelity policy, so a strict policy skips the member for a request that names stop sequences rather than forward them. |
+| `deployments[].operations[].stopSequencesRefused` | Carried from Endpoint authority: the upstream refuses stop sequences on this route. The engine reads it whatever the fidelity policy and applies a request's stop sequences itself rather than forward them. |
+| `deployments[].operations[].stopSequencesAnswerOnly` | Carried from Endpoint authority: the reasoning upstream ends only the answer at a stop sequence on this route, so the engine sends stop sequences rather than cut the answer itself. |
 | `deployments[].operations[].maxToolDefinitions` | Maximum number of tools the caller can declare in one request to this route. |
 | `deployments[].operations[].requiresExplicitToolChoice` | When true, a request declaring tools must require a tool, name one, or disable tool selection. Automatic selection is unavailable. |
 | `deployments[].operations[].providerDialectId` | The provider wire protocol the call uses. |
@@ -977,6 +979,7 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `upstreamCapabilities[].routes[].thinkingBudgetLevels[].effort` | A named reasoning effort the route takes. |
 | `upstreamCapabilities[].routes[].thinkingBudgetLevels[].budgetTokens` | The thinking budget, in tokens, that the level stands for. |
 | `upstreamCapabilities[].routes[].stopSequencesRefused` | Whether the reviewed host refuses stop sequences on this route; compiled routes must preserve this fact exactly, including absence. |
+| `upstreamCapabilities[].routes[].stopSequencesAnswerOnly` | Whether reviewed live evidence shows the reasoning host ends only the answer at a stop sequence on this route; compiled routes must preserve this fact exactly, including absence. |
 | `upstreamCapabilities[].routes[].maxToolDefinitions` | Maximum number of tools the caller can declare in one request to this route. |
 | `upstreamCapabilities[].routes[].requiresExplicitToolChoice` | When true, a request declaring tools must require a tool, name one, or disable tool selection. Automatic selection is unavailable. |
 | `upstreamCapabilities[].routes[].operationId` | Reviewed upstream capability declaration, keyed by ProviderApi and upstream model; routes grant contracts and domains, and native records exact wire facts including absence. |

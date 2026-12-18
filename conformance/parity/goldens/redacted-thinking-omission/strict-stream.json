@@ -27,11 +27,11 @@
         "headers": {
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
-          "x-tokedex-deployment": "alibaba-messages--qwen4-35b-a3b--default",
+          "x-tokedex-deployment": "makora-messages--Qwen/Qwen4-35B-A3B--default",
           "x-tokedex-fidelity-policy": "strict",
           "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"strict\",\"providerProfileId\":\"anthropic:messages\"}",
-          "x-tokedex-model": "qwen4-35b-a3b",
-          "x-tokedex-provider": "alibaba",
+          "x-tokedex-model": "Qwen/Qwen4-35B-A3B",
+          "x-tokedex-provider": "makora",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "events": [
@@ -71,9 +71,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
+      "url": "https://inference.makora.com/v1/messages",
       "body": {
-        "model": "qwen4-35b-a3b",
+        "model": "Qwen/Qwen4-35B-A3B",
         "messages": [
           {
             "role": "user",
@@ -85,7 +85,7 @@
             ]
           }
         ],
-        "max_tokens": 131072,
+        "max_tokens": 262144,
         "stream": true,
         "output_config": {
           "effort": "xhigh"
@@ -110,5 +110,5 @@
       "type": "invalid_request_error"
     }
   },
-  "caseDigest": "fc1280c867f0befd36c99ca01b0c721c85689758f72b1bc8d7c5f236ecc8d2ae"
+  "caseDigest": "28e9e13e7df0b32e39d901613e4d8c49652a41b0fd7866cc2e6f9515d549c8d4"
 }

@@ -74,9 +74,9 @@ function outputFingerprint(root) {
   }
 }
 
-function run(root, command, args) {
+function run(root, command, args, environment = {}) {
   const result = spawnSync(command, args, {
-    cwd: root, stdio: 'inherit', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' },
+    cwd: root, stdio: 'inherit', env: { ...process.env, ...environment, NEXT_TELEMETRY_DISABLED: '1' },
   });
   if (result.error !== undefined || result.status !== 0) {
     throw new Error(`Dashboard build failed: ${command} ${args.join(' ')}`, { cause: result.error });
@@ -96,11 +96,11 @@ export function compileDashboardReferences(root = PACKAGE_ROOT, compile = (args)
 }
 
 /** Reuse only an export whose complete inputs and output bytes still match. */
-export function buildDashboard({ root = PACKAGE_ROOT, documentationSources, build = () => {
+export function buildDashboard({ root = PACKAGE_ROOT, documentationSources, build = (fingerprint) => {
   rmSync(join(root, 'dist'), { recursive: true, force: true });
   run(root, 'tsc', ['-b', '--force']);
   run(root, process.execPath, ['scripts/build-documentation.mjs']);
-  run(root, 'next', ['build', 'frontend', '--webpack']);
+  run(root, 'next', ['build', 'frontend', '--webpack'], { TOKEDEX_DASHBOARD_BUILD_ID: fingerprint });
   run(root, process.execPath, ['scripts/write-assets.mjs']);
 } }) {
   const source = inputFingerprint(root, documentationSources);
@@ -113,7 +113,7 @@ export function buildDashboard({ root = PACKAGE_ROOT, documentationSources, buil
   }
   // A failed build or a source edit during it must never leave reusable proof.
   rmSync(statePath, { force: true });
-  build();
+  build(source);
   if (inputFingerprint(root, documentationSources) !== source) throw new Error('Dashboard inputs changed during the build; run it again');
   const built = outputFingerprint(root);
   if (built === undefined) throw new Error('Dashboard build did not produce a complete export and documentation');

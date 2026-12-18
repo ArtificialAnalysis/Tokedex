@@ -120,6 +120,20 @@ const HOST_ROWS = Object.freeze([
     continuationDomainId: 'upstage.responses.conversation',
     streamsTextWithoutLogprobs: true,
   }),
+  // Wafer serves /v1/responses beside its Chat API, on the same host and key.
+  // Its streamed text events carry no `logprobs` (probed 2026-12-17).
+  Object.freeze({
+    implementationId: 'wafer.responses',
+    providerId: 'wafer',
+    displayName: 'Wafer',
+    providerApiId: 'wafer-responses',
+    providerApiDisplayName: 'Wafer OpenAI Responses',
+    origin: 'https://pass.wafer.ai',
+    providerTenantId: 'wafer-default',
+    credential: 'WAFER_API_KEY',
+    continuationDomainId: 'wafer.responses.conversation',
+    streamsTextWithoutLogprobs: true,
+  }),
 ] as const) satisfies readonly ResponsesHost[];
 
 export const RESPONSES_HOSTS: readonly ResponsesHost[] = HOST_ROWS;

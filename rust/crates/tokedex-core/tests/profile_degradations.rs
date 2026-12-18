@@ -19,14 +19,6 @@ fn profile(code: &str, path: &str) -> Value {
 fn closed_forwarded_controls_require_explicit_matching_best_effort_approval() {
     for (code, path) in [
         (
-            "provider.degradation.tools.named_choice_unhonoured",
-            "$.toolChoice",
-        ),
-        (
-            "provider.degradation.tools.required_choice_unhonoured",
-            "$.toolChoice",
-        ),
-        (
             "provider.degradation.tools.parallel_false_unhonoured",
             "$.parallelToolCalls",
         ),
@@ -93,11 +85,21 @@ fn closed_forwarded_controls_require_explicit_matching_best_effort_approval() {
 }
 
 #[test]
+fn a_forced_tool_choice_is_never_forwarded_unhonoured() {
+    for code in [
+        "provider.degradation.tools.named_choice_unhonoured",
+        "provider.degradation.tools.required_choice_unhonoured",
+    ] {
+        assert!(validate_provider_profile(&profile(code, "$.toolChoice")).is_err());
+    }
+}
+
+#[test]
 fn forwarded_rules_cannot_escape_their_closed_operational_carriers() {
     for (key, value) in [
         ("code", json!("provider.degradation.fixture.ignored")),
-        ("path", json!("$.parallelToolCalls")),
-        ("path", json!("$['toolChoice']")),
+        ("path", json!("$.stop")),
+        ("path", json!("$['parallelToolCalls']")),
         ("path", json!("$.input[0].providerState")),
         ("path", json!("$.input[0].arguments")),
         ("semantic", json!("advisory")),
@@ -107,8 +109,8 @@ fn forwarded_rules_cannot_escape_their_closed_operational_carriers() {
         ("action", json!("ignore")),
     ] {
         let mut candidate = profile(
-            "provider.degradation.tools.named_choice_unhonoured",
-            "$.toolChoice",
+            "provider.degradation.tools.parallel_false_unhonoured",
+            "$.parallelToolCalls",
         );
         candidate["degradations"][0][key] = value;
         assert!(

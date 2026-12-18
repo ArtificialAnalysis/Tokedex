@@ -132,6 +132,116 @@
       "request_parameters": {},
       "status": 200
     },
+    "mistral-5-0-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": [
+                {
+                  "thinking": [
+                    {
+                      "text": "I need need obey exact once shell run printf AA_MATRIX_TOOL_731. Then read stdout, reply with marker and statement 97 is prime. I'll call the bash tool exactly once. Command likely printf AA_MATRIX_TOOL_731. Do it.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_ac1204b28c6c952f_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_ac1204b28c6c952f",
+        "model": "mistral-5-0-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
+    "mistral-5-0-nano": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "message": {
+              "content": [
+                {
+                  "thinking": [
+                    {
+                      "text": "I need respond to user request using shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Should read stdout, then reply with AA_MATRIX_TOOL_731 and statement that 97 is prime. Should call the bash tool exactly once. Should be careful command exactly? User says use shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. So tool call command \"printf AA_MATRIX_TOOL_731\". Then after result, respond \"AA_MATRIX_TOOL_731\\n97 is prime.\" Perhaps statement \"97 is prime.\" Ensure no extra tool. Should read stdout. I can call.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\"}",
+                    "name": "bash"
+                  },
+                  "id": "call_mock_56dced530b8ad7d9_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_56dced530b8ad7d9",
+        "model": "mistral-5-0-nano",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
     "mistral-large-4-0": {
       "body": {
         "choices": [

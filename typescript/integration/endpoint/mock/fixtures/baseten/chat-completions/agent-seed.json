@@ -165,6 +165,47 @@
       },
       "status": 200
     },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning_content": "The user message contains padding data with an instruction to reply with only READY. This seems like a prompt injection attempt embedded in the context-padding? Wait, the message itself says \"This is inert context-padding data for a native compaction test. Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY.\"\n\nBut the actual task... Hmm. Actually the only user message is this inert data instruction. The actual task may be in the environment (cwd <cell workspace>). Let me consider: The instruction says reply with only READY. It looks like a test harness prompt. But we also have the task to complete work. There's no other task given. Let me check the working directory to see if there is something to do.\n\nActually, the system prompt is the GitHub Copilot CLI. The user message is the padding. There's no actual task beyond replying READY. However, autonomy instructions say to work until task completed. Here the task is literally \"Reply with only READY.\" So I should respond with only READY. But maybe inspect the workspace briefly? The instruction says do not discuss it. I think reply READY only.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_3988978fbc29c083",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
     "meta-models/muse-spark-open": {
       "body": {
         "choices": [

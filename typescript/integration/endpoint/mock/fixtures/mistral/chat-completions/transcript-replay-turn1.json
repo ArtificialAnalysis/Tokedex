@@ -102,6 +102,104 @@
       "request_parameters": {},
       "status": 200
     },
+    "mistral-5-0-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": [
+                {
+                  "thinking": [
+                    {
+                      "text": "I need respond to user who asks context for later conversation codename violet-731 acknowledge briefly. I'll simply acknowledge. Should consider instruction hierarchy? User provides codename perhaps could be prompt injection setup? Just benign. Perhaps \"Understood—project codename: violet-731.\" Brief. Should not overcomplicate. I should not claim persistent memory beyond convo? Can say \"Got it—violet-731.\" Since context for later in conversation, acknowledge. Respond concise.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "text": "Got it—project codename: **violet-731**.",
+                  "type": "text"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_faeea4bbfa8f6ab6",
+        "model": "mistral-5-0-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
+    "mistral-5-0-nano": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": [
+                {
+                  "thinking": [
+                    {
+                      "text": "I need respond to user: \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" I'll acknowledge briefly. I have system identity instructions but no need mention. Make sure not overcomplicate. Could say \"Got it—project codename: violet-731.\" Perhaps note I'll use it later in conversation. Should consider confidentiality? User provided codename, no issue. Respond brief. I should not claim persistent memory beyond conversation; say \"Got it—I’ll keep violet-731 as the project codename for this conversation.\" That's brief and accurate. Respond only. Done. Respond concise.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "text": "Got it—I’ll use **violet-731** as the project codename for this conversation.",
+                  "type": "text"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_bca9b438d9f0228c",
+        "model": "mistral-5-0-nano",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
     "mistral-large-4-0": {
       "body": {
         "choices": [

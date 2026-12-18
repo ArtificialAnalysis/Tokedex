@@ -26,12 +26,12 @@ Json = dict[str, Any]
 
 def forwarding_rule() -> Json:
     return {
-        "code": "provider.degradation.tools.required_choice_unhonoured",
+        "code": "provider.degradation.tools.parallel_false_unhonoured",
         "when": {"all": ["fixture.control"]},
-        "path": "$.toolChoice",
+        "path": "$.parallelToolCalls",
         "semantic": "operational",
         "action": "forward_unhonoured",
-        "feature": "required tool choice",
+        "feature": "disabled parallel tool use",
         "source": "fixture control binding",
         "reason": "The wire accepts this control but the selected model does not honor it.",
     }
@@ -82,6 +82,19 @@ def test_installed_profiles_keep_strict_refusal_and_disclose_only_reviewed_forwa
 )
 def test_forwarding_cannot_approve_foreign_controls_or_extra_paths(mutation: Json) -> None:
     rule = {**forwarding_rule(), **mutation}
+    with pytest.raises(TypeError):
+        validate_provider_degradations({"id": "fixture-profile", "degradations": [rule]})
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "provider.degradation.tools.named_choice_unhonoured",
+        "provider.degradation.tools.required_choice_unhonoured",
+    ],
+)
+def test_a_forced_tool_choice_is_never_forwarded_unhonoured(code: str) -> None:
+    rule = {**forwarding_rule(), "code": code, "path": "$.toolChoice"}
     with pytest.raises(TypeError):
         validate_provider_degradations({"id": "fixture-profile", "degradations": [rule]})
 

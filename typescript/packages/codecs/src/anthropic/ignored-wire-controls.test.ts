@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import { fidelityDecision, providerEgressContext, type CanonicalResponseRequest, type FidelityPolicy } from '@tokedex/core/ir';
+import { fidelityDecision, providerEgressContext, type CanonicalResponseRequest, type FidelityPolicy, type JsonObject } from '@tokedex/core/ir';
 
 import { analyzeAnthropicRequest, ANTHROPIC_MESSAGES_PROFILE, encodeAnthropicRequest } from './canonical.js';
 import type { AnthropicMessagesWire } from './messages-wire.js';
@@ -15,8 +15,6 @@ function request(extra: Partial<CanonicalResponseRequest>): CanonicalResponseReq
 }
 
 const CASES = [
-  ['named choice', { tools: [TOOL], toolChoice: { type: 'function', name: 'lookup' } }, 'provider.degradation.tools.named_choice_unhonoured', '$.toolChoice'],
-  ['required choice', { tools: [TOOL], toolChoice: 'required' }, 'provider.degradation.tools.required_choice_unhonoured', '$.toolChoice'],
   ['parallel false', { tools: [TOOL], parallelToolCalls: false }, 'provider.degradation.tools.parallel_false_unhonoured', '$.parallelToolCalls'],
   ['stop sequences', { stop: ['END'] }, 'provider.degradation.output.stop_sequences_unhonoured', '$.stop'],
 ] as const satisfies readonly (readonly [string, Partial<CanonicalResponseRequest>, string, string])[];
@@ -36,12 +34,47 @@ describe('Messages wire controls the model ignores', () => {
       assert.deepEqual(lenient.degradations.map(({ code: reported, path: at, action }) => ({ reported, at, action })), [{ reported: code, at: path, action: 'forward_unhonoured' }]);
       const context = providerEgressContext(ANTHROPIC_MESSAGES_PROFILE, 'https://example.invalid', undefined, fidelityDecision(ANTHROPIC_MESSAGES_PROFILE, lenient), 64_000);
       const body = encodeAnthropicRequest(request(extra), context, IGNORING) as Record<string, unknown>;
-      const field = { '$.toolChoice': 'tool_choice', '$.parallelToolCalls': 'tool_choice', '$.stop': 'stop_sequences' }[path];
+      const field = { '$.parallelToolCalls': 'tool_choice', '$.stop': 'stop_sequences' }[path];
       assert.notEqual(body[field], undefined, `${name} still reaches the wire`);
     });
 
   }
 
+  it('a required or named choice is refused under either policy: a text answer cannot stand in for the call', () => {
+    for (const toolChoice of ['required', { type: 'function', name: 'lookup' }] as const) {
+      for (const policy of ['strict', 'best_effort'] as const) {
+        const report = analyze({ tools: [TOOL], toolChoice }, IGNORING, policy);
+        assert.equal(report.fidelity, 'unsupported', `${JSON.stringify(toolChoice)} ${policy}`);
+        assert.deepEqual(report.degradations, []);
+        assert.deepEqual(report.issues.filter((issue) => issue.path === '$.toolChoice'), [{
+          path: '$.toolChoice', feature: 'a forced tool choice', fidelity: 'unsupported',
+          reason: '"fixture-ignoring-model" takes a tool choice of type tool or any but does not honour it, so it could answer in text instead of making the call.',
+        }]);
+      }
+    }
+  });
+
+  it('a forced choice a native carrier would merge into the body is refused as the canonical one is', () => {
+    const forced: JsonObject[] = [{ type: 'any' }, { type: 'tool', name: 'lookup' }];
+    const carriers = (toolChoice: JsonObject): Partial<CanonicalResponseRequest>[] => [
+      { extensions: { 'anthropic.messages': { tool_choice: toolChoice } } },
+      { extensions: { 'anthropic.messages': { toolChoice } } },
+      { providerOptions: { other: { anthropic: { tool_choice: toolChoice } } } },
+    ];
+    for (const carrier of forced.flatMap(carriers)) {
+      for (const policy of ['strict', 'best_effort'] as const) {
+        const report = analyze({ tools: [TOOL], ...carrier }, IGNORING, policy);
+        assert.equal(report.fidelity, 'unsupported', `${JSON.stringify(carrier)} ${policy}`);
+        assert.ok(report.issues.some((issue) => issue.path === '$.toolChoice'), JSON.stringify(carrier));
+      }
+      const context = providerEgressContext(ANTHROPIC_MESSAGES_PROFILE, 'https://example.invalid', undefined,
+        fidelityDecision(ANTHROPIC_MESSAGES_PROFILE, analyze({ tools: [TOOL] }, IGNORING, 'best_effort')), 64_000);
+      assert.throws(() => encodeAnthropicRequest(request({ tools: [TOOL], ...carrier }), context, IGNORING), /tool choice/, 'the encoder never sends it');
+    }
+    for (const carrier of carriers({ type: 'auto' })) {
+      assert.notEqual(analyze({ tools: [TOOL], ...carrier }, IGNORING, 'strict').fidelity, 'unsupported', 'auto still reaches the wire');
+    }
+  });
 });
 
 describe('a forced tool choice the model refuses', () => {

@@ -95,13 +95,16 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
     build: () => {
       const source = installed();
       const deployments = deploymentsOf(source);
-      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
+      const requiresOff = (id: string, operationId: string) => deployments.get(id).operations.some((op: any) => op.operationId === operationId
+        && op.fidelityAdmission.degradationDecisions.some((rule: any) => rule.degradationId === 'pin-reasoning-effort-none-with-forced-tool-choice'));
+      const spanning = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
         && row.clientDialectId === 'openai.chat-completions' && row.operation.providerDialectId === 'openai.chat-completions'
         && row.operation.alwaysSendDefaultReasoningEffort && row.operation.defaultReasoningEffort === 'max'
-        && row.deploymentIds.every((id: string) => deployments.get(id).operations.some((op: any) => op.operationId === row.operation.operationId
-          && op.fidelityAdmission.degradationDecisions.some((rule: any) => rule.degradationId === 'pin-reasoning-effort-none-with-forced-tool-choice'))));
-      assert.ok(group, 'a Chat Group that sends Max and requires reasoning off for forced calls');
-      const authority = retainAuthorityClosure(source, [group.groupId]);
+        && row.deploymentIds.some((id: string) => requiresOff(id, row.operation.operationId)));
+      assert.ok(spanning, 'a Chat Group that sends Max, with a member that requires reasoning off for forced calls');
+      // A sibling that reasons through a forced call would serve it, so the member answers alone.
+      const group = servingAlone(source, spanning, spanning.deploymentIds.find((id: string) => requiresOff(id, spanning.operation.operationId)));
+      const authority = retainAuthorityClosure(withGroups(source, [group]), [group.groupId]);
       const members = group.deploymentIds.map((id: string) => deployments.get(id));
       const cellFor = (member: any) => ({ dialect: group.operation.providerDialectId, upstreamModelId: member.upstreamModelId });
       const input = { model: group.publicModelId, messages: [{ role: 'user', content: 'Call lookup.' }], max_completion_tokens: 64,
@@ -746,11 +749,13 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       const messages = 'anthropic.messages';
       const hostDefault = (row: any, id: string) => deployments.get(id)?.operations
         .find((operation: any) => operation.operationId === row.operation.operationId)?.hostDefaultReasoningEffort;
+      const differs = (row: any, id: string) => hostDefault(row, id) !== undefined && hostDefault(row, id) !== row.operation.defaultReasoningEffort;
       const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
         && row.clientDialectId === messages && row.operation.providerDialectId === messages && row.operation.defaultReasoningEffort
-        && row.deploymentIds.every((id: string) => hostDefault(row, id) !== undefined && hostDefault(row, id) !== row.operation.defaultReasoningEffort));
-      assert.ok(group, 'a same-protocol Messages Group whose default effort differs from every host default');
-      const member = deployments.get(group.deploymentIds[0]);
+        // A Group that always sends its default would send it here whatever the host's.
+        && !row.operation.alwaysSendDefaultReasoningEffort && row.deploymentIds.some((id: string) => differs(row, id)));
+      assert.ok(group, 'a same-protocol Messages Group whose default effort differs from a host default');
+      const member = deployments.get(group.deploymentIds.find((id: string) => differs(group, id)));
       const preserved = servingAlone(source, group, member.deploymentId);
       const cell = { dialect: messages, upstreamModelId: member.upstreamModelId };
       const policy = (fidelity?: string) => fidelity === undefined ? {} : { fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } };
@@ -797,10 +802,11 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       const source = installed();
       const deployments = deploymentsOf(source);
       const messages = 'anthropic.messages';
+      const refusesPair = (id: string) => deployments.get(id)?.native?.messagesWire?.budgetWithEffort === 'refused';
       const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false
-        && row.clientDialectId === messages && row.deploymentIds.every((id: string) => deployments.get(id)?.native?.messagesWire?.budgetWithEffort === 'refused'));
-      assert.ok(group, 'a Messages Group whose hosts refuse a thinking budget beside an effort');
-      const member = deployments.get(group.deploymentIds[0]);
+        && row.clientDialectId === messages && row.deploymentIds.some(refusesPair));
+      assert.ok(group, 'a Messages Group with a host that refuses a thinking budget beside an effort');
+      const member = deployments.get(group.deploymentIds.find(refusesPair));
       const preserved = servingAlone(source, group, member.deploymentId);
       const cell = { dialect: messages, upstreamModelId: member.upstreamModelId };
       const policy = (fidelity: string) => ({ fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } });
@@ -1136,10 +1142,12 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       const source = installed();
       const deployments = deploymentsOf(source);
       const onBedrock = (clientDialectId: string, providerDialectId: string, path: string) => {
-        const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false && row.deploymentIds.length === 1
+        // Another host may serve the model too, so Bedrock's member answers alone.
+        const bedrockAlone = (row: any) => servingAlone(source, row, row.deploymentIds.find((id: string) => deployments.get(id).providerId === 'amazon-bedrock'));
+        const group = source.deploymentGroups.filter((row: any) => row.enabled && row.addressable !== false
           && row.clientDialectId === clientDialectId && row.operation.providerDialectId === providerDialectId
-          && deployments.get(row.deploymentIds[0]).providerId === 'amazon-bedrock'
-          && row.operation.fidelityAdmission.degradationDecisions.some((decision: any) => decision.clientDialectId === clientDialectId && decision.when.canonicalPath === path));
+          && row.deploymentIds.some((id: string) => deployments.get(id).providerId === 'amazon-bedrock')).map(bedrockAlone)
+          .find((row: any) => row.operation.fidelityAdmission.degradationDecisions.some((decision: any) => decision.clientDialectId === clientDialectId && decision.when.canonicalPath === path));
         assert.ok(group, `a ${clientDialectId} Group on Bedrock's ${providerDialectId} that drops ${path}`);
         return group;
       };
@@ -1186,7 +1194,7 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
       // Claude Code's user id is JSON, which Bedrock's metadata takes no quote or brace of.
       const refused = '{"device_id":"fixture"}';
       return {
-        authority: retainAuthorityClosure(source, [converse.groupId, converseMessages.groupId, converseChat.groupId, runtime.groupId]),
+        authority: retainAuthorityClosure(withGroups(source, [converse, converseMessages, converseChat, runtime]), [converse.groupId, converseMessages.groupId, converseChat.groupId, runtime.groupId]),
         cases: [
           { name: 'cache key with no policy', cell: cellOf(converse), operation: 'responses.create', input: cached, ...policy(),
             accepted: true, fixtures: [answer], checkGateway: reported('provider.degradation.bedrock.prompt_cache_hint_omitted') },

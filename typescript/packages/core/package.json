@@ -52,6 +52,7 @@
     "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
   },
   "dependencies": {
+    "saxes": "6.0.0",
     "zod": "^4.6.7"
   },
   "author": "Artificial Analysis (https://artificialanalysis.ai)",

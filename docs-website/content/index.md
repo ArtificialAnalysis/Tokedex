@@ -33,13 +33,19 @@ A self-hosted server between your applications and the providers. It holds the p
 - Gives each team a workspace with its own API keys, roles and budgets.
 - Records a trace of every request, with its model, tokens, latency and cost.
 
-Run the published Docker image on your machine, then call the gateway with an API key you create in its dashboard:
+Start the gateway locally with Node and npm.
 
 ```bash
-git clone https://github.com/ArtificialAnalysis/Tokedex.git
-cd Tokedex
-docker compose up --no-build
+npx @tokedex/cli gateway run
 ```
+
+Or use Docker with a separate state volume.
+
+```bash
+npx @tokedex/cli gateway run --docker
+```
+
+If you already have the CLI, use `tdx gateway run` for Node or `tdx gateway run --docker` for Docker.
 
 Then follow the [Gateway quickstart](/gateway/quickstart), read the [Gateway overview](/gateway), or manage it from a terminal with the [CLI](/cli).
 

@@ -93,10 +93,13 @@ export function hasRecordedReasoning(
   if (wire !== "chat-completions" || !isRecord(body)) return false;
   const choice = Array.isArray(body.choices) ? body.choices[0] : undefined;
   const message = isRecord(choice) ? choice.message : undefined;
+  // A host that answers in content chunks (Mistral's thinking chunks) carries
+  // its reasoning in the content array, which only its conventions can read.
   if (
     !isRecord(message) ||
     (typeof message.reasoning !== "string" &&
-      typeof message.reasoning_content !== "string")
+      typeof message.reasoning_content !== "string" &&
+      !Array.isArray(message.content))
   )
     return false;
   // Match the compiled transport: a reviewed host's conventions (for example

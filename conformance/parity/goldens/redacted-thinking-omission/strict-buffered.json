@@ -39,9 +39,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
+      "url": "https://inference.makora.com/v1/messages",
       "body": {
-        "model": "qwen4-35b-a3b",
+        "model": "Qwen/Qwen4-35B-A3B",
         "messages": [
           {
             "role": "user",
@@ -53,7 +53,7 @@
             ]
           }
         ],
-        "max_tokens": 131072,
+        "max_tokens": 262144,
         "output_config": {
           "effort": "xhigh"
         },
@@ -78,5 +78,5 @@
       "type": "invalid_request_error"
     }
   },
-  "caseDigest": "0b8df5554026a75a5876b515568b6fe5954252d8e71d59ecd5ce7ad3eb277440"
+  "caseDigest": "f8f7e10bb86959171afee880e068c270f1ccfe98f48e342bfc76b4ec146abfae"
 }

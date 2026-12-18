@@ -38,7 +38,9 @@ impl HttpTransport for Replay {
         }
         let streamed =
             request.body["stream"] == true || request.url.contains("streamGenerateContent");
-        let (response, packets) = if request.provider == "anthropic" {
+        let (response, packets) = if request.provider == "anthropic"
+            || request.headers.contains_key("anthropic-version")
+        {
             let response = json!({"id":"fixture-native","type":"message","role":"assistant","content":[{"type":"text","text":"ready"}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}});
             let packets = vec![
                 json!({"type":"message_start","message":{"id":"fixture-native","type":"message","role":"assistant","content":[],"usage":{"input_tokens":1,"output_tokens":0}}}),
@@ -232,6 +234,143 @@ async fn stream_skips_fidelity_incompatible_candidates_without_native_submission
         );
         assert_eq!(calls[0].provider, "anthropic");
         assert_eq!(calls[0].headers["anthropic-beta"], "fixture-beta");
+    }
+}
+#[tokio::test]
+async fn a_member_that_cannot_stream_is_passed_over_for_a_stream_and_refused_when_pinned() {
+    let mut authority = installed();
+    let streams = |deployment: &Value| {
+        deployment["operations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|operation| {
+                operation["effectiveBehaviorBindings"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|binding| {
+                        binding["behaviorContractId"]
+                            .as_str()
+                            .unwrap()
+                            .ends_with(".streaming.v1")
+                    })
+            })
+    };
+    // A Group that streams, with one member that serves the model only buffered
+    // beside one that streams.
+    let (model, buffered, streamed) = authority["deploymentGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|group| {
+            group["clientDialectId"] == "openai.responses"
+                && group["capabilities"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("streaming.lifecycle"))
+        })
+        .find_map(|group| {
+            let members = group["deploymentIds"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|id| {
+                    authority["deployments"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .find(|deployment| deployment["deploymentId"] == *id)
+                        .unwrap()
+                })
+                .collect::<Vec<_>>();
+            let buffered = members.iter().find(|member| !streams(member))?;
+            let streamed = members.iter().find(|member| streams(member))?;
+            Some((
+                group["publicModelId"].as_str().unwrap().to_owned(),
+                (*buffered).clone(),
+                (*streamed).clone(),
+            ))
+        })
+        .expect("installed authority has a buffered-only member beside a streaming one");
+    common::narrow_authority(&mut authority, &[&model]);
+    let key = |member: &Value| {
+        member["credentialResolverRef"]["reference"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let provider = |member: &Value| member["providerId"].as_str().unwrap().to_owned();
+    let router = |keys: Vec<String>, replay: Arc<Replay>, providers: Option<Vec<String>>| {
+        Router::new(RouterOptions {
+            authority: Some(seal(authority.clone())),
+            credentials: Some(Arc::new(move |name: &str| {
+                keys.iter()
+                    .any(|key| key == name)
+                    .then(|| "fixture-key".into())
+            })),
+            transport: Some(replay),
+            ..Default::default()
+        })
+        .unwrap()
+        .with_options(tokedex_engine::CallOptions {
+            providers,
+            ..Default::default()
+        })
+    };
+    let both = vec![key(&buffered), key(&streamed)];
+    for stream in [false, true] {
+        let replay = Arc::new(Replay::default());
+        execute(
+            &router(both.clone(), replay.clone(), None),
+            request(&model, json!({})),
+            stream,
+        )
+        .await
+        .expect("a member that serves the delivery answers");
+        let calls = replay.calls.lock().unwrap();
+        assert_eq!(
+            calls.len(),
+            1,
+            "the buffered-only member is never sent a stream"
+        );
+        if stream {
+            assert_eq!(calls[0].provider, provider(&streamed));
+        } else {
+            assert!([provider(&buffered), provider(&streamed)].contains(&calls[0].provider));
+        }
+    }
+    // Pinned to the buffered-only member, the stream gets that member's own refusal. With
+    // only that member ready, it is refused too; nothing is sent either way.
+    for (keys, providers, pinned) in [
+        (both.clone(), Some(vec![provider(&buffered)]), true),
+        (vec![key(&buffered)], None, false),
+    ] {
+        let replay = Arc::new(Replay::default());
+        let error = execute(
+            &router(keys, replay.clone(), providers),
+            request(&model, json!({})),
+            true,
+        )
+        .await
+        .expect_err("no member that streams can serve the call");
+        assert!(replay.calls.lock().unwrap().is_empty(), "{error:?}");
+        if pinned {
+            let Error::Router(error) = &error else {
+                panic!("{error:?}")
+            };
+            let RouterError::FidelityError(error) = error.as_ref() else {
+                panic!("{error:?}")
+            };
+            assert_eq!(
+                error
+                    .issues
+                    .iter()
+                    .map(|issue| (issue.path.as_str(), issue.feature.as_str()))
+                    .collect::<Vec<_>>(),
+                [("$.stream", "streaming.lifecycle")]
+            );
+        }
     }
 }
 #[tokio::test]

@@ -44,29 +44,131 @@
         }
       },
       "response": {
-        "status": 422,
+        "status": 200,
         "headers": {
-          "content-type": "application/json"
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "wafer-chat-completions--DeepSeek-V4.1-Flash-1214--default",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-model": "DeepSeek-V4.1-Flash-1214",
+          "x-tokedex-provider": "wafer",
+          "x-tokedex-strategy": "routing.ordered.v1"
         },
         "body": {
-          "error": {
-            "code": "unsupported",
-            "message": "request cannot be represented by this deployment without losing required state: $.reasoning.effort",
-            "type": "invalid_request_error"
+          "id": "upstream-fixture",
+          "object": "chat.completion",
+          "created": 1767225600,
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": null,
+                "tool_calls": [
+                  {
+                    "id": "call_fixture",
+                    "type": "function",
+                    "function": {
+                      "name": "lookup",
+                      "arguments": "{\"key\":\"value\"}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": "tool_calls",
+              "logprobs": null
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 3,
+            "completion_tokens": 2,
+            "total_tokens": 5
           }
         }
       }
     }
   ],
-  "upstream": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://pass.wafer.ai/v1/chat/completions",
+      "body": {
+        "model": "DeepSeek-V4.1-Flash-1214",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call lookup."
+          }
+        ],
+        "max_completion_tokens": 64,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              },
+              "strict": false
+            }
+          }
+        ],
+        "tool_choice": "required",
+        "reasoning_effort": "high",
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
   "outcome": {
-    "accepted": false,
-    "status": 422,
-    "error": {
-      "code": "unsupported",
-      "message": "request cannot be represented by this deployment without losing required state: $.reasoning.effort",
-      "type": "invalid_request_error"
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "tool_calls",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": null,
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"key\":\"value\"}",
+                  "name": "lookup"
+                },
+                "id": "call_fixture",
+                "type": "function"
+              }
+            ]
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "upstream-fixture",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
     }
   },
-  "caseDigest": "6769ab5707e2ab0a0e7119c0b32e44e86a3c00b512a7862dacda0f4518048b7c"
+  "caseDigest": "aeb3ea75026ce08990a1344b0376b80dde3b8f965092e873410333f8ea1fd33a"
 }

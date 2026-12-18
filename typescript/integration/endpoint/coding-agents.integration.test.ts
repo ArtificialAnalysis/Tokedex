@@ -157,8 +157,14 @@ afterAll(() =>
 );
 
 for (const { pair, targetsByMode: support } of pairs) {
-  test.concurrent(pair.id, async ({ task }) => {
+  test.concurrent(pair.id, async ({ task, skip }) => {
     task.meta.liveProvider = hostOf(pair);
+    if (pair.unsupported === "streaming") {
+      task.meta.liveOutcome = "unsupported-streaming";
+      task.meta.liveReason =
+        "The host serves the model only buffered, and the agent streams every turn";
+      skip(task.meta.liveReason);
+    }
     const result = await scheduler.run(
       [hostOf(pair)],
       async () => {

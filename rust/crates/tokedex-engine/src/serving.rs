@@ -254,7 +254,7 @@ impl CompiledEngine {
                 deadline,
                 &options.context,
             );
-            let stops = crate::stop_emulation::emulates(&policy.dialect)
+            let stops = crate::stop_emulation::emulates_member(&target.deployment, &target.group)
                 .then(|| crate::stop_emulation::stop_sequences(&prepared.request))
                 .filter(|stops| !stops.is_empty());
             let result: Result<ModelInvocationResult, EngineError> = async {
@@ -663,7 +663,7 @@ impl CompiledEngine {
                         futures::StreamExt::boxed(tokedex_core::sse::frame_sse(response.body))
                     };
                 futures::pin_mut!(frames);
-                let mut stop = crate::stop_emulation::emulates(&policy.dialect)
+                let mut stop = crate::stop_emulation::emulates_member(&target.deployment, &target.group)
                     .then(|| crate::stop_emulation::stop_sequences(&prepared.request))
                     .filter(|stops| !stops.is_empty())
                     .map(crate::stop_emulation::StoppedStream::new);

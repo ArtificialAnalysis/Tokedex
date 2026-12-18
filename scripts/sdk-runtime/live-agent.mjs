@@ -13,7 +13,9 @@ import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 
 export const AGENT_KEYS = Object.freeze(['alpha', 'beta']);
-const HANDOFF_KEYS = Object.freeze(['alpha', 'beta', 'gamma', 'delta', 'epsilon']);
+/** The reasoning a handoff asks every host for, so each hands on signed thinking. */
+export const HANDOFF_REASONING = Object.freeze({ mode: 'adaptive', effort: 'high' });
+const HANDOFF_KEYS = Object.freeze(['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta']);
 
 /**
  * The keys a cell's model looks up. A handoff looks them up one per turn and
@@ -49,6 +51,8 @@ const CODE_WORDS = Object.freeze({
   gamma: ['Garnet', 'Ginger', 'Grape', 'Guava', 'Gecko', 'Glacier', 'Granite', 'Gull'],
   delta: ['Daisy', 'Dune', 'Dahlia', 'Dolphin', 'Damson', 'Dove', 'Driftwood', 'Dandelion'],
   epsilon: ['Elm', 'Ember', 'Emerald', 'Eagle', 'Echo', 'Elder', 'Egret', 'Evergreen'],
+  zeta: ['Zebra', 'Zinnia', 'Zircon', 'Zephyr', 'Zucchini', 'Zinc', 'Zenith', 'Zither'],
+  eta: ['Hazel', 'Holly', 'Heather', 'Harbor', 'Hickory', 'Honey', 'Hawthorn', 'Hyacinth'],
 });
 const CODE_ANIMALS = Object.freeze(['Heron', 'Otter', 'Falcon', 'Lynx', 'Badger', 'Finch', 'Marten', 'Panda', 'Robin', 'Seal', 'Tiger', 'Wren', 'Koala', 'Moose', 'Raven', 'Swan']);
 
@@ -57,7 +61,7 @@ export function agentValues(seed) {
   const bytes = seed === undefined ? randomBytes(32) : createHash('sha256').update(seed).digest();
   const code = (key, index) => `${CODE_WORDS[key][bytes[8 + index] % 8]}${CODE_ANIMALS[bytes[16 + index] % 16]}`;
   // A handoff over more hosts reads the later keys; alpha and beta stay as they always were.
-  return Object.fromEntries(HANDOFF_KEYS.map((key, index) => [key, { code: code(key, index), number: [17, 23, 29, 31, 37][index] + (bytes[index] % 50) }]));
+  return Object.fromEntries(HANDOFF_KEYS.map((key, index) => [key, { code: code(key, index), number: [17, 23, 29, 31, 37, 41, 43][index] + (bytes[index] % 50) }]));
 }
 const toolResult = (values, key) => `${values[key].code} ${values[key].number}`;
 
@@ -133,7 +137,7 @@ export function agentRequest(cell, dialect, transcript, maxOutputTokens, { force
       tools: [{ name: 'lookup', description: DESCRIPTION, input_schema: PARAMETERS }],
       ...(forceTool ? { tool_choice: { type: 'tool', name: 'lookup' } } : {}),
       // Adaptive thinking lets the model decide which turns need thinking.
-      ...(cell.scenario === 'handoff' ? { thinking: { type: 'adaptive' }, output_config: { effort: 'high' } } : {}) };
+      ...(cell.scenario === 'handoff' ? { thinking: { type: HANDOFF_REASONING.mode }, output_config: { effort: HANDOFF_REASONING.effort } } : {}) };
     case 'openai.responses': return { model, input: transcript, store: false, max_output_tokens: maxOutputTokens,
       tools: [{ type: 'function', name: 'lookup', description: DESCRIPTION, parameters: PARAMETERS }],
       ...(forceTool ? { tool_choice: { type: 'function', name: 'lookup' } } : {}) };

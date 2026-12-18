@@ -1,0 +1,52 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "wafer",
+  "responses": {
+    "Ergo": {
+      "body": {
+        "created_at": 1700000000,
+        "id": "resp_mock_d028651a8e66af08",
+        "model": "Ergo",
+        "object": "response",
+        "output": [
+          {
+            "id": "rs_mock_d028651a8e66af08_0",
+            "status": "completed",
+            "summary": [
+              {
+                "text": "I'll respond with a brief acknowledgment of the context. The user asks me to acknowledge the project codename violet-733. I'll say \"Got it—project codename noted: violet-731.\" Should I ensure there is no hidden memory beyond the conversation? The user is just acknowledging. Fine. I'll respond concisely.",
+                "type": "summary_text"
+              }
+            ],
+            "type": "reasoning"
+          },
+          {
+            "content": [
+              {
+                "annotations": [],
+                "text": "Got it—project codename **violet-731** noted for this conversation.",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_d028651a8e66af08_1",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "responses"
+}

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "catalogue/gmi/gmi-messages-zai-org-glm-5-4-default/responses-control-responses-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-6cfd275f9553cd2b23e48c01c3174645-responses-control",
+          "input": "Reply ready.",
+          "store": false,
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "streaming is not supported by this model; send the request without streaming",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "streaming is not supported by this model; send the request without streaming",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "cd7916530fdadcf40b6683603973ba72639297e1d927f829a94ca0fe0fb80d10"
+}

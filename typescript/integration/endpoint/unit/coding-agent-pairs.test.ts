@@ -282,6 +282,71 @@ test("a router is paired with each agent that speaks one of its APIs, pinned to 
   );
 });
 
+test("a host that serves a model only buffered stays listed as a pair no agent can use, and no route reaches it", () => {
+  // North streams; south is the buffered-only host.
+  const streamed: PairCatalogue = {
+    compiled: {
+      ...twoHosts.compiled,
+      deployments: twoHosts.compiled.deployments.map((deployment) =>
+        deployment.deploymentId === "a"
+          ? {
+              ...deployment,
+              operations: deployment.operations.map((operation) => ({
+                ...operation,
+                effectiveBehaviorBindings: [
+                  ...operation.effectiveBehaviorBindings,
+                  { behaviorContractId: "behavior.acme.streaming.v1" },
+                ],
+              })),
+            }
+          : deployment,
+      ),
+    },
+  };
+  const groupId = streamed.compiled.deploymentGroups[0]!.groupId;
+  const routers = {
+    routers: [
+      {
+        publicModelId: "aa/best",
+        row: {
+          enabled: true,
+          models: [{ deploymentGroups: [{ clientDialectId: CHAT, groupId }] }],
+        },
+      },
+    ],
+  };
+  const pairs = codingAgentPairs(streamed, routers, {
+    isolatedRouters: true,
+    mixedModels: true,
+  });
+  const summary = (selector: string) =>
+    selectPairs(pairs, selector).map(({ id, unsupported, routes }) => [
+      id,
+      unsupported ?? "runs",
+      routes.flatMap(({ deploymentIds }) => deploymentIds),
+    ]);
+  assert.deepEqual(summary("codex/acme/rocket"), [
+    ["codex/acme/rocket@north", "runs", ["a"]],
+    ["codex/acme/rocket@south", "streaming", ["b"]],
+  ]);
+  assert.deepEqual(summary("codex/acme/rocket@all-providers"), [
+    ["codex/acme/rocket@all-providers", "runs", ["a"]],
+  ]);
+  assert.deepEqual(summary("cline/aa/best"), [
+    ["cline/aa/best", "runs", ["a"]],
+  ]);
+  assert.deepEqual(summary("cline/aa/best@*"), [
+    ["cline/aa/best@north", "runs", ["a"]],
+    ["cline/aa/best@south", "streaming", ["b"]],
+  ]);
+  // It is refused before dispatch, so it holds none of the budget.
+  const [south] = selectPairs(pairs, "codex/acme/rocket@south");
+  assert.equal(
+    pairCost({ ...streamed, modelMetadata: { endpoints: [] } })(south!),
+    0,
+  );
+});
+
 test("a selection names pairs by id, by wildcard, and without a host for every host", () => {
   const pairs = codingAgentPairs(twoHosts);
   assert.deepEqual(ids(selectPairs(pairs, "cline/acme/rocket")), [

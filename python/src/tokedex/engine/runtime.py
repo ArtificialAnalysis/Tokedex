@@ -129,7 +129,7 @@ from tokedex.core.ir import (
 )
 from tokedex.core.provider import CancelToken, RequestContext
 from tokedex.core.types import REASONING_EFFORTS
-from tokedex.engine import aws_sigv4, snowflake_keypair
+from tokedex.engine import aws_sigv4, aws_sts, snowflake_keypair
 from tokedex.engine.accounts import AccountCache, DeploymentAccounts
 from tokedex.engine.admission import FidelityAdmission, caller_admitted, requested_policy
 from tokedex.engine.credentials import CredentialLookup as CredentialLookup
@@ -184,7 +184,6 @@ from tokedex.engine.request_admission import (
     admit_provider_state,
     admit_replay_capabilities,
     native_admission_issues,
-    omit_refused_stop,
     omit_unsupported_seed,
     pin_forced_choice_effort,
     pin_tools_effort,
@@ -230,6 +229,7 @@ from tokedex.engine.tool_custody import supports as supports_tool_custody
 from tokedex.engine.tool_namespace import flatten_tool_namespaces
 from tokedex.engine.vertex_hosts import assert_vertex_bindings, mixes_continuation_domains
 from tokedex.engine.workload_identity import (
+    AwsWorkloadIdentityProfile,
     IdentitySource,
     WorkloadIdentityMinter,
     principal_set,
@@ -489,11 +489,15 @@ _RESPONSES_CONTROL_CONTRACTS = frozenset(
 )
 
 
-def _binds_classified_responses_control(operation: Json) -> bool:
-    """Only a Responses route binding a classified control holds callers' controls to them."""
-    return operation["providerDialectId"] == RESPONSES and any(
-        binding["behaviorContractId"] in _RESPONSES_CONTROL_CONTRACTS
-        for binding in operation.get("effectiveBehaviorBindings", [])
+def _holds_classified_controls(operation: Json) -> bool:
+    """A Chat route holds callers' classified controls to its bindings, and so does a Responses
+    route that binds one."""
+    return operation["providerDialectId"] == CHAT or (
+        operation["providerDialectId"] == RESPONSES
+        and any(
+            binding["behaviorContractId"] in _RESPONSES_CONTROL_CONTRACTS
+            for binding in operation.get("effectiveBehaviorBindings", [])
+        )
     )
 
 
@@ -969,6 +973,7 @@ class _PreparedAttempt:
     account_digest: str | None = None
     native_fallback: NativeFallback | None = None
     signer: aws_sigv4.Signer | None = None
+    federated: bool = False
     # Cut from the answer here because the member's native API never receives them.
     stop_sequences: tuple[str, ...] = ()
 
@@ -1136,6 +1141,9 @@ def messages_envelope(deployment: Json) -> Json | None:
     native = deployment.get("nativeTransport")
     envelope = native.get("messagesEnvelope") if native else None
     return envelope if is_object(envelope) else None
+
+
+_FALLBACK_STOP = "stop sequences with provider-managed fallback"
 
 
 def refused_betas(deployment: Json) -> tuple[str, ...]:
@@ -2131,6 +2139,7 @@ class CompiledEngine:
             "fidelityAdmission",
             "reviewedDegradationApprovals",
             "stopSequencesRefused",
+            "stopSequencesAnswerOnly",
             "maxToolDefinitions",
             "requiresExplicitToolChoice",
         }
@@ -2456,6 +2465,23 @@ class CompiledEngine:
 
     def _signing_pinned(self, deployment: Json, operation: Json) -> bool:
         """A signing host row's deployment is served only with that row's own profile."""
+        implementation = deployment.get("trustedImplementationId", "")
+        if deployment.get("providerId") == "amazon-bedrock" or str(implementation).startswith(
+            "amazon-bedrock"
+        ):
+            if not isinstance(workload_identity_of(deployment), AwsWorkloadIdentityProfile):
+                return False
+            service = (
+                "bedrock-mantle"
+                if implementation == "amazon-bedrock.openai-compatible"
+                else "bedrock"
+            )
+            if (
+                self._auth_profile(operation) != {**converse_host.PROFILE, "service": service}
+                or deployment["credentialResolverRef"]["reference"]
+                != converse_host.HOST["credential"]
+            ):
+                return False
         # An OpenAI-compatible row pins only its own wires on its own origin: a
         # Messages deployment of the same provider (Bedrock InvokeModel beside
         # Mantle) has its own pin, and so does another surface of the same provider
@@ -2488,16 +2514,26 @@ class CompiledEngine:
             )
         return True
 
-    def _key_ready(self, deployment: Json, reference: str) -> bool:
+    def _key_ready(self, deployment: Json, reference: str, origin: str) -> bool:
         """A principal that is set decides alone: ready where this host mints for it."""
         identity = workload_identity_of(deployment)
+        region = None
+        if isinstance(identity, AwsWorkloadIdentityProfile):
+            region = aws_sigv4.bedrock_region(
+                origin, self._auth_profile(deployment["operations"][0])
+            )
         principal = None if identity is None else self.credential(identity.reference)
         if identity is not None and workload_identity_use(principal_set(principal)).principal:
             return (
-                self._workload_identity is not None
+                (region is None or aws_sts.public_region(region))
+                and self._workload_identity is not None
                 and principal is not None
                 and self._workload_identity.admits(identity, principal)
             )
+        if not self._signing_ready(deployment):
+            return False
+        if self._dual(deployment):
+            return self._dual_ready(deployment, reference)
         return self.credential(reference) is not None
 
     def deployment_ready(self, deployment: Json) -> bool:
@@ -2520,13 +2556,7 @@ class CompiledEngine:
             return (
                 reference["kind"] == "environment"
                 and self._signing_admissible(deployment, origin, reference["reference"])
-                # Companions (a Snowflake user) before the key itself.
-                and self._signing_ready(deployment)
-                and (
-                    self._dual_ready(deployment, reference["reference"])
-                    if self._dual(deployment)
-                    else self._key_ready(deployment, reference["reference"])
-                )
+                and self._key_ready(deployment, reference["reference"], origin)
             )
         except Exception:
             # Discovery and candidate readiness never expose credential backend
@@ -3493,10 +3523,6 @@ class CompiledEngine:
             losses.append(forced_loss)
         if emulates_stop_sequences(deployment["operation"]):
             request.pop("stop", None)
-        else:
-            stop_loss = omit_refused_stop(request, deployment, own, policy)
-            if stop_loss is not None:
-                losses.append(stop_loss)
         seed_loss = omit_unsupported_seed(request, deployment, own, policy)
         if seed_loss is not None:
             losses.append(seed_loss)
@@ -3548,9 +3574,7 @@ class CompiledEngine:
                     code="reasoning-control-unsupported",
                 )
             )
-        if not deployment.get("_custom") and _binds_classified_responses_control(
-            deployment["operation"]
-        ):
+        if not deployment.get("_custom") and _holds_classified_controls(deployment["operation"]):
             control_issues, control_losses = self._classified_controls(
                 request, deployment, group, own, policy
             )
@@ -4722,7 +4746,14 @@ class CompiledEngine:
         native_body = (
             None
             if translates_search(decision.degradations, include_history=True)
-            else native_messages_body(value, admitted, deployment, body, stream=stream)
+            else native_messages_body(
+                value,
+                admitted,
+                deployment,
+                body,
+                stream=stream,
+                stop_emulated=emulates_stop_sequences(deployment["operation"]),
+            )
         )
         if native_body is not None:
             # The native body may omit the required upstream maximum. Reuse the
@@ -4795,6 +4826,14 @@ class CompiledEngine:
             return None
         if deployment.get("_custom") or deployment["operation"]["providerDialectId"] != MESSAGES:
             refuse("$.fallbacks", "provider-managed fallback requires a compiled native target")
+        # The provider applies a stop to whichever model serves, and a model whose host matches
+        # one in its reasoning ends the answer there; a delegated reply is published as the
+        # provider sent it, so the Router cannot cut it instead. A named chain keeps the stop
+        # only when every model in it ends just its answer at one; a default or credited
+        # fallback serves a model the request does not name, which no reviewed fact covers.
+        stopped = any(body.get("stop_sequences") or ())
+        if stopped and (kind != "named" or emulates_stop_sequences(deployment["operation"])):
+            refuse("$.stop", _FALLBACK_STOP)
         roots, model_group = self._plan(request["model"], (MESSAGES,))
         filtered = bool(model_group) and any(
             "filter" in step for step in model_group["modelGroupStrategy"]["strategy"]["pipeline"]
@@ -4935,6 +4974,8 @@ class CompiledEngine:
                     "native fallback target is outside admitted authority or capability",
                 )
             candidate, candidate_group = next(iter(candidates.values()))
+            if stopped and emulates_stop_sequences(candidate["operation"]):
+                refuse("$.stop", _FALLBACK_STOP)
             if model_group:
                 target_member = next(
                     (
@@ -5165,6 +5206,7 @@ class CompiledEngine:
                                     native_request_preservation_permit=permit,
                                 ),
                                 sign_request=attempt.signer,
+                                isolated=attempt.federated,
                             )
                         try:
                             if not response.is_success:
@@ -6366,13 +6408,13 @@ class CompiledEngine:
         self, attempt: _PreparedAttempt, accounts: AccountCache, cancel: CancelToken | None = None
     ) -> dict[str, str]:
         deployment = attempt.deployment
-        signers: list[aws_sigv4.Signer] = []
-        origin, _, headers, sensitive, digest = await self.deployment_connection(
-            deployment, accounts, cancel, signers
-        )
         attempt.signer = None
-        if signers:
-            inner = signers[0]
+        attempt.federated = False
+        origin, _, headers, sensitive, digest = await self.deployment_connection(
+            deployment, accounts, cancel, attempt
+        )
+        if attempt.signer is not None:
+            inner = attempt.signer
 
             def sign(
                 method: str, url: str, unsigned: Mapping[str, str], body: bytes
@@ -6425,9 +6467,9 @@ class CompiledEngine:
         deployment: Json,
         accounts: AccountCache,
         cancel: CancelToken | None,
-        signer: list[aws_sigv4.Signer] | None = None,
+        attempt: _PreparedAttempt | None = None,
     ) -> tuple[str, dict[str, str], dict[str, str], list[str], str]:
-        """A signing profile returns its signer through ``signer``; a caller without one refuses."""
+        """A signing profile installs its signer on the attempt. Other callers cannot sign."""
         if not self._installs_auth_profile(deployment["operation"]) or not self._signing_pinned(
             deployment, deployment["operation"]
         ):
@@ -6436,7 +6478,7 @@ class CompiledEngine:
             )
         profile = self._auth_profile(deployment["operation"])
         endpoint, slot_headers, slot_values = self.deployment_origin(deployment)
-        if profile["type"] in SIGNING_AUTH_KINDS and signer is None:
+        if profile["type"] in SIGNING_AUTH_KINDS and attempt is None:
             raise GatewayError("Configuration", "this request path does not sign requests")
         if profile["type"] == "aws-sigv4":
             # Every refusal that needs no credential comes before the read.
@@ -6449,8 +6491,11 @@ class CompiledEngine:
             snowflake_user = snowflake_keypair.checked_user(
                 self.credential(profile["userReference"])
             )
-        identity = (
-            workload_identity_of(deployment) if profile["type"] in STATIC_AUTH_KINDS else None
+        identity = workload_identity_of(deployment)
+        region = (
+            aws_sigv4.bedrock_region(endpoint, profile)
+            if isinstance(identity, AwsWorkloadIdentityProfile)
+            else None
         )
         principal = None
         if identity is not None:
@@ -6464,6 +6509,36 @@ class CompiledEngine:
         if identity is not None and workload_identity_use(principal_set(principal)).principal:
             reference = deployment["credentialResolverRef"]["reference"]
             sensitive = list(slot_values)
+            if attempt is not None:
+                attempt.federated = True
+            if isinstance(identity, AwsWorkloadIdentityProfile):
+                if attempt is None or principal is None or self._workload_identity is None:
+                    raise GatewayError("Configuration", "Request authorization is unavailable")
+                assert region is not None
+                sensitive.append(principal)
+                session = await self._workload_identity.aws(
+                    identity,
+                    region,
+                    (self.authority["tenantId"], deployment["providerTenantId"], reference),
+                    reference,
+                    principal,
+                    sensitive,
+                    cancel,
+                )
+                attempt.signer = aws_sigv4.signer_for_key(
+                    profile,
+                    session.access_key_id,
+                    session.secret_access_key,
+                    session.session_token,
+                    sensitive,
+                )
+                return (
+                    endpoint,
+                    slot_headers,
+                    {"content-type": "application/json", **slot_headers},
+                    sensitive,
+                    self._accounts.declared_digest(deployment),
+                )
             minted = await workload_identity_authorize(
                 {"content-type": "application/json", **slot_headers},
                 static_header=profile["header"],
@@ -6522,33 +6597,29 @@ class CompiledEngine:
         headers = {"content-type": "application/json"}
         headers.update(slot_headers)
         if snowflake_user is not None:
-            if signer is not None:
+            if attempt is not None:
                 reference = deployment["credentialResolverRef"]["reference"]
-                signer.append(
-                    self._snowflake.signer(
-                        profile,
-                        (
-                            self.authority["tenantId"],
-                            deployment["providerTenantId"],
-                            reference,
-                            deployment["deploymentId"],
-                        ),
-                        snowflake_user,
-                        credential or "",
-                    )
+                attempt.signer = self._snowflake.signer(
+                    profile,
+                    (
+                        self.authority["tenantId"],
+                        deployment["providerTenantId"],
+                        reference,
+                        deployment["deploymentId"],
+                    ),
+                    snowflake_user,
+                    credential or "",
                 )
         elif profile["type"] == "aws-sigv4" and (credential or bearer is not None):
             sensitive = list(slot_values)
-            if signer is not None:
-                signer.append(
-                    aws_sigv4.aws_sigv4_signer(
-                        profile,
-                        endpoint,
-                        deployment["credentialResolverRef"]["reference"],
-                        credential or "",
-                        self.credential,
-                        sensitive,
-                    )
+            if attempt is not None:
+                attempt.signer = aws_sigv4.aws_sigv4_signer(
+                    profile,
+                    endpoint,
+                    deployment["credentialResolverRef"]["reference"],
+                    credential or "",
+                    self.credential,
+                    sensitive,
                 )
             slot_values = sensitive
         elif credential:
@@ -6606,6 +6677,7 @@ class CompiledEngine:
                 context,
                 stream=bounded,
                 sign_request=attempt.signer,
+                isolated=attempt.federated,
             )
             try:
                 if dialect == CONVERSE and not response.is_success:
@@ -6669,6 +6741,7 @@ class CompiledEngine:
                     decoder,
                     attempt.sensitive_values,
                     sign_request=attempt.signer,
+                    isolated=attempt.federated,
                     framing=framing,
                     compatible_http_errors=self._compatible_http_errors(deployment),
                     error_body_normalizer=normalized_xai_error_body

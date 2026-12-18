@@ -10,6 +10,7 @@ import { commandSchema, optionsFor, publicSchema, walkCommands } from './schema.
 import type { OutputField } from './schema.js';
 import { authStatus } from './auth-status.js';
 import { authLogin, authLogout } from './auth.js';
+import { runGateway } from './gateway-run.js';
 import { guide } from './guide.js';
 import { openDashboard } from './open.js';
 import { qualify, qualifyCancel } from './qualification.js';
@@ -70,6 +71,7 @@ operations.set('auth.status', authStatus);
 operations.set('auth.login', authLogin);
 operations.set('auth.logout', authLogout);
 operations.set('guide', guide);
+operations.set('gateway.run', runGateway);
 operations.set('open', openDashboard);
 operations.set('api', api);
 operations.set('doctor', doctor);
@@ -260,7 +262,7 @@ async function runCommand(argv: readonly string[], streams: OutputStreams,
     validateSchema();
     const parsed = parseCommand(argv);
     // Before any connection; help and --version send no request.
-    if (!parsed.help && parsed.values.get('version') !== true) configureRequestDeadline(parsed, environment);
+    if (!parsed.help && parsed.values.get('version') !== true && parsed.node.operation?.id !== 'gateway.run') configureRequestDeadline(parsed, environment);
     const json = parsed.values.has('json');
     const version = parsed.values.get('version') === true;
     const fields = version ? commandSchema.versionOutput.fields : parsed.help ? commandSchema.helpOutput.fields : parsed.node.output.fields;
@@ -271,7 +273,9 @@ async function runCommand(argv: readonly string[], streams: OutputStreams,
     if (!parsed.help && parsed.node.output.format === 'ndjson' && filter !== undefined) throw usageError(
       '--jq does not apply to streamed output.', `Drop --jq and pipe the JSON lines to jq -c instead, for example: ${commandName} ${parsed.path.join(' ')} | jq -c .data.event`);
     const effect = parsed.node.operation?.effect;
-    const nonRead = !parsed.help && effect !== 'read' &&
+    // A foreground gateway refuses output filters before starting any process.
+    const foreground = parsed.node.operation?.id === 'gateway.run' && !parsed.values.get('dry-run');
+    const nonRead = !parsed.help && !foreground && effect !== 'read' &&
       !(effect === 'http-method' && ['GET', 'HEAD', 'OPTIONS'].includes(parsed.arguments[0]!));
     // Empty input compiles jq without evaluating the filter or touching state.
     // Session-only commands refuse before anything else, so they skip it.
@@ -307,6 +311,7 @@ async function runCommand(argv: readonly string[], streams: OutputStreams,
       }
       return 0;
     }
+    if (!version && !parsed.help && parsed.node.operation?.id === 'gateway.run' && !parsed.values.get('dry-run')) return 0;
     const data = result;
     const envelope = {
       schemaVersion: parsed.help && !version ? commandSchema.helpVersion : commandSchema.successVersion,

@@ -194,13 +194,20 @@ async fn compiled_messages_error_events_before_output_are_the_providers_classifi
                 && group["addressable"] != false
                 && group["clientDialectId"] == "anthropic.messages"
                 && group["operation"]["providerDialectId"] == "anthropic.messages"
+                // One member: a Group's facts are derived from all of them.
+                && group["deploymentIds"].as_array().unwrap().len() == 1
+                // Only the credential is configured here, so the host must not need a tenant setting.
+                && catalogue
+                    .deployment(group["deploymentIds"][0].as_str().unwrap())
+                    .unwrap()
+                    .get("slotResolverRefs")
+                    .is_none()
         })
         .expect("a native Messages group for the Anthropic error-frame fixture");
     let deployment = catalogue
         .deployment(group["deploymentIds"][0].as_str().unwrap())
         .unwrap();
     group["publicModelId"] = json!("fixture-stream-errors");
-    group["deploymentIds"] = json!([deployment["deploymentId"]]);
     let reference = deployment["credentialResolverRef"]["reference"]
         .as_str()
         .unwrap()

@@ -1755,6 +1755,7 @@ fn provider_hosted_target(
         "defaultReasoningEffort",
         "thinkingBudgetLevels",
         "stopSequencesRefused",
+        "stopSequencesAnswerOnly",
         "maxToolDefinitions",
         "requiresExplicitToolChoice",
     ] {

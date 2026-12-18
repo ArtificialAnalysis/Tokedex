@@ -286,6 +286,33 @@ test("recorded reasoning uses the compiled codec aliases and never excuses confl
     );
 });
 
+test("recorded reasoning reads a thinking-chunk host's content chunks", () => {
+  const body = (content: unknown[]) => ({
+    id: "synthetic-evidence",
+    choices: [{ message: { role: "assistant", content } }],
+  });
+  const thinking = (text: string) => ({
+    type: "thinking",
+    thinking: [{ type: "text", text }],
+  });
+  assert.equal(
+    hasRecordedReasoning(
+      "mistral",
+      "chat-completions",
+      body([thinking("recorded thought"), { type: "text", text: "answer" }]),
+    ),
+    true,
+  );
+  for (const content of [
+    [{ type: "text", text: "answer" }],
+    [thinking("  "), { type: "text", text: "answer" }],
+  ])
+    assert.equal(
+      hasRecordedReasoning("mistral", "chat-completions", body(content)),
+      false,
+    );
+});
+
 test("public fixture validation diagnoses missing required reasoning without writing or suppressing other errors", async () => {
   const root = await mkdtemp(join(tmpdir(), "semantic-recording-"));
   try {

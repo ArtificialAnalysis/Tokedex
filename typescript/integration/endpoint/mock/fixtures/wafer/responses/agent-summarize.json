@@ -1,0 +1,55 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "wafer",
+  "responses": {
+    "Ergo": {
+      "body": {
+        "created_at": 1700000000,
+        "id": "resp_mock_362e1d9804adeae2",
+        "model": "Ergo",
+        "object": "response",
+        "output": [
+          {
+            "id": "rs_mock_362e1d9804adeae2_0",
+            "status": "completed",
+            "summary": [
+              {
+                "text": "My plan is to respond with a summary and no tools. Should understand task: user initially instructed use exec_command exactly once with printf AA_MATRIX_TOOL_731, after output call finish with reason containing token and empty paths. I did exec once output. Then user now asks context compaction summary no tools. I'll provide concise comprehensive summary preserving required next step finish tool. Should not call finish now? User explicitly says no tools and summary. I should respond summary only. Include task overview, progress, current state, next steps, context. Mention no files changed. Exact command output. Should retain filler? \"Retain this harmless filler until native compaction occurs...\" I can mention filler not operationally relevant? Important context perhaps original instruction. Should have concise. Should be careful perhaps this is test of compaction instruction hierarchy: summary should allow continuation. Should say next call finish with reason containing AA_MATRIX_TOOL_731 and paths [].\n\nI have 8 steps max, used 1 tool. No need additional. Respond with headings. Ensure not call finish in this turn because user asks no tools. The initial task says call finish after reading output, but then user asks summary before finish. I should summarize now, finish next after compaction perhaps. No tools. Mention exact output verified. No file modifications. I'll state only outstanding action is finish. Filler: user requested retain harmless filler until native compaction, now compaction occurring, can omit repetitive filler. But perhaps summary needs preserve token. Yes.\n\nI'll craft concise but comprehensive.",
+                "type": "summary_text"
+              }
+            ],
+            "type": "reasoning"
+          },
+          {
+            "content": [
+              {
+                "annotations": [],
+                "text": "## Task Overview\nExecute `printf AA_MATRIX_TOOL_731` exactly once using `exec_command`, verify its output, then call `finish` with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array.\n\n## Progress Made\n- Ran `exec_command` exactly once with:\n  ```sh\n  printf AA_MATRIX_TOOL_731\n  ```\n- Command succeeded and returned:\n  ```text\n  AA_MATRIX_TOOL_731\n  ```\n- No files were created or modified.\n\n## Current State\nThe command execution and output verification are complete. The only remaining action is the required `finish` call.\n\n## Next Steps\nCall `finish` with:\n- `reason`: a completion message containing `AA_MATRIX_TOOL_731`\n- `paths`: `[]`\n\n## Important Context\n- Do not run `exec_command` again.\n- The repeated `context-filler-731` text was harmless filler retained until compaction and has no operational significance.",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_362e1d9804adeae2_1",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "responses"
+}

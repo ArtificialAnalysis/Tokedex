@@ -27,10 +27,10 @@
         "headers": {
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
-          "x-tokedex-deployment": "zai-messages--glm-5.4--default",
+          "x-tokedex-deployment": "alibaba-messages--qwen4-35b-a3b--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-model": "glm-5.4",
-          "x-tokedex-provider": "zai",
+          "x-tokedex-model": "qwen4-35b-a3b",
+          "x-tokedex-provider": "alibaba",
           "x-tokedex-strategy": "routing.ordered.v1"
         },
         "events": [
@@ -110,9 +110,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://inference.verda.com/v1/messages",
+      "url": "https://inference.makora.com/v1/messages",
       "body": {
-        "model": "glm-5-4",
+        "model": "Qwen/Qwen4-35B-A3B",
         "messages": [
           {
             "role": "user",
@@ -120,7 +120,10 @@
           }
         ],
         "max_tokens": 64,
-        "stream": true
+        "stream": true,
+        "output_config": {
+          "effort": "xhigh"
+        }
       },
       "headers": {
         "content-type": "application/json"
@@ -133,9 +136,9 @@
     },
     {
       "method": "POST",
-      "url": "https://api.z.ai/api/anthropic/v1/messages",
+      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
       "body": {
-        "model": "glm-5.4",
+        "model": "qwen4-35b-a3b",
         "messages": [
           {
             "role": "user",
@@ -143,7 +146,10 @@
           }
         ],
         "max_tokens": 64,
-        "stream": true
+        "stream": true,
+        "output_config": {
+          "effort": "xhigh"
+        }
       },
       "headers": {
         "content-type": "application/json"
@@ -211,5 +217,5 @@
       }
     ]
   },
-  "caseDigest": "6d3f0c8ef48e43b22ed932e7a2351cbda8d36382f6cd53729c6cedc7faae5bfb"
+  "caseDigest": "73a1998d808684a3a1ea8697de8e69551a96fdea8799d282c3a7ea828ebe9bbb"
 }

@@ -596,9 +596,10 @@ test("a refusing provider's retry hint is read only as a bounded number: Retry-A
 });
 
 function replayableHandoff() {
-  const cell = agenticCells(authority, cells).find((candidate) => candidate.scenario === 'handoff'
+  const redacted = new Set(authority.deploymentGroups.filter((group) => group.capabilities.includes('reasoning.redacted-state')).map((group) => group.groupId));
+  const cell = agenticCells(authority, cells).find((candidate) => candidate.scenario === 'handoff' && redacted.has(candidate.pin.groupId)
     && candidate.hops.length >= 3 && candidate.hops.every((hop) => hop.tokenEndpoint === undefined));
-  assert.ok(cell, 'a replayable handoff with two hosts before the final answer');
+  assert.ok(cell, 'a replayable handoff with two hosts before the final answer, whose model returns redacted thinking');
   return cell;
 }
 

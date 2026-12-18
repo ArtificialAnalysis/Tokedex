@@ -3,6 +3,41 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "wafer",
   "responses": {
+    "DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "Acknowledged — I’ll keep **violet-731** in mind for later.",
+              "reasoning_content": "We need answer brief acknowledgement. User says some context for later, project codename violet-731. Acknowledge briefly. Need not repeat secret? It's a codename, acknowledge. Say \"Acknowledged — I'll keep violet-731 in mind for later.\" Brief.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2c8e9bc46a7023c3",
+        "model": "DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
     "GLM-5.3": {
       "body": {
         "choices": [

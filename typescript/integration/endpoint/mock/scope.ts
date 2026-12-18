@@ -1000,6 +1000,14 @@ function routeServesOnly(
   );
 }
 
+// Clients that stream every request: the engine sends a streamed request only
+// to the members that bind streaming, so the others never receive their turns.
+const STREAMING_CLIENTS: ReadonlySet<string> = new Set([
+  "claude-cli",
+  "codex-cli",
+  "copilot-cli",
+]);
+
 function cellRoute(
   scope: Pick<Scope, "authority" | "bindings">,
   cell: MatrixCell,
@@ -1012,11 +1020,20 @@ function cellRoute(
   ) {
     return undefined;
   }
-  const compiled = compiledRoute(
+  const group = compiledRoute(
     scope.authority,
     binding.requestModel,
     cell.protocol,
   );
+  // A catalogue whose members bind no streaming at all (an invented one) says
+  // nothing about it, so only a Group with streaming members narrows.
+  const streaming = group?.deployments.filter((deployment) =>
+    deployment.capabilities.includes("streaming.lifecycle"),
+  );
+  const compiled =
+    group && STREAMING_CLIENTS.has(cell.client) && streaming!.length > 0
+      ? { ...group, deployments: streaming! }
+      : group;
   // A provider-pinned cell's requests reach only its pinned members.
   const route = compiled && pinnedRoute(compiled, cell.providers);
   return route && isReasoningToolCell(cell)

@@ -51,9 +51,22 @@
         },
         "body": {
           "error": {
-            "code": "unsupported",
-            "message": "request cannot be represented by this deployment without losing required state: $.reasoning.effort",
-            "type": "invalid_request_error"
+            "code": "provider_not_served",
+            "message": "None of the requested providers (deepseek) can serve this request. Providers that can serve it here: baseten, bitdeer, coreweave, crusoe, deepinfra, fireworks, makora, togetherai, verda, wafer.",
+            "type": "invalid_request_error",
+            "param": "x-tokedex-provider",
+            "providers": [
+              "baseten",
+              "bitdeer",
+              "coreweave",
+              "crusoe",
+              "deepinfra",
+              "fireworks",
+              "makora",
+              "togetherai",
+              "verda",
+              "wafer"
+            ]
           }
         }
       }
@@ -64,10 +77,23 @@
     "accepted": false,
     "status": 422,
     "error": {
-      "code": "unsupported",
-      "message": "request cannot be represented by this deployment without losing required state: $.reasoning.effort",
-      "type": "invalid_request_error"
+      "code": "provider_not_served",
+      "message": "None of the requested providers (deepseek) can serve this request. Providers that can serve it here: baseten, bitdeer, coreweave, crusoe, deepinfra, fireworks, makora, togetherai, verda, wafer.",
+      "type": "invalid_request_error",
+      "param": "x-tokedex-provider",
+      "providers": [
+        "baseten",
+        "bitdeer",
+        "coreweave",
+        "crusoe",
+        "deepinfra",
+        "fireworks",
+        "makora",
+        "togetherai",
+        "verda",
+        "wafer"
+      ]
     }
   },
-  "caseDigest": "ff2a10a6cf85cd06a176debdb0c39ad262a4c341ca10135ac3f620b33bed6e4f"
+  "caseDigest": "4e292a3fdf515d6ad670bed7af143ba3f2ee3b52400f0ab1f5f7f7e0271a0ae6"
 }

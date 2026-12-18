@@ -1,0 +1,47 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "deepinfra",
+  "responses": {
+    "Qwen/Qwen4-35B-A3B": {
+      "body": {
+        "content": [
+          {
+            "thinking": "The command output was \"AA_MATRIX_TOOL_731\". Now I need to call the finish tool with \"AA_MATRIX_TOOL_731\" in the reason and an empty paths array.",
+            "type": "thinking"
+          },
+          {
+            "text": "",
+            "type": "text"
+          },
+          {
+            "id": "call-b438abae-baba-4edd-b29c-4b44b715e7d4",
+            "input": {
+              "paths": [],
+              "reason": "AA_MATRIX_TOOL_731"
+            },
+            "name": "finish",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_7d6c1ea8b13e6129",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

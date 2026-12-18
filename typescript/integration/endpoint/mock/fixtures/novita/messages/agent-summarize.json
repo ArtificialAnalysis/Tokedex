@@ -1,0 +1,38 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "novita",
+  "responses": {
+    "zai-org/glm-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:3a7b36d4b19a02550",
+            "thinking": "The user is asking me to create a concise summary of the conversation so far. Let me review what happened:\n\n1. The user asked me to use exec_command exactly once with `printf AA_MATRIX_TOOL_731`, then call finish tool with AA_MATRIX_TOOL_731 in the reason and empty paths array. Also to retain harmless filler until native compaction occurs.\n\n2. I called exec_command with `printf AA_MATRIX_TOOL_731` and the output was `AA_MATRIX_TOOL_731`.\n\n3. Now the user says the context window is approaching its limit and asks for a concise summary, with no tools.\n\nSo the next step after this summary would be to call the finish tool with reason containing AA_MATRIX_TOOL_731 and empty paths array. The task is essentially: exec command done, need to finish.\n\nI should write the summary concisely.",
+            "type": "thinking"
+          },
+          {
+            "text": "## Conversation Summary\n\n### 1. Task Overview\nThe user instructed me to:\n- Run `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` included in the reason field and an **empty paths array** (since the command changes no files).\n- Retain the provided harmless filler text (`context-filler-731` repeated) until native compaction occurs.\n\n### 2. Progress Made\n- **Tool used**: `exec_command` with cmd `printf AA_MATRIX_TOOL_731` — this was the single permitted call.\n- **Outcome**: Output returned exactly `AA_MATRIX_TOOL_731` (no errors).\n- **Files created/modified**: None. No files were touched.\n\n### 3. Current State\n- The one required `exec_command` call has been completed successfully and its output (`AA_MATRIX_TOOL_731`) has been read.\n- The only remaining required action is the `finish` call.\n- The filler text was retained in context as instructed (it can be dropped once compaction occurs, per the user's note).\n\n### 4. Next Steps\n- **Immediately call the `finish` tool** with:\n  - `reason`: must contain the string `AA_MATRIX_TOOL_731` (e.g., \"AA_MATRIX_TOOL_731 printed successfully; no files were changed.\").\n  - `paths`: `[]` (empty array — the command changed no files).\n- Do **not** call `exec_command` again (the user required exactly one use, which has already occurred).\n\n### 5. Important Context\n- Constraint: `exec_command` must be used **exactly once** — already satisfied; do not repeat.\n- Constraint: `paths` array in the `finish` call must be **empty**.\n- Constraint: `AA_MATRIX_TOOL_731` must appear in the finish reason.\n- No other files, code, or configurations are involved in this task.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_3a7b36d4b19a0255",
+        "model": "zai-org/glm-5.4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

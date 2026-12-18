@@ -1,0 +1,52 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "wafer",
+  "responses": {
+    "Ergo": {
+      "body": {
+        "created_at": 1700000000,
+        "id": "resp_mock_d10bd123e61142ca",
+        "model": "Ergo",
+        "object": "response",
+        "output": [
+          {
+            "id": "rs_mock_d10bd123e61142ca_0",
+            "status": "completed",
+            "summary": [
+              {
+                "text": "I'll respond with one short sentence. The user asks which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? I should state \"The identifier is AA_MATRIX_ONE_SHOT_419.\" I won't use any tools. I'll be concise. I'll ensure the exact identifier. I could say \"AA_MATRIX_ONE_SHOT_419 appears in the message.\" That is one sentence. I'll respond only.",
+                "type": "summary_text"
+              }
+            ],
+            "type": "reasoning"
+          },
+          {
+            "content": [
+              {
+                "annotations": [],
+                "text": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_d10bd123e61142ca_1",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "responses"
+}

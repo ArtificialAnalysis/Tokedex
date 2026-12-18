@@ -40,6 +40,17 @@ async function seededHome(name: string, withRoot: boolean): Promise<{ home: stri
   return { home, rootFile, env };
 }
 
+it('the local Docker launcher refuses a restored ephemeral listener before advertising a dashboard', async () => {
+  const { home, env } = await seededHome('local-docker-port', true);
+  const result = spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), CONTAINER_ENTRYPOINT], {
+    cwd: home, env: { ...env, TOKEDEX_LOCAL_RUN: '1' }, encoding: 'utf8', timeout: BUILT_CLI_CHILD_TIMEOUT_MS,
+  });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /TOKEDEX_LOCAL_ENTRYPOINT_V1/u);
+  assert.match(result.stderr, /saved gateway port.*Docker mapping/u);
+  assert.doesNotMatch(result.stdout + result.stderr, /Gateway is up|127\.0\.0\.1:4000|docker exec/u);
+});
+
 describe('quick start with TOKEDEX_MASTER_KEY_SAVE=off', () => {
   it('starts on an existing store without TOKEDEX_MASTER_KEY and accepts a master-key sign-in', async () => {
     const { home, env } = await seededHome('unsaved-restart', true);

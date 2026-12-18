@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { FALLBACK_DASHBOARD_HTML } from "./fallback.js";
 import type { DashboardAssets } from "./serve.js";
 
-export function loadDashboardAssets(): DashboardAssets {
+export function loadDashboardAssets(options: { required?: boolean } = {}): DashboardAssets {
   const dir = join(packageRoot(), "dist", "assets");
   try {
     const manifest: unknown = JSON.parse(
@@ -35,6 +35,7 @@ export function loadDashboardAssets(): DashboardAssets {
     }
     return { html: new TextDecoder().decode(files["index.html"]), files };
   } catch {
+    if (options.required) throw new Error("The gateway dashboard is missing or unreadable. Reinstall the matching gateway release.");
     return { html: FALLBACK_DASHBOARD_HTML };
   }
 }

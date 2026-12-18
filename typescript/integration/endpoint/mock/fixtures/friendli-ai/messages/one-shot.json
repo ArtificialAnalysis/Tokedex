@@ -1,0 +1,37 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "friendli-ai",
+  "responses": {
+    "zai-org/GLM-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:d89aec5d5b26debe0",
+            "thinking": "The user is asking me to identify the identifier in the message \"AA_MATRIX_ONE_SHOT_419\". This is a simple task — no tools needed (and the user explicitly said not to call tools). I just need to answer in one short sentence.\n\nThe identifier appearing in the message is AA_MATRIX_ONE_SHOT_419.",
+            "type": "thinking"
+          },
+          {
+            "text": "The identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_d89aec5d5b26debe",
+        "model": "zai-org/GLM-5.4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

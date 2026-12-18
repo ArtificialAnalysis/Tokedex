@@ -39,18 +39,61 @@ const LEAST_BUSY = {
 } as const;
 
 /**
+ * Forwarding a required or named tool choice the model does not honour, retired
+ * by "Refuse a forced tool choice the model may not honour, under either policy":
+ * such a choice is refused instead, and a Group serves it only through a member
+ * that honours it. Each rule, as every build that shipped it stored it.
+ */
+const FORCED_CHOICE = {
+  shape: 'forward-unhonoured-forced-tool-choice.v1',
+  retiredBy: 'Refuse a forced tool choice the model may not honour, under either policy',
+  change: 'A required or named tool choice the model does not honour is refused instead of forwarded',
+  rules: new Map<string, Json>([
+    ['forward-unhonoured-named-choice', {
+      action: 'forward_unhonoured', semanticClass: 'operational', when: { canonicalPath: '$.toolChoice', semanticFeatureId: 'operational.named-tool-choice' },
+      resultContract: { kind: 'reported-degradation', reportCode: 'provider.degradation.tools.named_choice_unhonoured' },
+    }],
+    ['forward-unhonoured-required-choice', {
+      action: 'forward_unhonoured', semanticClass: 'operational', when: { canonicalPath: '$.toolChoice', semanticFeatureId: 'operational.required-tool-choice' },
+      resultContract: { kind: 'reported-degradation', reportCode: 'provider.degradation.tools.required_choice_unhonoured' },
+    }],
+  ]),
+} as const;
+
+/** One retired shape's rewrite: 'absent' when the stored authoring has none of it, undefined on a near miss. */
+type Rewrite = (stored: CompiledGatewayAuthoring, installed: CompiledGatewayAuthoring) =>
+  { readonly authoring: CompiledGatewayAuthoring; readonly retiredBehaviour: readonly RetiredBehaviour[] } | 'absent' | undefined;
+
+/**
  * The stored authoring with every retired shape rewritten for comparison, or
  * undefined when it holds none, or holds one that does not match the table
  * exactly. The caller verifies the stored seals first.
  */
 export function comparableRetiredAuthoring(stored: CompiledGatewayAuthoring, installed: CompiledGatewayAuthoring):
   { readonly authoring: CompiledGatewayAuthoring; readonly retiredBehaviour: readonly RetiredBehaviour[] } | undefined {
+  let authoring = stored;
+  const retiredBehaviour: RetiredBehaviour[] = [];
+  let rewritten = false;
+  for (const rewrite of [withoutLeastBusy, withoutForwardedForcedChoice]) {
+    const result = rewrite(authoring, installed);
+    if (result === undefined) return undefined;
+    if (result === 'absent') continue;
+    rewritten = true;
+    authoring = result.authoring;
+    retiredBehaviour.push(...result.retiredBehaviour);
+  }
+  return rewritten ? { authoring, retiredBehaviour } : undefined;
+}
+
+const withoutLeastBusy: Rewrite = (stored, installed) => {
   const routing = stored.routingStrategyRegistry as unknown as Json & { strategies: readonly Json[] };
   const modelGroups = stored.modelGroupStrategyRegistry as unknown as (Json & { strategies: readonly Json[] }) | undefined;
   const tenant = stored.tenantConfiguration as unknown as Json & { deploymentGroups: readonly (Json & { groupId: string; routing: Json })[] };
   const installedRouting = (installed.routingStrategyRegistry as unknown as { strategies: readonly Json[] }).strategies;
   const replacement = installedRouting.find((entry) => entry['routingStrategyId'] === LEAST_BUSY.replacement);
   const retired = routing.strategies.filter((entry) => entry['routingStrategyId'] === LEAST_BUSY.reference.routingStrategyId);
+  const text = JSON.stringify(stored);
+  if (!text.includes(LEAST_BUSY.reference.routingStrategyId) && !text.includes(LEAST_BUSY.modelGroup.id)) return 'absent';
   if (replacement === undefined || retired.length !== 1 || !isDeepStrictEqual(retired[0], LEAST_BUSY.routing)) return undefined;
   if (routing.strategies.some((entry) => entry['routingStrategyId'] === LEAST_BUSY.replacement)) return undefined;
   const retiredModelGroup = modelGroups?.strategies.filter((entry) => entry['id'] === LEAST_BUSY.modelGroup.id) ?? [];
@@ -77,7 +120,60 @@ export function comparableRetiredAuthoring(stored: CompiledGatewayAuthoring, ins
     ...(modelGroups === undefined ? {} : { modelGroupStrategyRegistry: reseal('model-group-strategy-registry-snapshot.v1', { ...modelGroups, strategies: keptModelGroups }) }),
   } as unknown as CompiledGatewayAuthoring;
   return { authoring, retiredBehaviour: groupIds.length === 0 ? [] : [{ shape: LEAST_BUSY.shape, change: LEAST_BUSY.change, retiredBy: LEAST_BUSY.retiredBy, groupIds }] };
-}
+};
+
+const withoutForwardedForcedChoice: Rewrite = (stored) => {
+  const retiredIds = [...FORCED_CHOICE.rules.keys()];
+  const mentions = (value: unknown) => { const text = JSON.stringify(value ?? null); return retiredIds.some((id) => text.includes(id)); };
+  if (!mentions(stored)) return 'absent';
+  type Rule = Json & { degradationId: string; operationId: string };
+  type Manifest = Json & { operations: (Json & { degradationRules: Rule[] })[] };
+  type Routed = Json & { routes: (Json & { degradationIds: string[] })[] };
+  type Approval = Json & { clientDialectId: string; approvedDegradationIds: string[] };
+  type Policy = Json & { policyId: string; operationApprovals: Approval[] };
+  type Tenant = Json & { fidelityPolicies: Policy[]; deployments: (Json & { deploymentId: string; fidelityPolicyId: string })[];
+    deploymentGroups: (Json & { groupId: string; clientDialectId: string; deploymentIds: string[] })[] };
+  const adapter = structuredClone(stored.adapterRegistry) as Json & { manifests: Manifest[] };
+  const catalogue = structuredClone(stored.catalogue) as Json & { endpoints: Routed[] };
+  const behaviour = structuredClone(stored.behaviorContractRegistry) as Json & { upstreamCapabilities: Routed[] };
+  const projection = structuredClone(stored.projectionContractRegistry) as Json & { contracts: (Json & { fidelityCeiling: Json & { allowedDegradationIds: string[] } })[] };
+  const tenant = structuredClone(stored.tenantConfiguration) as Tenant;
+  const retired = (id: string) => FORCED_CHOICE.rules.has(id);
+  for (const operation of adapter.manifests.flatMap((manifest) => manifest.operations)) {
+    for (const { degradationId, operationId: _operationId, ...rule } of operation.degradationRules) {
+      if (retired(degradationId) && !isDeepStrictEqual(rule, FORCED_CHOICE.rules.get(degradationId))) return undefined;
+    }
+    operation.degradationRules = operation.degradationRules.filter((rule) => !retired(rule.degradationId));
+  }
+  const kept = (ids: string[]) => ids.filter((id) => !retired(id));
+  for (const route of [...catalogue.endpoints, ...behaviour.upstreamCapabilities].flatMap((entry) => entry.routes)) route.degradationIds = kept(route.degradationIds);
+  for (const contract of projection.contracts) contract.fidelityCeiling.allowedDegradationIds = kept(contract.fidelityCeiling.allowedDegradationIds);
+  // The Groups that served a forced choice unhonoured: a member's policy approved forwarding it to the Group's callers.
+  const forwarding = new Map(tenant.fidelityPolicies.map((policy) => [policy.policyId, new Set(policy.operationApprovals
+    .filter((approval) => approval.approvedDegradationIds.some(retired)).map((approval) => approval.clientDialectId))]));
+  const policyOf = new Map(tenant.deployments.map((deployment) => [deployment.deploymentId, deployment.fidelityPolicyId]));
+  const groupIds = tenant.deploymentGroups.filter((group) => group.deploymentIds
+    .some((id) => forwarding.get(policyOf.get(id) ?? '')?.has(group.clientDialectId))).map((group) => group.groupId);
+  for (const policy of tenant.fidelityPolicies) {
+    for (const approval of policy.operationApprovals) {
+      approval.approvedDegradationIds = kept(approval.approvedDegradationIds);
+      // Forwarding the choice was never an approval's only loss in a shipped build.
+      if (approval.approvedDegradationIds.length === 0) return undefined;
+    }
+  }
+  const rewritten = { catalogue, tenantConfiguration: tenant, adapterRegistry: adapter, behaviorContractRegistry: behaviour, projectionContractRegistry: projection };
+  // Any other reference to the retired rules is not this shape.
+  if (mentions({ ...stored, ...rewritten })) return undefined;
+  const authoring = {
+    ...stored,
+    catalogue: reseal('catalogue.v1', catalogue),
+    tenantConfiguration: reseal('tenant-configuration.v1', tenant),
+    adapterRegistry: reseal('adapter-registry-snapshot.v1', adapter),
+    behaviorContractRegistry: reseal('behavior-contract-registry-snapshot.v1', behaviour),
+    projectionContractRegistry: reseal('projection-contract-registry-snapshot.v1', projection),
+  } as unknown as CompiledGatewayAuthoring;
+  return { authoring, retiredBehaviour: groupIds.length === 0 ? [] : [{ shape: FORCED_CHOICE.shape, change: FORCED_CHOICE.change, retiredBy: FORCED_CHOICE.retiredBy, groupIds }] };
+};
 
 function reseal(domain: string, artifact: Json): Json {
   const { revision: _revision, contentDigest: _digest, ...unsealed } = artifact;

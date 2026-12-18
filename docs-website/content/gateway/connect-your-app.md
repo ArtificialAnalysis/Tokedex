@@ -176,20 +176,17 @@ You need: the gateway's address and an API key (`tokedex_ik_…`) that can call 
 
 ## Values to change
 
-:::when client=openai,curl
-
-```bash
-export TOKEDEX_BASE_URL='http://127.0.0.1:4000/v1'
-export TOKEDEX_API_KEY='<your-api-key>'
-```
-
-:::
-
-:::when client=anthropic,tokedex
+Replace the default below with the address your gateway printed at startup, including the port and without a trailing slash.
 
 ```bash
 export TOKEDEX_URL='http://127.0.0.1:4000'
 export TOKEDEX_API_KEY='<your-api-key>'
+```
+
+:::when client=openai,curl
+
+```bash
+export TOKEDEX_BASE_URL="${TOKEDEX_URL}/v1"
 ```
 
 :::

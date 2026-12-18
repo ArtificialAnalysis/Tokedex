@@ -46,7 +46,7 @@ def _encode(tool_choice: Any, support: str) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("tool_choice", ["required", {"type": "function", "name": "lookup"}])
-@pytest.mark.parametrize("support", ["refused", "unsupported"])
+@pytest.mark.parametrize("support", ["ignored", "refused", "unsupported"])
 def test_a_forced_choice_is_refused(tool_choice: Any, support: str) -> None:
     with pytest.raises(FidelityError) as raised:
         _encode(tool_choice, support)
@@ -54,9 +54,11 @@ def test_a_forced_choice_is_refused(tool_choice: Any, support: str) -> None:
     assert issue.path == "$.toolChoice"
     if support == "unsupported":
         assert issue.feature == "a forced tool choice outside the reviewed Messages contract"
+    if support == "ignored":
+        assert issue.feature == "a forced tool choice, which this model does not honour"
 
 
 @pytest.mark.parametrize("tool_choice", ["auto", "none"])
-@pytest.mark.parametrize("support", ["refused", "unsupported"])
+@pytest.mark.parametrize("support", ["ignored", "refused", "unsupported"])
 def test_auto_and_none_reach_the_wire(tool_choice: str, support: str) -> None:
     assert _encode(tool_choice, support)["tool_choice"] == {"type": tool_choice}

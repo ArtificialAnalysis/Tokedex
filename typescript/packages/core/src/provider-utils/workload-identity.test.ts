@@ -108,6 +108,59 @@ test('past the soft deadline concurrent requests share one exchange of the uncha
   assert.equal((await h.headers())['authorization'], 'Bearer minted-3');
 });
 
+const GOOGLE: WorkloadIdentityProfile = {
+  exchange: 'google-sts', tokenEndpoint: 'https://sts.googleapis.com/v1/token',
+  reference: 'VERTEX_WORKLOAD_IDENTITY', scope: 'https://www.googleapis.com/auth/cloud-platform',
+};
+function vertexPrincipal(serviceAccountEmail?: string) {
+  return JSON.stringify({ source: 'pod', projectNumber: '12345', poolId: 'pool', providerId: 'issuer', serviceAccountEmail });
+}
+
+test('Vertex partitions direct and impersonated tokens by principal and fails closed on invalid IAM expiry', async () => {
+  const sensitive: string[] = [];
+  const context = { signal: new AbortController().signal, registerSensitiveValues: (...values: readonly string[]) => { sensitive.push(...values); } };
+  let exchanges = 0;
+  const minter = createWorkloadIdentityMinter({
+    now: () => Date.parse('2026-01-01T00:00:00Z'),
+    sources: { bound: () => true, read: async () => jwt(1) },
+    fetch: async (url) => {
+      if (url === GOOGLE.tokenEndpoint) return Response.json({ access_token: `sts-${++exchanges}`, token_type: 'Bearer', expires_in: 3600 });
+      const expiry = ['2026-01-01T01:00:00Z', '2026-01-01T00:00:30Z', '2026-02-30T12:00:00Z'][exchanges - 2];
+      return Response.json({ accessToken: 'impersonated', expireTime: expiry });
+    },
+  });
+  const token = (email?: string) => minter.token(GOOGLE, SCOPE, 'vertex', vertexPrincipal(email), context);
+  assert.equal(await token(), 'sts-1');
+  assert.equal(await token('fixture-project@appspot.gserviceaccount.com'), 'impersonated');
+  await assert.rejects(token('expired-project@appspot.gserviceaccount.com'), /malformed response/u);
+  await assert.rejects(token('invalid-project@appspot.gserviceaccount.com'), /malformed response/u);
+  assert.equal(await token(), 'sts-1');
+  assert.equal(exchanges, 4);
+  assert.ok(sensitive.includes('sts-2') && sensitive.includes('sts-3') && sensitive.includes('sts-4'));
+});
+
+test('Vertex file read, STS and IAM share one deadline, including late answers', async () => {
+  for (const stsMs of [18_000, 17_000]) {
+    let now = Date.parse('2026-01-01T00:00:00Z');
+    let posts = 0;
+    const minter = createWorkloadIdentityMinter({
+      now: () => now,
+      sources: { bound: () => true, read: async () => { now += 12_000; return jwt(1); } },
+      fetch: async () => {
+        if (++posts === 1) {
+          now += stsMs;
+          return Response.json({ access_token: 'intermediate', token_type: 'Bearer', expires_in: 3600 });
+        }
+        now += 1_000;
+        return Response.json({ accessToken: 'late', expireTime: '2026-01-01T01:00:00Z' });
+      },
+    });
+    const context = { signal: new AbortController().signal, registerSensitiveValues: () => undefined };
+    await assert.rejects(minter.token(GOOGLE, SCOPE, 'vertex', vertexPrincipal('fixture-project@appspot.gserviceaccount.com'), context), /timeout/u);
+    assert.equal(posts, stsMs === 18_000 ? 1 : 2);
+  }
+});
+
 test('Entra deployments share a token only when they ask for the same scope', async () => {
   const exchanges: string[] = [];
   const minter = createWorkloadIdentityMinter({

@@ -327,6 +327,15 @@ function workloadIdentityFindings(state: StoreState, env: EnvSource, reads: Cred
       ignored.set(row, found);
       warnings.set(row, ignoredCredentialWarning(found));
     }
+    if (exchange === 'aws-web-identity' && state.compiledAuthoring !== undefined) {
+      for (const { name, kind, providers } of compiledCredentials(state.compiledAuthoring, { optionalCompanions: true })) {
+        if ((kind !== 'companion' && kind !== 'bearer-token') || !providers.includes(providerId)) continue;
+        if (!credentialReady(state, env, [name], sealedReady)) continue;
+        const found = { by: credential, what: 'key' } as const;
+        ignored.set(name, found);
+        warnings.set(name, ignoredCredentialWarning(found));
+      }
+    }
     const provider = displayNames.get(providerId) ?? providerId;
     const stored = sealedSpelling(state, [credential]) !== undefined;
     let text: string | undefined;

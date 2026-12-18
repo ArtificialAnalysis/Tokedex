@@ -192,8 +192,11 @@ function createGoogleClient(
     request: Pick<ChatRequest, 'model'>,
     ctx: RequestContext
   ): Promise<Response> {
+    // Keep Vertex exchange failures distinct from failures of the inference transport.
+    let authorizing = true;
     try {
       const headers = await apiKey.headers({ method: 'POST', url, headers: makeHeaders(), body: serializedBody }, ctx.signal);
+      authorizing = false;
       throwIfRequestEnded(ctx);
       return await fetchImpl(url, {
         method: 'POST',
@@ -206,6 +209,7 @@ function createGoogleClient(
         redirect: 'manual',
       });
     } catch (e) {
+      if (authorizing && (e instanceof ProviderError || e instanceof NetworkError)) throw e;
       // A configuration fault, or a reviewed binding refusing the request's content, is not a transport failure.
       if (e instanceof ConfigurationError || (e instanceof FidelityError && e.phase === 'request')) throw e;
       const subkind: NetworkErrorSubkind = networkErrorSubkind(e, ctx.signal);

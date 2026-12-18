@@ -54,7 +54,6 @@ fn member_decisions(target: &Target, operation: &Value, defaulted: bool) -> Vec<
 }
 
 const FORCED_CHOICE_PIN: &str = "pin-reasoning-effort-none-with-forced-tool-choice";
-const REFUSED_STOP: &str = "omit-refused-stop-sequences";
 
 /// The seed omission a native operation with no seed carries, whatever its degradation id.
 fn seed_decision(rule: &Value) -> bool {
@@ -64,14 +63,6 @@ fn seed_decision(rule: &Value) -> bool {
 }
 
 /// Whether the request names at least one stop sequence.
-fn stop_requested(request: &Value) -> bool {
-    match &request["stop"] {
-        Value::String(stop) => !stop.is_empty(),
-        Value::Array(stops) => !stops.is_empty(),
-        _ => false,
-    }
-}
-
 fn server_reasoning(request: &Value, protocol: &CustomProtocol) -> Result<(), EngineError> {
     let reasoning = &request["reasoning"];
     for (field, value) in reasoning.as_object().into_iter().flatten() {
@@ -347,6 +338,45 @@ impl CompiledEngine {
                 .iter()
                 .any(|(_, feature)| decision["when"]["semanticFeatureId"] == *feature)
         });
+        // A Chat member, or a Responses member binding a classified control,
+        // serves a classified control only if it honours it exactly or, at best
+        // effort, forwards it under its own reviewed loss, whatever its Group
+        // binds. No loss is ever reviewed for a forced tool choice, so a member
+        // that does not honour one is refused it under either policy.
+        if target.custom.is_none()
+            && (operation["providerDialectId"] == "openai.chat-completions"
+                || operation["providerDialectId"] == "openai.responses"
+                    && crate::catalogue::holds_classified_controls(operation))
+        {
+            let honoured = crate::catalogue::honoured_chat_controls(
+                &self.inner.catalogue,
+                &operation["effectiveBehaviorBindings"],
+            );
+            let best_effort = effective["fidelity"] == "best_effort";
+            for (control, feature) in crate::catalogue::CHAT_CONTROL_SEMANTIC_FEATURES {
+                let Some(path) = requested_chat_control(&effective, feature) else {
+                    continue;
+                };
+                let forwarded = best_effort
+                    && own.iter().any(|decision| {
+                        decision["when"]["semanticFeatureId"] == feature
+                            && decision["action"] == "forward_unhonoured"
+                    });
+                if !forwarded && !honoured.iter().any(|(honoured, _)| *honoured == control) {
+                    let name = match control {
+                        "tools.named-function-choice" => "a named tool choice",
+                        "tools.required-choice" => "a required tool choice",
+                        "tools.parallel-calls-disabled" => "disabled parallel tool calls",
+                        _ => "structured output",
+                    };
+                    return Err(unsupported(
+                        path,
+                        &format!("the selected member does not honour {name} exactly"),
+                    )
+                    .into());
+                }
+            }
+        }
         let decisions = own.as_slice();
         let search_loss =
             tool_admission::translate_search(&mut effective, target, operation, decisions)?;
@@ -677,66 +707,13 @@ impl CompiledEngine {
             }
             effective["reasoning"]["effort"] = json!("none");
         }
-        // A member whose route refuses stop sequences answers them with an
-        // error, so they are never forwarded to it. The fact is the route's,
-        // whatever the member's fidelity policy: best effort leaves them out
-        // and says so only with the member's own reviewed omission, and
-        // otherwise the Group's other members take the request.
-        let mut stop_loss = None;
-        // An emulated stop is never sent; the engine cuts the answer itself.
-        if crate::stop_emulation::emulates(operation["providerDialectId"].as_str().unwrap_or("")) {
-            if let Some(request) = effective.as_object_mut() {
-                request.remove("stop");
-            }
-        } else if stop_requested(&effective) && operation["stopSequencesRefused"] == true {
-            let decision = decisions
-                .iter()
-                .find(|rule| rule["degradationId"] == REFUSED_STOP && rule["action"] == "omit");
-            let reason = "This model refuses stop sequences here, so they are left out and the output runs on past them.";
-            let code = decision
-                .and_then(|rule| rule["resultContract"]["reportCode"].as_str())
-                .unwrap_or("provider.parameter.unsupported");
-            if decision.is_none() || effective["fidelity"] != "best_effort" {
-                return Err(
-                    RouterError::FidelityError(tokedex_core::errors::FidelityError::new(
-                        vec![FidelityIssue {
-                            code: Some(code.into()),
-                            path: "$.stop".into(),
-                            related_paths: None,
-                            feature: "stop sequences".into(),
-                            fidelity: Fidelity::Unsupported,
-                            reason: Some(format!(
-                                "{reason} Best effort sends the request without them."
-                            )),
-                            provider_profile_id: None,
-                        }],
-                        tokedex_core::errors::FidelityPhase::Request,
-                    ))
-                    .into(),
-                );
-            }
-            if preserved {
-                return Err(unsupported(
-                    "$.nativePreservation",
-                    "member transformation cannot preserve the admitted native request",
-                )
-                .into());
-            }
-            if let Some(request) = effective.as_object_mut() {
-                request.remove("stop");
-            }
-            stop_loss = Some(FidelityDegradation {
-                reasoning: None,
-                code: code.into(),
-                path: "$.stop".into(),
-                related_paths: None,
-                feature: "stop sequences".into(),
-                action: FidelityDegradationAction::Omit,
-                source: "stop".into(),
-                target: Some("provider_default".into()),
-                reason: reason.into(),
-                provider_profile_id: None,
-            });
+        // An emulated stop is never sent; the engine cuts the answer itself. A
+        // route that refuses stop sequences is one of these, whatever the
+        // member's fidelity policy.
+        if crate::stop_emulation::emulates(operation)
+            && let Some(request) = effective.as_object_mut()
+        {
+            request.remove("stop");
         }
         // Best effort omits a seed where the member approves that for this caller.
         let mut seed_loss = None;
@@ -972,10 +949,6 @@ impl CompiledEngine {
             fidelity.fidelity = Fidelity::LossyTransform;
         }
         if let Some(loss) = loss {
-            fidelity.degradations.push(loss);
-            fidelity.fidelity = Fidelity::LossyTransform;
-        }
-        if let Some(loss) = stop_loss {
             fidelity.degradations.push(loss);
             fidelity.fidelity = Fidelity::LossyTransform;
         }
@@ -1361,8 +1334,35 @@ impl CompiledEngine {
         }
         // A streamed request asks for the streaming lifecycle, which only a Group
         // whose sealed projection binds it may serve; any other Group refuses it
-        // before dispatch, as the TypeScript and Python SDKs do.
+        // before dispatch, as the TypeScript and Python SDKs do. In a Group that
+        // streams, a member whose own operation binds no streaming contract is
+        // refused alone, so the walk passes over it to a member that streams.
         if request["stream"] == true && !supports("streaming.lifecycle") {
+            if target.group["capabilities"]
+                .as_array()
+                .is_some_and(|capabilities| {
+                    capabilities
+                        .iter()
+                        .any(|value| value == "streaming.lifecycle")
+                })
+            {
+                return Err(RouterError::FidelityError(
+                    tokedex_core::errors::mark_candidate_local_refusal(
+                        tokedex_core::errors::FidelityError::new(
+                            vec![FidelityIssue {
+                                code: Some("streaming-lifecycle-unsupported".into()),
+                                ..tokedex_core::ir::unsupported(
+                                    "$.stream",
+                                    "streaming.lifecycle",
+                                    None,
+                                )
+                            }],
+                            tokedex_core::errors::FidelityPhase::Request,
+                        ),
+                    ),
+                )
+                .into());
+            }
             return Err(gateway(
                 GatewayErrorKind::UnsupportedRequest,
                 &format!(
@@ -1893,6 +1893,61 @@ mod tests {
             prepare(&request, &target).is_err(),
             "Group permission alone cannot approve a member"
         );
+    }
+
+    #[test]
+    fn a_chat_member_that_honours_a_forced_choice_only_with_a_loss_is_refused_it() {
+        let engine = CompiledEngine::new(Default::default()).unwrap();
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../conformance/sdk-runtime/generic-authority.v1.json"
+        ))
+        .unwrap();
+        let mut target = Target {
+            deployment: fixture["deployments"][0].clone(),
+            group: fixture["deploymentGroups"][0].clone(),
+            custom: None,
+            fallback_path: vec![],
+            ranked_effort: Default::default(),
+        };
+        let tools = json!([{"type":"function","name":"lookup","parameters":{"type":"object"}}]);
+        let forced = [
+            json!("required"),
+            json!({"type":"function","name":"lookup"}),
+        ];
+        let prepare = |target: &Target, choice: &Value, fidelity: &str| {
+            let request = json!({"model":"invented","input":"Look it up.","fidelity":fidelity,
+                "tools":tools,"toolChoice":choice});
+            engine.prepare_member_request(&request, target, false, false)
+        };
+        for choice in &forced {
+            prepare(&target, choice, "strict").expect("a member honouring the choice serves it");
+        }
+        // The Group binds only what its one member does, so nothing stricter
+        // than the member's own loss holds it to the choice.
+        for operation in [
+            &mut target.group["operation"],
+            &mut target.deployment["operations"][0],
+        ] {
+            for binding in operation["effectiveBehaviorBindings"]
+                .as_array_mut()
+                .unwrap()
+            {
+                if matches!(
+                    binding["behaviorContractId"].as_str(),
+                    Some("chat.tools.required-choice" | "chat.tools.named-function-choice")
+                ) {
+                    binding["parameterBindings"][0]["parameterDomainId"] =
+                        json!("domain.control.honoring.loss-required.v1");
+                }
+            }
+        }
+        for choice in &forced {
+            for fidelity in ["strict", "best_effort"] {
+                let error = prepare(&target, choice, fidelity)
+                    .expect_err("no reviewed loss stands in for a forced tool choice");
+                assert!(format!("{error:?}").contains("$.toolChoice"), "{error:?}");
+            }
+        }
     }
 
     #[test]

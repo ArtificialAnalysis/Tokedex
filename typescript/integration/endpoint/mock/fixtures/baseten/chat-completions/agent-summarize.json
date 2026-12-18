@@ -29,7 +29,10 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -147,6 +150,45 @@
       "request_parameters": {},
       "status": 200
     },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "## Conversation Summary\n\n1. **Task Overview**\n   - Use `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`.\n   - After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason and `paths: []`.\n   - The command changes no files.\n\n2. **Progress Made**\n   - Called `exec_command` once with exactly: `printf AA_MATRIX_TOOL_731`.\n   - Output received: `AA_MATRIX_TOOL_731`.\n   - No files were created or modified.\n\n3. **Current State**\n   - Required shell command has been successfully executed.\n   - Only the `finish` tool call remains.\n\n4. **Next Steps**\n   - Call the `finish` tool.\n   - Include `AA_MATRIX_TOOL_731` in the finish reason.\n   - Pass an empty paths array: `[]`.\n   - Do not call `exec_command` again.\n\n5. **Important Context**\n   - The instruction requires exactly one `exec_command` invocation; that requirement has already been satisfied.\n   - The finish reason should mention the successful execution/output.",
+              "reasoning_content": "We need respond with summary, no tools. Must note task: use exec_command exactly once with printf AA_MATRIX_TOOL_731, then after output call finish with AA_MATRIX_TOOL_731 in reason and empty paths. We already executed exactly once and got output. Next step only finish tool, no more exec_command. Provide concise summary maybe in plain text. Then user says do not use any tools. This is a context compaction summary. So respond summary only. Ensure not accidentally call finish yet because user asked summary no tools. Could mention remaining action is finish. Need probably say progress: command used once, output matched. No files changed. Next: call finish with reason including token, paths []. Important constraint don't call exec_command again. Do that.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_7fddd9993a56345e",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": 0,
+            "audio_tokens": 0,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0,
+            "image_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
     "meta-models/muse-spark-open": {
       "body": {
         "choices": [
@@ -183,7 +225,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "moonshotai/Kimi-K3.1-Pro": {
@@ -251,11 +295,16 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "reflection/Beam-1.0": {
@@ -284,7 +333,10 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -364,7 +416,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "zai-org/GLM-5.3-Flash": {
@@ -395,11 +449,16 @@
             "rejected_prediction_tokens": 0
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": 0, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": 0,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     }
   },

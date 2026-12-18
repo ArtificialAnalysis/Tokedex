@@ -1,12 +1,17 @@
-import { promises as fs } from "node:fs";
+import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
-import { normalizeHref } from "./nav";
+import { SITE_VERSION, normalizeHref } from "./nav";
 import { isPublishedMarkdown } from "./publication.mjs";
 import { expandExampleModels, readExampleModels } from "./example-models.mjs";
 
 export const CONTENT_DIR = path.join(process.cwd(), "content");
 const EXAMPLE_MODELS = readExampleModels(process.cwd());
+
+/** Only an exported tree has a release manifest and a published version pin. */
+export function docsVersion(docsDir = process.cwd()): string {
+  return existsSync(path.join(docsDir, "..", "release.json")) ? SITE_VERSION : "dev";
+}
 
 /** A page's Markdown with its `{{models.<key>}}` values filled in. */
 export async function readContent(file: string): Promise<string> {

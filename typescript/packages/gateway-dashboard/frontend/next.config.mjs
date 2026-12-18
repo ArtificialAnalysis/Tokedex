@@ -1,6 +1,8 @@
 // Build-time only. The standalone gateway serves out/; no Next server ships.
 export default {
   output: 'export',
+  // A release retry must reproduce the published gateway archive.
+  generateBuildId: () => process.env.TOKEDEX_DASHBOARD_BUILD_ID ?? null,
   trailingSlash: true,
   poweredByHeader: false,
   images: { unoptimized: true },

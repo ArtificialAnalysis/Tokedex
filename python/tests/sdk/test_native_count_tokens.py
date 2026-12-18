@@ -203,17 +203,18 @@ def test_context_fit_stably_partitions_text_at_the_canonical_budget_boundary() -
 @pytest.mark.parametrize("unavailable", [False, True])
 async def test_count_reports_the_same_refused_budget_pair_as_generation(unavailable: bool) -> None:
     compiled = load_runtime()["compiled"]
+    # Other hosts of the model may accept the pair, so the calls are pinned to one that refuses it.
     paired = {
-        d["deploymentId"]
+        d["deploymentId"]: d["providerId"]
         for d in compiled["deployments"]
         if d.get("native", {}).get("messagesWire", {}).get("budgetWithEffort") == "refused"
     }
-    model = next(
-        row["publicModelId"]
+    model, provider = next(
+        (row["publicModelId"], paired[deployment_id])
         for row in compiled["deploymentGroups"]
-        if row["enabled"]
-        and row["clientDialectId"] == "anthropic.messages"
-        and set(row["deploymentIds"]) <= paired
+        if row["enabled"] and row["clientDialectId"] == "anthropic.messages"
+        for deployment_id in row["deploymentIds"]
+        if deployment_id in paired
     )
     calls: list[dict[str, Any]] = []
     decisions: list[FidelityDecision] = []
@@ -242,6 +243,7 @@ async def test_count_reports_the_same_refused_budget_pair_as_generation(unavaila
         "max_tokens": 8192,
         "thinking": {"type": "enabled", "budget_tokens": 2048},
         "output_config": {"effort": "low"},
+        "providers": [provider],
         "on_fidelity_decision": decisions.append,
     }
     async with (

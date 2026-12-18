@@ -10,6 +10,7 @@ import math
 import re
 import time
 from collections.abc import Callable, Mapping
+from contextlib import aclosing
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
@@ -136,7 +137,7 @@ def _assertion(material: str, profile: Mapping[str, Any], issued: int) -> str:
 
 # What a refused answer's own documented error said, where its exchange reads one:
 # `temporarily-unavailable` is an OAuth `error` of `temporarily_unavailable` (RFC 6749 section 5.2).
-_CODE_MESSAGES = {"temporarily-unavailable": "temporarily unavailable"}
+_CODE_MESSAGES = {"throttled": "throttled", "temporarily-unavailable": "temporarily unavailable"}
 
 
 class CredentialExchangeError(Exception):
@@ -173,7 +174,9 @@ def exchange_failure(reason: str, code: str | None = None) -> RouterError:
         return NetworkError(NetworkErrorData(subkind="Other", **base))
     # A refusal whose own documented error says the issuer is briefly unavailable is transient,
     # whatever its status.
-    if failure.code == "temporarily-unavailable":
+    if failure.code == "throttled":
+        data = ProviderErrorData(subkind="RateLimit", **base)
+    elif failure.code == "temporarily-unavailable":
         data = ProviderErrorData(subkind="ServiceUnavailable", **base)
     # An identity source that yields no usable token leaves the credential unusable, as a
     # refused one does.
@@ -398,14 +401,18 @@ async def post_token_request(
     refused: int | None = None
     try:
         async with asyncio.timeout(timeout):
-            async with client.stream(
+            # The issuer receives only the reviewed request, never a borrowed
+            # client's headers, query parameters, cookies or auth flow.
+            request = httpx2.Request(
                 "POST",
                 url,
                 headers=dict(headers),
                 data=None if data is None else dict(data),
                 content=content,
-                follow_redirects=False,
-                timeout=timeout,
+                extensions={"timeout": httpx2.Timeout(timeout).as_dict()},
+            )
+            async with aclosing(
+                await client.send(request, stream=True, auth=None, follow_redirects=False)
             ) as response:
                 if 300 <= response.status_code < 400:
                     raise CredentialExchangeError("redirect")

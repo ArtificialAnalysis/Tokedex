@@ -213,6 +213,19 @@ function routingCases(): RoutingCases {
   lone('a lone member\'s HTTP 402 billing error', anthropicHttp(402, 'billing_error', 'Your credit balance is too low'), 502, 'BadRequest');
   lone('a lone member\'s timeout error event is answered as its HTTP 504 would be', anthropicError('timeout_error', 'Request timed out'), 503, 'ServerError');
   lone('a lone member\'s HTTP 504 timeout error', anthropicHttp(504, 'timeout_error', 'Request timed out'), 503, 'ServerError');
+  // A member that serves the model only buffered binds no streaming contract: a stream passes over it to a
+  // member that streams, as the walk cases above do, and a stream pinned to it is refused before dispatch.
+  const streamsOn = (g: any, d: any): boolean => d.operations.find((op: any) => op.operationId === g.operation.operationId)
+    ?.effectiveBehaviorBindings.some((binding: any) => /\.streaming\.v\d+$/u.test(binding.behaviorContractId)) === true;
+  // Nothing is dispatched, so a sibling that needs a tenant slot doesn't rule the Group out as it does in `available`.
+  const partlyBuffered = compiled.deploymentGroups.find((g: any) => g.enabled && g.addressable !== false && g.clientDialectId === messages
+    && g.operation.providerDialectId === messages && hosts(g).some((d) => streamsOn(g, d)) && hosts(g).some((d) => !streamsOn(g, d)));
+  assert.ok(partlyBuffered, 'a Messages Group with a member that streams and one that serves the model only buffered');
+  retained.add(partlyBuffered.groupId);
+  const bufferedOnly = hosts(partlyBuffered).find((d) => !streamsOn(partlyBuffered, d));
+  scenario('a stream pinned to a member that serves the model only buffered is refused before dispatch', {
+    ...streamOf(partlyBuffered.publicModelId), providers: [bufferedOnly.providerId], nativeHeaders: { 'x-tokedex-provider': bufferedOnly.providerId }, fixtures: [],
+  }, false, []);
   const responsesHosted = select(responses, (g) => g.operation.providerDialectId === responses && g.routing.whenUnavailableGroupId === undefined);
   const responsesAlone = alias(responsesHosted, 'responses-stream-error-alone', { maxTotalNativeAttempts: 1 });
   for (const [label, store] of [['', false], [' with store left out', undefined], [' with store true', true]] as const) {
@@ -571,8 +584,10 @@ function policyCases(): PolicyCases {
   ];
   for (const [fact, value] of facts) {
     const [lower, higher] = [...pair].sort((left, right) => value(left.variant) - value(right.variant));
-    const missing = direct.find((group: any) => !pair.some((row: any) => row.group.canonicalModelId === group.canonicalModelId));
-    assert.ok(missing);
+    // Listed without a ranking variant, so it never ranks or dispatches, however many hosts serve it.
+    const missing = groups.find((group: any) => group.operation.providerDialectId === POLICY_DIALECT
+      && !pair.some((row: any) => row.group.canonicalModelId === group.canonicalModelId));
+    assert.ok(missing, 'a third native Messages model');
     const model = add(fact, [member(missing), ...[lower, higher].map(({ group, variant }: any) => member(group, { rankingVariantId: variant.variantId }))], {
       facts: { [fact]: { metric: modelMetadata.qualityMetric } },
       pipeline: [{ filter: { [fact]: { '>=': value(lower.variant) } } }, { sort: [{ [fact]: 'desc' }] }],

@@ -1,5 +1,5 @@
-// An invented catalogue in the shape builds before ordered routing stored:
-// its multi-host Groups route least-busy, sealed as those builds sealed it.
+// Invented catalogues in shapes earlier builds stored and this build retired,
+// sealed as those builds sealed them.
 import assert from 'node:assert/strict';
 import { sealArtifact, TenantConfigurationSchema } from '@tokedex/provider-configuration';
 import type { CompiledGatewayAuthoring } from '../compiled/authoring.js';
@@ -34,4 +34,59 @@ export function leastBusyAuthoring(current: CompiledGatewayAuthoring, cooldown: 
     modelGroupStrategyRegistry: sealArtifact('model-group-strategy-registry-snapshot.v1', unseal(modelGroups) as never),
   } as unknown as CompiledGatewayAuthoring;
   return { authoring, leastBusy };
+}
+
+const FORWARDED_CHOICES = [
+  ['forward-unhonoured-named-choice', 'operational.named-tool-choice', 'provider.degradation.tools.named_choice_unhonoured'],
+  ['forward-unhonoured-required-choice', 'operational.required-tool-choice', 'provider.degradation.tools.required_choice_unhonoured'],
+] as const;
+
+/**
+ * An invented catalogue as builds before forced-choice refusal stored it: one
+ * Chat deployment's policy approves forwarding a required or named tool choice
+ * its model does not honour. `reportCode` replaces the rules' report code.
+ */
+export function forwardedForcedChoiceAuthoring(current: CompiledGatewayAuthoring, reportCode?: string) {
+  type Json = Record<string, unknown>;
+  type Routed = Json & { endpointId: string; routes: (Json & { operationId: string; degradationIds: string[] })[] };
+  const unseal = ({ revision: _revision, contentDigest: _digest, ...body }: Json) => body;
+  const catalogue = structuredClone(current.catalogue) as Json & { endpoints: Routed[] };
+  const tenant = structuredClone(current.tenantConfiguration) as Json & {
+    fidelityPolicies: (Json & { policyId: string; operationApprovals: (Json & { operationId: string; clientDialectId: string; approvedDegradationIds: string[] })[] })[];
+    deployments: (Json & { deploymentId: string; endpointId: string; fidelityPolicyId: string })[];
+    deploymentGroups: (Json & { groupId: string; clientDialectId: string; deploymentIds: string[] })[];
+  };
+  const adapter = structuredClone(current.adapterRegistry) as Json & { manifests: (Json & { adapterId: string; operations: (Json & { operationId: string; degradationRules: Json[] })[] })[] };
+  const behaviour = structuredClone(current.behaviorContractRegistry) as Json & { upstreamCapabilities: (Routed & { adapterManifestRef: { adapterId: string } })[] };
+  const projection = structuredClone(current.projectionContractRegistry) as Json & { contracts: (Json & { clientDialectId: string; fidelityCeiling: Json & { allowedDegradationIds: string[] } })[] };
+  const ids = FORWARDED_CHOICES.map(([id]) => id);
+  const chat = (approval: { operationId: string; clientDialectId: string }) => approval.operationId === 'chat.completions' && approval.clientDialectId === 'openai.chat-completions';
+  const deployment = tenant.deployments.find((candidate) => tenant.fidelityPolicies.find((policy) => policy.policyId === candidate.fidelityPolicyId)
+    ?.operationApprovals.some(chat) && tenant.deploymentGroups.some((group) => group.clientDialectId === 'openai.chat-completions' && group.deploymentIds.includes(candidate.deploymentId)));
+  assert.ok(deployment !== undefined, 'the invented catalogue needs a Chat deployment with a best-effort Chat approval');
+  const policy = tenant.fidelityPolicies.find((candidate) => candidate.policyId === deployment.fidelityPolicyId)!;
+  policy.operationApprovals.find(chat)!.approvedDegradationIds.push(...ids);
+  const capability = behaviour.upstreamCapabilities.find((entry) => entry.endpointId === deployment.endpointId)!;
+  for (const routed of [capability, catalogue.endpoints.find((entry) => entry.endpointId === deployment.endpointId)!]) {
+    for (const route of routed.routes) if (route.operationId === 'chat.completions') route.degradationIds.push(...ids);
+  }
+  const operation = adapter.manifests.find((manifest) => manifest.adapterId === capability.adapterManifestRef.adapterId)!
+    .operations.find((entry) => entry.operationId === 'chat.completions')!;
+  operation.degradationRules.push(...FORWARDED_CHOICES.map(([degradationId, semanticFeatureId, code]) => ({
+    action: 'forward_unhonoured', degradationId, operationId: 'chat.completions',
+    resultContract: { kind: 'reported-degradation', reportCode: reportCode ?? code }, semanticClass: 'operational',
+    when: { canonicalPath: '$.toolChoice', semanticFeatureId },
+  })));
+  for (const contract of projection.contracts) if (contract.clientDialectId === 'openai.chat-completions') contract.fidelityCeiling.allowedDegradationIds.push(...ids);
+  const forwarding = new Set(tenant.deployments.filter((entry) => entry.fidelityPolicyId === policy.policyId).map((entry) => entry.deploymentId));
+  const groups = tenant.deploymentGroups.filter((group) => group.clientDialectId === 'openai.chat-completions' && group.deploymentIds.some((id) => forwarding.has(id)))
+    .map((group) => group.groupId);
+  const authoring = { ...current,
+    catalogue: sealArtifact('catalogue.v1', unseal(catalogue) as never),
+    tenantConfiguration: sealArtifact('tenant-configuration.v1', unseal(tenant) as never),
+    adapterRegistry: sealArtifact('adapter-registry-snapshot.v1', unseal(adapter) as never),
+    behaviorContractRegistry: sealArtifact('behavior-contract-registry-snapshot.v1', unseal(behaviour) as never),
+    projectionContractRegistry: sealArtifact('projection-contract-registry-snapshot.v1', unseal(projection) as never),
+  } as unknown as CompiledGatewayAuthoring;
+  return { authoring, groups };
 }

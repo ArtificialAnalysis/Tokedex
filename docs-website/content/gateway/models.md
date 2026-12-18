@@ -580,7 +580,9 @@ Without the header, most models allow some approximations by default. Models on 
 | `x-tokedex-fidelity-policy` | The policy the gateway applied |
 | `x-tokedex-fidelity-v1` | Sent when you ask for `best_effort` or the gateway changed the request: a JSON report in which `fidelity` is `native` when the model received the request as sent, and each entry in `degradations` names a field the gateway dropped or approximated |
 
-Some changes require explicit `best_effort`. These include dropping another model's reasoning from history (such as thinking blocks or Gemini thought signatures), dropping unsupported stop sequences, turning off reasoning for a required or named `tool_choice` on models that cannot combine both, and mapping a thinking budget to the nearest effort level.
+Some changes require explicit `best_effort`. These include dropping another model's reasoning from history (such as thinking blocks or Gemini thought signatures), turning off reasoning for a required or named `tool_choice` on models that cannot combine both, and mapping a thinking budget to the nearest effort level.
+
+A required or named `tool_choice` is never relaxed, even under `best_effort`. The gateway skips a provider whose model might answer in text instead of making the call you required, including on fallback. If none is left, it returns `422` `unsupported` before contacting a provider.
 
 ## Check web search support
 
@@ -588,13 +590,19 @@ Tokedex keeps the web search you request or returns an error before contacting a
 
 Use `strict` when you need the exact search behaviour you requested. With `best_effort`, the gateway can use a provider's own search and reports `provider.degradation.hosted_web_search_translated` in `x-tokedex-fidelity-v1`. It checks each fallback separately and leaves functions that your client runs under your control. Live queries can reach the public web and incur fees.
 
+Check three things separately after the final response arrives.
+
+1. **Execution.** Look for a completed search action or a successful search result on your API. A correct answer or the model's account of how it answered can be misleading.
+2. **Sources.** Check which URLs the provider returned. A search can complete with an empty or missing source list.
+3. **Citations.** Look for an annotation linking a passage to a source. A URL in prose alone gives you a link to check. Open the page and verify the claim.
+
 For Qwen4 35B A3B on Alibaba, send `x-tokedex-fidelity-policy: best_effort` explicitly and use automatic tool selection. The gateway refuses search in `strict` mode or when you omit the header. Alibaba can return source URLs without inline citations. The gateway rejects domain filters and a forced search on this route.
 
 :::when client=openai,curl,tokedex
 
-On **OpenAI Responses**, the gateway can translate `web_search` or `web_search_preview` with automatic tool selection and no extra options. For `web_search`, setting `external_web_access: true` and leaving it out both request live search. Check for a completed `web_search_call` with a search action.
+On **OpenAI Responses**, the gateway can translate `web_search` or `web_search_preview` with automatic tool selection and no extra options. For `web_search`, setting `external_web_access: true` and leaving it out both request live search. Check for a completed `web_search_call` with a search action. Look for URLs in `action.sources` and inline citations in the output text’s `annotations`.
 
-When you stream GLM 5.3 Flash on DigitalOcean, you can receive an answer without confirmation that the search completed. If you need to verify the search, set `stream: false` and check for a completed `web_search_call` and a source URL. A finished response alone does not prove that the model searched.
+When you stream GLM 5.3 Flash on DigitalOcean, you can receive an answer without confirmation that the search completed. If you need to verify the search, set `stream: false` and check for a completed `web_search_call`. Even a buffered search can omit structured sources and citations. A finished response alone does not prove that the model searched.
 
 **Use `strict` if search must stay within a cache.** A provider that supports cached search receives `external_web_access: false`. Under `best_effort`, including a model's default, a provider can use live search for an automatic `web_search` with this flag (`cached_search_as_live_search`). The router keeps its normal ranking among compatible providers. The gateway never translates cached preview search to live search.
 

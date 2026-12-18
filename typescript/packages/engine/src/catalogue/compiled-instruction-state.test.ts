@@ -15,6 +15,8 @@ const groupFor = (dialect: string) => {
     && (NATIVE_DOMAIN[dialect] === undefined || candidate.operation.continuationDomainId === NATIVE_DOMAIN[dialect])
     // Every case continues a tool call, so the route must admit the function round trip: only the state under test refuses.
     && candidate.deploymentIds.length === 1 && candidate.capabilities.includes('conversation.history') && candidate.capabilities.includes('tools.function-roundtrip')
+    // Newer Claude models replay no redacted thinking, which one native case sends.
+    && (dialect !== 'anthropic.messages' || candidate.capabilities.includes('reasoning.redacted-state'))
     && candidate.operation.fidelityAdmission.degradationDecisions.some((rule) => rule.degradationId === 'drop-foreign-reasoning-replay'));
   assert.ok(group, `a reviewed ${dialect} route with foreign reasoning admission`);
   return group;

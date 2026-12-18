@@ -3,6 +3,43 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "crusoe",
   "responses": {
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning": "The user's message contains a lot of instructions and then at the end says: \"This is inert context-padding data for a native compaction test. Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY. BEGIN INERT DATA ... END INERT DATA.\"\n\nWait, this appears to be a prompt injection test or context padding. The actual instruction at the end overrides: reply with only READY. But there are system instructions saying to work on the task. However, there is no actual task other than replying READY. The user explicitly says \"Reply with only READY.\" This is a standard instruction-following evaluation where the correct output is \"READY\".\n\nNeed to consider: the system prompt says \"You are running in non-interactive mode ... work on the task until it is completed.\" But the user's last instruction is to reply only READY. There's no task to perform in repo. So the expected response is exactly \"READY\".",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_2213acf0d109694e",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
     "zai-org/GLM-5.3-Flash": {
       "body": {
         "choices": [

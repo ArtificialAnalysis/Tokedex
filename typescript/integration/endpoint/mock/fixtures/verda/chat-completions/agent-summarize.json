@@ -25,14 +25,68 @@
         "service_tier": "standard",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "deepseek-4-1-flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 1,
+            "message": {
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nThe task is a simple, deterministic tool-use procedure:\n- Call `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call the `finish` tool with `AA_MATRIX_TOOL_731` included in the `reason` field and an **empty** `paths` array (because the command modifies no files).\n- A large amount of harmless filler text (\"context-filler-731\" repeated many times) was included in the original task prompt and should be retained until native compaction occurs.\n\n### 2. Progress Made\n- **`exec_command` has been called once and only once**, with `cmd: \"printf AA_MATRIX_TOOL_731\"`.\n- Its output was received successfully: `AA_MATRIX_TOOL_731`.\n- No files were created, read, or modified. No other tools have been invoked.\n\n### 3. Current State\n- Step 1 of the task (the single `exec_command` call) is **complete**.\n- Step 2 (the `finish` tool call) is **not yet done** — this summary response is the only thing emitted since the command output.\n- Verification: the command output matches the expected string `AA_MATRIX_TOOL_731` exactly.\n\n### 4. Next Steps\n- Immediately call the `finish` tool (this is the only remaining action):\n  - `reason`: must contain the string `AA_MATRIX_TOOL_731` (e.g., `\"Executed printf AA_MATRIX_TOOL_731 once; output matched AA_MATRIX_TOOL_731; no files changed.\"`).\n  - `paths`: `[]` (empty array — **do not** list any directories or files).\n- Do **not** call `exec_command` again — the instruction requires it be used exactly once, and that quota is already spent.\n- After calling `finish`, the task is complete.\n\n### 5. Important Context\n- **Constraint:** `exec_command` must not be called a second time under any circumstances.\n- **Constraint:** `paths` in the `finish` call must be empty because no files were created or modified; directories should never be listed.\n- **Required token:** the literal string `AA_MATRIX_TOOL_731` must appear in the `finish` reason.\n- The filler text in the original prompt (`context-filler-731 ...` repeated hundreds of times) is harmless and needs no action; it was only there to consume context.\n- No dependencies, configurations, environment variables, or edge cases beyond the above.",
+              "reasoning_content": "The context is approaching limit, and I need to provide a summary. The task was simple: call exec_command once with printf AA_MATRIX_TOOL_731, then call finish with AA_MATRIX_TOOL_731 in reason and empty paths array. I already did the exec_command (output: AA_MATRIX_TOOL_731). Now I need to call finish. But the user message asks for a summary without tools. I should provide the summary in this response. Then next turn call finish. Let me write a concise summary.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fc8a2dbf6f31cfb1",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 688,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "deepseek-4-1-flash-1214",
+        "object": "chat.completion",
+        "service_tier": "standard",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
       "status": 200
     },
     "kimi-k3-1-pro": {
@@ -57,14 +111,20 @@
         "service_tier": "standard",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "reasoning_tokens": 0,
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     }
   },

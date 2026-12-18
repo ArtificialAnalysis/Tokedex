@@ -25,12 +25,12 @@ test -n "$volume" &&
   docker stop "$container" &&
   docker run --rm --network none -v "$volume:/source:ro" alpine:3.20 \
     tar -czf - -C /source . > tokedex-backup/state.tgz &&
-  docker start "$container"
+  if docker inspect "$container" >/dev/null 2>&1; then docker start "$container"; fi
 ```
 
-Use this for a gateway with local storage started by the [Docker image quickstart](https://hub.docker.com/r/tokedex/gateway) or [Docker Compose quickstart](/gateway/quickstart). With Compose, run `docker compose ps --all -q gateway` from the project directory and use that container ID for `container`. The command discovers the actual volume name, including any Compose project prefix.
+Run this while the quickstart gateway is running. With `--rm`, stopping the gateway removes its container. After the backup, repeat the same launch command to start it again. A retained container restarts automatically after a successful backup. If the backup fails, restart the gateway and retry with a fresh backup directory.
 
-The gateway restarts when the archive succeeds. If the backup fails after the container stops, run `docker start "$container"` to bring it back, then retry with a fresh backup directory.
+With Compose, run `docker compose ps --all -q gateway` from the project directory and use that container ID for `container`. The command discovers the actual volume name, including any Compose project prefix.
 
 ### Back up Postgres and Redis
 
@@ -169,7 +169,7 @@ docker volume create tokedex-data-restore &&
   docker run --rm -i --network none -v tokedex-data-restore:/state alpine:3.20 \
     sh -c 'test -z "$(ls -A /state)" && tar -xzpf - -C /state' \
     < tokedex-backup/state.tgz &&
-  docker run -d --name tokedex-gateway-restore \
+  docker run -d --name tokedex-gateway-restore -e PRODUCTION=1 \
     -p 127.0.0.1:4001:4000 \
     -v tokedex-data-restore:/home/node/.tokedex \
     "$(cat tokedex-backup/image-id)"

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/gmi/gmi-messages-zai-org-glm-5-4-default/messages-stream",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > gmi-messages--zai-org/GLM-5.4--default messages.stream",
+  "authority": "catalogue-gmi",
+  "credentials": {
+    "GMI_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.stream",
+      "body": {
+        "model": "sdk-qualification-6cfd275f9553cd2b23e48c01c3174645",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0,
+    "status": 422
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

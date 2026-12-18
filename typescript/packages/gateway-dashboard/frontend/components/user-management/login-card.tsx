@@ -59,7 +59,11 @@ function MasterKeyTip({ id }: { id: string }) {
     <Tip id={id} toggle={<><span className="info-icon" aria-hidden="true">i</span>Where do I find it?</>}>
       <ul>
         <li>
-          <strong>Quick start</strong> (Docker with <code>docker compose up --no-build</code> or Node with <code>pnpm start</code>):
+          <strong>Local gateway</strong> (<code>tdx gateway run</code> or <code>npx @tokedex/cli gateway run</code>):
+          read <code>~/.tokedex/master-key</code> privately. For <code>--docker</code> or the Docker image quickstart, run <code>docker exec tokedex-gateway cat /home/node/.tokedex/master-key</code> in a private terminal.
+        </li>
+        <li>
+          <strong>From a checkout</strong> (Docker with <code>docker compose up --no-build</code> or Node with <code>pnpm start</code>):
           <ul>
             <li>Printed in the terminal you ran it in, once the gateway is up.</li>
             <li>For Node, it is also copied to your clipboard when a clipboard tool is available.</li>

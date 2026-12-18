@@ -5,11 +5,13 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { isInvokedAsMain } from "./invoked-as-main.mjs";
+import { fileURLToPath } from "node:url";
 import { packSdkDependencies } from "./pack-sdk-dependencies.mjs";
 
 const registry = "https://registry.npmjs.org/";
 const cliPackage = "@tokedex/cli";
-const releaseRoots = ["@tokedex/sdk", cliPackage];
+const gatewayPackage = "@tokedex/gateway";
+const releaseRoots = ["@tokedex/sdk", gatewayPackage, cliPackage];
 const npmAccess = "public";
 
 export function matchesPublishedIntegrity(artifact, publishedIntegrity) {
@@ -48,6 +50,20 @@ export async function prepareRelease(tag, directory, { generatedInputRoot } = {}
   // Native SDK release jobs import releaseVersion without installing TypeScript dependencies.
   const { assertReleaseArchive } = await import("../packages/cli/scripts/release-boundary.ts");
   assertReleaseArchive(join(artifactRoot, cli.file));
+  // The gateway inlines its workspace graph and ships the dashboard and
+  // notices. Only its isolated packer can build that executable.
+  execFileSync("corepack", ["pnpm", "--filter", gatewayPackage, "run", "package:tarball", "--",
+    "--pack-destination", artifactRoot, "--version", release.version], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)), stdio: "inherit",
+  });
+  const file = `tokedex-gateway-${release.version}.tgz`;
+  const archive = join(artifactRoot, file);
+  // Keep the gateway compressed. Its inlined catalogue is much larger than the CLI.
+  manifest.roots = releaseRoots;
+  manifest.packages.splice(-1, 0, {
+    name: gatewayPackage, version: release.version, file,
+    sha256: createHash("sha256").update(readFileSync(archive)).digest("hex"),
+  });
   manifest.release = { tag, ...release, commit: process.env.GITHUB_SHA ?? null };
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
@@ -60,7 +76,7 @@ export function readRelease(directory) {
   if (manifest.schema !== "tokedex.sdk-package-set/v1" ||
       JSON.stringify(manifest.roots) !== JSON.stringify(releaseRoots) ||
       !Array.isArray(manifest.packages) || !manifest.packages.length) {
-    throw new Error("Expected a package family rooted at @tokedex/sdk and @tokedex/cli");
+    throw new Error("Expected a package family rooted at @tokedex/sdk, @tokedex/gateway and @tokedex/cli");
   }
   const tag = manifest.release?.tag;
   const { version, distTag } = releaseVersion(tag);
@@ -88,6 +104,11 @@ export function readRelease(directory) {
     if (packed.name !== artifact.name || packed.version !== version || packed.private) {
       throw new Error(`Tarball identity or publishability mismatch for ${artifact.name}`);
     }
+    if (artifact.name === gatewayPackage) {
+      const stamp = JSON.parse(execFileSync("tar", ["-xzOf", filename, "package/dist/release.json"]));
+      if (stamp.version !== version || packed.bin?.["tokedex-gateway"] !== "./dist/cli.js" ||
+          packed.scripts || packed.devDependencies || packed.main || !packed.exports || Object.keys(packed.exports).length) throw new Error("Expected the staged gateway executable");
+    }
     for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
       for (const [name, dependencyVersion] of Object.entries(packed[field] ?? {})) {
         if (typeof dependencyVersion !== "string" || dependencyVersion.startsWith("workspace:")) {
@@ -104,8 +125,8 @@ export function readRelease(directory) {
       integrity: `sha512-${createHash("sha512").update(bytes).digest("base64")}`,
     });
   }
-  if (!packages.has("@tokedex/sdk") || [...packages.keys()].at(-1) !== cliPackage) {
-    throw new Error("Expected the SDK facade and a final CLI release artifact");
+  if (!packages.has("@tokedex/sdk") || !packages.has(gatewayPackage) || [...packages.keys()].at(-1) !== cliPackage) {
+    throw new Error("Expected the SDK facade, gateway and a final CLI release artifact");
   }
   return { root, manifest, packages: [...packages.values()] };
 }

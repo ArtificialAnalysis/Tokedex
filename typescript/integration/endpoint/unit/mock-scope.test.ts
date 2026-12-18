@@ -1435,3 +1435,41 @@ test("a record run that names its hosts loads only their keys, and refuses a hos
     new RegExp(`cells reach no named record host: ${elsewhere.id}$`, "u"),
   );
 });
+
+test("a client that streams every request needs no recording from a member that does not bind streaming", async () => {
+  const shared = await resolveScope("cells", {
+    ...sharedHostScope(),
+    cellIds: [sharedCell("agent-tool-turn", "stirrup-agent")],
+  });
+  // The narrow host's member serves the shared Group buffered only.
+  const authority = structuredClone(shared.authority!);
+  const narrow = authority.deployments.find(
+    (deployment) =>
+      deployment.providerId === NARROW_HOST &&
+      shared.authority!.deploymentGroups.some(
+        (group) =>
+          group.publicModelId === shared.cells[0]!.slug &&
+          group.deploymentIds.includes(deployment.deploymentId),
+      ),
+  )!;
+  for (const operation of narrow.operations ?? [])
+    operation.effectiveBehaviorBindings =
+      operation.effectiveBehaviorBindings.filter(
+        (binding) =>
+          !(authority.behaviorContractDefinitions ?? []).some(
+            (definition) =>
+              definition.behaviorContractId === binding.behaviorContractId &&
+              definition.capabilityId === "streaming.lifecycle",
+          ),
+      );
+  const scope = { ...shared, authority };
+  const providers = (client: string) =>
+    (cellRoute(scope, { ...shared.cells[0]!, client })?.deployments ?? []).map(
+      (deployment) => deployment.providerId,
+    );
+  assert.deepEqual(
+    providers("stirrup-agent").sort(),
+    [NARROW_HOST, WIDE_HOST].sort(),
+  );
+  assert.deepEqual(providers("copilot-cli"), [WIDE_HOST]);
+});

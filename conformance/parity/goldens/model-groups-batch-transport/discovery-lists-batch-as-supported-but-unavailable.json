@@ -20,6 +20,28 @@
           "object": "list",
           "data": [
             {
+              "id": "qwen/qwen4-35b-a3b",
+              "object": "model",
+              "created": 0,
+              "owned_by": "tokedex",
+              "client_dialect_id": "anthropic.messages",
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "unverified",
+                  "available": false,
+                  "unavailableReason": "unverified"
+                }
+              ],
+              "context_window": 1048576,
+              "max_input_tokens": 1048576,
+              "provider_ids": [
+                "alibaba",
+                "deepinfra",
+                "makora"
+              ]
+            },
+            {
               "id": "anthropic/claude-fable-5.1",
               "object": "model",
               "created": 0,
@@ -39,7 +61,7 @@
               ]
             },
             {
-              "id": "anthropic/claude-fable-5.2",
+              "id": "anthropic/claude-haiku-5.5",
               "object": "model",
               "created": 0,
               "owned_by": "tokedex",
@@ -50,25 +72,6 @@
                   "status": "supported",
                   "available": false,
                   "unavailableReason": "batch-configuration-unavailable"
-                }
-              ],
-              "context_window": 1000000,
-              "max_input_tokens": 1000000,
-              "provider_ids": [
-                "anthropic"
-              ]
-            },
-            {
-              "id": "anthropic/claude-haiku-5.5",
-              "object": "model",
-              "created": 0,
-              "owned_by": "tokedex",
-              "client_dialect_id": "anthropic.messages",
-              "native_batch": [
-                {
-                  "operation": "messages",
-                  "status": "supported",
-                  "available": true
                 }
               ],
               "context_window": 1000000,
@@ -366,7 +369,10 @@
               "context_window": 1000000,
               "max_input_tokens": 1000000,
               "provider_ids": [
-                "anthropic"
+                "alibaba",
+                "anthropic",
+                "deepinfra",
+                "makora"
               ]
             },
             {
@@ -379,8 +385,7 @@
                 {
                   "operation": "messages",
                   "status": "supported",
-                  "available": false,
-                  "unavailableReason": "batch-configuration-unavailable"
+                  "available": true
                 }
               ],
               "context_window": 1000000,
@@ -542,7 +547,10 @@
               "context_window": 1000000,
               "max_input_tokens": 1000000,
               "provider_ids": [
-                "anthropic"
+                "alibaba",
+                "anthropic",
+                "deepinfra",
+                "makora"
               ]
             },
             {
@@ -555,8 +563,7 @@
                 {
                   "operation": "messages",
                   "status": "supported",
-                  "available": false,
-                  "unavailableReason": "batch-configuration-unavailable"
+                  "available": true
                 }
               ],
               "context_window": 1000000,
@@ -567,6 +574,26 @@
             }
           ],
           "models": [
+            {
+              "slug": "qwen/qwen4-35b-a3b",
+              "display_name": "qwen/qwen4-35b-a3b",
+              "description": "Tokedex compiled model",
+              "supported_in_api": true,
+              "visibility": "list",
+              "client_dialect_id": "anthropic.messages",
+              "available": true,
+              "native_batch": [
+                {
+                  "operation": "messages",
+                  "status": "unverified",
+                  "available": false,
+                  "unavailableReason": "unverified"
+                }
+              ],
+              "context_window": 1048576,
+              "max_context_window": 1048576,
+              "auto_compact_token_limit": 576716
+            },
             {
               "slug": "anthropic/claude-fable-5.1",
               "display_name": "anthropic/claude-fable-5.1",
@@ -587,26 +614,6 @@
               "auto_compact_token_limit": 550000
             },
             {
-              "slug": "anthropic/claude-fable-5.2",
-              "display_name": "anthropic/claude-fable-5.2",
-              "description": "Tokedex compiled model",
-              "supported_in_api": true,
-              "visibility": "list",
-              "client_dialect_id": "anthropic.messages",
-              "available": true,
-              "native_batch": [
-                {
-                  "operation": "messages",
-                  "status": "supported",
-                  "available": false,
-                  "unavailableReason": "batch-configuration-unavailable"
-                }
-              ],
-              "context_window": 1000000,
-              "max_context_window": 1000000,
-              "auto_compact_token_limit": 550000
-            },
-            {
               "slug": "anthropic/claude-haiku-5.5",
               "display_name": "anthropic/claude-haiku-5.5",
               "description": "Tokedex compiled model",
@@ -618,7 +625,8 @@
                 {
                   "operation": "messages",
                   "status": "supported",
-                  "available": true
+                  "available": false,
+                  "unavailableReason": "batch-configuration-unavailable"
                 }
               ],
               "context_window": 1000000,
@@ -905,8 +913,7 @@
                 {
                   "operation": "messages",
                   "status": "supported",
-                  "available": false,
-                  "unavailableReason": "batch-configuration-unavailable"
+                  "available": true
                 }
               ],
               "context_window": 1000000,
@@ -1072,8 +1079,7 @@
                 {
                   "operation": "messages",
                   "status": "supported",
-                  "available": false,
-                  "unavailableReason": "batch-configuration-unavailable"
+                  "available": true
                 }
               ],
               "context_window": 1000000,
@@ -1089,6 +1095,28 @@
   "outcome": {
     "accepted": true,
     "result": [
+      {
+        "client_dialect_id": "anthropic.messages",
+        "context_window": 1048576,
+        "created": 0,
+        "id": "qwen/qwen4-35b-a3b",
+        "max_input_tokens": 1048576,
+        "native_batch": [
+          {
+            "available": false,
+            "operation": "messages",
+            "status": "unverified",
+            "unavailableReason": "unverified"
+          }
+        ],
+        "object": "model",
+        "owned_by": "tokedex",
+        "provider_ids": [
+          "alibaba",
+          "deepinfra",
+          "makora"
+        ]
+      },
       {
         "client_dialect_id": "anthropic.messages",
         "context_window": 1000000,
@@ -1112,7 +1140,7 @@
         "client_dialect_id": "anthropic.messages",
         "context_window": 1000000,
         "created": 0,
-        "id": "anthropic/claude-fable-5.2",
+        "id": "anthropic/claude-haiku-5.5",
         "max_input_tokens": 1000000,
         "native_batch": [
           {
@@ -1120,25 +1148,6 @@
             "operation": "messages",
             "status": "supported",
             "unavailableReason": "batch-configuration-unavailable"
-          }
-        ],
-        "object": "model",
-        "owned_by": "tokedex",
-        "provider_ids": [
-          "anthropic"
-        ]
-      },
-      {
-        "client_dialect_id": "anthropic.messages",
-        "context_window": 1000000,
-        "created": 0,
-        "id": "anthropic/claude-haiku-5.5",
-        "max_input_tokens": 1000000,
-        "native_batch": [
-          {
-            "available": true,
-            "operation": "messages",
-            "status": "supported"
           }
         ],
         "object": "model",
@@ -1436,7 +1445,10 @@
         "object": "model",
         "owned_by": "tokedex",
         "provider_ids": [
-          "anthropic"
+          "alibaba",
+          "anthropic",
+          "deepinfra",
+          "makora"
         ]
       },
       {
@@ -1447,10 +1459,9 @@
         "max_input_tokens": 1000000,
         "native_batch": [
           {
-            "available": false,
+            "available": true,
             "operation": "messages",
-            "status": "supported",
-            "unavailableReason": "batch-configuration-unavailable"
+            "status": "supported"
           }
         ],
         "object": "model",
@@ -1612,7 +1623,10 @@
         "object": "model",
         "owned_by": "tokedex",
         "provider_ids": [
-          "anthropic"
+          "alibaba",
+          "anthropic",
+          "deepinfra",
+          "makora"
         ]
       },
       {
@@ -1623,10 +1637,9 @@
         "max_input_tokens": 1000000,
         "native_batch": [
           {
-            "available": false,
+            "available": true,
             "operation": "messages",
-            "status": "supported",
-            "unavailableReason": "batch-configuration-unavailable"
+            "status": "supported"
           }
         ],
         "object": "model",
@@ -1637,5 +1650,5 @@
       }
     ]
   },
-  "caseDigest": "0427f2bc3ad3412ff82cf468c88997bf7dba94b5d26b571dc3e686d9baaa5500"
+  "caseDigest": "d37768d03905910554ad8216b8800dcac0a3a9007e27b1e1a864ee3dc14164d9"
 }

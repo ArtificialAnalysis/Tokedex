@@ -299,7 +299,33 @@ def aws_sigv4_signer(
     sensitive.append(secret_access_key)
     if session_token is not None:
         sensitive.append(session_token)
-    key_id = str(access_key_id)
+    return signer_for_key(
+        profile, str(access_key_id), secret_access_key, session_token, sensitive, now
+    )
+
+
+def bedrock_region(origin: str, profile: Mapping[str, Any]) -> str:
+    region = region_of(origin)
+    expected = {
+        "bedrock": {
+            f"https://bedrock-runtime.{region}.amazonaws.com",
+            f"https://bedrock-runtime.{region}.amazonaws.com/openai",
+        },
+        "bedrock-mantle": {f"https://bedrock-mantle.{region}.api.aws"},
+    }
+    if origin not in expected.get(profile["service"], set()):
+        raise _configuration("invalid Bedrock endpoint")
+    return region
+
+
+def signer_for_key(
+    profile: Mapping[str, Any],
+    key_id: str,
+    secret_access_key: str,
+    session_token: str | None,
+    sensitive: list[str],
+    now: Callable[[], datetime] | None = None,
+) -> Signer:
 
     def sign(method: str, url: str, headers: Mapping[str, str], body: bytes) -> dict[str, str]:
         signed, signature = sign_aws_request(

@@ -8,7 +8,7 @@ platforms: [kubernetes, docker, npm]
 
 Move the gateway to a new release with its data intact. Take a [complete backup](/gateway/backup-restore) first: an earlier release cannot always read what a later one wrote, and going back after a database migration needs that backup.
 
-Each release ships its own model catalogue, bringing new models, prices and providers. Before replacing the running gateway, the catalogue check compares the new catalogue with your store, read-only, and reports what the new gateway will do at start-up. On Kubernetes and Docker the running gateway keeps serving during the check; with npm, stop it first because the build replaces its files.
+Each release ships its own model catalogue, bringing new models, prices and providers. Before replacing the running gateway, the catalogue check compares the new catalogue with your store, read-only, and reports what the new gateway will do at start-up. On Kubernetes and Docker the running gateway keeps serving during the check; with npm, stop it first and back up the entire `~/.tokedex` directory securely.
 
 :::when platform=kubernetes
 
@@ -45,6 +45,20 @@ With `persistence.accessMode: ReadWriteOncePod`, only the running gateway can mo
 
 :::when platform=docker
 
+### Docker run or the CLI
+
+For `docker run` or `tdx gateway run --docker`, record the running release and check the replacement against your volume. Replace `<new version>` with the release number. If you used a different volume, substitute its name.
+
+```bash
+docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' tokedex-gateway
+docker pull tokedex/gateway:<new version>
+docker run --rm -v tokedex-gateway-data:/home/node/.tokedex tokedex/gateway:<new version> catalogue check
+```
+
+After the check passes, stop the old gateway with Ctrl+C. Repeat the [quickstart](/gateway/quickstart) with the new tag, or run `npx @tokedex/cli@<new version> gateway run --docker`. Keep the same volume. For an installation with custom settings, pass the same `-e` flags to the check and the gateway.
+
+### Docker Compose
+
 First note your current release and keep it with your backup:
 
 ```bash
@@ -65,20 +79,31 @@ docker compose up -d --no-build --wait gateway
 
 With several replicas on `compose.self-host.yaml`, keep your `--scale` option on `up`. If the check reports database migrations, stop every replica (`docker compose -f compose.self-host.yaml stop gateway`) before `up` so no older replica runs against the migrated database.
 
-For the `docker run` quickstart (without Compose), note the release, pull and check the new image (give the check the same `-e` settings as the gateway), then replace the container with your usual `docker run` command using `tokedex/gateway:<new version>` and the same `-e` flags (such as `TOKEDEX_CATALOGUE_UPGRADE`):
-
-```bash
-docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' tokedex-gateway
-docker pull tokedex/gateway:<new version>
-docker run --rm -v tokedex-data:/home/node/.tokedex tokedex/gateway:<new version> catalogue check
-docker stop tokedex-gateway && docker rm tokedex-gateway
-```
-
-The check's messages print Compose examples; with `docker run`, pass the same environment variables with `-e`.
-
 :::
 
 :::when platform=npm
+
+### With the CLI on Node
+
+Stop `tdx gateway run` and back up `~/.tokedex`. Use the same account and home directory in a trusted, empty directory outside any project, with a trusted `PATH`. Choose an exact [release](https://github.com/ArtificialAnalysis/Tokedex/releases). Run this in Bash and enter its number without the leading `v` when prompted.
+
+```bash
+read -r -p 'Release number: ' version
+```
+
+Use this helper in the same shell for every gateway command below. It runs the matching executable against `~/.tokedex`, ignoring `.env` and inherited settings such as `TOKEDEX_STATE_DIR` and `TOKEDEX_DATABASE_URL`. No checkout is needed.
+
+```bash
+gateway_admin() {
+  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(preview|alpha|beta|rc)\.[0-9]+)?$ ]] || return 1
+  env -i HOME="$HOME" PATH="$PATH" npx --ignore-scripts "@tokedex/gateway@$version" "$@"
+}
+gateway_admin catalogue check
+```
+
+After a successful check, run `npx "@tokedex/cli@${version:?}" gateway run` in another trusted terminal with the same `version` set. Keep this shell for administration. All versions share your state, so restore the backup before reverting after a migration.
+
+### From a source checkout
 
 Stop the gateway, check out the new release tag from [Releases](https://github.com/ArtificialAnalysis/Tokedex/releases), build it and run the catalogue check:
 
@@ -135,7 +160,19 @@ To decline, keep your current release. If the pre-rollout check stopped the upgr
 
 :::when platform=docker,npm
 
-Add the digest to `.env`, check again, and start the new release:
+With `gateway run`, read the review and start the new version. If the log offers a recovery page, open the address it prints, sign in as an Owner and choose **Approve and start** only if you accept the changes. The CLI ignores `.env`.
+
+:::
+
+:::when platform=npm
+
+If the page is unavailable, stop the gateway. In the same [CLI shell](#with-the-cli-on-node), run `gateway_admin catalogue preview --json`. Only if you accept the review, set `digest` to its exact digest and run `gateway_admin catalogue apply --acknowledge "${digest:?}"`. Check again before starting.
+
+:::
+
+:::when platform=docker,npm
+
+For Compose or a source checkout, add the digest to `.env`, check again and start the new release.
 
 ```bash
 TOKEDEX_CATALOGUE_ACKNOWLEDGE=<review digest>
@@ -151,13 +188,13 @@ To decline, stay on your current release. If the check stopped before start-up, 
 
 :::when platform=docker
 
-Pin `TOKEDEX_GATEWAY_IMAGE=tokedex/gateway:<release>` in `.env` and check out your previous release tag again (fetching it as above if needed) so the next `docker compose up` does not start the new image. With `docker run`, keep running your existing container.
+Pin `TOKEDEX_GATEWAY_IMAGE=tokedex/gateway:<release>` in `.env` and check out your previous release tag again (fetching it as above if needed) so the next `docker compose up` does not start the new image. With `docker run` or the CLI, keep running your existing version.
 
 :::
 
 :::when platform=npm
 
-Check out your previous release tag (`git checkout -`), then run `npm install` and `npm start`.
+With the CLI, run the previous pinned version. From source, check out your previous release tag (`git checkout -`), then run `npm install` and `npm start`.
 
 :::
 
@@ -174,6 +211,8 @@ kubectl -n tokedex exec deployment/tokedex -- node /app/dist/cli.js catalogue st
 
 :::when platform=docker
 
+For the quickstart use `docker exec tokedex-gateway node /app/dist/cli.js catalogue status --json` and check `/readyz`. For Compose, run the following commands.
+
 ```bash
 curl -sS http://127.0.0.1:4000/readyz
 docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$(docker compose ps -q gateway | head -n 1)"
@@ -187,8 +226,8 @@ The second command prints the new release. If it still prints the earlier one, c
 :::when platform=npm
 
 ```bash
-curl -sS http://127.0.0.1:4000/readyz
-node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js catalogue status --json
+curl -sS "${TOKEDEX_URL:?Set the address printed at startup}/readyz"
+gateway_admin catalogue status --json
 ```
 
 :::
@@ -213,7 +252,13 @@ Read [Roll back with Helm](/gateway/troubleshooting#roll-back-with-helm) before 
 
 :::when platform=npm
 
-To restore the replaced catalogue with npm, stop the gateway and run the `catalogue status` and `catalogue restore` commands from that guide using `node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js` in place of `docker compose run --rm --no-deps gateway`. Then check out the earlier release tag and run `npm install` and `npm start`.
+If no migration ran, stop the gateway. With the [CLI helper](#with-the-cli-on-node) still set to the release that adopted the catalogue, run `gateway_admin catalogue status --json`. Set `backup` to the report's exact `backup` value and `catalogueHash` to the current stored catalogue's hash. Restore it before restarting the previous pinned CLI release.
+
+```bash
+gateway_admin catalogue restore --backup "${backup:?}" --acknowledge "${catalogueHash:?}"
+```
+
+For a source checkout, use `node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js` in place of `gateway_admin`. Then check out the earlier release tag and run `npm install` and `npm start`.
 
 :::
 
@@ -246,7 +291,7 @@ After an adopted upgrade, the dashboard shows a **The installed catalogue was up
 
 ## Know when a release is out
 
-Once a day, each gateway replica asks GitHub for the newest Tokedex release. When a newer one is out, the dashboard shows organisation Owners and Admins a banner, and its **Help** section names the release for everyone signed in. `tdx doctor` and `tdx auth status` list it under `notices`, and, where `tdx` keeps saved profiles, its other commands print it on stderr at most once a day. The gateway never upgrades itself.
+The local quickstart disables the daily release check. When enabled, each gateway replica asks GitHub once a day for the newest Tokedex release. When a newer one is out, the dashboard shows organisation Owners and Admins a banner, and its **Help** section names the release for everyone signed in. `tdx doctor` and `tdx auth status` list it under `notices`, and, where `tdx` keeps saved profiles, its other commands print it on stderr at most once a day. The gateway never upgrades itself.
 
 The check reads the latest release from `api.github.com`, then that release's catalogue file from `raw.githubusercontent.com`, to say whether its catalogue change needs a check first. It sends nothing about your gateway: GitHub sees only the replica's address. A gateway built from source doesn't check. Without access to GitHub, the gateway shows nothing and logs one line a day.
 

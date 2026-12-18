@@ -16,6 +16,12 @@ for (const grammar of [bash, json, nginx, python, rust, toml, typescript, yaml])
   refractor.register(grammar);
 }
 refractor.alias('json', 'jsonc');
+// Bash's built-in command list omits npx. Match only a command at the start of a line.
+const bashGrammar = refractor.languages.bash;
+if (!bashGrammar) throw new Error('Bash grammar registration failed');
+Object.assign(bashGrammar, {
+  'package-runner': { pattern: /^npx(?=\s)/m, alias: 'function' },
+});
 
 type TokenNode = ReturnType<typeof refractor.highlight>['children'][number];
 

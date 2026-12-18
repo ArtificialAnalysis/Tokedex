@@ -14,6 +14,10 @@
 - `src/admin-cli/` and `src/cli.ts`: the `tokedex-gateway` binary. Admin verbs dispatch first. `--config` runs declarative mode, which is read-only with no control plane or user management. Anything else is store mode: the setup wizard, or `--quickstart` from the root `npm start`, then the standalone server with user management.
 - `src/dashboard/` only re-exports `@tokedex/gateway-dashboard`; `test/package-artifact.test.ts` runs in the `self-host` project.
 
+Run `pnpm build:refs` in a clean TypeScript checkout before preparing a tagged release. Versioned packing reuses those outputs and builds the dashboard export. Unversioned `package:tarball` builds its own dependencies.
+
+The published npm package exposes only the executable. The matching CLI launches it with `--local` and requires a complete dashboard. Keep the embedding helpers in the local embedding artifact.
+
 ## Request Paths
 
 - **Inference** (`createCompiledGatewayApp` in `src/compiled/app.ts`): request id, then route match, then `authenticate` (store mode accepts only `tokedex_ik_` keys on `/v1`; declarative mode the master verifier and `vk` keys), then `limits.admit` before the body is read, a bounded body read, and `serveCompiled` with the spend meter and tracing as observers.

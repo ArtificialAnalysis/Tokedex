@@ -162,8 +162,7 @@ const halves = {
   'worker.v1.json': workerArtifact ?? existing('worker.v1.json'),
   'build-validated.v1.json': buildValidated ?? {},
 };
-// Compact: the Worker's workerd tests receive each imported module in one
-// WebSocket message, which workerd caps at 32 MiB.
+// Compact, since every installed package carries these files.
 const outputs = Object.fromEntries(Object.entries(halves).map(([name, value]) => [name, `${JSON.stringify(value)}\n`]));
 // The postbuild outputs must not be TypeScript inputs: they are first materialized
 // after compilation. Their opaque declarations are stable even on a fresh build.

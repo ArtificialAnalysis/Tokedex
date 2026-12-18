@@ -549,7 +549,7 @@ describe('a write option left without a value before a mistyped flag never reach
   // Known when the cases are built; created in before().
   const bodies = join(tmpdir(), `cli-alerts-typo-bodies-${process.pid}-${Date.now()}`);
   const typos = ['--dry-rn', '--dryrun', '--hepl'];
-  // Each implemented write's value-taking options (its own, then the global --host, --profile, --json and --jq),
+  // Each implemented write's value-taking options (its own, then the global --host, --profile, --json, --jq and --timeout),
   // with valid synthetic arguments as [flag, value?] entries; the option under test is dropped from them, with any
   // it conflicts with. Booleans take no value. --cursor is left out: a base64url cursor may start with a dash, so it
   // takes one, and the mark-read case is proven against the gateway below. Integer options and --amount take a
@@ -560,6 +560,7 @@ describe('a write option left without a value before a mistyped flag never reach
   const revision = 'synthetic-revision';
   const stagedId = 'stg_SYNTHETICstagedChange0';
   const cases: Record<string, { base: readonly (readonly string[])[]; options: readonly string[] }> = {
+    'gateway run': { base: [], options: global },
     'auth login': { base: [['--method', 'browser'], ['--name', 'synthetic-name'], ['--expires-in', '7d']], options: ['method', 'name', 'expires-in', 'value-file', ...global] },
     'auth logout': { base: [], options: global },
     api: { base: [['POST'], ['/synthetic']], options: ['field', 'input', ...global] },
@@ -710,20 +711,38 @@ describe('a write option left without a value before a mistyped flag never reach
     assert.deepEqual(Object.entries(cases).flatMap(([command, { options }]) => options.map((name) => `${command} --${name}`)).sort(), [...inventory].sort());
     const nodes = new Map(writes.map(({ path, node }) => [path.join(' '), node]));
     for (const [command, { base, options }] of Object.entries(cases)) {
+      const local = command === 'gateway run';
+      const defaults = local ? [['--json']] : [['--json'], ['--host', server.origin]];
       for (const name of options) {
         const flag = `--${name}`;
         const dropped = [flag, ...conflicts[`${command} ${flag}`] ?? []];
-        const prefix = [...command.split(' '), ...[...base, ['--json'], ['--host', server.origin]].filter(([entry]) => !dropped.includes(entry!)).flat()];
+        const prefix = [...command.split(' '), ...[...base, ...defaults].filter(([entry]) => !dropped.includes(entry!)).flat()];
         // Control: with a value the same arguments parse (dry-run, so nothing is sent either way).
         const value = name === 'json' ? nodes.get(command)!.output.fields[0]!.name
           : name === 'body-file' && bodyFiles[command] !== undefined ? join(bodies, bodyFiles[command])
             : name === 'id' && ids[command] !== undefined ? ids[command] : values()[name]!;
         const control = await check([...prefix, flag, value, '--dry-run']);
-        assert.notEqual(control.code, 2, `${command} ${flag} control: ${control.stderr}`);
+        if (local && ['host', 'profile', 'timeout'].includes(name)) {
+          // A valid value reaches the launcher's explicit refusal of connection flags.
+          assert.equal(control.code, 2, flag);
+          assert.equal(errorCode(control), 'USAGE');
+          assert.match(control.stderr, /Gateway startup is local/u, flag);
+        } else {
+          assert.notEqual(control.code, 2, `${command} ${flag} control: ${control.stderr}`);
+        }
         for (const typo of typos) {
           const result = await check([...prefix, flag, typo]);
           assert.equal(result.code, 2, `${command} ${flag} ${typo}: ${result.stdout}${result.stderr}`);
           assert.equal(errorCode(result), 'USAGE');
+          if (local && name === 'jq') {
+            // A foreground gateway rejects output options without spawning jq.
+            assert.match(result.stderr, /Gateway startup is local/u);
+            const preview = await check([...prefix, flag, typo, '--dry-run']);
+            assert.equal(preview.code, 2);
+            assert.equal(errorCode(preview), 'USAGE');
+            assert.match(preview.stderr, /jq rejected the filter/u);
+            continue;
+          }
           // --jq takes the mistyped flag as its filter, which the write's jq preflight refuses before any request;
           // every other kind leaves it as a flag (--json is then bare), which the parser refuses as unknown.
           assert.match(result.stderr, name === 'jq' ? /jq rejected the filter/u : /Unknown flag/u, `${command} ${flag} ${typo}`);

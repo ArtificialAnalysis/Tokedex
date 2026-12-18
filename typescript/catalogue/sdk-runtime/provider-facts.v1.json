@@ -1,14 +1,14 @@
 {
   "schemaVersion": "sdk-provider-facts.v1",
   "revisionInputs": {
-    "runtimeDigest": "sha256:870840b494f4e6e8d8d30e6ac81f750cecd709ef16c6b4b1aee8e53acd891ea0",
-    "catalogueRevision": "sha256:b3da03e43ef5f079e21033fe4642e3e29242eb2bdd98a06f00cb15ff875f8063",
-    "resolvedRoutersDigest": "sha256:f03e8a5976017e579ae6f0681eccd79900e3afa63e415bd25e741c8083ef1827",
-    "reviewedSupplementDigest": "sha256:0acd77756a0b4a25104824b5d546e7269859270e6514c3b9043a7ed8aaccadd8",
-    "compatibleHostsDigest": "sha256:646b31fff9f39d6206b5527a54607348cc3d7e0011d9663c6e803cd77a4a4728",
+    "runtimeDigest": "sha256:9a84535bed1353254e4d34bca070259326f329e5af17ea06f17fdf3265b6bf72",
+    "catalogueRevision": "sha256:6174a8d8d7e441ba1391f519f024e94e47ebbcfa2651edf7b8a26a2a3bdc84d3",
+    "resolvedRoutersDigest": "sha256:997d9437e073fd87391e474d25c5e8ae235d3d36783a770e360c3dde7fe5bfbf",
+    "reviewedSupplementDigest": "sha256:030e85af3afcd6ddc4fb9a3c5fc706513339f0b3900f6d1bb5a2e00ecdc653e9",
+    "compatibleHostsDigest": "sha256:71818e91f246036a1c9862457f70c2b2aca4eae5eb72523310698a14ac00ad99",
     "staticAuthProfilesDigest": "sha256:8b6b697595b42da713f58f215f0257db86dfc9b1c9d4cffae0b2d5f0d0d65209",
-    "reservedCredentialsDigest": "sha256:e7a98c2a1d6c146cb63f714d37142f8558a97113d2da3e704a77d284a24ac8c0",
-    "protocolProfilesDigest": "sha256:ef4d73df331d4df58a19cf54ebb39aca8ea4a15d4310cd121e5d2a9888513855",
+    "reservedCredentialsDigest": "sha256:7f5e626afe346577f73aff8041bdea31673f22cf7c75bd2cbb16bf18e74a3b5d",
+    "protocolProfilesDigest": "sha256:e2a37cac96e8fa59e377126177147243337cca09e4b0f4942148539fd416c80a",
     "anthropicThinkingDigest": "sha256:633138dfe206b6c0c0ac24fac087d1897ff63bc68a181d1c88665f021dbca454",
     "toolFamiliesSourceDigest": "sha256:216da5cf5dd149ce9c77e62bae9c7b79866d378c89a9fd3d15b14d245c924348"
   },
@@ -663,6 +663,7 @@
       "origin": "https://inference.makora.com",
       "pathPrefix": "/v1",
       "credential": "MAKORA_API_KEY",
+      "instructionsRole": "system",
       "reasoningReplayField": "reasoning_content"
     },
     {
@@ -672,6 +673,7 @@
       "origin": "https://managed-inference-api-proxy.crusoecloud.com",
       "pathPrefix": "/v1",
       "credential": "CRUSOE_API_KEY",
+      "instructionsRole": "system",
       "reasoningReplayField": "reasoning_content"
     },
     {
@@ -1758,36 +1760,6 @@
           "reason": "Anthropic has no mid-conversation instruction, so a later system or developer instruction is sent as text in the adjacent user turn, which keeps the system prefix cacheable."
         },
         {
-          "code": "provider.degradation.tools.named_choice_unhonoured",
-          "when": {
-            "all": [
-              "tools.named_choice_ignored"
-            ]
-          },
-          "path": "$.toolChoice",
-          "feature": "a named tool choice",
-          "action": "forward_unhonoured",
-          "semantic": "operational",
-          "source": "tools.named_choice_ignored",
-          "target": "unchanged",
-          "reason": "The model takes this control on the wire but does not honour it, so it is sent unchanged without its guarantee."
-        },
-        {
-          "code": "provider.degradation.tools.required_choice_unhonoured",
-          "when": {
-            "all": [
-              "tools.required_choice_ignored"
-            ]
-          },
-          "path": "$.toolChoice",
-          "feature": "a required tool choice",
-          "action": "forward_unhonoured",
-          "semantic": "operational",
-          "source": "tools.required_choice_ignored",
-          "target": "unchanged",
-          "reason": "The model takes this control on the wire but does not honour it, so it is sent unchanged without its guarantee."
-        },
-        {
           "code": "provider.degradation.tools.parallel_false_unhonoured",
           "when": {
             "all": [
@@ -2821,6 +2793,13 @@
     },
     {
       "providerId": "crusoe",
+      "trustedImplementationId": "crusoe.messages",
+      "origin": "https://managed-inference-api-proxy.crusoecloud.com",
+      "providerTenantId": "crusoe-default",
+      "credential": "CRUSOE_API_KEY"
+    },
+    {
+      "providerId": "crusoe",
       "trustedImplementationId": "crusoe.openai-compatible",
       "origin": "https://managed-inference-api-proxy.crusoecloud.com",
       "providerTenantId": "crusoe-default",
@@ -2828,10 +2807,24 @@
     },
     {
       "providerId": "databricks",
+      "trustedImplementationId": "databricks.messages",
+      "origin": "https://{instance}.cloud.databricks.com/ai-gateway/anthropic",
+      "providerTenantId": "databricks-default",
+      "credential": "DATABRICKS_API_KEY"
+    },
+    {
+      "providerId": "databricks",
       "trustedImplementationId": "databricks.openai-compatible",
       "origin": "https://{instance}.cloud.databricks.com",
       "providerTenantId": "databricks-default",
       "credential": "DATABRICKS_API_KEY"
+    },
+    {
+      "providerId": "deepinfra",
+      "trustedImplementationId": "deepinfra.messages",
+      "origin": "https://api.deepinfra.com/anthropic",
+      "providerTenantId": "deepinfra-default",
+      "credential": "DEEPINFRA_API_KEY"
     },
     {
       "providerId": "deepinfra",
@@ -2863,10 +2856,24 @@
     },
     {
       "providerId": "friendli-ai",
+      "trustedImplementationId": "friendli-ai.messages",
+      "origin": "https://api.friendli.ai/serverless",
+      "providerTenantId": "friendli-ai-default",
+      "credential": "FRIENDLI_AI_API_KEY"
+    },
+    {
+      "providerId": "friendli-ai",
       "trustedImplementationId": "friendli-ai.openai-compatible",
       "origin": "https://api.friendli.ai",
       "providerTenantId": "friendli-ai-default",
       "credential": "FRIENDLI_AI_API_KEY"
+    },
+    {
+      "providerId": "gmi",
+      "trustedImplementationId": "gmi.messages",
+      "origin": "https://api.gmi-serving.com",
+      "providerTenantId": "gmi-default",
+      "credential": "GMI_API_KEY"
     },
     {
       "providerId": "gmi",
@@ -2909,6 +2916,13 @@
       "origin": "https://api.liquid.ai",
       "providerTenantId": "liquid-ai-default",
       "credential": "LIQUID_API_KEY"
+    },
+    {
+      "providerId": "makora",
+      "trustedImplementationId": "makora.messages",
+      "origin": "https://inference.makora.com",
+      "providerTenantId": "makora-default",
+      "credential": "MAKORA_API_KEY"
     },
     {
       "providerId": "makora",
@@ -2965,6 +2979,13 @@
       "origin": "https://api.tokenfactory.nebius.com",
       "providerTenantId": "nebius-default",
       "credential": "NEBIUS_API_KEY"
+    },
+    {
+      "providerId": "novita",
+      "trustedImplementationId": "novita.messages",
+      "origin": "https://api.novita.ai/anthropic",
+      "providerTenantId": "novita-default",
+      "credential": "NOVITA_API_KEY"
     },
     {
       "providerId": "novita",
@@ -3093,6 +3114,13 @@
       "credential": "WAFER_API_KEY"
     },
     {
+      "providerId": "wafer",
+      "trustedImplementationId": "wafer.responses",
+      "origin": "https://pass.wafer.ai",
+      "providerTenantId": "wafer-default",
+      "credential": "WAFER_API_KEY"
+    },
+    {
       "providerId": "xai",
       "trustedImplementationId": "xai.responses",
       "origin": "https://api.x.ai",
@@ -3145,6 +3173,10 @@
     {
       "providerId": "amazon-bedrock",
       "credential": "AWS_BEDROCK_SESSION_TOKEN"
+    },
+    {
+      "providerId": "amazon-bedrock",
+      "credential": "AWS_BEDROCK_WORKLOAD_IDENTITY"
     },
     {
       "providerId": "anthropic",
@@ -3359,6 +3391,10 @@
       "credential": "VERTEX_SERVICE_ACCOUNT_JSON"
     },
     {
+      "providerId": "vertex",
+      "credential": "VERTEX_WORKLOAD_IDENTITY"
+    },
+    {
       "providerId": "wafer",
       "credential": "WAFER_API_KEY"
     },
@@ -3375,6 +3411,6 @@
       "credential": "ZAI_API_KEY"
     }
   ],
-  "revision": "sha256:cc6dbc846e90accd57230773cd35952c5ac896eee0c5b97ebaf47f03117f5c2a",
-  "contentDigest": "sha256:31602c2804ea758b899ac60caf723af741b43b77712a288f0a3d753b53d4e9cd"
+  "revision": "sha256:5623036144f4d6e671ef0a743b307c87124792e9c24e5905da415bb572aa3d7e",
+  "contentDigest": "sha256:58100882b37b3b402bc9043488bc4e16477b2015d0b2439b2a82d3ee7a362021"
 }

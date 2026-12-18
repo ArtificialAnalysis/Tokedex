@@ -11,6 +11,7 @@ import math
 import re
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from types import MappingProxyType
 from typing import Any, Literal, cast
 from urllib.parse import quote, quote_plus
@@ -19,6 +20,7 @@ import httpx2
 
 from tokedex.core.errors import NetworkError, NetworkErrorData
 from tokedex.core.provider import CancelToken
+from tokedex.engine import aws_sts, vertex_hosts
 from tokedex.engine.errors import GatewayError
 from tokedex.engine.oauth import (
     CredentialExchangeError,
@@ -46,7 +48,25 @@ _ENTRA = {
     "scope": "https://ai.azure.com/.default",
     "reference": "AZURE_WORKLOAD_IDENTITY",
 }
+_BEDROCK = {
+    "providerId": "amazon-bedrock",
+    "exchange": "aws-web-identity",
+    "tokenEndpoint": "https://sts.{region}.amazonaws.com/",
+    "reference": "AWS_BEDROCK_WORKLOAD_IDENTITY",
+}
+_RUNTIME = "https://bedrock-runtime.{region}.amazonaws.com"
 _FOUNDRY = "https://{resource}.services.ai.azure.com"
+_VERTEX = MappingProxyType(
+    {
+        "providerId": "vertex",
+        "origin": vertex_hosts.ROWS[0]["templates"][0]["origin"],
+        "globalOrigin": vertex_hosts.ROWS[0]["templates"][1]["origin"],
+        "exchange": "google-sts",
+        "tokenEndpoint": "https://sts.googleapis.com/v1/token",
+        "scope": vertex_hosts.AUTH_PROFILE["scope"],
+        "reference": "VERTEX_WORKLOAD_IDENTITY",
+    }
+)
 WORKLOAD_IDENTITY_BINDINGS: Mapping[str, Mapping[str, str]] = MappingProxyType(
     {
         "openai.direct": MappingProxyType(
@@ -70,7 +90,19 @@ WORKLOAD_IDENTITY_BINDINGS: Mapping[str, Mapping[str, str]] = MappingProxyType(
         ),
         "azure.openai-compatible": MappingProxyType({**_ENTRA, "origin": f"{_FOUNDRY}/openai"}),
         "azure.responses": MappingProxyType({**_ENTRA, "origin": f"{_FOUNDRY}/openai"}),
+        "amazon-bedrock.converse": MappingProxyType({**_BEDROCK, "origin": _RUNTIME}),
+        "amazon-bedrock.messages": MappingProxyType({**_BEDROCK, "origin": _RUNTIME}),
+        "amazon-bedrock-runtime.responses": MappingProxyType(
+            {**_BEDROCK, "origin": _RUNTIME + "/openai"}
+        ),
+        "amazon-bedrock-runtime.chat-completions": MappingProxyType(
+            {**_BEDROCK, "origin": _RUNTIME + "/openai"}
+        ),
+        "amazon-bedrock.openai-compatible": MappingProxyType(
+            {**_BEDROCK, "origin": "https://bedrock-mantle.{region}.api.aws"}
+        ),
         "azure.messages": MappingProxyType({**_ENTRA, "origin": f"{_FOUNDRY}/anthropic"}),
+        **{row["implementationId"]: _VERTEX for row in vertex_hosts.ROWS},
     }
 )
 
@@ -109,8 +141,29 @@ class EntraWorkloadIdentityProfile:
     )
 
 
+@dataclass(frozen=True)
+class AwsWorkloadIdentityProfile:
+    token_endpoint: str
+    reference: str
+    exchange: Literal["aws-web-identity"] = field(default="aws-web-identity", init=False)
+
+
+@dataclass(frozen=True)
+class GoogleWorkloadIdentityProfile:
+    """Google STS with optional IAM service account impersonation."""
+
+    token_endpoint: str
+    scope: str
+    reference: str
+    exchange: Literal["google-sts"] = field(default="google-sts", init=False)
+
+
 WorkloadIdentityProfile = (
-    OpenAiWorkloadIdentityProfile | AnthropicWorkloadIdentityProfile | EntraWorkloadIdentityProfile
+    AwsWorkloadIdentityProfile
+    | OpenAiWorkloadIdentityProfile
+    | AnthropicWorkloadIdentityProfile
+    | EntraWorkloadIdentityProfile
+    | GoogleWorkloadIdentityProfile
 )
 """A first-party Provider's exchange, reviewed token endpoint and principal binding."""
 
@@ -118,11 +171,17 @@ WorkloadIdentityProfile = (
 def workload_identity_profile(binding: Mapping[str, str]) -> WorkloadIdentityProfile:
     """The profile a reviewed binding describes; an exchange it does not know is refused."""
     exchange = binding["exchange"]
+    if exchange == "aws-web-identity":
+        return AwsWorkloadIdentityProfile(binding["tokenEndpoint"], binding["reference"])
     if exchange == "openai-token-exchange":
         return OpenAiWorkloadIdentityProfile(binding["tokenEndpoint"], binding["reference"])
     if exchange == "anthropic-jwt-bearer":
         return AnthropicWorkloadIdentityProfile(
             binding["tokenEndpoint"], binding["reference"], binding["anthropicBeta"]
+        )
+    if exchange == "google-sts":
+        return GoogleWorkloadIdentityProfile(
+            binding["tokenEndpoint"], binding["scope"], binding["reference"]
         )
     if exchange == "entra-client-assertion":
         return EntraWorkloadIdentityProfile(
@@ -137,7 +196,8 @@ def workload_identity_of(deployment: Mapping[str, Any]) -> WorkloadIdentityProfi
     if (
         binding is None
         or binding["providerId"] != deployment.get("providerId")
-        or binding["origin"] != deployment.get("providerApiOrigin")
+        or deployment.get("providerApiOrigin")
+        not in (binding["origin"], binding.get("globalOrigin", binding["origin"]))
     ):
         return None
     return workload_identity_profile(binding)
@@ -174,6 +234,7 @@ class PrincipalRefusal:
 
 # Each exchange's required and optional ids beside `source`, and the token request field of each.
 _FIELDS: Mapping[str, tuple[Mapping[str, str], Mapping[str, str]]] = {
+    "aws-web-identity": ({"roleArn": "RoleArn"}, {"roleSessionName": "RoleSessionName"}),
     # openai-node sends client_id where the identity provider requires one.
     "openai-token-exchange": (
         {"identityProviderId": "identity_provider_id", "serviceAccountId": "service_account_id"},
@@ -183,14 +244,34 @@ _FIELDS: Mapping[str, tuple[Mapping[str, str], Mapping[str, str]]] = {
         {"organizationId": "organization_id", "federationRuleId": "federation_rule_id"},
         {"serviceAccountId": "service_account_id", "workspaceId": "workspace_id"},
     ),
+    "google-sts": (
+        {"projectNumber": "projectNumber", "poolId": "poolId", "providerId": "providerId"},
+        {"serviceAccountEmail": "serviceAccountEmail"},
+    ),
     # https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow;
     # the tenant id goes in the token endpoint's path.
     "entra-client-assertion": ({"tenantId": "tenant", "clientId": "client_id"}, {}),
 }
 _ID = re.compile(r"[\x21-\x7e]{1,256}")
 _GUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+_POOL_OR_PROVIDER = re.compile(r"(?!gcp-)[a-z0-9-]{4,32}")
+# User-managed, Compute Engine default and App Engine default service accounts.
+_SERVICE_ACCOUNT = re.compile(
+    r"(?:[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam"
+    r"|[0-9]{1,20}-compute@developer|[a-z][a-z0-9-]{4,28}[a-z0-9]@appspot)\.gserviceaccount\.com"
+)
 # A field that goes into a URL has its own, narrower pattern.
 _FIELD_PATTERNS: Mapping[str, Mapping[str, re.Pattern[str]]] = {
+    "aws-web-identity": {
+        "roleArn": re.compile(r"arn:aws:iam::\d{12}:role/[\w+=,.@/-]{1,512}", re.ASCII),
+        "roleSessionName": re.compile(r"[\w+=,.@-]{2,64}", re.ASCII),
+    },
+    "google-sts": {
+        "projectNumber": re.compile("[0-9]{1,20}"),
+        "poolId": _POOL_OR_PROVIDER,
+        "providerId": _POOL_OR_PROVIDER,
+        "serviceAccountEmail": _SERVICE_ACCOUNT,
+    },
     "entra-client-assertion": {"tenantId": _GUID, "clientId": _GUID},
 }
 _SOURCE = re.compile(r"[a-z0-9][a-z0-9._-]{0,62}")
@@ -207,7 +288,7 @@ def parse_workload_identity_principal(
     """Read a principal, or why it is refused."""
     try:
         value: Any = json.loads(text, parse_constant=_no_constant)
-    except ValueError:
+    except (ValueError, RecursionError):
         return PrincipalRefusal(_NOT_AN_OBJECT)
     if not isinstance(value, dict):
         return PrincipalRefusal(_NOT_AN_OBJECT)
@@ -241,21 +322,27 @@ _MINT_TIMEOUT_MS = 30_000
 # refreshes 1200 s early, and Entra takes the same. Anthropic refreshes at half its token's life,
 # so a failed refresh still meets the next rotation of a single-use identity token.
 _REFRESH_SKEW_MS = {
+    "aws-web-identity": 1_200_000.0,
     "openai-token-exchange": 1_200_000.0,
     "anthropic-jwt-bearer": math.inf,
     "entra-client-assertion": 1_200_000.0,
+    "google-sts": 1_200_000.0,
 }
 # OpenAI documents at most an hour; Entra 60 to 90 minutes, so 24 h only bounds a bad answer.
 _MAX_LIFETIME_MS = {
+    "aws-web-identity": 12 * 3_600_000,
     "openai-token-exchange": 3_600_000,
     "anthropic-jwt-bearer": 24 * 3_600_000,
     "entra-client-assertion": 24 * 3_600_000,
+    "google-sts": 12 * 3_600_000,
 }
 # Anthropic accepts an identity token carrying a `jti` once per issuer.
 _SINGLE_USE = {
+    "aws-web-identity": False,
     "openai-token-exchange": False,
     "anthropic-jwt-bearer": True,
     "entra-client-assertion": False,
+    "google-sts": False,
 }
 # Unexpired identity tokens a single-use source may have exchanged; past this it fails closed.
 _MAX_SPENT_PER_SOURCE = 64
@@ -296,6 +383,38 @@ def _form(fields: list[tuple[str, str]]) -> bytes:
 def _request(
     profile: WorkloadIdentityProfile, principal: WorkloadIdentityPrincipal, assertion: str
 ) -> tuple[str, dict[str, str], bytes]:
+    if isinstance(profile, AwsWorkloadIdentityProfile):
+        form = [
+            ("Action", "AssumeRoleWithWebIdentity"),
+            ("Version", "2011-06-15"),
+            ("RoleArn", principal.ids["roleArn"]),
+            ("RoleSessionName", principal.ids.get("roleSessionName", "tokedex")),
+            ("WebIdentityToken", assertion),
+        ]
+        return (
+            profile.token_endpoint,
+            {"content-type": "application/x-www-form-urlencoded", "accept": "application/xml"},
+            _form(form),
+        )
+    if isinstance(profile, GoogleWorkloadIdentityProfile):
+        ids = principal.ids
+        audience = (
+            f"//iam.googleapis.com/projects/{ids['projectNumber']}/locations/global/"
+            f"workloadIdentityPools/{ids['poolId']}/providers/{ids['providerId']}"
+        )
+        form = [
+            ("grant_type", "urn:ietf:params:oauth:grant-type:token-exchange"),
+            ("audience", audience),
+            ("scope", profile.scope),
+            ("requested_token_type", "urn:ietf:params:oauth:token-type:access_token"),
+            ("subject_token", assertion),
+            ("subject_token_type", "urn:ietf:params:oauth:token-type:jwt"),
+        ]
+        headers = {
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+        }
+        return profile.token_endpoint, headers, _form(form)
     if isinstance(profile, EntraWorkloadIdentityProfile):
         url = profile.token_endpoint.replace(
             "{tenantId}", quote(principal.ids["tenantId"], safe=""), 1
@@ -359,34 +478,55 @@ def _safe_integer(value: Any) -> bool:
     return (
         isinstance(value, (int, float))
         and not isinstance(value, bool)
-        and float(value).is_integer()
         and abs(value) <= _SAFE_INTEGER
+        and float(value).is_integer()
     )
 
 
 @dataclass(frozen=True)
 class _Minted:
-    access_token: str
+    credential: str | aws_sts.Session
     soft_at: float
     hard_at: float
     # The digest of the identity token this one was minted from.
     source_digest: str
 
 
-def _minted(content: bytes, exchange: str, digest: str, sent_at: float, now: float) -> _Minted:
+def _minted(
+    content: bytes,
+    exchange: str,
+    digest: str,
+    sent_at: float,
+    now: float,
+    *,
+    impersonated: bool = False,
+) -> _Minted:
+    if exchange == "aws-web-identity":
+        session = aws_sts.credentials(content)
+        return _issued(session, session.expiry_ms, exchange, digest, sent_at, now)
     malformed = CredentialExchangeError("malformed response")
     try:
         body: Any = json.loads(content.decode("utf-8"), parse_constant=_no_constant)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise malformed from None
     if not isinstance(body, dict):
         raise malformed
     record = cast(dict[str, Any], body)
-    token = record.get("access_token")
+    token = record.get("accessToken" if impersonated else "access_token")
+    sts = exchange == "google-sts" and not impersonated
+    if sts and (
+        "token_type" not in record
+        or not _safe_integer(record.get("expires_in"))
+        or (
+            "issued_token_type" in record
+            and record["issued_token_type"] != "urn:ietf:params:oauth:token-type:access_token"
+        )
+    ):
+        raise malformed
     kind = record.get("token_type")
     if (
         not isinstance(token, str)
-        or len(token) > 8192
+        or len(token) > (12 * 1024 if sts else 8192)
         or re.fullmatch(r"[\x21-\x7e]+", token) is None
         or ("token_type" in record and (not isinstance(kind, str) or kind.lower() != "bearer"))
     ):
@@ -397,14 +537,52 @@ def _minted(content: bytes, exchange: str, digest: str, sent_at: float, now: flo
         expiries.append(record["expires_at"] * 1000)
     if _safe_integer(record.get("expires_in")):
         expiries.append(sent_at + record["expires_in"] * 1000)
+    if impersonated:
+        expiry = record.get("expireTime")
+        if not isinstance(expiry, str) or not re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?Z", expiry
+        ):
+            raise malformed
+        try:
+            instant = datetime.fromisoformat(expiry)
+            expiries = [
+                int(instant.replace(microsecond=0).timestamp()) * 1000 + instant.microsecond // 1000
+            ]
+        except (ValueError, OverflowError, OSError):
+            raise malformed from None
     if not expiries:
         raise malformed
-    hard_at = min(*expiries, sent_at + _MAX_LIFETIME_MS[exchange]) - _EXPIRY_MARGIN_MS
+    return _issued(token, min(expiries), exchange, digest, sent_at, now)
+
+
+def _issued(
+    token: str | aws_sts.Session,
+    expiry: float,
+    exchange: str,
+    digest: str,
+    sent_at: float,
+    now: float,
+) -> _Minted:
+    hard_at = min(expiry, sent_at + _MAX_LIFETIME_MS[exchange]) - _EXPIRY_MARGIN_MS
     # A token whose cut-off passed while it was being issued is never served.
     if hard_at <= now:
-        raise malformed
+        raise CredentialExchangeError("malformed response")
     soft_at = hard_at - min(_REFRESH_SKEW_MS[exchange], (hard_at - sent_at) / 2)
     return _Minted(token, soft_at, hard_at, digest)
+
+
+@dataclass(frozen=True)
+class _Failure:
+    """Only the classification survives a retry. An exception would pin the exchange frame."""
+
+    kind: Literal["exchange", "configuration"]
+    reason: str
+    code: str | None = None
+
+    def error(self) -> Exception:
+        if self.kind == "configuration":
+            return _configuration(self.reason)
+        return CredentialExchangeError(self.reason, self.code)
 
 
 @dataclass
@@ -416,16 +594,7 @@ class _Entry:
     # After a failure: when the next attempt may start (ten seconds after the exchange was
     # sent, or after the source failed), and the failure answered until then.
     retry_at: float = 0
-    failure: Exception | None = None
-
-
-def _again(failure: Exception) -> Exception:
-    """A fresh error of the failure's class."""
-    if isinstance(failure, CredentialExchangeError):
-        return CredentialExchangeError(failure.reason, failure.code)
-    if isinstance(failure, GatewayError):
-        return GatewayError(failure.kind, str(failure))
-    return failure
+    failure: _Failure | None = None
 
 
 class WorkloadIdentityMinter:
@@ -515,6 +684,44 @@ class WorkloadIdentityMinter:
 
         The identity token read and the token minted are added to ``sensitive``.
         """
+        if isinstance(profile, AwsWorkloadIdentityProfile):
+            raise _configuration("a signing credential is not a bearer token")
+        result = await self._issue(profile, scope, candidate_id, text, sensitive, cancel)
+        if not isinstance(result, str):
+            raise _configuration("invalid bearer credential")
+        sensitive.append(result)
+        return result
+
+    async def aws(
+        self,
+        profile: AwsWorkloadIdentityProfile,
+        region: str,
+        scope: tuple[str, ...],
+        candidate_id: str,
+        text: str,
+        sensitive: list[str],
+        cancel: CancelToken | None = None,
+    ) -> aws_sts.Session:
+        if profile.token_endpoint != _BEDROCK["tokenEndpoint"] or not aws_sts.public_region(region):
+            raise _configuration("invalid STS endpoint")
+        regional = AwsWorkloadIdentityProfile(
+            profile.token_endpoint.replace("{region}", region), profile.reference
+        )
+        result = await self._issue(regional, scope, candidate_id, text, sensitive, cancel)
+        if not isinstance(result, aws_sts.Session):
+            raise _configuration("invalid STS credential")
+        sensitive.extend((result.access_key_id, result.secret_access_key, result.session_token))
+        return result
+
+    async def _issue(
+        self,
+        profile: WorkloadIdentityProfile,
+        scope: tuple[str, ...],
+        candidate_id: str,
+        text: str,
+        sensitive: list[str],
+        cancel: CancelToken | None,
+    ) -> str | aws_sts.Session:
         principal = self._parsed(profile, text)
         # The parsed principal, so one principal written compact or formatted is one entry.
         key = json.dumps(
@@ -523,7 +730,11 @@ class WorkloadIdentityMinter:
                 candidate_id,
                 profile.exchange,
                 profile.token_endpoint,
-                profile.scope if isinstance(profile, EntraWorkloadIdentityProfile) else None,
+                profile.scope
+                if isinstance(
+                    profile, (EntraWorkloadIdentityProfile, GoogleWorkloadIdentityProfile)
+                )
+                else None,
                 profile.reference,
                 _digest(json.dumps([principal.exchange, principal.source, dict(principal.ids)])),
             ]
@@ -546,8 +757,9 @@ class WorkloadIdentityMinter:
                 if not task.done():
                     task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
-        sensitive.append(issued.access_token)
-        return issued.access_token
+        if issued.hard_at <= self._now_ms():
+            raise exchange_failure("malformed response")
+        return issued.credential
 
     def _parsed(self, profile: WorkloadIdentityProfile, text: str) -> WorkloadIdentityPrincipal:
         principal = parse_workload_identity_principal(profile.exchange, text)
@@ -588,7 +800,7 @@ class WorkloadIdentityMinter:
         # No valid token: the last failure answers until its retry is due, so a Group fails
         # over on its class.
         if entry.failure is not None and at < entry.retry_at:
-            raise _again(entry.failure)
+            raise entry.failure.error()
         return await asyncio.shield(self._refresh(profile, principal, entry, sensitive))
 
     def _admit(self, key: str, entry: _Entry) -> None:
@@ -643,17 +855,25 @@ class WorkloadIdentityMinter:
         sent_at: list[float] = []
         try:
             token = await self._exchange(profile, principal, entry, sensitive, sent_at)
-        except Exception as error:
-            entry.failure = error
-            entry.retry_at = (sent_at[0] if sent_at else self._now_ms()) + _RETRY_INTERVAL_MS
-            self._state(profile.reference, f"source {principal.source}: {error}")
-            raise
-        entry.failure = None
-        entry.retry_at = 0
-        if token is not entry.token:
-            self._state(profile.reference, "minted")
-        entry.token = token
-        return token
+        except CredentialExchangeError as error:
+            failure = _Failure("exchange", error.reason, error.code)
+        except GatewayError as error:
+            # The local limit on single-use tokens names only the configured source.
+            failure = _Failure("configuration", str(error))
+        except Exception:
+            failure = _Failure("exchange", "malformed response")
+        else:
+            entry.failure = None
+            entry.retry_at = 0
+            if token is not entry.token:
+                self._state(profile.reference, "minted")
+            entry.token = token
+            return token
+        entry.failure = failure
+        entry.retry_at = (sent_at[0] if sent_at else self._now_ms()) + _RETRY_INTERVAL_MS
+        refusal = failure.error()
+        self._state(profile.reference, f"source {principal.source}: {refusal}")
+        raise refusal
 
     async def _exchange(
         self,
@@ -721,10 +941,48 @@ class WorkloadIdentityMinter:
                 content=body,
                 timeout=(deadline - now) / 1000,
                 read_error=(
-                    oauth_error_code if isinstance(profile, EntraWorkloadIdentityProfile) else None
+                    oauth_error_code
+                    if isinstance(profile, EntraWorkloadIdentityProfile)
+                    else aws_sts.error_code
+                    if isinstance(profile, AwsWorkloadIdentityProfile)
+                    else None
                 ),
             )
-            return _minted(content, profile.exchange, digest, now, self._now_ms())
+            received = self._now_ms()
+            if received >= deadline:
+                raise CredentialExchangeError("timeout")
+            token = _minted(content, profile.exchange, digest, now, received)
+            email = principal.ids.get("serviceAccountEmail")
+            if not isinstance(profile, GoogleWorkloadIdentityProfile) or email is None:
+                return token
+            # Only IAM sees this bearer. A failed impersonation never returns it.
+            if not isinstance(token.credential, str):
+                raise CredentialExchangeError("malformed response")
+            sensitive.append(token.credential)
+            endpoint = (
+                "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/"
+                f"{quote(email, safe='')}:generateAccessToken"
+            )
+            sent_at[0] = self._now_ms()
+            if sent_at[0] >= deadline:
+                raise CredentialExchangeError("timeout")
+            answer = await post_token_request(
+                self._client,
+                endpoint,
+                headers={
+                    "content-type": "application/json",
+                    "accept": "application/json",
+                    "authorization": f"Bearer {token.credential}",
+                },
+                content=json.dumps({"scope": [profile.scope]}).encode(),
+                timeout=(deadline - sent_at[0]) / 1000,
+            )
+            finished = self._now_ms()
+            if finished >= deadline:
+                raise CredentialExchangeError("timeout")
+            return _minted(
+                answer, profile.exchange, digest, sent_at[0], finished, impersonated=True
+            )
         except CredentialExchangeError as error:
             # Only an answer that refused it leaves the identity token unused; a lost or
             # accepted exchange used it up.

@@ -1,5 +1,5 @@
 import { ConfigurationError } from '../errors.js';
-import { signAwsRequest } from './aws-sigv4.js';
+import { signAwsRequest, type AwsCredentials } from './aws-sigv4.js';
 import type { RequestAuthorizer } from './request-authorization.js';
 import type { CredentialCandidate, CredentialScope } from './request-authorizers.js';
 import { workloadIdentityUse } from './workload-identity.js';
@@ -93,7 +93,8 @@ function regionOf(url: string): string {
  * or malformed credential is a configuration refusal, and the secret key and
  * session token are registered as sensitive before signing.
  */
-export function awsSigV4Authorizer(input: AwsSigV4AuthProfile, scope: CredentialScope, candidate: CredentialCandidate, now: () => number): RequestAuthorizer {
+export function awsSigV4Authorizer(input: AwsSigV4AuthProfile, scope: CredentialScope, candidate: CredentialCandidate, now: () => number,
+  session?: (region: string, context: Parameters<RequestAuthorizer>[1]) => Promise<Required<AwsCredentials> | undefined>): RequestAuthorizer {
   const profile = checkedAwsSigV4Profile(input);
   // The secret's own name is held to the same rule as its companions.
   if (!reference(scope.reference) || scope.reference === profile.accessKeyIdReference || scope.reference === profile.sessionTokenReference
@@ -104,6 +105,22 @@ export function awsSigV4Authorizer(input: AwsSigV4AuthProfile, scope: Credential
   if (typeof companion !== 'function') configuration('AWS SigV4 needs a host that reads companion credentials');
   return async (request, context) => {
     const region = regionOf(request.url);
+    const sign = async (credentials: AwsCredentials) => {
+      const { headers, signature } = await signAwsRequest({
+        credentials, region, service: profile.service, method: request.method, url: request.url, headers: request.headers, body: request.body,
+        now: new Date(now()),
+      });
+      context.registerSensitiveValues(signature);
+      return headers;
+    };
+    if (session !== undefined) {
+      const url = new URL(request.url);
+      const expected = profile.service === 'bedrock' ? 'https://bedrock-runtime.' + region + '.amazonaws.com'
+        : profile.service === 'bedrock-mantle' ? 'https://bedrock-mantle.' + region + '.api.aws' : undefined;
+      if (url.origin !== expected || url.username || url.password) refused();
+      const credentials = await session(region, context);
+      if (credentials !== undefined) return sign(credentials);
+    }
     let secretAccessKey: string | undefined, accessKeyId: string | undefined, sessionToken: string | undefined;
     // Both halves of the key pair set: it signs. A half that fails to read is a
     // custody fault and refuses, never switching to the Bedrock API key, which
@@ -129,13 +146,7 @@ export function awsSigV4Authorizer(input: AwsSigV4AuthProfile, scope: Credential
     if (!ACCESS_KEY_ID.test(accessKeyId) || (sessionToken !== undefined && sessionToken !== '' && !usable(sessionToken))) refused();
     const token = sessionToken === undefined || sessionToken === '' ? undefined : sessionToken;
     context.registerSensitiveValues(secretAccessKey, ...(token === undefined ? [] : [token]));
-    const { headers, signature } = await signAwsRequest({
-      credentials: { accessKeyId, secretAccessKey, ...(token === undefined ? {} : { sessionToken: token }) },
-      region, service: profile.service, method: request.method, url: request.url, headers: request.headers, body: request.body,
-      now: new Date(now()),
-    });
-    context.registerSensitiveValues(signature);
-    return headers;
+    return sign({ accessKeyId, secretAccessKey, ...(token === undefined ? {} : { sessionToken: token }) });
   };
 }
 

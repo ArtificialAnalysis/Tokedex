@@ -57,6 +57,37 @@ test('the Baseten, Verda, FriendliAI and GMI rows bind each host account as its 
   assert.deepEqual(messagesHost('gmi.messages'), {
     implementationId: 'gmi.messages', providerId: 'gmi', providerApiId: 'gmi-messages', displayName: 'GMI Cloud',
     origin: 'https://api.gmi-serving.com', providerTenantId: 'gmi-default', credential: 'GMI_API_KEY',
-    authProfileId: 'gmi.bearer', continuationDomainId: 'zai.messages.conversation',
+    authProfileId: 'gmi.bearer', continuationDomainId: 'zai.messages.conversation', reportsUnhonouredControls: true,
+    streamsMessageStartWithoutStopFields: true,
+  });
+});
+
+test('the Novita, Crusoe, Databricks, DeepInfra and Makora rows send each key to the origin a probe reached', () => {
+  assert.deepEqual(messagesHost('novita.messages'), {
+    implementationId: 'novita.messages', providerId: 'novita', providerApiId: 'novita-messages', displayName: 'Novita',
+    origin: 'https://api.novita.ai/anthropic', providerTenantId: 'novita-default', credential: 'NOVITA_API_KEY',
+    authProfileId: 'novita.bearer', continuationDomainId: 'zai.messages.conversation', reportsUnhonouredControls: true,
+  });
+  assert.deepEqual(messagesHost('crusoe.messages'), {
+    implementationId: 'crusoe.messages', providerId: 'crusoe', providerApiId: 'crusoe-messages', displayName: 'Crusoe',
+    origin: 'https://managed-inference-api-proxy.crusoecloud.com', providerTenantId: 'crusoe-default', credential: 'CRUSOE_API_KEY',
+    authProfileId: 'crusoe.bearer', continuationDomainId: 'zai.messages.conversation',
+  });
+  assert.deepEqual(messagesHost('databricks.messages'), {
+    implementationId: 'databricks.messages', providerId: 'databricks', providerApiId: 'databricks-messages', displayName: 'Databricks',
+    origin: 'https://{instance}.cloud.databricks.com/ai-gateway/anthropic', providerTenantId: 'databricks-default', credential: 'DATABRICKS_API_KEY',
+    authProfileId: 'databricks.bearer', continuationDomainId: 'zai.messages.conversation', reportsUnhonouredControls: true,
+    slots: { instance: { kind: 'host-label', pattern: '^[a-z0-9][a-z0-9-]{1,62}$' } },
+    slotResolverRefs: { instance: { kind: 'environment', reference: 'DATABRICKS_WORKSPACE' } },
+  });
+  assert.deepEqual(messagesHost('deepinfra.messages'), {
+    implementationId: 'deepinfra.messages', providerId: 'deepinfra', providerApiId: 'deepinfra-messages', displayName: 'DeepInfra',
+    origin: 'https://api.deepinfra.com/anthropic', providerTenantId: 'deepinfra-default', credential: 'DEEPINFRA_API_KEY',
+    authProfileId: 'deepinfra.bearer', continuationDomainId: 'alibaba.messages.conversation', reportsUnhonouredControls: true,
+  });
+  assert.deepEqual(messagesHost('makora.messages'), {
+    implementationId: 'makora.messages', providerId: 'makora', providerApiId: 'makora-messages', displayName: 'Makora',
+    origin: 'https://inference.makora.com', providerTenantId: 'makora-default', credential: 'MAKORA_API_KEY',
+    authProfileId: 'makora.bearer', continuationDomainId: 'alibaba.messages.conversation', reportsUnhonouredControls: true,
   });
 });

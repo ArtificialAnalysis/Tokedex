@@ -1,3 +1,4 @@
+import { openSearches, searchKey, SearchReplay } from '../continuation/search-replay.js';
 import { fidelityReportWarranted } from '../dialects/fidelity.js';
 import { cancelledRequest, whileActive } from '@tokedex/core/internal/cancellation';
 import { publicJson } from '@tokedex/codecs/internal/public-wire';
@@ -49,7 +50,7 @@ export type CompiledServingContext = Omit<
   CompiledExecutionContext,
   | 'ownerKey' | 'exposureScope' | 'excludedProviders' | 'excludedDeployments' | 'providerConfinement' | 'providerOrder' | 'remainingMs' | 'signal' | 'lookupReferences'
   | 'requiredServingReceipt' | 'storedTurnExceedsCanonicalHistory'
-  | 'canonicalHistoryStorage' | 'publicToolReplayStorage'
+  | 'canonicalHistoryStorage' | 'publicToolReplayStorage' | 'searchReplay'
 >;
 
 /**
@@ -90,6 +91,8 @@ export interface CompiledServingInput {
   readonly request: CanonicalResponseRequest;
   /** The continuation owner: stored turns are read and written under it. */
   readonly ownerKey: string;
+  /** Stable across gateway replicas that share the same continuation owner. */
+  readonly searchReplaySecret?: () => string;
   readonly exposureScope: CompiledExposureScope;
   /** Upstream providers the caller's authority may not reach; every call of the turn routes around them. */
   readonly excludedProviders?: readonly string[];
@@ -214,6 +217,8 @@ export async function serveCompiled(input: CompiledServingInput): Promise<Compil
       };
     }
   }
+  const replayKey = searchKey(root.tenantId, owner, input.searchReplaySecret);
+  await openSearches(request, replayKey);
   if (persistRequested && continuation === undefined && request.store !== undefined) throw refusal({ kind: 'storage-not-installed' });
   const persists = continuation !== undefined && persistRequested;
   // A native handle stores no history, so the Engine serves a stored turn
@@ -296,6 +301,7 @@ export async function serveCompiled(input: CompiledServingInput): Promise<Compil
         observer: (event) => observing.observer!(input.redact!(event) as typeof event),
       }),
       ownerKey: owner,
+      searchReplay: (deployment) => new SearchReplay(replayKey, deployment, request.tools),
       exposureScope: input.exposureScope,
       // Set even when absent: untyped callback fields must not inject authority.
       providerConfinement: providerConfinement ?? [],

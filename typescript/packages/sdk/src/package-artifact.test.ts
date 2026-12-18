@@ -61,9 +61,11 @@ const externalPackageVersions = {
   "fast-sha256": "1.3.0",
   "json-schema-to-ts": "3.1.1",
   openai: "6.49.0",
+  saxes: "6.0.0",
   standardwebhooks: "1.1.1",
   "ts-algebra": "2.0.0",
   ws: "8.23.1",
+  xmlchars: "2.2.0",
   zod: "4.6.7",
 } as const;
 
@@ -473,6 +475,10 @@ const richProviders = {
     credential: ['authorization', 'Bearer synthetic-upstage-key'],
     create: (_cell, fetch) => openai({ api: 'responses', apiKey: 'synthetic-upstage-key', baseUrl: 'https://api.upstage.ai', fetch }),
   },
+  'wafer.responses': {
+    credential: ['authorization', 'Bearer synthetic-wafer-key'],
+    create: (_cell, fetch) => openai({ api: 'responses', apiKey: 'synthetic-wafer-key', baseUrl: 'https://pass.wafer.ai', fetch }),
+  },
   'azure.messages': {
     credential: ['x-api-key', 'synthetic-azure-key'],
     // The inventory's invented resource, as the cell's native URL names it. A
@@ -511,6 +517,34 @@ const richProviders = {
   'verda.messages': {
     credential: ['authorization', 'Bearer synthetic-verda-key'],
     create: (_cell, fetch) => anthropic({ baseUrl: 'https://inference.verda.com', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-verda-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 131_072, fetch }),
+  },
+  'gmi.messages': {
+    credential: ['authorization', 'Bearer synthetic-gmi-key'],
+    create: (_cell, fetch) => anthropic({ baseUrl: 'https://api.gmi-serving.com', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-gmi-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 131_072, fetch }),
+  },
+  'friendli-ai.messages': {
+    credential: ['authorization', 'Bearer synthetic-friendli-ai-key'],
+    create: (_cell, fetch) => anthropic({ baseUrl: 'https://api.friendli.ai/serverless', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-friendli-ai-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 131_072, fetch }),
+  },
+  'novita.messages': {
+    credential: ['authorization', 'Bearer synthetic-novita-key'],
+    create: (_cell, fetch) => anthropic({ baseUrl: 'https://api.novita.ai/anthropic', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-novita-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 131_072, fetch }),
+  },
+  'crusoe.messages': {
+    credential: ['authorization', 'Bearer synthetic-crusoe-key'],
+    create: (_cell, fetch) => anthropic({ baseUrl: 'https://managed-inference-api-proxy.crusoecloud.com', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-crusoe-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 131_072, fetch }),
+  },
+  'databricks.messages': {
+    credential: ['authorization', 'Bearer synthetic-databricks-key'],
+    create: (cell, fetch) => anthropic({ baseUrl: cell.nativeUrl.replace(/\/v1\/messages$/u, ''), authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-databricks-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 262_144, fetch }),
+  },
+  'deepinfra.messages': {
+    credential: ['authorization', 'Bearer synthetic-deepinfra-key'],
+    create: (_cell, fetch) => anthropic({ baseUrl: 'https://api.deepinfra.com/anthropic', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-deepinfra-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 131_072, fetch }),
+  },
+  'makora.messages': {
+    credential: ['authorization', 'Bearer synthetic-makora-key'],
+    create: (_cell, fetch) => anthropic({ baseUrl: 'https://inference.makora.com', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-makora-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 262_144, fetch }),
   },
   'digitalocean.openai-compatible': {
     credential: ['authorization', 'Bearer synthetic-digitalocean-key'],
@@ -1078,6 +1112,8 @@ function installConsumer(): Promise<string> {
         );
       }
 
+      const core = await linkedPackageDirectory("@tokedex/core", "0.0.1", PACKAGE_ROOT);
+      const saxes = await installedPackageDirectory("saxes", externalPackageVersions.saxes, core);
       const anthropicProvider = await linkedPackageDirectory(
         "@tokedex/anthropic",
         "0.0.1",
@@ -1111,6 +1147,8 @@ function installConsumer(): Promise<string> {
       const externalPackageSources = [
         ["@anthropic-ai/sdk", anthropicProvider],
         ["openai", openaiProvider],
+        ["saxes", core],
+        ["xmlchars", saxes],
         ["zod", PACKAGE_ROOT],
         ["json-schema-to-ts", anthropicSdk],
         ["standardwebhooks", anthropicSdk],

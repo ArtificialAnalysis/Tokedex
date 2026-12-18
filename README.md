@@ -37,21 +37,19 @@ The agent starts the gateway and sets it up. You read the master key, sign in to
 
 ### Run it yourself
 
+Choose one command. Docker stores state in a separate volume. Node.js is the default and stores state in `~/.tokedex`.
+
 ```bash
-git clone https://github.com/ArtificialAnalysis/Tokedex.git
-cd Tokedex
-
 # Docker (recommended)
-docker compose up --no-build
+npx @tokedex/cli gateway run --docker
 
-# or npm
-npm install  # or: pnpm install
-npm start    # or: pnpm start
+# or Node.js
+npx @tokedex/cli gateway run
 ```
 
-The gateway prints its master key in the log. Open <http://127.0.0.1:4000>, sign in with the key, and follow the **Quick start** on **Home** to connect a provider and send your first request.
+With the CLI installed, use `tdx gateway run --docker` or `tdx gateway run`. Wait for successful startup, open the printed address and read the master key in a private terminal as shown in the [Gateway quickstart](https://tokedex.artificialanalysis.ai/gateway/quickstart).
 
-Continue with the [Gateway quickstart](https://tokedex.artificialanalysis.ai/gateway/quickstart), or [deploy to production](https://tokedex.artificialanalysis.ai/gateway/deploy) on Kubernetes.
+You can also use the [standalone Docker command](./docker/README.md#quick-start) or [deploy to production](https://tokedex.artificialanalysis.ai/gateway/deploy) on Kubernetes.
 
 ### Connect a coding agent
 
@@ -87,10 +85,10 @@ for (const block of message.content) if (block.type === 'text') console.log(bloc
 
 ### Call through your gateway
 
-Give the `Router` your gateway's address and an API key, and the same call goes through the gateway:
+Set `TOKEDEX_URL` to the address printed at startup, without a trailing slash. Give the `Router` that address and a gateway API key.
 
 ```ts
-const router = new Router({ baseUrl: 'http://127.0.0.1:4000', apiKey: process.env['TOKEDEX_API_KEY']! });
+const router = new Router({ baseUrl: process.env['TOKEDEX_URL']!, apiKey: process.env['TOKEDEX_API_KEY']! });
 ```
 
 ## Contributing

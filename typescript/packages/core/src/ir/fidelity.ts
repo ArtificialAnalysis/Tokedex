@@ -134,10 +134,9 @@ function degradationPredicateMatches(
 // The only losses a profile may approve as sent unchanged: closed operational
 // controls a model takes on the wire and ignores, each at its fixed path with
 // the report code every host shares. The catalogue must still approve each
-// one for the Group; strict refuses it.
+// one for the Group; strict refuses it. A forced tool choice is never one:
+// a text answer cannot stand in for the tool call the caller required.
 const FORWARD_UNHONOURED_CONTROLS: ReadonlyMap<string, string> = new Map([
-  ['provider.degradation.tools.named_choice_unhonoured', '$.toolChoice'],
-  ['provider.degradation.tools.required_choice_unhonoured', '$.toolChoice'],
   ['provider.degradation.tools.parallel_false_unhonoured', '$.parallelToolCalls'],
   ['provider.degradation.output.stop_sequences_unhonoured', '$.stop'],
 ]);

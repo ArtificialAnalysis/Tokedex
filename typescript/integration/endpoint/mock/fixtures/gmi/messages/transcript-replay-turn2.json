@@ -1,0 +1,38 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "gmi",
+  "responses": {
+    "zai-org/GLM-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:a13bcc09d95950bb0",
+            "thinking": "The user is asking me to recall the project codename they mentioned earlier in the conversation. They explicitly told me \"the project codename is violet-731\" and asked me to acknowledge it, which I did. Now they're asking me to recall it.\n\nThis is a simple memory test. The answer is \"violet-731\". They asked for one short sentence.",
+            "type": "thinking"
+          },
+          {
+            "text": "The project codename you mentioned is **violet-731**.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_a13bcc09d95950bb",
+        "model": "zai-org/GLM-5.4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "type": "message",
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 78
+          }
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

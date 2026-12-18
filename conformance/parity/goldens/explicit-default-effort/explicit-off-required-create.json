@@ -50,7 +50,7 @@
           "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-model": "deepseek-flash",
           "x-tokedex-provider": "deepseek",
-          "x-tokedex-strategy": "routing.ordered.v1"
+          "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
           "id": "upstream-fixture",
@@ -169,5 +169,5 @@
       }
     }
   },
-  "caseDigest": "9ad6b7f88e3671d645d18166a818a4e1e949a9eebec32b16cb1ac361be1baf79"
+  "caseDigest": "478767a0033ee9294f7168fd86a427cadc1d73ced3742a737439c2c91ba4395e"
 }

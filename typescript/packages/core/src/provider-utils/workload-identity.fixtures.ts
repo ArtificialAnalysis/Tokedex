@@ -1,3 +1,4 @@
+import type { AuthProfile } from './request-authorizers.js';
 // The workload identity minting cases every SDK runs. The expected values are
 // written by hand, never computed by the minter, and exported with the reviewed
 // bindings to conformance/vectors/workload-identity/minting.json.
@@ -6,20 +7,21 @@ import type { WorkloadIdentityExchange } from './workload-identity.js';
 /** How the shared vector describes itself and its rules. */
 export const WORKLOAD_IDENTITY_VECTOR_NOTE =
   'Workload identity federation minting, shared by every SDK. `bindings` is the reviewed table: only a deployment of that trusted implementation, '
-  + 'of that Provider, at that origin mints, and a principal is read from `reference`. `principals` lists how a principal is parsed: its source and ids '
+  + 'of that Provider, at origin or globalOrigin mints, and a principal is read from `reference`. `principals` lists how a principal is parsed: its source and ids '
   + 'by field name, or the exact refusal. Each script runs one minter (a `restart` step starts a new one, as a restarted process does) over one identity '
   + 'source named `pod`, bound to the binding, on a clock starting at `startMs`; requests go to the script\'s resolved `origin`, and exchanges to its `tokenUrl`. Each step first advances the clock by `advanceMs`, sets the source\'s '
-  + 'identity token when `token` is given, makes each source read during the step advance the clock by `readMs` (0 when absent), authorizes one request whose headers are `requestHeaders` for the script\'s static profile, then waits until '
+  + 'identity token when `token` is given, makes each source read during the step advance the clock by `readMs` (0 when absent), authorizes one request whose headers are `requestHeaders` for the script\'s profile, then waits until '
   + 'the minter has no refresh in flight. The mock issuer answers each exchange as follows: with `issuerStatus` when the step gives one; by failing the '
   + 'request with no answer when the step gives `issuerFailure: network`; with `issuerBody` as that status\'s JSON body when the step gives one ({"error":"fixture"} otherwise); for a `singleUse` script, with HTTP 401 for an identity token it '
   + 'accepted before; otherwise with {access_token: tokenPrefix + n, token_type: Bearer, expires_in: expiresIn} (and, for OpenAI, expires_at: the clock '
   + 'in seconds + expiresIn), where n counts every exchange request the script has sent. `exchange` is the exact request the step sends (the body '
-  + 'compared as form fields when its content type is application/x-www-form-urlencoded, otherwise as JSON; header names lowercase), or null when it sends none. '
+  + 'compared as form fields when its content type is application/x-www-form-urlencoded, otherwise as JSON; header names lowercase), or null when it sends none. Optional posts replace exchange with an ordered list of requests and raw replies. An AWS STS session signs POST /v1/fixture with the body {} and a session valid until Expiration (capped at 12 h). '
+  + 'Google STS uses form encoding. Only IAM receives the intermediate bearer during impersonation. '
   + '`sent` is the complete header map sent upstream; `refused: credential-fault` is Provider/Authentication with credentialFault, `service-unavailable` '
   + 'is Provider/ServiceUnavailable and `rate-limit` is Provider/RateLimit, neither with credentialFault. Entra\'s exchange reads only the `error` field of a 400, '
   + '401 or 403 answer: `temporarily_unavailable` is service-unavailable; every other status keeps its own class. A minted Anthropic token\'s oauth beta is sent once, last, after the request\'s other betas. Messages never carry a token, an identity token or a principal value. Rules: the hard deadline is '
-  + 'the earliest of expires_at, the send time + expires_in and the send time + the exchange\'s maximum lifetime (1 h for OpenAI, 24 h for Anthropic and Entra), '
-  + 'less 30 s; the soft deadline is the hard one less 1200 s for OpenAI and Entra, or less half the time from sending to the hard deadline, whichever is less, and '
+  + 'the earliest of expires_at, the send time + expires_in and the send time + the exchange\'s maximum lifetime (1 h for OpenAI, 24 h for Anthropic and Entra, 12 h for AWS and Google with expireTime for IAM), '
+  + 'less 30 s; the soft deadline is the hard one less 1200 s for OpenAI, AWS, Google and Entra, or less half the time from sending to the hard deadline, whichever is less, and '
   + 'half that time for Anthropic. An identity token is trimmed and must be at most 16 KiB. Before the soft deadline the held token is served. Between the deadlines the held token is served, and behind the '
   + 'request the source is checked at most every 10 s and not before a failure\'s retry time, and its identity token is exchanged even when unchanged, '
   + 'except for a single-use script, where only a changed one is. With no valid token the request waits for its own refresh; the last failure answers again, with its class, until its retry time, 10 s after '
@@ -38,6 +40,9 @@ export interface WorkloadIdentityPrincipalCase {
   readonly expected: { readonly source: string; readonly ids: Readonly<Record<string, string>> } | { readonly refused: string };
 }
 
+const GOOGLE_IDS = { projectNumber: '123456789012', poolId: 'fixture-pool', providerId: 'fixture-oidc' };
+const EMAIL = 'fixture-robot@fixture-project.iam.gserviceaccount.com';
+const googlePrincipal = (fields: Record<string, string>) => JSON.stringify({ ...GOOGLE_IDS, ...fields, source: 'pod' });
 const OPENAI_READS = 'source, identityProviderId, serviceAccountId, clientId';
 const ENTRA_TENANT = '00000000-0000-4000-8000-00000000aaaa';
 const ENTRA_CLIENT = '00000000-0000-4000-8000-00000000cccc';
@@ -45,6 +50,15 @@ const OPENAI_IDS = { identityProviderId: 'idp-fixture', serviceAccountId: 'sa-fi
 
 /** How a principal's text is parsed, case by case. */
 export const WORKLOAD_IDENTITY_PRINCIPAL_CASES: readonly WorkloadIdentityPrincipalCase[] = [
+  { name: 'AWS role and session name', exchange: 'aws-web-identity',
+    text: '{"source":"pod","roleArn":"arn:aws:iam::000000000000:role/team/fixture","roleSessionName":"pod-1"}',
+    expected: { source: 'pod', ids: { roleArn: 'arn:aws:iam::000000000000:role/team/fixture', roleSessionName: 'pod-1' } } },
+  { name: 'AWS role outside the public partition', exchange: 'aws-web-identity',
+    text: '{"source":"pod","roleArn":"arn:aws-us-gov:iam::000000000000:role/fixture"}',
+    expected: { refused: "the workload identity principal's roleArn is not valid" } },
+  { name: 'AWS malformed session', exchange: 'aws-web-identity',
+    text: '{"source":"pod","roleArn":"arn:aws:iam::000000000000:role/fixture","roleSessionName":"bad/session"}',
+    expected: { refused: "the workload identity principal's roleSessionName is not valid" } },
   { name: 'OpenAI principal', exchange: 'openai-token-exchange', text: '{"identityProviderId": "idp-fixture", "serviceAccountId": "sa-fixture", "source": "pod"}',
     expected: { source: 'pod', ids: OPENAI_IDS } },
   { name: 'formatted JSON is the same principal', exchange: 'openai-token-exchange', text: '{\n  "identityProviderId": "idp-fixture",\n  "serviceAccountId": "sa-fixture",\n  "source": "pod"\n}',
@@ -70,6 +84,14 @@ export const WORKLOAD_IDENTITY_PRINCIPAL_CASES: readonly WorkloadIdentityPrincip
     expected: { refused: 'the workload identity principal\'s tenantId is not valid' } },
   { name: 'an Entra client id that is not a GUID', exchange: 'entra-client-assertion', text: `{"tenantId": "${ENTRA_TENANT}", "clientId": "app?x=1", "source": "pod"}`,
     expected: { refused: 'the workload identity principal\'s clientId is not valid' } },
+  ...[EMAIL, '123456789012-compute@developer.gserviceaccount.com', 'fixture-project@appspot.gserviceaccount.com'].map((serviceAccountEmail) => ({
+    name: `Google STS with ${serviceAccountEmail}`, exchange: 'google-sts' as const, text: googlePrincipal({ serviceAccountEmail }),
+    expected: { source: 'pod', ids: { ...GOOGLE_IDS, serviceAccountEmail } },
+  })),
+  ...Object.entries({ projectNumber: '123/4', poolId: 'pool.id', providerId: 'gcp-reserved', serviceAccountEmail: `${EMAIL}?query` }).map(([name, value]) => ({
+    name: `Google STS rejects an invalid ${name}`, exchange: 'google-sts' as const, text: googlePrincipal({ [name]: value }),
+    expected: { refused: `the workload identity principal's ${name} is not valid` },
+  })),
 ];
 
 /** The exact token request a step sends. */
@@ -96,10 +118,12 @@ export interface WorkloadIdentityStep {
   readonly readMs?: number;
   /** The exact token request the step sends, or null when it sends none. */
   readonly exchange: ExchangeRequest | null;
+  /** Ordered requests when a step supplies each endpoint's reply. */
+  readonly posts?: readonly { readonly url: string; readonly headers: Readonly<Record<string, string>>; readonly body: unknown; readonly issuerStatus: number; readonly issuerBody: string }[];
   /** The complete header map sent upstream. */
   readonly sent?: Readonly<Record<string, string>>;
   /** How the request is refused. */
-  readonly refused?: 'credential-fault' | 'service-unavailable' | 'rate-limit';
+  readonly refused?: 'credential-fault' | 'service-unavailable' | 'rate-limit' | 'malformed';
 }
 
 /** One minter's life over one source; see the note. */
@@ -107,15 +131,15 @@ export interface WorkloadIdentityScript {
   /** What the script shows. */
   readonly name: string;
   /** The reviewed binding the source is bound to. */
-  readonly binding: 'openai.direct' | 'anthropic.direct' | 'azure.messages';
+  readonly binding: 'openai.direct' | 'anthropic.direct' | 'azure.messages' | 'amazon-bedrock.converse' | 'google.vertex';
   /** The deployment's resolved origin, where requests go. */
   readonly origin: string;
   /** The exact URL every exchange is sent to. */
   readonly tokenUrl: string;
   /** Whether the issuer accepts an identity token once. */
   readonly singleUse: boolean;
-  /** The deployment's static key profile. */
-  readonly profile: { readonly type: 'bearer' | 'api-key'; readonly header: string };
+  /** The deployment's installed profile. */
+  readonly profile: AuthProfile;
   /** The principal's JSON text. */
   readonly principal: string;
   /** Where the clock starts. */
@@ -161,7 +185,7 @@ const anthropicExchange = (n: number): ExchangeRequest => ({
 });
 const anthropicSent = (n: number) => ({ 'anthropic-version': '2023-06-01', authorization: `Bearer sk-ant-oat01-minted-${n}`, 'anthropic-beta': 'files-api-2025-04-14,oauth-2025-04-20' });
 
-type StepExtra = Pick<WorkloadIdentityStep, 'token' | 'restart' | 'issuerStatus' | 'issuerBody' | 'issuerFailure' | 'readMs'>;
+type StepExtra = Pick<WorkloadIdentityStep, 'token' | 'restart' | 'issuerStatus' | 'issuerBody' | 'issuerFailure' | 'readMs' | 'posts'>;
 
 /** A step `advanceS` seconds after the last that serves `sent`. */
 function served(advanceS: number, exchange: ExchangeRequest | null, sent: Readonly<Record<string, string>>, extra: StepExtra = {}): WorkloadIdentityStep {
@@ -259,7 +283,74 @@ const ENTRA_STEPS: readonly WorkloadIdentityStep[] = [
   served(10, entraExchange(2), entraSent(6), { token: identityToken(2) }),
 ];
 
-/** One script per Provider. */
+const roleArn = 'arn:aws:iam::000000000000:role/fixture';
+const stsUrl = 'https://sts.us-east-1.amazonaws.com/';
+const stsPost = (issuerStatus: number, issuerBody: string) => ({
+  url: stsUrl, headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/xml' },
+  body: { Action: 'AssumeRoleWithWebIdentity', Version: '2011-06-15', RoleArn: roleArn, RoleSessionName: 'tokedex', WebIdentityToken: identityToken(1) },
+  issuerStatus, issuerBody,
+});
+const session = '<AssumeRoleWithWebIdentityResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/"><AssumeRoleWithWebIdentityResult>'
+  + '<Credentials><AccessKeyId>FIXTURE1</AccessKeyId><SecretAccessKey>fixture-secret</SecretAccessKey><SessionToken>fixture-session</SessionToken>'
+  + '<Expiration>2025-01-01T01:00:00.000Z</Expiration></Credentials><SubjectFromWebIdentityToken>pod</SubjectFromWebIdentityToken>'
+  + '</AssumeRoleWithWebIdentityResult><ResponseMetadata><RequestId>fixture</RequestId></ResponseMetadata></AssumeRoleWithWebIdentityResponse>';
+const stsError = (status: number, code: string) => stsPost(status, '<ErrorResponse><Error><Code>' + code + '</Code><Message>private</Message></Error></ErrorResponse>');
+const signed = (time: string, signature: string) => ({
+  'x-amz-date': time, 'x-amz-security-token': 'fixture-session',
+  authorization: 'AWS4-HMAC-SHA256 Credential=FIXTURE1/20250101/us-east-1/bedrock/aws4_request, SignedHeaders=host;x-amz-date;x-amz-security-token, Signature=' + signature,
+});
+const fresh = session.replace('T01:', 'T03:');
+const STS_STEPS: readonly WorkloadIdentityStep[] = [
+  served(0, null, signed('20250101T000000Z', '754f930817c16e81ac32c0dc0748a8352a05095ff6da978b64ca7c1610feda28'), { token: identityToken(1), posts: [stsPost(200, session)] }),
+  served(2370, null, signed('20250101T003930Z', '903f90c06150c39d3bd0bc80208f6b4308e965399d979825fe81d59b05d230a5'), { posts: [stsError(400, 'Throttling')] }),
+  refused(1200, null, { posts: [stsError(400, 'ThrottlingException')] }, 'rate-limit'),
+  refused(5, null, {}, 'rate-limit'),
+  refused(5, null, { posts: [stsError(400, 'Throttling')] }, 'rate-limit'),
+  refused(10, null, { posts: [stsError(400, 'IDPCommunicationError')] }, 'service-unavailable'),
+  refused(10, null, { posts: [stsError(400, 'InvalidIdentityToken')] }, 'service-unavailable'),
+  refused(10, null, { posts: [stsError(403, 'IDPRejectedClaim')] }),
+  refused(10, null, { posts: [stsError(429, 'InvalidIdentityToken')] }, 'rate-limit'),
+  refused(10, null, { posts: [stsError(503, 'Throttling')] }, 'service-unavailable'),
+  ...[
+    session, // expired
+    fresh.replace('<Expiration>', '<SessionToken>duplicate</SessionToken><Expiration>'),
+    fresh.replace(/<Expiration>.*?<\/Expiration>/u, ''),
+    '<!DOCTYPE x [<!ENTITY x "fixture">]>' + fresh,
+    fresh.replace('fixture-session', 'invalid&#10;header'),
+    fresh.replace('2025-01-01', '2025-02-30'),
+  ].map((body) => refused(10, null, { posts: [stsPost(200, body)] }, 'malformed')),
+];
+
+const CLOUD_PLATFORM = 'https://www.googleapis.com/auth/cloud-platform';
+const STS = {
+  url: 'https://sts.googleapis.com/v1/token',
+  headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+  body: {
+    grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+    audience: '//iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/fixture-pool/providers/fixture-oidc',
+    scope: CLOUD_PLATFORM, requested_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+    subject_token: identityToken(1), subject_token_type: 'urn:ietf:params:oauth:token-type:jwt',
+  },
+  issuerStatus: 200, issuerBody: '{"access_token":"google-federated","token_type":"Bearer","expires_in":3600}',
+};
+const IAM = {
+  url: 'https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/fixture-robot%40fixture-project.iam.gserviceaccount.com:generateAccessToken',
+  headers: { 'content-type': 'application/json', accept: 'application/json', authorization: 'Bearer google-federated' },
+  body: { scope: [CLOUD_PLATFORM] },
+  issuerStatus: 200, issuerBody: '{"accessToken":"google-impersonated","expireTime":"2026-01-01T00:01:00.000123456Z"}',
+};
+const GOOGLE = {
+  binding: 'google.vertex', origin: 'https://aiplatform.googleapis.com/v1/projects/fixture-project/locations/global',
+  tokenUrl: STS.url, singleUse: false, tokenPrefix: 'google-', expiresIn: 3600, startMs: 1_767_225_600_000,
+  profile: {
+    type: 'oauth2-jwt-bearer', header: 'authorization', credentialFormat: 'service-account-json.v1',
+    tokenEndpoint: 'https://oauth2.googleapis.com/token', scope: CLOUD_PLATFORM, assertionLifetimeSeconds: 3600,
+    refreshSkewSeconds: 300, exchangeTimeoutSeconds: 30,
+  },
+  requestHeaders: { authorization: 'caller' },
+} as const;
+
+/** Minting scripts, by Provider. */
 export const WORKLOAD_IDENTITY_SCRIPTS: readonly WorkloadIdentityScript[] = [
   {
     name: 'OpenAI: hold the token, refresh behind the request on rotation, recover from a 503 and a refused exchange with the same identity token',
@@ -284,5 +375,29 @@ export const WORKLOAD_IDENTITY_SCRIPTS: readonly WorkloadIdentityScript[] = [
     principal: `{"tenantId": "${ENTRA_TENANT}", "clientId": "${ENTRA_CLIENT}", "source": "pod"}`,
     startMs: 1_000_000_000_000, tokenPrefix: 'entra-minted-', expiresIn: 3600,
     requestHeaders: { 'x-api-key': 'caller', 'anthropic-version': '2023-06-01' }, steps: ENTRA_STEPS,
+  },
+  {
+    name: 'Bedrock: regional STS session signs the request, refreshes behind it and stops at the hard deadline',
+    binding: 'amazon-bedrock.converse', origin: 'https://bedrock-runtime.us-east-1.amazonaws.com', tokenUrl: stsUrl,
+    singleUse: false, profile: { type: 'aws-sigv4', service: 'bedrock', accessKeyIdReference: 'AWS_BEDROCK_ACCESS_KEY_ID',
+      sessionTokenReference: 'AWS_BEDROCK_SESSION_TOKEN', bearerTokenReference: 'AWS_BEDROCK_API_KEY' },
+    principal: JSON.stringify({ roleArn, source: 'pod' }),
+    startMs: 1_735_689_600_000, tokenPrefix: 'fixture-session', expiresIn: 3600,
+    requestHeaders: { authorization: 'caller', 'x-amz-security-token': 'caller' }, steps: STS_STEPS,
+  },
+  {
+    ...GOOGLE, name: 'Vertex direct federation uses the canonical STS audience', principal: googlePrincipal({}),
+    steps: [served(0, null, { authorization: 'Bearer google-federated' }, { token: identityToken(1), posts: [STS] })],
+  },
+  {
+    ...GOOGLE, name: 'Vertex sends only the impersonated bearer and refuses a failed renewal at its hard deadline',
+    principal: googlePrincipal({ serviceAccountEmail: EMAIL }),
+    steps: [
+      served(0, null, { authorization: 'Bearer google-impersonated' }, { token: identityToken(1), posts: [STS, IAM] }),
+      served(15, null, { authorization: 'Bearer google-impersonated' }, { posts: [STS, { ...IAM, issuerStatus: 503, issuerBody: '{}' }] }),
+      refused(15, null, { posts: [STS, { ...IAM, issuerStatus: 403, issuerBody: '{"error":"google-federated"}' }] }),
+      refused(9, null, {}),
+      refused(1, null, { posts: [{ ...STS, issuerStatus: 429, issuerBody: '{}' }] }, 'rate-limit'),
+    ],
   },
 ];

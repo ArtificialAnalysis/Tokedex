@@ -58,6 +58,7 @@ conformance/fixtures/codex_0152_summary_none_request.json linguist-generated=tru
 conformance/fixtures/grok_build_gemini_second_turn_request.json linguist-generated=true
 conformance/fixtures/grok_build_router_second_turn_request.json linguist-generated=true
 conformance/fixtures/kimi_code_chat_second_turn_request.json linguist-generated=true
+conformance/fixtures/stop_in_reasoning_replies.json linguist-generated=true
 typescript/packages/gateway/src/compiled/xai-responses-wire.fixtures.ts linguist-generated=true
 typescript/packages/gateway/src/observability/request-session.fixtures.json linguist-generated=true
 typescript/packages/gateway/src/app.anthropic-thinking-lanes.golden.json linguist-generated=true

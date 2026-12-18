@@ -10,6 +10,7 @@
 //! attempt exchanges, no sooner than ten seconds after the last, and until
 //! then the last attempt's failure answers again. Concurrent requests share
 //! one exchange. An upstream refusal of a minted token never evicts it.
+use crate::aws_sigv4::AwsCredentials;
 use crate::config::{Clock, IdentitySource};
 use crate::oauth::{Failure as ExchangeFailure, post_token_request};
 use base64::Engine as _;
@@ -33,6 +34,8 @@ pub(crate) enum Exchange {
     OpenAiTokenExchange,
     AnthropicJwtBearer,
     EntraClientAssertion,
+    AwsWebIdentity,
+    GoogleSts,
 }
 
 impl Exchange {
@@ -40,6 +43,8 @@ impl Exchange {
         match self {
             Self::OpenAiTokenExchange => "openai-token-exchange",
             Self::AnthropicJwtBearer => "anthropic-jwt-bearer",
+            Self::AwsWebIdentity => "aws-web-identity",
+            Self::GoogleSts => "google-sts",
             Self::EntraClientAssertion => "entra-client-assertion",
         }
     }
@@ -56,7 +61,13 @@ impl Exchange {
                 ("organizationId", "organization_id"),
                 ("federationRuleId", "federation_rule_id"),
             ],
+            Self::GoogleSts => &[
+                ("projectNumber", "projectNumber"),
+                ("poolId", "poolId"),
+                ("providerId", "providerId"),
+            ],
             // https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow; the tenant id goes in the token endpoint's path.
+            Self::AwsWebIdentity => &[("roleArn", "RoleArn")],
             Self::EntraClientAssertion => &[("tenantId", "tenant"), ("clientId", "client_id")],
         }
     }
@@ -68,6 +79,8 @@ impl Exchange {
                 ("serviceAccountId", "service_account_id"),
                 ("workspaceId", "workspace_id"),
             ],
+            Self::AwsWebIdentity => &[("roleSessionName", "RoleSessionName")],
+            Self::GoogleSts => &[("serviceAccountEmail", "serviceAccountEmail")],
             Self::EntraClientAssertion => &[],
         }
     }
@@ -84,13 +97,17 @@ impl Exchange {
     // single-use identity token.
     fn refresh_skew_ms(self) -> Option<i128> {
         match self {
-            Self::OpenAiTokenExchange | Self::EntraClientAssertion => Some(1_200_000),
+            Self::OpenAiTokenExchange
+            | Self::EntraClientAssertion
+            | Self::AwsWebIdentity
+            | Self::GoogleSts => Some(1_200_000),
             Self::AnthropicJwtBearer => None,
         }
     }
     // OpenAI documents at most an hour; Entra 60 to 90 minutes, so 24 h only bounds a bad answer.
     fn max_lifetime_ms(self) -> i128 {
         match self {
+            Self::AwsWebIdentity | Self::GoogleSts => 12 * 3_600_000,
             Self::OpenAiTokenExchange => 3_600_000,
             Self::AnthropicJwtBearer | Self::EntraClientAssertion => 24 * 3_600_000,
         }
@@ -105,7 +122,7 @@ impl Exchange {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Binding {
     pub(crate) provider_id: &'static str,
-    /// The only origin a minted token is sent to.
+    /// The reviewed origin. Google STS also admits the global Vertex template.
     pub(crate) origin: &'static str,
     pub(crate) token_endpoint: &'static str,
     /// The binding that holds the principal, a JSON object.
@@ -116,10 +133,15 @@ pub(crate) struct Binding {
 /// The exchange a binding's token endpoint runs, with what only that exchange needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Federation {
+    AwsWebIdentity,
     OpenAiTokenExchange,
     AnthropicJwtBearer {
         /// The `anthropic-beta` value Anthropic requires on API calls made with a minted token.
         anthropic_beta: &'static str,
+    },
+    GoogleSts {
+        scope: &'static str,
+        global_origin: &'static str,
     },
     /// The token endpoint holds `{tenantId}`, which the principal's tenant id fills.
     EntraClientAssertion {
@@ -131,15 +153,19 @@ pub(crate) enum Federation {
 impl Federation {
     pub(crate) fn exchange(self) -> Exchange {
         match self {
+            Self::AwsWebIdentity => Exchange::AwsWebIdentity,
             Self::OpenAiTokenExchange => Exchange::OpenAiTokenExchange,
             Self::AnthropicJwtBearer { .. } => Exchange::AnthropicJwtBearer,
+            Self::GoogleSts { .. } => Exchange::GoogleSts,
             Self::EntraClientAssertion { .. } => Exchange::EntraClientAssertion,
         }
     }
     pub(crate) fn scope(self) -> Option<&'static str> {
         match self {
-            Self::EntraClientAssertion { scope } => Some(scope),
-            Self::OpenAiTokenExchange | Self::AnthropicJwtBearer { .. } => None,
+            Self::EntraClientAssertion { scope } | Self::GoogleSts { scope, .. } => Some(scope),
+            Self::AwsWebIdentity | Self::OpenAiTokenExchange | Self::AnthropicJwtBearer { .. } => {
+                None
+            }
         }
     }
 }
@@ -160,9 +186,30 @@ const fn entra(origin: &'static str) -> Binding {
     }
 }
 
+const fn bedrock(origin: &'static str) -> Binding {
+    Binding {
+        provider_id: "amazon-bedrock",
+        origin,
+        token_endpoint: "https://sts.{region}.amazonaws.com/",
+        reference: "AWS_BEDROCK_WORKLOAD_IDENTITY",
+        federation: Federation::AwsWebIdentity,
+    }
+}
+
+const VERTEX: Binding = Binding {
+    provider_id: "vertex",
+    origin: crate::vertex_hosts::REGIONAL_ORIGIN,
+    token_endpoint: "https://sts.googleapis.com/v1/token",
+    reference: "VERTEX_WORKLOAD_IDENTITY",
+    federation: Federation::GoogleSts {
+        scope: crate::vertex_hosts::SCOPE,
+        global_origin: crate::vertex_hosts::GLOBAL_ORIGIN,
+    },
+};
+
 /// The reviewed bindings, by trusted implementation. Azure: one Entra token
 /// serves the Foundry resource's Chat, Responses and Messages routes.
-pub(crate) const BINDINGS: [(&str, Binding); 5] = [
+pub(crate) const BINDINGS: [(&str, Binding); 13] = [
     (
         "openai.direct",
         Binding {
@@ -185,6 +232,9 @@ pub(crate) const BINDINGS: [(&str, Binding); 5] = [
             },
         },
     ),
+    ("google.vertex", VERTEX),
+    ("anthropic.vertex", VERTEX),
+    (crate::vertex_hosts::CHAT_IMPLEMENTATION, VERTEX),
     (
         "azure.openai-compatible",
         entra("https://{resource}.services.ai.azure.com/openai"),
@@ -197,6 +247,26 @@ pub(crate) const BINDINGS: [(&str, Binding); 5] = [
         "azure.messages",
         entra("https://{resource}.services.ai.azure.com/anthropic"),
     ),
+    (
+        "amazon-bedrock.converse",
+        bedrock("https://bedrock-runtime.{region}.amazonaws.com"),
+    ),
+    (
+        "amazon-bedrock.messages",
+        bedrock("https://bedrock-runtime.{region}.amazonaws.com"),
+    ),
+    (
+        "amazon-bedrock-runtime.responses",
+        bedrock("https://bedrock-runtime.{region}.amazonaws.com/openai"),
+    ),
+    (
+        "amazon-bedrock-runtime.chat-completions",
+        bedrock("https://bedrock-runtime.{region}.amazonaws.com/openai"),
+    ),
+    (
+        "amazon-bedrock.openai-compatible",
+        bedrock("https://bedrock-mantle.{region}.api.aws"),
+    ),
 ];
 
 /// The reviewed workload identity of a deployment: only a first-party trusted
@@ -208,13 +278,15 @@ pub(crate) fn binding_of(deployment: &Value) -> Option<&'static Binding> {
         .map(|(_, binding)| binding)
         .filter(|binding| {
             deployment["providerId"] == binding.provider_id
-                && deployment["providerApiOrigin"] == binding.origin
+                && (deployment["providerApiOrigin"] == binding.origin
+                    || matches!(binding.federation, Federation::GoogleSts { global_origin, .. } if deployment["providerApiOrigin"] == global_origin))
         })
 }
 
 /// A parsed principal: the ids its exchange reads, and its identity source.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Principal {
+    region: Option<String>,
     pub(crate) exchange: Exchange,
     pub(crate) source: String,
     /// The ids by the principal's own field names, in schema order.
@@ -223,6 +295,30 @@ pub(crate) struct Principal {
 
 fn valid_id(value: &str) -> bool {
     (1..=256).contains(&value.len()) && value.bytes().all(|b| (0x21..=0x7e).contains(&b))
+}
+
+fn google_field(name: &str, value: &str) -> bool {
+    // User-managed, Compute Engine default and App Engine default accounts.
+    static EMAIL: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(concat!(
+            r"^(?:[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam",
+            r"|[0-9]{1,20}-compute@developer|[a-z][a-z0-9-]{4,28}[a-z0-9]@appspot)\.gserviceaccount\.com$"
+        )).expect("service account email pattern")
+    });
+    match name {
+        "projectNumber" => {
+            (1..=20).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_digit())
+        }
+        "poolId" | "providerId" => {
+            (4..=32).contains(&value.len())
+                && !value.starts_with("gcp-")
+                && value
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        }
+        "serviceAccountEmail" => EMAIL.is_match(value),
+        _ => false,
+    }
 }
 
 fn valid_guid(value: &str) -> bool {
@@ -278,6 +374,10 @@ pub(crate) fn parse_principal(exchange: Exchange, text: &str) -> Result<Principa
             .filter(|value| {
                 if name == "source" {
                     valid_source(value)
+                } else if exchange == Exchange::AwsWebIdentity {
+                    crate::aws_sts::valid_id(name, value)
+                } else if exchange == Exchange::GoogleSts {
+                    google_field(name, value)
                 } else if exchange.guid_field(name) {
                     valid_guid(value)
                 } else {
@@ -292,6 +392,7 @@ pub(crate) fn parse_principal(exchange: Exchange, text: &str) -> Result<Principa
         }
     }
     Ok(Principal {
+        region: None,
         exchange,
         source,
         ids,
@@ -336,8 +437,14 @@ impl Failure {
 }
 
 #[derive(Clone)]
+enum Credential {
+    Bearer(String),
+    Aws(AwsCredentials),
+}
+
+#[derive(Clone)]
 struct Minted {
-    access_token: String,
+    credential: Credential,
     soft_at: u64,
     hard_at: u64,
     // The digest of the identity token this one was minted from.
@@ -349,6 +456,7 @@ struct Minted {
 struct Outcome {
     result: Result<Minted, Failure>,
     assertion: Option<Arc<Zeroizing<String>>>,
+    intermediate: Option<Arc<Zeroizing<String>>>,
 }
 
 type Pending = watch::Receiver<Option<Outcome>>;
@@ -420,6 +528,7 @@ struct Refreshed {
     // When the exchange was sent, or would have been.
     sent_at: Option<u64>,
     assertion: Option<Arc<Zeroizing<String>>>,
+    intermediate: Option<Arc<Zeroizing<String>>>,
 }
 
 impl Minter {
@@ -478,11 +587,64 @@ impl Minter {
         context: &RequestContext,
         sensitive: &mut Vec<String>,
     ) -> Result<String, RouterError> {
+        match self
+            .issue(binding, scope, principal, None, context, sensitive)
+            .await?
+        {
+            Credential::Bearer(token) => {
+                sensitive.push(token.clone());
+                Ok(token)
+            }
+            Credential::Aws(_) => Err(configuration("invalid bearer credential")),
+        }
+    }
+
+    pub(crate) async fn aws(
+        &self,
+        binding: &'static Binding,
+        scope: [&str; 4],
+        principal: &str,
+        region: &str,
+        context: &RequestContext,
+        sensitive: &mut Vec<String>,
+    ) -> Result<AwsCredentials, RouterError> {
+        if !crate::aws_sts::public_region(region)
+            || binding.federation != Federation::AwsWebIdentity
+        {
+            return Err(configuration("invalid STS endpoint"));
+        }
+        match self
+            .issue(binding, scope, principal, Some(region), context, sensitive)
+            .await?
+        {
+            Credential::Aws(session) => {
+                sensitive.push(session.access_key_id.clone());
+                sensitive.push(session.secret_access_key.clone());
+                sensitive.extend(session.session_token.clone());
+                Ok(session)
+            }
+            Credential::Bearer(_) => Err(configuration("invalid STS credential")),
+        }
+    }
+
+    async fn issue(
+        &self,
+        binding: &'static Binding,
+        scope: [&str; 4],
+        principal: &str,
+        region: Option<&str>,
+        context: &RequestContext,
+        sensitive: &mut Vec<String>,
+    ) -> Result<Credential, RouterError> {
         if context.cancel.is_cancelled() {
             return Err(abort_error("request-authorization", ""));
         }
-        let principal =
+        let mut principal =
             parse_principal(binding.federation.exchange(), principal).map_err(configuration)?;
+        if (binding.federation == Federation::AwsWebIdentity) != region.is_some() {
+            return Err(configuration("invalid credential kind"));
+        }
+        principal.region = region.map(str::to_owned);
         if !self.bound(&principal.source, binding.reference) {
             return Err(configuration(format!(
                 "workload identity source {} is not bound to {}",
@@ -495,16 +657,13 @@ impl Minter {
             scope,
             binding.federation.exchange().name(),
             binding.token_endpoint,
+            region,
             binding.federation.scope(),
             binding.reference,
             digest(&identity.to_string())
         ])
         .to_string();
         let entry = self.entry(key)?;
-        let issued = |token: Minted, sensitive: &mut Vec<String>| {
-            sensitive.push(token.access_token.clone());
-            token.access_token
-        };
         let mut receive = {
             let mut state = lock(&entry);
             let at = self.now();
@@ -512,11 +671,11 @@ impl Minter {
             if let Some(token) = &current
                 && at < token.soft_at
             {
-                return Ok(issued(token.clone(), sensitive));
+                return Ok(token.credential.clone());
             }
             if let Some(pending) = state.pending.clone() {
                 if let Some(token) = current {
-                    return Ok(issued(token, sensitive));
+                    return Ok(token.credential);
                 }
                 pending
             } else if let Some(token) = current {
@@ -525,7 +684,7 @@ impl Minter {
                     state.next_check_at = at + RETRY_INTERVAL_MS;
                     self.start(binding, principal, &entry, &mut state);
                 }
-                return Ok(issued(token, sensitive));
+                return Ok(token.credential);
             } else {
                 // No valid token: the last failure answers until its retry is due, so a Group fails over on its class.
                 if at < state.retry_at
@@ -541,10 +700,16 @@ impl Minter {
                 if let Some(assertion) = &outcome.assertion {
                     sensitive.push(assertion.as_str().to_owned());
                 }
-                return outcome
-                    .result
-                    .map(|token| issued(token, sensitive))
-                    .map_err(Failure::error);
+                if let Some(intermediate) = &outcome.intermediate {
+                    sensitive.push(intermediate.as_str().to_owned());
+                }
+                return outcome.result.map_err(Failure::error).and_then(|token| {
+                    if token.hard_at > self.now() {
+                        Ok(token.credential)
+                    } else {
+                        Err(ExchangeFailure::Malformed.error())
+                    }
+                });
             }
             tokio::select! {
                 biased;
@@ -631,6 +796,7 @@ impl Minter {
             let _ = send.send(Some(Outcome {
                 result: refreshed.result,
                 assertion: refreshed.assertion,
+                intermediate: refreshed.intermediate,
             }));
         });
         let mut in_flight = lock(&self.0.in_flight);
@@ -651,6 +817,7 @@ impl Minter {
             result: Err(Failure::Exchange(failure)),
             sent_at,
             assertion,
+            intermediate: None,
         };
         let Some(source) = self.0.sources.get(&principal.source) else {
             return failed(ExchangeFailure::SourceUnavailable, None, None);
@@ -683,9 +850,10 @@ impl Minter {
                 result: Ok(held),
                 sent_at: None,
                 assertion: Some(assertion),
+                intermediate: None,
             };
         }
-        let sent_at = self.now();
+        let mut sent_at = self.now();
         if sent_at >= deadline {
             return failed(ExchangeFailure::Timeout, Some(sent_at), Some(assertion));
         }
@@ -709,34 +877,93 @@ impl Minter {
                     ))),
                     sent_at: Some(sent_at),
                     assertion: Some(assertion),
+                    intermediate: None,
                 };
             }
             // Reserved before it is sent, so no other principal on this source sends it meanwhile.
             used.insert(from.clone(), spent_until(&assertion));
         }
         let (url, headers, body) = request(binding, principal, &assertion);
-        let result = match post_token_request(
+        let mut result = match post_token_request(
             self.0.transport.clone(),
             &url,
             headers,
             body,
             remaining(sent_at),
-            matches!(
-                binding.federation.exchange(),
-                Exchange::EntraClientAssertion
-            ),
+            match binding.federation.exchange() {
+                Exchange::EntraClientAssertion => Some(crate::oauth::oauth_error),
+                Exchange::AwsWebIdentity => Some(crate::aws_sts::error),
+                _ => None,
+            },
         )
         .await
         {
+            Ok(_) if self.now() >= deadline => Err(ExchangeFailure::Timeout),
             Ok(bytes) => minted(
                 &bytes,
                 binding.federation.exchange(),
                 from.clone(),
                 sent_at,
                 self.now(),
+                false,
             ),
             Err(failure) => Err(failure),
         };
+        let mut intermediate = None;
+        if let Federation::GoogleSts { scope, .. } = binding.federation
+            && let Some((_, email)) = principal
+                .ids
+                .iter()
+                .find(|(name, _)| *name == "serviceAccountEmail")
+            && let Ok(token) = &mut result
+        {
+            // Only IAM sees the STS bearer. It never enters the token cache.
+            let Credential::Bearer(access_token) = &mut token.credential else {
+                return failed(ExchangeFailure::Malformed, Some(sent_at), Some(assertion));
+            };
+            let bearer = Arc::new(Zeroizing::new(std::mem::take(access_token)));
+            let segment: String = url::form_urlencoded::byte_serialize(email.as_bytes()).collect();
+            let url = format!(
+                "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/{segment}:generateAccessToken"
+            );
+            let headers = BTreeMap::from([
+                ("content-type".to_owned(), "application/json".to_owned()),
+                ("accept".to_owned(), "application/json".to_owned()),
+                (
+                    "authorization".to_owned(),
+                    format!("Bearer {}", bearer.as_str()),
+                ),
+            ]);
+            intermediate = Some(bearer);
+            sent_at = self.now();
+            result = if sent_at >= deadline {
+                Err(ExchangeFailure::Timeout)
+            } else {
+                post_token_request(
+                    self.0.transport.clone(),
+                    &url,
+                    headers,
+                    json!({"scope": [scope]}),
+                    remaining(sent_at),
+                    None,
+                )
+                .await
+                .and_then(|bytes| {
+                    let now = self.now();
+                    if now >= deadline {
+                        return Err(ExchangeFailure::Timeout);
+                    }
+                    minted(
+                        &bytes,
+                        Exchange::GoogleSts,
+                        from.clone(),
+                        sent_at,
+                        now,
+                        true,
+                    )
+                })
+            };
+        }
         // Only an answer that refused it leaves the identity token unused; a lost or accepted exchange used it up.
         if single_use
             && matches!(
@@ -751,6 +978,7 @@ impl Minter {
             result: result.map_err(Failure::Exchange),
             sent_at: Some(sent_at),
             assertion: Some(assertion),
+            intermediate,
         }
     }
 }
@@ -798,6 +1026,64 @@ fn request(
         ("accept".to_owned(), "application/json".to_owned()),
     ]);
     let mut body = match binding.federation {
+        Federation::AwsWebIdentity => {
+            headers.insert(
+                "content-type".into(),
+                "application/x-www-form-urlencoded".into(),
+            );
+            headers.insert("accept".into(), "application/xml".into());
+            let session = match id("roleSessionName") {
+                "" => "tokedex",
+                name => name,
+            };
+            let form = url::form_urlencoded::Serializer::new(String::new())
+                .append_pair("Action", "AssumeRoleWithWebIdentity")
+                .append_pair("Version", "2011-06-15")
+                .append_pair("RoleArn", id("roleArn"))
+                .append_pair("RoleSessionName", session)
+                .append_pair("WebIdentityToken", assertion)
+                .finish();
+            let region = principal
+                .region
+                .as_deref()
+                .expect("checked regional STS request");
+            return (
+                binding.token_endpoint.replace("{region}", region),
+                headers,
+                Value::String(form),
+            );
+        }
+        Federation::GoogleSts { scope, .. } => {
+            let audience = format!(
+                "//iam.googleapis.com/projects/{}/locations/global/workloadIdentityPools/{}/providers/{}",
+                id("projectNumber"),
+                id("poolId"),
+                id("providerId")
+            );
+            headers.insert(
+                "content-type".into(),
+                "application/x-www-form-urlencoded".into(),
+            );
+            let form = url::form_urlencoded::Serializer::new(String::new())
+                .append_pair(
+                    "grant_type",
+                    "urn:ietf:params:oauth:grant-type:token-exchange",
+                )
+                .append_pair("audience", &audience)
+                .append_pair("scope", scope)
+                .append_pair(
+                    "requested_token_type",
+                    "urn:ietf:params:oauth:token-type:access_token",
+                )
+                .append_pair("subject_token", assertion)
+                .append_pair("subject_token_type", "urn:ietf:params:oauth:token-type:jwt")
+                .finish();
+            return (
+                binding.token_endpoint.to_owned(),
+                headers,
+                Value::String(form),
+            );
+        }
         Federation::EntraClientAssertion { scope } => {
             let tenant: String =
                 url::form_urlencoded::byte_serialize(id("tenantId").as_bytes()).collect();
@@ -842,6 +1128,42 @@ fn request(
     (binding.token_endpoint.to_owned(), headers, body)
 }
 
+/// UTC RFC 3339 timestamps returned by identity services. Truncate fractions to milliseconds.
+pub(crate) fn utc_expiry_ms(value: &str) -> Option<i128> {
+    static UTC: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(
+        r"^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]{1,9}))?Z$").unwrap()
+    });
+    let parts = UTC.captures(value)?;
+    let number = |index: usize| parts[index].parse::<i128>().ok();
+    let (year, month, day) = (number(1)?, number(2)?, number(3)?);
+    let (hour, minute, second) = (number(4)?, number(5)?, number(6)?);
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let lengths = [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
+    let m = usize::try_from(month - 1).ok()?;
+    if year < 1 || day < 1 || day > *lengths.get(m)? || hour > 23 || minute > 59 || second > 59 {
+        return None;
+    }
+    let before = |y: i128| 365 * y + y / 4 - y / 100 + y / 400;
+    let days = before(year - 1) - before(1969) + lengths[..m].iter().sum::<i128>() + day - 1;
+    let fraction = parts.get(7).map_or("", |part| part.as_str());
+    let ms = format!("{fraction:0<3}")[..3].parse::<i128>().ok()?;
+    Some((((days * 24 + hour) * 60 + minute) * 60 + second) * 1000 + ms)
+}
+
 fn safe_integer(value: &Value) -> Option<i128> {
     let integer = match value.as_i64() {
         Some(integer) => i128::from(integer),
@@ -862,17 +1184,43 @@ fn minted(
     from: String,
     sent_at: u64,
     now: u64,
+    impersonated: bool,
 ) -> Result<Minted, ExchangeFailure> {
     let malformed = ExchangeFailure::Malformed;
+    if exchange == Exchange::AwsWebIdentity {
+        let (session, expiry) = crate::aws_sts::credentials(bytes).ok_or(malformed)?;
+        return issued(
+            Credential::Aws(session),
+            expiry,
+            exchange,
+            from,
+            i128::from(sent_at),
+            now,
+        );
+    }
     let Ok(Value::Object(body)) = serde_json::from_slice::<Value>(bytes) else {
         return Err(malformed);
     };
+    let sts = exchange == Exchange::GoogleSts && !impersonated;
+    if sts
+        && (!body.contains_key("token_type")
+            || body.get("expires_in").and_then(safe_integer).is_none()
+            || body
+                .get("issued_token_type")
+                .is_some_and(|value| value != "urn:ietf:params:oauth:token-type:access_token"))
+    {
+        return Err(malformed);
+    }
     let access_token = body
-        .get("access_token")
+        .get(if impersonated {
+            "accessToken"
+        } else {
+            "access_token"
+        })
         .and_then(Value::as_str)
         .filter(|token| {
             !token.is_empty()
-                && token.len() <= 8192
+                && token.len() <= if sts { 12 * 1024 } else { 8192 }
                 && token.bytes().all(|b| (0x21..=0x7e).contains(&b))
         })
         .ok_or(malformed)?;
@@ -884,7 +1232,33 @@ fn minted(
         return Err(malformed);
     }
     let sent_at = i128::from(sent_at);
-    let expiry = expiry_of(&body, sent_at).ok_or(malformed)?;
+    let expiry = if impersonated {
+        body.get("expireTime")
+            .and_then(Value::as_str)
+            .and_then(utc_expiry_ms)
+    } else {
+        expiry_of(&body, sent_at)
+    }
+    .ok_or(malformed)?;
+    issued(
+        Credential::Bearer(access_token.to_owned()),
+        expiry,
+        exchange,
+        from,
+        sent_at,
+        now,
+    )
+}
+
+fn issued(
+    credential: Credential,
+    expiry: i128,
+    exchange: Exchange,
+    from: String,
+    sent_at: i128,
+    now: u64,
+) -> Result<Minted, ExchangeFailure> {
+    let malformed = ExchangeFailure::Malformed;
     let hard_at = expiry.min(sent_at + exchange.max_lifetime_ms()) - EXPIRY_MARGIN_MS;
     // A token whose cut-off passed while it was being issued is never served.
     if hard_at <= i128::from(now) {
@@ -896,7 +1270,7 @@ fn minted(
             .refresh_skew_ms()
             .map_or(half, |skew| skew.min(half));
     Ok(Minted {
-        access_token: access_token.to_owned(),
+        credential,
         soft_at: u64::try_from(soft_at).map_err(|_| malformed)?,
         hard_at: u64::try_from(hard_at).map_err(|_| malformed)?,
         from,

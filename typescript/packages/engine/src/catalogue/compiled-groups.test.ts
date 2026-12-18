@@ -27,6 +27,7 @@ import {
   type ProjectionContractRegistrySnapshot,
   type RoutingStrategyRegistrySnapshot,
   type TenantConfiguration,
+  type UpstreamCapabilityAuthority,
 } from '@tokedex/provider-configuration';
 import { defineProvider as defineCoreProvider, extractRouterErrorData, NetworkError, ProviderError, RouterError, type CanonicalRequestContext, type ChatRequest, type ChatResponse, type ProviderClient } from '@tokedex/core';
 import {
@@ -56,7 +57,6 @@ import {
   CompiledGroupEngine,
   CompiledGroupError,
   FORCED_TOOL_CHOICE_REQUIRES_EFFORT_NONE_DEGRADATION_ID,
-  REFUSED_STOP_SEQUENCES_DEGRADATION_ID,
   THINKING_BUDGET_AS_LEVEL_DEGRADATION_ID,
   CompiledInputModalityRefusal,
   CompiledProviderExcludedError,
@@ -78,6 +78,7 @@ import {
   type CompiledPublicAddress,
   nativeReplayStateTypes,
 } from './compiled-groups.js';
+import { emulatesStopSequences } from './stop-emulation.js';
 import { RESPONSES_HOSTS } from '@tokedex/provider-configuration/responses-hosts';
 import * as enginePublic from '../index.js';
 import { precomputeCompiledGroups, restoreBuildValidatedCompiledGroups } from '../internal/build-validated-groups.js';
@@ -1030,6 +1031,10 @@ describe('homogeneous classified Chat control admission', () => {
     { text: { format: { type: 'json_object' } } },
     { text: { format: { type: 'json_schema', name: 'fixture', description: 'preserve me', strict: true, schema: { type: 'object', properties: { value: { type: 'string' } } } } } },
   ];
+  // The compiler admits no loss for a required or named tool choice, so the
+  // fixture approves losses only for the other controls; the lossy examples
+  // below lose disabled parallel tool use (index 2).
+  const forcedChoice = (index: number) => CHAT_CONTROL_REQUIREMENTS[index]!.path === '$.toolChoice';
   function fixture(states: readonly ('EXACT' | 'LOSS_REQUIRED' | 'UNPROVEN')[], approved = true, config: { restored?: boolean; custom?: boolean; nativeCustom?: boolean; defaultStrict?: boolean; mixedDefaults?: boolean; native?: string; noTools?: boolean; members?: number; client?: string; extraApproval?: number; mixed?: boolean; mixedLossyBestEffort?: boolean; exactGroup?: boolean; cross?: boolean; retry?: boolean; mislabeled?: boolean; responses?: boolean; counts?: { factories: number; credentials: number; calls: number } } = {}) {
     const clientDialectId = config.client ?? ADDRESS.clientDialectId;
     // The responses variant is the same route on the Responses operation, binding its own controls.
@@ -1044,7 +1049,7 @@ describe('homogeneous classified Chat control admission', () => {
     const rules: AdapterRegistrySnapshot['manifests'][number]['operations'][number]['degradationRules'] = [{ degradationId: 'fixture-advisory', operationId: 'chat.completions',
       when: { semanticFeatureId: 'advisory.provider-hint' as const, canonicalPath: '$.request.advisoryHint' },
       semanticClass: 'advisory' as const, action: 'omit' as const,
-      resultContract: { kind: 'reported-degradation' as const, reportCode: 'provider.degradation.fixture-advisory' } }, ...CHAT_CONTROL_REQUIREMENTS.flatMap((control, index) => approved && (states[index] === 'LOSS_REQUIRED' || config.extraApproval === index) ? [{
+      resultContract: { kind: 'reported-degradation' as const, reportCode: 'provider.degradation.fixture-advisory' } }, ...CHAT_CONTROL_REQUIREMENTS.flatMap((control, index) => approved && !forcedChoice(index) && (states[index] === 'LOSS_REQUIRED' || config.extraApproval === index) ? [{
       degradationId: `fixture-loss-${index}`, operationId: 'chat.completions',
       when: { semanticFeatureId: control.semanticFeatureId, canonicalPath: control.path },
       semanticClass: 'operational' as const, action: 'forward_unhonoured' as const,
@@ -1102,15 +1107,15 @@ describe('homogeneous classified Chat control admission', () => {
         member.endpointId = endpoint.endpointId;
         tenant.providerTenants.find((entry) => entry.providerTenantId === member.providerTenantId)!.enabledEndpointIds.push(endpoint.endpointId);
         for (const bindings of [endpoint.routes[0]!.behaviorBindings, member.behaviorSelections[0]!.bindings]) {
-          bindings.find((binding) => binding.behaviorContractId === CLASSIFIED_CHAT_CONTROLS[0]!.behaviorContractId)!
+          bindings.find((binding) => binding.behaviorContractId === CLASSIFIED_CHAT_CONTROLS[2]!.behaviorContractId)!
             .parameterBindings[0]!.parameterDomainId = 'fixture.control.exact';
           if (config.cross) bindings.find((binding) => binding.behaviorContractId === CLASSIFIED_CHAT_CONTROLS[3]!.behaviorContractId)!
             .parameterBindings[0]!.parameterDomainId = 'fixture.control.loss-required';
         }
-        endpoint.routes[0]!.degradationIds = endpoint.routes[0]!.degradationIds.filter((id) => id !== 'fixture-loss-0');
+        endpoint.routes[0]!.degradationIds = endpoint.routes[0]!.degradationIds.filter((id) => id !== 'fixture-loss-2');
         catalogue.endpoints.push(endpoint);
         if (config.mixedLossyBestEffort) member.fidelityPolicyId = 'fixture-exact-strict';
-        tenant.deploymentGroups[0]!.behaviorSelections.find((binding) => binding.behaviorContractId === CLASSIFIED_CHAT_CONTROLS[0]!.behaviorContractId)!
+        tenant.deploymentGroups[0]!.behaviorSelections.find((binding) => binding.behaviorContractId === CLASSIFIED_CHAT_CONTROLS[2]!.behaviorContractId)!
           .parameterBindings[0]!.parameterDomainId = config.exactGroup ? 'fixture.control.exact' : 'fixture.control.ceiling';
         if (config.cross) tenant.deploymentGroups[0]!.behaviorSelections.find((binding) => binding.behaviorContractId === CLASSIFIED_CHAT_CONTROLS[3]!.behaviorContractId)!
           .parameterBindings[0]!.parameterDomainId = 'fixture.control.ceiling';
@@ -1190,15 +1195,15 @@ describe('homogeneous classified Chat control admission', () => {
     }
   });
   it('holds a Responses route that binds the classified controls to them as a Chat route is held', async () => {
-    const lossy = fixture(['LOSS_REQUIRED', 'EXACT', 'EXACT', 'EXACT', 'EXACT'], true, { responses: true });
+    const lossy = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT'], true, { responses: true });
     assert.equal(lossy.source.deploymentGroups[0]!.operation.operationId, 'responses');
-    const named = { ...REQUEST, ...requests[0] };
-    await assert.rejects(() => lossy.engine.respond(lossy.address, { ...named, fidelity: 'strict' }, executionContext()), FidelityError);
+    const lossyRequest = { ...REQUEST, ...requests[2] };
+    await assert.rejects(() => lossy.engine.respond(lossy.address, { ...lossyRequest, fidelity: 'strict' }, executionContext()), FidelityError);
     assert.deepEqual(lossy.counts, { factories: 0, credentials: 0, calls: 0 });
     const decisions: FidelityDecision[] = [];
-    await lossy.engine.respond(lossy.address, { ...named, fidelity: 'best_effort' }, { ...executionContext(), onFidelityDecision: (value) => { decisions.push(value); } });
-    assert.deepEqual(decisions.at(-1)!.degradations.map((loss) => loss.code), ['provider.degradation.tools.named_choice_unhonoured']);
-    assert.deepEqual(lossy.dispatched[0]!.toolChoice, { type: 'function', name: 'lookup' });
+    await lossy.engine.respond(lossy.address, { ...lossyRequest, fidelity: 'best_effort' }, { ...executionContext(), onFidelityDecision: (value) => { decisions.push(value); } });
+    assert.deepEqual(decisions.at(-1)!.degradations.map((loss) => loss.code), ['provider.degradation.tools.parallel_false_unhonoured']);
+    assert.deepEqual(lossy.dispatched[0]!.parallelToolCalls, false);
     const unbound = fixture(['EXACT', 'EXACT', 'EXACT', 'UNPROVEN', 'EXACT'], true, { responses: true });
     await assert.rejects(() => unbound.engine.respond(unbound.address, { ...REQUEST, ...requests[3], fidelity: 'best_effort' }, executionContext()),
       (error: unknown) => error instanceof FidelityError && error.issues.some((issue) => issue.feature === 'output.json-object'));
@@ -1208,16 +1213,16 @@ describe('homogeneous classified Chat control admission', () => {
   });
   it('restores asymmetric Chat control admission and custom representation without borrowing permission', async () => {
     for (const restored of [false, true]) {
-      const control = fixture(['LOSS_REQUIRED', 'EXACT', 'EXACT', 'EXACT', 'EXACT'], true, { restored });
-      const controlled = { ...REQUEST, ...requests[0] };
+      const control = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT'], true, { restored });
+      const controlled = { ...REQUEST, ...requests[2] };
       await assert.rejects(() => control.engine.respond(control.address, { ...controlled, fidelity: 'strict' }, executionContext()), FidelityError);
       assert.deepEqual(control.counts, { factories: 0, credentials: 0, calls: 0 });
       const decisions: FidelityDecision[] = [];
       await control.engine.respond(control.address, { ...controlled, fidelity: 'best_effort' }, {
         ...executionContext(), onFidelityDecision: (value) => { decisions.push(value); },
       });
-      assert.deepEqual(decisions.at(-1)!.degradations.map((loss) => loss.code), ['provider.degradation.tools.named_choice_unhonoured']);
-      assert.deepEqual(control.dispatched[0]!.toolChoice, { type: 'function', name: 'lookup' });
+      assert.deepEqual(decisions.at(-1)!.degradations.map((loss) => loss.code), ['provider.degradation.tools.parallel_false_unhonoured']);
+      assert.deepEqual(control.dispatched[0]!.parallelToolCalls, false);
 
       for (const custom of [false, true]) {
         const probe = fixture(['UNPROVEN', 'EXACT', 'EXACT', 'EXACT', 'EXACT'], true,
@@ -1249,12 +1254,13 @@ describe('homogeneous classified Chat control admission', () => {
         if (stream) { for await (const _packet of probe.engine.stream(probe.address, request, context)) { /* drain */ } }
         else await probe.engine.respond(probe.address, request, context);
       };
-      if (fidelity === 'best_effort' && (state === 'EXACT' || state === 'LOSS_REQUIRED' && approval)) {
+      // A named choice the member would lose is refused, approval or not: no loss can stand in for it.
+      if (fidelity === 'best_effort' && state === 'EXACT') {
         await run();
         assert.equal(probe.counts.calls, 1);
         const losses = decisions.at(-1)!.degradations;
         assert.ok(losses.some((loss) => loss.code === 'provider.degradation.fixture-custom'));
-        assert.equal(losses.some((loss) => loss.code === 'provider.degradation.tools.named_choice_unhonoured'), state === 'LOSS_REQUIRED');
+        assert.equal(losses.some((loss) => loss.code === 'provider.degradation.tools.named_choice_unhonoured'), false);
       } else {
         await assert.rejects(run, (error: unknown) => fidelity === 'strict'
           ? error instanceof CompiledGroupError || error instanceof FidelityError
@@ -1345,7 +1351,7 @@ describe('homogeneous classified Chat control admission', () => {
     }
   });
   for (const stream of [false, true]) for (const fallback of [false, true]) for (const site of ['member', 'analyzer']) it(`preserves attempted failure custody when a later candidate revalidation refuses: stream=${stream}, fallback=${fallback}, site=${site}`, async () => {
-    const probe = fixture(['LOSS_REQUIRED', 'EXACT', 'EXACT', 'EXACT', 'EXACT']);
+    const probe = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT']);
     const strategy = { ...probe.source.routingStrategies[0]!, maximumNativeAttempts: 2 };
     const source = routedGroups(strategy, { source: probe.source, members: fallback ? ['A'] : ['A', 'B'],
       ...(fallback ? { fallback: 'B' } : {}) });
@@ -1380,7 +1386,7 @@ describe('homogeneous classified Chat control admission', () => {
       routingStrategies: { ...probe.setup.routingStrategies, get: (id, version) => id === strategy.routingStrategyId && version === strategy.routingStrategyVersion ? strategy : undefined },
     };
     const engine = new CompiledGroupEngine(source, setup, { ...enginePorts(), health: createHealthTracker() });
-    const request = { ...REQUEST, ...requests[0], fidelity: 'best_effort' as const };
+    const request = { ...REQUEST, ...requests[2], fidelity: 'best_effort' as const };
     const context = { ...executionContext(), onFidelityDecision: (decision: FidelityDecision) => {
       decisions.push(decision);
       if (selected === 'B') {
@@ -1397,7 +1403,7 @@ describe('homogeneous classified Chat control admission', () => {
       assert.equal(data.statusCode, 503);
       assert.equal(data.message, 'upstream unavailable');
       assert.deepEqual(data.admittedFidelity, decisions[0]);
-      assert.deepEqual(data.admittedFidelity?.degradations.map(({ code }) => code), ['provider.degradation.tools.named_choice_unhonoured']);
+      assert.deepEqual(data.admittedFidelity?.degradations.map(({ code }) => code), ['provider.degradation.tools.parallel_false_unhonoured']);
       return true;
     });
     assert.deepEqual(calls, ['A']);
@@ -1445,7 +1451,8 @@ describe('homogeneous classified Chat control admission', () => {
       const states = CLASSIFIED_CHAT_CONTROLS.map(() => 'EXACT' as 'EXACT' | 'LOSS_REQUIRED' | 'UNPROVEN'); states[index] = state;
       const probe = fixture(states);
       const request = { ...REQUEST, ...requests[index], fidelity };
-      if (state === 'EXACT' || state === 'LOSS_REQUIRED' && fidelity === 'best_effort') await execute(probe, request, stream, state === 'EXACT' ? 0 : 1);
+      // A required or named choice the member would lose is refused under best effort too.
+      if (state === 'EXACT' || state === 'LOSS_REQUIRED' && fidelity === 'best_effort' && !forcedChoice(index)) await execute(probe, request, stream, state === 'EXACT' ? 0 : 1);
       else {
         await assert.rejects(async () => { if (stream) { for await (const _packet of probe.engine.stream(probe.address, request, executionContext())) { /* drain */ } } else await probe.engine.respond(probe.address, request, executionContext()); },
           (error: unknown) => error instanceof FidelityError && error.issues.length === 1 && error.issues[0]!.path === CHAT_CONTROL_REQUIREMENTS[index]!.path);
@@ -1502,10 +1509,10 @@ describe('homogeneous classified Chat control admission', () => {
     assert.deepEqual(probe.counts, { factories: 0, credentials: 0, calls: 0 });
   });
   it('missing authority cannot borrow a full reviewed loss tuple and forged carriers cannot authorize admission', async () => {
-    const unknown = fixture(['UNPROVEN', 'EXACT', 'EXACT', 'EXACT', 'EXACT'], true, { extraApproval: 0 });
-    await assert.rejects(unknown.engine.respond(unknown.address, { ...REQUEST, ...requests[0], fidelity: 'best_effort' }, executionContext()), FidelityError);
+    const unknown = fixture(['EXACT', 'EXACT', 'UNPROVEN', 'EXACT', 'EXACT'], true, { extraApproval: 2 });
+    await assert.rejects(unknown.engine.respond(unknown.address, { ...REQUEST, ...requests[2], fidelity: 'best_effort' }, executionContext()), FidelityError);
     assert.deepEqual(unknown.counts, { factories: 0, credentials: 0, calls: 0 });
-    const loss = fixture(['LOSS_REQUIRED', 'EXACT', 'EXACT', 'EXACT', 'EXACT']);
+    const loss = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT']);
     for (const boundary of ['deployment', 'group'] as const) {
       const source = structuredClone(loss.source);
       const operation = boundary === 'deployment' ? source.deployments[0]!.operations[0]! : source.deploymentGroups[0]!.operation;
@@ -1528,7 +1535,7 @@ describe('homogeneous classified Chat control admission', () => {
   });
   it('rejects retained loss permission contradicting exact classification at trusted admission', () => {
     const exact = fixture(CLASSIFIED_CHAT_CONTROLS.map(() => 'EXACT'));
-    const loss = fixture(['LOSS_REQUIRED', 'EXACT', 'EXACT', 'EXACT', 'EXACT']);
+    const loss = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT']);
     const decision = loss.source.deployments[0]!.operations[0]!.reviewedDegradationApprovals!.find((entry) => entry.action === 'forward_unhonoured')!;
     const source = structuredClone(exact.source);
     source.deployments[0]!.operations[0]!.reviewedDegradationApprovals!.push(decision);
@@ -1537,7 +1544,7 @@ describe('homogeneous classified Chat control admission', () => {
     assert.deepEqual(exact.counts, { factories: 0, credentials: 0, calls: 0 });
   });
   for (const stream of [false, true]) it(`one member's best-effort approval cannot authorize a Group loss (stream=${stream})`, async () => {
-    const probe = fixture(['LOSS_REQUIRED', 'EXACT', 'EXACT', 'EXACT', 'EXACT'], true, { members: 2 });
+    const probe = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT'], true, { members: 2 });
     const source = structuredClone(probe.source);
     const strict = { defaultMode: 'strict' as const, requestModes: ['strict' as const], degradationDecisions: [] };
     source.deployments[1]!.operations[0]!.fidelityAdmission = strict;
@@ -1551,7 +1558,7 @@ describe('homogeneous classified Chat control admission', () => {
     assert.throws(() => validateCompiledProviderConfiguration(sealed), /not derived from its members/);
     const engine = new CompiledGroupEngine(sealed, { ...probe.setup, validator: { validate: () => sealed } }, enginePorts());
     await assert.rejects(async () => {
-      const request = { ...REQUEST, ...requests[0], fidelity: 'best_effort' as const };
+      const request = { ...REQUEST, ...requests[2], fidelity: 'best_effort' as const };
       if (stream) for await (const _event of engine.stream(probe.address, request, executionContext())) { /* drain */ }
       else await engine.respond(probe.address, request, executionContext());
     }, FidelityError);
@@ -1559,7 +1566,7 @@ describe('homogeneous classified Chat control admission', () => {
   });
   it('a strict member beside a best-effort member serves only what it admits itself, and a retry never moves a loss onto it', async () => {
     const twoMembers = (retry: boolean) => {
-      const probe = fixture(['LOSS_REQUIRED', 'EXACT', 'EXACT', 'EXACT', 'EXACT'], true, { members: 2, retry });
+      const probe = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT'], true, { members: 2, retry });
       const source = structuredClone(probe.source);
       const lenient = source.deployments[0]!.deploymentId;
       const strict = source.deployments[1]!.deploymentId;
@@ -1573,7 +1580,7 @@ describe('homogeneous classified Chat control admission', () => {
       assert.doesNotThrow(() => validateCompiledProviderConfiguration(sealed));
       return { probe, engine: new CompiledGroupEngine(sealed, probe.setup, enginePorts()), lenient, strict };
     };
-    const lossy = { ...REQUEST, ...requests[0] };
+    const lossy = { ...REQUEST, ...requests[2] };
     // A request that needs the loss, with or without naming a mode, reaches
     // only the best-effort member.
     for (const fidelity of [undefined, 'best_effort'] as const) {
@@ -1591,18 +1598,18 @@ describe('homogeneous classified Chat control admission', () => {
     assert.deepEqual(new Set(exact.probe.attempted), new Set([exact.lenient, exact.strict]));
   });
   it('a Group that honours a control exactly never serves it through a member that would lose it', async () => {
-    // Three members honour the named tool choice exactly; the fourth, the
+    // Three members honour disabled parallel tool use exactly; the fourth, the
     // fixture's base deployment, can honour it only with a reported loss. The
     // Group binds the control EXACT, so that loss is not the Group's, and the
     // lossy member is skipped for the control while it still serves the rest.
-    const probe = fixture(['LOSS_REQUIRED', 'EXACT', 'EXACT', 'EXACT', 'EXACT'], true, { members: 4, mixed: true, mixedLossyBestEffort: true, exactGroup: true });
+    const probe = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT'], true, { members: 4, mixed: true, mixedLossyBestEffort: true, exactGroup: true });
     const group = probe.source.deploymentGroups[0]!;
     const lossyId = group.deploymentIds.find((id) => !id.startsWith('fixture-member-'))!;
     assert.equal(group.deploymentIds[0], lossyId, 'the lossy member comes first');
-    assert.ok(!group.operation.fidelityAdmission.degradationDecisions.some((decision) => decision.degradationId === 'fixture-loss-0'), 'the Group does not carry the loss');
+    assert.ok(!group.operation.fidelityAdmission.degradationDecisions.some((decision) => decision.degradationId === 'fixture-loss-2'), 'the Group does not carry the loss');
     for (const fidelity of ['strict', 'best_effort'] as const) {
       const before = probe.attempted.length;
-      const served = await probe.engine.respond(probe.address, { ...REQUEST, ...requests[0], fidelity }, executionContext());
+      const served = await probe.engine.respond(probe.address, { ...REQUEST, ...requests[2], fidelity }, executionContext());
       assert.notEqual(probe.attempted[before], lossyId, fidelity);
       assert.equal(served.fidelity?.degradations?.length ?? 0, 0, fidelity);
     }
@@ -1615,7 +1622,7 @@ describe('homogeneous classified Chat control admission', () => {
     // two strict members serve it exactly. A retry stays among members that
     // would report the same degradations.
     for (const lossyFirst of [false, true]) {
-      const probe = fixture(['LOSS_REQUIRED', 'EXACT', 'EXACT', 'EXACT', 'EXACT'], true, { members: 3, mixed: true, mixedLossyBestEffort: true, retry: true });
+      const probe = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT'], true, { members: 3, mixed: true, mixedLossyBestEffort: true, retry: true });
       const source = structuredClone(probe.source);
       // The fixture's base deployment keeps the lossy control; its added members are exact.
       const lossyId = source.deploymentGroups[0]!.deploymentIds.find((id) => !id.startsWith('fixture-member-'))!;
@@ -1639,7 +1646,7 @@ describe('homogeneous classified Chat control admission', () => {
       // The ordered strategy tries members in the Group's order.
       const health = createHealthTracker();
       const engine = new CompiledGroupEngine(sealed, setup, { ...enginePorts(), health, authentication: testStaticAuthentication(() => () => 'fixture-key') });
-      const request = { ...REQUEST, ...requests[0], fidelity: 'best_effort' as const };
+      const request = { ...REQUEST, ...requests[2], fidelity: 'best_effort' as const };
       assert.deepEqual(new Set(engine.admittingDeploymentIds(probe.address, request)), new Set([lossyId, ...exactIds]));
       if (lossyFirst) {
         // The lossy member fails, and no exact member may take over with a
@@ -1654,8 +1661,8 @@ describe('homogeneous classified Chat control admission', () => {
     }
   });
   it('mixed E/L retry never dispatches to L after a deliberately failing exact candidate in asymmetric order', async () => {
-    const probe = fixture(['LOSS_REQUIRED', 'EXACT', 'EXACT', 'EXACT', 'EXACT'], true, { members: 3, mixed: true, retry: true });
-    await probe.engine.respond(probe.address, { ...REQUEST, ...requests[0], fidelity: 'strict' }, executionContext());
+    const probe = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT'], true, { members: 3, mixed: true, retry: true });
+    await probe.engine.respond(probe.address, { ...REQUEST, ...requests[2], fidelity: 'strict' }, executionContext());
     assert.equal(probe.attempted.length, 2);
     assert.deepEqual(probe.source.deploymentGroups[0]!.deploymentIds, ['fixture-member-2', 'fixture-member-1', 'synthetic-one-test-deployment']);
     assert.deepEqual(probe.attempted, ['fixture-member-2', 'fixture-member-1']);
@@ -5996,82 +6003,63 @@ describe('compiled sibling reasoning bindings', () => {
   });
 
   describe('stop sequences on a member whose route refuses them', () => {
-    const rule = { degradationId: REFUSED_STOP_SEQUENCES_DEGRADATION_ID, operationId: 'chat.completions', defaultEligible: false,
-      when: { semanticFeatureId: 'operational.stop-sequences' as const, canonicalPath: '$.stop' }, action: 'omit' as const, semanticClass: 'operational' as const,
-      resultContract: { kind: 'reported-degradation' as const, reportCode: 'provider.degradation.output.stop_sequences_omitted' } };
     const SIBLING = 'stop-capable-sibling';
+    const ANSWER = 'one two </block> three';
     // The refusing member's route says its upstream refuses stop; the sibling is
-    // another upstream that honours stop. The refusing member runs either a
-    // best-effort policy approving the omission, or a strict one.
-    const fixture = (refusingPolicy: 'omits' | 'strict') => {
+    // another upstream that honours stop. Both run a strict policy.
+    const fixture = () => {
       const catalogue = resealed('catalogue.v1', syntheticCatalogue(EFFORT_DOMAIN), (body) => {
         const refusing = body.endpoints.find((endpoint) => endpoint.endpointId === 'synthetic-one-endpoint')!;
         return { ...body, endpoints: [
           ...body.endpoints.map((endpoint) => endpoint !== refusing ? endpoint : { ...endpoint,
-            routes: endpoint.routes.map((route) => ({ ...route, stopSequencesRefused: true as const, degradationIds: [rule.degradationId] })) }),
+            routes: endpoint.routes.map((route) => ({ ...route, stopSequencesRefused: true as const })) }),
           { ...structuredClone(refusing), endpointId: 'synthetic-stop-capable-endpoint', upstreamModelId: 'synthetic-stop-capable' },
         ] };
       });
-      const adapters = AdapterRegistrySnapshotSchema.parse(resealed('adapter-registry-snapshot.v1', adapterRegistry(EFFORT_DOMAIN), (body) => ({ ...body,
-        manifests: body.manifests.map((manifest) => ({ ...manifest, operations: manifest.operations.map((operation) => ({ ...operation,
-          degradationRules: [rule], reportCarriers: [CARRIER] })) })) })));
+      const adapters = adapterRegistry(EFFORT_DOMAIN);
       const behaviors = declareFixtureUpstreams(catalogue, behaviorRegistry(EFFORT_DOMAIN));
       const tenant = TenantConfigurationSchema.parse(resealed('tenant-configuration.v1', syntheticTenant(true, EFFORT_DOMAIN), (body) => ({ ...body,
         providerTenants: body.providerTenants.map((providerTenant) => ({ ...providerTenant, enabledEndpointIds: [...providerTenant.enabledEndpointIds, 'synthetic-stop-capable-endpoint'] })),
-        fidelityPolicies: [{ policyVersion: 'fidelity-admission-policy.v1', policyId: 'omits-stop', mode: 'best_effort', defaultMode: 'strict',
-          operationApprovals: [{ operationId: 'chat.completions', clientDialectId: CARRIER.clientDialectId, reportCarrierId: CARRIER.reportCarrierId, approvedDegradationIds: [rule.degradationId] }] },
-        { policyVersion: 'fidelity-admission-policy.v1', policyId: 'strict-only', mode: 'strict' }],
-        deployments: body.deployments.flatMap((deployment) => [{ ...deployment, fidelityPolicyId: refusingPolicy === 'omits' ? 'omits-stop' : 'strict-only' },
-          { ...deployment, deploymentId: SIBLING, endpointId: 'synthetic-stop-capable-endpoint', fidelityPolicyId: 'strict-only' }]),
+        deployments: body.deployments.flatMap((deployment) => [deployment,
+          { ...deployment, deploymentId: SIBLING, endpointId: 'synthetic-stop-capable-endpoint' }]),
         deploymentGroups: body.deploymentGroups.map((group) => ({ ...group, deploymentIds: [...group.deploymentIds, SIBLING] })) })));
-      const projections = ProjectionContractRegistrySnapshotSchema.parse(resealed('projection-contract-registry-snapshot.v1', projectionRegistry(EFFORT_DOMAIN), (body) => ({ ...body,
-        contracts: body.contracts.map((contract) => ({ ...contract,
-          fidelityCeiling: { allowedRequestModes: ['strict', 'best_effort'], allowedDegradationIds: [rule.degradationId], reportCarriers: [CARRIER] } })) })));
       const source = compileProviderConfiguration({ catalogue, tenantConfiguration: tenant, adapterRegistry: adapters,
-        behaviorContractRegistry: behaviors, projectionContractRegistry: projections, routingStrategyRegistry: routingRegistry() });
+        behaviorContractRegistry: behaviors, projectionContractRegistry: projectionRegistry(EFFORT_DOMAIN), routingStrategyRegistry: routingRegistry() });
       const seen: CanonicalResponseRequest[] = [];
-      const decisions: FidelityDecision[] = [];
       const engine = (ready: (deploymentId: string) => boolean = () => true) => new CompiledGroupEngine(source, options(source, () => {
         const client = provider(() => ({ kind: 'success' }));
-        return { ...client, invoke: async (request, context) => { seen.push(request); return client.invoke!(request, context); } };
+        return { ...client, invoke: async (request) => {
+          seen.push(request);
+          const text = { type: 'output_text' as const, text: ANSWER, annotations: [] };
+          const value: CanonicalResponse = { ...response(request.model), output: [{ type: 'message', id: 'msg_1', assistantMessageId: 'msg_1', role: 'assistant', status: 'completed', content: [text] }] };
+          return { responses: [value], coordinates: [{ responseIndex: 0, inputIndex: 0, candidateIndex: 0 }] };
+        } };
       }, adapters), enginePorts(ready));
-      return { source, engine, seen, decisions };
+      return { source, engine, seen };
     };
     const stopped: CanonicalResponseRequest = { ...REQUEST, stop: ['</block>'] };
 
-    it('are left out at best effort and reported, and skip the member under strict', async () => {
-      const { source, engine, seen, decisions } = fixture('omits');
+    it('are applied by the engine under either policy and never reach it', async () => {
+      const { source, engine, seen } = fixture();
       assert.equal(source.deployments.find((deployment) => deployment.deploymentId !== SIBLING)!.operations[0]!.stopSequencesRefused, true);
       assert.equal(Object.hasOwn(source.deployments.find((deployment) => deployment.deploymentId === SIBLING)!.operations[0]!, 'stopSequencesRefused'), false);
       // A compiled member that loses its route's refusal no longer matches its upstream's declaration.
       const { revision: _revision, contentDigest: _contentDigest, ...body } = structuredClone(source);
       delete (body.deployments.find((deployment) => deployment.deploymentId !== SIBLING)!.operations[0] as { stopSequencesRefused?: true }).stopSequencesRefused;
       assert.throws(() => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', body)), /stop sequences refused/);
-      assert.deepEqual(engine().admittingDeploymentIds(ADDRESS, { ...stopped, fidelity: 'strict' }), [SIBLING]);
-      assert.equal(engine().admittingDeploymentIds(ADDRESS, { ...REQUEST, stop: [], fidelity: 'strict' }).length, 2, 'an empty stop list asks for nothing');
-      // With the stop-capable sibling unready, the refusing member alone is left.
-      const alone = engine((deploymentId) => deploymentId !== SIBLING);
-      await assert.rejects(alone.respond(ADDRESS, { ...stopped, fidelity: 'strict' }, executionContext()));
-      assert.equal(seen.length, 0);
-      await alone.respond(ADDRESS, { ...stopped, fidelity: 'best_effort' }, { ...executionContext(), onFidelityDecision: (decision) => { decisions.push(decision); } });
-      assert.equal(seen.length, 1);
-      assert.equal(Object.hasOwn(seen[0]!, 'stop'), false);
-      assert.deepEqual(decisions.at(-1)!.degradations.map(({ code, path, action }) => ({ code, path, action })),
-        [{ code: 'provider.degradation.output.stop_sequences_omitted', path: '$.stop', action: 'omit' }]);
-    });
-
-    it('are never forwarded to it when its own fidelity policy is strict', async () => {
-      const { source, engine, seen } = fixture('strict');
-      // A strict policy leaves the member no degradation decisions; the route fact stays.
-      const refusing = source.deployments.find((deployment) => deployment.deploymentId !== SIBLING)!.operations[0]!;
-      assert.deepEqual(refusing.fidelityAdmission.degradationDecisions, []);
-      assert.equal(refusing.stopSequencesRefused, true);
-      assert.deepEqual(engine().admittingDeploymentIds(ADDRESS, { ...stopped, fidelity: 'strict' }), [SIBLING]);
+      assert.equal(engine().admittingDeploymentIds(ADDRESS, { ...stopped, fidelity: 'strict' }).length, 2);
+      // With the stop-capable sibling unready, the refusing member alone serves.
       const alone = engine((deploymentId) => deploymentId !== SIBLING);
       for (const fidelity of ['strict', 'best_effort'] as const) {
-        await assert.rejects(alone.respond(ADDRESS, { ...stopped, fidelity }, executionContext()));
+        const decisions: FidelityDecision[] = [];
+        const result = await alone.respond(ADDRESS, { ...stopped, fidelity }, { ...executionContext(), onFidelityDecision: (decision) => { decisions.push(decision); } });
+        const [answer] = result.responses;
+        assert.deepEqual(answer!.output.flatMap((item) => item.type === 'message' && typeof item.content !== 'string' ? item.content.map((part) => part.type === 'output_text' ? part.text : '') : []), ['one two ']);
+        assert.deepEqual(answer!.termination, { reason: 'stop', stopSequence: '</block>' });
+        assert.deepEqual(decisions.at(-1)!.degradations, []);
       }
-      assert.equal(seen.length, 0, 'the refusing upstream never receives stop');
+      assert.equal(seen.length, 2);
+      for (const request of seen) assert.equal(Object.hasOwn(request, 'stop'), false, 'the refusing upstream never receives stop');
     });
   });
 
@@ -6472,6 +6460,63 @@ describe('compiled explicit native fallback admission', () => {
       const request = { ...decodeCompiledAnthropicRequest({ model, max_tokens: 64, messages: [{ role: 'user', content: 'hello' }, { role: 'system', content: [], output_config: { effort: 'low' } }] }, association, new Headers({ 'anthropic-beta': 'mid-conversation-output-config-2026-07-01' })), fidelity };
       await assert.rejects(h.engine.respond({ ...address, publicModelId: model }, request, { ownerKey: 'owner' }), /per-message effort|reasoning\.per-message-effort/);
       assert.deepEqual(h.counts, { factories: 0, keys: 0, fetches: 0 });
+    }
+  });
+
+  it('keeps stop sequences with a provider-managed fallback only when every model the chain can serve ends just its answer at a stop', async () => {
+    const primaryModel = 'fixture-anthropic-named-fallback';
+    const targetModel = 'fixture-anthropic-fallback-target';
+    // The reviewed fact, declared on each named model's upstream route and compiled onto its operation.
+    const answerOnly = (models: readonly string[]) => {
+      const source = fallbackConfiguration();
+      const trusted = fixtureCapabilityAuthority(source);
+      const authority: UpstreamCapabilityAuthority = { ...trusted, getUpstreamCapability: (providerApiId, upstreamModelId) => {
+        const declared = trusted.getUpstreamCapability.call(trusted, providerApiId, upstreamModelId);
+        return declared === undefined || !models.includes(upstreamModelId) ? declared
+          : { ...declared, routes: declared.routes.map((route) => ({ ...route, stopSequencesAnswerOnly: true as const })) };
+      } };
+      const { contentDigest: _contentDigest, revision: _revision, ...unsealed } = source;
+      const deployments = source.deployments.map((deployment) => !models.includes(deployment.upstreamModelId) ? deployment : {
+        ...deployment, operations: deployment.operations.map((operation) => ({ ...operation, stopSequencesAnswerOnly: true as const })),
+      });
+      return { authority, source: reviewedValidator.validate(sealArtifact('compiled-provider-configuration.v1', { ...unsealed, deployments }), authority) };
+    };
+    // Without the fact, both models are ones whose stop the Router would cut itself.
+    const unreviewed = fallbackConfiguration();
+    for (const model of [primaryModel, targetModel]) {
+      const operations = unreviewed.deployments.filter((deployment) => deployment.upstreamModelId === model).flatMap((deployment) => deployment.operations);
+      assert.ok(operations.length > 0 && operations.every((operation) => emulatesStopSequences(operation)));
+    }
+    const cases = [
+      { reviewed: [primaryModel, targetModel], fallbacks: [{ model: targetModel }], kept: true },
+      { reviewed: [primaryModel], fallbacks: [{ model: targetModel }], kept: false },
+      { reviewed: [targetModel], fallbacks: [{ model: targetModel }], kept: false },
+      // The provider picks a default target, so no reviewed fact covers it.
+      { reviewed: [primaryModel, targetModel], fallbacks: 'default', kept: false },
+    ] as const;
+    for (const { reviewed, fallbacks, kept } of cases) for (const stream of [false, true]) for (const fidelity of ['strict', 'best_effort'] as const) {
+      const { source, authority } = answerOnly(reviewed);
+      const h = harness(source, undefined, undefined, undefined, undefined, undefined, undefined, authority);
+      const request = { ...decodeCompiledAnthropicRequest({ model: address.publicModelId, max_tokens: 32, messages: [{ role: 'user', content: 'hello' }], stop_sequences: ['END'], fallbacks, stream },
+        association, new Headers({ 'anthropic-beta': 'server-side-fallback-2026-07-01' })), fidelity };
+      const context = { ownerKey: 'owner', exposureScope: { kind: 'unrestricted' as const } };
+      const run = async () => {
+        if (stream) {
+          let events = 0;
+          for await (const _event of h.engine.stream(address, request, context)) events += 1;
+          assert.ok(events > 0);
+        } else await h.engine.respond(address, request, context);
+      };
+      if (kept) {
+        await run();
+        assert.equal(h.counts.fetches, 1);
+        assert.deepEqual(h.bodies[0]?.stop_sequences, ['END']);
+        assert.deepEqual(h.bodies[0]?.fallbacks, fallbacks);
+      } else {
+        await assert.rejects(run, (error: unknown) => error instanceof FidelityError && error.phase === 'request' && error.issues[0]?.path === '$.stop'
+          && /provider-managed fallback/.test(error.issues[0].feature));
+        assert.deepEqual(h.counts, { factories: 0, keys: 0, fetches: 0 });
+      }
     }
   });
 

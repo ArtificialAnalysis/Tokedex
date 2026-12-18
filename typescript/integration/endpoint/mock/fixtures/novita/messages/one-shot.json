@@ -1,0 +1,38 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "novita",
+  "responses": {
+    "zai-org/glm-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:3691494bb7eb7fda0",
+            "thinking": "The user is asking me to identify which identifier appears in the message \"AA_MATRIX_ONE_SHOT_419\". This is a simple extraction task. The identifier in the message is \"AA_MATRIX_ONE_SHOT_419\" itself, or perhaps they want me to identify it as an identifier of a certain type.\n\nLooking at it, the message contains only one string: AA_MATRIX_ONE_SHOT_419. So the identifier that appears in the message is AA_MATRIX_ONE_SHOT_419.\n\nThis seems like a test of instruction-following or string extraction. The answer is simply: AA_MATRIX_ONE_SHOT_419.",
+            "type": "thinking"
+          },
+          {
+            "text": "The identifier in the message is **AA_MATRIX_ONE_SHOT_419**.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_3691494bb7eb7fda",
+        "model": "zai-org/glm-5.4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

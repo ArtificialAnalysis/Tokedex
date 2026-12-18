@@ -110,6 +110,15 @@ describe('providerRequestRejection', () => {
     assert.equal(providerRequestRejection(new ProviderError(provider(invalidThinking)))?.message, message);
   });
 
+  it('replaces unsupported prefix mismatch advice regardless of the Messages host', () => {
+    const message = 'The signed context changed. Set thinking.block_binding.prefix_mismatch_behavior to drop_block.';
+    const rejection = providerRequestRejection(new ProviderError(provider({
+      provider: 'messages-host', providerType: 'invalid_request_error', upstream: body({ message }),
+    })));
+    assert.match(rejection!.message, /same tools, model and provider/);
+    assert.match(rejection!.message, /plain text/);
+    assert.doesNotMatch(rejection!.message, /block_binding|drop_block/);
+  });
 
   it('never carries credential, rate-limit, server or invalid-response failures', () => {
     for (const overrides of [

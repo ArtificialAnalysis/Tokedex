@@ -2533,6 +2533,7 @@ export function createCompiledGatewayApp(deps: CompiledGatewayDeps): CompiledGat
           target,
           request,
           ownerKey: owner,
+          searchReplaySecret: () => verifierRoot(inputs.authEnv),
           exposureScope,
           ...providerAccess,
           ...providerOrder,

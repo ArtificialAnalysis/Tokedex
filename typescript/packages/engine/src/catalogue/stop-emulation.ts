@@ -1,6 +1,8 @@
-import type { ProviderClient } from '@tokedex/core';
+import type { CanonicalRequestContext, ProviderClient } from '@tokedex/core';
 import {
+  fidelityReport,
   isCandidateModelStreamEvent,
+  nativeRequestPreservationCapability,
   type CanonicalResponse,
   type CanonicalResponseRequest,
   type CandidateModelStreamEvent,
@@ -10,12 +12,39 @@ import {
   type OutputItem,
   type OutputTextPart,
   type TextDeltaEvent,
+  type JsonObject,
   type TokenLogprob,
+  type WireExtensions,
 } from '@tokedex/core/ir';
 
-/** Responses has no `stop`, so the engine cuts the answer itself and never sends it. */
-export function emulatesStopSequences(operation: { readonly providerDialectId: string }): boolean {
-  return operation.providerDialectId === 'openai.responses';
+/** The contracts of a member whose model writes reasoning on a wire that takes a stop. */
+const REASONING_CONTRACTS: ReadonlySet<string> = new Set([
+  'behavior.openai.chat-completions.reasoning.v1',
+  'behavior.chat.reasoning-output-observation.v1',
+  'behavior.anthropic.messages.reasoning.v1',
+  'behavior.anthropic.messages.adaptive-reasoning.v1',
+]);
+
+/** What decides whether a member's stop sequences are emulated. */
+export interface StopEmulationOperation {
+  readonly providerDialectId: string;
+  readonly stopSequencesRefused?: true | undefined;
+  readonly stopSequencesAnswerOnly?: true | undefined;
+  readonly effectiveBehaviorBindings: readonly { readonly behaviorContractId: string }[];
+}
+
+/**
+ * Whether the engine cuts the answer at the stop sequences itself and never
+ * sends them. Responses has no `stop`. A route that refuses one answers it with
+ * an error. A Chat or Messages host serving a reasoning model may match a stop
+ * inside the reasoning, which ends the reply before any answer, or ignore it,
+ * unless reviewed live evidence shows it ends only the answer there.
+ */
+export function emulatesStopSequences(operation: StopEmulationOperation): boolean {
+  if (operation.providerDialectId === 'openai.responses' || operation.stopSequencesRefused === true) return true;
+  return (operation.providerDialectId === 'openai.chat-completions' || operation.providerDialectId === 'anthropic.messages')
+    && operation.stopSequencesAnswerOnly !== true
+    && operation.effectiveBehaviorBindings.some((binding) => REASONING_CONTRACTS.has(binding.behaviorContractId));
 }
 
 /** The request's stop sequences, empty ones left out. */
@@ -50,20 +79,55 @@ function earliestMatch(text: string, from: number, stops: readonly string[]): St
 }
 
 /** The tokens whose text lies wholly within the first `length` characters. */
-function logprobsWithin(logprobs: readonly TokenLogprob[], length: number): readonly TokenLogprob[] {
-  const kept: TokenLogprob[] = [];
+function logprobsWithin<Token>(logprobs: readonly Token[], length: number): Token[] {
+  const kept: Token[] = [];
   let used = 0;
   for (const entry of logprobs) {
-    used += entry.token.length;
+    const token = (entry as { readonly token?: unknown }).token;
+    used += typeof token === 'string' ? token.length : 0;
     if (used > length) break;
     kept.push(entry);
   }
   return kept;
 }
 
+/**
+ * Chat's own `logprobs` object, which a Chat decoder keeps verbatim beside the
+ * tokens on a text part or delta and a Chat caller reads first.
+ */
+type ChatLogprobs = JsonObject;
+
+function chatLogprobs(node: { readonly extensions?: WireExtensions | undefined }): ChatLogprobs | undefined {
+  const logprobs = node.extensions?.['openai.chat']?.['logprobs'];
+  return typeof logprobs === 'object' && logprobs !== null && !Array.isArray(logprobs) ? logprobs as ChatLogprobs : undefined;
+}
+
+/** Chat logprobs keeping only the tokens within the first `length` characters. */
+function chatLogprobsWithin(logprobs: ChatLogprobs, length: number): ChatLogprobs {
+  return Array.isArray(logprobs['content']) ? { ...logprobs, content: logprobsWithin(logprobs['content'], length) } : logprobs;
+}
+
+/** Several deltas' Chat logprobs as one delta's, their tokens in order. */
+function joinedChatLogprobs(all: readonly ChatLogprobs[]): ChatLogprobs | undefined {
+  if (all.length <= 1) return all[0];
+  return { ...all[0], content: all.flatMap((logprobs) => Array.isArray(logprobs['content']) ? logprobs['content'] : []) };
+}
+
+/** The node with its Chat logprobs replaced, or left out when there are none. */
+function withChatLogprobs<Node extends { readonly extensions?: WireExtensions | undefined }>(node: Node, logprobs: ChatLogprobs | undefined): Node {
+  const { extensions, ...rest } = node;
+  const { logprobs: _old, ...chat } = extensions?.['openai.chat'] ?? {};
+  const kept: Record<string, JsonObject> = { ...extensions };
+  if (logprobs !== undefined) kept['openai.chat'] = { ...chat, logprobs };
+  else if (Object.keys(chat).length > 0) kept['openai.chat'] = chat;
+  else delete kept['openai.chat'];
+  return { ...rest, ...(Object.keys(kept).length === 0 ? {} : { extensions: kept }) } as Node;
+}
+
 function cutTextPart(part: OutputTextPart, length: number, logprobs = part.logprobs === undefined ? undefined : logprobsWithin(part.logprobs, length)): OutputTextPart {
   const { logprobs: _logprobs, ...rest } = part;
-  return {
+  const chat = chatLogprobs(part);
+  return withChatLogprobs({
     ...rest,
     text: part.text.slice(0, length),
     annotations: part.annotations.filter((annotation) => {
@@ -71,7 +135,7 @@ function cutTextPart(part: OutputTextPart, length: number, logprobs = part.logpr
       return typeof end !== 'number' || end <= length;
     }),
     ...(logprobs === undefined || logprobs.length === 0 ? {} : { logprobs }),
-  };
+  }, chat === undefined ? undefined : chatLogprobsWithin(chat, length));
 }
 
 function stoppedOutput(response: CanonicalResponse, output: readonly OutputItem[], sequence: string): CanonicalResponse {
@@ -148,17 +212,24 @@ interface Segment {
   end: number;
   ended: boolean;
   /** Each delta's tokens, released with the last of its text. */
-  readonly pending: { readonly start: number; readonly end: number; readonly logprobs: readonly TokenLogprob[] }[];
+  readonly pending: { readonly start: number; readonly end: number; readonly logprobs: readonly TokenLogprob[]; readonly chat?: ChatLogprobs }[];
   readonly released: TokenLogprob[];
   /** What followed this part's text, sent once all of that text is. */
   readonly after: CandidateModelStreamEvent[];
 }
 
+/** One candidate's stream cut: what each of its events becomes, and what ends it early. */
+interface CandidateCut {
+  push(packet: CandidateModelStreamEvent): CandidateModelStreamEvent[];
+  /** The response a stopped candidate ends with when its stream ends before the provider's own end. */
+  finish(): CandidateModelStreamEvent[];
+}
+
 /**
- * The stream cut at its first stop sequence. Text that could begin one is held,
- * across part boundaries too, and what follows a part waits for its last text.
+ * One candidate cut at its first stop sequence. Text that could begin one is
+ * held, across part boundaries too, and what follows a part waits for its last text.
  */
-export async function* stoppedStream(source: AsyncIterable<ModelStreamEvent>, stops: readonly string[]): AsyncGenerator<ModelStreamEvent, void, void> {
+function candidateCut(stops: readonly string[]): CandidateCut {
   let snapshot: CanonicalResponse | undefined;
   const added = new Map<number, OutputItem>();
   const finished = new Map<number, OutputItem>();
@@ -175,21 +246,33 @@ export async function* stoppedStream(source: AsyncIterable<ModelStreamEvent>, st
   const envelope = ({ responseIndex, inputIndex, candidateIndex }: CandidateModelStreamEvent): CandidateModelStreamEvent => (
     { responseIndex, inputIndex, candidateIndex } as CandidateModelStreamEvent
   );
-  const deltaEvent = (segment: Segment, sequenceNumber: number, delta: string, logprobs: readonly TokenLogprob[]): TextDelta => ({
+  const deltaEvent = (segment: Segment, sequenceNumber: number, delta: string, logprobs: readonly TokenLogprob[], chat: ChatLogprobs | undefined): TextDelta => withChatLogprobs<TextDelta>({
     type: 'response.output_text.delta', sequenceNumber, responseId: segment.responseId,
     itemId: segment.itemId, outputIndex: segment.outputIndex, contentIndex: segment.contentIndex, delta,
     ...(logprobs.length === 0 ? {} : { logprobs }),
-  });
+  }, chat);
+  /** The pending deltas wholly within `until`, taken from the segment. */
+  const taken = (segment: Segment, until: number) => {
+    const logprobs: TokenLogprob[] = [];
+    const chat: ChatLogprobs[] = [];
+    while (segment.pending.length > 0 && segment.pending[0]!.end <= until) {
+      const entry = segment.pending.shift()!;
+      logprobs.push(...entry.logprobs);
+      if (entry.chat !== undefined) chat.push(entry.chat);
+    }
+    return { logprobs, chat };
+  };
   /** Sends the joined text up to `upTo`, and each finished part's followers after its last text. */
   function* release(packet: CandidateModelStreamEvent, upTo: number): Generator<CandidateModelStreamEvent> {
     for (const segment of segments) {
       const until = Math.min(upTo, segment.end);
-      const logprobs: TokenLogprob[] = [];
-      while (segment.pending.length > 0 && segment.pending[0]!.end <= until) logprobs.push(...segment.pending.shift()!.logprobs);
+      const { logprobs, chat } = taken(segment, until);
       segment.released.push(...logprobs);
       const delta = until > sent ? text.slice(Math.max(sent, segment.start), until) : '';
       if (until > sent) sent = until;
-      if (delta.length > 0 || logprobs.length > 0) yield numbered(envelope(packet), deltaEvent(segment, packet.event.sequenceNumber, delta, logprobs));
+      if (delta.length > 0 || logprobs.length > 0 || chat.length > 0) {
+        yield numbered(envelope(packet), deltaEvent(segment, packet.event.sequenceNumber, delta, logprobs, joinedChatLogprobs(chat)));
+      }
       if (upTo < segment.end || !segment.ended) return;
       for (const follower of segment.after.splice(0)) yield numbered(follower, follower.event);
     }
@@ -200,12 +283,16 @@ export async function* stoppedStream(source: AsyncIterable<ModelStreamEvent>, st
   function* stopped(packet: CandidateModelStreamEvent, segment: Segment, match: StopMatch): Generator<CandidateModelStreamEvent, OutputTextPart> {
     yield* release(packet, segment.start);
     const delta = text.slice(Math.max(sent, segment.start), match.start);
-    const logprobs: TokenLogprob[] = [];
-    while (segment.pending.length > 0 && segment.pending[0]!.end <= match.start) logprobs.push(...segment.pending.shift()!.logprobs);
+    const { logprobs, chat } = taken(segment, match.start);
     const straddling = segment.pending[0];
-    if (straddling !== undefined && straddling.start < match.start) logprobs.push(...logprobsWithin(straddling.logprobs, match.start - straddling.start));
+    if (straddling !== undefined && straddling.start < match.start) {
+      logprobs.push(...logprobsWithin(straddling.logprobs, match.start - straddling.start));
+      if (straddling.chat !== undefined) chat.push(chatLogprobsWithin(straddling.chat, match.start - straddling.start));
+    }
     const sequenceNumber = packet.event.sequenceNumber;
-    if (delta.length > 0 || logprobs.length > 0) yield numbered(envelope(packet), deltaEvent(segment, sequenceNumber, delta, logprobs));
+    if (delta.length > 0 || logprobs.length > 0 || chat.length > 0) {
+      yield numbered(envelope(packet), deltaEvent(segment, sequenceNumber, delta, logprobs, joinedChatLogprobs(chat)));
+    }
     const all = [...segment.released, ...logprobs];
     const base = { responseId: segment.responseId, itemId: segment.itemId, outputIndex: segment.outputIndex, contentIndex: segment.contentIndex };
     const current = parts.get(segment.key);
@@ -214,12 +301,23 @@ export async function* stoppedStream(source: AsyncIterable<ModelStreamEvent>, st
     yield numbered(envelope(packet), { ...base, type: 'response.content_part.done', sequenceNumber, part });
     return part;
   }
-  for await (const packet of source) {
-    if (!isCandidateModelStreamEvent(packet)) {
-      yield packet;
-      continue;
-    }
+  /** Set once a stop matched: what the closing response is built from. */
+  let stoppedAt: { readonly packet: CandidateModelStreamEvent; readonly responseId: string; readonly output: readonly OutputItem[]; readonly sequence: string } | undefined;
+  let done = false;
+  const closing = (usage: CanonicalResponse['usage'] | undefined): CandidateModelStreamEvent => {
+    done = true;
+    const { packet, responseId, output, sequence } = stoppedAt!;
+    return numbered(envelope(packet), { type: 'response.completed', sequenceNumber: packet.event.sequenceNumber, responseId,
+      response: stoppedOutput({ ...snapshot!, ...(usage === undefined ? {} : { usage }) }, output, sequence) });
+  };
+  function* step(packet: CandidateModelStreamEvent): Generator<CandidateModelStreamEvent> {
+    if (done) return;
     const event = packet.event;
+    if (stoppedAt !== undefined) {
+      // The provider bills what it goes on generating, so the rest is read unsent for its usage.
+      if (event.type === 'response.completed' || event.type === 'response.incomplete' || event.type === 'response.failed') yield closing(event.response.usage);
+      return;
+    }
     switch (event.type) {
       case 'response.created':
       case 'response.queued':
@@ -264,8 +362,9 @@ export async function* stoppedStream(source: AsyncIterable<ModelStreamEvent>, st
         const start = text.length;
         text += arriving;
         segment.end = text.length;
-        if (event.type === 'response.output_text.delta' && event.logprobs !== undefined && event.logprobs.length > 0) {
-          segment.pending.push({ start, end: text.length, logprobs: event.logprobs });
+        const chat = event.type === 'response.output_text.delta' ? chatLogprobs(event) : undefined;
+        if (event.type === 'response.output_text.delta' && ((event.logprobs?.length ?? 0) > 0 || chat !== undefined)) {
+          segment.pending.push({ start, end: text.length, logprobs: event.logprobs ?? [], ...(chat === undefined ? {} : { chat }) });
         }
         const match = earliestMatch(text, sent, stops);
         if (match !== undefined) {
@@ -284,21 +383,7 @@ export async function* stoppedStream(source: AsyncIterable<ModelStreamEvent>, st
             const earlier = finished.get(index) ?? added.get(index);
             return earlier === undefined ? [] : [earlier];
           });
-          // The provider bills what it goes on generating, so the rest is read unsent for its usage.
-          let usage: CanonicalResponse['usage'];
-          for await (const rest of source) {
-            if (!isCandidateModelStreamEvent(rest)) {
-              yield rest;
-              continue;
-            }
-            const terminal = rest.event;
-            if (terminal.type === 'response.completed' || terminal.type === 'response.incomplete' || terminal.type === 'response.failed') {
-              usage = terminal.response.usage;
-              break;
-            }
-          }
-          yield numbered(envelope(packet), { type: 'response.completed', sequenceNumber, responseId: cut.responseId,
-            response: stoppedOutput({ ...snapshot!, ...(usage === undefined ? {} : { usage }) }, [...output, item], match.sequence) });
+          stoppedAt = { packet, responseId: cut.responseId, output: [...output, item], sequence: match.sequence };
           return;
         }
         if (event.type === 'response.output_text.done') {
@@ -307,10 +392,10 @@ export async function* stoppedStream(source: AsyncIterable<ModelStreamEvent>, st
           const waiting = holder();
           if (waiting === undefined) yield numbered(packet, event);
           else waiting.after.push(packet);
-          continue;
+          return;
         }
         yield* release(packet, keepPair(text, heldFrom(text, sent, stops)));
-        continue;
+        return;
       }
       default:
         break;
@@ -322,12 +407,13 @@ export async function* stoppedStream(source: AsyncIterable<ModelStreamEvent>, st
       if (event.type !== 'response.failed' && segments.length === 0) {
         const response = stoppedResponse(event.response, stops);
         if (response !== event.response) {
+          done = true;
           yield numbered(packet, { ...event, type: 'response.completed', response });
           return;
         }
       }
       yield numbered(packet, event);
-      continue;
+      return;
     }
     // Anything but an annotation ends the part streaming; its held text then waits only on a possible match.
     const active = segments.at(-1);
@@ -339,32 +425,72 @@ export async function* stoppedStream(source: AsyncIterable<ModelStreamEvent>, st
     if (waiting === undefined) yield numbered(packet, event);
     else waiting.after.push(packet);
   }
+  return {
+    push: (packet) => [...step(packet)],
+    finish: () => stoppedAt === undefined || done ? [] : [closing(undefined)],
+  };
 }
 
-/** A provider that never sends stop upstream and cuts its text answers at it instead. */
+/**
+ * The stream with each candidate cut at its first stop sequence. Candidates are
+ * cut apart: one candidate's text never completes another's match, and one
+ * candidate stopping leaves the others streaming.
+ */
+export async function* stoppedStream(source: AsyncIterable<ModelStreamEvent>, stops: readonly string[]): AsyncGenerator<ModelStreamEvent, void, void> {
+  const cuts = new Map<string, CandidateCut>();
+  for await (const packet of source) {
+    if (!isCandidateModelStreamEvent(packet)) {
+      yield packet;
+      continue;
+    }
+    const key = `${packet.responseIndex}:${packet.inputIndex}:${packet.candidateIndex}`;
+    let cut = cuts.get(key);
+    if (cut === undefined) cuts.set(key, cut = candidateCut(stops));
+    yield* cut.push(packet);
+  }
+  for (const cut of cuts.values()) yield* cut.finish();
+}
+
+
+/** Whether a finding is about the request's stop sequences. */
+const aboutStop = (finding: { readonly path: string }) => finding.path === '$.stop' || finding.path.startsWith('$.stop.') || finding.path.startsWith('$.stop[');
+
+/**
+ * A provider that never sends stop upstream and cuts its text answers at it
+ * instead. A preserved native request keeps its identity, which its dispatch
+ * permit is bound to: the provider leaves the stop out of the body it sends,
+ * and its analysis of a stop it never receives is set aside.
+ */
 export function stopEmulatingProvider(provider: ProviderClient): ProviderClient {
   const { analyzeRequest, invoke, streamEvents, countInputTokens } = provider;
+  const sent = (request: CanonicalResponseRequest) => nativeRequestPreservationCapability(request) === undefined ? withoutStop(request) : request;
+  const told = (context: CanonicalRequestContext): CanonicalRequestContext => ({ ...context, stopSequencesEmulated: true });
   return Object.freeze({
     ...provider,
     ...(analyzeRequest === undefined ? {} : {
-      analyzeRequest: (request: CanonicalResponseRequest, policy?: Parameters<NonNullable<ProviderClient['analyzeRequest']>>[1]) => analyzeRequest.call(provider, withoutStop(request), policy),
+      analyzeRequest: (request: CanonicalResponseRequest, policy?: Parameters<NonNullable<ProviderClient['analyzeRequest']>>[1]) => {
+        const analysis = analyzeRequest.call(provider, sent(request), policy);
+        if (!analysis.issues.some(aboutStop) && !analysis.degradations.some(aboutStop)) return analysis;
+        const report = fidelityReport(analysis.issues.filter((issue) => !aboutStop(issue)), analysis.policy, analysis.degradations.filter((degradation) => !aboutStop(degradation)));
+        return { ...analysis, ...report };
+      },
     }),
     ...(invoke === undefined ? {} : {
       invoke: async (...[request, context]: Parameters<NonNullable<ProviderClient['invoke']>>) => {
         const stops = stopSequences(request);
-        const result = await invoke.call(provider, withoutStop(request), context);
+        const result = await invoke.call(provider, sent(request), told(context));
         return stops.length === 0 ? result : stoppedResult(result, stops);
       },
     }),
     ...(streamEvents === undefined ? {} : {
       streamEvents: (...[request, context]: Parameters<NonNullable<ProviderClient['streamEvents']>>) => {
         const stops = stopSequences(request);
-        const events = streamEvents.call(provider, withoutStop(request), context);
+        const events = streamEvents.call(provider, sent(request), told(context));
         return stops.length === 0 ? events : stoppedStream(events, stops);
       },
     }),
     ...(countInputTokens === undefined ? {} : {
-      countInputTokens: (...[request, context]: Parameters<NonNullable<ProviderClient['countInputTokens']>>) => countInputTokens.call(provider, withoutStop(request), context),
+      countInputTokens: (...[request, context]: Parameters<NonNullable<ProviderClient['countInputTokens']>>) => countInputTokens.call(provider, sent(request), told(context)),
     }),
   });
 }

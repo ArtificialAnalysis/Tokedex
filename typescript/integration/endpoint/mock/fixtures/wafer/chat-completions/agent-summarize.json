@@ -3,6 +3,41 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "wafer",
   "responses": {
+    "DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": "## 1. Task Overview\nUse `exec_command` exactly once to run `printf AA_MATRIX_TOOL_731`, then call the `finish` tool with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array.\n\n## 2. Progress Made\n- Successfully called `exec_command` once with: `printf AA_MATRIX_TOOL_731`\n- Tool output: `AA_MATRIX_TOOL_731`\n- No files were created or modified.\n\n## 3. Current State\nThe command requirement is complete and its output has been verified. Only the final `finish` tool call remains.\n\n## 4. Next Steps\nCall the `finish` tool with:\n- `reason`: include `AA_MATRIX_TOOL_731`\n- `paths`: `[]`\n\n## 5. Important Context\n- Do not invoke `exec_command` again; it has already been used exactly once as required.\n- The task changes no files, so the `paths` array must remain empty.",
+              "reasoning_content": "We need respond summary. We must note task nearly complete: exec called exactly once output AA_MATRIX_TOOL_731; need call finish tool with reason containing AA_MATRIX_TOOL_731 and paths []. No tools now per instruction. Need concise. Could mention filler irrelevant. Ensure summary includes required sections. We should not call finish because user asks summary, do not use tools. Final only.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_12afe68f6dc7c63c",
+        "model": "DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
     "GLM-5.3": {
       "body": {
         "choices": [
@@ -24,13 +59,19 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "GLM-5.3-Flash": {
@@ -54,13 +95,19 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "Qwen3.8-27B": {
@@ -84,13 +131,19 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     }
   },

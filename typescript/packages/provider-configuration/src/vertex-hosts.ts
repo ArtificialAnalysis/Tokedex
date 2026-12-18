@@ -3,9 +3,9 @@
 // the Google client; Claude speaks Messages through the Anthropic client, with
 // the model in the path and `anthropic_version` in the body; partner models
 // (MaaS) speak Chat Completions through the OpenAI-compatible client, at
-// Vertex's OpenAI endpoint with the model in the body. All three authenticate
-// with a service account's OAuth 2.0 JWT bearer exchange at Google's token
-// endpoint, and share one ProviderTenant, credential and slot references.
+// Vertex's OpenAI endpoint with the model in the body. All three share one
+// ProviderTenant, slot references and a service-account profile. A configured
+// workload identity replaces the service-account key for all three.
 // Paths, version and endpoints are from Google's Vertex AI references; live
 // acceptance, model availability and error mappings wait for a probe.
 
@@ -15,7 +15,7 @@ const PROJECT = { kind: 'path-segment', pattern: '^[a-z][a-z0-9-]{4,28}[a-z0-9]$
 const LOCATION = { kind: 'host-label', pattern: '^[a-z]+-[a-z]+[0-9]+$' } as const;
 
 /** Every reviewed address of a Vertex family: a regional and a global template. */
-const TEMPLATES = Object.freeze([
+export const VERTEX_TEMPLATES = Object.freeze([
   Object.freeze({
     origin: 'https://{location}-aiplatform.googleapis.com/v1/projects/{project}/locations/{location}',
     slots: Object.freeze({ location: LOCATION, project: PROJECT }),
@@ -28,7 +28,7 @@ const TEMPLATES = Object.freeze([
 
 const PROFILE_ID = 'vertex.service-account';
 
-/** The one reviewed token exchange: Google's endpoint, the Cloud Platform scope and a service-account key. */
+/** The reviewed key exchange uses Google's endpoint, the Cloud Platform scope and a service-account key. */
 export const VERTEX_SERVICE_ACCOUNT_PROFILE = Object.freeze({
   type: 'oauth2-jwt-bearer',
   header: 'authorization',
@@ -48,7 +48,7 @@ const ACCOUNT = {
     location: Object.freeze({ kind: 'environment', reference: 'VERTEX_LOCATION' }),
     project: Object.freeze({ kind: 'environment', reference: 'VERTEX_PROJECT' }),
   }),
-  templates: TEMPLATES,
+  templates: VERTEX_TEMPLATES,
   authProfiles: Object.freeze({ [PROFILE_ID]: VERTEX_SERVICE_ACCOUNT_PROFILE }),
 } as const;
 

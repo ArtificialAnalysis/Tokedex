@@ -43,6 +43,7 @@ async function main(): Promise<void> {
       config: { type: 'string', short: 'c' },
       help: { type: 'boolean', short: 'h' },
       quickstart: { type: 'boolean' },
+      local: { type: 'boolean' },
     },
     allowPositionals: true,
   });
@@ -73,6 +74,9 @@ async function main(): Promise<void> {
   // declarative mode and store mode have always been.
   if (positionals.length > 0) throw unknownCommand(positionals[0] ?? '');
 
+  if (values.local && (values.quickstart || values.config !== undefined)) {
+    throw new GatewayError('BadRequest', '--local cannot be combined with --quickstart or --config');
+  }
   if (values.config !== undefined) {
     if (values.quickstart === true) throw new GatewayError('BadRequest', '--quickstart and --config cannot be used together');
     // Declarative mode: data plane only, no control plane and no user management.
@@ -86,7 +90,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  await (await import('./cli-runtime.js')).runStoreMode(values.quickstart === true);
+  await (await import('./cli-runtime.js')).runStoreMode(values.local ? 'local' : values.quickstart ? 'quickstart' : 'wizard');
 }
 
 function unknownCommand(command: string): GatewayError {

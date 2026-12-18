@@ -3276,13 +3276,16 @@ def _messages_request(
         ):
             refuse("$.toolChoice", choice["type"])
         tool_choice_support = wire.get("toolChoice")
-        if tool_choice_support in ("refused", "unsupported") and (
+        # An ignored forced choice is refused too: a text answer cannot stand in for the call.
+        if tool_choice_support in ("ignored", "refused", "unsupported") and (
             is_object(choice) or choice == "required"
         ):
             refuse(
                 "$.toolChoice",
                 "a forced tool choice, which this model refuses"
                 if tool_choice_support == "refused"
+                else "a forced tool choice, which this model does not honour"
+                if tool_choice_support == "ignored"
                 else "a forced tool choice outside the reviewed Messages contract",
             )
         body["tool_choice"] = (

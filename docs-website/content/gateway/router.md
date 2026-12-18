@@ -10,6 +10,10 @@ Create a model ID of your own that sends each request to one of the models you l
 
 :::when interface=dashboard
 
+If you copied a configuration from an [Optima](https://artificialanalysis.ai/optima) report, open **Models & Routing → Routing → + New router → Paste from Optima**. Paste it and choose **Apply to draft**. Tokedex checks the models against your gateway and selects **In order**. Enter a model ID, review the order and fallback settings, then choose **Create router**. Pasting alone saves nothing.
+
+To choose the models yourself, follow these steps.
+
 1. Open **Models & Routing → Routing** and choose **+ New router**.
 2. Enter the **Model ID** clients will send, such as `<router-id>`.
 3. Under **How should it choose?**, pick a strategy, such as **In order**.

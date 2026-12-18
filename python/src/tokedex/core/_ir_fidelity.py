@@ -25,9 +25,9 @@ _MANDATORY = set(
     ).split()
 )
 _ADVISORY_REASONING = {("reasoning", "summary"), ("reasoning", "mode"), ("reasoning", "display")}
+# A forced tool choice is never forwarded unhonoured: a text answer cannot stand
+# in for the tool call the caller required.
 _FORWARD_UNHONOURED_CONTROLS = {
-    "provider.degradation.tools.named_choice_unhonoured": "$.toolChoice",
-    "provider.degradation.tools.required_choice_unhonoured": "$.toolChoice",
     "provider.degradation.tools.parallel_false_unhonoured": "$.parallelToolCalls",
     "provider.degradation.output.stop_sequences_unhonoured": "$.stop",
 }
