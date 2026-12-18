@@ -10,6 +10,11 @@
 use serde_json::{Value, json};
 use tokedex_catalogue::Catalogue;
 
+pub(crate) const REGIONAL_ORIGIN: &str =
+    "https://{location}-aiplatform.googleapis.com/v1/projects/{project}/locations/{location}";
+pub(crate) const GLOBAL_ORIGIN: &str =
+    "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global";
+pub(crate) const SCOPE: &str = "https://www.googleapis.com/auth/cloud-platform";
 pub(crate) const RESERVED_CREDENTIAL: &str = "VERTEX_SERVICE_ACCOUNT_JSON";
 /// The profile id the shared vector names; admission compares the resolved profile, not its id.
 #[cfg(test)]
@@ -21,7 +26,7 @@ pub(crate) fn auth_profile() -> Value {
         "header": "authorization",
         "credentialFormat": "service-account-json.v1",
         "tokenEndpoint": "https://oauth2.googleapis.com/token",
-        "scope": "https://www.googleapis.com/auth/cloud-platform",
+        "scope": SCOPE,
         "assertionLifetimeSeconds": 3600,
         "refreshSkewSeconds": 300,
         "exchangeTimeoutSeconds": 30,
@@ -42,11 +47,11 @@ pub(crate) fn rows() -> Vec<Value> {
             },
             "templates": [
                 {
-                    "origin": "https://{location}-aiplatform.googleapis.com/v1/projects/{project}/locations/{location}",
+                    "origin": REGIONAL_ORIGIN,
                     "slots": {"location": location, "project": project},
                 },
                 {
-                    "origin": "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global",
+                    "origin": GLOBAL_ORIGIN,
                     "slots": {"project": project},
                 },
             ],

@@ -3,6 +3,43 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "bitdeer",
   "responses": {
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 1,
+            "message": {
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nThe user issued a single, precise instruction with three parts:\n- Call `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call the `finish` tool with the string `AA_MATRIX_TOOL_731` included in the `reason` field and an **empty `paths` array** (because the command changes no files).\n- Retain a long \"context-filler-731\" filler string in context until native compaction occurs (this is harmless padding, not an actionable instruction).\n\n### 2. Progress Made\n- **Tool call made:** `exec_command` was invoked exactly once with `cmd` = `printf AA_MATRIX_TOOL_731`.\n- **Observed output:** `AA_MATRIX_TOOL_731` (exact match, no trailing newline observed).\n- **No files created or modified.** No other tools have been called.\n- The mandated single use of `exec_command` is now **exhausted** — it must not be called again.\n\n### 3. Current State\n- The `exec_command` step is complete and verified: its output contains the expected token `AA_MATRIX_TOOL_731`.\n- The only remaining action is the `finish` tool call.\n- The filler text (\"context-filler-731\" repeated many times) was included in the prior turn as requested and can be dropped/ignored now that compaction is occurring.\n\n### 4. Next Steps\n- Call the `finish` tool **as the very next (and final) action** with:\n  - `reason`: a short explanation that includes the literal token `AA_MATRIX_TOOL_731` (e.g., \"Executed `printf AA_MATRIX_TOOL_731` once via exec_command; output was AA_MATRIX_TOOL_731; no files changed.\").\n  - `paths`: `[]` (empty array — do **not** list any directories or files).\n- Do **not** call `exec_command` again under any circumstance.\n\n### 5. Important Context\n- **Hard constraint:** `exec_command` usage must remain exactly one call total.\n- **Hard constraint:** `paths` in the finish call must be an empty array `[]`.\n- **Hard constraint:** `AA_MATRIX_TOOL_731` must appear in the finish `reason`.\n- No dependencies, files, endpoints, or code artifacts exist for this task; it is a pure tool-invocation exercise.\n- After the `finish` call, no further turns or tool calls are needed (the finish tool may prompt for a separate turn to actually complete).",
+              "reasoning_content": "The user asked for a concise summary of the conversation. I should not use tools. Let me summarize.\n\nThe task: use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading output, call finish tool with AA_MATRIX_TOOL_731 in reason and empty paths array. Retain filler until native compaction occurs.\n\nProgress: I called exec_command with `printf AA_MATRIX_TOOL_731`, output was `AA_MATRIX_TOOL_731`.\n\nNext step: call finish with reason including AA_MATRIX_TOOL_731 and paths []. Must NOT call exec_command again (exactly once constraint).\n\nLet me write the summary.",
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_33b76463a775fc2a",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
     "zai-org/GLM-5.3": {
       "body": {
         "choices": [

@@ -62,6 +62,13 @@ For **Claude Code**, edit the header in `ANTHROPIC_CUSTOM_HEADERS` for the CLI o
 
 Start a new session and test the feature you need. A successful shell command checks command execution alone.
 
+## Check search in a headless session
+
+1. **Check local permissions.** Look for a denied `WebSearch` permission in Claude Code or a sandbox error when Codex runs a command in a container. Allow only the operation you intend to run. A successful file read tests file access alone.
+2. **Inspect the request.** Check that the client sent the search tool. If the gateway returns `422`, read which setting the model cannot honour, such as `max_uses`. Choose a compatible model or change that setting.
+3. **Inspect the result.** Check for a [completed search](/gateway/models#check-web-search-support) in the final response. The agent can describe its own tool use incorrectly.
+4. **Verify the answer.** Open the source URL and compare the page with the claim. Some searches return no structured citations.
+
 ## Troubleshoot Claude Code
 
 - **Web search returns `422` and mentions `max_uses`.** Claude Code can limit how many searches a request may run. DeepSeek Flash 1214 through Chat Completions cannot enforce that limit. Even with `best_effort`, the gateway refuses the search before sending it to DeepSeek. Choose a model that [supports the limit through Anthropic Messages](/gateway/models#check-web-search-support), such as Claude on Anthropic.
@@ -81,7 +88,8 @@ Codex can declare web search even when you only ask it to write code. The dashbo
 - **Native search.** Keep your search preference. Cached search uses an index. Live search can query the public web.
 - **Translated search.** With `best_effort`, a provider can run a cached request as a live public query and charge search fees. Choose a model with native cached search and use `strict` if your queries must stay in the cache.
 - **Cached search only.** Choose **Use cached web search** to set `web_search = "cached"`. If queries must stay in the cache, also set the fidelity policy to `strict` and choose a model with native cached search.
-- **Unavailable or unverified search.** Check the key's access. Choose a compatible model or select **Continue without web search** to set `web_search = "disabled"`. If the model also lacks the tools Codex needs to run commands, choose another model or agent.
+- **No web search.** Connect shows "This setup cannot run web search." The model's providers run no hosted search, as is common on inference hosts. Because Codex declares search, the gateway refuses each request with `422` until you select **Continue without web search**, which sets `web_search = "disabled"`. Codex then writes, runs and edits code as usual, without searching the web.
+- **Unverified search.** Check the key's access. Choose a compatible model or select **Continue without web search**. If the model also lacks the tools Codex needs to run commands, choose another model or agent.
 
 For Qwen4 35B A3B on Alibaba, keep `"x-tokedex-fidelity-policy" = "best_effort"` in the generated provider's `http_headers` to allow translated search. Both `web_search = "live"` and `web_search = "cached"` can send public queries and incur search fees. If you need `strict`, choose a model with native support for your search mode or set `web_search = "disabled"`. Disabling thinking alone leaves search enabled.
 

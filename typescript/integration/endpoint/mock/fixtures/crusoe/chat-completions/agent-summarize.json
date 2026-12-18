@@ -3,6 +3,58 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "crusoe",
   "responses": {
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "audio": null,
+              "content": "## Conversation Summary\n\n### 1. Task Overview\nA minimal, single-step tool-use task:\n- Call `exec_command` **exactly once** with the command `printf AA_MATRIX_TOOL_731`.\n- Read its output.\n- Then call the `finish` tool with `AA_MATRIX_TOOL_731` included in the `reason` string and an **empty** `paths` array (`[]`), because the command modifies no files.\n- The user message also contained a long block of harmless filler text (\"context-filler-731 ...\") to be retained until native compaction occurs; it has no semantic role.\n\n### 2. Progress Made\n- **Tool call completed:** `exec_command` was invoked exactly once with `cmd: \"printf AA_MATRIX_TOOL_731\"`.\n- **Output received:** `AA_MATRIX_TOOL_731` (no trailing newline), confirming the command executed successfully.\n- **No files were created or modified.**\n- No other tools have been called yet.\n\n### 3. Current State\n- The single required `exec_command` call has been used and must **not** be repeated (the instruction is \"exactly once\").\n- The only remaining action is the `finish` call. All prerequisites for it are satisfied.\n\n### 4. Next Steps\n- Immediately call the `finish` tool with:\n  - `reason`: a string containing the literal token `AA_MATRIX_TOOL_731` (e.g., `\"Executed printf AA_MATRIX_TOOL_731 once; output was AA_MATRIX_TOOL_731. Command changed no files.\"`)\n  - `paths`: `[]` (empty array — do not list any directories or files)\n- Do not make any further `exec_command` calls.\n\n### 5. Important Context\n- **Constraint:** `exec_command` must be used exactly once — it already has been, so any additional use would violate the task.\n- **Constraint:** `paths` in the finish call must be empty because no files were changed.\n- **Constraint:** The finish `reason` must contain `AA_MATRIX_TOOL_731`.\n- **Tool quirk:** The `exec_command` tool description says it runs only `printf AA_MATRIX_TOOL_731`; the call matched that expectation and returned the exact token.\n- No special configuration, dependencies, file paths, or data structures are involved in this task.",
+              "function_call": null,
+              "reasoning": "The context window is approaching its limit and asks for a concise summary. I need to summarize the conversation so far. The task: use exec_command exactly once with printf AA_MATRIX_TOOL_731, then call finish tool with AA_MATRIX_TOOL_731 in reason and empty paths array. I did the exec_command once, got output AA_MATRIX_TOOL_731. Next step: call finish tool with reason containing AA_MATRIX_TOOL_731 and paths array empty. Important: do NOT call exec_command again (exactly once required).\n\nLet me write the summary without using tools.",
+              "refusal": null,
+              "role": "assistant"
+            },
+            "routed_experts": null,
+            "stop_reason": null,
+            "token_ids": null,
+            "weight_versions": null
+          }
+        ],
+        "created": 1700000000,
+        "ec_transfer_params": null,
+        "id": "chatcmpl_mock_52e7002be352d402",
+        "kv_transfer_params": null,
+        "metrics": null,
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "prompt_logprobs": null,
+        "prompt_text": null,
+        "prompt_token_ids": null,
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
     "zai-org/GLM-5.3-Flash": {
       "body": {
         "choices": [

@@ -14,27 +14,18 @@ Follow these steps when a person asks you to run Tokedex for them. Rules:
 - Never read, print or ask for the master key or a provider key. The person handles them.
 - Pass a key only as a file path, never in a command's arguments.
 - Keep every secret file under `~/.config/tokedex/`, outside the project directory.
-- Add `--profile agent-setup` to every `tdx` command, so the person's own sign-in is never touched. If `ls "${XDG_CONFIG_HOME:-$HOME/.config}/tokedex"` already shows `agent-setup.json`, pick another name.
+- Add `--profile agent-setup` to every `tdx` management command, so the person's own sign-in is never touched. If `ls "${XDG_CONFIG_HOME:-$HOME/.config}/tokedex"` already shows `agent-setup.json`, pick another name.
 
-1. Check `docker compose version` (or `node --version`) and `tdx --version`. Install a missing `tdx` with `npm install --global @tokedex/cli`.
+1. Check `node --version` and `tdx --version`. Install a missing `tdx` with `npm install --global @tokedex/cli`.
 
-2. Start the gateway and wait until `/readyz` answers `{"ok":true,…}`. The first start can take a few minutes.
+2. Run `tdx gateway run` in a dedicated terminal, without a profile. Use `--docker` only when requested. If an older CLI reports an unknown command, see the [gateway quickstart](/gateway/quickstart#start-the-gateway). If startup fails, stop here. A different service might own the port. Wait for `Gateway is up` and set `TOKEDEX_URL` to the dashboard address shown there, without a trailing slash. Node uses the saved port, which can differ from the default 4000. Check `curl -fsS "${TOKEDEX_URL:?}/readyz"`.
 
-   ```bash
-   git clone https://github.com/ArtificialAnalysis/Tokedex.git
-   cd Tokedex
-   docker compose up -d --no-build
-   curl -sS http://127.0.0.1:4000/readyz
-   ```
-
-   Without Docker, ask the person to run `npm install && npm start` in the checkout in their own terminal, since it prints the master key.
-
-3. Ask the person, in their own terminal, to read the master key (`docker compose logs gateway`, or `~/.tokedex/master-key` on Node), sign in at `http://127.0.0.1:4000` and choose **Create account** in the **Using master key** banner. Wait until they are signed in.
+3. Ask the person to read the master key in their own private terminal (`~/.tokedex/master-key` on Node, or `docker exec tokedex-gateway cat /home/node/.tokedex/master-key` with the same local Docker context and environment used at startup), sign in at the address the gateway printed and choose **Create account** in the **Using master key** banner. Wait until they are signed in.
 
 4. Sign in as the person. Run this in the background: it prints an address and a code, and waits up to ten minutes.
 
    ```bash
-   tdx auth login --profile agent-setup --method browser --host http://127.0.0.1:4000
+   tdx auth login --profile agent-setup --method browser --host "${TOKEDEX_URL:?}"
    ```
 
    The person opens the address, enters the code and chooses **Approve**. Wait for the command to exit, then check `tdx auth status --profile agent-setup`. If the person has no browser, stop; never sign in with the master key.
@@ -53,9 +44,13 @@ Follow these steps when a person asks you to run Tokedex for them. Rules:
 
    After a `REQUEST_TIMEOUT`, check the list before you repeat a write. On a slow machine, add `--timeout <seconds>`.
 
-   On a gateway set up for [workload identity](/gateway/workload-identity), OpenAI and Anthropic take a principal file in place of a key, under `OPENAI_WORKLOAD_IDENTITY` or `ANTHROPIC_WORKLOAD_IDENTITY`. `tdx` refuses a file that is not owner-only: `chmod 600 principal.json`, then `tdx providers keys set --name OPENAI_WORKLOAD_IDENTITY --value-file principal.json`. `tdx` does not show why the gateway refuses a principal; the person sees why when they save it under **Providers → Add key**. A principal wins over a key: if `tdx providers keys list` shows a `warning` that a key is ignored, ask the person to remove it.
+   For [workload identity](/gateway/workload-identity), bind a private token file at an absolute path in `TOKEDEX_IDENTITY_SOURCES` on the host or in the container. The issuer or its agent renews the token. For local use, start the matching installed `tokedex-gateway --local` directly. The `tdx gateway run` shortcuts omit the binding and do not mount token files. A credential admin names the source in the [principal file](/gateway/provider-credentials#use-workload-identity-in-place-of-a-key) for the provider. A rejected token never falls back to static keys. Use `AWS_BEDROCK_WORKLOAD_IDENTITY` with `AWS_BEDROCK_REGION` for Amazon Bedrock. OpenAI uses `OPENAI_WORKLOAD_IDENTITY` and Anthropic uses `ANTHROPIC_WORKLOAD_IDENTITY`.
 
-   If the person asks how workload identity behaves: the gateway keeps an exchanged token until shortly before it expires and exchanges again after the identity token rotates, and the SDK calls its source's `read` each time it needs an identity token. Each replica's Pod gets its own identity token. A principal of only spaces is refused as not valid. Remove a key pool beside a principal only when every workspace should use the principal, because the pool still limits the provider to the workspaces it serves.
+   Restrict access with `chmod 600 principal.json`. For [Google Vertex AI](/gateway/workload-identity#set-up-google-vertex-ai), use `tdx providers keys set --name VERTEX_WORKLOAD_IDENTITY --value-file principal.json --setting VERTEX_PROJECT=fixture-project` with the inference project ID. Add `serviceAccountEmail` to the principal only for impersonation. For OpenAI, run `tdx providers keys set --name OPENAI_WORKLOAD_IDENTITY --value-file principal.json`. If the gateway refuses the principal, the person can see why under **Providers → Add key**. A configured principal takes precedence even when the exchange fails. If `tdx providers keys list` warns that a key is ignored, ask the person to remove it.
+
+   The gateway refreshes short-lived credentials before expiry. Only Anthropic requires the identity token to rotate first. The SDK calls the source's `read` each time it needs an identity token. On Kubernetes, each replica’s Pod gets its own identity token.
+
+   A principal made up of spaces is invalid. Remove a key pool beside a principal only when every workspace should use the principal, because the pool still limits the provider to the workspaces it serves.
 
 6. Create an API key. It goes only to the new file:
 
@@ -72,13 +67,13 @@ Follow these steps when a person asks you to run Tokedex for them. Rules:
 
    ```bash
    (umask 077; rm -f ~/.config/tokedex/api.header; printf 'Authorization: Bearer %s\n' "$(cat ~/.config/tokedex/api.key)" > ~/.config/tokedex/api.header)
-   curl -sS http://127.0.0.1:4000/v1/models -H @"$HOME/.config/tokedex/api.header"
+   curl -sS "${TOKEDEX_URL:?}/v1/models" -H @"$HOME/.config/tokedex/api.header"
    ```
 
    Send one request to a model whose `client_dialect_id` is `openai.chat-completions`. It can incur charges. Then delete the header file.
 
    ```bash
-   curl -sS http://127.0.0.1:4000/v1/chat/completions \
+   curl -sS "${TOKEDEX_URL:?}/v1/chat/completions" \
      -H @"$HOME/.config/tokedex/api.header" \
      -H "Content-Type: application/json" \
      -d '{"model":"<model-id>","messages":[{"role":"user","content":"Reply with exactly the word \"hello\"."}]}'
@@ -167,54 +162,15 @@ The same object speaks Anthropic Messages (`router.messages`) and Gemini Generat
 
 > **Tip:** To create keys and do other administration from a shell or script, use the CLI, as [Quickstart — CLI](#quickstart--cli) shows.
 
-Start the gateway, create an API key, then send a request. Docker Compose runs the published gateway image. The [Gateway quickstart](/gateway/quickstart) covers Docker, npm and the first request in the dashboard, and [Deploy to production](/gateway/deploy) covers Kubernetes.
+Start the gateway on Node and leave it running in the foreground. If the CLI is installed, use `tdx gateway run`.
 
 ```bash
-# 1. Start the gateway.
-git clone https://github.com/ArtificialAnalysis/Tokedex.git
-cd Tokedex
-docker compose up --no-build
+npx @tokedex/cli gateway run
 ```
 
-The gateway prints its master key in the log and saves it in `/home/node/.tokedex/master-key` in the `gateway-data` volume. With `-d`, read the key with `docker compose logs gateway`.
+The first run installs the matching prebuilt gateway. Wait for successful startup and use the address printed by the gateway, including its port. Use `--docker` only when requested. For Docker without npm, see [Gateway quickstart](/gateway/quickstart). For Kubernetes, see [Deploy to production](/gateway/deploy).
 
-To run with Node instead, use npm or pnpm from the repository root:
-
-```bash
-npm install && npm start
-```
-
-```bash
-pnpm install && pnpm start
-```
-
-Node prints the master key in an interactive terminal and saves it in `~/.tokedex/master-key`.
-
-```bash
-# 2. With the master key in TOKEDEX_MASTER_KEY, create an API key. The response
-# shows the new key once, in `token`.
-export TOKEDEX_API_KEY="$(curl -s http://127.0.0.1:4000/control/v1/inference-keys \
-  -H "Authorization: Bearer $TOKEDEX_MASTER_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"agent","allowedModels":null}' \
-  | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')"
-```
-
-```bash
-# 3. List the model IDs the key can call.
-curl -s http://127.0.0.1:4000/v1/models -H "Authorization: Bearer $TOKEDEX_API_KEY"
-```
-
-```bash
-# 4. Replace <model-id> with an `id` whose `client_dialect_id` is
-# `openai.chat-completions`. This calls a provider and can incur charges.
-curl -s http://127.0.0.1:4000/v1/chat/completions \
-  -H "Authorization: Bearer $TOKEDEX_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"model":"<model-id>","messages":[{"role":"user","content":"Reply with exactly the word \"hello\"."}]}'
-```
-
-`"allowedModels":null` lets the key call every model its workspace allows. The master key works on `/control` and the dashboard, never on `/v1`.
+Follow [Set up a gateway for a person](/for-agents#set-up-a-gateway-for-a-person) to create an API key and check `/v1/models`. The person reads the master key privately and signs in. Keep the master key out of agent sessions. Press Ctrl+C to stop the gateway. Restart with the same release and mode to reuse its state.
 
 When someone wants to compare models on their own tasks, point them to **Compare in Optima** in the dashboard’s [Models & Routing](/gateway/models#routers) page. To turn a captured request into a benchmark task, choose **Create benchmark in Optima** in [Observability](/gateway/requests-and-sessions). Review one user message and any optional fields, then choose **Send to Optima**.
 
@@ -226,7 +182,7 @@ Manage a running gateway with the [CLI](/cli), `tdx`: API keys, budgets, people,
 
 ```bash
 # 2. Point it at the gateway with an admin key, for this shell only, and check who it is.
-export TOKEDEX_HOST='http://127.0.0.1:4000'
+export TOKEDEX_HOST="${TOKEDEX_URL:?Set the address printed at startup}"
 export TOKEDEX_TOKEN='<your-admin-key>'
 tdx auth status
 ```
@@ -243,7 +199,7 @@ tdx api-keys create --name agent --all-models --dry-run
 tdx api-keys create --name agent --all-models --token-file ./agent.key
 ```
 
-Every command prints `{"schemaVersion": "tokedex.cli.v1", "command": …, "data": …}` on stdout, or `{"error": {"code": …, "hint": …, "fix": …}}` on stderr with an exit code from 1 to 7. Exit code 1 can mean a write was applied before a later step failed, so read the current state before you repeat a write. The CLI never prints a credential: `tdx api-keys create` writes a new key only to a new `--token-file`, or makes a `--secretless` offer, and `tdx api` masks secret fields. [Scripts and agents](/cli/scripts-and-agents) covers output, exit codes and credentials, and the [Command reference](/cli/reference) lists every command.
+Use `--json` for management commands. The CLI prints `{"schemaVersion": "tokedex.cli.v1", "command": …, "data": …}` on stdout, or `{"error": {"code": …, "hint": …, "fix": …}}` on stderr with an exit code from 1 to 7. Exit code 1 can mean a write was applied before a later step failed, so read the current state before you repeat a write. The CLI never prints a credential: `tdx api-keys create` writes a new key only to a new `--token-file`, or makes a `--secretless` offer, and `tdx api` masks secret fields. [Scripts and agents](/cli/scripts-and-agents) covers output, exit codes and credentials, and the [Command reference](/cli/reference) lists every command.
 
 ## Check a setup
 

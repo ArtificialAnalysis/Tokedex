@@ -145,8 +145,15 @@ async def test_oauth_deployment_uses_exchanged_header_and_reviewed_native_path(
             200, json={"access_token": "fixture-access-token", "expires_in": 3600}
         )
 
+    reference = deployment["credentialResolverRef"]["reference"]
+    reads: list[str] = []
+
+    def credential(name: str) -> str | None:
+        reads.append(name)
+        return material if name == reference else None
+
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(exchange)) as client:
-        engine = CompiledEngine(credentials=lambda _: material, http_client=client)
+        engine = CompiledEngine(credentials=credential, http_client=client)
         attempt = _PreparedAttempt(
             deployment={
                 **engine._deployments[deployment["deploymentId"]],
@@ -169,6 +176,7 @@ async def test_oauth_deployment_uses_exchanged_header_and_reviewed_native_path(
             preservation=None,
         )
         headers = await engine._headers(attempt, {})
+        assert reads == ["OPENAI_WORKLOAD_IDENTITY", reference]
         assert headers["authorization"] == "Bearer fixture-access-token"
         assert attempt.sensitive_values == ["fixture-access-token"]
         assert engine._url(attempt, False).endswith(

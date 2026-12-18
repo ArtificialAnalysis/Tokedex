@@ -528,21 +528,26 @@ function createAnthropicClient(opts: AnthropicOptions, requestGuard?: CompiledRe
     return { preservation, merged, nativeHeaders, messagesWire: messagesWireFor(merged.model) };
   }
 
-  // A preserved native request is rehydrated as sent; any other is encoded.
+  // A preserved native request is rehydrated as sent, less any stop sequences
+  // the engine applies itself; any other is encoded.
   function messagesRequestBody(
     { preservation, merged, messagesWire }: ReturnType<typeof preparedRequest>,
     ctx: CanonicalRequestContext,
     purpose: 'generate' | 'count' = 'generate',
   ): { readonly native: boolean; readonly body: Record<string, unknown> } {
-    return preservation !== undefined
-      ? { native: true, body: rehydrateCompiledAnthropicRequest(merged, COMPILED_ANTHROPIC_ASSOCIATION, merged.model, opts.maxOutputTokens, messagesWire, thinkingOrigin, ctx.secrets, purpose) }
-      : { native: false, body: encodeAnthropicRequest(
-        withCacheBreakpoints(merged, ctx, promptCachePlacement),
-        providerEgressContext(profile, url, ctx.secrets, ctx.fidelity, opts.maxOutputTokens),
-        messagesWire,
-        thinkingOrigin,
-        purpose,
-      ) };
+    if (preservation !== undefined) {
+      const body = rehydrateCompiledAnthropicRequest(merged, COMPILED_ANTHROPIC_ASSOCIATION, merged.model, opts.maxOutputTokens, messagesWire, thinkingOrigin, ctx.secrets, purpose);
+      if (ctx.stopSequencesEmulated !== true) return { native: true, body };
+      const { stop_sequences: _emulated, ...rest } = body;
+      return { native: true, body: rest };
+    }
+    return { native: false, body: encodeAnthropicRequest(
+      withCacheBreakpoints(merged, ctx, promptCachePlacement),
+      providerEgressContext(profile, url, ctx.secrets, ctx.fidelity, opts.maxOutputTokens),
+      messagesWire,
+      thinkingOrigin,
+      purpose,
+    ) };
   }
 
   async function postCanonical(
@@ -586,7 +591,7 @@ function createAnthropicClient(opts: AnthropicOptions, requestGuard?: CompiledRe
         raw,
         providerIngressContext(profile, request.model, anthropicCustomToolNames(request)),
         thinkingOrigin,
-        { translateWebSearch: translatesAnthropicWebSearch(request, ctx.fidelity.policy) },
+        { retainSearch: requestGuard !== undefined, translateWebSearch: translatesAnthropicWebSearch(request, ctx.fidelity.policy) },
       ), apiKey.secrets);
     } catch (error) {
       throw malformedCanonicalResponse(request.model, error);
@@ -611,7 +616,7 @@ function createAnthropicClient(opts: AnthropicOptions, requestGuard?: CompiledRe
       thinkingOrigin,
       {
         host: streamHost,
-        translateWebSearch: translatesAnthropicWebSearch(request, ctx.fidelity.policy),
+        retainSearch: requestGuard !== undefined, translateWebSearch: translatesAnthropicWebSearch(request, ctx.fidelity.policy),
         ...(ctx.observeUsage === undefined ? {} : { onUsage: ctx.observeUsage }),
       },
     );

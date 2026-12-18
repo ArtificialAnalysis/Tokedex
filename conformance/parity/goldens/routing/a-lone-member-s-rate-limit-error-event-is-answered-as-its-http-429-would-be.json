@@ -43,9 +43,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://inference.verda.com/v1/messages",
+      "url": "https://inference.makora.com/v1/messages",
       "body": {
-        "model": "glm-5-4",
+        "model": "Qwen/Qwen4-35B-A3B",
         "messages": [
           {
             "role": "user",
@@ -53,7 +53,10 @@
           }
         ],
         "max_tokens": 64,
-        "stream": true
+        "stream": true,
+        "output_config": {
+          "effort": "xhigh"
+        }
       },
       "headers": {
         "content-type": "application/json"
@@ -74,5 +77,5 @@
       "message": "request rate limited"
     }
   },
-  "caseDigest": "d118fbf61ef12f8f1113f0042185ad232b59108fd57ca8756a36d1be6c88e947"
+  "caseDigest": "0f9a30f310a560dab2d33439271d454b7c286f605408cc0ce4bfa831128f6c6f"
 }

@@ -213,6 +213,7 @@ fn native_messages_snapshot_cannot_restore_a_different_admitted_request() {
             false,
             MessagesThinkingOrigin::Anthropic,
             None,
+            false,
         )
         .unwrap()
         .unwrap();
@@ -227,10 +228,37 @@ fn native_messages_snapshot_cannot_restore_a_different_admitted_request() {
                 false,
                 MessagesThinkingOrigin::Anthropic,
                 None,
+                false,
             )
             .unwrap()
             .is_none()
     );
+}
+#[test]
+fn native_messages_snapshot_leaves_out_the_stop_sequences_the_engine_applies() {
+    let body = json!({"model":"fixture","messages":[{"role":"user","content":"hello"}],"max_tokens":32,"stop_sequences":["three"]});
+    let snapshot = MessagesRequestSnapshot::decode(&body).unwrap();
+    let mut admitted = serde_json::to_value(snapshot.request()).unwrap();
+    let encoded = json!({"model":"upstream-fixture"});
+    let restore = |admitted: &serde_json::Value, stop_emulated: bool| {
+        snapshot.restore(
+            admitted,
+            &encoded,
+            false,
+            MessagesThinkingOrigin::Anthropic,
+            None,
+            stop_emulated,
+        )
+    };
+    let kept = restore(&admitted, false).unwrap().unwrap();
+    assert_eq!(kept["stop_sequences"], json!(["three"]));
+    // Admission takes them away when the engine applies them itself.
+    admitted.as_object_mut().unwrap().remove("stop");
+    let restored = restore(&admitted, true).unwrap().unwrap();
+    assert!(restored.get("stop_sequences").is_none());
+    assert_eq!(restored["messages"], body["messages"]);
+    // A request that lost them otherwise is no longer the native one.
+    assert!(restore(&admitted, false).unwrap().is_none());
 }
 #[test]
 fn provider_responses_padding_is_not_a_canonical_semantic_field() {
@@ -349,6 +377,7 @@ fn messages_thinking_envelopes_round_trip_once_in_buffered_streamed_and_preserve
                 false,
                 origin,
                 None,
+                false,
             )
             .unwrap()
             .unwrap();
@@ -369,6 +398,7 @@ fn messages_thinking_envelopes_round_trip_once_in_buffered_streamed_and_preserve
                     false,
                     foreign,
                     None,
+                    false,
                 )
                 .is_err()
         );

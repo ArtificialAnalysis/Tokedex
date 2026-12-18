@@ -3,6 +3,53 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "bitdeer",
   "responses": {
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": 1,
+            "message": {
+              "content": null,
+              "reasoning_content": "The command returned AA_MATRIX_TOOL_731 as expected. Now call finish.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"paths\": [], \"reason\": \"Ran exec_command exactly once with `printf AA_MATRIX_TOOL_731`; its output was AA_MATRIX_TOOL_731. The command only printed to stdout and changed no files, so paths is empty.\"}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_54e1869e9b28d5f4_0_0",
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_54e1869e9b28d5f4",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
     "zai-org/GLM-5.3": {
       "body": {
         "choices": [

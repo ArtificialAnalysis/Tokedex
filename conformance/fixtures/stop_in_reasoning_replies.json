@@ -1,0 +1,76 @@
+{
+  "description": "Replies recorded on 2026-12-18 from two reasoning hosts that match a stop sequence inside the reasoning, so a native stop ends the reply before any answer. Each was asked without a stop, as an emulated request is sent; the reasoning and the answer both contain the stop sequence.",
+  "prompt": "Write the words one two three four five, separated by spaces.",
+  "stop": [
+    "three"
+  ],
+  "chat": {
+    "provider": "deepinfra",
+    "upstreamModel": "deepseek-ai/DeepSeek-R1-0528",
+    "buffered": {
+      "service_tier": "default",
+      "id": "chatcmpl-R7mjG2SFdteBUhqbtZVcpOou",
+      "object": "chat.completion",
+      "created": 1797578132,
+      "model": "deepseek-ai/DeepSeek-R1-0528",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "\none two three four five",
+            "reasoning_content": "\nWe are simply writing the words \"one two three four five\" separated by spaces.\n So the output should be: \"one two three four five\"\n",
+            "name": null,
+            "tool_calls": []
+          },
+          "finish_reason": "stop",
+          "logprobs": null
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 16,
+        "total_tokens": 56,
+        "completion_tokens": 40,
+        "estimated_cost": 0.00009400000000000001,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": null
+        }
+      }
+    },
+    "stream": "data: {\"service_tier\":null,\"id\":\"chatcmpl-RBY9b9gybFPTGcVcNdD1TMA4\",\"object\":\"chat.completion.chunk\",\"created\":1797578133,\"model\":\"deepseek-ai/DeepSeek-R1-0528\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":null,\"tool_calls\":null},\"logprobs\":null,\"finish_reason\":null}],\"usage\":null}\n\ndata: {\"service_tier\":\"default\",\"id\":\"chatcmpl-RBY9b9gybFPTGcVcNdD1TMA4\",\"object\":\"chat.completion.chunk\",\"created\":1797578133,\"model\":\"deepseek-ai/DeepSeek-R1-0528\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\"\\nWe\",\"tool_calls\":null},\"logprobs\":null,\"finish_reason\":null}],\"usage\":null}\n\ndata: {\"service_tier\":\"default\",\"id\":\"chatcmpl-RBY9b9gybFPTGcVcNdD1TMA4\",\"object\":\"chat.completion.chunk\",\"created\":1797578133,\"model\":\"deepseek-ai/DeepSeek-R1-0528\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\" are simply\",\"tool_calls\":null},\"logprobs\":null,\"finish_reason\":null}],\"usage\":null}\n\ndata: {\"service_tier\":\"default\",\"id\":\"chatcmpl-RBY9b9gybFPTGcVcNdD1TMA4\",\"object\":\"chat.completion.chunk\",\"created\":1797578133,\"model\":\"deepseek-ai/DeepSeek-R1-0528\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\" writing the\",\"tool_calls\":null},\"logprobs\":null,\"finish_reason\":null}],\"usage\":null}\n\ndata: {\"service_tier\":\"default\",\"id\":\"chatcmpl-RBY9b9gybFPTGcVcNdD1TMA4\",\"object\":\"chat.completion.chunk\",\"created\":1797578133,\"model\":\"deepseek-ai/DeepSeek-R1-0528\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\" words \\\"\",\"tool_calls\":null},\"logprobs\":null,\"finish_reason\":null}],\"usage\":null}\n\ndata: {\"service_tier\":\"default\",\"id\":\"chatcmpl-RBY9b9gybFPTGcVcNdD1TMA4\",\"object\":\"chat.completion.chunk\",\"created\":1797578133,\"model\":\"deepseek-ai/DeepSeek-R1-0528\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\"one two\",\"tool_calls\":null},\"logprobs\":null,\"finish_reason\":null}],\"usage\":null}\n\ndata: {\"service_tier\":\"default\",\"id\":\"chatcmpl-RBY9b9gybFPTGcVcNdD1TMA4\",\"object\":\"chat.completion.chunk\",\"created\":1797578133,\"model\":\"deepseek-ai/DeepSeek-R1-0528\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\" three four\",\"tool_calls\":null},\"logprobs\":null,\"finish_reason\":null}],\"usage\":null}\n\ndata: {\"service_tier\":\"default\",\"id\":\"chatcmpl-RBY9b9gybFPTGcVcNdD1TMA4\",\"object\":\"chat.completion.chunk\",\"created\":1797578133,\"model\":\"deepseek-ai/DeepSeek-R1-0528\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\" five\\\"\",\"tool_calls\":null},\"logprobs\":null,\"finish_reason\":null}],\"usage\":null}\n\ndata: {\"service_tier\":\"default\",\"id\":\"chatcmpl-RBY9b9gybFPTGcVcNdD1TMA4\",\"object\":\"chat.completion.chunk\",\"created\":1797578133,\"model\":\"deepseek-ai/DeepSeek-R1-0528\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\" separated by\",\"tool_calls\":null},\"logprobs\":null,\"finish_reason\":null}],\"usage\":null}\n\ndata: {\"service_tier\":\"default\",\"id\":\"chatcmpl-RBY9b9gybFPTGcVcNdD1TMA4\",\"object\":\"chat.completion.chunk\",\"created\":1797578133,\"model\":\"deepseek-ai/DeepSeek-R1-0528\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":\" spaces.\\n\",\"tool_calls\":null},\"logprobs\":null,\"finish_reason\":null}],\"usage\":null}\n\ndata: {\"service_tier\":\"default\",\"id\":\"chatcmpl-RBY9b9gybFPTGcVcNdD1TMA4\",\"object\":\"chat.completion.chunk\",\"created\":1797578133,\"model\":\"deepseek-ai/DeepSeek-R1-0528\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\\none\",\"reasoning_content\":null,\"tool_calls\":null},\"logprobs\":null,\"finish_reason\":null}],\"usage\":null}\n\ndata: {\"service_tier\":\"default\",\"id\":\"chatcmpl-RBY9b9gybFPTGcVcNdD1TMA4\",\"object\":\"chat.completion.chunk\",\"created\":1797578133,\"model\":\"deepseek-ai/DeepSeek-R1-0528\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\" two three\",\"reasoning_content\":null,\"tool_calls\":null},\"logprobs\":null,\"finish_reason\":null}],\"usage\":null}\n\ndata: {\"service_tier\":\"default\",\"id\":\"chatcmpl-RBY9b9gybFPTGcVcNdD1TMA4\",\"object\":\"chat.completion.chunk\",\"created\":1797578133,\"model\":\"deepseek-ai/DeepSeek-R1-0528\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\" four five\",\"reasoning_content\":null,\"tool_calls\":null},\"logprobs\":null,\"finish_reason\":null}],\"usage\":null}\n\ndata: {\"service_tier\":\"default\",\"id\":\"chatcmpl-RBY9b9gybFPTGcVcNdD1TMA4\",\"object\":\"chat.completion.chunk\",\"created\":1797578133,\"model\":\"deepseek-ai/DeepSeek-R1-0528\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning_content\":null,\"tool_calls\":null},\"logprobs\":null,\"finish_reason\":\"stop\"}],\"usage\":null}\n\ndata: {\"service_tier\":\"default\",\"id\":\"chatcmpl-RBY9b9gybFPTGcVcNdD1TMA4\",\"object\":\"chat.completion.chunk\",\"created\":1797578133,\"model\":\"deepseek-ai/DeepSeek-R1-0528\",\"choices\":[],\"usage\":{\"prompt_tokens\":16,\"total_tokens\":43,\"completion_tokens\":27,\"estimated_cost\":0.00006605,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":null}}}\n\ndata: [DONE]\n\n"
+  },
+  "messages": {
+    "provider": "zai",
+    "upstreamModel": "glm-5.4",
+    "buffered": {
+      "id": "msg_2026121815153489ecf8998e5f40e8",
+      "type": "message",
+      "role": "assistant",
+      "model": "glm-5.4",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "The user wants me to write \"one two three four five\" separated by spaces. Simple task.",
+          "signature": "+w2RgV1xcRM/+KFS/gJlLx8nu+k17+7OyvrxC9EatKM51VMUFLogrMjRm0S34g"
+        },
+        {
+          "type": "text",
+          "text": "one two three four five"
+        }
+      ],
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "usage": {
+        "input_tokens": 25,
+        "output_tokens": 27,
+        "cache_read_input_tokens": 0,
+        "server_tool_use": {
+          "web_search_requests": 0
+        },
+        "service_tier": "standard"
+      }
+    },
+    "stream": "event: message_start\ndata: {\"type\": \"message_start\", \"message\": {\"id\": \"msg_20261218151539eef656d32d6b44d7\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"glm-5.4\", \"content\": [], \"stop_reason\": null, \"stop_sequence\": null, \"usage\": {\"input_tokens\": 0, \"output_tokens\": 0}}}\n\nevent: ping\ndata: {\"type\": \"ping\"}\n\nevent: content_block_start\ndata: {\"type\": \"content_block_start\", \"index\": 0, \"content_block\": {\"type\": \"thinking\", \"thinking\": \"\", \"signature\": \"\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \"The\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" user\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" wants\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" me\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" to\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" write\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" the\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" words\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" \\\"\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \"one\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" two\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" three\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" four\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" five\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \"\\\"\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" separated\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" by\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" spaces\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \".\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" This\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" is\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" a\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" simple\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \",\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" straightforward\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \" request\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"thinking_delta\", \"thinking\": \".\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"signature_delta\", \"signature\": \"oeH52oCYpUanOEcljVTiyu1QkW9bFsQ0HNGxu86HHdwXZifrnIYMHAWRf1JLoQ\"}}\n\nevent: content_block_stop\ndata: {\"type\": \"content_block_stop\", \"index\": 0}\n\nevent: content_block_start\ndata: {\"type\": \"content_block_start\", \"index\": 1, \"content_block\": {\"type\": \"text\", \"text\": \"\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 1, \"delta\": {\"type\": \"text_delta\", \"text\": \"one\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 1, \"delta\": {\"type\": \"text_delta\", \"text\": \" two\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 1, \"delta\": {\"type\": \"text_delta\", \"text\": \" three\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 1, \"delta\": {\"type\": \"text_delta\", \"text\": \" four\"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 1, \"delta\": {\"type\": \"text_delta\", \"text\": \" five\"}}\n\nevent: content_block_stop\ndata: {\"type\": \"content_block_stop\", \"index\": 1}\n\nevent: message_delta\ndata: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"end_turn\", \"stop_sequence\": null}, \"usage\": {\"input_tokens\": 25, \"output_tokens\": 34, \"cache_read_input_tokens\": 0, \"server_tool_use\": {\"web_search_requests\": 0}, \"service_tier\": \"standard\"}}\n\nevent: message_stop\ndata: {\"type\": \"message_stop\"}\n\n"
+  }
+}

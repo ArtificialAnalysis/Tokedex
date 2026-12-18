@@ -1,0 +1,43 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "makora",
+  "responses": {
+    "Qwen/Qwen4-35B-A3B": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:45e1ef543a21f1f60",
+            "thinking": "The command output \"AA_MATRIX_TOOL_731\". Now I need to call finish with AA_MATRIX_TOOL_731 in the reason and an empty paths array.",
+            "type": "thinking"
+          },
+          {
+            "id": "chatcmpl-tool-bbaf07e4c7b0676b",
+            "input": {
+              "paths": [],
+              "reason": "AA_MATRIX_TOOL_731 — I ran `printf AA_MATRIX_TOOL_731` exactly once via exec_command; its output was `AA_MATRIX_TOOL_731`. The command changes no files, so the paths array is empty."
+            },
+            "name": "finish",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_45e1ef543a21f1f6",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

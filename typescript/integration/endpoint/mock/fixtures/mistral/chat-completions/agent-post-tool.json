@@ -3,6 +3,104 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "mistral",
   "responses": {
+    "mistral-5-0-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": [
+                {
+                  "thinking": [
+                    {
+                      "text": "Now respond \"AA_MATRIX_TOOL_731\\n97 is prime.\" Should have statement that 97 is prime. Perhaps exact marker and statement. No extra.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "text": "AA_MATRIX_TOOL_731\n\n97 is prime.",
+                  "type": "text"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_0d865f242ddc1ff9",
+        "model": "mistral-5-0-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
+    "mistral-5-0-nano": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": [
+                {
+                  "thinking": [
+                    {
+                      "text": "Now respond exactly with token and statement. Could be \"AA_MATRIX_TOOL_731\\n97 is prime.\" Should have no extra. Ensure stdout matches.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "text": "AA_MATRIX_TOOL_731\n97 is prime.",
+                  "type": "text"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_6635dbd96ff00474",
+        "model": "mistral-5-0-nano",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
     "mistral-large-4-0": {
       "body": {
         "choices": [

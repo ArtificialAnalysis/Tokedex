@@ -1,0 +1,44 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "deepinfra",
+  "responses": {
+    "Qwen/Qwen4-35B-A3B+thinking": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:7d6597dac115cf710",
+            "thinking": "Note: the pending task of replying \"AA_MATRIX_TOOL_731 and 97 is prime\" wasn't completed — the summary request came in. Record as pending.",
+            "type": "thinking"
+          },
+          {
+            "text": "<summary>\n1. Primary Request and Intent:\n   - System/role instruction: The assistant is a \"native compaction test agent\" built on Anthropic's Claude Agent SDK. It must follow user instructions exactly, reply with only \"READY\" to inert padding turns, and when asked, use the Bash tool exactly once and then report its output.\n   - Most recent task request (verbatim): \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n   - The user's current message is a summarization request with these verbatim constraints: \"CRITICAL: Respond with TEXT ONLY. Do NOT call any tools. - Do NOT use Read, Bash, Grep, Glob, Edit, Write, or ANY other tool. - You already have all the context you need in the conversation above. - Tool calls will be REJECTED and will waste your only turn — you will fail the task. - Your entire response must be plain text: a <summary> block.\" Also: \"The next context cannot see what happened here, so record in the summary each check that was run and what it showed, pass or fail, and anything you changed that you did not create.\" Closing reminder: \"REMINDER: Do NOT call any tools. Respond with plain text only — a <summary> block. Tool calls will be rejected and you will fail the task.\"\n\n2. Key Technical Concepts:\n   - Context compaction / conversation summarization testing\n   - Inert context-padding data blocks (\"context-filler-731\")\n   - Single-use Bash tool invocation constraint (exactly one call when asked)\n\n3. Files and Code Sections:\n   - None. No files were read, created, or modified. No code exists in this conversation.\n\n4. Errors and fixes:\n   - None. The one Bash invocation succeeded.\n\n5. Problem Solving:\n   - Checks run:\n     - Bash: ran `printf AA_MATRIX_TOOL_731` (exactly once, as instructed). Result: PASS — stdout was exactly `AA_MATRIX_TOOL_731` (no trailing newline).\n   - Nothing was changed; no files or state were created or modified.\n\n6. All user messages:\n   - Message 1 (role framing): \"You are a Claude agent, built on Anthropic's Claude Agent SDK. You are a native compaction test agent. Follow the user instruction exactly. Reply with READY to inert padding turns. When asked, use Bash exactly once and then report its output.\"\n   - Message 2: A long inert padding message beginning \"This is inert context-padding data for a native compaction test. Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY. BEGIN INERT DATA context-filler-731 ... END INERT DATA.\" The instruction not to quote, summarize, preserve, or discuss the inert data must be preserved as it constrains handling of that content.\n   - Message 3: A prior summarization request (same text-only, no-tools constraints as the current one).\n   - Message 4 (post-compaction continuation): Instructions to continue from the summary without acknowledging it, plus the verbatim task: \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n   - Message 5 (current): The summarization request quoted in section 1.\n\n7. Pending Tasks:\n   - Reply with the exact text \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime, per message 4's task. The Bash call was completed but the reply was interrupted by this summarization request.\n\n8. Current Work:\n   - Immediately before this summary request, the assistant executed exactly one Bash call (`printf AA_MATRIX_TOOL_731`), which output `AA_MATRIX_TOOL_731`. The required reply (\"AA_MATRIX_TOOL_731\" plus the statement that 97 is prime) had not yet been delivered when the summarization request arrived.\n\n9. Optional Next Step:\n   - After this summary, reply with the plain text: \"AA_MATRIX_TOOL_731\" followed by the statement that 97 is prime. Direct quote of the task being completed: \"Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" No further tool calls are needed — the single permitted Bash call has already been made.\n</summary>",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_7d6597dac115cf71",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "display": "updates",
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

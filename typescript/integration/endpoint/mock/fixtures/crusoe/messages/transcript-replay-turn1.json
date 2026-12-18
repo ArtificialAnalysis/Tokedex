@@ -1,0 +1,38 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "crusoe",
+  "responses": {
+    "zai-org/GLM-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:36ab25636285b2120",
+            "thinking": "The user has given me some context to remember for later in the conversation: a project codename \"violet-731\". They've asked me to acknowledge briefly.\n\nThis is a simple request - they want me to acknowledge that I've noted this information. The appropriate response is short and simple. There's no need for elaborate formatting, lists, or lengthy explanation. Just a brief acknowledgment.\n\nI should keep this very brief as requested. Something like \"Noted — I'll keep violet-731 in mind for later in our conversation.\"",
+            "type": "thinking"
+          },
+          {
+            "text": "Noted. I'll remember that the project codename is violet-731 for later in this conversation.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_36ab25636285b212",
+        "model": "zai-org/GLM-5.4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

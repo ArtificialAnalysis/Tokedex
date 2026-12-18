@@ -349,7 +349,7 @@ pub(crate) fn group_fidelity(
 }
 
 /// The request feature each classified Chat control honours, by capability.
-const CHAT_CONTROL_SEMANTIC_FEATURES: [(&str, &str); 5] = [
+pub(crate) const CHAT_CONTROL_SEMANTIC_FEATURES: [(&str, &str); 5] = [
     (
         "tools.named-function-choice",
         "operational.named-tool-choice",
@@ -368,6 +368,27 @@ const CHAT_CONTROL_SEMANTIC_FEATURES: [(&str, &str); 5] = [
 pub(crate) fn exact_chat_controls(
     catalogue: &Catalogue,
     bindings: &Value,
+) -> Vec<(&'static str, &'static str)> {
+    chat_controls_where(catalogue, bindings, |values| *values == json!(["EXACT"]))
+}
+
+/// The classified Chat controls `bindings` admit honouring exactly, as
+/// (capability, semantic feature) pairs: a binding whose domain holds EXACT.
+pub(crate) fn honoured_chat_controls(
+    catalogue: &Catalogue,
+    bindings: &Value,
+) -> Vec<(&'static str, &'static str)> {
+    chat_controls_where(catalogue, bindings, |values| {
+        values
+            .as_array()
+            .is_some_and(|values| values.iter().any(|value| value == "EXACT"))
+    })
+}
+
+fn chat_controls_where(
+    catalogue: &Catalogue,
+    bindings: &Value,
+    admits: impl Fn(&Value) -> bool,
 ) -> Vec<(&'static str, &'static str)> {
     let registry = &catalogue.registries()["behaviorContract"];
     let rows = |key: &str| registry[key].as_array().into_iter().flatten();
@@ -394,7 +415,7 @@ pub(crate) fn exact_chat_controls(
                     domain["parameterDomainId"]
                         == binding["parameterBindings"][0]["parameterDomainId"]
                         && domain["domain"]["kind"] == "enum"
-                        && domain["domain"]["values"] == json!(["EXACT"])
+                        && admits(&domain["domain"]["values"])
                 })
         })
         .map(|(capability, _)| capability)

@@ -12,7 +12,7 @@
           "x-tokedex-fidelity-policy": "best_effort"
         },
         "body": {
-          "model": "amazon/ergo-1.0",
+          "model": "openai/gpt-5-codex",
           "messages": [
             {
               "role": "user",
@@ -29,18 +29,18 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default",
+          "x-tokedex-deployment": "azure-responses--gpt-5-codex--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"amazon-bedrock:responses\"}",
-          "x-tokedex-model": "global.amazon.ergo-1.0",
-          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"azure:responses\"}",
+          "x-tokedex-model": "gpt-5-codex",
+          "x-tokedex-provider": "azure",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
           "id": "resp_fixture",
           "object": "chat.completion",
           "created": 1767225600,
-          "model": "amazon/ergo-1.0",
+          "model": "openai/gpt-5-codex",
           "choices": [
             {
               "index": 0,
@@ -64,9 +64,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/responses",
+      "url": "https://fixture-tenant.services.ai.azure.com/openai/v1/responses",
       "body": {
-        "model": "global.amazon.ergo-1.0",
+        "model": "gpt-5-codex",
         "input": [
           {
             "type": "message",
@@ -83,8 +83,7 @@
       },
       "headerNames": [
         "authorization",
-        "content-type",
-        "x-amz-date"
+        "content-type"
       ]
     }
   ],
@@ -104,7 +103,7 @@
       ],
       "created": "$clock",
       "id": "resp_fixture",
-      "model": "amazon/ergo-1.0",
+      "model": "openai/gpt-5-codex",
       "object": "chat.completion",
       "usage": {
         "completion_tokens": 2,
@@ -113,5 +112,5 @@
       }
     }
   },
-  "caseDigest": "d105ade753fd5222727e05a027caee0194a2b1e30c93ce12b9ba7f5dc0a3ad81"
+  "caseDigest": "2ceaa7f02040910b79c005828fda651505743260be8ca00e2b528c647369cc0d"
 }

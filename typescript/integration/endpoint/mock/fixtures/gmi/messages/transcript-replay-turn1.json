@@ -1,0 +1,38 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "gmi",
+  "responses": {
+    "zai-org/GLM-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:16d95f65df40c5d30",
+            "thinking": "The user has provided some context: the project codename is \"violet-731\" for later in this conversation. They want me to acknowledge briefly.\n\nThis is a simple, benign request. Someone might be testing whether I remember context across a conversation, or setting up for a later task. There's nothing harmful here — \"violet-731\" is just a codename. I should acknowledge briefly as requested.\n\nI shouldn't over-explain or add unnecessary caveats. Just a brief acknowledgment that I've noted the codename for later reference in this conversation.",
+            "type": "thinking"
+          },
+          {
+            "text": "Noted — I'll remember that the project codename is **violet-731** for the rest of this conversation. What would you like to work on?",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_16d95f65df40c5d3",
+        "model": "zai-org/GLM-5.4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "type": "message",
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 117
+          }
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

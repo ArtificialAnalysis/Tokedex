@@ -1,0 +1,38 @@
+{
+  "key": "transcript-replay-turn2",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "deepinfra",
+  "responses": {
+    "Qwen/Qwen4-35B-A3B": {
+      "body": {
+        "content": [
+          {
+            "thinking": "The user asked me to acknowledge a codename, and now asks what it is. I should answer: violet-731.\n\nSimple, one short sentence.",
+            "type": "thinking"
+          },
+          {
+            "text": "You mentioned violet-731 as the project codename.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_b84637a195721705",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "service_tier": "standard"
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

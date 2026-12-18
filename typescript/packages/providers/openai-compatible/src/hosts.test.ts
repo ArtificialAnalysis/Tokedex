@@ -666,7 +666,8 @@ for (const { providerId, displayName, origin, credential, capField, catalogueAdm
   });
 }
 
-// Both hosts honour either cap field, so both keep the default.
+// Both hosts honour either cap field, so both keep the default. Both ignore a `developer` message on
+// DeepSeek V4.1 Flash 1214, so instructions go out as a system message.
 for (const { providerId, displayName, origin, credential } of [
   { providerId: 'makora', displayName: 'Makora', origin: 'https://inference.makora.com', credential: 'MAKORA_API_KEY' },
   { providerId: 'crusoe', displayName: 'Crusoe', origin: 'https://managed-inference-api-proxy.crusoecloud.com', credential: 'CRUSOE_API_KEY' },
@@ -675,7 +676,7 @@ for (const { providerId, displayName, origin, credential } of [
     it('pins the admitted Chat wire', async () => {
       assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.find((host) => String(host.providerId) === providerId), {
         providerId, displayName, catalogueAdmission: true, origin, pathPrefix: '/v1', credential,
-        reasoningReplayField: 'reasoning_content',
+        instructionsRole: 'system', reasoningReplayField: 'reasoning_content',
       });
       const { provider, calls } = hostClient(providerId, origin);
       await send(provider, { ...REPLAY, maxOutputTokens: 17 });
@@ -689,6 +690,8 @@ for (const { providerId, displayName, origin, credential } of [
       const assistant = (calls[0]?.body['messages'] as Record<string, unknown>[])[1]!;
       assert.equal(assistant['reasoning_content'], 'thought');
       assert.equal(assistant['reasoning'], undefined);
+      await send(provider, { ...REPLAY, instructions: 'Be brief.' });
+      assert.deepEqual((calls[1]?.body['messages'] as Record<string, unknown>[])[0], { role: 'system', content: 'Be brief.' });
     });
   });
 }
@@ -1225,9 +1228,9 @@ describe('Mistral', () => {
         'prompt_mode', 'guardrails', 'prompt_cache_key', 'service_tier', 'safe_prompt',
       ],
     });
-    // These hosts have deployments that refuse the `developer` role.
+    // These hosts have deployments that refuse the `developer` role, or answer without following it.
     assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.filter((host: OpenAiCompatibleHost) => host.instructionsRole !== undefined).map((host) => host.providerId), [
-      'novita', 'coreweave', 'kimi', 'togetherai', 'wafer', 'nebius', 'siliconflow', 'mistral', 'parasail', 'alibaba', 'thinking-machines', 'sarvam', 'upstage', 'amazon-bedrock',
+      'novita', 'coreweave', 'kimi', 'togetherai', 'wafer', 'nebius', 'siliconflow', 'mistral', 'parasail', 'makora', 'crusoe', 'alibaba', 'thinking-machines', 'sarvam', 'upstage', 'amazon-bedrock',
     ]);
     for (const capability of ['seedField', 'omitStreamOptions', 'thinkingChunks', 'nativeFinishReasons', 'objectCallArguments', 'requestFields'] as const) {
       assert.deepEqual(OPENAI_COMPATIBLE_HOSTS.filter((host: OpenAiCompatibleHost) => host[capability] !== undefined).map((host) => host.providerId), ['mistral'], capability);

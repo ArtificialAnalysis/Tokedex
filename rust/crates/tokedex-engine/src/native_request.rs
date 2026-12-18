@@ -54,6 +54,66 @@ impl CompiledEngine {
                     "AWS SigV4 profile or credential reference is invalid",
                 ));
             }
+        }
+        if let Some(binding) = crate::workload_identity::binding_of(deployment) {
+            let reference = deployment["credentialResolverRef"]["reference"]
+                .as_str()
+                .unwrap_or("");
+            let scope = [
+                self.inner.catalogue.compiled()["tenantId"]
+                    .as_str()
+                    .unwrap_or(""),
+                deployment["providerTenantId"].as_str().unwrap_or(""),
+                reference,
+                reference,
+            ];
+            if binding.federation == crate::workload_identity::Federation::AwsWebIdentity {
+                let region = crate::aws_sts::region(binding, origin)
+                    .ok_or_else(|| config("invalid Bedrock endpoint"))?;
+                let principal = (self.inner.credentials)(binding.reference);
+                if let Some(principal) =
+                    principal.filter(|text| crate::workload_identity::principal_set(Some(text)))
+                {
+                    let minter =
+                        self.inner.identity.as_ref().ok_or_else(|| {
+                            config("workload identity is not installed on this host")
+                        })?;
+                    sensitive.push(principal.clone());
+                    let credentials = minter
+                        .aws(binding, scope, &principal, &region, context, sensitive)
+                        .await?;
+                    return Ok(Some(PendingSignature::Sigv4 {
+                        credentials,
+                        service: profile["service"].as_str().unwrap_or("").to_owned(),
+                        region,
+                    }));
+                }
+            } else {
+                let authorization = crate::workload_identity::Authorization {
+                    binding,
+                    scope,
+                    principal: (self.inner.credentials)(binding.reference),
+                    profile_header: profile["header"]
+                        .as_str()
+                        .ok_or_else(|| config("uninstalled request auth profile"))?,
+                };
+                if crate::workload_identity::authorize(
+                    self.inner.identity.as_ref(),
+                    authorization,
+                    headers,
+                    context,
+                    sensitive,
+                )
+                .await?
+                {
+                    return Ok(None);
+                }
+            }
+        }
+        if profile["type"] == "aws-sigv4" {
+            let reference = deployment["credentialResolverRef"]["reference"]
+                .as_str()
+                .unwrap_or("");
             let (required, _) = crate::aws_sigv4::companion_references(&profile);
             let access_key_id = required
                 .first()
@@ -138,39 +198,6 @@ impl CompiledEngine {
                     material: zeroize::Zeroizing::new(material),
                 },
             )));
-        }
-        if matches!(profile["type"].as_str(), Some("bearer" | "api-key"))
-            && let Some(binding) = crate::workload_identity::binding_of(deployment)
-        {
-            let reference = deployment["credentialResolverRef"]["reference"]
-                .as_str()
-                .unwrap_or("");
-            let authorization = crate::workload_identity::Authorization {
-                binding,
-                scope: [
-                    self.inner.catalogue.compiled()["tenantId"]
-                        .as_str()
-                        .unwrap_or(""),
-                    deployment["providerTenantId"].as_str().unwrap_or(""),
-                    reference,
-                    reference,
-                ],
-                principal: (self.inner.credentials)(binding.reference),
-                profile_header: profile["header"]
-                    .as_str()
-                    .ok_or_else(|| config("uninstalled request auth profile"))?,
-            };
-            if crate::workload_identity::authorize(
-                self.inner.identity.as_ref(),
-                authorization,
-                headers,
-                context,
-                sensitive,
-            )
-            .await?
-            {
-                return Ok(None);
-            }
         }
         let key = deployment["credentialResolverRef"]["reference"]
             .as_str()
@@ -611,6 +638,7 @@ impl CompiledEngine {
                         stream,
                         policy.messages_thinking_origin,
                         policy.messages_wire.as_ref(),
+                        crate::stop_emulation::emulates_member(&target.deployment, &target.group),
                     )
                 })
                 .transpose()?

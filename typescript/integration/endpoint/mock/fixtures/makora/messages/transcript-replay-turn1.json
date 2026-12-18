@@ -1,0 +1,38 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "makora",
+  "responses": {
+    "Qwen/Qwen4-35B-A3B": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:93d8d0d87132c0ec0",
+            "thinking": "The user is asking me to acknowledge a project codename \"violet-731\" briefly. There's nothing problematic here — it's a simple request to note context for later. I should just acknowledge briefly as asked.\n\nI shouldn't over-elaborate or add caveats. Just a short acknowledgment.",
+            "type": "thinking"
+          },
+          {
+            "text": "Noted — violet-731.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_93d8d0d87132c0ec",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

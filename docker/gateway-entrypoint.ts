@@ -9,6 +9,7 @@ import { ADMIN_VERBS, isReadOnlyAdminCommand } from '../typescript/packages/gate
 import { runAdministration } from '../typescript/packages/gateway/src/admin-cli/run.js';
 import { describeError, errorCauses } from '../typescript/packages/gateway/src/access/contract/http.js';
 import { computeMasterKeyVerifier, verifyMasterKey } from '../typescript/packages/gateway/src/auth/master-key.js';
+import { loadDashboardAssets } from '../typescript/packages/gateway/src/runtime/dashboard.js';
 import { startStandaloneServer } from '../typescript/packages/gateway/src/runtime/standalone.js';
 import { readCatalogueAtBoot } from '../typescript/packages/gateway/src/runtime/catalogue-recovery.js';
 import { serveCatalogueRecovery, withRecoverySignIn } from '../typescript/packages/gateway/src/runtime/catalogue-approval.js';
@@ -24,11 +25,20 @@ import { homedir } from 'node:os';
 const MASTER_KEY_ENV = 'TOKEDEX_MASTER_KEY';
 const BIND_HOST = '0.0.0.0';
 const CONTAINER_ENV = process.env;
+const localRun = CONTAINER_ENV.TOKEDEX_LOCAL_RUN === '1';
+const publishedPort = 4000;
+
+// The CLI publishes one fixed container port. Never rewrite a restored store.
+function checkPublishedPort(port: number): void {
+  if (localRun && port !== publishedPort) {
+    throw new Error('The saved gateway port does not match the local Docker mapping. Run Docker directly with the same volume and a mapping to the saved port. Port 0 requires a fixed listener first.');
+  }
+}
 
 function initialState(masterKey: string): StoreState {
   return initializeAdminState({
     config: { server: {
-      port: 4000,
+      port: publishedPort,
       masterKeyVerifier: computeMasterKeyVerifier(masterKey, CONTAINER_ENV),
       observability: { enabled: true },
     } },
@@ -56,6 +66,8 @@ async function main(): Promise<void> {
     });
     return;
   }
+  // The matching CLI starts forwarding stderr here, after Docker's own diagnostics.
+  if (localRun) console.error('TOKEDEX_LOCAL_ENTRYPOINT_V1');
   const stateDirectory = resolveGatewayStateDirectory(CONTAINER_ENV);
   reportUnsavedMasterKeyFile(CONTAINER_ENV, stateDirectory);
   prepareGatewayStateKeys(CONTAINER_ENV, stateDirectory);
@@ -67,11 +79,13 @@ async function main(): Promise<void> {
   });
   const store = backends.configStore;
   const existing = await readCatalogueAtBoot(store, async (port, error, masterKeyVerifier) => {
+    checkPublishedPort(port);
     const style = process.stderr.isTTY ? resolveTerminalStyle({ stdout: process.stdout, env: CONTAINER_ENV }, homedir()) : undefined;
     const show = (text: string) => console.error(style === undefined ? text : formatCatalogueRecovery(style, text));
     // A listener that cannot start still leaves the review in the log.
     const { listener, restart } = await serveCatalogueRecovery({ port, error, masterKeyVerifier, backends, env: CONTAINER_ENV, host: BIND_HOST,
       openCoordinator: () => createControlCoordinatorFromEnv(CONTAINER_ENV, store.location, coordinatorBackendOf(backends)), warn: (line) => console.warn(`gateway: ${line}`) }).catch((failure: unknown) => { show(error.message); throw failure; });
+    checkPublishedPort(listener.port);
     // The browser path only once the listener serves it: a schema the sign-in would migrate turns it off.
     show(restart === undefined ? error.message : withRecoverySignIn(error.message, port, CONTAINER_ENV));
     const notice = 'catalogue recovery listener is live; repair the catalogue using the command above, then restart. Readiness and inference remain unavailable.';
@@ -85,6 +99,7 @@ async function main(): Promise<void> {
     return 'restart';
   }, () => createControlCoordinatorFromEnv(CONTAINER_ENV, store.location, coordinatorBackendOf(backends)), () => readCatalogueKeyScopes(() => backends.openAccessForReview()));
   if (existing === null) return;
+  if (existing) checkPublishedPort(existing.config.server.port);
   const prepared = prepareGatewayMasterKey({
     env: CONTAINER_ENV,
     stateDirectory,
@@ -115,17 +130,23 @@ async function main(): Promise<void> {
   const server = await startStandaloneServer({
     store,
     baseEnv: CONTAINER_ENV,
+    ...(localRun ? { dashboardAssets: loadDashboardAssets({ required: true }) } : {}),
     host: BIND_HOST,
     backends,
     compiled,
     userManagement: await accessStoresOf(backends),
     onShutdown: () => backends.close(),
   });
+  checkPublishedPort(server.port);
   console.log(`  ${server.spendAlerts}`);
   console.log(`State backends (${backends.mode}):`);
   for (const line of backends.describe()) console.log(`  ${line}`);
   if (prepared.location === undefined) {
     announceUnsavedMasterKey(CONTAINER_ENV[PUBLIC_URL_ENV]);
+    return;
+  }
+  if (localRun) {
+    console.log('Gateway is up at http://127.0.0.1:4000. In a private terminal with the same Docker context and environment, run docker exec tokedex-gateway cat /home/node/.tokedex/master-key');
     return;
   }
   announceQuickstart(CONTAINER_ENV[PUBLIC_URL_ENV], prepared.masterKey, {

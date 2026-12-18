@@ -6,7 +6,7 @@ import { ViewScript } from "@/components/view-script";
 import { SectionScript } from "@/components/section-script";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
-import { getAllDocMeta } from "@/lib/content";
+import { docsVersion, getAllDocMeta } from "@/lib/content";
 import { CANONICAL_URL, SITE_DESCRIPTION } from "@/lib/nav";
 import "./globals.css";
 
@@ -58,7 +58,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <a href="#main-content" className="skip-link">
           Skip to content
         </a>
-        <Header searchIndex={searchIndex} />
+        <Header searchIndex={searchIndex} version={docsVersion()} />
         <div id="main-content" tabIndex={-1}>
           {children}
         </div>

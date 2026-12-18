@@ -11,7 +11,7 @@
           "authorization": "Bearer $api-key"
         },
         "body": {
-          "model": "qwen/qwen4-35b-a3b",
+          "model": "z-ai/glm-5.4",
           "messages": [
             {
               "role": "user",
@@ -36,9 +36,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages/count_tokens",
+      "url": "https://fixture-tenant.cloud.databricks.com/ai-gateway/anthropic/v1/messages/count_tokens",
       "body": {
-        "model": "qwen4-35b-a3b",
+        "model": "system.ai.glm-5-4",
         "messages": [
           {
             "role": "user",
@@ -46,7 +46,7 @@
           }
         ],
         "output_config": {
-          "effort": "xhigh"
+          "effort": "max"
         }
       },
       "headers": {
@@ -82,5 +82,5 @@
       "input_tokens": 17
     }
   },
-  "caseDigest": "011fbe83e0fbe356e05ed92dc96285b7bac75eb57e91fda91f5a365190990609"
+  "caseDigest": "a49bb18b68304445d2d106e86bdf004bd3e39a14360ac7e52439913349fd5f8d"
 }

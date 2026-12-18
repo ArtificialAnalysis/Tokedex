@@ -396,6 +396,25 @@ async fn native_custody_refuses_changed_prefix_or_foreign_credit_history() {
     }
     assert_eq!(transport.requests.lock().unwrap().len(), 1);
 }
+/// A default fallback serves a model the request does not name, so no reviewed
+/// fact says its host ends just the answer at a stop, and the Router cannot cut
+/// a reply the provider delegates: the stop is refused before dispatch.
+#[tokio::test]
+async fn a_default_fallback_refuses_stop_sequences_before_dispatch() {
+    for stream in [false, true] {
+        let (router, transport, _) = router(vec![]);
+        let error = execute(
+            &router,
+            request(json!({ "stop_sequences": ["END"], "fallbacks": "default" })),
+            stream,
+        )
+        .await
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("provider-managed fallback"), "{error}");
+        assert!(transport.requests.lock().unwrap().is_empty());
+    }
+}
 #[tokio::test]
 async fn native_policy_refuses_invalid_controls_before_dispatch() {
     let data = authority();

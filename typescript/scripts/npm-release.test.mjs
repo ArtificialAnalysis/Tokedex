@@ -7,6 +7,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { onTestFinished, test } from "vitest";
 import { parse } from "yaml";
+import { prepareExecutable } from "../packages/gateway/scripts/pack-executable.mjs";
 import {
   PUBLISHED_POLL_MS, PUBLISHED_WAIT_MS, PUBLISH_RETRY_DELAYS_MS,
   matchesPublishedIntegrity, publishRelease, readRelease, releaseVersion,
@@ -19,11 +20,16 @@ function fixture(version = "1.2.3") {
   const packages = [
     { name: "@tokedex/example-support", version, dependencies: {} },
     { name: "@tokedex/sdk", version, dependencies: { "@tokedex/example-support": version } },
+    { name: "@tokedex/gateway", version, exports: {}, bin: { "tokedex-gateway": "./dist/cli.js" } },
     { name: "@tokedex/cli", version, dependencies: { undici: "^7.30.1" } },
   ].map((manifest, index) => {
     const source = join(root, `source-${index}`);
     mkdirSync(join(source, "package"), { recursive: true });
     writeFileSync(join(source, "package/package.json"), JSON.stringify(manifest));
+    if (manifest.name === "@tokedex/gateway") {
+      mkdirSync(join(source, "package/dist"));
+      writeFileSync(join(source, "package/dist/release.json"), JSON.stringify({ version }));
+    }
     const file = `package-${index}.tgz`;
     execFileSync("tar", ["-czf", join(root, file), "-C", source, "package"]);
     return {
@@ -32,7 +38,7 @@ function fixture(version = "1.2.3") {
     };
   });
   const manifest = {
-    schema: "tokedex.sdk-package-set/v1", roots: ["@tokedex/sdk", "@tokedex/cli"], packages,
+    schema: "tokedex.sdk-package-set/v1", roots: ["@tokedex/sdk", "@tokedex/gateway", "@tokedex/cli"], packages,
     release: { tag: `v${version}`, version, distTag: "latest", commit: "example-commit" },
   };
   writeFileSync(join(root, "manifest.json"), JSON.stringify(manifest));
@@ -308,6 +314,22 @@ test("refuses a release rooted at the unscoped workspace package before contacti
   }), /rooted at @tokedex\/sdk/u);
 });
 
+test("the tagged gateway requires compiled entries and builds only the dashboard before bundling", async () => {
+  const root = mkdtempSync(join(tmpdir(), "gateway-release-inputs-"));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const manifest = JSON.parse(readFileSync(new URL("../packages/gateway/package.json", import.meta.url), "utf8"));
+  const calls = [];
+  const run = async (args, cwd) => { calls.push({ args, cwd }); };
+  for (const file of ["dist/index.js", "dist/cli.js", "dist/compiled/node.js"]) {
+    await assert.rejects(prepareExecutable(root, manifest, run), /Missing gateway entrypoint.*build:refs/u);
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), "export {};");
+  }
+  assert.deepEqual(calls, []);
+  await prepareExecutable(root, manifest, run);
+  assert.deepEqual(calls, [{ args: ["--filter", "@tokedex/gateway-dashboard", "build"], cwd: root }]);
+});
+
 test("prepares the real tagged SDK and CLI deterministically without changing source manifests", () => {
   const temporary = realpathSync(mkdtempSync(join(tmpdir(), "npm-sdk-release-pack-")));
   onTestFinished(() => rmSync(temporary, { recursive: true, force: true }));
@@ -331,7 +353,8 @@ test("prepares the real tagged SDK and CLI deterministically without changing so
   assert.equal(readFileSync(cliPath, "utf8"), originalCli);
   assert.deepEqual(first, second);
   const release = readRelease(join(temporary, "first"));
-  assert.deepEqual(release.manifest.roots, ["@tokedex/sdk", "@tokedex/cli"]);
+  assert.deepEqual(release.manifest.roots, ["@tokedex/sdk", "@tokedex/gateway", "@tokedex/cli"]);
+  assert.equal(release.packages.at(-2).name, "@tokedex/gateway");
   assert.equal(release.packages.at(-1).name, "@tokedex/cli");
   assert.equal(release.manifest.release.distTag, "next");
   const assets = release.packages.find((artifact) => artifact.name === "@tokedex/provider-runtime-assets");
@@ -374,6 +397,7 @@ test("prepares the real tagged SDK and CLI deterministically without changing so
     }
     if (artifact.name === "@tokedex/cli") {
       assert.deepEqual(packed.bin, JSON.parse(originalCli).bin);
+      assert.equal(packed.gatewayExecutable, "@tokedex/gateway");
       assert.deepEqual(packed.dependencies, { undici: "^7.30.1" });
       assert.equal(packed.scripts, undefined);
       const readme = readFileSync(join(packageRoot, "README.md"), "utf8");
@@ -393,6 +417,13 @@ test("prepares the real tagged SDK and CLI deterministically without changing so
     },
   });
   assert.equal(published, first.packages.length);
+});
+
+test("refuses to release a CLI without its matching gateway before contacting npm", () => {
+  const { root, manifest } = fixture();
+  manifest.packages.splice(-2, 1);
+  writeFileSync(join(root, "manifest.json"), JSON.stringify(manifest));
+  assert.throws(() => publishRelease(root, { run: () => assert.fail("registry was called") }), /gateway/u);
 });
 
 test("rejects a CLI-only release before contacting npm", () => {

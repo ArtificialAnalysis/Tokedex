@@ -18,6 +18,9 @@ export interface MessagesHost {
   readonly providerTenantId: string;
   /** The environment variable that holds the host's API key. */
   readonly credential: string;
+  /** The account-scoped parts of a templated origin, and where each comes from. */
+  readonly slots?: Readonly<Record<string, { readonly kind: 'host-label' | 'path-segment'; readonly pattern: string }>>;
+  readonly slotResolverRefs?: Readonly<Record<string, { readonly kind: 'environment'; readonly reference: string }>>;
   /** The wire profile the host authenticates with, where it is not Anthropic's `x-api-key`. */
   readonly authProfileId?: string;
   /**
@@ -171,6 +174,7 @@ const HOST_ROWS = Object.freeze([
   }),
   // GMI Cloud lists /v1/messages beside its Chat and Responses routes, for
   // "any id from /v1/models", with a bearer key (https://www.gmicloud.ai/developers).
+  // Its stream's message_start carries no stop_sequence (probed 2026-12-11).
   Object.freeze({
     implementationId: 'gmi.messages',
     providerId: 'gmi',
@@ -181,6 +185,81 @@ const HOST_ROWS = Object.freeze([
     credential: 'GMI_API_KEY',
     authProfileId: 'gmi.bearer',
     continuationDomainId: 'zai.messages.conversation',
+    reportsUnhonouredControls: true,
+    streamsMessageStartWithoutStopFields: true,
+  }),
+  // Novita documents an Anthropic-compatible Messages API under /anthropic, with
+  // its key as a bearer token (https://novita.ai/docs/guides/llm-anthropic-compatibility).
+  Object.freeze({
+    implementationId: 'novita.messages',
+    providerId: 'novita',
+    providerApiId: 'novita-messages',
+    displayName: 'Novita',
+    origin: 'https://api.novita.ai/anthropic',
+    providerTenantId: 'novita-default',
+    credential: 'NOVITA_API_KEY',
+    authProfileId: 'novita.bearer',
+    continuationDomainId: 'zai.messages.conversation',
+    reportsUnhonouredControls: true,
+  }),
+  // Crusoe's managed inference answers /v1/messages beside its Chat route, on the
+  // same host and bearer key. Its docs don't list the route, so a model joins
+  // only on a probe that reached it.
+  Object.freeze({
+    implementationId: 'crusoe.messages',
+    providerId: 'crusoe',
+    providerApiId: 'crusoe-messages',
+    displayName: 'Crusoe',
+    origin: 'https://managed-inference-api-proxy.crusoecloud.com',
+    providerTenantId: 'crusoe-default',
+    credential: 'CRUSOE_API_KEY',
+    authProfileId: 'crusoe.bearer',
+    continuationDomainId: 'zai.messages.conversation',
+  }),
+  // Databricks serves the Messages API through its AI gateway at
+  // /ai-gateway/anthropic on the workspace's own host, with the workspace token as
+  // a bearer and the Unity Catalog name (system.ai.<model>) as the model. The
+  // serving-endpoints route of its Chat row has no Messages API.
+  Object.freeze({
+    implementationId: 'databricks.messages',
+    providerId: 'databricks',
+    providerApiId: 'databricks-messages',
+    displayName: 'Databricks',
+    origin: 'https://{instance}.cloud.databricks.com/ai-gateway/anthropic',
+    providerTenantId: 'databricks-default',
+    credential: 'DATABRICKS_API_KEY',
+    slots: Object.freeze({ instance: Object.freeze({ kind: 'host-label', pattern: '^[a-z0-9][a-z0-9-]{1,62}$' }) }),
+    slotResolverRefs: Object.freeze({ instance: Object.freeze({ kind: 'environment', reference: 'DATABRICKS_WORKSPACE' }) }),
+    authProfileId: 'databricks.bearer',
+    continuationDomainId: 'zai.messages.conversation',
+    reportsUnhonouredControls: true,
+  }),
+  // DeepInfra documents an Anthropic-compatible Messages API under /anthropic,
+  // with its key as a bearer token (https://docs.deepinfra.com/integrations/anthropic).
+  Object.freeze({
+    implementationId: 'deepinfra.messages',
+    providerId: 'deepinfra',
+    providerApiId: 'deepinfra-messages',
+    displayName: 'DeepInfra',
+    origin: 'https://api.deepinfra.com/anthropic',
+    providerTenantId: 'deepinfra-default',
+    credential: 'DEEPINFRA_API_KEY',
+    authProfileId: 'deepinfra.bearer',
+    continuationDomainId: 'alibaba.messages.conversation',
+    reportsUnhonouredControls: true,
+  }),
+  // Makora lists /v1/messages beside its Chat API, on the same host and bearer key.
+  Object.freeze({
+    implementationId: 'makora.messages',
+    providerId: 'makora',
+    providerApiId: 'makora-messages',
+    displayName: 'Makora',
+    origin: 'https://inference.makora.com',
+    providerTenantId: 'makora-default',
+    credential: 'MAKORA_API_KEY',
+    authProfileId: 'makora.bearer',
+    continuationDomainId: 'alibaba.messages.conversation',
+    reportsUnhonouredControls: true,
   }),
 ] as const) satisfies readonly MessagesHost[];
 

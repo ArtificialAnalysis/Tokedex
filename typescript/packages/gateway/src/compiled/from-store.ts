@@ -7,9 +7,9 @@
 // engine. Gateway configuration does not define provider authority.
 
 import { createInMemoryContinuationLeaseStore, type ContinuationLeaseStore } from '@tokedex/core/ir';
-import { AMBIENT_AWS_CREDENTIAL_NAMES, authorizationReady, companionReferences, createRequestAuthorizerRegistry, workloadIdentityUse, type RequestAuthorizer, type WorkloadIdentityMinter } from '@tokedex/core/provider-utils';
+import { AMBIENT_AWS_CREDENTIAL_NAMES, authorizationReady, companionReferences, createRequestAuthorizerRegistry, publicAwsRegion, workloadIdentityUse, type RequestAuthorizer, type WorkloadIdentityMinter } from '@tokedex/core/provider-utils';
 import type { CompiledDeployment } from '@tokedex/provider-configuration';
-import { resolveAuthProfile, workloadIdentityOf } from '@tokedex/provider-runtime-assets/trusted-composition';
+import { assertCloudCredentialBinding, resolveAuthProfile, workloadIdentityOf } from '@tokedex/provider-runtime-assets/trusted-composition';
 import { DEFAULT_CONTINUATION_TTL_MS, GatewayError, type CompiledAuthenticationResolver, type CompiledCredentialCandidates, type CompiledEngineOptions, type CompiledSlotResolver, type EnvSource, type HealthTracker, type ReservableResponseContinuationStore } from '@tokedex/engine';
 import type { ProviderFileStore } from '@tokedex/ports';
 import { parsePublicUrl, PUBLIC_URL_ENV } from '../access/identity/http-guards.js';
@@ -405,6 +405,7 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
   // The principal parses and names a source the deployer bound, read as execution reads it.
   const principalAdmitted = (identity: NonNullable<ReturnType<typeof workloadIdentityOf>>) => {
     try {
+      if (identity.exchange === 'aws-web-identity' && !publicAwsRegion(companionValue('AWS_BEDROCK_REGION') ?? '')) return false;
       const principal = companionValue(identity.reference);
       return principal !== undefined && authorizers.admitsWorkloadIdentity(identity, principal);
     } catch { return false; }
@@ -412,9 +413,10 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
   // Set even while custody cannot read it: that principal still wins, and its Provider is not ready.
   const principalStored = (name: string) => !name.startsWith('TOKEDEX_') && principalSet(state, baseEnv, name);
   // A principal set for a pooled slot's deployment wins: the pool is ignored, as a key beside it is.
-  const principalUsed = (deployment: Parameters<typeof workloadIdentityOf>[0]) => {
+  const principalOrigin = (deployment: Parameters<typeof workloadIdentityOf>[0]) => {
     const identity = workloadIdentityOf(deployment);
-    return identity !== undefined && workloadIdentityUse(principalStored(identity.reference)).principal;
+    if (identity === undefined || !workloadIdentityUse(principalStored(identity.reference)).principal) return undefined;
+    return sealedSpelling(state, [identity.reference]) === undefined ? 'environment' : 'global';
   };
   // A signing profile never reads an ambient AWS name (the host's own identity, as KMS custody reads it), under any spelling.
   const ambientSigning = (deployment: { readonly providerId: string; readonly credentialResolverRef: { readonly reference: string }; readonly operations: readonly Parameters<typeof resolveAuthProfile>[0][] }) =>
@@ -422,6 +424,16 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
     && deployment.operations.some((operation) => {
       try { return resolveAuthProfile(operation).type === 'aws-sigv4'; } catch { return false; }
     });
+  // Pool selection must pass the same binding checks as readiness before looking up any principal.
+  const bindingAllowed = (deployment: CompiledDeployment): boolean => {
+    if (!deployment.operations.every((operation) => installed(operation)) || ambientSigning(deployment)) return false;
+    const reference = deployment.credentialResolverRef;
+    if (reference.kind !== 'environment' || !readable(reference.reference)) return false;
+    try {
+      for (const operation of deployment.operations) assertCloudCredentialBinding(deployment, resolveAuthProfile(operation), reference.reference);
+    } catch { return false; }
+    return true;
+  };
   const slotResolver: CompiledSlotResolver = {
     resolve: ({ deployment }, reference) => {
       if (reference.kind !== 'environment' || !slotNames.has(reference.reference)
@@ -463,6 +475,7 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
             if (profile.type === 'aws-sigv4' && names.some((name) => AMBIENT_AWS_CREDENTIAL_NAMES.includes(name))) {
               throw new GatewayError('Configuration', `compiled credential binding "${reference.reference}" is an ambient AWS name, which a signing profile never reads`);
             }
+            assertCloudCredentialBinding(deployment, profile, reference.reference);
             const identity = workloadIdentityOf(deployment);
             const signed = companionReferences(profile);
             const companions = identity === undefined ? signed : { required: signed.required, optional: [...signed.optional, identity.reference] };
@@ -487,7 +500,11 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
               if (!required.includes(name) && !optional.includes(name)) {
                 throw new GatewayError('Configuration', `compiled credential binding "${name}" is not a companion of "${reference.reference}"`);
               }
-              return companionValue(name);
+              const value = companionValue(name);
+              if (name === identity?.reference && value === undefined && sealedSpelling(state, [name]) !== undefined) {
+                throw new GatewayError('Configuration', 'Stored workload identity is unavailable');
+              }
+              return value;
             }, read: () => {
               const value = readIfSet();
               if (value === undefined) {
@@ -498,8 +515,8 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
             if (onCredentialSigned === undefined) return authorize;
             return async (request, signing) => {
               const headers = await authorize(request, signing);
-              const origin = sealed !== undefined || hasSealedCompanion(companions) ? 'global'
-                : environmentSpelling(baseEnv, names) !== undefined ? 'environment' : undefined;
+              const origin = principalOrigin(deployment) ?? (sealed !== undefined || hasSealedCompanion(companions) ? 'global'
+                : environmentSpelling(baseEnv, names) !== undefined ? 'environment' : undefined);
               if (origin !== undefined) {
                 try { onCredentialSigned(origin); } catch { /* observation cannot change execution */ }
               }
@@ -507,15 +524,14 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
             };
           },
           isReady: ({ deployment }) => {
-            if (!deployment.operations.every((operation) => installed(operation)) || ambientSigning(deployment)) return false;
+            if (!bindingAllowed(deployment)) return false;
             const reference = deployment.credentialResolverRef;
-            if (reference.kind !== 'environment' || !readable(reference.reference)) return false;
             // Resolved exactly as execution resolves it, so a Group is never
             // discoverable under a spelling the call would not find.
             const names = credentialSpellings(deployment.providerId, reference.reference);
             // A sealed binding takes precedence over the ambient environment.
             // An unprimed or stale seal must never make discovery fall back.
-            const credentialSet = credentialReady(state, baseEnv, names, options.isSealedKeyReady);
+            const credentialSet = principalOrigin(deployment) === undefined && credentialReady(state, baseEnv, names, options.isSealedKeyReady);
             return deployment.operations.length === 0 ? credentialSet : deployment.operations.every((operation) => authorizable(operation, credentialSet, deployment));
           },
         },
@@ -610,10 +626,11 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
       isReady: (identity) => {
         const pool = poolOf(identity.deployment);
         if (pool === undefined) return legacy.isReady(identity);
+        if (!bindingAllowed(identity.deployment)) return false;
         // The pool serves some workspace. Beside a principal, the principal must be ready too: it is used there in the pool's place.
         const serves = pool.entries.some((entry) => entry.enabled) || (!pool.entries.some((entry) => entry.availability === 'global')
           && ambientCredentials.has(identity.deployment.deploymentId));
-        return serves && (principalUsed(identity.deployment) ? legacy.isReady(identity)
+        return serves && (principalOrigin(identity.deployment) !== undefined ? legacy.isReady(identity)
           : identity.deployment.operations.every((operation) => installed(operation) && authorizable(operation, true)));
       },
       candidates: (identity, workspaceId) => {
@@ -621,9 +638,10 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
         const reference = deployment.credentialResolverRef.reference;
         // Whether a principal is used is decided once, here. A principal that is set or removed before
         // the candidate signs refuses the request: a candidate never signs by a method it was not chosen for.
-        const chosen = principalUsed(deployment);
+        if (!bindingAllowed(deployment)) return { strategy: 'fill-first', pooled: false, candidates: [] };
+        const chosen = principalOrigin(deployment);
         const unchanged = () => {
-          if (principalUsed(deployment) !== chosen) throw new GatewayError('Configuration', 'Request authorization is unavailable');
+          if (principalOrigin(deployment) !== chosen) throw new GatewayError('Configuration', 'Request authorization is unavailable');
         };
         const bound = <Operation>(authorize: (operation: Operation) => RequestAuthorizer) => (operation: Operation): RequestAuthorizer => {
           unchanged();
@@ -637,9 +655,8 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
         const single = (): CompiledCredentialCandidates => ({
           strategy: 'fill-first', pooled: false,
           candidates: legacy.isReady(identity) ? [{ candidateId: reference, healthGeneration: 0,
-            origin: sealedSpelling(state, credentialSpellings(deployment.providerId, reference)) !== undefined
-              || deployment.operations.some((operation) => hasSealedCompanion(companionReferences(resolveAuthProfile(operation))))
-              || sealedSpelling(state, [workloadIdentityOf(deployment)?.reference ?? '']) !== undefined ? 'global' : 'environment', enabled: true,
+            origin: chosen ?? (sealedSpelling(state, credentialSpellings(deployment.providerId, reference)) !== undefined
+              || deployment.operations.some((operation) => hasSealedCompanion(companionReferences(resolveAuthProfile(operation)))) ? 'global' : 'environment'), enabled: true,
             authorizer: bound((operation: Parameters<typeof legacy.resolve>[1]) => legacy.resolve(identity, operation)) }] : [],
         });
         if (poolOf(deployment) === undefined) return single();
@@ -659,7 +676,7 @@ function reviewedGatewayDepsFromStore(options: CompiledGatewayFromStoreOptions):
           } }),
         });
         // A principal takes the pool's place only in the workspaces the pool serves: it never gives the Provider to another workspace.
-        if (!chosen) return pooled;
+        if (chosen === undefined) return pooled;
         return pooled.candidates.some((candidate) => candidate.enabled) ? single() : { strategy: 'fill-first', pooled: false, candidates: [] };
       },
     } } },

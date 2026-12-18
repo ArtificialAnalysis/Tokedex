@@ -85,6 +85,13 @@ export interface CanonicalRequestContext extends RequestContext {
    * place its own on the wire body it sends.
    */
   readonly promptCachePlacement?: PromptCachePlacement;
+  /**
+   * The engine cuts the answer at the request's stop sequences itself, so the
+   * provider sends none upstream. A canonical request reaches the provider
+   * without them already; this tells a provider sending a preserved native
+   * body to leave the caller's out of it.
+   */
+  readonly stopSequencesEmulated?: true;
 }
 
 /** Where a provider may place prompt-cache breakpoints; `caller` keeps only the ones the request carries. */

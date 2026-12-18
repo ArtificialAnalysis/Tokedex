@@ -31,5 +31,5 @@ test('no reviewed provider credential, companion or slot is a KMS custody name, 
   assert.deepEqual(Object.values(BEDROCK_MESSAGES_HOST.slotResolverRefs).map((ref) => ref.reference), ['AWS_BEDROCK_REGION']);
   assert.equal(BEDROCK_MESSAGES_HOST.providerId, bedrock.providerId);
   // The Bedrock API key is read under Bedrock's own name too, never AWS's AWS_BEARER_TOKEN_BEDROCK, which AWS SDKs read.
-  assert.deepEqual(names.sort(), ['AWS_BEDROCK_ACCESS_KEY_ID', 'AWS_BEDROCK_API_KEY', 'AWS_BEDROCK_REGION', 'AWS_BEDROCK_SECRET_ACCESS_KEY', 'AWS_BEDROCK_SESSION_TOKEN']);
+  assert.deepEqual(names.sort(), ['AWS_BEDROCK_ACCESS_KEY_ID', 'AWS_BEDROCK_API_KEY', 'AWS_BEDROCK_REGION', 'AWS_BEDROCK_SECRET_ACCESS_KEY', 'AWS_BEDROCK_SESSION_TOKEN', 'AWS_BEDROCK_WORKLOAD_IDENTITY']);
 });

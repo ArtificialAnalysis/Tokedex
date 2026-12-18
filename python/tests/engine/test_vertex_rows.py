@@ -33,6 +33,7 @@ from tokedex.core.ir import FidelityError
 from tokedex.engine import CompiledEngine, vertex_hosts
 from tokedex.engine.fidelity import project_request
 from tokedex.engine.runtime import CallOptions, load_provider_facts
+from tokedex.engine.workload_identity import IdentitySource
 
 Json = dict[str, Any]
 
@@ -305,6 +306,69 @@ def _request(*history: Json) -> Json:
             {"type": "message", "role": "user", "content": "Again."},
         ],
     }
+
+
+@pytest.mark.parametrize("family", ["gemini", "claude", "chat"])
+@pytest.mark.parametrize("regional", [True, False])
+async def test_vertex_identity_replaces_the_service_account_key(
+    monkeypatch: pytest.MonkeyPatch, family: str, regional: bool
+) -> None:
+    def change(deployment: Json, _: Json) -> None:
+        if not regional:
+            deployment["providerApiOrigin"] = (
+                "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global"
+            )
+            del deployment["slotResolverRefs"]["location"]
+            del deployment["slots"]["location"]
+
+    _rebind(monkeypatch, family, change)
+    requests: list[httpx2.Request] = []
+    reads: list[str] = []
+
+    def credentials(name: str) -> str | None:
+        reads.append(name)
+        assert name != "VERTEX_SERVICE_ACCOUNT_JSON"
+        return {
+            "VERTEX_WORKLOAD_IDENTITY": json.dumps(
+                {
+                    "source": "pod",
+                    "projectNumber": "12345",
+                    "poolId": "pool",
+                    "providerId": "issuer",
+                }
+            ),
+            "VERTEX_PROJECT": "fixture-project",
+            "VERTEX_LOCATION": "north-east1",
+        }.get(name)
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        if str(request.url) == "https://sts.googleapis.com/v1/token":
+            return httpx2.Response(
+                200, json={"access_token": "federated", "expires_in": 3600, "token_type": "Bearer"}
+            )
+        return httpx2.Response(200, json=REPLIES[family])
+
+    async with (
+        httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client,
+        ManagedEngine(
+            credentials=credentials,
+            http_client=client,
+            identity_sources={"pod": IdentitySource("VERTEX_WORKLOAD_IDENTITY", lambda: "fixture")},
+        ) as router,
+    ):
+        await router.create(_request(), CallOptions())
+    base = (
+        BASE
+        if regional
+        else ("https://aiplatform.googleapis.com/v1/projects/fixture-project/locations/global")
+    )
+    assert "VERTEX_SERVICE_ACCOUNT_JSON" not in reads
+    assert [str(r.url) for r in requests] == [
+        "https://sts.googleapis.com/v1/token",
+        base + ROWS[family]["path"],
+    ]
+    assert requests[-1].headers["authorization"] == "Bearer federated"
 
 
 @pytest.mark.parametrize("family", ["gemini", "claude", "chat"])

@@ -4,26 +4,35 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
-from typing import Any
+from pathlib import Path
+from typing import Any, cast
 
 import httpx2
-from tests.engine.support import ManagedEngine
+import pytest
+from tests.engine.support import ManagedEngine, install_invented_providers
 
-from tokedex import RouterCustomModel
-from tokedex.codecs.canonical import RESPONSES
+from tokedex import AsyncRouter, RouterCustomModel
+from tokedex.codecs.canonical import CHAT, MESSAGES, RESPONSES, decode_response
 from tokedex.codecs.public import (
     ChatCompletionsProjector,
     chat_completions_response,
+    messages_request,
     messages_response,
+    native_messages_body,
 )
 from tokedex.core.ir import (
     CanonicalResponse,
     CanonicalStreamEvent,
     ModelInvocationResult,
     ModelStreamEvent,
+    request_dict,
 )
 from tokedex.engine.runtime import CallOptions
-from tokedex.engine.stop_emulation import stopped_model_stream, stopped_result
+from tokedex.engine.stop_emulation import (
+    emulates_stop_sequences,
+    stopped_model_stream,
+    stopped_result,
+)
 
 Json = dict[str, Any]
 RESPONSE_ID = "response-fixture"
@@ -426,3 +435,275 @@ async def test_a_responses_member_answers_up_to_the_stop_it_never_receives() -> 
     assert text == "one two "
     assert len(bodies) == 4
     assert all("stop" not in sent for sent in bodies)
+
+
+# Replies recorded from reasoning hosts whose native stop also matches inside the reasoning,
+# which ends the reply before any answer. Each was asked without a stop, as an emulated
+# request is sent.
+RECORDED: Json = json.loads(
+    (Path(__file__).parents[3] / "conformance/fixtures/stop_in_reasoning_replies.json").read_text()
+)
+REASONING_MODEL = "invented/reasoning"
+
+
+def _operation(dialect: str, *contracts: str, refused: bool = False) -> Json:
+    return {
+        "providerDialectId": dialect,
+        "effectiveBehaviorBindings": [{"behaviorContractId": c} for c in contracts],
+        **({"stopSequencesRefused": True} if refused else {}),
+    }
+
+
+def test_emulates_on_responses_on_a_refusing_route_and_on_a_chat_or_messages_reasoning_member() -> (
+    None
+):
+    assert emulates_stop_sequences(_operation(RESPONSES))
+    assert emulates_stop_sequences(_operation(CHAT, refused=True))
+    for dialect, contract in [
+        (CHAT, "behavior.openai.chat-completions.reasoning.v1"),
+        (CHAT, "behavior.chat.reasoning-output-observation.v1"),
+        (MESSAGES, "behavior.anthropic.messages.reasoning.v1"),
+        (MESSAGES, "behavior.anthropic.messages.adaptive-reasoning.v1"),
+    ]:
+        assert emulates_stop_sequences(_operation(dialect, "behavior.chat.history.v1", contract))
+    # A member that does not reason keeps the host's own stop, as does one whose host
+    # reviewed live evidence shows ends only the answer at it.
+    assert not emulates_stop_sequences(_operation(CHAT, "behavior.chat.history.v1"))
+    answer_only = _operation(MESSAGES, "behavior.anthropic.messages.adaptive-reasoning.v1")
+    assert not emulates_stop_sequences({**answer_only, "stopSequencesAnswerOnly": True})
+    assert emulates_stop_sequences(
+        {**_operation(CHAT, refused=True), "stopSequencesAnswerOnly": True}
+    )
+    assert not emulates_stop_sequences(_operation(MESSAGES))
+    assert not emulates_stop_sequences(
+        _operation("google.generate-content", "behavior.anthropic.messages.reasoning.v1")
+    )
+
+
+async def test_a_reasoning_chat_member_answers_up_to_the_stop_its_reasoning_also_holds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    generic = install_invented_providers(monkeypatch, {REASONING_MODEL: [("reasoner-1", "alpha")]})
+    for operation in generic["deployments"][0]["operations"]:
+        operation["effectiveBehaviorBindings"].append(
+            {"behaviorContractId": "behavior.openai.chat-completions.reasoning.v1"}
+        )
+    bodies: list[Json] = []
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        sent: Json = json.loads(request.content)
+        bodies.append(sent)
+        if sent.get("stream"):
+            return httpx2.Response(
+                200, text=RECORDED["chat"]["stream"], headers={"content-type": "text/event-stream"}
+            )
+        return httpx2.Response(200, json=RECORDED["chat"]["buffered"])
+
+    router = AsyncRouter(
+        credentials={"OPENAI_API_KEY": "fixture-key"},
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(respond)),
+    )
+    prompt: str = RECORDED["prompt"]
+    stop: list[str] = RECORDED["stop"]
+    buffered = await router.chat.completions.create(
+        model=REASONING_MODEL, messages=[{"role": "user", "content": prompt}], stop=stop
+    )
+    assert buffered.choices[0].message.content == "\none two "
+    assert buffered.choices[0].finish_reason == "stop"
+    stream = await router.chat.completions.create(
+        model=REASONING_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        stop=stop,
+        stream=True,
+    )
+    chunks = [chunk async for chunk in stream]
+    assert "".join(c.delta.content or "" for chunk in chunks for c in chunk.choices) == "\none two "
+    assert [c.finish_reason for chunk in chunks for c in chunk.choices if c.finish_reason] == [
+        "stop"
+    ]
+    await router.close()
+    assert len(bodies) == 2
+    assert all("stop" not in sent for sent in bodies)
+
+
+def test_a_native_messages_body_leaves_out_the_stop_sequences_the_engine_applies() -> None:
+    native: Json = {
+        "model": "invented/messages",
+        "max_tokens": 512,
+        "stop_sequences": RECORDED["stop"],
+        "messages": [{"role": "user", "content": RECORDED["prompt"]}],
+    }
+    value = messages_request(native)
+    admitted = request_dict(value)
+    deployment: Json = {
+        "upstreamModelId": "invented-upstream",
+        "operation": _operation(MESSAGES, "behavior.anthropic.messages.reasoning.v1"),
+    }
+    kept = native_messages_body(value, admitted, deployment, {}, stream=False)
+    assert kept is not None and kept["stop_sequences"] == RECORDED["stop"]
+    admitted.pop("stop")
+    body = native_messages_body(value, admitted, deployment, {}, stream=False, stop_emulated=True)
+    assert body is not None and "stop_sequences" not in body
+    assert body["messages"] == native["messages"]
+    # Without the engine applying them, a request that lost its stop sequences is no longer native.
+    with pytest.raises(ValueError, match="changed during admission"):
+        native_messages_body(value, admitted, deployment, {}, stream=False)
+
+
+def test_a_recorded_messages_reasoning_reply_is_cut_at_the_stop_after_its_thinking() -> None:
+    response = decode_response(
+        RECORDED["messages"]["buffered"], MESSAGES, "invented", "invented-upstream"
+    )
+    result = stopped_result(
+        ModelInvocationResult.model_validate(
+            {
+                "responses": [response],
+                "coordinates": [{"responseIndex": 0, "inputIndex": 0, "candidateIndex": 0}],
+            }
+        ),
+        tuple(RECORDED["stop"]),
+    )
+    wire = messages_response(result.responses[0], "invented/messages")
+    assert [block for block in wire["content"] if block["type"] == "text"] == [
+        {"type": "text", "text": "one two "}
+    ]
+    thinking = next(block for block in wire["content"] if block["type"] == "thinking")
+    assert "three" in thinking["thinking"]
+    assert (wire["stop_reason"], wire["stop_sequence"]) == ("stop_sequence", "three")
+
+
+def _chat_logprobs(tokens: list[str]) -> Json:
+    return {
+        "content": [
+            {"token": token, "logprob": -index, "bytes": None, "top_logprobs": []}
+            for index, token in enumerate(tokens)
+        ],
+        "refusal": None,
+    }
+
+
+def _tokens(logprobs: Any) -> list[str]:
+    """The tokens of a Chat ``logprobs`` object, as a dict or a model."""
+    if logprobs is None:
+        return []
+    raw = cast(Json, logprobs if isinstance(logprobs, dict) else logprobs.model_dump())
+    return [str(entry["token"]) for entry in cast(list[Json], raw.get("content") or [])]
+
+
+def _chunk(delta: Json, logprobs: Json | None = None, finish: str | None = None) -> str:
+    choice: Json = {"index": 0, "delta": delta, "finish_reason": finish}
+    if logprobs is not None:
+        choice["logprobs"] = logprobs
+    chunk = {
+        "id": "chatcmpl-fixture",
+        "object": "chat.completion.chunk",
+        "created": 1,
+        "model": "alpha",
+        "choices": [choice],
+    }
+    return f"data: {json.dumps(chunk)}\n\n"
+
+
+async def test_a_reasoning_chat_member_keeps_only_the_logprobs_of_the_answer_before_the_stop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    generic = install_invented_providers(monkeypatch, {REASONING_MODEL: [("reasoner-1", "alpha")]})
+    for operation in generic["deployments"][0]["operations"]:
+        operation["effectiveBehaviorBindings"].append(
+            {"behaviorContractId": "behavior.openai.chat-completions.reasoning.v1"}
+        )
+    tokens = ["one", " ", "END", " hidden"]
+    # 'one ' arrives whole; 'EN' could begin the stop and is held; 'D hidden' completes it.
+    stream_text = (
+        _chunk({"role": "assistant", "content": "one "}, _chat_logprobs(["one", " "]))
+        + _chunk({"content": "EN"}, _chat_logprobs(["EN"]))
+        + _chunk({"content": "D hidden"}, _chat_logprobs(["D", " hidden"]))
+        + _chunk({}, None, "stop")
+        + "data: [DONE]\n\n"
+    )
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        if json.loads(request.content).get("stream"):
+            return httpx2.Response(
+                200, text=stream_text, headers={"content-type": "text/event-stream"}
+            )
+        return httpx2.Response(
+            200,
+            json={
+                "id": "chatcmpl-fixture",
+                "object": "chat.completion",
+                "created": 1,
+                "model": "alpha",
+                "choices": [
+                    {
+                        "index": 0,
+                        "finish_reason": "stop",
+                        "message": {"role": "assistant", "content": "".join(tokens)},
+                        "logprobs": _chat_logprobs(tokens),
+                    }
+                ],
+                "usage": {"prompt_tokens": 3, "completion_tokens": 4, "total_tokens": 7},
+            },
+        )
+
+    router = AsyncRouter(
+        credentials={"OPENAI_API_KEY": "fixture-key"},
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(respond)),
+    )
+    buffered = await router.chat.completions.create(
+        model=REASONING_MODEL,
+        messages=[{"role": "user", "content": "Count"}],
+        stop=["END"],
+        logprobs=True,
+    )
+    choice = buffered.choices[0]
+    assert choice.message.content == "one "
+    assert _tokens(choice.logprobs) == ["one", " "]
+    stream = await router.chat.completions.create(
+        model=REASONING_MODEL,
+        messages=[{"role": "user", "content": "Count"}],
+        stop=["END"],
+        logprobs=True,
+        stream=True,
+    )
+    chunks = [chunk async for chunk in stream]
+    await router.close()
+    assert "".join(c.delta.content or "" for chunk in chunks for c in chunk.choices) == "one "
+    streamed = [token for chunk in chunks for c in chunk.choices for token in _tokens(c.logprobs)]
+    assert streamed == ["one", " "]
+
+
+async def test_cuts_each_candidate_apart_so_one_never_completes_anothers_match() -> None:
+    def candidate(index: int, events: list[ModelStreamEvent]) -> list[ModelStreamEvent]:
+        return [event.model_copy(update={"candidate_index": index}) for event in events]
+
+    first = candidate(0, text_stream(["alpha ST", "ays here"]))
+    second = candidate(1, text_stream(["OP beta END", " gone"]))
+    # The two candidates' events interleave, as a Chat stream with n=2 sends them.
+    interleaved = [
+        event
+        for index, packet in enumerate(first)
+        for event in [packet, *second[index : index + 1]]
+    ]
+
+    async def source() -> AsyncIterator[ModelStreamEvent]:
+        for event in interleaved:
+            yield event
+
+    packets = [packet async for packet in stopped_model_stream(source(), ["STOP", "END"])]
+
+    def of(index: int) -> list[Json]:
+        return [
+            packet.event.model_dump(by_alias=True, exclude_unset=True)
+            for packet in packets
+            if packet.candidate_index == index and isinstance(packet.event, CanonicalStreamEvent)
+        ]
+
+    assert "".join(deltas(of(0))) == "alpha STays here"
+    assert "".join(deltas(of(1))) == "OP beta "
+    completed = [event["response"] for event in of(1) if event["type"] == "response.completed"]
+    assert [message_text(value) for value in completed] == ["OP beta "]
+    assert completed[0]["termination"] == {"reason": "stop", "stopSequence": "END"}
+    assert [
+        event["response"]["termination"] for event in of(0) if event["type"] == "response.completed"
+    ] == [{"reason": "stop"}]

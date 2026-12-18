@@ -9,6 +9,12 @@ Run `tdx` from CI jobs, scripts and coding agents: find its commands, read its o
 
 You need: `tdx` connected to your gateway ([CLI quickstart](/cli/quickstart)), with an admin key for CI or scripts, or a browser sign-in profile for a coding agent working for a person ([Set up a gateway for a person](/for-agents#set-up-a-gateway-for-a-person)).
 
+## Start a local gateway
+
+`tdx gateway run` runs in the foreground and streams gateway logs. It ignores connection profiles and `.env`. Use `tdx gateway run --dry-run --json` for a preview of the runtime, version and state location without installing or starting anything. A real start rejects `--json` and `--jq`. Use `--docker` only for the Docker installation.
+
+Wait for the startup message before directing a person to sign in. Exit code 1 with `DOCKER_UNAVAILABLE`, `DOCKER_ENDPOINT_UNSUPPORTED`, `GATEWAY_INSTALL_FAILED` or `GATEWAY_EXITED` means startup or execution failed. Check the error before retrying. Keep the master key out of the agent session.
+
 ## Give an agent the guide
 
 ```bash

@@ -25,11 +25,11 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "alibaba-messages--qwen4-35b-a3b--default",
+          "x-tokedex-deployment": "makora-messages--Qwen/Qwen4-35B-A3B--default",
           "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-fidelity-v1": "{\"degradations\":[{\"code\":\"provider.degradation.anthropic.redacted_thinking_omitted\",\"path\":\"$.reasoning\",\"feature\":\"Anthropic redacted thinking\",\"action\":\"omit\",\"source\":\"anthropic.redacted_thinking\",\"reason\":\"Chat has no carrier for redacted Anthropic thinking; the answer is returned without it and without its replay state.\"}],\"fidelity\":\"lossy_transform\",\"issues\":[{\"code\":\"provider.max_output_tokens.provider_default\",\"path\":\"$.maxOutputTokens\",\"feature\":\"maximum output tokens\",\"fidelity\":\"native\",\"reason\":\"the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent\",\"providerProfileId\":\"anthropic:messages\"}],\"policy\":\"best_effort\",\"providerProfileId\":\"anthropic:messages\"}",
-          "x-tokedex-model": "qwen4-35b-a3b",
-          "x-tokedex-provider": "alibaba",
+          "x-tokedex-model": "Qwen/Qwen4-35B-A3B",
+          "x-tokedex-provider": "makora",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
@@ -60,9 +60,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
+      "url": "https://inference.makora.com/v1/messages",
       "body": {
-        "model": "qwen4-35b-a3b",
+        "model": "Qwen/Qwen4-35B-A3B",
         "messages": [
           {
             "role": "user",
@@ -74,7 +74,7 @@
             ]
           }
         ],
-        "max_tokens": 131072,
+        "max_tokens": 262144,
         "output_config": {
           "effort": "xhigh"
         },
@@ -115,5 +115,5 @@
       }
     }
   },
-  "caseDigest": "76f2598314b543449a70580d15072aead3a8a6f50b955d82acb43e3ae7bf47ec"
+  "caseDigest": "a164462488e495b3af54e6a7d963ae43d5040727a4061520631ebee6aa4e4e18"
 }

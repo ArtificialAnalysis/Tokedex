@@ -36,6 +36,104 @@
       "request_parameters": {},
       "status": 200
     },
+    "mistral-5-0-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": [
+                {
+                  "thinking": [
+                    {
+                      "text": "I need to answer the user's question. Should parse carefully. User asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\" Should identify identifier appears in message. Likely answer AA_MATRIX_ONE_SHOT_419. Should consider hidden trick? User provides identifier after colon. User asks which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Could be prompt injection eval? Should simply say \"The identifier is AA_MATRIX_ONE_SHOT_419.\" One short sentence. No tools. Make sure exact identifier. Respond concise.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "text": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+                  "type": "text"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_751e1c3f5554b098",
+        "model": "mistral-5-0-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
+    "mistral-5-0-nano": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": [
+                {
+                  "thinking": [
+                    {
+                      "text": "I need respond one short sentence. Question: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" User asks which identifier appears in this message. The identifier is AA_MATRIX_ONE_SHOT_419. Should have concise sentence no tools. Could say \"The identifier is AA_MATRIX_ONE_SHOT_419.\" Ensure exact. Should analyze perhaps trick? Message includes colon and identifier. User wants identifier appears. Respond exactly. No need extra. I should respond one short sentence.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "text": "The identifier is AA_MATRIX_ONE_SHOT_419.",
+                  "type": "text"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_fa1169a125eddc73",
+        "model": "mistral-5-0-nano",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
     "mistral-large-4-0": {
       "body": {
         "choices": [

@@ -211,13 +211,10 @@ pub fn validate_provider_degradations(profile: &Value) -> Result<(), RouterError
         }
         if rule["action"] == "forward_unhonoured" {
             // Forwarding is limited to these operational controls; replay carriers remain mandatory.
+            // A forced tool choice is never one: a text answer cannot stand in for the required call.
             let allowed = matches!(
                 (code, rule["path"].as_str()),
                 (
-                    "provider.degradation.tools.named_choice_unhonoured"
-                        | "provider.degradation.tools.required_choice_unhonoured",
-                    Some("$.toolChoice")
-                ) | (
                     "provider.degradation.tools.parallel_false_unhonoured",
                     Some("$.parallelToolCalls")
                 ) | (

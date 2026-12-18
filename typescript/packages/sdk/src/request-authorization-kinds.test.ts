@@ -3,6 +3,7 @@ import { test, vi } from 'vitest';
 import { ConfigurationError } from '@tokedex/core';
 import type * as Engine from '@tokedex/engine';
 import type { CompiledBindingIdentity, CompiledEnginePorts } from '@tokedex/engine';
+import { VERTEX_CHAT_HOST, VERTEX_SERVICE_ACCOUNT_PROFILE } from '@tokedex/provider-configuration/vertex-hosts';
 import { emptyAuthority } from './empty-authority.fixtures.js';
 
 // The Router keeps its engine ports private and no installed row declares a
@@ -29,13 +30,40 @@ function identity(authProfile: unknown): CompiledBindingIdentity {
   return {
     tenantId: 'production',
     deployment: {
-      deploymentId: 'fixture-deployment', providerId: 'fixture', providerTenantId: 'fixture-account',
+      deploymentId: 'fixture-deployment', providerId: 'fixture', providerTenantId: 'fixture-account', trustedImplementationId: 'fixture',
       credentialResolverRef: { kind: 'environment', reference: REFERENCE },
       operations: [{ operationId: 'responses', authProfileId: 'fixture.profile', authProfile }],
     },
   } as unknown as CompiledBindingIdentity;
 }
 
+test('the SDK refuses a substituted Vertex origin or profile before reading either credential', () => {
+  const reads: string[] = [];
+  const before = captured.length;
+  new Router({ authority: emptyAuthority(), credentials: (name) => {
+    reads.push(name);
+    return name === VERTEX_CHAT_HOST.credential ? 'fixture-key' : undefined;
+  } });
+  const { authentication } = captured[before]!;
+  const { tenantId, deployment } = identity(VERTEX_SERVICE_ACCOUNT_PROFILE);
+  const vertex = { ...deployment, providerId: VERTEX_CHAT_HOST.providerId, trustedImplementationId: VERTEX_CHAT_HOST.implementationId,
+    providerApiOrigin: VERTEX_CHAT_HOST.templates[1].origin, credentialResolverRef: { kind: 'environment' as const, reference: VERTEX_CHAT_HOST.credential } };
+  reads.length = 0;
+  for (const invalid of [
+    { ...vertex, providerApiOrigin: 'https://unreviewed.invalid' },
+    { ...vertex, operations: identity({ type: 'bearer', header: 'authorization' }).deployment.operations },
+    { ...vertex, providerId: 'fixture' },
+    { ...vertex, trustedImplementationId: 'fixture' },
+    { ...vertex, credentialResolverRef: deployment.credentialResolverRef },
+  ]) {
+    const rejected = { tenantId, deployment: invalid };
+    assert.equal(authentication.isReady(rejected), false);
+    assert.throws(() => authentication.resolve(rejected, invalid.operations[0]!), /reviewed Vertex binding/u);
+  }
+  assert.equal(reads.length, 0);
+  assert.equal(authentication.isReady({ tenantId, deployment: vertex }), true);
+  assert.ok(reads.includes(VERTEX_CHAT_HOST.credential));
+});
 
 test('the SDK installs AWS SigV4, reading only the companions its reviewed profile names', async () => {
   const sigv4 = { type: 'aws-sigv4', service: 'fixture-service', accessKeyIdReference: 'FIXTURE_AWS_KEY_ID', sessionTokenReference: 'FIXTURE_AWS_TOKEN' } as const;

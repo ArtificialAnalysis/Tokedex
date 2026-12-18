@@ -13,6 +13,16 @@ Tokedex is the public code: the TypeScript SDK, self-host gateway, dashboard and
 - `scripts/` is repository tooling: the cross-language SDK runtime checks (`scripts/sdk-runtime/`, with its own `AGENTS.md`), release tooling, and the pinned linter and gitleaks installers.
 - The root `package.json` is only the no-Docker quickstart (`npm install && npm start`); its `postinstall` installs `typescript/`.
 
+## Fix the cause everywhere it applies
+
+The model, provider, client or SDK in a bug report is an example, not the scope of the fix. Before you fix a bug or a missing capability:
+
+1. **Find the cause and the layer it lives in:** shared code such as the engine or a codec, a host's conventions, a shared contract, or a single catalogue fact.
+2. **List everything else with the same gap.** Check the provider's other models, the model's other providers, the other client APIs, buffered and streamed requests, the gateway and all three SDKs. Search the code and query `typescript/catalogue/production/expected/compiled.v1.json` rather than guessing.
+3. **Fix it at the most shared layer where the cause holds.** Treat one model or provider differently only when evidence shows that it behaves differently, and then as a catalogue fact (**The Model Catalogue**).
+4. **Evidence limits what you enable, not what you check.** Each deployment needs its own evidence, so check the others with the same gap instead of leaving them alone.
+5. **Report the scope** in the pull request: the cause, what shares it, and what stays unfixed and why. If only the reported case is affected, say how you checked. Don't add abstractions for cases that don't exist.
+
 ## Architecture & Dependency Boundaries
 
 The TypeScript SDK facade and the self-host gateway converge on `@tokedex/engine`; the SDK and the gateway import the engine, never one another. `@tokedex/core` owns canonical provider execution and stays free of client-dialect, gateway and persistence concerns. `@tokedex/engine` owns dialect pipelines, planning, routing policy, execution seams and continuation/health interfaces. It is Web-runtime portable: `packages/engine/src/boundary.test.ts` admits only core, codecs, provider configuration, the provider packages and engine-local modules into its import graph, so no Hono, `node:` modules, SDK, gateway or database drivers.
@@ -77,7 +87,7 @@ Backward compatibility is not a default goal; do not add it speculatively. Prefe
 
 ## Testing Guidelines
 
-Add a focused test for every behavior change. Tests are framework tests only: `*.test.ts` under Vitest (Playwright Test for browser suites), `test_*.py` under pytest, and Rust `#[cfg(test)]` modules and `tests/*.rs` under cargo-nextest. Don't write a test as a script with its own runner. A test never skips because an environment variable or service is missing: give it what it needs (the database suites start their own containers) or keep it out of CI as a separately authorized live run.
+Add a focused test for every behavior change. When a fix covers a shared cause, test the shared rule with more than one affected case, not only the reported model or provider. Tests are framework tests only: `*.test.ts` under Vitest (Playwright Test for browser suites), `test_*.py` under pytest, and Rust `#[cfg(test)]` modules and `tests/*.rs` under cargo-nextest. Don't write a test as a script with its own runner. A test never skips because an environment variable or service is missing: give it what it needs (the database suites start their own containers) or keep it out of CI as a separately authorized live run.
 
 Committed generated files are snapshot tests (`toMatchFileSnapshot`, or a generator's `--check`): CI fails a stale one, and `vitest run -u` on the owning project rewrites it byte for byte. From `typescript/`, after `pnpm build:refs`:
 
@@ -102,7 +112,7 @@ A coding agent should work through Tokedex using its ordinary provider configura
 
 Apply [capability fidelity](#capability-fidelity) to the agent's ordinary requests, including helper and subagent turns. Configure the gateway URL, API key and model ID as a user would. Preserve the agent's usual tools, tool selection, system instructions and ability to take multiple turns.
 
-Test the ordinary setup first. If Tokedex changes the agent's intended behaviour and an exact translation is possible, fix the translation and retest. If the ordinary setup fails, report the agent, model, provider, limitation and evidence. A timeout or quota error alone leaves compatibility unknown.
+Test the ordinary setup first. If Tokedex changes the agent's intended behaviour and an exact translation is possible, fix the translation and retest. If the ordinary setup fails, report the agent, model, provider, limitation and evidence, then check [which others share the cause](#fix-the-cause-everywhere-it-applies). A timeout or quota error alone leaves compatibility unknown.
 
 Report a verified, user-selected configuration separately. Record the fidelity policy, the exact settings and their effect on functionality. A pass with those settings applies only to that configuration. Keep the ordinary result visible. Forcing a shell call or hiding tools just to pass a test is diagnostic only.
 
@@ -152,7 +162,7 @@ The private repository exports this tree with a generated release manifest and s
 
 ## Commit & Pull Request Guidelines
 
-Use concise imperative subjects that say what changes, as `git log` shows ("Default Tokedex Compose to the published gateway image"). Keep pull requests focused, and fill in the pull request template: Problem and Solution short enough to read in 30 seconds, Proof (Before/After screenshots for dashboard changes, a short recording for CLI output), and the commands you ran under Testing. Confirm CI passes.
+Use concise imperative subjects that say what changes, as `git log` shows ("Default Tokedex Compose to the published gateway image"). Keep each pull request to one cause, however many models, providers or SDKs it affects, and fill in the pull request template: Problem and Solution short enough to read in 30 seconds, Proof (Before/After screenshots for dashboard changes, a short recording for CLI output), and the commands you ran under Testing. Confirm CI passes.
 
 ## Development Credentials
 

@@ -311,4 +311,28 @@ Nothing changes: you still send the whole history with each request. See [Run th
 
 :::
 
+:::when api=responses,messages
+
+**After a signed web search**, keep the same API key, provider, model and tool definitions. A Messages provider can sign the history up to a thinking block, including earlier search results and the list of tools. A translation can keep the answer and URLs while losing provider-specific citation handles or encrypted search results. Keep the original search IDs so the gateway can restore the results on the original deployment.
+
+:::
+
+:::when api=responses
+
+Repeat `tools` even with `previous_response_id`. For manual replay, keep every `output` item in order, including reasoning and search IDs.
+
+:::
+
+:::when api=messages
+
+Send the gateway’s complete assistant `content` array in order, including thinking signatures, server tool calls and results. Keep the gateway’s signature markers intact so it can identify which provider issued them.
+
+:::
+
+:::when api=responses,messages
+
+If you need to remove search or the gateway refuses the signed history, start a fresh conversation. Copy the visible answer and source URLs as plain text. This carries the facts forward without the signed state.
+
+:::
+
 Next: [Stream a reply](/sdk/streaming) or [Run through a gateway](/sdk/gateway).

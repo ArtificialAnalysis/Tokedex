@@ -420,6 +420,9 @@ const PROVIDER_WIRES: readonly ProviderWireEntry[] = Object.freeze([
   bearerJsonWire("togetherai", "TOGETHERAI_API_KEY", "https://api.together.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   // MiniMax serves its own models on the Anthropic Messages wire, under /anthropic.
   messagesWire("minimax", "MINIMAX_API_KEY", "https://api.minimax.io", "/anthropic/v1/messages", /^(?!local-provider-stub$)\S{20,}$/u),
+  // DeepInfra and Novita share that path, so they follow it: an untagged request there stays MiniMax's.
+  bearerMessagesWire("deepinfra", "DEEPINFRA_API_KEY", "https://api.deepinfra.com", "/anthropic/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
+  bearerMessagesWire("novita", "NOVITA_API_KEY", "https://api.novita.ai", "/anthropic/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   // And on OpenAI's Chat wire, under /v1, with the same key.
   bearerJsonWire("minimax", "MINIMAX_API_KEY", "https://api.minimax.io", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   // A template is not an upstream destination. The compiled recorder already
@@ -435,7 +438,9 @@ const PROVIDER_WIRES: readonly ProviderWireEntry[] = Object.freeze([
   bearerJsonWire("gmi", "GMI_API_KEY", "https://api.gmi-serving.com", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerMessagesWire("gmi", "GMI_API_KEY", "https://api.gmi-serving.com", "/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   bearerJsonWire("makora", "MAKORA_API_KEY", "https://inference.makora.com", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
+  bearerMessagesWire("makora", "MAKORA_API_KEY", "https://inference.makora.com", "/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   bearerJsonWire("crusoe", "CRUSOE_API_KEY", "https://managed-inference-api-proxy.crusoecloud.com", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
+  bearerMessagesWire("crusoe", "CRUSOE_API_KEY", "https://managed-inference-api-proxy.crusoecloud.com", "/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   bearerJsonWire("alibaba", "DASHSCOPE_API_KEY", "https://dashscope-intl.aliyuncs.com", "/compatible-mode/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   // And on the Anthropic Messages wire, under /apps/anthropic, with the same bearer key.
   bearerMessagesWire("alibaba", "DASHSCOPE_API_KEY", "https://dashscope-intl.aliyuncs.com", "/apps/anthropic/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
@@ -483,6 +488,7 @@ const PROVIDER_WIRES: readonly ProviderWireEntry[] = Object.freeze([
   keyPairJwtJsonWire("snowflake", "SNOWFLAKE_PRIVATE_KEY", new URL("https://{account}.snowflakecomputing.com").origin, "/api/v2/cortex/v1/chat/completions", "chat-completions"),
   // The AWS workspace's instance name is a host label, so the seed origin keeps the template; the compiled recorder replaces it.
   bearerJsonWire("databricks", "DATABRICKS_API_KEY", new URL("https://{instance}.cloud.databricks.com").origin, "/serving-endpoints/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
+  bearerMessagesWire("databricks", "DATABRICKS_API_KEY", new URL("https://{instance}.cloud.databricks.com").origin, "/ai-gateway/anthropic/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   // The project is a path segment, so the seed path keeps the template; the compiled recorder replaces it.
   vertexGenerateContentWire(),
   vertexMessagesWire(),

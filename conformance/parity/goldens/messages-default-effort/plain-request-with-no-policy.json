@@ -11,7 +11,7 @@
           "authorization": "Bearer $api-key"
         },
         "body": {
-          "model": "qwen/qwen4-35b-a3b",
+          "model": "z-ai/glm-5.4",
           "messages": [
             {
               "role": "user",
@@ -25,17 +25,17 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "alibaba-messages--qwen4-35b-a3b--default",
+          "x-tokedex-deployment": "databricks-messages--system.ai.glm-5-4--default",
           "x-tokedex-fidelity-policy": "best_effort",
-          "x-tokedex-model": "qwen4-35b-a3b",
-          "x-tokedex-provider": "alibaba",
+          "x-tokedex-model": "system.ai.glm-5-4",
+          "x-tokedex-provider": "databricks",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
           "id": "$identity-0",
           "type": "message",
           "role": "assistant",
-          "model": "qwen/qwen4-35b-a3b",
+          "model": "z-ai/glm-5.4",
           "content": [
             {
               "type": "text",
@@ -55,9 +55,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages",
+      "url": "https://fixture-tenant.cloud.databricks.com/ai-gateway/anthropic/v1/messages",
       "body": {
-        "model": "qwen4-35b-a3b",
+        "model": "system.ai.glm-5-4",
         "messages": [
           {
             "role": "user",
@@ -66,7 +66,7 @@
         ],
         "max_tokens": 4096,
         "output_config": {
-          "effort": "xhigh"
+          "effort": "max"
         }
       },
       "headers": {
@@ -89,7 +89,7 @@
         }
       ],
       "id": "$identity-0",
-      "model": "qwen/qwen4-35b-a3b",
+      "model": "z-ai/glm-5.4",
       "role": "assistant",
       "stop_reason": "end_turn",
       "stop_sequence": null,
@@ -100,5 +100,5 @@
       }
     }
   },
-  "caseDigest": "d34324641cd9aab63330680ab2239a1d0551459b29f5cf806bd504554352cc88"
+  "caseDigest": "cae3cd4cecc7e05a472a9e5c7d66876902287a374111101147f1b5bcde087e2d"
 }

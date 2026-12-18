@@ -4,10 +4,12 @@
   "source": "operator ModelGroups apply provider limits, task metrics and evidence-bound fallback in both SDK modes > fixture/pinnable pinned to a provider that does not serve the model names those that do messages.create",
   "authority": "differential-model-groups",
   "credentials": {
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key",
     "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
     "COREWEAVE_API_KEY": "obvious-offline-fixture-key",
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "MAKORA_API_KEY": "obvious-offline-fixture-key",
     "OPENAI_API_KEY": "obvious-offline-fixture-key",
     "PARASAIL_API_KEY": "obvious-offline-fixture-key",
     "SILICONFLOW_API_KEY": "obvious-offline-fixture-key"

@@ -1137,7 +1137,31 @@ function scenarios({ authority, cells, credentials }) {
     const policy = approximation === undefined ? 'strict' : 'best_effort';
     assert.ok(group.operation.fidelityAdmission.requestModes.includes(policy), 'the reasoning proof must use a declared request mode');
     const scope = singletonScope(authority, cell);
-    for (const operation of ['responses.create', 'responses.stream']) for (const requested of approximation === undefined ? [policy] : ['strict', policy]) {
+    // A host that serves the model only buffered binds no streaming contract: its stream is
+    // refused before dispatch, and its buffered call carries the reasoning proof.
+    const streams = deployment.operations.some((operation) => operation.effectiveBehaviorBindings.some(({ behaviorContractId }) => /\.streaming\.v\d+$/u.test(behaviorContractId)));
+    if (!streams) cases.push({
+      name: `messages-reasoning/${cell.deploymentId}/responses.stream`, contract: 'reasoning.installed-messages-wire', dialect: cell.dialect,
+      inputAuthority: scope.inputAuthority,
+      command: { authority: scope.authority, credentials, operation: 'responses.stream', fidelity: policy, observeFidelity: true, input: { model: cell.alias, input: 'Reply ready.', store: false, maxOutputTokens: maximum, reasoning: { effort, ...(adaptive ? { mode: 'adaptive' } : {}) } }, fixtures: [nativeFixture(cell, true)] },
+      check(output, language) {
+        assert.equal(output.ok, false, 'a host without a streaming binding refuses a stream');
+        assert.equal(output.requests.length, 0);
+        assert.equal(output.decisions.length, 0);
+        // Its singleton Group binds no streaming: TypeScript and Rust refuse the Group's behavior,
+        // Python the member's streaming lifecycle.
+        if (language === 'python') {
+          assert.equal(output.error.kind, 'FidelityError');
+          assert.equal(output.error.phase, 'request');
+          assert.deepEqual(output.error.issues.map(({ path, feature, fidelity }) => ({ path, feature, fidelity })), [{ path: '$.stream', feature: 'streaming.lifecycle', fidelity: 'unsupported' }]);
+        } else {
+          const group = scope.authority.deploymentGroups.find((candidate) => candidate.publicModelId === cell.alias);
+          assert.equal(output.error.kind, 'UnsupportedRequest');
+          assert.equal(output.error.message, `compiled public group: Group ${group.groupId} does not admit requested behavior streaming.lifecycle`);
+        }
+      },
+    });
+    for (const operation of streams ? ['responses.create', 'responses.stream'] : ['responses.create']) for (const requested of approximation === undefined ? [policy] : ['strict', policy]) {
       const streamed = operation.endsWith('.stream');
       cases.push({
         name: `messages-reasoning/${cell.deploymentId}/${operation}${approximation === undefined ? '' : `/${requested}`}`, contract: 'reasoning.installed-messages-wire', dialect: cell.dialect,

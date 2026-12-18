@@ -1,0 +1,37 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "friendli-ai",
+  "responses": {
+    "zai-org/GLM-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:ba286352262d3bbc0",
+            "thinking": "The user is providing context about a project codename \"violet-731\" for later in the conversation. They're asking me to acknowledge this briefly.\n\nThis seems like a benign request - they're just setting up context that the project they want to discuss is codenamed \"violet-731\". Project codenames are common in software development, business contexts, etc.\n\nThere's nothing inherently suspicious here, though I should be aware that codenames can sometimes be used to try to obscure the actual nature of a request (e.g., someone might use a codename to make me complicit in something harmful by not naming it directly). But at this point, there's no indication of anything problematic. It's just a setup message. I should acknowledge briefly as requested, and I can note that I'm happy to help once they share more details.\n\nThe appropriate response is short - just acknowledge the codename and indicate readiness to continue. No need for a lengthy response. The user explicitly said \"Acknowledge briefly.\"",
+            "type": "thinking"
+          },
+          {
+            "text": "Acknowledged — project codename: violet-731. Ready when you are.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_ba286352262d3bbc",
+        "model": "zai-org/GLM-5.4",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

@@ -1,3 +1,5 @@
+import type { AwsCredentials } from './aws-sigv4.js';
+import { stsCredentials, stsErrorCode } from './aws-sts.js';
 import { ConfigurationError } from '../errors.js';
 import { whileActive } from '../internal/cancellation.js';
 import { CredentialExchangeError, isCredentialExchangeError, oauthErrorCode, postTokenRequest } from './oauth2-jwt-bearer.js';
@@ -12,13 +14,23 @@ export interface WorkloadIdentityProfileBase {
   readonly reference: string;
 }
 
+/** A regional STS session for signing the final Bedrock request. */
+export interface AwsWorkloadIdentityProfile extends WorkloadIdentityProfileBase {
+  /** The STS Query API exchange. */
+  readonly exchange: 'aws-web-identity';
+  /** STS takes a role instead of an OAuth scope. */
+  readonly scope?: never;
+  /** Only Anthropic's exchange needs a beta. */
+  readonly anthropicBeta?: never;
+}
+
 /** OpenAI's federation: an RFC 8693 token exchange. */
 export interface OpenAiWorkloadIdentityProfile extends WorkloadIdentityProfileBase {
   /** The exchange the token endpoint runs. */
   readonly exchange: 'openai-token-exchange';
   /** Only Anthropic's exchange needs a beta. */
   readonly anthropicBeta?: never;
-  /** Only Entra's exchange names a scope. */
+  /** This exchange requests no scope. */
   readonly scope?: never;
 }
 
@@ -28,7 +40,7 @@ export interface AnthropicWorkloadIdentityProfile extends WorkloadIdentityProfil
   readonly exchange: 'anthropic-jwt-bearer';
   /** The beta Anthropic requires on API calls made with a minted token, added to the `anthropic-beta` header. */
   readonly anthropicBeta: string;
-  /** Only Entra's exchange names a scope. */
+  /** This exchange requests no scope. */
   readonly scope?: never;
 }
 
@@ -46,12 +58,22 @@ export interface EntraWorkloadIdentityProfile extends WorkloadIdentityProfileBas
   readonly anthropicBeta?: never;
 }
 
+/** Google STS federation, optionally followed by IAM service account impersonation. */
+export interface GoogleWorkloadIdentityProfile extends WorkloadIdentityProfileBase {
+  /** The exchange the token endpoint runs. */
+  readonly exchange: 'google-sts';
+  /** The Cloud Platform scope requested at both STS and IAM Credentials. */
+  readonly scope: string;
+  /** Only Anthropic's exchange needs a beta. */
+  readonly anthropicBeta?: never;
+}
+
 /**
  * A first-party provider's workload identity federation: which exchange it
  * runs, at which reviewed token endpoint, and the binding that holds the
  * principal. Only a reviewed trusted implementation carries one.
  */
-export type WorkloadIdentityProfile = OpenAiWorkloadIdentityProfile | AnthropicWorkloadIdentityProfile | EntraWorkloadIdentityProfile;
+export type WorkloadIdentityProfile = OpenAiWorkloadIdentityProfile | AnthropicWorkloadIdentityProfile | EntraWorkloadIdentityProfile | AwsWorkloadIdentityProfile | GoogleWorkloadIdentityProfile;
 
 /** The reviewed exchanges a principal can name. */
 export type WorkloadIdentityExchange = WorkloadIdentityProfile['exchange'];
@@ -85,6 +107,7 @@ export type ParsedWorkloadIdentityPrincipal =
 
 // Each exchange's principal fields beside `source`, and the token request field each id is sent as.
 const PRINCIPAL_FIELDS: Readonly<Record<WorkloadIdentityExchange, { readonly required: Readonly<Record<string, string>>; readonly optional: Readonly<Record<string, string>> }>> = {
+  'aws-web-identity': { required: { roleArn: 'RoleArn' }, optional: { roleSessionName: 'RoleSessionName' } },
   // https://developers.openai.com/api/reference/workload-identity-federation; openai-node sends client_id where the identity provider requires one.
   'openai-token-exchange': { required: { identityProviderId: 'identity_provider_id', serviceAccountId: 'service_account_id' }, optional: { clientId: 'client_id' } },
   // https://platform.claude.com/docs/en/manage-claude/wif-reference
@@ -92,6 +115,7 @@ const PRINCIPAL_FIELDS: Readonly<Record<WorkloadIdentityExchange, { readonly req
     required: { organizationId: 'organization_id', federationRuleId: 'federation_rule_id' },
     optional: { serviceAccountId: 'service_account_id', workspaceId: 'workspace_id' },
   },
+  'google-sts': { required: { projectNumber: 'projectNumber', poolId: 'poolId', providerId: 'providerId' }, optional: { serviceAccountEmail: 'serviceAccountEmail' } },
   // https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow; the tenant id goes in the token endpoint's path.
   'entra-client-assertion': { required: { tenantId: 'tenant', clientId: 'client_id' }, optional: {} },
 };
@@ -99,9 +123,23 @@ const PRINCIPAL_FIELDS: Readonly<Record<WorkloadIdentityExchange, { readonly req
 const ID = /^[\x21-\x7e]{1,256}$/u;
 const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u;
 // A field that goes into a URL has its own, narrower pattern.
+// Google reserves gcp- for its own pools and providers.
+const POOL_OR_PROVIDER = /^(?!gcp-)[a-z0-9-]{4,32}$/u;
+// User-managed, Compute Engine default and App Engine default service accounts.
+const SERVICE_ACCOUNT = /^(?:[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam|[0-9]{1,20}-compute@developer|[a-z][a-z0-9-]{4,28}[a-z0-9]@appspot)\.gserviceaccount\.com$/u;
 const FIELD_PATTERNS: Readonly<Partial<Record<WorkloadIdentityExchange, Readonly<Record<string, RegExp>>>>> = {
+  'aws-web-identity': {
+    roleArn: /^arn:aws:iam::\d{12}:role\/[\w+=,.@/-]{1,512}$/u,
+    roleSessionName: /^[\w+=,.@-]{2,64}$/u,
+  },
+  'google-sts': { projectNumber: /^[0-9]{1,20}$/u, poolId: POOL_OR_PROVIDER, providerId: POOL_OR_PROVIDER, serviceAccountEmail: SERVICE_ACCOUNT },
   'entra-client-assertion': { tenantId: GUID, clientId: GUID },
 };
+/** Only public AWS regions can exchange a projected assertion with STS. */
+export function publicAwsRegion(region: string): boolean {
+  return /^(?:af|ap|ca|eu|il|me|mx|sa|us)-(?:central|east|north|northeast|northwest|south|southeast|southwest|west)-\d{1,2}$/u.test(region);
+}
+
 const SOURCE = /^[a-z0-9][a-z0-9._-]{0,62}$/u;
 
 /** Which credential a Provider with a first-party workload identity authorizes with. */
@@ -189,6 +227,8 @@ export interface WorkloadIdentityMinterOptions {
 export interface WorkloadIdentityMinter {
   /** Whether this principal parses and names a source the deployer bound to its binding. Reads no token. */
   admits(profile: WorkloadIdentityProfile, principal: string): boolean;
+  /** A temporary signing credential from the request's region. */
+  aws(profile: AwsWorkloadIdentityProfile, region: string, scope: CredentialScope, candidateId: string, principal: string, context: RequestAuthorizationContext): Promise<Required<AwsCredentials>>;
   /** A minted token for the principal, from the cache while it is fresh. */
   token(profile: WorkloadIdentityProfile, scope: CredentialScope, candidateId: string, principal: string, context: RequestAuthorizationContext): Promise<string>;
   /** Resolves once every refresh now in flight, including one running behind a request, has finished. */
@@ -199,11 +239,11 @@ export interface WorkloadIdentityMinter {
 const MINT_TIMEOUT_MS = 30_000;
 // Refresh skew before the hard deadline, at most half the token's lifetime: OpenAI's own SDK refreshes 1200 s early, and Entra takes the same.
 // Anthropic refreshes at half its token's life, so a failed refresh still meets the next rotation of a single-use identity token.
-const REFRESH_SKEW_MS: Readonly<Record<WorkloadIdentityExchange, number>> = { 'openai-token-exchange': 1_200_000, 'anthropic-jwt-bearer': Infinity, 'entra-client-assertion': 1_200_000 };
+const REFRESH_SKEW_MS: Readonly<Record<WorkloadIdentityExchange, number>> = { 'openai-token-exchange': 1_200_000, 'anthropic-jwt-bearer': Infinity, 'entra-client-assertion': 1_200_000, 'aws-web-identity': 1_200_000, 'google-sts': 1_200_000 };
 // OpenAI documents at most an hour; Entra 60 to 90 minutes, so 24 h only bounds a bad answer.
-const MAX_LIFETIME_MS: Readonly<Record<WorkloadIdentityExchange, number>> = { 'openai-token-exchange': 3600_000, 'anthropic-jwt-bearer': 24 * 3600_000, 'entra-client-assertion': 24 * 3600_000 };
+const MAX_LIFETIME_MS: Readonly<Record<WorkloadIdentityExchange, number>> = { 'openai-token-exchange': 3600_000, 'anthropic-jwt-bearer': 24 * 3600_000, 'entra-client-assertion': 24 * 3600_000, 'aws-web-identity': 12 * 3600_000, 'google-sts': 12 * 3600_000 };
 // Anthropic accepts an identity token carrying a `jti` once per issuer.
-const SINGLE_USE: Readonly<Record<WorkloadIdentityExchange, boolean>> = { 'openai-token-exchange': false, 'anthropic-jwt-bearer': true, 'entra-client-assertion': false };
+const SINGLE_USE: Readonly<Record<WorkloadIdentityExchange, boolean>> = { 'openai-token-exchange': false, 'anthropic-jwt-bearer': true, 'entra-client-assertion': false, 'aws-web-identity': false, 'google-sts': false };
 // Unexpired identity tokens a single-use source may have exchanged; past this the source fails closed.
 const MAX_SPENT_PER_SOURCE = 64;
 // A spent identity token is remembered this long past its `exp`, for the issuer's clock skew.
@@ -216,7 +256,7 @@ const MAX_ENTRIES = 256;
 const MAX_ASSERTION_BYTES = 16 * 1024;
 
 interface MintedToken {
-  readonly accessToken: string;
+  readonly credential: string | Required<AwsCredentials>;
   readonly softAt: number;
   readonly hardAt: number;
   // The digest of the identity token this one was minted from.
@@ -255,6 +295,31 @@ const ANTHROPIC_OAUTH_BETA = 'oauth-2025-04-20';
 const ANTHROPIC_FEDERATION_BETA = 'oidc-federation-2026-04-01';
 
 function request(profile: WorkloadIdentityProfile, principal: WorkloadIdentityPrincipal, assertion: string): { readonly url: string; readonly headers: Readonly<Record<string, string>>; readonly body: string } {
+  if (profile.exchange === 'aws-web-identity') {
+    return {
+      url: profile.tokenEndpoint,
+      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/xml' },
+      body: new URLSearchParams({
+        Action: 'AssumeRoleWithWebIdentity', Version: '2011-06-15', RoleArn: principal.ids['roleArn']!,
+        RoleSessionName: principal.ids['roleSessionName'] ?? 'tokedex', WebIdentityToken: assertion,
+      }).toString(),
+    };
+  }
+  if (profile.exchange === 'google-sts') {
+    const { projectNumber, poolId, providerId } = principal.ids;
+    return {
+      url: profile.tokenEndpoint,
+      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+      body: new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+        audience: `//iam.googleapis.com/projects/${projectNumber}/locations/global/workloadIdentityPools/${poolId}/providers/${providerId}`,
+        scope: profile.scope,
+        requested_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+        subject_token: assertion,
+        subject_token_type: 'urn:ietf:params:oauth:token-type:jwt',
+      }).toString(),
+    };
+  }
   if (profile.exchange === 'entra-client-assertion') {
     return {
       url: profile.tokenEndpoint.replace('{tenantId}', encodeURIComponent(principal.ids['tenantId']!)),
@@ -310,22 +375,45 @@ function expiryOf(body: Record<string, unknown>, sentAt: number): number {
   return Math.min(absolute ?? Infinity, relative ?? Infinity);
 }
 
-function minted(text: string, exchange: WorkloadIdentityExchange, from: string, sentAt: number, now: number): MintedToken {
+// IAM returns a UTC protobuf Timestamp. Date.parse alone normalises invalid dates.
+function iamExpiry(value: unknown): number {
+  if (typeof value === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?Z$/u.test(value)) {
+    const expiry = Date.parse(value);
+    if (Number.isFinite(expiry) && new Date(expiry).toISOString().slice(0, 19) === value.slice(0, 19)) return expiry;
+  }
+  throw new CredentialExchangeError('malformed-response');
+}
+
+function minted(text: string, exchange: WorkloadIdentityExchange, from: string, sentAt: number, now: number, impersonated = false): MintedToken {
+  if (exchange === 'aws-web-identity') {
+    const { credentials, expiry } = stsCredentials(text);
+    return issuedCredential(credentials, expiry, exchange, from, sentAt, now);
+  }
   let body: unknown;
   try { body = JSON.parse(text); } catch { throw new CredentialExchangeError('malformed-response'); }
   if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new CredentialExchangeError('malformed-response');
   const record = body as Record<string, unknown>;
-  const { access_token: accessToken, token_type: tokenType } = record;
-  if (typeof accessToken !== 'string' || accessToken.length > 8192 || !/^[\x21-\x7e]+$/u.test(accessToken)
+  const accessToken = impersonated ? record['accessToken'] : record['access_token'];
+  const tokenType = record['token_type'];
+  const sts = exchange === 'google-sts' && !impersonated;
+  if (sts && (tokenType === undefined || !Number.isSafeInteger(record['expires_in'])
+    || (record['issued_token_type'] !== undefined && record['issued_token_type'] !== 'urn:ietf:params:oauth:token-type:access_token'))) {
+    throw new CredentialExchangeError('malformed-response');
+  }
+  if (typeof accessToken !== 'string' || accessToken.length > (sts ? 12 * 1024 : 8192) || !/^[\x21-\x7e]+$/u.test(accessToken)
     || (tokenType !== undefined && (typeof tokenType !== 'string' || tokenType.toLowerCase() !== 'bearer'))) {
     throw new CredentialExchangeError('malformed-response');
   }
-  const expiry = Math.min(expiryOf(record, sentAt), sentAt + MAX_LIFETIME_MS[exchange]);
+  return issuedCredential(accessToken, impersonated ? iamExpiry(record['expireTime']) : expiryOf(record, sentAt), exchange, from, sentAt, now);
+}
+
+function issuedCredential(credential: MintedToken['credential'], expires: number, exchange: WorkloadIdentityExchange, from: string, sentAt: number, now: number): MintedToken {
+  const expiry = Math.min(expires, sentAt + MAX_LIFETIME_MS[exchange]);
   const hardAt = expiry - EXPIRY_MARGIN_MS;
   // A token whose cut-off passed while it was being issued is never served.
   if (hardAt <= now) throw new CredentialExchangeError('malformed-response');
   const softAt = hardAt - Math.min(REFRESH_SKEW_MS[exchange], (hardAt - sentAt) / 2);
-  return { accessToken, softAt, hardAt, from };
+  return { credential, softAt, hardAt, from };
 }
 
 function within<T>(work: Promise<T>, ms: number): Promise<T> {
@@ -411,8 +499,25 @@ export function createWorkloadIdentityMinter(options: WorkloadIdentityMinterOpti
       }
       try {
         const { url, ...init } = request(profile, principal, assertion);
-        const text = await postTokenRequest(options.fetch, url, init, deadline - sentAt, profile.exchange === 'entra-client-assertion' ? oauthErrorCode : undefined);
-        return minted(text, profile.exchange, from, sentAt, now());
+        const text = await postTokenRequest(options.fetch, url, init, deadline - sentAt, profile.exchange === 'entra-client-assertion' ? oauthErrorCode : profile.exchange === 'aws-web-identity' ? stsErrorCode : undefined);
+        const received = now();
+        if (received >= deadline) throw new CredentialExchangeError('timeout');
+        const token = minted(text, profile.exchange, from, sentAt, received);
+        const email = principal.ids['serviceAccountEmail'];
+        if (profile.exchange !== 'google-sts' || email === undefined) return token;
+        // The intermediate bearer authorizes only IAM. Never cache it or return it on failure.
+        if (typeof token.credential !== 'string') throw new CredentialExchangeError('malformed-response');
+        context.registerSensitiveValues(token.credential);
+        const endpoint = `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${encodeURIComponent(email)}:generateAccessToken`;
+        sentAt = now();
+        if (sentAt >= deadline) throw new CredentialExchangeError('timeout');
+        const answer = await postTokenRequest(options.fetch, endpoint, {
+          headers: { 'content-type': 'application/json', accept: 'application/json', authorization: `Bearer ${token.credential}` },
+          body: JSON.stringify({ scope: [profile.scope] }),
+        }, deadline - sentAt);
+        const finished = now();
+        if (finished >= deadline) throw new CredentialExchangeError('timeout');
+        return minted(answer, profile.exchange, from, sentAt, finished, true);
       } catch (error) {
         // Only an answer that refused it leaves the identity token unused; a lost or accepted exchange used it up.
         if (used !== undefined && answered(error)) used.delete(from);
@@ -475,6 +580,15 @@ export function createWorkloadIdentityMinter(options: WorkloadIdentityMinterOpti
     return principal;
   };
 
+  const issue = async (profile: WorkloadIdentityProfile, scope: CredentialScope, candidateId: string, text: string, context: RequestAuthorizationContext) => {
+    const principal = parsed(profile, text);
+    // The resolved STS endpoint partitions sessions by region.
+    const key = JSON.stringify([scope.tenantId, scope.providerTenantId, scope.reference, candidateId, profile.exchange, profile.tokenEndpoint, profile.scope ?? null, profile.reference, await digest(JSON.stringify(principal))]);
+    const issued = await whileActive(context.signal, () => token(profile, key, principal, context));
+    if (issued.hardAt <= now()) throw new CredentialExchangeError('malformed-response');
+    return issued.credential;
+  };
+
   return {
     async settled() {
       while (inFlight.size > 0) await Promise.allSettled([...inFlight]);
@@ -482,14 +596,19 @@ export function createWorkloadIdentityMinter(options: WorkloadIdentityMinterOpti
     admits(profile, text) {
       return workloadIdentityRefusal(options.sources, profile, text) === undefined;
     },
+    async aws(profile, region, scope, candidateId, text, context) {
+      if (profile.tokenEndpoint !== 'https://sts.{region}.amazonaws.com/' || !publicAwsRegion(region)) configuration('invalid STS endpoint');
+      const session = await issue({ ...profile, tokenEndpoint: profile.tokenEndpoint.replace('{region}', region) }, scope, candidateId, text, context);
+      if (typeof session === 'string') configuration('invalid STS credential');
+      context.registerSensitiveValues(session.accessKeyId, session.secretAccessKey, session.sessionToken);
+      return session;
+    },
     async token(profile, scope, candidateId, text, context) {
-      const principal = parsed(profile, text);
-      // A JSON array keeps every field's boundaries, whatever characters the fields hold.
-      // The parsed principal, so one principal written compact or formatted is one entry.
-      const key = JSON.stringify([scope.tenantId, scope.providerTenantId, scope.reference, candidateId, profile.exchange, profile.tokenEndpoint, profile.scope ?? null, profile.reference, await digest(JSON.stringify(principal))]);
-      const issued = await whileActive(context.signal, () => token(profile, key, principal, context));
-      context.registerSensitiveValues(issued.accessToken);
-      return issued.accessToken;
+      if (profile.exchange === 'aws-web-identity') configuration('a signing credential is not a bearer token');
+      const bearer = await issue(profile, scope, candidateId, text, context);
+      if (typeof bearer !== 'string') configuration('invalid bearer credential');
+      context.registerSensitiveValues(bearer);
+      return bearer;
     },
   };
 }

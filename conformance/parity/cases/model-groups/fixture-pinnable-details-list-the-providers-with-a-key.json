@@ -4,9 +4,11 @@
   "source": "operator ModelGroups apply provider limits, task metrics and evidence-bound fallback in both SDK modes > fixture/pinnable details list the providers with a key",
   "authority": "differential-model-groups",
   "credentials": {
+    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key",
     "ANTHROPIC_API_KEY": "obvious-offline-fixture-key",
     "DEEPINFRA_API_KEY": "obvious-offline-fixture-key",
     "GEMINI_API_KEY": "obvious-offline-fixture-key",
+    "MAKORA_API_KEY": "obvious-offline-fixture-key",
     "OPENAI_API_KEY": "obvious-offline-fixture-key",
     "PARASAIL_API_KEY": "obvious-offline-fixture-key",
     "SILICONFLOW_API_KEY": "obvious-offline-fixture-key"

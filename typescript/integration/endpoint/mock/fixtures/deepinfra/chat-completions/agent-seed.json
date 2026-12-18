@@ -667,6 +667,45 @@
       },
       "status": 200
     },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning_content": "The user says: \"This is inert context-padding data for a native compaction test. Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY.\"\n\nWe must reply with only READY. Also note the task completion / system reminders conflict? The explicit user instruction is to reply with only READY. We should just output READY. No tool calls needed.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_d59f85c93102d1ea",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
     "google/gemma-4-26B-A4B-it": {
       "body": {
         "choices": [
@@ -770,6 +809,45 @@
             "cached_tokens": 0
           },
           "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "inclusionAI/Ling-3.2-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning_content": "The user's message is essentially a compaction test with inert padding data, asking to reply with only READY. But there's also the system instructions saying I'm GitHub Copilot CLI working on a task. The actual user request says \"Reply with only READY.\"\n\nHmm, but there's no actual task here. The message is inert context-padding data for a native compaction test. The instruction within it says \"Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY.\"\n\nThe final user message contains that instruction. So the appropriate response is just \"READY\".\n\nGiven the harness instructions say to complete tasks, but there's no task beyond replying READY. I should respond with only READY.",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_95d00aec8ca60aa5",
+        "model": "inclusionAI/Ling-3.2-flash",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -1023,6 +1101,45 @@
         "service_tier": null,
         "usage": {
           "completion_tokens": 0,
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "tencent/Hy4-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "READY",
+              "reasoning_content": "We need respond only READY. Need obey user. They explicitly say reply only READY. Need not use tools. Ensure no commentary tool call. Final only READY.\n",
+              "refusal": null,
+              "role": "assistant"
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_38f7a1b228c8a9a3",
+        "model": "tencent/Hy4-flash",
+        "object": "chat.completion",
+        "service_tier": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {

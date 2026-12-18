@@ -349,8 +349,11 @@ export function createOpenAiCompatibleClient(opts: OpenAiCompatibleOptions, host
   ): Promise<Response> {
     const serializedBody = JSON.stringify(body);
     const targetUrl = opts.nativeTransport === undefined ? url : nativeRequestUrl(baseUrl, opts.nativeTransport, opts.modelPathSegments ?? [], (body as { stream?: boolean }).stream === true);
+    // Issuer refusals and throttling must retain their retry classification.
+    let authorizing = true;
     try {
       const headers = await apiKey.headers({ method: 'POST', url: targetUrl, headers: { ...makeHeaders(), ...requestHeaders }, body: serializedBody }, ctx.signal);
+      authorizing = false;
       throwIfRequestEnded(ctx);
       return await fetchImpl(targetUrl, {
         method: 'POST',
@@ -362,6 +365,7 @@ export function createOpenAiCompatibleClient(opts: OpenAiCompatibleOptions, host
         redirect: 'manual',
       });
     } catch (e) {
+      if (authorizing && (e instanceof ProviderError || e instanceof NetworkError)) throw e;
       if (e instanceof ConfigurationError) throw e;
       const subkind = networkErrorSubkind(e, ctx.signal);
       throw new NetworkError({

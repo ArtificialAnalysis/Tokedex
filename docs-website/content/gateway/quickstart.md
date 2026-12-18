@@ -8,59 +8,65 @@ platforms: [docker, npm]
 
 Start the gateway on your machine, send it a first request and see the request's tokens and cost, in a few minutes.
 
-:::when platform=docker
-
-```bash
-git clone https://github.com/ArtificialAnalysis/Tokedex.git
-cd Tokedex
-docker compose up --no-build
-```
-
-```text
-gateway-1  | Gateway is ready. Sign in with this master key:
-gateway-1  |
-gateway-1  |     <master-key>
-gateway-1  |
-gateway-1  | Find it as /home/node/.tokedex/master-key. Follow the Quick start on Home after signing in.
-```
-
-You need: Docker with Compose, and an API key from a model provider, such as OpenAI, Anthropic or Google. Docker pulls the latest stable release on the first start and keeps using that image. To move to a newer release, follow [Upgrades](/gateway/upgrades), which checks the new release's catalogue before the gateway restarts.
-
-Keep the container logs private because they contain the master key.
-
-:::
+## Start the gateway
 
 :::when platform=npm
 
+Use Node.js 22.23.4+, 24.22.1+ or 26.12.1+ with npm on macOS or Linux. Run this in a trusted directory.
+
 ```bash
-git clone --branch v0.1.8 https://github.com/ArtificialAnalysis/Tokedex.git
-cd Tokedex
-npm install
-npm start
+npx @tokedex/cli gateway run
 ```
 
-```text
-  ● Gateway is up
+If you already have the CLI, run `tdx gateway run`. The first run installs the matching prebuilt gateway and dashboard in `~/.tokedex-runtime`. Later starts reuse that version. Node runs directly, without checking for Docker.
 
-  Dashboard  http://127.0.0.1:4000/
-  API        http://127.0.0.1:4000/v1
-  Control    http://127.0.0.1:4000/control
+If an older CLI reports an unknown command on a fresh installation, try `npx --package=@tokedex/cli@latest tdx gateway run`. If the command is still missing, wait for a release that includes it.
 
-  Master key
+For restarts, pin the version you installed. For example, check `npx @tokedex/cli@0.1.8 gateway run --help` first, replacing the version with yours. Only remove `--help` if the CLI shows help for `gateway run`.
 
-    <master-key>
+Wait for the gateway to print its address after startup. Use that address throughout this guide. Node defaults to `http://127.0.0.1:4000` and keeps the port saved in an existing store. In a second, private terminal, read your master key.
 
-  Saved as ~/.tokedex/master-key. Sign in with it, then follow the Quick start
-  on Home.
+```bash
+cat ~/.tokedex/master-key
 ```
-
-You need a supported Node.js LTS release (see `engines` in [`package.json`](https://github.com/ArtificialAnalysis/Tokedex/blob/main/package.json)) and an API key from a model provider, such as OpenAI, Anthropic or Google. `npm start` builds the gateway and its dashboard first, which takes a few minutes. With pnpm, `pnpm install` and `pnpm start` do the same.
 
 :::
 
+:::when platform=docker
+
+With Docker running locally, start the published image directly. You only need Docker. Check the selected endpoint before starting.
+
+```bash
+docker context inspect --format '{{.Endpoints.docker.Host}}'
+```
+
+Use a local Unix socket with an absolute path, such as `unix:///var/run/docker.sock`. A remote daemon publishes the port on another machine. The CLI refuses remote endpoints.
+
+```bash
+docker run --rm --name tokedex-gateway \
+  -p 127.0.0.1:4000:4000 \
+  -v tokedex-gateway-data:/home/node/.tokedex \
+  -e PRODUCTION=1 -e TOKEDEX_UPDATE_CHECK=off \
+  tokedex/gateway:0.1.8
+```
+
+If you already have the CLI, `tdx gateway run --docker` uses the image matching your CLI version. Both commands use the same named volume.
+
+Once the gateway is ready, use the address published above (`http://127.0.0.1:4000`). Read your master key in a second, private terminal with the same Docker context and the same `DOCKER_HOST`, `DOCKER_CONTEXT` and `DOCKER_CONFIG` settings.
+
+```bash
+docker exec tokedex-gateway cat /home/node/.tokedex/master-key
+```
+
+:::
+
+If the port is already in use, stop here. Identify the other service and free the port before retrying. Only sign in after a successful start.
+
+Leave the gateway running in the first terminal. The gateway generates a private key on first start and keeps it out of the log. These commands ignore `.env`. You need a provider API key for your first model request.
+
 ## Sign in
 
-1. Open `http://127.0.0.1:4000` in a browser on the same machine.
+1. Open your gateway’s address in a browser on the same machine.
 2. Paste the master key and choose **Continue with master key**. The dashboard opens on **Home**.
 
 The master key has full access, so keep it private. To sign in with a password from now on, choose **Create account** in the **Using master key** banner. Do it before you invite anyone, and keep the master key for recovery after that, so the key that can do everything stays out of daily use.
@@ -73,8 +79,11 @@ Follow the **Quick start** card at the top of **Home**:
 2. Under **Make your first request**, choose **Create API key**. The card's command now holds a new API key, shown this once.
 3. Choose **Copy command** and run it in a terminal.
 
+Use the address you opened, without a trailing slash. Replace the default below if the gateway printed a different address.
+
 ```bash
-curl http://127.0.0.1:4000/v1/chat/completions \
+export TOKEDEX_URL='http://127.0.0.1:4000'
+curl "${TOKEDEX_URL:?Set the gateway address}/v1/chat/completions" \
   -H "Authorization: Bearer <your-api-key>" \
   -H "Content-Type: application/json" \
   -d '{"model":"{{models.openai}}","messages":[{"role":"user","content":"Say hello in one short sentence."}]}'
@@ -101,7 +110,7 @@ Choose **Open its trace →** to open the request in **Observability**, with the
 ## Check that the gateway is running
 
 ```bash
-curl -sS http://127.0.0.1:4000/readyz
+curl -sS "${TOKEDEX_URL:?Set the gateway address}/readyz"
 ```
 
 ```json
@@ -112,25 +121,23 @@ The check needs no key.
 
 ## State and the master key
 
+Press Ctrl+C to stop. Start again with the same command and version to reuse your accounts, API keys and saved provider credentials. Run only one gateway per store.
+
 :::when platform=docker
 
-The gateway keeps its state, the master key and the provider keys you save in the `gateway-data` volume. `docker compose down` keeps the volume. To choose your own master key, set `TOKEDEX_MASTER_KEY` to at least 32 characters in a `.env` file in the repository root before the first start.
-
-To back up the volume and rehearse a restore, choose **Docker** under **Run with**. [Backup and restore](/gateway/backup-restore)
-
-> **Important:** Stop the gateway with `docker compose down`, without `-v`. Deleting the volume deletes your accounts, API keys and saved provider keys, and the gateway starts again as a new installation.
+The container goes away when it stops. Keep the `tokedex-gateway-data` volume. A different volume, including a Compose project's volume, is a separate installation. [Back up the volume](/gateway/backup-restore) before changing the image tag.
 
 :::
 
 :::when platform=npm
 
-The gateway keeps its state and the master key in `~/.tokedex`. To back it up, stop the gateway and archive that directory with your `.env` if you made one. Keep the archive in private, encrypted storage because it contains credentials.
+The gateway reuses `~/.tokedex`, including state from a local source installation with default settings. If you rely on custom paths, environment variables or external databases, keep your existing launch method. Stop the gateway and back up the whole directory to private, encrypted storage before changing versions.
 
-The clone is the release that `--branch` names. To upgrade, take a backup and follow [Upgrades](/gateway/upgrades): check out the new release's tag, build it, check its catalogue, then start it. The gateway keeps using `~/.tokedex`.
-
-To choose your own master key, set `TOKEDEX_MASTER_KEY` to at least 32 characters in a `.env` file in the repository root before the first start. `.env.example` lists the other settings.
+An unpinned command can select a newer release. Back up the state before upgrading an existing installation.
 
 :::
+
+Follow [Upgrades](/gateway/upgrades) to check the new catalogue and handle changes that need approval.
 
 The gateway answers only on its own machine. Before anyone else uses it, serve it over [HTTPS](/gateway/https). To run it in production, see [Deploy to production](/gateway/deploy).
 

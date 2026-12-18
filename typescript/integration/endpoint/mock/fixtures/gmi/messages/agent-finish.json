@@ -1,0 +1,45 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "gmi",
+  "responses": {
+    "zai-org/GLM-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:810e151caf86f5360",
+            "thinking": "The user instructed me to use exec_command exactly once with `printf AA_MATRIX_TOOL_731`, read output, then call finish tool with AA_MATRIX_TOOL_731 in reason and empty paths array.\n\nI've done the exec. Now call finish.",
+            "type": "thinking"
+          },
+          {
+            "id": "call_1c3368ba84c64ab288c943f7",
+            "input": {
+              "paths": [],
+              "reason": "AA_MATRIX_TOOL_731"
+            },
+            "name": "finish",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_810e151caf86f536",
+        "model": "zai-org/GLM-5.4",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "output_tokens_details": {
+            "thinking_tokens": 52
+          }
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

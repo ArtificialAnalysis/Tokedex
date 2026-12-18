@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, extname, posix } from 'node:path';
 
-const { bin, version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { bin?: unknown; version?: unknown };
+const { bin, version, gatewayExecutable } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { bin?: unknown; version?: unknown; gatewayExecutable?: unknown };
 if (!bin || typeof bin !== 'object' || Array.isArray(bin)) throw new Error('The CLI package must declare its executables in a bin object.');
 const names = Object.keys(bin);
 const targets = new Set(Object.values(bin).map((target) => typeof target === 'string' ? posix.normalize(target) : target));
@@ -18,3 +18,9 @@ export const commandName = names.includes(invoked) ? invoked : names[0]!;
 
 if (typeof version !== 'string' || version === '') throw new Error('The CLI package must declare its version.');
 export const cliVersion = version;
+
+// Only the installed CLI manifest selects the external executable.
+if (typeof gatewayExecutable !== 'string' || !/^@tokedex\/[a-z][a-z0-9-]*$/u.test(gatewayExecutable) || gatewayExecutable.trim() !== gatewayExecutable) {
+  throw new Error('The CLI package must declare a scoped gateway executable.');
+}
+export const gatewayPackage = gatewayExecutable;

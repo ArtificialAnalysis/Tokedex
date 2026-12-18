@@ -7,7 +7,7 @@ description: Install tdx, sign in to your gateway from the browser, check the co
 
 Install `tdx`, sign in to your gateway and read its workspaces, in about five minutes.
 
-You need a supported Node.js LTS release (see `engines` in [`package.json`](https://github.com/ArtificialAnalysis/Tokedex/blob/main/typescript/package.json)), a running gateway and an account on its dashboard. The [Gateway quickstart](/gateway/quickstart) starts a gateway at `http://127.0.0.1:4000`.
+You need a supported Node.js LTS release (see `engines` in [`package.json`](https://github.com/ArtificialAnalysis/Tokedex/blob/main/typescript/package.json)), a running gateway and an account on its dashboard. The [Gateway quickstart](/gateway/quickstart) shows how to start a local gateway.
 
 ## Install the CLI
 
@@ -15,6 +15,8 @@ You need a supported Node.js LTS release (see `engines` in [`package.json`](http
 npm install --global @tokedex/cli
 tdx --version
 ```
+
+To start a local gateway, run `tdx gateway run` in a separate terminal. Wait for the startup message and follow [Sign in](/gateway/quickstart#sign-in) in the dashboard first. Use `tdx gateway run --docker` for a separate Docker installation.
 
 ### Install from source
 
@@ -36,9 +38,13 @@ tdx --version
 
 ## Sign in
 
+Set `TOKEDEX_URL` to your gateway’s address. For `tdx gateway run`, use the address it prints after starting, including the saved port.
+
 ```bash
-tdx auth login --host http://127.0.0.1:4000
+tdx auth login --host "${TOKEDEX_URL:?Set the gateway address}"
 ```
+
+Example output for the default port (4000) follows.
 
 ```text
 Open http://127.0.0.1:4000/cli-sign-in

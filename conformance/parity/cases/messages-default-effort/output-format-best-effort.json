@@ -4,7 +4,8 @@
   "source": "a same-protocol Messages Group whose default effort differs from its host default sends it in a plain request, in strict too > output format best_effort",
   "authority": "differential-messages-default-effort",
   "credentials": {
-    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key"
+    "DATABRICKS_API_KEY": "obvious-offline-fixture-key",
+    "DATABRICKS_WORKSPACE": "fixture-tenant"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -13,7 +14,7 @@
     {
       "operation": "messages.create",
       "body": {
-        "model": "qwen/qwen4-35b-a3b",
+        "model": "z-ai/glm-5.4",
         "messages": [
           {
             "role": "user",
@@ -51,7 +52,7 @@
         "id": "msg_fixture",
         "type": "message",
         "role": "assistant",
-        "model": "qwen4-35b-a3b",
+        "model": "system.ai.glm-5-4",
         "content": [
           {
             "type": "text",
@@ -87,7 +88,7 @@
             "additionalProperties": false
           }
         },
-        "effort": "xhigh"
+        "effort": "max"
       }
     }
   },

@@ -12,7 +12,7 @@
           "x-tokedex-fidelity-policy": "strict"
         },
         "body": {
-          "model": "amazon/ergo-1.0",
+          "model": "openai/gpt-5-codex",
           "messages": [
             {
               "role": "user",
@@ -29,17 +29,17 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default",
+          "x-tokedex-deployment": "azure-responses--gpt-5-codex--default",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "global.amazon.ergo-1.0",
-          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-model": "gpt-5-codex",
+          "x-tokedex-provider": "azure",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "body": {
           "id": "$identity-0",
           "type": "message",
           "role": "assistant",
-          "model": "amazon/ergo-1.0",
+          "model": "openai/gpt-5-codex",
           "content": [
             {
               "type": "text",
@@ -59,9 +59,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/responses",
+      "url": "https://fixture-tenant.services.ai.azure.com/openai/v1/responses",
       "body": {
-        "model": "global.amazon.ergo-1.0",
+        "model": "gpt-5-codex",
         "input": [
           {
             "type": "message",
@@ -78,8 +78,7 @@
       },
       "headerNames": [
         "authorization",
-        "content-type",
-        "x-amz-date"
+        "content-type"
       ]
     }
   ],
@@ -93,7 +92,7 @@
         }
       ],
       "id": "$identity-0",
-      "model": "amazon/ergo-1.0",
+      "model": "openai/gpt-5-codex",
       "role": "assistant",
       "stop_reason": "stop_sequence",
       "stop_sequence": "</block>",
@@ -104,5 +103,5 @@
       }
     }
   },
-  "caseDigest": "f242b7cb7ca876694528e8a09b09a2fe766e02144b9107a9f28fb0082954383b"
+  "caseDigest": "40606664b9cc3fbf6f9017bb515b67ae9b0175f378726a9c6edaaa66054de1aa"
 }

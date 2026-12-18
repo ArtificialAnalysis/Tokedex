@@ -12,7 +12,7 @@
           "x-tokedex-fidelity-policy": "strict"
         },
         "body": {
-          "model": "amazon/ergo-1.0",
+          "model": "openai/gpt-5-codex",
           "messages": [
             {
               "role": "user",
@@ -31,10 +31,10 @@
         "headers": {
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
-          "x-tokedex-deployment": "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default",
+          "x-tokedex-deployment": "azure-responses--gpt-5-codex--default",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "global.amazon.ergo-1.0",
-          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-model": "gpt-5-codex",
+          "x-tokedex-provider": "azure",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "events": [
@@ -46,7 +46,7 @@
                 "id": "$identity-0",
                 "type": "message",
                 "role": "assistant",
-                "model": "amazon/ergo-1.0",
+                "model": "openai/gpt-5-codex",
                 "content": [],
                 "stop_reason": null,
                 "stop_sequence": null,
@@ -114,9 +114,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/responses",
+      "url": "https://fixture-tenant.services.ai.azure.com/openai/v1/responses",
       "body": {
-        "model": "global.amazon.ergo-1.0",
+        "model": "gpt-5-codex",
         "input": [
           {
             "type": "message",
@@ -133,8 +133,7 @@
       },
       "headerNames": [
         "authorization",
-        "content-type",
-        "x-amz-date"
+        "content-type"
       ]
     }
   ],
@@ -145,7 +144,7 @@
         "message": {
           "content": [],
           "id": "$identity-0",
-          "model": "amazon/ergo-1.0",
+          "model": "openai/gpt-5-codex",
           "role": "assistant",
           "stop_reason": null,
           "stop_sequence": null,
@@ -194,5 +193,5 @@
       }
     ]
   },
-  "caseDigest": "50cfc99fe95aa2f8ce42fffdc534d5ef2e161ac03c969c30fbf7d218d40d2282"
+  "caseDigest": "5e1f202d82ba871a96c9cb53b46f6108c4e715cf3f68e5a9781b9c58647a3efc"
 }

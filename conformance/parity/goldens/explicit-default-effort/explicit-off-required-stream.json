@@ -52,7 +52,7 @@
           "x-tokedex-fidelity-policy": "best_effort",
           "x-tokedex-model": "deepseek-flash",
           "x-tokedex-provider": "deepseek",
-          "x-tokedex-strategy": "routing.ordered.v1"
+          "x-tokedex-strategy": "routing.single.v1"
         },
         "events": [
           {
@@ -299,5 +299,5 @@
       }
     ]
   },
-  "caseDigest": "4138bbd76a7ccaa099817a664de8d2bd92ccc06d77b5a136e57fbe8d57b68b03"
+  "caseDigest": "24f58c11d8bc7d03ec65d4c4418c8df527450d218e2166a44629593e4a425711"
 }

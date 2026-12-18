@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { predecessorStore } from './predecessor-store.fixtures.js';
-import { COOLDOWN, leastBusyAuthoring } from './retired-catalogue-shapes.fixtures.js';
+import { COOLDOWN, forwardedForcedChoiceAuthoring, leastBusyAuthoring } from './retired-catalogue-shapes.fixtures.js';
 import { adminDependencyChanges, createAdminConfiguration } from '../compiled/admin-configuration.js';
 import type { CompiledGatewayAuthoring } from '../compiled/authoring.js';
 import { defaultTestAuthority } from '../compiled/installed-authority.fixtures.js';
@@ -24,6 +24,33 @@ test('a known predecessor with retired least-busy routing is compared through th
 test('a retired shape that differs from the table in any field leaves the comparison uncomputed', async () => {
   const current = defaultTestAuthority();
   const { authoring } = leastBusyAuthoring(current.authoring, { ...COOLDOWN, cooldownMs: 30001 });
+  const { store } = await storeOf(authoring);
+  const { review } = await store.prepareCatalogueReplacement([]);
+  assert.equal(review.added, null);
+  assert.equal(review.dependencyChanges, null);
+  assert.equal(review.unknownSemanticChange, true);
+  assert.equal(review.retiredBehaviour, undefined);
+});
+
+test('a known predecessor that forwarded an unhonoured forced tool choice is compared without it, in memory only', async () => {
+  const current = defaultTestAuthority();
+  const { authoring, groups } = forwardedForcedChoiceAuthoring(current.authoring);
+  assert.ok(groups.length > 0);
+  assert.throws(() => createAdminConfiguration(authoring), /closed semantic feature authority/, 'this build cannot compile the retired shape directly');
+  const { store, documents } = await storeOf(authoring);
+  const stored = await documents.read();
+  const { review } = await store.prepareCatalogueReplacement([]);
+  assert.ok(review.added !== null && review.removed !== null && review.changed !== null && review.dependencyChanges !== null);
+  assert.equal(review.unknownSemanticChange, false);
+  assert.deepEqual(review.retiredBehaviour, [{ shape: 'forward-unhonoured-forced-tool-choice.v1',
+    change: 'A required or named tool choice the model does not honour is refused instead of forwarded',
+    retiredBy: 'Refuse a forced tool choice the model may not honour, under either policy', groupIds: groups }]);
+  assert.deepEqual(await documents.read(), stored, 'the rewritten baseline is never written');
+});
+
+test('a forwarded forced choice that differs from the table leaves the comparison uncomputed', async () => {
+  const current = defaultTestAuthority();
+  const { authoring } = forwardedForcedChoiceAuthoring(current.authoring, 'provider.degradation.tools.choice_unhonoured');
   const { store } = await storeOf(authoring);
   const { review } = await store.prepareCatalogueReplacement([]);
   assert.equal(review.added, null);

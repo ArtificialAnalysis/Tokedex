@@ -146,6 +146,10 @@ test("the Databricks wire keeps its workspace instance name templated and serves
   assert.equal(entry.match(new URL("https://fixture-workspace.cloud.databricks.com/serving-endpoints/fixture-endpoint/invocations")), undefined);
   assert.deepEqual(entry.authHeaders("fixture-databricks-token-0123456789", {}), { authorization: "Bearer fixture-databricks-token-0123456789" });
   assert.equal(entry.credentialLike({ authorization: "Bearer local-provider-stub" }), false);
+  const messages = PROVIDER_WIRES.find((wire) => wire.provider === "databricks" && wire.wire === "messages")!;
+  assert.ok(new URL(messages.upstreamBase).host.includes("instance"));
+  assert.notEqual(messages.match(new URL("https://fixture-workspace.cloud.databricks.com/ai-gateway/anthropic/v1/messages")), undefined);
+  assert.equal(messages.match(new URL("https://fixture-workspace.cloud.databricks.com/serving-endpoints/chat/completions")), undefined);
 });
 
 const PEM = (der: ArrayBuffer) => `-----BEGIN PRIVATE KEY-----\n${Buffer.from(der).toString("base64")}\n-----END PRIVATE KEY-----\n`;

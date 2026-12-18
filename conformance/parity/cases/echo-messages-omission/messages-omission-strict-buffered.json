@@ -4,7 +4,7 @@
   "source": "all SDK paths follow the selected Group’s unsigned Chat reasoning echo contract > Messages omission strict buffered",
   "authority": "differential-echo-messages-omission",
   "credentials": {
-    "DASHSCOPE_API_KEY": "obvious-offline-fixture-key"
+    "MAKORA_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -42,7 +42,7 @@
         "id": "msg_fixture",
         "type": "message",
         "role": "assistant",
-        "model": "qwen4-35b-a3b",
+        "model": "Qwen/Qwen4-35B-A3B",
         "content": [
           {
             "type": "thinking",

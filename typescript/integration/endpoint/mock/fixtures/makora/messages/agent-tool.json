@@ -1,0 +1,80 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "makora",
+  "responses": {
+    "Qwen/Qwen4-35B-A3B": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:e4a7c9693054c0db0",
+            "thinking": "The user is asking me to run exec_command exactly once with the command `printf AA_MATRIX_TOOL_731`, and then, after reading its output, to call the finish tool with \"AA_MATRIX_TOOL_731\" in the reason field and an empty paths array.\n\nAlright, let's do it.",
+            "type": "thinking"
+          },
+          {
+            "id": "chatcmpl-tool-9e821eff4b30e290",
+            "input": {
+              "cmd": "printf AA_MATRIX_TOOL_731"
+            },
+            "name": "exec_command",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_e4a7c9693054c0db",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen/Qwen4-35B-A3B+thinking": {
+      "body": {
+        "content": [
+          {
+            "text": "",
+            "type": "text"
+          },
+          {
+            "id": "chatcmpl-tool-8fe6e8cc25bec104",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Print marker string to stdout"
+            },
+            "name": "Bash",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_e4a7c9693054c0db",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "display": "updates",
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

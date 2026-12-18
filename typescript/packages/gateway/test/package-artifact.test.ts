@@ -12,6 +12,9 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, it } from 'vitest';
 import { promisify } from 'node:util';
+import { packSdkDependencies } from '../../../scripts/pack-sdk-dependencies.mjs';
+import { packExecutable } from '../scripts/pack-executable.mjs';
+import { assertPackedGatewayRuns } from './packed-gateway.fixtures.js';
 import { runPnpm } from '../scripts/run-pnpm.mjs';
 
 const run = promisify(execFile);
@@ -239,5 +242,24 @@ describe('gateway package artifact', () => {
     const installed = await realpath(join(consumer, 'node_modules', '@tokedex', 'gateway'));
     assert.ok(!installed.startsWith(PACKAGE_ROOT), 'consumer resolved the workspace package instead of the packed artifact');
     await assertPackedCompiledConfigBoots(consumer, temporaryDirectory);
+
+    // Reuse this bundle for the executable-only npm release, after proving the
+    // complete local artifact. Pack the matching CLI through its release path.
+    const version = '2.3.4-rc.1';
+    const release = join(temporaryDirectory, 'release');
+    packSdkDependencies({ rootPackages: ['@tokedex/cli'], reuseBuilt: true, artifactRoot: release, releaseVersion: version });
+    await packExecutable(packageDirectory, manifest, version, release);
+    const gatewayArchive = join(release, `tokedex-gateway-${version}.tgz`);
+    const members = (await run('tar', ['-tzf', gatewayArchive])).stdout.split('\n');
+    assert.ok(members.includes('package/dist/cli.js'));
+    assert.ok(members.includes('package/dist/assets/index.html'));
+    assert.ok(members.includes('package/THIRD-PARTY-NOTICES.json'));
+    assert.deepEqual(members.filter((name) => name.startsWith('package/dist/') &&
+      !name.startsWith('package/dist/assets/')).sort(), ['package/dist/cli.js', 'package/dist/release.json']);
+    const home = join(temporaryDirectory, 'npx-home');
+    await mkdir(home, { mode: 0o700 });
+    await assertPackedGatewayRuns(WORKSPACE_ROOT, home, [
+      join(release, `tokedex-cli-${version}.tgz`), gatewayArchive,
+    ], version);
   });
 });

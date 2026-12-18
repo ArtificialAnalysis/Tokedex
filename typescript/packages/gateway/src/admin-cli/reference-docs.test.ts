@@ -56,6 +56,9 @@ function commandSection(command: AdminCommand): string[] {
 
 const runBlock = (platform: string, launcher: string, stopped: string) => [
   `:::when platform=${platform}`, '',
+  ...(platform === 'npm' ? [
+    'For `tdx gateway run`, use the [gateway_admin helper](/gateway/upgrades#with-the-cli-on-node) with the exact gateway version in place of `tokedex-gateway`. Stop the gateway before a write. The following command is for a source checkout only.', '',
+  ] : []),
   '```bash', `${launcher} catalogue status`, '```', '',
   `Write ${code(launcher)} where this page writes ${code(BIN)}. By default, write commands other than ${code('migrate')} refuse while the gateway runs, and ${code('catalogue restore')} cannot detect it: ${stopped}`, '',
   ':::', '',

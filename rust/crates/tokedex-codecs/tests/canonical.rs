@@ -2822,7 +2822,7 @@ fn a_messages_wire_refusing_forced_tool_choice_refuses_required_and_named_before
             "toolChoice":choice
         })
     };
-    for support in ["refused", "unsupported"] {
+    for support in ["ignored", "refused", "unsupported"] {
         policy.messages_wire.as_mut().unwrap()["toolChoice"] = json!(support);
         for choice in [
             json!("required"),
@@ -2834,11 +2834,83 @@ fn a_messages_wire_refusing_forced_tool_choice_refuses_required_and_named_before
             if support == "unsupported" {
                 assert!(error.contains("outside the reviewed Messages contract"));
             }
+            if support == "ignored" {
+                assert!(error.contains("which this model does not honour"));
+            }
         }
         for choice in ["auto", "none"] {
             let wire = encode_request(&request(json!(choice)), &policy).unwrap();
             assert_eq!(wire["tool_choice"], json!({"type":choice}));
         }
+    }
+}
+
+#[test]
+fn a_forced_messages_choice_is_refused_in_analysis_and_from_a_native_carrier() {
+    // The TypeScript reference: codecs/src/anthropic/ignored-wire-controls.test.ts.
+    use tokedex_core::ir::{CanonicalResponseRequest, Fidelity};
+    let tool =
+        json!([{"type":"function","name":"lookup","parameters":{"type":"object","properties":{}}}]);
+    let request = |extra: Value| {
+        let mut value = json!({"model":"fixture-ignoring-model","input":"Look it up.","maxOutputTokens":256,"tools":tool});
+        value
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        value
+    };
+    let forced = [
+        json!({"toolChoice":"required"}),
+        json!({"toolChoice":{"type":"function","name":"lookup"}}),
+        json!({"extensions":{"anthropic.messages":{"tool_choice":{"type":"any"}}}}),
+        json!({"extensions":{"anthropic.messages":{"toolChoice":{"type":"tool","name":"lookup"}}}}),
+        json!({"providerOptions":{"other":{"anthropic":{"tool_choice":{"type":"any"}}}}}),
+    ];
+    for support in ["ignored", "refused", "unsupported"] {
+        let wire = json!({
+            "midConversationSystem":"accepted","thinkingBlock":"absent","adaptiveThinking":"accepted",
+            "outputEffort":"accepted","disabledThinking":"accepted","toolChoice":support
+        });
+        let policy = NativePolicy {
+            provider: "anthropic".into(),
+            model: "fixture-ignoring-model".into(),
+            max_output_tokens: Some(4096),
+            messages_wire: Some(wire.clone()),
+            ..policy("anthropic.messages")
+        };
+        let analyze = |request: &Value| {
+            tokedex_codecs::canonical::analyze_native_request_with_policy(
+                "anthropic",
+                "anthropic.messages",
+                &CanonicalResponseRequest::from_value(request.clone()).unwrap(),
+                None,
+                Some(&wire),
+                None,
+                None,
+            )
+            .unwrap()
+        };
+        for extra in &forced {
+            let request = request(extra.clone());
+            let report = analyze(&request);
+            assert_eq!(report.fidelity, Fidelity::Unsupported, "{support} {extra}");
+            assert!(
+                report
+                    .issues
+                    .iter()
+                    .any(|issue| issue.path == "$.toolChoice"),
+                "{support} {extra}"
+            );
+            let error = format!("{:?}", encode_request(&request, &policy).unwrap_err());
+            assert!(error.contains("$.toolChoice"), "{support} {extra}: {error}");
+        }
+        let auto =
+            request(json!({"extensions":{"anthropic.messages":{"tool_choice":{"type":"auto"}}}}));
+        assert_ne!(analyze(&auto).fidelity, Fidelity::Unsupported, "{support}");
+        assert_eq!(
+            encode_request(&auto, &policy).unwrap()["tool_choice"],
+            json!({"type":"auto"})
+        );
     }
 }
 

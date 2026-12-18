@@ -48,7 +48,7 @@ function protectedFile(stat: Stats): void {
 function sameFile(before: Stats, after: Stats): boolean { return before.dev === after.dev && before.ino === after.ino; }
 
 /** Walk without following symlinks. Shared sticky, root-owned ancestors such as /tmp are safe parents, not custody. */
-function directories(path: string, privateLeaf: boolean): boolean {
+export function directories(path: string, privateLeaf: boolean): boolean {
   const owner = uid();
   let current = parse(path).root;
   for (const part of path.slice(current.length).split('/').filter(Boolean)) {

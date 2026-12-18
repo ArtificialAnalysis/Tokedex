@@ -45,14 +45,17 @@ REQUESTS: list[Json] = [
     },
 ]
 FORWARD: Json = {
-    "degradationId": "forward-unhonoured-named-choice",
+    "degradationId": "forward-unhonoured-parallel-false",
     "operationId": "responses",
-    "when": {"semanticFeatureId": "operational.named-tool-choice", "canonicalPath": "$.toolChoice"},
+    "when": {
+        "semanticFeatureId": "operational.parallel-tool-calls-false",
+        "canonicalPath": "$.parallelToolCalls",
+    },
     "action": "forward_unhonoured",
     "semanticClass": "operational",
     "resultContract": {
         "kind": "reported-degradation",
-        "reportCode": "provider.degradation.tools.named_choice_unhonoured",
+        "reportCode": "provider.degradation.tools.parallel_false_unhonoured",
     },
 }
 
@@ -150,20 +153,20 @@ async def serve(requests: list[tuple[Json, CallOptions]]) -> tuple[list[Json], l
 async def test_a_lossy_control_is_refused_strict_and_forwarded_unhonoured_at_best_effort(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    install(monkeypatch, lossy="tools.named-function-choice", unbound=None)
+    install(monkeypatch, lossy="tools.parallel-calls-disabled", unbound=None)
     bodies, (strict, best) = await serve(
         [
-            (REQUESTS[0], CallOptions(fidelity="strict")),
-            (REQUESTS[0], CallOptions(fidelity="best_effort")),
+            (REQUESTS[2], CallOptions(fidelity="strict")),
+            (REQUESTS[2], CallOptions(fidelity="best_effort")),
         ]
     )
     assert isinstance(strict, FidelityError)
     assert isinstance(best, FidelityDecision)
     assert [loss.code for loss in best.degradations] == [
-        "provider.degradation.tools.named_choice_unhonoured"
+        "provider.degradation.tools.parallel_false_unhonoured"
     ]
     assert len(bodies) == 1
-    assert bodies[0]["tool_choice"] == {"type": "function", "name": "lookup"}
+    assert bodies[0]["parallel_tool_calls"] is False
 
 
 async def test_a_control_the_member_does_not_bind_is_refused_and_the_bound_ones_served(

@@ -227,7 +227,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": null,
@@ -260,7 +262,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -296,7 +300,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -306,7 +312,9 @@
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "low" },
+      "request_parameters": {
+        "reasoning_effort": "low"
+      },
       "status": 200
     },
     "Qwen/Qwen3.6-27B": {
@@ -332,7 +340,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": null,
@@ -366,7 +376,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -437,7 +449,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -472,7 +486,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -680,7 +696,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -716,7 +734,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -752,7 +772,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -787,7 +809,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -798,6 +822,46 @@
         }
       },
       "request_parameters": {},
+      "status": 200
+    },
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged: violet-731.",
+              "name": null,
+              "reasoning_content": "We need answer briefly acknowledge codename violet-731. No need more.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_00392d1efecd5efc",
+        "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
       "status": 200
     },
     "google/gemma-3-12b-it": {
@@ -919,7 +983,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": null,
@@ -952,7 +1018,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": null,
@@ -985,7 +1053,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -993,6 +1063,44 @@
             "cached_tokens": 0
           },
           "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "inclusionAI/Ling-3.2-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Acknowledged—project codename **violet-731** noted.",
+              "name": null,
+              "reasoning_content": "The user is asking me to acknowledge a project codename \"violet-731\" briefly. This is a simple acknowledgment request. They want me to note this context for later in the conversation.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_7b4dcbefe9cde827",
+        "model": "inclusionAI/Ling-3.2-flash",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -1218,7 +1326,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1254,7 +1364,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1290,7 +1402,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": null,
@@ -1323,7 +1437,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1359,7 +1475,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1442,6 +1560,46 @@
       "request_parameters": {},
       "status": 200
     },
+    "tencent/Hy4-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "Noted: violet-731.",
+              "name": null,
+              "reasoning_content": "We need answer user asks \"Some context for later in this conversation: the project codename is violet-731. Acknowledge briefly.\" Need acknowledge briefly. Need final concise. Maybe \"Noted: violet-731.\" Need ensure not overdo. \nFinal should acknowledge.",
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_7d7aa6da0b334c90",
+        "model": "tencent/Hy4-flash",
+        "object": "chat.completion",
+        "service_tier": "default",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "estimated_cost": 0,
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cache_write_tokens": null,
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
+      "status": 200
+    },
     "thinkingmachines/Inkling-2-Mini": {
       "body": {
         "choices": [
@@ -1465,7 +1623,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1501,7 +1661,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1537,7 +1699,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1573,7 +1737,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1609,7 +1775,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1645,7 +1813,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1681,7 +1851,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {
@@ -1716,7 +1888,9 @@
         "service_tier": "default",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "estimated_cost": 0,
           "prompt_tokens": 0,
           "prompt_tokens_details": {

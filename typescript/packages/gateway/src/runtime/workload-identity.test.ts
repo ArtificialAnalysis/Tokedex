@@ -9,6 +9,9 @@ import { createInMemoryAccessStore } from '@tokedex/ports';
 import { workspacesComposition } from '../access/access.fixtures.js';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { initializeAdminState } from '../compiled/admin-lifecycle.js';
+import { createInstalledCompiledGatewayAuthority } from '../compiled/installed-authority.js';
+import { createCompiledGatewayApp } from '../compiled/app.js';
+import { assertCredentialValue, providerConfigurations } from '../control-plane/provider-configuration.js';
 import { defaultTestAuthority } from '../compiled/installed-authority.fixtures.js';
 import type { StateStore } from '../config/store.js';
 import type { StoreState } from '../config/store-state.js';
@@ -22,7 +25,7 @@ import { DEFAULT_WORKSPACE_ID } from '../auth/access-types.js';
 import { narrowProviderKeyPools } from '../config/provider-key-pools.js';
 import { COMPILED_CONFIG_SCHEMA_VERSION } from '../compiled/config-file.js';
 import { createCompiledGatewayController } from '../compiled/controller.js';
-import { createCompiledGatewayDepsFromStore } from '../compiled/from-store.js';
+import { createCompiledGatewayDepsFromStore, createReviewedAuthenticationFromStore } from '../compiled/from-store.js';
 import { createCompiledConfigGateway } from '../compiled/node.js';
 import { identitySourcesFromEnv, workloadIdentityMinterFromEnv } from './identity-sources.js';
 import { startStandaloneServer, type StandaloneServer } from './standalone.js';
@@ -378,4 +381,177 @@ test('a token path that is a pipe with no writer is refused at once, never left 
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('a key pool manifest validates the Bedrock route before principal lookup and credits only the selected credential', async () => {
+  const { createInstalledCompiledGatewayAuthority } = await import('../compiled/installed-authority.js');
+  const { authority, authoring } = createInstalledCompiledGatewayAuthority();
+  const deployment = (authority.input as CompiledProviderConfiguration).deployments.find((row) => row.trustedImplementationId === 'amazon-bedrock.converse')!;
+  const identity = { tenantId: authority.tenantId, deployment };
+  const binding = 'AWS_BEDROCK_WORKLOAD_IDENTITY';
+  const baseEnv = testEnv({ AWS_BEDROCK_REGION: 'us-west-2',
+    TOKEDEX_IDENTITY_SOURCES: JSON.stringify({ pod: { file: '/nonexistent/token', binding } }) });
+  const state = { config: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier(MASTER, baseEnv) } },
+    compiledAuthoring: authoring, sealedKeys: { [deployment.credentialResolverRef.reference]: {} } } as unknown as StoreState;
+  let reads = 0;
+  Object.defineProperty(baseEnv, binding, { get() {
+    reads++;
+    return JSON.stringify({ source: 'pod', roleArn: 'arn:aws:iam::000000000000:role/fixture' });
+  } });
+  const auth = createCompiledGatewayDepsFromStore({ state, authority, baseEnv,
+    providerKeyPools: narrowProviderKeyPools({ slots: [], workspaces: [{ id: DEFAULT_WORKSPACE_ID }] }),
+    workloadIdentity: workloadIdentityMinterFromEnv(baseEnv, async () => { throw new Error('unexpected exchange'); }, () => undefined)!,
+  }).compiled.ports.authentication;
+  reads = 0;
+  const invalid = { ...deployment, credentialResolverRef: { ...deployment.credentialResolverRef, reference: 'AWS_BEDROCK_API_KEY' } };
+  const unsupported = { ...deployment, operations: deployment.operations.map(({ authProfile: _profile, ...operation }) =>
+    ({ ...operation, authProfileId: 'unsupported' })) };
+  for (const rejected of [invalid, unsupported]) {
+    assert.deepEqual(auth.candidates!({ ...identity, deployment: rejected }, DEFAULT_WORKSPACE_ID).candidates, []);
+  }
+  const rejectedReads = reads;
+  const origins = auth.candidates!(identity, DEFAULT_WORKSPACE_ID).candidates.map(({ origin }) => origin);
+  assert.deepEqual({ rejectedReads, origins }, { rejectedReads: 0, origins: ['environment'] });
+});
+
+test('Bedrock gateway readiness and signing use the projected token file and refuse a mismatched route before custody', async () => {
+  const { createInstalledCompiledGatewayAuthority } = await import('../compiled/installed-authority.js');
+  const { authority, authoring } = createInstalledCompiledGatewayAuthority();
+  const state: StoreState = { config: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier(MASTER, testEnv()) } }, compiledAuthoring: authoring };
+  const binding = 'AWS_BEDROCK_WORKLOAD_IDENTITY';
+  const directory = await mkdtemp(join(tmpdir(), 'tokedex-identity-'));
+  try {
+    const file = join(directory, 'bedrock-token');
+    await writeFile(file, IDENTITY_TOKEN + '\n');
+    const exchanges: string[] = [];
+    const fetchImpl: typeof fetch = async (url, init) => {
+      exchanges.push(String(url));
+      assert.equal(new URLSearchParams(String(init?.body)).get('WebIdentityToken'), IDENTITY_TOKEN);
+      return new Response('<AssumeRoleWithWebIdentityResponse><AssumeRoleWithWebIdentityResult><Credentials><AccessKeyId>FIXTURETEMP</AccessKeyId>'
+        + '<SecretAccessKey>fixture-secret</SecretAccessKey><SessionToken>fixture-session</SessionToken><Expiration>2099-01-01T01:00:00Z</Expiration>'
+        + '</Credentials></AssumeRoleWithWebIdentityResult></AssumeRoleWithWebIdentityResponse>');
+    };
+    const deployment = (authority.input as CompiledProviderConfiguration).deployments.find((row) => row.trustedImplementationId === 'amazon-bedrock.converse')!;
+    const identity = { tenantId: authority.tenantId, deployment };
+    const principal = JSON.stringify({ source: 'pod', roleArn: 'arn:aws:iam::000000000000:role/fixture' });
+    const authentication = (value: string, region = 'us-west-2', emptySeal = false) => {
+      const baseEnv = testEnv({ AWS_BEDROCK_REGION: region, AWS_BEDROCK_API_KEY: 'fixture-unused', [binding]: value,
+        TOKEDEX_IDENTITY_SOURCES: JSON.stringify({ pod: { file, binding } }) });
+      return createCompiledGatewayDepsFromStore({ state, authority, baseEnv,
+        ...(emptySeal ? { state: { ...state, sealedKeys: { [binding]: {} } } as unknown as StoreState, resolveSealedKey: () => '' } : {}),
+        workloadIdentity: workloadIdentityMinterFromEnv(baseEnv, fetchImpl, () => undefined)! }).compiled.ports.authentication;
+    };
+    const auth = authentication(principal);
+    const operation = deployment.operations[0]!;
+    const wrong = { ...identity, deployment: { ...deployment, providerApiOrigin: 'https://unreviewed.invalid' } };
+    assert.equal(auth.isReady(wrong), false);
+    assert.throws(() => auth.resolve(wrong, operation));
+    assert.equal(authentication('   ').isReady(identity), false);
+    assert.equal(authentication(principal.replace('pod', 'unbound')).isReady(identity), false);
+    assert.equal(authentication(principal, 'us-gov-west-1').isReady(identity), false);
+    assert.equal(authentication('', 'us-gov-west-1').isReady(identity), true);
+    assert.equal(auth.isReady(identity), true);
+    assert.equal(exchanges.length, 0);
+    const sign = auth.resolve(identity, operation);
+    const sensitive: string[] = [];
+    const request = { method: 'POST', url: 'https://bedrock-runtime.us-west-2.amazonaws.com/model/fixture/converse', body: '{}', headers: {} } as const;
+    const signing = { signal: new AbortController().signal, registerSensitiveValues: (...values: string[]) => sensitive.push(...values) };
+    const unreadable = authentication(principal, 'us-west-2', true);
+    assert.equal(unreadable.isReady(identity), false);
+    await assert.rejects(unreadable.resolve(identity, operation)(request, signing), /Request authorization is unavailable/u);
+    await assert.rejects(sign({ ...request, url: 'https://unreviewed.invalid/model/fixture/converse' }, signing));
+    assert.equal(exchanges.length, 0);
+    const headers = await sign(request, signing);
+    assert.deepEqual(exchanges, ['https://sts.us-west-2.amazonaws.com/']);
+    assert.match(headers['authorization']!, /Credential=FIXTURETEMP\/\d+\/us-west-2\/bedrock\/aws4_request/u);
+    assert.equal(headers['x-amz-security-token'], 'fixture-session');
+    for (const value of [principal, IDENTITY_TOKEN, 'FIXTURETEMP', 'fixture-session', 'fixture-secret']) assert.ok(sensitive.includes(value));
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('Vertex uses its projected token for partner Chat and ignores the service-account key', async () => {
+  const vertex = createInstalledCompiledGatewayAuthority();
+  const compiled = vertex.authority.input as CompiledProviderConfiguration;
+  const deployment = compiled.deployments.find((row) => row.enabled && row.trustedImplementationId === 'openai-compatible.vertex')!;
+  const group = compiled.deploymentGroups.find((row) => row.enabled && row.clientDialectId === 'openai.chat-completions' && row.deploymentIds.includes(deployment.deploymentId))!;
+  const dir = await mkdtemp(join(tmpdir(), 'tokedex-vertex-'));
+  const file = join(dir, 'token');
+  const principal = JSON.stringify({ source: 'pod', projectNumber: '12345', poolId: 'pool', providerId: 'issuer' });
+  const env = testEnv({
+    TOKEDEX_IDENTITY_SOURCES: JSON.stringify({ pod: { file, binding: 'VERTEX_WORKLOAD_IDENTITY' } }),
+    VERTEX_PROJECT: 'fixture-project', VERTEX_WORKLOAD_IDENTITY: principal, VERTEX_SERVICE_ACCOUNT_JSON: 'ignored',
+  });
+  const state = initializeAdminState({ config: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier(MASTER, env) } }, keys: {} } as unknown as StoreState, vertex);
+  const requests: Request[] = [];
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    requests.push(request);
+    if (request.url === 'https://sts.googleapis.com/v1/token') {
+      return Response.json({ access_token: 'fixture-federated', token_type: 'Bearer', expires_in: 3600 });
+    }
+    return Response.json(openAiContractFixtures.base.basicNativeResponse);
+  };
+  try {
+    const method = providerConfigurations(state).find(({ provider }) => provider === 'vertex')!.methods.find(({ key }) => key === 'VERTEX_WORKLOAD_IDENTITY');
+    assert.deepEqual(method?.fields.map(({ name }) => name), ['VERTEX_WORKLOAD_IDENTITY', 'VERTEX_PROJECT']);
+    assertCredentialValue(state, 'VERTEX_WORKLOAD_IDENTITY', principal, env);
+    assert.throws(() => assertCredentialValue(state, 'VERTEX_WORKLOAD_IDENTITY', principal.replace('pod', 'other'), env), /bound/u);
+    const bindings = listCredentialBindings(state, env);
+    assert.match(bindings.find(({ name }) => name === 'VERTEX_SERVICE_ACCOUNT_JSON')!.warning!, /VERTEX_WORKLOAD_IDENTITY is set and takes precedence/u);
+    // Exercise the resolver directly, before the engine's own deployment admission.
+    const reads: string[] = [];
+    const baseEnv = new Proxy(env, { get(target, name: string) {
+      if (name === 'VERTEX_WORKLOAD_IDENTITY' || name === 'VERTEX_SERVICE_ACCOUNT_JSON') reads.push(name);
+      return target[name];
+    } });
+    const pooled = createReviewedAuthenticationFromStore({ state, baseEnv, authority: vertex.authority,
+      providerKeyPools: narrowProviderKeyPools({ slots: [], workspaces: [{ id: DEFAULT_WORKSPACE_ID }] }),
+      workloadIdentity: workloadIdentityMinterFromEnv(env, fetchImpl, () => undefined)! });
+    reads.length = 0;
+    const bearer = deployment.operations.map(({ authProfile: _profile, ...operation }) => ({ ...operation, authProfileId: 'openai.bearer' }));
+    for (const invalid of [{ ...deployment, providerApiOrigin: 'https://unreviewed.invalid' }, { ...deployment, operations: bearer }]) {
+      const rejected = { tenantId: vertex.authority.tenantId, deployment: invalid };
+      const ready = pooled.isReady(rejected);
+      const candidates = pooled.candidates!(rejected, DEFAULT_WORKSPACE_ID).candidates;
+      assert.deepEqual({ ready, candidates: candidates.length, reads }, { ready: false, candidates: 0, reads: [] });
+      assert.throws(() => pooled.resolve(rejected, invalid.operations[0]!), /reviewed Vertex binding/u);
+    }
+    assert.deepEqual(reads, []);
+    assert.equal(pooled.candidates!({ tenantId: vertex.authority.tenantId, deployment }, DEFAULT_WORKSPACE_ID).candidates.length, 1);
+    // Operator inventory above may inspect presence. Inference must not resolve the ignored key.
+    let keyReads = 0;
+    Object.defineProperty(env, 'VERTEX_SERVICE_ACCOUNT_JSON', { get() { keyReads++; throw new Error('unexpected key read'); } });
+    const deps = createCompiledGatewayDepsFromStore({ state, baseEnv: env, authority: vertex.authority, fetchImpl,
+      workloadIdentity: workloadIdentityMinterFromEnv(env, fetchImpl, () => undefined)!, observabilityEnabled: false, logger: () => {} });
+    const identity = { tenantId: vertex.authority.tenantId, deployment };
+    const auth = deps.compiled.ports.authentication;
+    const request = { method: 'POST', url: 'https://aiplatform.googleapis.com/v1/projects/fixture-project/locations/global/endpoints/openapi/chat/completions', headers: {}, body: '{}' };
+    const context = { signal: new AbortController().signal, registerSensitiveValues: () => undefined };
+    const operation = deployment.operations[0]!;
+    for (const invalid of ['{', principal.replace('pod', 'other')]) {
+      env.VERTEX_WORKLOAD_IDENTITY = invalid;
+      assert.equal(auth.isReady(identity), false);
+      await assert.rejects(auth.resolve(identity, operation)(request, context), /workload identity/u);
+    }
+    env.VERTEX_WORKLOAD_IDENTITY = principal;
+    assert.ok(auth.isReady(identity));
+    assert.equal(requests.length, 0);
+    await writeFile(file, `${IDENTITY_TOKEN}\n`);
+    const gateway = createCompiledGatewayApp(deps);
+    try {
+      const response = await gateway.app.request('/v1/chat/completions', {
+        method: 'POST', headers: { authorization: `Bearer ${MASTER}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ model: group.publicModelId, messages: [{ role: 'user', content: 'hi' }] }),
+      });
+      assert.equal(response.status, 200, await response.text());
+      // Stream-cut accounting asks which credential signed. It must observe the same principal.
+      const origins: string[] = [];
+      await auth.resolve(identity, operation, (origin) => origins.push(origin))(request, context);
+      assert.deepEqual(origins, ['environment']);
+      assert.equal(keyReads, 0);
+      assert.deepEqual(requests.map((sent) => sent.url), ['https://sts.googleapis.com/v1/token', request.url]);
+      assert.equal(new URLSearchParams(await requests[0]!.text()).get('subject_token'), IDENTITY_TOKEN);
+      assert.equal(requests[1]!.headers.get('authorization'), 'Bearer fixture-federated');
+    } finally { await gateway.runtime.close(); }
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });

@@ -1,0 +1,41 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "friendli-ai",
+  "responses": {
+    "zai-org/GLM-5.4": {
+      "body": {
+        "content": [
+          {
+            "signature": "MOCKENC:02abc61b1122d85f0",
+            "thinking": "I need respond by tool exactly once exec with printf AA_MATRIX_TOOL_731, read output, then finish with reason containing AA_MATRIX_TOOL_731 and empty paths. Should comply. I have huge budget but simple. Should call exec command only once exact. Tool says run only printf AA_MATRIX_TOOL_731. I'll do.",
+            "type": "thinking"
+          },
+          {
+            "id": "call_4iT9iZEy5RsegKESTnWl4PYk",
+            "input": {
+              "cmd": "printf AA_MATRIX_TOOL_731"
+            },
+            "name": "exec_command",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_02abc61b1122d85f",
+        "model": "zai-org/GLM-5.4",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

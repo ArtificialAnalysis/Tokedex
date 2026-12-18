@@ -553,6 +553,7 @@ const COREWEAVE_ADDRESSES = [
   ...[
     "deepseek/deepseek-v4-flash-0731",
     "deepseek/deepseek-v4.1-flash-1017",
+    "deepseek/deepseek-v4.1-flash-1214",
     "ibm-granite/granite-4.2-8b",
     "nvidia/nemotron-3-ultra-550b-a55b",
     "nvidia/nemotron-3.5-lightning",

@@ -110,12 +110,15 @@ function createClient(opts: CompiledBedrockConverseOptions, requestGuard: Compil
     const serialized = serialize(body, provider);
     const auth = await requestAuthorization(authorize, baseUrl, headerSecrets);
     let res: Response;
+    let authorizing = true;
     try {
       const headers = await auth.headers({ method: 'POST', url, headers: { ...extraHeaders, 'Content-Type': 'application/json', Accept: stream ? 'application/vnd.amazon.eventstream' : 'application/json' }, body: serialized }, ctx.signal);
+      authorizing = false;
       throwIfRequestEnded(ctx);
       // `manual` keeps the signed request from following a redirect; the non-2xx path classifies it.
       res = await fetchImpl(url, { method: 'POST', headers, body: serialized, signal: ctx.signal, redirect: 'manual' });
     } catch (error) {
+      if (authorizing && (error instanceof ProviderError || error instanceof NetworkError)) throw error;
       if (error instanceof ConfigurationError) throw error;
       const subkind: NetworkErrorSubkind = networkErrorSubkind(error, ctx.signal);
       throw new NetworkError({ kind: 'Network', subkind, provider, model: request.model, message: subkind === 'Abort' ? 'bedrock converse: request aborted' : 'bedrock converse: network request failed' });

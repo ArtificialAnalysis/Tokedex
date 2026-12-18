@@ -1,5 +1,5 @@
 {
-  "note": "Workload identity federation minting, shared by every SDK. `bindings` is the reviewed table: only a deployment of that trusted implementation, of that Provider, at that origin mints, and a principal is read from `reference`. `principals` lists how a principal is parsed: its source and ids by field name, or the exact refusal. Each script runs one minter (a `restart` step starts a new one, as a restarted process does) over one identity source named `pod`, bound to the binding, on a clock starting at `startMs`; requests go to the script's resolved `origin`, and exchanges to its `tokenUrl`. Each step first advances the clock by `advanceMs`, sets the source's identity token when `token` is given, makes each source read during the step advance the clock by `readMs` (0 when absent), authorizes one request whose headers are `requestHeaders` for the script's static profile, then waits until the minter has no refresh in flight. The mock issuer answers each exchange as follows: with `issuerStatus` when the step gives one; by failing the request with no answer when the step gives `issuerFailure: network`; with `issuerBody` as that status's JSON body when the step gives one ({\"error\":\"fixture\"} otherwise); for a `singleUse` script, with HTTP 401 for an identity token it accepted before; otherwise with {access_token: tokenPrefix + n, token_type: Bearer, expires_in: expiresIn} (and, for OpenAI, expires_at: the clock in seconds + expiresIn), where n counts every exchange request the script has sent. `exchange` is the exact request the step sends (the body compared as form fields when its content type is application/x-www-form-urlencoded, otherwise as JSON; header names lowercase), or null when it sends none. `sent` is the complete header map sent upstream; `refused: credential-fault` is Provider/Authentication with credentialFault, `service-unavailable` is Provider/ServiceUnavailable and `rate-limit` is Provider/RateLimit, neither with credentialFault. Entra's exchange reads only the `error` field of a 400, 401 or 403 answer: `temporarily_unavailable` is service-unavailable; every other status keeps its own class. A minted Anthropic token's oauth beta is sent once, last, after the request's other betas. Messages never carry a token, an identity token or a principal value. Rules: the hard deadline is the earliest of expires_at, the send time + expires_in and the send time + the exchange's maximum lifetime (1 h for OpenAI, 24 h for Anthropic and Entra), less 30 s; the soft deadline is the hard one less 1200 s for OpenAI and Entra, or less half the time from sending to the hard deadline, whichever is less, and half that time for Anthropic. An identity token is trimmed and must be at most 16 KiB. Before the soft deadline the held token is served. Between the deadlines the held token is served, and behind the request the source is checked at most every 10 s and not before a failure's retry time, and its identity token is exchanged even when unchanged, except for a single-use script, where only a changed one is. With no valid token the request waits for its own refresh; the last failure answers again, with its class, until its retry time, 10 s after the failed exchange was sent. Anthropic accepts an identity token once, so a minter never sends one the issuer accepted or whose exchange got no answer, and a refresh with only such a token fails as a credential fault without sending it; a 4xx or 5xx answer leaves it unused.",
+  "note": "Workload identity federation minting, shared by every SDK. `bindings` is the reviewed table: only a deployment of that trusted implementation, of that Provider, at origin or globalOrigin mints, and a principal is read from `reference`. `principals` lists how a principal is parsed: its source and ids by field name, or the exact refusal. Each script runs one minter (a `restart` step starts a new one, as a restarted process does) over one identity source named `pod`, bound to the binding, on a clock starting at `startMs`; requests go to the script's resolved `origin`, and exchanges to its `tokenUrl`. Each step first advances the clock by `advanceMs`, sets the source's identity token when `token` is given, makes each source read during the step advance the clock by `readMs` (0 when absent), authorizes one request whose headers are `requestHeaders` for the script's profile, then waits until the minter has no refresh in flight. The mock issuer answers each exchange as follows: with `issuerStatus` when the step gives one; by failing the request with no answer when the step gives `issuerFailure: network`; with `issuerBody` as that status's JSON body when the step gives one ({\"error\":\"fixture\"} otherwise); for a `singleUse` script, with HTTP 401 for an identity token it accepted before; otherwise with {access_token: tokenPrefix + n, token_type: Bearer, expires_in: expiresIn} (and, for OpenAI, expires_at: the clock in seconds + expiresIn), where n counts every exchange request the script has sent. `exchange` is the exact request the step sends (the body compared as form fields when its content type is application/x-www-form-urlencoded, otherwise as JSON; header names lowercase), or null when it sends none. Optional posts replace exchange with an ordered list of requests and raw replies. An AWS STS session signs POST /v1/fixture with the body {} and a session valid until Expiration (capped at 12 h). Google STS uses form encoding. Only IAM receives the intermediate bearer during impersonation. `sent` is the complete header map sent upstream; `refused: credential-fault` is Provider/Authentication with credentialFault, `service-unavailable` is Provider/ServiceUnavailable and `rate-limit` is Provider/RateLimit, neither with credentialFault. Entra's exchange reads only the `error` field of a 400, 401 or 403 answer: `temporarily_unavailable` is service-unavailable; every other status keeps its own class. A minted Anthropic token's oauth beta is sent once, last, after the request's other betas. Messages never carry a token, an identity token or a principal value. Rules: the hard deadline is the earliest of expires_at, the send time + expires_in and the send time + the exchange's maximum lifetime (1 h for OpenAI, 24 h for Anthropic and Entra, 12 h for AWS and Google with expireTime for IAM), less 30 s; the soft deadline is the hard one less 1200 s for OpenAI, AWS, Google and Entra, or less half the time from sending to the hard deadline, whichever is less, and half that time for Anthropic. An identity token is trimmed and must be at most 16 KiB. Before the soft deadline the held token is served. Between the deadlines the held token is served, and behind the request the source is checked at most every 10 s and not before a failure's retry time, and its identity token is exchanged even when unchanged, except for a single-use script, where only a changed one is. With no valid token the request waits for its own refresh; the last failure answers again, with its class, until its retry time, 10 s after the failed exchange was sent. Anthropic accepts an identity token once, so a minter never sends one the issuer accepted or whose exchange got no answer, and a refresh with only such a token fails as a credential fault without sending it; a 4xx or 5xx answer leaves it unused.",
   "bindings": {
     "openai.direct": {
       "providerId": "openai",
@@ -15,6 +15,33 @@
       "tokenEndpoint": "https://api.anthropic.com/v1/oauth/token",
       "reference": "ANTHROPIC_WORKLOAD_IDENTITY",
       "anthropicBeta": "oauth-2025-04-20"
+    },
+    "google.vertex": {
+      "providerId": "vertex",
+      "exchange": "google-sts",
+      "tokenEndpoint": "https://sts.googleapis.com/v1/token",
+      "scope": "https://www.googleapis.com/auth/cloud-platform",
+      "reference": "VERTEX_WORKLOAD_IDENTITY",
+      "origin": "https://{location}-aiplatform.googleapis.com/v1/projects/{project}/locations/{location}",
+      "globalOrigin": "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global"
+    },
+    "anthropic.vertex": {
+      "providerId": "vertex",
+      "exchange": "google-sts",
+      "tokenEndpoint": "https://sts.googleapis.com/v1/token",
+      "scope": "https://www.googleapis.com/auth/cloud-platform",
+      "reference": "VERTEX_WORKLOAD_IDENTITY",
+      "origin": "https://{location}-aiplatform.googleapis.com/v1/projects/{project}/locations/{location}",
+      "globalOrigin": "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global"
+    },
+    "openai-compatible.vertex": {
+      "providerId": "vertex",
+      "exchange": "google-sts",
+      "tokenEndpoint": "https://sts.googleapis.com/v1/token",
+      "scope": "https://www.googleapis.com/auth/cloud-platform",
+      "reference": "VERTEX_WORKLOAD_IDENTITY",
+      "origin": "https://{location}-aiplatform.googleapis.com/v1/projects/{project}/locations/{location}",
+      "globalOrigin": "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global"
     },
     "azure.openai-compatible": {
       "providerId": "azure",
@@ -39,9 +66,72 @@
       "scope": "https://ai.azure.com/.default",
       "reference": "AZURE_WORKLOAD_IDENTITY",
       "origin": "https://{resource}.services.ai.azure.com/anthropic"
+    },
+    "amazon-bedrock.converse": {
+      "providerId": "amazon-bedrock",
+      "exchange": "aws-web-identity",
+      "tokenEndpoint": "https://sts.{region}.amazonaws.com/",
+      "reference": "AWS_BEDROCK_WORKLOAD_IDENTITY",
+      "origin": "https://bedrock-runtime.{region}.amazonaws.com"
+    },
+    "amazon-bedrock.messages": {
+      "providerId": "amazon-bedrock",
+      "exchange": "aws-web-identity",
+      "tokenEndpoint": "https://sts.{region}.amazonaws.com/",
+      "reference": "AWS_BEDROCK_WORKLOAD_IDENTITY",
+      "origin": "https://bedrock-runtime.{region}.amazonaws.com"
+    },
+    "amazon-bedrock-runtime.responses": {
+      "providerId": "amazon-bedrock",
+      "exchange": "aws-web-identity",
+      "tokenEndpoint": "https://sts.{region}.amazonaws.com/",
+      "reference": "AWS_BEDROCK_WORKLOAD_IDENTITY",
+      "origin": "https://bedrock-runtime.{region}.amazonaws.com/openai"
+    },
+    "amazon-bedrock-runtime.chat-completions": {
+      "providerId": "amazon-bedrock",
+      "exchange": "aws-web-identity",
+      "tokenEndpoint": "https://sts.{region}.amazonaws.com/",
+      "reference": "AWS_BEDROCK_WORKLOAD_IDENTITY",
+      "origin": "https://bedrock-runtime.{region}.amazonaws.com/openai"
+    },
+    "amazon-bedrock.openai-compatible": {
+      "providerId": "amazon-bedrock",
+      "exchange": "aws-web-identity",
+      "tokenEndpoint": "https://sts.{region}.amazonaws.com/",
+      "reference": "AWS_BEDROCK_WORKLOAD_IDENTITY",
+      "origin": "https://bedrock-mantle.{region}.api.aws"
     }
   },
   "principals": [
+    {
+      "name": "AWS role and session name",
+      "exchange": "aws-web-identity",
+      "text": "{\"source\":\"pod\",\"roleArn\":\"arn:aws:iam::000000000000:role/team/fixture\",\"roleSessionName\":\"pod-1\"}",
+      "expected": {
+        "source": "pod",
+        "ids": {
+          "roleArn": "arn:aws:iam::000000000000:role/team/fixture",
+          "roleSessionName": "pod-1"
+        }
+      }
+    },
+    {
+      "name": "AWS role outside the public partition",
+      "exchange": "aws-web-identity",
+      "text": "{\"source\":\"pod\",\"roleArn\":\"arn:aws-us-gov:iam::000000000000:role/fixture\"}",
+      "expected": {
+        "refused": "the workload identity principal's roleArn is not valid"
+      }
+    },
+    {
+      "name": "AWS malformed session",
+      "exchange": "aws-web-identity",
+      "text": "{\"source\":\"pod\",\"roleArn\":\"arn:aws:iam::000000000000:role/fixture\",\"roleSessionName\":\"bad/session\"}",
+      "expected": {
+        "refused": "the workload identity principal's roleSessionName is not valid"
+      }
+    },
     {
       "name": "OpenAI principal",
       "exchange": "openai-token-exchange",
@@ -159,6 +249,80 @@
       "text": "{\"tenantId\": \"00000000-0000-4000-8000-00000000aaaa\", \"clientId\": \"app?x=1\", \"source\": \"pod\"}",
       "expected": {
         "refused": "the workload identity principal's clientId is not valid"
+      }
+    },
+    {
+      "name": "Google STS with fixture-robot@fixture-project.iam.gserviceaccount.com",
+      "exchange": "google-sts",
+      "text": "{\"projectNumber\":\"123456789012\",\"poolId\":\"fixture-pool\",\"providerId\":\"fixture-oidc\",\"serviceAccountEmail\":\"fixture-robot@fixture-project.iam.gserviceaccount.com\",\"source\":\"pod\"}",
+      "expected": {
+        "source": "pod",
+        "ids": {
+          "projectNumber": "123456789012",
+          "poolId": "fixture-pool",
+          "providerId": "fixture-oidc",
+          "serviceAccountEmail": "fixture-robot@fixture-project.iam.gserviceaccount.com"
+        }
+      }
+    },
+    {
+      "name": "Google STS with 123456789012-compute@developer.gserviceaccount.com",
+      "exchange": "google-sts",
+      "text": "{\"projectNumber\":\"123456789012\",\"poolId\":\"fixture-pool\",\"providerId\":\"fixture-oidc\",\"serviceAccountEmail\":\"123456789012-compute@developer.gserviceaccount.com\",\"source\":\"pod\"}",
+      "expected": {
+        "source": "pod",
+        "ids": {
+          "projectNumber": "123456789012",
+          "poolId": "fixture-pool",
+          "providerId": "fixture-oidc",
+          "serviceAccountEmail": "123456789012-compute@developer.gserviceaccount.com"
+        }
+      }
+    },
+    {
+      "name": "Google STS with fixture-project@appspot.gserviceaccount.com",
+      "exchange": "google-sts",
+      "text": "{\"projectNumber\":\"123456789012\",\"poolId\":\"fixture-pool\",\"providerId\":\"fixture-oidc\",\"serviceAccountEmail\":\"fixture-project@appspot.gserviceaccount.com\",\"source\":\"pod\"}",
+      "expected": {
+        "source": "pod",
+        "ids": {
+          "projectNumber": "123456789012",
+          "poolId": "fixture-pool",
+          "providerId": "fixture-oidc",
+          "serviceAccountEmail": "fixture-project@appspot.gserviceaccount.com"
+        }
+      }
+    },
+    {
+      "name": "Google STS rejects an invalid projectNumber",
+      "exchange": "google-sts",
+      "text": "{\"projectNumber\":\"123/4\",\"poolId\":\"fixture-pool\",\"providerId\":\"fixture-oidc\",\"source\":\"pod\"}",
+      "expected": {
+        "refused": "the workload identity principal's projectNumber is not valid"
+      }
+    },
+    {
+      "name": "Google STS rejects an invalid poolId",
+      "exchange": "google-sts",
+      "text": "{\"projectNumber\":\"123456789012\",\"poolId\":\"pool.id\",\"providerId\":\"fixture-oidc\",\"source\":\"pod\"}",
+      "expected": {
+        "refused": "the workload identity principal's poolId is not valid"
+      }
+    },
+    {
+      "name": "Google STS rejects an invalid providerId",
+      "exchange": "google-sts",
+      "text": "{\"projectNumber\":\"123456789012\",\"poolId\":\"fixture-pool\",\"providerId\":\"gcp-reserved\",\"source\":\"pod\"}",
+      "expected": {
+        "refused": "the workload identity principal's providerId is not valid"
+      }
+    },
+    {
+      "name": "Google STS rejects an invalid serviceAccountEmail",
+      "exchange": "google-sts",
+      "text": "{\"projectNumber\":\"123456789012\",\"poolId\":\"fixture-pool\",\"providerId\":\"fixture-oidc\",\"serviceAccountEmail\":\"fixture-robot@fixture-project.iam.gserviceaccount.com?query\",\"source\":\"pod\"}",
+      "expected": {
+        "refused": "the workload identity principal's serviceAccountEmail is not valid"
       }
     }
   ],
@@ -815,6 +979,619 @@
             "anthropic-version": "2023-06-01",
             "authorization": "Bearer entra-minted-6"
           }
+        }
+      ]
+    },
+    {
+      "name": "Bedrock: regional STS session signs the request, refreshes behind it and stops at the hard deadline",
+      "binding": "amazon-bedrock.converse",
+      "origin": "https://bedrock-runtime.us-east-1.amazonaws.com",
+      "tokenUrl": "https://sts.us-east-1.amazonaws.com/",
+      "singleUse": false,
+      "profile": {
+        "type": "aws-sigv4",
+        "service": "bedrock",
+        "accessKeyIdReference": "AWS_BEDROCK_ACCESS_KEY_ID",
+        "sessionTokenReference": "AWS_BEDROCK_SESSION_TOKEN",
+        "bearerTokenReference": "AWS_BEDROCK_API_KEY"
+      },
+      "principal": "{\"roleArn\":\"arn:aws:iam::000000000000:role/fixture\",\"source\":\"pod\"}",
+      "startMs": 1735689600000,
+      "tokenPrefix": "fixture-session",
+      "expiresIn": 3600,
+      "requestHeaders": {
+        "authorization": "caller",
+        "x-amz-security-token": "caller"
+      },
+      "steps": [
+        {
+          "advanceMs": 0,
+          "token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1",
+          "posts": [
+            {
+              "url": "https://sts.us-east-1.amazonaws.com/",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/xml"
+              },
+              "body": {
+                "Action": "AssumeRoleWithWebIdentity",
+                "Version": "2011-06-15",
+                "RoleArn": "arn:aws:iam::000000000000:role/fixture",
+                "RoleSessionName": "tokedex",
+                "WebIdentityToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+              },
+              "issuerStatus": 200,
+              "issuerBody": "<AssumeRoleWithWebIdentityResponse xmlns=\"https://sts.amazonaws.com/doc/2011-06-15/\"><AssumeRoleWithWebIdentityResult><Credentials><AccessKeyId>FIXTURE1</AccessKeyId><SecretAccessKey>fixture-secret</SecretAccessKey><SessionToken>fixture-session</SessionToken><Expiration>2025-01-01T01:00:00.000Z</Expiration></Credentials><SubjectFromWebIdentityToken>pod</SubjectFromWebIdentityToken></AssumeRoleWithWebIdentityResult><ResponseMetadata><RequestId>fixture</RequestId></ResponseMetadata></AssumeRoleWithWebIdentityResponse>"
+            }
+          ],
+          "exchange": null,
+          "sent": {
+            "x-amz-date": "20250101T000000Z",
+            "x-amz-security-token": "fixture-session",
+            "authorization": "AWS4-HMAC-SHA256 Credential=FIXTURE1/20250101/us-east-1/bedrock/aws4_request, SignedHeaders=host;x-amz-date;x-amz-security-token, Signature=754f930817c16e81ac32c0dc0748a8352a05095ff6da978b64ca7c1610feda28"
+          }
+        },
+        {
+          "advanceMs": 2370000,
+          "posts": [
+            {
+              "url": "https://sts.us-east-1.amazonaws.com/",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/xml"
+              },
+              "body": {
+                "Action": "AssumeRoleWithWebIdentity",
+                "Version": "2011-06-15",
+                "RoleArn": "arn:aws:iam::000000000000:role/fixture",
+                "RoleSessionName": "tokedex",
+                "WebIdentityToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+              },
+              "issuerStatus": 400,
+              "issuerBody": "<ErrorResponse><Error><Code>Throttling</Code><Message>private</Message></Error></ErrorResponse>"
+            }
+          ],
+          "exchange": null,
+          "sent": {
+            "x-amz-date": "20250101T003930Z",
+            "x-amz-security-token": "fixture-session",
+            "authorization": "AWS4-HMAC-SHA256 Credential=FIXTURE1/20250101/us-east-1/bedrock/aws4_request, SignedHeaders=host;x-amz-date;x-amz-security-token, Signature=903f90c06150c39d3bd0bc80208f6b4308e965399d979825fe81d59b05d230a5"
+          }
+        },
+        {
+          "advanceMs": 1200000,
+          "posts": [
+            {
+              "url": "https://sts.us-east-1.amazonaws.com/",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/xml"
+              },
+              "body": {
+                "Action": "AssumeRoleWithWebIdentity",
+                "Version": "2011-06-15",
+                "RoleArn": "arn:aws:iam::000000000000:role/fixture",
+                "RoleSessionName": "tokedex",
+                "WebIdentityToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+              },
+              "issuerStatus": 400,
+              "issuerBody": "<ErrorResponse><Error><Code>ThrottlingException</Code><Message>private</Message></Error></ErrorResponse>"
+            }
+          ],
+          "exchange": null,
+          "refused": "rate-limit"
+        },
+        {
+          "advanceMs": 5000,
+          "exchange": null,
+          "refused": "rate-limit"
+        },
+        {
+          "advanceMs": 5000,
+          "posts": [
+            {
+              "url": "https://sts.us-east-1.amazonaws.com/",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/xml"
+              },
+              "body": {
+                "Action": "AssumeRoleWithWebIdentity",
+                "Version": "2011-06-15",
+                "RoleArn": "arn:aws:iam::000000000000:role/fixture",
+                "RoleSessionName": "tokedex",
+                "WebIdentityToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+              },
+              "issuerStatus": 400,
+              "issuerBody": "<ErrorResponse><Error><Code>Throttling</Code><Message>private</Message></Error></ErrorResponse>"
+            }
+          ],
+          "exchange": null,
+          "refused": "rate-limit"
+        },
+        {
+          "advanceMs": 10000,
+          "posts": [
+            {
+              "url": "https://sts.us-east-1.amazonaws.com/",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/xml"
+              },
+              "body": {
+                "Action": "AssumeRoleWithWebIdentity",
+                "Version": "2011-06-15",
+                "RoleArn": "arn:aws:iam::000000000000:role/fixture",
+                "RoleSessionName": "tokedex",
+                "WebIdentityToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+              },
+              "issuerStatus": 400,
+              "issuerBody": "<ErrorResponse><Error><Code>IDPCommunicationError</Code><Message>private</Message></Error></ErrorResponse>"
+            }
+          ],
+          "exchange": null,
+          "refused": "service-unavailable"
+        },
+        {
+          "advanceMs": 10000,
+          "posts": [
+            {
+              "url": "https://sts.us-east-1.amazonaws.com/",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/xml"
+              },
+              "body": {
+                "Action": "AssumeRoleWithWebIdentity",
+                "Version": "2011-06-15",
+                "RoleArn": "arn:aws:iam::000000000000:role/fixture",
+                "RoleSessionName": "tokedex",
+                "WebIdentityToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+              },
+              "issuerStatus": 400,
+              "issuerBody": "<ErrorResponse><Error><Code>InvalidIdentityToken</Code><Message>private</Message></Error></ErrorResponse>"
+            }
+          ],
+          "exchange": null,
+          "refused": "service-unavailable"
+        },
+        {
+          "advanceMs": 10000,
+          "posts": [
+            {
+              "url": "https://sts.us-east-1.amazonaws.com/",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/xml"
+              },
+              "body": {
+                "Action": "AssumeRoleWithWebIdentity",
+                "Version": "2011-06-15",
+                "RoleArn": "arn:aws:iam::000000000000:role/fixture",
+                "RoleSessionName": "tokedex",
+                "WebIdentityToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+              },
+              "issuerStatus": 403,
+              "issuerBody": "<ErrorResponse><Error><Code>IDPRejectedClaim</Code><Message>private</Message></Error></ErrorResponse>"
+            }
+          ],
+          "exchange": null,
+          "refused": "credential-fault"
+        },
+        {
+          "advanceMs": 10000,
+          "posts": [
+            {
+              "url": "https://sts.us-east-1.amazonaws.com/",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/xml"
+              },
+              "body": {
+                "Action": "AssumeRoleWithWebIdentity",
+                "Version": "2011-06-15",
+                "RoleArn": "arn:aws:iam::000000000000:role/fixture",
+                "RoleSessionName": "tokedex",
+                "WebIdentityToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+              },
+              "issuerStatus": 429,
+              "issuerBody": "<ErrorResponse><Error><Code>InvalidIdentityToken</Code><Message>private</Message></Error></ErrorResponse>"
+            }
+          ],
+          "exchange": null,
+          "refused": "rate-limit"
+        },
+        {
+          "advanceMs": 10000,
+          "posts": [
+            {
+              "url": "https://sts.us-east-1.amazonaws.com/",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/xml"
+              },
+              "body": {
+                "Action": "AssumeRoleWithWebIdentity",
+                "Version": "2011-06-15",
+                "RoleArn": "arn:aws:iam::000000000000:role/fixture",
+                "RoleSessionName": "tokedex",
+                "WebIdentityToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+              },
+              "issuerStatus": 503,
+              "issuerBody": "<ErrorResponse><Error><Code>Throttling</Code><Message>private</Message></Error></ErrorResponse>"
+            }
+          ],
+          "exchange": null,
+          "refused": "service-unavailable"
+        },
+        {
+          "advanceMs": 10000,
+          "posts": [
+            {
+              "url": "https://sts.us-east-1.amazonaws.com/",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/xml"
+              },
+              "body": {
+                "Action": "AssumeRoleWithWebIdentity",
+                "Version": "2011-06-15",
+                "RoleArn": "arn:aws:iam::000000000000:role/fixture",
+                "RoleSessionName": "tokedex",
+                "WebIdentityToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+              },
+              "issuerStatus": 200,
+              "issuerBody": "<AssumeRoleWithWebIdentityResponse xmlns=\"https://sts.amazonaws.com/doc/2011-06-15/\"><AssumeRoleWithWebIdentityResult><Credentials><AccessKeyId>FIXTURE1</AccessKeyId><SecretAccessKey>fixture-secret</SecretAccessKey><SessionToken>fixture-session</SessionToken><Expiration>2025-01-01T01:00:00.000Z</Expiration></Credentials><SubjectFromWebIdentityToken>pod</SubjectFromWebIdentityToken></AssumeRoleWithWebIdentityResult><ResponseMetadata><RequestId>fixture</RequestId></ResponseMetadata></AssumeRoleWithWebIdentityResponse>"
+            }
+          ],
+          "exchange": null,
+          "refused": "malformed"
+        },
+        {
+          "advanceMs": 10000,
+          "posts": [
+            {
+              "url": "https://sts.us-east-1.amazonaws.com/",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/xml"
+              },
+              "body": {
+                "Action": "AssumeRoleWithWebIdentity",
+                "Version": "2011-06-15",
+                "RoleArn": "arn:aws:iam::000000000000:role/fixture",
+                "RoleSessionName": "tokedex",
+                "WebIdentityToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+              },
+              "issuerStatus": 200,
+              "issuerBody": "<AssumeRoleWithWebIdentityResponse xmlns=\"https://sts.amazonaws.com/doc/2011-06-15/\"><AssumeRoleWithWebIdentityResult><Credentials><AccessKeyId>FIXTURE1</AccessKeyId><SecretAccessKey>fixture-secret</SecretAccessKey><SessionToken>fixture-session</SessionToken><SessionToken>duplicate</SessionToken><Expiration>2025-01-01T03:00:00.000Z</Expiration></Credentials><SubjectFromWebIdentityToken>pod</SubjectFromWebIdentityToken></AssumeRoleWithWebIdentityResult><ResponseMetadata><RequestId>fixture</RequestId></ResponseMetadata></AssumeRoleWithWebIdentityResponse>"
+            }
+          ],
+          "exchange": null,
+          "refused": "malformed"
+        },
+        {
+          "advanceMs": 10000,
+          "posts": [
+            {
+              "url": "https://sts.us-east-1.amazonaws.com/",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/xml"
+              },
+              "body": {
+                "Action": "AssumeRoleWithWebIdentity",
+                "Version": "2011-06-15",
+                "RoleArn": "arn:aws:iam::000000000000:role/fixture",
+                "RoleSessionName": "tokedex",
+                "WebIdentityToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+              },
+              "issuerStatus": 200,
+              "issuerBody": "<AssumeRoleWithWebIdentityResponse xmlns=\"https://sts.amazonaws.com/doc/2011-06-15/\"><AssumeRoleWithWebIdentityResult><Credentials><AccessKeyId>FIXTURE1</AccessKeyId><SecretAccessKey>fixture-secret</SecretAccessKey><SessionToken>fixture-session</SessionToken></Credentials><SubjectFromWebIdentityToken>pod</SubjectFromWebIdentityToken></AssumeRoleWithWebIdentityResult><ResponseMetadata><RequestId>fixture</RequestId></ResponseMetadata></AssumeRoleWithWebIdentityResponse>"
+            }
+          ],
+          "exchange": null,
+          "refused": "malformed"
+        },
+        {
+          "advanceMs": 10000,
+          "posts": [
+            {
+              "url": "https://sts.us-east-1.amazonaws.com/",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/xml"
+              },
+              "body": {
+                "Action": "AssumeRoleWithWebIdentity",
+                "Version": "2011-06-15",
+                "RoleArn": "arn:aws:iam::000000000000:role/fixture",
+                "RoleSessionName": "tokedex",
+                "WebIdentityToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+              },
+              "issuerStatus": 200,
+              "issuerBody": "<!DOCTYPE x [<!ENTITY x \"fixture\">]><AssumeRoleWithWebIdentityResponse xmlns=\"https://sts.amazonaws.com/doc/2011-06-15/\"><AssumeRoleWithWebIdentityResult><Credentials><AccessKeyId>FIXTURE1</AccessKeyId><SecretAccessKey>fixture-secret</SecretAccessKey><SessionToken>fixture-session</SessionToken><Expiration>2025-01-01T03:00:00.000Z</Expiration></Credentials><SubjectFromWebIdentityToken>pod</SubjectFromWebIdentityToken></AssumeRoleWithWebIdentityResult><ResponseMetadata><RequestId>fixture</RequestId></ResponseMetadata></AssumeRoleWithWebIdentityResponse>"
+            }
+          ],
+          "exchange": null,
+          "refused": "malformed"
+        },
+        {
+          "advanceMs": 10000,
+          "posts": [
+            {
+              "url": "https://sts.us-east-1.amazonaws.com/",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/xml"
+              },
+              "body": {
+                "Action": "AssumeRoleWithWebIdentity",
+                "Version": "2011-06-15",
+                "RoleArn": "arn:aws:iam::000000000000:role/fixture",
+                "RoleSessionName": "tokedex",
+                "WebIdentityToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+              },
+              "issuerStatus": 200,
+              "issuerBody": "<AssumeRoleWithWebIdentityResponse xmlns=\"https://sts.amazonaws.com/doc/2011-06-15/\"><AssumeRoleWithWebIdentityResult><Credentials><AccessKeyId>FIXTURE1</AccessKeyId><SecretAccessKey>fixture-secret</SecretAccessKey><SessionToken>invalid&#10;header</SessionToken><Expiration>2025-01-01T03:00:00.000Z</Expiration></Credentials><SubjectFromWebIdentityToken>pod</SubjectFromWebIdentityToken></AssumeRoleWithWebIdentityResult><ResponseMetadata><RequestId>fixture</RequestId></ResponseMetadata></AssumeRoleWithWebIdentityResponse>"
+            }
+          ],
+          "exchange": null,
+          "refused": "malformed"
+        },
+        {
+          "advanceMs": 10000,
+          "posts": [
+            {
+              "url": "https://sts.us-east-1.amazonaws.com/",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/xml"
+              },
+              "body": {
+                "Action": "AssumeRoleWithWebIdentity",
+                "Version": "2011-06-15",
+                "RoleArn": "arn:aws:iam::000000000000:role/fixture",
+                "RoleSessionName": "tokedex",
+                "WebIdentityToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1"
+              },
+              "issuerStatus": 200,
+              "issuerBody": "<AssumeRoleWithWebIdentityResponse xmlns=\"https://sts.amazonaws.com/doc/2011-06-15/\"><AssumeRoleWithWebIdentityResult><Credentials><AccessKeyId>FIXTURE1</AccessKeyId><SecretAccessKey>fixture-secret</SecretAccessKey><SessionToken>fixture-session</SessionToken><Expiration>2025-02-30T03:00:00.000Z</Expiration></Credentials><SubjectFromWebIdentityToken>pod</SubjectFromWebIdentityToken></AssumeRoleWithWebIdentityResult><ResponseMetadata><RequestId>fixture</RequestId></ResponseMetadata></AssumeRoleWithWebIdentityResponse>"
+            }
+          ],
+          "exchange": null,
+          "refused": "malformed"
+        }
+      ]
+    },
+    {
+      "binding": "google.vertex",
+      "origin": "https://aiplatform.googleapis.com/v1/projects/fixture-project/locations/global",
+      "tokenUrl": "https://sts.googleapis.com/v1/token",
+      "singleUse": false,
+      "tokenPrefix": "google-",
+      "expiresIn": 3600,
+      "startMs": 1767225600000,
+      "profile": {
+        "type": "oauth2-jwt-bearer",
+        "header": "authorization",
+        "credentialFormat": "service-account-json.v1",
+        "tokenEndpoint": "https://oauth2.googleapis.com/token",
+        "scope": "https://www.googleapis.com/auth/cloud-platform",
+        "assertionLifetimeSeconds": 3600,
+        "refreshSkewSeconds": 300,
+        "exchangeTimeoutSeconds": 30
+      },
+      "requestHeaders": {
+        "authorization": "caller"
+      },
+      "name": "Vertex direct federation uses the canonical STS audience",
+      "principal": "{\"projectNumber\":\"123456789012\",\"poolId\":\"fixture-pool\",\"providerId\":\"fixture-oidc\",\"source\":\"pod\"}",
+      "steps": [
+        {
+          "advanceMs": 0,
+          "token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1",
+          "posts": [
+            {
+              "url": "https://sts.googleapis.com/v1/token",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/json"
+              },
+              "body": {
+                "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+                "audience": "//iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/fixture-pool/providers/fixture-oidc",
+                "scope": "https://www.googleapis.com/auth/cloud-platform",
+                "requested_token_type": "urn:ietf:params:oauth:token-type:access_token",
+                "subject_token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1",
+                "subject_token_type": "urn:ietf:params:oauth:token-type:jwt"
+              },
+              "issuerStatus": 200,
+              "issuerBody": "{\"access_token\":\"google-federated\",\"token_type\":\"Bearer\",\"expires_in\":3600}"
+            }
+          ],
+          "exchange": null,
+          "sent": {
+            "authorization": "Bearer google-federated"
+          }
+        }
+      ]
+    },
+    {
+      "binding": "google.vertex",
+      "origin": "https://aiplatform.googleapis.com/v1/projects/fixture-project/locations/global",
+      "tokenUrl": "https://sts.googleapis.com/v1/token",
+      "singleUse": false,
+      "tokenPrefix": "google-",
+      "expiresIn": 3600,
+      "startMs": 1767225600000,
+      "profile": {
+        "type": "oauth2-jwt-bearer",
+        "header": "authorization",
+        "credentialFormat": "service-account-json.v1",
+        "tokenEndpoint": "https://oauth2.googleapis.com/token",
+        "scope": "https://www.googleapis.com/auth/cloud-platform",
+        "assertionLifetimeSeconds": 3600,
+        "refreshSkewSeconds": 300,
+        "exchangeTimeoutSeconds": 30
+      },
+      "requestHeaders": {
+        "authorization": "caller"
+      },
+      "name": "Vertex sends only the impersonated bearer and refuses a failed renewal at its hard deadline",
+      "principal": "{\"projectNumber\":\"123456789012\",\"poolId\":\"fixture-pool\",\"providerId\":\"fixture-oidc\",\"serviceAccountEmail\":\"fixture-robot@fixture-project.iam.gserviceaccount.com\",\"source\":\"pod\"}",
+      "steps": [
+        {
+          "advanceMs": 0,
+          "token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1",
+          "posts": [
+            {
+              "url": "https://sts.googleapis.com/v1/token",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/json"
+              },
+              "body": {
+                "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+                "audience": "//iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/fixture-pool/providers/fixture-oidc",
+                "scope": "https://www.googleapis.com/auth/cloud-platform",
+                "requested_token_type": "urn:ietf:params:oauth:token-type:access_token",
+                "subject_token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1",
+                "subject_token_type": "urn:ietf:params:oauth:token-type:jwt"
+              },
+              "issuerStatus": 200,
+              "issuerBody": "{\"access_token\":\"google-federated\",\"token_type\":\"Bearer\",\"expires_in\":3600}"
+            },
+            {
+              "url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/fixture-robot%40fixture-project.iam.gserviceaccount.com:generateAccessToken",
+              "headers": {
+                "content-type": "application/json",
+                "accept": "application/json",
+                "authorization": "Bearer google-federated"
+              },
+              "body": {
+                "scope": [
+                  "https://www.googleapis.com/auth/cloud-platform"
+                ]
+              },
+              "issuerStatus": 200,
+              "issuerBody": "{\"accessToken\":\"google-impersonated\",\"expireTime\":\"2026-01-01T00:01:00.000123456Z\"}"
+            }
+          ],
+          "exchange": null,
+          "sent": {
+            "authorization": "Bearer google-impersonated"
+          }
+        },
+        {
+          "advanceMs": 15000,
+          "posts": [
+            {
+              "url": "https://sts.googleapis.com/v1/token",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/json"
+              },
+              "body": {
+                "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+                "audience": "//iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/fixture-pool/providers/fixture-oidc",
+                "scope": "https://www.googleapis.com/auth/cloud-platform",
+                "requested_token_type": "urn:ietf:params:oauth:token-type:access_token",
+                "subject_token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1",
+                "subject_token_type": "urn:ietf:params:oauth:token-type:jwt"
+              },
+              "issuerStatus": 200,
+              "issuerBody": "{\"access_token\":\"google-federated\",\"token_type\":\"Bearer\",\"expires_in\":3600}"
+            },
+            {
+              "url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/fixture-robot%40fixture-project.iam.gserviceaccount.com:generateAccessToken",
+              "headers": {
+                "content-type": "application/json",
+                "accept": "application/json",
+                "authorization": "Bearer google-federated"
+              },
+              "body": {
+                "scope": [
+                  "https://www.googleapis.com/auth/cloud-platform"
+                ]
+              },
+              "issuerStatus": 503,
+              "issuerBody": "{}"
+            }
+          ],
+          "exchange": null,
+          "sent": {
+            "authorization": "Bearer google-impersonated"
+          }
+        },
+        {
+          "advanceMs": 15000,
+          "posts": [
+            {
+              "url": "https://sts.googleapis.com/v1/token",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/json"
+              },
+              "body": {
+                "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+                "audience": "//iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/fixture-pool/providers/fixture-oidc",
+                "scope": "https://www.googleapis.com/auth/cloud-platform",
+                "requested_token_type": "urn:ietf:params:oauth:token-type:access_token",
+                "subject_token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1",
+                "subject_token_type": "urn:ietf:params:oauth:token-type:jwt"
+              },
+              "issuerStatus": 200,
+              "issuerBody": "{\"access_token\":\"google-federated\",\"token_type\":\"Bearer\",\"expires_in\":3600}"
+            },
+            {
+              "url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/fixture-robot%40fixture-project.iam.gserviceaccount.com:generateAccessToken",
+              "headers": {
+                "content-type": "application/json",
+                "accept": "application/json",
+                "authorization": "Bearer google-federated"
+              },
+              "body": {
+                "scope": [
+                  "https://www.googleapis.com/auth/cloud-platform"
+                ]
+              },
+              "issuerStatus": 403,
+              "issuerBody": "{\"error\":\"google-federated\"}"
+            }
+          ],
+          "exchange": null,
+          "refused": "credential-fault"
+        },
+        {
+          "advanceMs": 9000,
+          "exchange": null,
+          "refused": "credential-fault"
+        },
+        {
+          "advanceMs": 1000,
+          "posts": [
+            {
+              "url": "https://sts.googleapis.com/v1/token",
+              "headers": {
+                "content-type": "application/x-www-form-urlencoded",
+                "accept": "application/json"
+              },
+              "body": {
+                "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+                "audience": "//iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/fixture-pool/providers/fixture-oidc",
+                "scope": "https://www.googleapis.com/auth/cloud-platform",
+                "requested_token_type": "urn:ietf:params:oauth:token-type:access_token",
+                "subject_token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwb2QifQ.synthetic-signature-1",
+                "subject_token_type": "urn:ietf:params:oauth:token-type:jwt"
+              },
+              "issuerStatus": 429,
+              "issuerBody": "{}"
+            }
+          ],
+          "exchange": null,
+          "refused": "rate-limit"
         }
       ]
     }

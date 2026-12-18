@@ -4,9 +4,8 @@
   "source": "Chat and Messages stop sequences never reach a Responses member, whose answer is cut at the first one > messages best_effort create",
   "authority": "differential-emulated-stop",
   "credentials": {
-    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-offline-fixture-key",
-    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
-    "AWS_BEDROCK_REGION": "us-east-1"
+    "AZURE_API_KEY": "obvious-offline-fixture-key",
+    "AZURE_RESOURCE_NAME": "fixture-tenant"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"
@@ -15,7 +14,7 @@
     {
       "operation": "messages.create",
       "body": {
-        "model": "amazon/ergo-1.0",
+        "model": "openai/gpt-5-codex",
         "messages": [
           {
             "role": "user",
@@ -39,7 +38,7 @@
         "object": "response",
         "id": "resp_fixture",
         "created_at": 1,
-        "model": "global.amazon.ergo-1.0",
+        "model": "gpt-5-codex",
         "status": "completed",
         "output": [
           {

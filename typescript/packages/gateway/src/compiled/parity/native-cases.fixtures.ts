@@ -126,6 +126,23 @@ export function nativeCases({ cells }: NativeData): any[] {
         input: request(cell, streaming), cell, fixtures: [fixture], accepted: true });
     }
   }
+  // A Messages host stream whose message_delta leaves out the null stop_sequence (a message_start without it
+  // is the host fact streamsMessageStartWithoutStopFields, covered by the catalogue cases), starts thinking with an empty signature
+  // and sends no signature_delta, reports usage in full in message_delta, and ends with a data: [DONE] trailer.
+  for (const cell of cells.filter((cell: any) => cell.name === 'messages')) {
+    const fixture = nativeFixture(cell, true);
+    const thinking = [
+      frame({ type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } }, true),
+      frame({ type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'Planning the reply.' } }, true),
+      frame({ type: 'content_block_stop', index: 0 }, true),
+    ].join('');
+    fixture.text = `${fixture.text.replaceAll('"index":0', '"index":1').replace('event: content_block_start', `${thinking}event: content_block_start`)
+      .replace('"stop_reason":"end_turn","stop_sequence":null}', '"stop_reason":"end_turn"}')
+      .replace('"usage":{"output_tokens":2}', '"usage":{"input_tokens":3,"output_tokens":2,"output_tokens_details":{"thinking_tokens":1}}')}data: [DONE]\n\n`;
+    cases.push({ name: `${cell.clientDialect} over Messages stream without null stop sequences`,
+      operation: `native.${nativeResources[cell.clientDialect]}.stream`,
+      input: request(cell, true), cell, fixtures: [fixture], accepted: true });
+  }
   for (const cell of cells.filter((cell: any) => cell.name !== 'fallback' && cell.clientDialect === 'openai.responses')) {
     for (const streaming of [false, true]) {
       const operation = `native.responses.${streaming ? 'stream' : 'create'}`;

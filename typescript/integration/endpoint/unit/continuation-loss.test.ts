@@ -103,7 +103,8 @@ test("the continuation loss single-deployment control addresses actual reviewed 
 
 test("a host joining a thinking-state model's Groups moves its cells to the next single-credential model", () => {
   // An invented catalogue: three Claude-like models on the three client
-  // dialects, each on one Anthropic credential, and a non-Anthropic model.
+  // dialects, each on one Anthropic credential, one served only on a cloud
+  // host, and one without signed state.
   const groups = (model: string, deploymentIds: readonly string[]) =>
     ["openai.chat-completions", "openai.responses", "anthropic.messages"].map(
       (clientDialectId) => ({
@@ -116,14 +117,20 @@ test("a host joining a thinking-state model's Groups moves its cells to the next
         capabilities: ["reasoning.control", "reasoning.signed-state"],
       }),
     );
-  const deployment = (deploymentId: string, reference: string) => ({
+  const deployment = (
+    deploymentId: string,
+    reference: string,
+    providerId = "anthropic",
+  ) => ({
     deploymentId,
+    providerId,
     providerTenantId: reference.toLowerCase(),
     credentialResolverRef: { kind: "environment", reference },
   });
   const authority = (joined: boolean): ContinuationLossStateAuthority => ({
     deploymentGroups: [
       ...groups("fixture/a", joined ? ["a", "a-cloud"] : ["a"]),
+      ...groups("fixture/a-fast", ["a-fast"]),
       ...groups("fixture/b", ["b"]),
       ...groups("fixture/c", ["c"]),
       ...groups("fixture/unsigned", ["u"]).map((group) => ({
@@ -133,7 +140,8 @@ test("a host joining a thinking-state model's Groups moves its cells to the next
     ],
     deployments: [
       deployment("a", "FIXTURE_KEY"),
-      deployment("a-cloud", "FIXTURE_CLOUD_KEY"),
+      deployment("a-cloud", "FIXTURE_CLOUD_KEY", "fixture-cloud"),
+      deployment("a-fast", "FIXTURE_CLOUD_KEY", "fixture-cloud"),
       deployment("b", "FIXTURE_KEY"),
       deployment("c", "FIXTURE_KEY"),
       deployment("u", "FIXTURE_KEY"),

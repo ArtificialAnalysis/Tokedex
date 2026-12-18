@@ -193,6 +193,16 @@ function isBlankTextBlock(block: unknown): boolean {
 }
 
 function assistantBlocks(item: InputItem, path: string, origin: MessagesThinkingOrigin): unknown[] {
+  if (item.type === 'web_search_call') {
+    const pair = item.extensions?.['anthropic.messages'];
+    if (pair !== undefined) {
+      const call = object(pair['call'], path);
+      const result = object(pair['result'], path);
+      if (call['type'] === 'server_tool_use' && call['name'] === 'web_search' && call['id'] === item.id
+        && result['type'] === 'web_search_tool_result' && result['tool_use_id'] === item.id) return [call, result];
+    }
+    throw new FidelityError([{ path, feature: 'missing native web search result', fidelity: 'unsupported' }]);
+  }
   if (item.type === 'message' && item.role === 'assistant') {
     if (item.name !== undefined) throw new FidelityError([{ path, feature: 'named assistant message', fidelity: 'unsupported' }]);
     const content = typeof item.content === 'string' ? [{ type: 'output_text' as const, text: item.content, annotations: [] }] : item.content;
@@ -887,16 +897,6 @@ export const ANTHROPIC_MANUAL_THINKING_CONSTRAINTS = [
 // code the Chat hosts use for the same loss, so one disclosure names it.
 const IGNORED_WIRE_CONTROLS = [
   {
-    capability: 'toolChoice', signal: 'tools.named_choice_ignored', code: 'provider.degradation.tools.named_choice_unhonoured',
-    path: '$.toolChoice', feature: 'a named tool choice',
-    requested: (request: CanonicalResponseRequest) => typeof request.toolChoice === 'object' && request.toolChoice?.type === 'function',
-  },
-  {
-    capability: 'toolChoice', signal: 'tools.required_choice_ignored', code: 'provider.degradation.tools.required_choice_unhonoured',
-    path: '$.toolChoice', feature: 'a required tool choice',
-    requested: (request: CanonicalResponseRequest) => request.toolChoice === 'required',
-  },
-  {
     capability: 'parallelToolUse', signal: 'tools.parallel_false_ignored', code: 'provider.degradation.tools.parallel_false_unhonoured',
     path: '$.parallelToolCalls', feature: 'disabled parallel tool use',
     requested: (request: CanonicalResponseRequest) => request.parallelToolCalls === false && (request.tools?.length ?? 0) > 0,
@@ -908,9 +908,17 @@ const IGNORED_WIRE_CONTROLS = [
   },
 ] as const;
 
-/** A choice the Messages wire sends as `any` (required) or `tool` (named). */
+/**
+ * A choice the Messages wire sends as `any` (required) or `tool` (named): the
+ * canonical choice, or one a native carrier merges into the body when the
+ * canonical choice is absent.
+ */
 function forcedToolChoice(request: CanonicalResponseRequest): boolean {
-  return request.toolChoice === 'required' || (typeof request.toolChoice === 'object' && request.toolChoice !== null);
+  if (request.toolChoice === 'required' || (typeof request.toolChoice === 'object' && request.toolChoice !== null)) return true;
+  return [extensionRecord(request), request.providerOptions?.other?.['anthropic']].some((carrier) => {
+    const native = extensionObject(carrier?.['toolChoice'] ?? carrier?.['tool_choice']);
+    return native?.['type'] === 'any' || native?.['type'] === 'tool';
+  });
 }
 
 function ignoredWireControls(request: CanonicalResponseRequest, wire: AnthropicMessagesWire | undefined) {
@@ -1104,11 +1112,13 @@ export function analyzeAnthropicRequest(
     });
   }
   const toolChoiceSupport = messagesWire?.toolChoice;
-  if ((toolChoiceSupport === 'refused' || toolChoiceSupport === 'unsupported') && forcedToolChoice(request)) issues.push({
+  if (toolChoiceSupport !== undefined && forcedToolChoice(request)) issues.push({
     path: '$.toolChoice', feature: 'a forced tool choice', fidelity: 'unsupported',
     reason: toolChoiceSupport === 'refused'
       ? `"${request.model}" refuses a tool choice of type tool or any; only auto and none can be sent.`
-      : 'The reviewed Messages contract does not support a required or named tool choice.',
+      : toolChoiceSupport === 'ignored'
+        ? `"${request.model}" takes a tool choice of type tool or any but does not honour it, so it could answer in text instead of making the call.`
+        : 'The reviewed Messages contract does not support a required or named tool choice.',
   });
   const ignoredControls = ignoredWireControls(request, messagesWire);
   for (const control of ignoredControls) issues.push({
@@ -1298,7 +1308,7 @@ export function decodeAnthropicResponse(raw: unknown, context: ProviderIngressCo
   const providerResponseId = typeof value['id'] === 'string' ? value['id'] : '';
   const id = context.publicResponseIdFor({ inputIndex: 0, candidateIndex: 0 }, providerResponseId || undefined);
   const assistantMessageId = createCanonicalIdGenerator().next('message');
-  const searches = options.translateWebSearch ? new AnthropicSearches() : undefined;
+  const searches = options.translateWebSearch ? new AnthropicSearches('provider', options.retainSearch) : undefined;
   const output: OutputItem[] = [];
   let answer: OutputContentPart[] | undefined;
   if (Array.isArray(value['content'])) value['content'].forEach((entry, index) => {
@@ -1352,6 +1362,8 @@ export interface AnthropicStreamDecoder {
 interface AnthropicDecoderOptions {
   /** Convert paired native search blocks only for an admitted translation. */
   readonly translateWebSearch?: boolean;
+  /** The compiled host protects the original pair before publishing the action. */
+  readonly retainSearch?: boolean;
 }
 
 export interface AnthropicStreamDecoderOptions extends AnthropicDecoderOptions {
@@ -1364,7 +1376,7 @@ export interface AnthropicStreamDecoderOptions extends AnthropicDecoderOptions {
 export function createAnthropicStreamDecoder(context: ProviderIngressContext, origin: MessagesThinkingOrigin = 'anthropic', options: AnthropicStreamDecoderOptions = {}): AnthropicStreamDecoder {
   const accumulator = new CanonicalStreamAccumulator();
   const blocks = new Map<number, BlockState>();
-  const searches = options.translateWebSearch ? new AnthropicSearches() : undefined;
+  const searches = options.translateWebSearch ? new AnthropicSearches('provider', options.retainSearch) : undefined;
   let searchInput: { block: Record<string, unknown>; json: string } | undefined;
   const activeBlocks = new Set<number>();
   let sequenceNumber = 0;

@@ -12,7 +12,7 @@
           "x-tokedex-fidelity-policy": "strict"
         },
         "body": {
-          "model": "qwen/qwen4-35b-a3b",
+          "model": "z-ai/glm-5.4",
           "messages": [
             {
               "role": "user",
@@ -54,9 +54,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://dashscope-intl.aliyuncs.com/apps/anthropic/v1/messages/count_tokens",
+      "url": "https://fixture-tenant.cloud.databricks.com/ai-gateway/anthropic/v1/messages/count_tokens",
       "body": {
-        "model": "qwen4-35b-a3b",
+        "model": "system.ai.glm-5-4",
         "messages": [
           {
             "role": "user",
@@ -79,7 +79,7 @@
               "additionalProperties": false
             }
           },
-          "effort": "xhigh"
+          "effort": "max"
         }
       },
       "headers": {
@@ -115,5 +115,5 @@
       "input_tokens": 17
     }
   },
-  "caseDigest": "029ef9cae347327ecb950f4d23ef0f98fe145b18f6d58101d3ab2e2beef3e2df"
+  "caseDigest": "2737c7f78a8c014204884b8e7344757b2e991dc42366ad47ea3afa31cd753708"
 }

@@ -1442,6 +1442,25 @@ const root = namespace(commandName, 'manage your Tokedex gateway', [
       field('preview', 'write-preview|null', 'Preview of a request that is not sent, unchecked by the gateway; null after execution'),
     ] },
   }),
+  namespace('gateway', 'Run a single local gateway', [
+    command('gateway run', 'Start the gateway and dashboard in the foreground', [
+      option('docker', 'Use the matching published Docker image with a persistent volume', 'boolean'),
+    ], {
+      description: 'Start on loopback (default port 4000). Node installs the matching runtime with npm on first use. Docker runs only with --docker. Neither mode loads .env or prints the master key. Stop with Ctrl+C. Use --dry-run to preview without installing or launching. JSON output is available for previews only.',
+      environment: [{ name: 'HOME', description: 'Home directory for the Node runtime cache and gateway state' }],
+      examples: [
+        { command: `${commandName} gateway run`, description: 'Run with Node and reuse ~/.tokedex' },
+        { command: `${commandName} gateway run --docker`, description: 'Run with Docker and reuse the tokedex-gateway-data volume' },
+      ],
+      related: ['auth login --help', 'doctor --help'],
+      operation: { id: 'gateway.run', effect: 'write', target: 'framework', availability: 'implemented', http: noHttp },
+      output: { version: 1, fields: [
+        field('runtime', 'string', 'Selected runtime, node or docker'),
+        field('version', 'string', 'Exact release matching this CLI'),
+        field('state', 'string', 'Default state directory or volume name'),
+      ] },
+    }),
+  ], { description: 'Start a local gateway without a source checkout.', environment: [] }),
   command('doctor', 'Check connection, auth, release, catalogue and backend information', [], {
     operation: { id: 'doctor', effect: 'read', target: 'http', availability: 'implemented',
       http: fixedHttp('GET /healthz', 'GET /control/v1/me', 'GET /control/v1/release') },

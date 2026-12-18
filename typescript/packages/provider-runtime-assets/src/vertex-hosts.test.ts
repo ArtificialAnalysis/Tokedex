@@ -2,11 +2,12 @@ import { validateFixtureCompiled as validateCompiledProviderConfiguration, compi
 import { createUpstreamCapabilityAuthority, CatalogueArtifactSchema, projectUpstreamCapabilities } from '@tokedex/provider-configuration';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { RouterError } from '@tokedex/core';
 import { createInMemoryContinuationLeaseStore, createInvocationSecretRegistry, FidelityError, type CanonicalResponseRequest, type ModelStreamEvent, type IngressRequestContext } from '@tokedex/core/ir';
 import { decodeCanonicalResponsesRequest, encodeCanonicalResponsesResponse } from '@tokedex/codecs/responses';
 import { decodeCompiledAnthropicRequest } from '@tokedex/codecs/anthropic';
 import { decodeCompiledGoogleGenerateContentRequest, encodeCompiledGoogleGenerateContentResponse } from '@tokedex/codecs/google';
-import { createRequestAuthorizerRegistry } from '@tokedex/core/provider-utils';
+import { createRequestAuthorizerRegistry, createWorkloadIdentityMinter } from '@tokedex/core/provider-utils';
 import { providerFileUrlOwner } from '@tokedex/codecs/internal/input-modalities';
 import { createEngine, type CompiledAuthenticationResolver } from '@tokedex/engine';
 import { contentDigest, sealArtifact } from '@tokedex/provider-configuration/artifact-digests';
@@ -18,7 +19,7 @@ import {
   getProjectionContractRegistrySnapshot,
   getRoutingStrategyRegistrySnapshot,
 } from './compiled-authority.js';
-import { exchangeBindingCredentials, installTrustedAdapters, resolveAuthProfile } from './trusted-adapters.js';
+import { exchangeBindingCredentials, installTrustedAdapters, resolveAuthProfile, workloadIdentityOf } from './trusted-adapters.js';
 import { createTrustedGatewayProjectionRegistry, createTrustedGatewayRoutingStrategyRegistry } from './trusted-composition.js';
 
 // Vertex's three reviewed rows through the real trusted composition, an invented
@@ -53,6 +54,7 @@ const FAMILY = {
 
 interface Options {
   readonly family: Family;
+  readonly federated?: boolean;
   readonly template?: 0 | 1;
   readonly origin?: string;
   readonly slots?: unknown;
@@ -63,7 +65,7 @@ interface Options {
   readonly providerTenantId?: string;
   readonly credential?: string;
   readonly slotRefs?: Readonly<Record<string, string>>;
-  readonly token?: 'issued' | 'redirect' | 'refused';
+  readonly token?: 'issued' | 'redirect' | 'refused' | 403 | 429 | 503;
   /** The environment slots and the key are read from; every value set unless replaced. */
   readonly env?: Readonly<Record<string, string>>;
   readonly behaviors?: readonly string[];
@@ -203,16 +205,27 @@ function serve(options: Options) {
   const sent: { url: string; headers: Headers; body: string; redirect: RequestRedirect | undefined }[] = [];
   const tokenFetch: typeof fetch = async (request, init) => {
     counts.exchanges += 1;
-    exchanges.push({ url: String(request instanceof Request ? request.url : request), redirect: init?.redirect, assertion: new URLSearchParams(String(init?.body)).get('assertion') ?? '' });
+    exchanges.push({ url: String(request instanceof Request ? request.url : request), redirect: init?.redirect, assertion: new URLSearchParams(String(init?.body)).get(options.federated ? 'subject_token' : 'assertion') ?? '' });
     if (options.token === 'redirect') return new Response(null, { status: 307, headers: { location: 'https://token.example.invalid/elsewhere' } });
+    if (typeof options.token === 'number') return Response.json({ error: 'fixture-assertion' }, { status: options.token });
     if (options.token === 'refused') return Response.json({ error: 'invalid_grant', error_description: `bad assertion ${exchanges.at(-1)!.assertion}` }, { status: 400 });
     return Response.json({ access_token: ACCESS_TOKEN, expires_in: 3600, token_type: 'Bearer' });
   };
-  const registry = createRequestAuthorizerRegistry({ kinds: ['static-header', 'oauth2-jwt-bearer'], fetch: tokenFetch, now: () => Date.UTC(2026, 0, 2, 3, 4, 5) });
+  const workloadIdentity = createWorkloadIdentityMinter({ fetch: tokenFetch, sources: {
+    bound: (source, binding) => source === 'pod' && binding === 'VERTEX_WORKLOAD_IDENTITY',
+    read: async () => 'fixture-assertion',
+  } });
+  const registry = createRequestAuthorizerRegistry({ kinds: ['static-header', 'oauth2-jwt-bearer'], fetch: tokenFetch, workloadIdentity, now: () => Date.UTC(2026, 0, 2, 3, 4, 5) });
   const authentication: CompiledAuthenticationResolver = {
     resolve: (identity, op) => registry.authorizer(resolveAuthProfile(op) as never,
       { tenantId: 'production', providerTenantId: identity.deployment.providerTenantId, reference: identity.deployment.credentialResolverRef.reference },
-      { candidateId: 'fixture', read: () => { counts.reads += 1; counts.keyReads += 1; return env[identity.deployment.credentialResolverRef.reference] ?? ''; }, readCompanion: () => undefined }),
+      { candidateId: 'fixture', read: () => { counts.reads += 1; counts.keyReads += 1; if (options.federated) throw new Error('unexpected key read'); return env[identity.deployment.credentialResolverRef.reference] ?? ''; },
+        readCompanion: (name) => {
+          counts.reads += 1;
+          return options.federated && name === 'VERTEX_WORKLOAD_IDENTITY'
+            ? JSON.stringify({ source: 'pod', projectNumber: '12345', poolId: 'pool', providerId: 'issuer' }) : undefined;
+        } },
+      workloadIdentityOf(identity.deployment)),
     isReady: () => true,
   };
   const compile = () => compileProviderConfiguration({
@@ -326,6 +339,14 @@ for (const family of ['gemini', 'claude', 'chat'] as const) {
   for (const template of [0, 1] as const) {
     const where = template === 0 ? 'regional' : 'global';
     const origin = template === 0 ? REGIONAL : GLOBAL;
+    test(`${family} on Vertex, ${where}: workload identity replaces the service-account key`, async () => {
+      const served = serve({ family, template, federated: true });
+      await served.respond();
+      assert.deepEqual(served.exchanges, [{ url: 'https://sts.googleapis.com/v1/token', redirect: 'manual', assertion: 'fixture-assertion' }]);
+      assert.equal(served.counts.keyReads, 0);
+      assert.deepEqual(served.sent.map((call) => [call.url, call.headers.get('authorization')]),
+        [[`${origin}${EXPECTED_URL[family].buffered}`, `Bearer ${ACCESS_TOKEN}`]]);
+    });
     test(`${family} on Vertex, ${where}: buffered, through the reviewed token exchange`, async () => {
       const served = serve({ family, template });
       const result = await served.respond();
@@ -399,7 +420,7 @@ for (const family of ['gemini', 'claude', 'chat'] as const) {
   ];
   for (const [name, change] of refusals) {
     test(`${family} on Vertex refuses ${name} before any read, exchange or send`, async () => {
-      const served = serve({ family, ...change });
+      const served = serve({ family, federated: true, ...change });
       // Refused by the trusted binding at admission, not by a later failure.
       await assert.rejects(served.respond(), /outside this trusted binding|bindings are not admitted/u);
       assert.deepEqual([served.counts.reads, served.counts.exchanges, served.sent.length], [0, 0, 0]);
@@ -432,9 +453,19 @@ for (const family of ['gemini', 'claude', 'chat'] as const) {
   });
 }
 
+test('a Vertex identity never mints on another provider or an unreviewed template', () => {
+  for (const { host } of Object.values(FAMILY)) {
+    const deployment = { providerId: host.providerId, trustedImplementationId: host.implementationId };
+    for (const { origin } of host.templates) {
+      assert.equal(workloadIdentityOf({ ...deployment, providerId: 'google', providerApiOrigin: origin }), undefined);
+      assert.equal(workloadIdentityOf({ ...deployment, providerApiOrigin: origin.replace('.googleapis.com', '.example.invalid') }), undefined);
+    }
+  }
+});
+
 test('the service-account key is reserved to the two Vertex rows and is never a pool entry', () => {
   // Beside the Vertex key, only the workload identity principals are exchanged.
-  assert.deepEqual(exchangeBindingCredentials(), [VERTEX_GENERATE_CONTENT_HOST.credential, 'OPENAI_WORKLOAD_IDENTITY', 'ANTHROPIC_WORKLOAD_IDENTITY', 'AZURE_WORKLOAD_IDENTITY']);
+  assert.deepEqual(exchangeBindingCredentials(), [VERTEX_GENERATE_CONTENT_HOST.credential, 'OPENAI_WORKLOAD_IDENTITY', 'ANTHROPIC_WORKLOAD_IDENTITY', 'VERTEX_WORKLOAD_IDENTITY', 'AZURE_WORKLOAD_IDENTITY', 'AWS_BEDROCK_WORKLOAD_IDENTITY']);
   assert.equal(VERTEX_MESSAGES_HOST.credential, VERTEX_GENERATE_CONTENT_HOST.credential);
   assert.equal(VERTEX_CHAT_HOST.credential, VERTEX_GENERATE_CONTENT_HOST.credential);
 });
@@ -642,4 +673,16 @@ test('claude on Vertex, native lane: the same history without thinking is sent',
     { role: 'user', content: 'Find it.' }, { role: 'assistant', content: [{ type: 'text', text: 'Here it is.' }] }, { role: 'user', content: 'Again.' },
   ] }));
   assert.equal(served.sent.length, 1);
+});
+
+test('partner Chat on Vertex preserves issuer failures before buffered and streamed dispatch', async () => {
+  for (const [status, expected] of [[403, 'Authentication'], [429, 'RateLimit'], [503, 'ServiceUnavailable']] as const) {
+    const served = serve({ family: 'chat', federated: true, token: status });
+    for (const call of [() => served.respond(), () => served.stream()]) {
+      await assert.rejects(call(), (error) => error instanceof RouterError && error.data.kind === 'Provider'
+        && error.data.subkind === expected && (error.data.credentialFault === true) === (status === 403)
+        && !JSON.stringify(error).includes('fixture-assertion'));
+    }
+    assert.deepEqual([served.counts.exchanges, served.counts.keyReads, served.sent.length], [1, 0, 0]);
+  }
 });

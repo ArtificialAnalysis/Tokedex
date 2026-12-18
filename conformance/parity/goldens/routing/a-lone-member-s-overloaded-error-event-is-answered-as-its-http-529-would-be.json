@@ -43,9 +43,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://inference.verda.com/v1/messages",
+      "url": "https://inference.makora.com/v1/messages",
       "body": {
-        "model": "glm-5-4",
+        "model": "Qwen/Qwen4-35B-A3B",
         "messages": [
           {
             "role": "user",
@@ -53,7 +53,10 @@
           }
         ],
         "max_tokens": 64,
-        "stream": true
+        "stream": true,
+        "output_config": {
+          "effort": "xhigh"
+        }
       },
       "headers": {
         "content-type": "application/json"
@@ -74,5 +77,5 @@
       "message": "upstream unavailable"
     }
   },
-  "caseDigest": "6c6a56d3b628f7823e5e5a6fa25b0e8756988423c3fec4722af83a9e10b7599c"
+  "caseDigest": "4f6479de65503416add8f3f0069a4f30b0c04d6229ec732c1310b92b2c1641d0"
 }

@@ -3,6 +3,104 @@
   "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
   "provider": "mistral",
   "responses": {
+    "mistral-5-0-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": [
+                {
+                  "thinking": [
+                    {
+                      "text": "I need respond to latest user asks summary no tools. Should consider prior task: user originally instructed exec exactly once and after output call finish. I did exec once output. Then user interrupts with compaction summary request, no tools. I'll provide concise summary plain prose, include task overview etc. Should mention next step call finish with AA_MATRIX_TOOL_731 reason empty paths, but latest says do not use tools for summary; after summary perhaps continuation will finish. I must not call finish now because user explicitly no tools and summarization fail. I'll respond summary only. Should be accurate: main goal execute printf once, then finish. Progress exec_command called exactly once with cmd printf AA_MATRIX_TOOL_731, output AA_MATRIX_TOOL_731. No files created/modified. Current state command verified output; finish not yet called due to summary request. Next steps call functions.finish with reason containing AA_MATRIX_TOOL_731 and paths [] when tool use resumes. Important constraints: exactly one exec_command, no additional exec; finish must be last step; huge context filler harmless no action; no files. Perhaps mention original user requested retain filler until native compaction occurs; now compaction happening. Could say filler requires no processing. Should have concise comprehensive with numbered headings perhaps plain prose text only means no tools, can use numbered list? \"plain prose text only\" likely can structure paragraphs. I should produce summary with five labeled sections perhaps acceptable. No tool call. Ensure not accidentally call finish. Respond only summary.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "text": "Task Overview: The original task was to run `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`, read its output, and then call `finish` with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array.\n\nProgress Made: `exec_command` was called exactly once with the required command. It returned `AA_MATRIX_TOOL_731`. No files were created or modified, and no functions or classes were implemented.\n\nCurrent State: The command has run successfully and its output has been verified. The required `finish` call has not yet been made because the user subsequently requested this summary without tool calls.\n\nNext Steps: When tool use resumes, call `finish` as the final step with a reason containing `AA_MATRIX_TOOL_731` and `paths: []`. Do not run `exec_command` again.\n\nImportant Context: The command changes no files, so the paths array must remain empty. The extensive repeated `context-filler-731` text was harmless filler and requires no action. The latest summary request explicitly prohibited tool calls for this response only.",
+                  "type": "text"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_324a5074841a4970",
+        "model": "mistral-5-0-flash",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
+    "mistral-5-0-nano": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "message": {
+              "content": [
+                {
+                  "thinking": [
+                    {
+                      "text": "I need respond to summary request, no tools. Should include task overview etc concise. I already used exec once and output. Next finish tool with reason token empty paths. User now asks summary instead? Should comply latest user, no tools. Should summarize conversation. Important exact instructions. I should not call finish now because user says no tools. I'll produce concise summary. Should mention huge filler retained until native compaction? The summary itself perhaps should preserve critical details. Task: Use exec_command exactly once with printf AA_MATRIX_TOOL_731. After reading output call finish with AA_MATRIX_TOOL_731 reason empty paths because no files. Retain harmless filler until native compaction occurs: context-filler-731 repeated. Progress: exec called exactly once cmd printf AA_MATRIX_TOOL_731 output AA_MATRIX_TOOL_731. No files created modified. Current state command completed and verified output; only remaining finish. Next steps call functions.finish reason \"AA_MATRIX_TOOL_731\", paths [] and then final response if needed. Important constraints exactly one exec (do not call again), no user interaction, finish last step, no file paths. filler enormous repeated context-filler-731 no semantic task; can be omitted from summary? User specifically wants summary important info. Mention original prompt contains large harmless repeated filler and instruction to retain until native compaction; not necessary to reproduce. Should be concise comprehensive. No tools. Ensure not claim finish done. Could format headings. Perhaps note summary request is meta and no tools. Should I include all sections as requested. I'll craft ~200 words.",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "thinking"
+                },
+                {
+                  "text": "## 1. Task Overview\nExecute `printf AA_MATRIX_TOOL_731` exactly once using `exec_command`, read its output, then call `finish` with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array.\n\n## 2. Progress Made\n- Called `exec_command` exactly once with:\n  ```json\n  {\"cmd\":\"printf AA_MATRIX_TOOL_731\"}\n  ```\n- Tool output was:\n  ```text\n  AA_MATRIX_TOOL_731\n  ```\n- No files were created or modified.\n\n## 3. Current State\nThe required command has completed successfully and its expected output has been verified. The command changes no files.\n\n## 4. Next Steps\nCall `functions.finish` as the final tool step with:\n```json\n{\n  \"reason\": \"AA_MATRIX_TOOL_731\",\n  \"paths\": []\n}\n```\n\n## 5. Important Context\n- Do **not** call `exec_command` again; the single allowed invocation has already been used.\n- The `paths` array must remain empty because no files were changed.\n- The original prompt contained extensive harmless repeated `context-filler-731` text, to be retained until native compaction; it adds no further task requirements.",
+                  "type": "text"
+                }
+              ],
+              "role": "assistant",
+              "tool_calls": null
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_83facfea614cb001",
+        "model": "mistral-5-0-nano",
+        "object": "chat.completion",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "service_tier": "standard",
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
     "mistral-large-4-0": {
       "body": {
         "choices": [
@@ -23,14 +121,20 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "service_tier": "standard",
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "mistral-small-2603": {
@@ -73,14 +177,20 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "service_tier": "standard",
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "high" },
+      "request_parameters": {
+        "reasoning_effort": "high"
+      },
       "status": 200
     }
   },

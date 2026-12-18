@@ -6,21 +6,27 @@ This image supports `linux/amd64` and `linux/arm64`. Docker selects the architec
 
 ## Quick start
 
-With Docker installed, start the gateway with one command. Replace the example master key with your own key of at least 32 characters.
+For a new installation, run the published image in the foreground on your machine. You only need Docker.
+
+If you already use the `tokedex-data` volume, keep your original volume name and master key. The command below uses a separate volume. See [Upgrades](https://tokedex.artificialanalysis.ai/gateway/upgrades) before changing versions.
 
 ```sh
-docker run -d \
-  --name tokedex-gateway \
-  --restart unless-stopped \
+docker run --rm --name tokedex-gateway \
   -p 127.0.0.1:4000:4000 \
-  -e TOKEDEX_MASTER_KEY=example-master-key-replace-before-use \
-  -v tokedex-data:/home/node/.tokedex \
-  tokedex/gateway:latest
+  -v tokedex-gateway-data:/home/node/.tokedex \
+  -e PRODUCTION=1 -e TOKEDEX_UPDATE_CHECK=off \
+  tokedex/gateway:0.1.8
 ```
 
-Open the [dashboard](http://127.0.0.1:4000) and sign in with the master key you passed to `docker run`. Save that key for subsequent starts.
+Wait for the gateway to start successfully. If port 4000 is busy, identify the other service before retrying. Do not sign in to that service.
 
-For a reusable deployment configuration, follow the [Docker Compose quickstart](https://tokedex.artificialanalysis.ai/gateway/quickstart).
+The gateway creates a private master key on first start. Read it in another private terminal and sign in to the [dashboard](http://127.0.0.1:4000).
+
+```sh
+docker exec tokedex-gateway cat /home/node/.tokedex/master-key
+```
+
+The command keeps the key out of container logs. It ignores `.env` and disables the daily release check.
 
 The gateway starts without provider credentials. Use the dashboard's **Quick start** to connect a provider, create an API key and make your first request. The API base URL is `http://127.0.0.1:4000/v1`. The included user manual is available at `http://127.0.0.1:4000/docs/`.
 
@@ -47,12 +53,7 @@ Use a specific version or image digest to choose exactly which release runs. Rel
 
 ## Persistent state and upgrades
 
-The `tokedex-data` volume stores gateway configuration, accounts, saved credentials and usage data. Keep the volume and your master key for subsequent starts.
-
-```sh
-docker stop tokedex-gateway
-docker start tokedex-gateway
-```
+Press Ctrl+C to stop the gateway. Run the same command to start it again. The `tokedex-gateway-data` volume keeps your gateway configuration, accounts, saved credentials and usage data. Keep using your original volume name if you already have an installation.
 
 To upgrade, back up your state, pull the new image, run its read-only catalogue check against the volume, then recreate the container with the same volume and master key. [Upgrades](https://tokedex.artificialanalysis.ai/gateway/upgrades) gives the commands. Changing `TOKEDEX_MASTER_KEY` changes the key used to sign in at the next start. For the volume backup and restore commands, choose **Docker** under **Run with**. [Backup and restore](https://tokedex.artificialanalysis.ai/gateway/backup-restore)
 

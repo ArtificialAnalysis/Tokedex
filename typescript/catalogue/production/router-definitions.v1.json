@@ -1,6 +1,7 @@
 {
   "schemaVersion": "router-definitions.v1",
   "preferredAddresses": {
+    "aa-release:claude-fable-5-2": "anthropic/claude-fable-5.2",
     "aa-release:deepseek-v4-1-flash-1017": "deepseek/deepseek-v4.1-flash-1017",
     "aa-release:glm-5-3": "z-ai/glm-5.3",
     "aa-release:kimi-k3-1-pro": "moonshotai/kimi-k3.1-pro"

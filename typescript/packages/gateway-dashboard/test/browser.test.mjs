@@ -2755,6 +2755,43 @@ test('the router drawer waits for the address preview and blocks incompatible pr
   assert.equal(await create.isEnabled(), true);
 });
 
+test('Optima paste fills an ordered new router for review without saving', async ({ t }) => {
+  const page = await session(t);
+  await managementRoutes(page);
+  await modelGroupGatewayRoutes(page);
+  await page.goto(new URL('/models/', base).href);
+  await modelsTab(page, 'Routing');
+  await page.getByRole('button', { name: '+ New router', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'New router' });
+  const writes = [];
+  page.on('request', (request) => {
+    if (['PUT', 'PATCH', 'DELETE'].includes(request.method())) writes.push(request.url());
+  });
+  await dialog.getByText('Paste from Optima', { exact: true }).click();
+  const field = dialog.getByLabel('Optima router configuration');
+  const apply = dialog.getByRole('button', { name: 'Apply to draft' });
+  const config = { source: 'optima', strategy: 'ordered', models: ['fixture-haiku', 'fixture-sol'] };
+  await field.fill(JSON.stringify({ ...config, models: ['fixture-sol', 'missing'] }));
+  await apply.click();
+  await dialog.getByText(/Unavailable here/).waitFor();
+  assert.equal(await dialog.getByRole('list', { name: 'Models in this router' }).count(), 0);
+  const pasted = JSON.stringify(config, null, 2);
+  await field.fill(pasted);
+  await apply.click();
+  const list = dialog.getByRole('list', { name: 'Models in this router' });
+  await list.waitFor();
+  assert.deepEqual(await list.locator('.rt-mid').allTextContents(), config.models);
+  assert.equal(await dialog.getByRole('radio', { name: /In order/ }).isChecked(), true);
+  assert.equal(await dialog.getByText('Paste from Optima', { exact: true }).count(), 0);
+  assert.equal(await dialog.getByRole('button', { name: 'Create router' }).isDisabled(), true);
+  for (const id of config.models) {
+    await dialog.getByRole('button', { name: `Remove ${id}`, exact: true }).click();
+  }
+  await dialog.getByText('Paste from Optima', { exact: true }).click();
+  assert.equal(await field.inputValue(), pasted);
+  assert.deepEqual(writes, []);
+});
+
 test('Optima compares the active router API’s pick and only its visible ready alternatives', async ({ t }) => {
   const page = await session(t);
   const confirm = await interceptOptima(page);

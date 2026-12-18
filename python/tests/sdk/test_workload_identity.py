@@ -13,7 +13,7 @@ import pytest
 from tokedex import AsyncRouter, RouterCustomModel, RouterIdentitySource
 from tokedex.catalogue import load_runtime
 from tokedex.core import CancelToken
-from tokedex.core.errors import AuthenticationError
+from tokedex.core.errors import AuthenticationError, ServerError
 from tokedex.engine import GatewayError
 from tokedex.engine.workload_identity import workload_identity_of
 from tokedex.sdk.batch import BatchCallOptions, BatchClientError, BatchItem
@@ -48,6 +48,7 @@ class Provider:
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         if str(request.url) == TOKEN_ENDPOINT:
+            assert "authorization" not in request.headers
             self.exchanges.append(json.loads(request.content))
             if self.exchange_status != 200:
                 return httpx2.Response(self.exchange_status, json={})
@@ -103,7 +104,9 @@ async def test_a_router_with_an_identity_source_sends_the_minted_bearer_and_with
 ):
     minting = Provider()
     async with (
-        httpx2.AsyncClient(transport=httpx2.MockTransport(minting)) as client,
+        httpx2.AsyncClient(
+            transport=httpx2.MockTransport(minting), auth=("fixture-user", "fixture-password")
+        ) as client,
         AsyncRouter(
             http_client=client,
             providers=["openai"],
@@ -502,3 +505,274 @@ async def test_a_batch_request_is_authorized_in_the_task_that_sends_it() -> None
                 options=BatchCallOptions(providers=["openai"], cancel=SchedulingGap()),
             )
     assert sent == [("/v1/files", "Bearer obvious-fixture")]
+
+
+@pytest.mark.parametrize(
+    ("region", "principal"),
+    [("us-west-2", True), ("us-gov-west-1", True), ("us-gov-west-1", False)],
+)
+async def test_bedrock_native_signing_keeps_legacy_regions_only_for_static_credentials(
+    region: str, principal: bool
+) -> None:
+    binding = "AWS_BEDROCK_WORKLOAD_IDENTITY"
+    static = {
+        "AWS_BEDROCK_ACCESS_KEY_ID": "FIXTURESTATIC",
+        "AWS_BEDROCK_SECRET_ACCESS_KEY": "fixture-static",
+        "AWS_BEDROCK_SESSION_TOKEN": "fixture-static-token",
+        "AWS_BEDROCK_API_KEY": "fixture-static-api",
+    }
+    reads: list[str] = []
+    sent: list[httpx2.Request] = []
+    exchanges: list[httpx2.Request] = []
+
+    def credentials(name: str) -> str | None:
+        if name == binding and principal:
+            return json.dumps({"source": "ci", "roleArn": "arn:aws:iam::000000000000:role/fixture"})
+        if name == "AWS_BEDROCK_REGION":
+            return region
+        if name in static:
+            reads.append(name)
+        return static.get(name)
+
+    def read() -> str:
+        reads.append("source")
+        return IDENTITY_TOKEN
+
+    def provider(request: httpx2.Request) -> httpx2.Response:
+        if str(request.url) == "https://sts.us-west-2.amazonaws.com/":
+            exchanges.append(request)
+            return httpx2.Response(
+                200,
+                content=(
+                    b"<AssumeRoleWithWebIdentityResponse><AssumeRoleWithWebIdentityResult>"
+                    b"<Credentials><AccessKeyId>FIXTURETEMP</AccessKeyId>"
+                    b"<SecretAccessKey>fixture-secret</SecretAccessKey>"
+                    b"<SessionToken>fixture-session</SessionToken>"
+                    b"<Expiration>2099-01-01T01:00:00Z</Expiration></Credentials>"
+                    b"</AssumeRoleWithWebIdentityResult></AssumeRoleWithWebIdentityResponse>"
+                ),
+            )
+        sent.append(request)
+        if request.url.path.endswith("/converse"):
+            return httpx2.Response(
+                200,
+                json={
+                    "output": {"message": {"role": "assistant", "content": [{"text": "hosted"}]}},
+                    "stopReason": "end_turn",
+                    "usage": {"inputTokens": 3, "outputTokens": 2, "totalTokens": 5},
+                    "metrics": {"latencyMs": 1},
+                },
+            )
+        if request.url.path.endswith("/invoke"):
+            return httpx2.Response(
+                200,
+                json={
+                    "id": "msg_fixture",
+                    "type": "message",
+                    "role": "assistant",
+                    "model": "fixture",
+                    "content": [{"type": "text", "text": "hosted"}],
+                    "stop_reason": "end_turn",
+                    "usage": {"input_tokens": 3, "output_tokens": 2},
+                },
+            )
+        return Provider()(request)
+
+    async with (
+        httpx2.AsyncClient(
+            transport=httpx2.MockTransport(provider),
+            auth=("fixture-user", "fixture-password"),
+            headers={"authorization": "Bearer fixture-default", "x-api-key": "fixture-default"},
+            cookies={"fixture": "private"},
+            params={"key": "fixture-default"},
+        ) as client,
+        AsyncRouter(
+            http_client=client,
+            providers=["amazon-bedrock"],
+            credentials=credentials,
+            custom_models=[
+                RouterCustomModel(
+                    "team/fixture-chat",
+                    provider="amazon-bedrock",
+                    upstream_model="fixture",
+                    protocol="openai.chat-completions",
+                ),
+                RouterCustomModel(
+                    "team/fixture-invoke",
+                    provider="amazon-bedrock",
+                    upstream_model="fixture",
+                    protocol="anthropic.messages",
+                    messages={"api_version": "2023-06-01", "max_output_tokens": 1024},
+                ),
+                RouterCustomModel(
+                    "team/fixture-converse",
+                    provider="amazon-bedrock",
+                    upstream_model="fixture",
+                    protocol="bedrock.converse",
+                ),
+            ],
+            identity_sources=sources(read, binding),
+        ) as router,
+    ):
+
+        async def chat_request() -> None:
+            await router.chat.completions.create(
+                model="team/fixture-chat", messages=[{"role": "user", "content": "hi"}]
+            )
+
+        if region == "us-gov-west-1" and principal:
+            with pytest.raises(GatewayError):
+                await chat_request()
+            assert not reads and not sent and not exchanges
+            return
+        await chat_request()
+        if not principal:
+            assert "Credential=FIXTURESTATIC/" in sent[0].headers["authorization"]
+            assert not exchanges and "source" not in reads
+            return
+        await router.messages.create(
+            model="team/fixture-invoke", max_tokens=16, messages=[{"role": "user", "content": "hi"}]
+        )
+        await router.responses.create(model="team/fixture-converse", input="hi")
+        compiled = load_runtime()["compiled"]
+        runtime = next(
+            d
+            for d in compiled["deployments"]
+            if d["enabled"] and d["trustedImplementationId"] == "amazon-bedrock-runtime.responses"
+        )
+        model = next(
+            g["publicModelId"]
+            for g in compiled["deploymentGroups"]
+            if g["enabled"]
+            and g["clientDialectId"] == "openai.responses"
+            and runtime["deploymentId"] in g["deploymentIds"]
+        )
+        await router.responses.create(model=model, input="hi")
+    assert reads == ["source"]
+    assert len(exchanges) == 1 and "authorization" not in exchanges[0].headers
+    for request in [*exchanges, *sent]:
+        assert not request.url.query
+        assert "cookie" not in request.headers and "x-api-key" not in request.headers
+    assert dict(parse_qsl(exchanges[0].content.decode()))["WebIdentityToken"] == IDENTITY_TOKEN
+    assert [req.url.path for req in sent] == [
+        "/v1/chat/completions",
+        "/model/fixture/invoke",
+        "/model/fixture/converse",
+        "/openai/v1/responses",
+    ]
+    for req in sent:
+        service = "bedrock-mantle" if "mantle" in req.url.host else "bedrock"
+        assert "Credential=FIXTURETEMP/" in req.headers["authorization"]
+        assert f"/us-west-2/{service}/aws4_request" in req.headers["authorization"]
+        assert req.headers["x-amz-security-token"] == "fixture-session"
+
+
+@pytest.mark.parametrize("iam_status", [200, 403, 307])
+async def test_vertex_impersonation_never_uses_the_intermediate_bearer_or_key_for_inference(
+    iam_status: int,
+) -> None:
+    denied = iam_status != 200
+    requests: list[httpx2.Request] = []
+    reads: list[str] = []
+
+    def credentials(name: str) -> str | None:
+        reads.append(name)
+        assert name != "VERTEX_SERVICE_ACCOUNT_JSON"
+        return {
+            "VERTEX_PROJECT": "fixture-project",
+            "VERTEX_WORKLOAD_IDENTITY": json.dumps(
+                {
+                    "source": "ci",
+                    "projectNumber": "12345",
+                    "poolId": "pool",
+                    "providerId": "issuer",
+                    "serviceAccountEmail": "fixture-project@appspot.gserviceaccount.com",
+                }
+            ),
+        }.get(name)
+
+    def provider(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        if str(request.url) == "https://sts.googleapis.com/v1/token":
+            return httpx2.Response(
+                200,
+                json={
+                    "access_token": "fixture-intermediate",
+                    "token_type": "Bearer",
+                    "expires_in": 3600,
+                },
+            )
+        if request.url.host == "iamcredentials.googleapis.com":
+            if denied:
+                return httpx2.Response(
+                    iam_status,
+                    headers={"location": "https://redirect.example.invalid/"},
+                    json={"error": "fixture-intermediate"},
+                )
+            return httpx2.Response(
+                200, json={"accessToken": "fixture-final", "expireTime": "2026-01-01T01:00:00Z"}
+            )
+        return httpx2.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {"role": "model", "parts": [{"text": "ready"}]},
+                        "finishReason": "STOP",
+                        "index": 0,
+                    }
+                ],
+                "usageMetadata": {
+                    "promptTokenCount": 1,
+                    "candidatesTokenCount": 1,
+                    "totalTokenCount": 2,
+                },
+            },
+        )
+
+    async with (
+        httpx2.AsyncClient(
+            transport=httpx2.MockTransport(provider),
+            auth=("ignored", "ignored"),
+            headers={"authorization": "Bearer ignored", "x-api-key": "ignored"},
+            cookies={"session": "ignored"},
+            params={"key": "ignored"},
+            follow_redirects=True,
+        ) as client,
+        AsyncRouter(
+            http_client=client,
+            credentials=credentials,
+            now=lambda: 1_767_225_600,
+            providers=["vertex"],
+            identity_sources=sources(lambda: IDENTITY_TOKEN, "VERTEX_WORKLOAD_IDENTITY"),
+            custom_models=[
+                RouterCustomModel(
+                    "team/vertex",
+                    provider="vertex",
+                    upstream_model="fixture-gemini",
+                    protocol="google.generate-content",
+                )
+            ],
+        ) as router,
+    ):
+        result = router.chat.completions.create(
+            model="team/vertex", messages=[{"role": "user", "content": "hi"}]
+        )
+        if denied:
+            with pytest.raises(AuthenticationError if iam_status == 403 else ServerError) as fault:
+                await result
+            assert "fixture-intermediate" not in repr(fault.value) + str(fault.value)
+        else:
+            assert (await result).choices[0].message.content == "ready"
+    assert "VERTEX_SERVICE_ACCOUNT_JSON" not in reads
+    assert [r.url.host for r in requests] == [
+        "sts.googleapis.com",
+        "iamcredentials.googleapis.com",
+    ] + ([] if denied else ["aiplatform.googleapis.com"])
+    assert [r.headers.get("authorization") for r in requests] == [
+        None,
+        "Bearer fixture-intermediate",
+    ] + ([] if denied else ["Bearer fixture-final"])
+    for request in requests:
+        assert "cookie" not in request.headers and "x-api-key" not in request.headers
+        assert "key" not in request.url.params

@@ -12,7 +12,7 @@
           "x-tokedex-fidelity-policy": "strict"
         },
         "body": {
-          "model": "amazon/ergo-1.0",
+          "model": "openai/gpt-5-codex",
           "messages": [
             {
               "role": "user",
@@ -31,10 +31,10 @@
         "headers": {
           "cache-control": "no-store",
           "content-type": "text/event-stream; charset=utf-8",
-          "x-tokedex-deployment": "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default",
+          "x-tokedex-deployment": "azure-responses--gpt-5-codex--default",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "global.amazon.ergo-1.0",
-          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-model": "gpt-5-codex",
+          "x-tokedex-provider": "azure",
           "x-tokedex-strategy": "routing.single.v1"
         },
         "events": [
@@ -43,7 +43,7 @@
               "id": "$identity-0",
               "object": "chat.completion.chunk",
               "created": 1767225600,
-              "model": "amazon/ergo-1.0",
+              "model": "openai/gpt-5-codex",
               "choices": [
                 {
                   "index": 0,
@@ -60,7 +60,7 @@
               "id": "$identity-0",
               "object": "chat.completion.chunk",
               "created": 1767225600,
-              "model": "amazon/ergo-1.0",
+              "model": "openai/gpt-5-codex",
               "choices": [
                 {
                   "index": 0,
@@ -77,7 +77,7 @@
               "id": "$identity-0",
               "object": "chat.completion.chunk",
               "created": 1767225600,
-              "model": "amazon/ergo-1.0",
+              "model": "openai/gpt-5-codex",
               "choices": [
                 {
                   "index": 0,
@@ -92,7 +92,7 @@
               "id": "$identity-0",
               "object": "chat.completion.chunk",
               "created": 1767225600,
-              "model": "amazon/ergo-1.0",
+              "model": "openai/gpt-5-codex",
               "choices": [],
               "usage": {
                 "prompt_tokens": 3,
@@ -111,9 +111,9 @@
   "upstream": [
     {
       "method": "POST",
-      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/responses",
+      "url": "https://fixture-tenant.services.ai.azure.com/openai/v1/responses",
       "body": {
-        "model": "global.amazon.ergo-1.0",
+        "model": "gpt-5-codex",
         "input": [
           {
             "type": "message",
@@ -130,8 +130,7 @@
       },
       "headerNames": [
         "authorization",
-        "content-type",
-        "x-amz-date"
+        "content-type"
       ]
     }
   ],
@@ -150,7 +149,7 @@
         ],
         "created": "$clock",
         "id": "$identity-0",
-        "model": "amazon/ergo-1.0",
+        "model": "openai/gpt-5-codex",
         "object": "chat.completion.chunk"
       },
       {
@@ -165,7 +164,7 @@
         ],
         "created": "$clock",
         "id": "$identity-0",
-        "model": "amazon/ergo-1.0",
+        "model": "openai/gpt-5-codex",
         "object": "chat.completion.chunk"
       },
       {
@@ -178,14 +177,14 @@
         ],
         "created": "$clock",
         "id": "$identity-0",
-        "model": "amazon/ergo-1.0",
+        "model": "openai/gpt-5-codex",
         "object": "chat.completion.chunk"
       },
       {
         "choices": [],
         "created": "$clock",
         "id": "$identity-0",
-        "model": "amazon/ergo-1.0",
+        "model": "openai/gpt-5-codex",
         "object": "chat.completion.chunk",
         "usage": {
           "completion_tokens": 2,
@@ -195,5 +194,5 @@
       }
     ]
   },
-  "caseDigest": "42a292cbc38a2fb138bba760298cd0aa396a0f82e8107744b74a75881644d5d2"
+  "caseDigest": "dd69f175e82ea6f256b221c044068f75ae2aa74d78387edd3353a47aeb1175d2"
 }

@@ -59,6 +59,7 @@ NATIVE_REPLAY_STATE_TYPES: dict[str, tuple[str, ...]] = {
     # Nebius's Responses API, under its own custody of OpenAI-shaped reasoning.
     "nebius.responses.conversation": ("openai.reasoning",),
     "upstage.responses.conversation": ("openai.reasoning",),
+    "wafer.responses.conversation": ("openai.reasoning",),
     "bedrock.converse.conversation": ("bedrock.reasoning", "bedrock.redacted_reasoning"),
     "openai.chat-completions.conversation": (),
 }

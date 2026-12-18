@@ -129,8 +129,9 @@ export interface ProviderRequestRejection {
   readonly code?: string;
 }
 
-// Field names and codes are identifiers; anything else in those slots is prose
-// and stays out.
+export const SIGNED_SEARCH_RECOVERY = 'Cannot replay signed thinking after the conversation or tools changed. Replay the complete original history with the same tools, model and provider, or start a new conversation with the visible answer and source URLs as plain text.';
+
+// Field names and codes are identifiers. Keep prose in those slots out.
 const UPSTREAM_IDENTIFIER = /^[A-Za-z0-9_.:[\]-]{1,128}$/u;
 
 /**
@@ -150,6 +151,10 @@ export function providerRequestRejection(error: unknown): ProviderRequestRejecti
   // as a 400 FAILED_PRECONDITION. The client's own classification comes first:
   // a long body is truncated past parsing while its message survives.
   if (classified.providerType === 'FAILED_PRECONDITION' || detail.status === 'FAILED_PRECONDITION') return undefined;
+  if (classified.statusCode === 400 && classified.providerType === 'invalid_request_error'
+    && /prefix_mismatch_behavior|thinking\.block_binding|signed (?:thinking|context).*?(?:prefix|changed)/iu.test(message)) {
+    return { message: SIGNED_SEARCH_RECOVERY };
+  }
   const invalidThinkingSignature = classified.provider === 'anthropic' && classified.providerType === 'invalid_request_error'
     && classified.statusCode === 400 && /^messages\.\d+\.content\.\d+: Invalid `signature` in `thinking` block\.?$/u.test(message);
   return {

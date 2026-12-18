@@ -1,0 +1,59 @@
+{
+  "key": "agent-post-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "wafer",
+  "responses": {
+    "Ergo": {
+      "body": {
+        "created_at": 1700000000,
+        "id": "resp_mock_171841952a7aaa56",
+        "model": "Ergo",
+        "object": "response",
+        "output": [
+          {
+            "id": "rs_mock_171841952a7aaa56_0",
+            "status": "completed",
+            "summary": [
+              {
+                "text": "I need to respond with only the requested AA_MATRIX_TOOL_731 and the statement that 97 is prime. I'll use exactly one tool, and that is done. I'll respond concisely. Perhaps I should say, \"AA_MATRIX_TOOL_731 97 is prime.\" I must ensure the statement says that 97 is prime. I won't say more.",
+                "type": "summary_text"
+              }
+            ],
+            "type": "reasoning"
+          },
+          {
+            "content": [
+              {
+                "annotations": [],
+                "text": "AA_MATRIX_TOOL_731\n\n97 is prime.",
+                "type": "output_text"
+              }
+            ],
+            "id": "msg_mock_171841952a7aaa56_1",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "responses"
+}

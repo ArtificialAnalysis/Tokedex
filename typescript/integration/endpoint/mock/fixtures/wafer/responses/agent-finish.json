@@ -1,0 +1,50 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "wafer",
+  "responses": {
+    "Ergo": {
+      "body": {
+        "created_at": 1700000000,
+        "id": "resp_mock_fca03629ee2deb40",
+        "model": "Ergo",
+        "object": "response",
+        "output": [
+          {
+            "id": "rs_mock_fca03629ee2deb40_0",
+            "status": "completed",
+            "summary": [
+              {
+                "text": "I have to comply: the finish tool must be the last step, and I must finish in a separate turn. I have read the output. I'll call finish with a reason containing AA_MATRIX_TOOL_731 and with paths empty. Then perhaps the final response comes after that? The tool instruction says to use it when the task is finished, with a separate turn to finish. I need to make the call now.",
+                "type": "summary_text"
+              }
+            ],
+            "type": "reasoning"
+          },
+          {
+            "arguments": "{\"reason\": \"Command output confirmed: AA_MATRIX_TOOL_731\", \"paths\": []}",
+            "call_id": "call_mock_fca03629ee2deb40_1",
+            "id": "fc_mock_fca03629ee2deb40_1",
+            "name": "finish",
+            "status": "completed",
+            "type": "function_call"
+          }
+        ],
+        "parallel_tool_calls": true,
+        "status": "completed",
+        "usage": {
+          "input_tokens": 0,
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "output_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "responses"
+}

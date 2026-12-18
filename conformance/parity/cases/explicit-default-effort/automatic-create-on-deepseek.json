@@ -4,8 +4,7 @@
   "source": "an explicit Group default survives automatic tools and refuses incompatible forced choices before dispatch > automatic create on deepseek",
   "authority": "differential-explicit-default-effort",
   "credentials": {
-    "DEEPSEEK_API_KEY": "obvious-offline-fixture-key",
-    "NOVITA_API_KEY": "obvious-offline-fixture-key"
+    "DEEPSEEK_API_KEY": "obvious-offline-fixture-key"
   },
   "router": {
     "ownerKey": "virtual:01J00000000000000000000PAR"

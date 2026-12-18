@@ -52,6 +52,7 @@ static ACCESS_KEY_ID: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Z0-9]{4,128}$").expect("key id pattern"));
 
 /// An AWS access key, and the session token of temporary credentials.
+#[derive(Clone)]
 pub(crate) struct AwsCredentials {
     pub(crate) access_key_id: String,
     pub(crate) secret_access_key: String,

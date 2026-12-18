@@ -35,6 +35,8 @@ Write `docker compose run --rm --no-deps gateway` where this page writes `tokede
 
 :::when platform=npm
 
+For `tdx gateway run`, use the [gateway_admin helper](/gateway/upgrades#with-the-cli-on-node) with the exact gateway version in place of `tokedex-gateway`. Stop the gateway before a write. The following command is for a source checkout only.
+
 ```bash
 node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js catalogue status
 ```

@@ -62,6 +62,65 @@
       },
       "status": 200
     },
+    "deepseek-4-1-flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "tool_calls",
+            "index": 0,
+            "logprobs": null,
+            "matched_stop": null,
+            "message": {
+              "content": "",
+              "reasoning_content": "We have output. Need call finish tool with reason AA_MATRIX_TOOL_731 and paths []. Must be last. Do now.",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"reason\": \"AA_MATRIX_TOOL_731\", \"paths\": []}",
+                    "name": "finish"
+                  },
+                  "id": "call_mock_63214b679d420cf0_0_0",
+                  "index": 0,
+                  "type": "function"
+                }
+              ]
+            }
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_63214b679d420cf0",
+        "metadata": {
+          "weight_version": "default",
+          "weight_versions": [
+            {
+              "end": 93,
+              "start": 0,
+              "version": "default"
+            }
+          ]
+        },
+        "model": "deepseek-4-1-flash-1214",
+        "object": "chat.completion",
+        "service_tier": "standard",
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "reasoning_tokens": 0,
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
+      "status": 200
+    },
     "kimi-k3-1-pro": {
       "body": {
         "choices": [

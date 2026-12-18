@@ -32,6 +32,12 @@ describe('highlighted code', () => {
   });
 
 
+  it('highlights npx at the start of a shell command only', () => {
+    const html = render("npx @tokedex/cli gateway run\necho 'npx example'\necho run npx here", 'bash');
+    assert.equal(html.match(/class="token package-runner function">npx<\/span>/g)?.length, 1);
+    assert.doesNotMatch(render('npx example', 'text'), /class="token /);
+  });
+
   it('keeps unsupported and plain-text snippets readable without guessing a language', () => {
     const text = 'OpenAI API key: your key (tokedex_ik_…)\nOverride URL: https://gateway.example.test/v1\n';
     for (const language of ['text', 'unrecognized-language', '']) {

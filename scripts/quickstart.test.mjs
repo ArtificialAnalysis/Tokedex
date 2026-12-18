@@ -121,46 +121,59 @@ appendFileSync(process.env.SETUP_LOG, JSON.stringify(['start', process.cwd(), ..
     });
   }
 
-  function assertDockerBeforeSource(markdown, pnpmInCode) {
-    const blocks = [...markdown.matchAll(/```(?:bash|sh)\n([^]*?)\n```/gu)].map((match) => match[1]);
-    const compose = 'docker compose up --no-build';
-    const docker = blocks.findIndex((body) => body.split('\n').includes(compose));
-    assert.ok(docker >= 0, `expected ${compose}`);
-    // The source commands may follow Docker in its own block or in later ones, with pnpm in a trailing `# or:` comment.
-    const source = [blocks[docker].slice(blocks[docker].indexOf(compose) + compose.length), ...blocks.slice(docker + 1)].join('\n');
-    assert.match(source, /(?:^|\n)npm install(?: && |[^\S\n]*(?:#[^\n]*)?\n)npm start(?:\s|$)/u, 'expected npm install and npm start after Docker');
-    if (pnpmInCode) {
-      assert.match(source, /(?:^|\n|# or: )pnpm install(?: && |\n|\n[^\n]*# or: )pnpm start(?:\s|$)/u, 'expected pnpm install and pnpm start after Docker');
-    }
-    assert.equal(markdown.includes('npm exec --yes --package=pnpm@10.27.0 -- pnpm build:gateway-dashboard'), false);
-  }
-
   for (const page of [
-    'README.md',
-    'docs-website/content/for-agents.md',
-    'typescript/packages/gateway/README.md',
+    'README.md', 'docs-website/content/index.md', 'docs-website/content/for-agents.md',
+    'typescript/packages/gateway/README.md', 'typescript/packages/cli/README.md',
   ]) {
-    it(`${page} recommends Docker before the npm and pnpm alternatives`, () => {
-      assertDockerBeforeSource(readFileSync(join(ROOT, page), 'utf8'), true);
+    it(`${page} starts the published gateway without a checkout or build`, () => {
+      const markdown = readFileSync(join(ROOT, page), 'utf8');
+      assert.match(markdown, /npx @tokedex\/cli gateway run/u);
+      assert.ok(markdown.includes('tdx gateway run'));
+      assert.doesNotMatch(markdown, /git clone|docker compose up|(?:^|\s)p?npm start|npm exec --yes --package=pnpm/u);
     });
   }
 
-  it('the root README leaves image selection to Compose', () => {
+  it('the root README avoids Compose image overrides', () => {
     assert.doesNotMatch(readFileSync(join(ROOT, 'README.md'), 'utf8'), /TOKEDEX_GATEWAY_IMAGE/u);
   });
 
+  it('the documented Node catalogue check isolates the launcher store and requires an exact release', () => {
+    const markdown = readFileSync(join(ROOT, 'docs-website/content/gateway/upgrades.md'), 'utf8');
+    const script = markdown.match(/^gateway_admin\(\) \{[^]*?^gateway_admin catalogue check$/mu)?.[0];
+    assert.ok(script);
+    const bin = join(directory, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'env'), '#!/bin/sh\nexec /usr/bin/env "$@"\n', { mode: 0o700 });
+    writeFileSync(join(bin, 'npx'), `#!${process.execPath}
+      console.log(JSON.stringify([process.env.HOME, process.env.TOKEDEX_STATE_DIR, process.env.TOKEDEX_DATABASE_URL, ...process.argv.slice(2)]));
+    `, { mode: 0o700 });
+    const check = (version) => spawnSync('/bin/bash', ['-c', script], {
+      cwd: directory, encoding: 'utf8', timeout: 10_000,
+      env: { version, PATH: bin, HOME: directory, TOKEDEX_STATE_DIR: '/wrong', TOKEDEX_DATABASE_URL: 'invalid' },
+    });
+    const result = check('1.2.3');
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), [directory, null, null, '--ignore-scripts', '@tokedex/gateway@1.2.3', 'catalogue', 'check']);
+    assert.equal(check('latest').status, 1);
+  });
+
   for (const page of ['docs-website/content/index.md', 'docs-website/content/gateway/quickstart.md', 'docs-website/content/for-agents.md']) {
-    it(`${page} leaves image selection to Compose`, () => {
+    it(`${page} avoids Compose image overrides`, () => {
       assert.doesNotMatch(readFileSync(join(ROOT, page), 'utf8'), /TOKEDEX_GATEWAY_IMAGE/u);
     });
   }
 
-  it('the gateway quickstart shows Docker first, then npm, and names pnpm', () => {
-    // The page shows one view at a time: the first platform it lists is the one a new reader sees.
+  it('the gateway quickstart shows Docker first and offers the same standalone Docker command as the image page', () => {
     const markdown = readFileSync(join(ROOT, 'docs-website/content/gateway/quickstart.md'), 'utf8');
     assert.match(markdown, /^platforms: \[docker, npm\]$/mu);
-    assertDockerBeforeSource(markdown, false);
-    assert.match(markdown, /`pnpm install` and `pnpm start`/u);
+    assert.match(markdown, /^npx @tokedex\/cli gateway run$/mu);
+    assert.doesNotMatch(markdown, /git clone|docker compose up|p?npm (?:install|start)/u);
+    const command = markdown.match(/^docker run [^]*?(?=\n```)/mu)?.[0];
+    assert.ok(command && readFileSync(join(ROOT, 'docker/README.md'), 'utf8').includes(command));
+    assert.ok(command.includes('-p 127.0.0.1:4000:4000'));
+    assert.ok(command.includes('-v tokedex-gateway-data:/home/node/.tokedex'));
+    assert.ok(command.includes('-e PRODUCTION=1'));
+    assert.match(command, /tokedex\/gateway:\d+\.\d+\.\d+$/u);
   });
 
   for (const page of ['docs-website/content/gateway/index.md']) {

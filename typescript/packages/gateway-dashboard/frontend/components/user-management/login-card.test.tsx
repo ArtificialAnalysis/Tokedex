@@ -35,7 +35,9 @@ describe('the sign-in card on a first run', () => {
     assert.match(tip[1]!, /clipboard/);
     assert.match(tip[1]!, /<li>Printed in the terminal you ran it in, once the gateway is up\.<\/li>/, 'the quick start prints it');
     assert.match(tip[1]!, /The gateway never prints it in its logs\./, 'and nothing else does');
-    assert.equal(tip[1]!.includes('tokedex-gateway'), false, 'no command-line install');
+    assert.ok(tip[1]!.includes('tdx gateway run'));
+    assert.ok(tip[1]!.includes('~/.tokedex/master-key'));
+    assert.ok(tip[1]!.includes('docker exec tokedex-gateway cat /home/node/.tokedex/master-key'));
     assert.match(tip[1]!, /Setup guide/);
     assert.ok(toggle.index < html.indexOf('type="password"'), 'the tip comes before the field');
   });

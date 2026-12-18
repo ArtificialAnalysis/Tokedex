@@ -93,6 +93,8 @@ export const EndpointRouteFactSchema = z.strictObject({
   thinkingBudgetLevels: ThinkingBudgetLevelsSchema.optional(),
   /** The upstream answers an error to stop sequences on this route. */
   stopSequencesRefused: z.literal(true).optional(),
+  /** The reasoning upstream ends the answer at a stop sequence and never at one in its reasoning on this route. */
+  stopSequencesAnswerOnly: z.literal(true).optional(),
   maxToolDefinitions: z.number().int().positive().optional(),
   requiresExplicitToolChoice: z.literal(true).optional(),
   behaviorBindings: BehaviorContractBindingsSchema,
@@ -950,6 +952,7 @@ export const CompiledOperationContractSchema = z.strictObject({
   hostDefaultReasoningEffort: ReasoningEffortSchema.optional(),
   thinkingBudgetLevels: ThinkingBudgetLevelsSchema.optional(),
   stopSequencesRefused: z.literal(true).optional(),
+  stopSequencesAnswerOnly: z.literal(true).optional(),
   maxToolDefinitions: z.number().int().positive().optional(),
   requiresExplicitToolChoice: z.literal(true).optional(),
   authProfileId: RegistryIdSchema,

@@ -14,10 +14,11 @@ export const MessagesWireSchema = z.strictObject({
   omittedReasoning: z.literal('adaptive').optional(),
   // Required only for hosted web search on the reviewed Messages deployment.
   webSearchClient: z.literal('cli').optional(),
-  // Absent means honoured. Ignored sends the choice and reports the loss.
-  // Refused records an upstream rejection of `tool` or `any`. Unsupported
-  // means the reviewed contract does not admit those choices. Both block
-  // forced choices before dispatch under either policy.
+  // Absent means honoured. Ignored: the model takes `tool` or `any` but does
+  // not honour it. Refused records an upstream rejection of either. Unsupported
+  // means the reviewed contract does not admit them. All three block forced
+  // choices before dispatch under either policy: a text answer cannot stand in
+  // for the tool call the caller required.
   toolChoice: z.enum(['ignored', 'refused', 'unsupported']).optional(),
   parallelToolUse: z.literal('ignored').optional(),
   stopSequences: z.literal('ignored').optional(),
@@ -34,8 +35,6 @@ const rules = [
   { capability: 'midConversationSystem', lacking: 'absent', clientDialectIds: ['anthropic.messages'], degradationId: 'hoist-non-leading-instruction' },
   { capability: 'adaptiveThinking', lacking: 'absent', clientDialectIds: ['anthropic.messages'], degradationId: 'approximate-adaptive-thinking-manual-budget' },
   { capability: 'outputEffort', lacking: 'absent', clientDialectIds: EVERY_DIALECT, degradationId: 'approximate-reasoning-effort-manual-budget' },
-  { capability: 'toolChoice', lacking: 'ignored', clientDialectIds: EVERY_DIALECT, degradationId: 'forward-unhonoured-named-choice' },
-  { capability: 'toolChoice', lacking: 'ignored', clientDialectIds: EVERY_DIALECT, degradationId: 'forward-unhonoured-required-choice' },
   { capability: 'parallelToolUse', lacking: 'ignored', clientDialectIds: EVERY_DIALECT, degradationId: 'forward-unhonoured-parallel-false' },
   { capability: 'stopSequences', lacking: 'ignored', clientDialectIds: EVERY_DIALECT, degradationId: 'forward-unhonoured-stop-sequences' },
   { capability: 'budgetWithEffort', lacking: 'refused', clientDialectIds: ['anthropic.messages'], degradationId: 'omit-thinking-budget-beside-effort' },

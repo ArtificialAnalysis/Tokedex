@@ -57,7 +57,7 @@ This output is from a shell with `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` set. L
 |---|---|
 | Agnes AI | `AGNES_API_KEY` |
 | Alibaba Cloud Model Studio | `DASHSCOPE_API_KEY` |
-| Amazon Bedrock | `AWS_BEDROCK_REGION`, and either `AWS_BEDROCK_API_KEY` or `AWS_BEDROCK_ACCESS_KEY_ID` and `AWS_BEDROCK_SECRET_ACCESS_KEY` (plus `AWS_BEDROCK_SESSION_TOKEN` for temporary credentials) |
+| Amazon Bedrock | `AWS_BEDROCK_REGION` and [workload identity](/sdk/workload-identity#amazon-bedrock), or the region and either `AWS_BEDROCK_API_KEY` or `AWS_BEDROCK_ACCESS_KEY_ID` and `AWS_BEDROCK_SECRET_ACCESS_KEY` (plus `AWS_BEDROCK_SESSION_TOKEN` for temporary credentials) |
 | Anthropic | `ANTHROPIC_API_KEY` |
 | Arcee | `ARCEE_API_KEY` |
 | Azure | `AZURE_API_KEY` and `AZURE_RESOURCE_NAME` |
@@ -77,7 +77,7 @@ This output is from a shell with `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` set. L
 | FriendliAI | `FRIENDLI_AI_API_KEY` |
 | GMI Cloud | `GMI_API_KEY` |
 | Google | `GEMINI_API_KEY` |
-| Google Vertex AI | `VERTEX_SERVICE_ACCOUNT_JSON` (a service-account key, as JSON) and `VERTEX_PROJECT` |
+| Google Vertex AI | `VERTEX_PROJECT` and either [`VERTEX_WORKLOAD_IDENTITY`](/sdk/workload-identity) or `VERTEX_SERVICE_ACCOUNT_JSON` (a service-account key, as JSON) |
 | Groq | `GROQ_API_KEY` |
 | Hyperbolic | `HYPERBOLIC_API_KEY` |
 | Inco | `INCO_API_KEY` |
@@ -97,7 +97,7 @@ This output is from a shell with `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` set. L
 | Sarvam AI | `SARVAM_API_KEY` |
 | SiliconFlow | `SILICONFLOW_API_KEY` |
 | StepFun | `STEPFUN_API_KEY` |
-| Tencent | `TENCENT_API_KEY` |
+| Tencent | `TENCENT_API_KEY` (enable each model as an online inference service in the Tencent console first, or calls get `402`) |
 | Thinking Machines | `TINKER_API_KEY` (Tinker's API is for testing your models; production inference access has a waitlist) |
 | Together | `TOGETHERAI_API_KEY` |
 | Upstage | `UPSTAGE_API_KEY` |

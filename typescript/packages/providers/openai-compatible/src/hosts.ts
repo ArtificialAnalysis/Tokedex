@@ -384,6 +384,8 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     origin: 'https://inference.makora.com',
     pathPrefix: '/v1',
     credential: 'MAKORA_API_KEY',
+    // Answered a `developer` message without following it on 2026-12-17 (DeepSeek V4.1 Flash 1214).
+    instructionsRole: 'system',
     reasoningReplayField: 'reasoning_content',
   }),
   Object.freeze({
@@ -393,6 +395,9 @@ export const OPENAI_COMPATIBLE_HOSTS = Object.freeze([
     origin: 'https://managed-inference-api-proxy.crusoecloud.com',
     pathPrefix: '/v1',
     credential: 'CRUSOE_API_KEY',
+    // Dropped a `developer` message from DeepSeek V4.1 Flash 1214's prompt on 2026-12-18;
+    // GLM-5.3 Flash followed it either way.
+    instructionsRole: 'system',
     reasoningReplayField: 'reasoning_content',
   }),
   Object.freeze({

@@ -1,3 +1,4 @@
+import { carrySearches, hasRawSignedSearch, restoreSearch, signedSearch, type SearchReplay } from '../continuation/search-replay.js';
 import { addressedGroupRoutes } from '@tokedex/provider-configuration/address-routes';
 import { upstreamCapabilityFailure } from '@tokedex/provider-configuration/upstream-capability-errors';
 import { mixesContinuationDomains } from '@tokedex/provider-configuration/vertex-hosts';
@@ -34,7 +35,7 @@ import { resolveShadowRouterPool, type RouterSelectionFacts, type ShadowRouterAm
 import { modelGroupAttemptBudgetMaximum, projectionContractJson, projectModelGroupDialects } from '@tokedex/provider-configuration/model-group-projection';
 import { admitsDefaultReasoningSummary, assertClassifiedChatControlBindings, inParameterDomain, isParameterDomainSubset, isParameterDomainCovered } from '@tokedex/provider-configuration/behavior-coverage';
 import { CHAT_CONTROL_REQUIREMENTS, evaluateMemberBehavior, pairedBehaviorBindings } from './request-behavior.js';
-import { emulatesStopSequences, stopEmulatingProvider, withoutStop } from './stop-emulation.js';
+import { emulatesStopSequences, stopEmulatingProvider, stopSequences, type StopEmulationOperation } from './stop-emulation.js';
 import {
   ConfigurationError,
   countInputTokens,
@@ -63,7 +64,7 @@ import { analyzeAnthropicRequest, anthropicStreamFailure, validAnthropicSearchOp
 import { NamedFallbackObservationSession, type NamedFallbackTerminalObservation, type NativeFallbackMemberPlan } from './named-fallback-observation.js';
 import { NativeFallbackWitness, nativeWitnessTarget } from './native-fallback-witness.js';
 export { NativeFallbackCustodyCeilingError, NativeWitnessCapacityError } from './native-fallback-witness.js';
-import { GatewayError, isProviderAccountRefusal } from '../errors.js';
+import { GatewayError, isProviderAccountRefusal, SIGNED_SEARCH_RECOVERY } from '../errors.js';
 import { reasoningSettings, reportReasoningChanges } from './reasoning-report.js';
 import { fidelityReportHeader } from '../dialects/fidelity.js';
 import { CHAT_REASONING_DETAILS_KEY, CHAT_REASONING_ECHO_EXTENSION, chatReasoningReplay, encryptedReasoningRequested, reasoningOrigin, sameReasoningOrigin, withReasoningOrigin, withoutReasoningOrigin, type ReasoningOrigin } from '@tokedex/codecs/openai-chat';
@@ -332,6 +333,8 @@ export class CompiledProviderExcludedError extends FidelityError {
 export type CompiledExposureScope = { readonly kind: 'unrestricted' } | { readonly kind: 'models'; readonly publicModelIds: readonly string[] };
 
 export interface CompiledExecutionContext {
+  /** A fresh search-id encoder for each attempt, bound to the original public tools. */
+  readonly searchReplay?: (deployment: string) => SearchReplay;
   /** Trusted authority layers; every layer must permit the dispatch provider. */
   readonly providerConfinement?: readonly ProviderConfinementLayer[];
   /**
@@ -2055,6 +2058,7 @@ function providerNotServedMessage(requested: readonly string[], providers: reado
 const SEARCH_GUIDANCE = 'Choose a compatible model or turn off web search in your client if it supports that option.';
 export const WEB_SEARCH_UNSUPPORTED = `This route cannot preserve the requested web search. ${SEARCH_GUIDANCE}`;
 export function unsupportedSearchMessage(control?: string): string {
+  if (control === 'signed-history') return SIGNED_SEARCH_RECOVERY;
   return control === 'max_uses'
     ? 'This route cannot enforce the web search limit (max_uses). Choose a model that supports limited web search through Anthropic Messages.'
     : WEB_SEARCH_UNSUPPORTED;
@@ -3679,6 +3683,7 @@ function budgetedProvider(
   namedObservation?: { readonly session: NamedFallbackObservationSession; readonly binding: CompiledAdapterBinding },
   prepareDocuments?: DocumentPreparation,
   pickKey?: () => () => void,
+  searchReplay?: () => SearchReplay,
 ): ProviderClient {
   // The provider key is picked once an attempt is known to be left and before it is
   // charged, so a deployment left no key costs nothing. What the pick returns gives
@@ -3705,6 +3710,12 @@ function budgetedProvider(
   const streamEvents = provider.streamEvents;
   const countTokens = provider.countInputTokens;
   const analyze = provider.analyzeRequest;
+  const preservationPermit = (request: CanonicalResponseRequest) => {
+    if (!dispatchesAdmittedCapability(request, admittedCapability)) throw unsupportedRequestError('native request preservation capability was replaced before provider dispatch');
+    if (admittedCapability === undefined) return undefined;
+    if (request.model !== upstreamModel) throw unsupportedRequestError('native request preservation model was changed before provider dispatch');
+    return issueNativeRequestPreservationPermit(request, association);
+  };
   const revalidate = (request: CanonicalResponseRequest): void => {
     const analysis = analyze?.call(provider, request, request.fidelity ?? 'strict');
     if (analysis?.fidelity === 'unsupported') throw markCandidateLocalRefusal(new FidelityError(analysis.issues, 'request'));
@@ -3718,10 +3729,8 @@ function budgetedProvider(
         const [request, context] = args;
         assertNamedPlan(request);
         revalidate(request);
-        if (!dispatchesAdmittedCapability(request, admittedCapability)) throw unsupportedRequestError('native request preservation capability was replaced before provider dispatch');
-        if (admittedCapability === undefined) return countTokens.call(provider, ...args);
-        if (request.model !== upstreamModel) throw unsupportedRequestError('native request preservation model was changed before provider dispatch');
-        const permit = issueNativeRequestPreservationPermit(request, association);
+        const permit = preservationPermit(request);
+        if (permit === undefined) return countTokens.call(provider, ...args);
         try {
           return await countTokens.call(provider, request, { ...context, nativeRequestPreservationPermit: permit });
         } finally {
@@ -3737,20 +3746,19 @@ function budgetedProvider(
         const prepared = prepareDocuments === undefined || admittedCapability !== undefined ? request : await prepareDocuments(request, context.signal);
         const abandonKey = reserve();
         try {
-          if (!dispatchesAdmittedCapability(request, admittedCapability)) throw unsupportedRequestError('native request preservation capability was replaced before provider dispatch');
-          if (admittedCapability === undefined) return await invoke.call(provider, prepared, context);
-          if (request.model !== upstreamModel) throw unsupportedRequestError('native request preservation model was changed before provider dispatch');
-          const permit = issueNativeRequestPreservationPermit(request, association);
+          const permit = preservationPermit(request);
+          let result: ModelInvocationResult;
           try {
-            const result = await invoke.call(provider, request, {
+            result = await invoke.call(provider, prepared, permit === undefined ? context : {
               ...context, nativeRequestPreservationPermit: permit,
               ...(namedObservation === undefined ? {} : { captureRaw: (raw: unknown) => namedObservation.session.capture(namedObservation.binding, provider, raw, false, context.captureRaw) }),
             });
-            namedObservation?.session.bindResult(namedObservation.binding, result);
-            return result;
           } finally {
-            revokeNativeRequestPreservationPermit(permit);
+            if (permit !== undefined) revokeNativeRequestPreservationPermit(permit);
           }
+          const output = searchReplay === undefined ? result : await searchReplay().result(result);
+          namedObservation?.session.bindResult(namedObservation.binding, output);
+          return output;
         } finally {
           abandonKey?.();
         }
@@ -3764,23 +3772,20 @@ function budgetedProvider(
         const prepared = prepareDocuments === undefined || admittedCapability !== undefined ? request : await prepareDocuments(request, context.signal);
         const abandonKey = reserve();
         try {
-          if (!dispatchesAdmittedCapability(request, admittedCapability)) throw unsupportedRequestError('native request preservation capability was replaced before provider dispatch');
-          if (admittedCapability === undefined) {
-            yield* streamEvents.call(provider, prepared, context);
-            return;
-          }
-          if (request.model !== upstreamModel) throw unsupportedRequestError('native request preservation model was changed before provider dispatch');
-          const permit = issueNativeRequestPreservationPermit(request, association);
+          const permit = preservationPermit(request);
           try {
-            for await (const event of streamEvents.call(provider, request, {
+            const events = streamEvents.call(provider, prepared, permit === undefined ? context : {
               ...context, nativeRequestPreservationPermit: permit,
               ...(namedObservation === undefined ? {} : { captureRawEvent: (raw: unknown) => namedObservation.session.capture(namedObservation.binding, provider, raw, true, context.captureRawEvent) }),
-            })) {
+            });
+            const output = searchReplay === undefined ? events : searchReplay().stream(events);
+            if (namedObservation === undefined) return yield* output;
+            for await (const event of output) {
               namedObservation?.session.bindEvent(namedObservation.binding, event);
               yield event;
             }
           } finally {
-            revokeNativeRequestPreservationPermit(permit);
+            if (permit !== undefined) revokeNativeRequestPreservationPermit(permit);
           }
         } finally {
           abandonKey?.();
@@ -4026,6 +4031,8 @@ function assertRoundtripToolControls(group: CompiledPublicGroup, request: Canoni
   ));
   if (unadmitted !== undefined) throw unsupportedDeclarationError('Group request has an unadmitted tool family', 'unadmitted-tool', unadmitted);
   for (const [index, item] of (Array.isArray(request.input) ? request.input : []).entries()) {
+    if (translated && item.type === 'web_search_call' && item.extensions?.['anthropic.messages'] !== undefined
+      && group.group.operation.providerDialectId === 'anthropic.messages') continue;
     const type = nativeInputTypes(item).find((entry) => inputToolFamily(entry) !== undefined && !admitsToolControl(inputToolFamily(entry), 'input', nativeResponses));
     if (type !== undefined) throw unsupportedToolControl('Group request has an unadmitted input-contained tool family', `$.input[${index}]`, type);
   }
@@ -4109,6 +4116,17 @@ function refusingRequestCapabilities(request: CanonicalResponseRequest, provider
  * Stable per-capability refusal when no member can admit the complete
  * request: that of the first requested kind the Group does not bind.
  */
+/**
+ * Stop sequences a provider-managed fallback cannot keep. The provider applies
+ * the stop to whichever model serves, and a model whose host matches a stop in
+ * its reasoning ends the answer there; the Router cannot cut instead, because
+ * a delegated reply is published as the provider sent it.
+ */
+function fallbackStopRefusal(): FidelityError {
+  return new FidelityError([{ path: '$.stop', feature: 'stop sequences with provider-managed fallback', fidelity: 'unsupported',
+    reason: 'a model the fallback chain can serve ends its answer at a stop sequence found in its reasoning, and the Router cannot cut a reply the provider delegates' }], 'request');
+}
+
 function requestCapabilityRefusal(group: CompiledPublicGroup, request: CanonicalResponseRequest): GatewayError | undefined {
   const requested = refusingRequestCapabilities(request, group.group.operation.providerDialectId);
   const [, refusal] = requested.find(([capabilityId]) => !group.group.capabilities.includes(capabilityId)) ?? requested[0] ?? [];
@@ -4410,8 +4428,6 @@ interface RequestBehaviorAdmission {
   readonly effortPinned?: FidelityDegradation;
   /** A thinking budget the member sends as its nearest named level, cleared for best effort. */
   readonly budgetLeveled?: { readonly effort: ReasoningEffort; readonly loss: FidelityDegradation };
-  /** Stop sequences the member's upstream refuses, left out of the request, cleared for best effort. */
-  readonly stopOmitted?: FidelityDegradation;
   /** A seed the member's native operation has no field for, left out of the request, cleared for best effort. */
   readonly seedOmitted?: FidelityDegradation;
 }
@@ -4437,18 +4453,6 @@ export const FORCED_TOOL_CHOICE_REQUIRES_EFFORT_NONE_DEGRADATION_ID = 'pin-reaso
  * member out.
  */
 export const THINKING_BUDGET_AS_LEVEL_DEGRADATION_ID = 'approximate-thinking-budget-as-level';
-
-/**
- * The reviewed degradation that lets best effort send a request without its
- * stop sequences to a member whose route refuses them (`stopSequencesRefused`).
- * Without it, or under strict, that member is left out.
- */
-export const REFUSED_STOP_SEQUENCES_DEGRADATION_ID = 'omit-refused-stop-sequences';
-
-/** Whether the request names at least one stop sequence. */
-function stopRequested(request: CanonicalResponseRequest): boolean {
-  return typeof request.stop === 'string' ? request.stop.length > 0 : (request.stop?.length ?? 0) > 0;
-}
 
 /** The seed omission a native operation with no seed carries, whatever its degradation id. */
 function seedDecision(decision: CompiledDegradationDecision): boolean {
@@ -4633,7 +4637,6 @@ export function compiledRequestDecisionRelevant(
   // This trigger is read from the member before consulting projected losses.
   if (decision.degradationId === TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID) return tools;
   if (decision.degradationId === FORCED_TOOL_CHOICE_REQUIRES_EFFORT_NONE_DEGRADATION_ID) return forcedToolChoice(request);
-  if (decision.degradationId === REFUSED_STOP_SEQUENCES_DEGRADATION_ID) return stopRequested(request);
   if (seedDecision(decision)) return request.seed != null;
   if (projection && ![...projection.fidelityAdmission.degradationDecisions, ...projection.reviewedDegradationApprovals ?? []].some((entry) => sameJson(entry, decision))) return false;
   // The custom-tool projection reshapes only a declared custom tool or custom-tool history.
@@ -4856,31 +4859,6 @@ function assertRequestBehavior(
       reason,
     };
     request = { ...request, reasoning: { ...request.reasoning, effort: 'none' } };
-  }
-  // A member whose route refuses stop sequences answers them with an error, so
-  // they are never forwarded to it. The fact is the route's, whatever the
-  // member's fidelity policy: best effort leaves them out and says so only with
-  // the member's own reviewed omission, and otherwise the Group's other
-  // members take the request. A member whose stop is emulated never sends it.
-  let stopOmitted: FidelityDegradation | undefined;
-  if (memberOperation.stopSequencesRefused === true && !emulatesStopSequences(memberOperation) && stopRequested(request)) {
-    const decision = own.degradationDecisions.find((candidate) => candidate.degradationId === REFUSED_STOP_SEQUENCES_DEGRADATION_ID && candidate.action === 'omit');
-    const reason = 'This model refuses stop sequences here, so they are left out and the output runs on past them.';
-    if (decision === undefined || request.fidelity !== 'best_effort') {
-      throw new FidelityError([{
-        code: decision?.resultContract.reportCode ?? 'provider.parameter.unsupported', path: '$.stop',
-        feature: 'stop sequences', fidelity: 'unsupported', reason: `${reason} Best effort sends the request without them.`,
-      }], 'request');
-    }
-    stopOmitted = {
-      code: decision.resultContract.reportCode as FidelityDegradation['code'],
-      path: decision.when.canonicalPath,
-      feature: 'stop sequences',
-      action: 'omit',
-      source: 'stop',
-      target: 'provider_default',
-      reason,
-    };
   }
   // Such a member never receives a seed: best effort omits it where approved for this caller.
   let seedOmitted: FidelityDegradation | undefined;
@@ -5146,7 +5124,6 @@ function assertRequestBehavior(
     dropped, approximated,
     ...(effortPinned === undefined ? {} : { effortPinned }),
     ...(budgetLeveled === undefined ? {} : { budgetLeveled }),
-    ...(stopOmitted === undefined ? {} : { stopOmitted }),
     ...(seedOmitted === undefined ? {} : { seedOmitted }),
   };
 }
@@ -5212,6 +5189,7 @@ const NATIVE_REPLAY_STATE_TYPES: Readonly<Record<string, readonly string[]>> = O
   // Nebius's Responses API, under its own custody of OpenAI-shaped reasoning.
   'nebius.responses.conversation': ['openai.reasoning'],
   'upstage.responses.conversation': ['openai.reasoning'],
+  'wafer.responses.conversation': ['openai.reasoning'],
   'bedrock.converse.conversation': ['bedrock.reasoning', 'bedrock.redacted_reasoning'],
   'openai.chat-completions.conversation': [],
 });
@@ -5560,7 +5538,10 @@ function searchTranslation(decision: FidelityAdmission['degradationDecisions'][n
 }
 
 function searchDecision(group: CompiledPublicGroup, request: CanonicalResponseRequest, cached = false, admission = group.group.operation.fidelityAdmission) {
-  if (request.fidelity !== 'best_effort') return undefined;
+  return request.fidelity === 'best_effort' ? searchGrant(group, admission, cached) : undefined;
+}
+
+function searchGrant(group: CompiledPublicGroup, admission: FidelityAdmission, cached = false) {
   return admission.degradationDecisions.find((decision) =>
     searchTranslation(decision) && (decision.degradationId === CACHED_TRANSLATION) === cached
     && decision.clientDialectId === group.group.clientDialectId);
@@ -5635,6 +5616,12 @@ function visibleSearchHistory(item: InputItem): InputItem {
   }) };
 }
 
+function signedSearchRefusal(): CompiledGroupError {
+  return new CompiledGroupError(SIGNED_SEARCH_RECOVERY, {
+    kind: 'UnsupportedRequest', publicReason: 'web-search-unsupported', publicValues: ['signed-history'],
+  });
+}
+
 function projectUnsupportedToolFamilies(
   group: CompiledPublicGroup,
   request: CanonicalResponseRequest,
@@ -5649,6 +5636,13 @@ function projectUnsupportedToolFamilies(
   // A target that speaks the public protocol keeps the caller's tools unless
   // its Group declares a reshaping, as one whose upstream lacks a family does.
   const native = sameProtocolTarget(group);
+  // The wire determines how to reconstruct a signed prefix. Only the
+  // deployment that issued a protected result may receive it on replay.
+  const replay = signedSearch(request);
+  if (replay && (group.group.operation.providerDialectId !== 'anthropic.messages'
+    || (Array.isArray(request.input) && request.input.some((item) => foreignSignedReasoningItem(group.group.operation, item, false))))) {
+    throw signedSearchRefusal();
+  }
   if (native && !declaresToolProjection(group)) return { request, degradations: [] };
   const degradations: FidelityDegradation[] = [];
   let projected: { readonly index: number; readonly tool: ToolDefinition } | undefined;
@@ -5754,7 +5748,22 @@ function projectUnsupportedToolFamilies(
   let input = request.input;
   // Only a cached tool on this turn can trigger the cached-to-live warning.
   const search = translatedSearch ?? live;
-  if (search !== undefined && Array.isArray(input) && input.some((item) => item.type === 'web_search_call')) {
+  if (replay && Array.isArray(input)) {
+    if (translatedSearch === undefined) throw signedSearchRefusal();
+    input = input.map((item: InputItem) => {
+      if (item.type === 'web_search_call') {
+        const restored = restoreSearch(item, request);
+        if (!restored) throw signedSearchRefusal();
+        return restored;
+      }
+      if (item.type !== 'message' || item.role !== 'assistant' || typeof item.content === 'string') return item;
+      // Public URL annotations have no Messages citation handle. Keep the
+      // assistant's text unchanged instead of appending URLs to its prefix.
+      return { ...item, content: item.content.map((part) => part.type !== 'output_text' ? part : {
+        ...part, annotations: part.annotations.filter((entry) => entry.type !== 'url_citation'),
+      }) };
+    });
+  } else if (search !== undefined && Array.isArray(input) && input.some((item) => item.type === 'web_search_call')) {
     input = input.map(visibleSearchHistory);
     degradations.push({
       code: search.resultContract.reportCode as FidelityDegradation['code'], action: search.action, path: '$.input', relatedPaths: [TOOL_PROJECTION_PATH],
@@ -5845,6 +5854,7 @@ const REASONING_CONTROL_ORIGIN = new WeakMap<object, 'client' | 'group-default'>
 // Custody restores history into a new request object, which is still the
 // request the projection prepared.
 function carryRequestAdmission(from: CanonicalResponseRequest, to: CanonicalResponseRequest): CanonicalResponseRequest {
+  carrySearches(from, to);
   const declared = PROJECTION_DEGRADATIONS.get(from);
   if (declared !== undefined && from !== to) PROJECTION_DEGRADATIONS.set(to, declared);
   const projectionOmissions = REQUEST_PROJECTION_OMISSIONS.get(from);
@@ -6310,7 +6320,9 @@ export class CompiledGroupConfiguration {
       return target;
     }
     if (!target.group.enabled) throw new CompiledGroupError(`Group ${target.group.groupId} is disabled`, { kind: 'NotFound' });
-    return request === undefined ? target : this.#routed(this.#availableTransport(target, scope, request), request);
+    if (request === undefined) return target;
+    this.#assertSearchOrigin([target], request, scope ?? {});
+    return this.#routed(this.#availableTransport(target, scope, request), request);
   }
 
   /**
@@ -6361,6 +6373,7 @@ export class CompiledGroupConfiguration {
 
   async #servingTransport(handle: CompiledPublicGroup, request: CanonicalResponseRequest, context: CompiledExecutionContext): Promise<CompiledPublicGroup> {
     const source = this.#admitted(handle);
+    this.#assertSearchOrigin([source], request, context);
     const alternate = source.group.routing.whenUnavailableGroupId;
     if (alternate === undefined) return this.#routed(source, request);
     // Stored turns and public tool calls retain the transport that issued them, even if another key becomes ready.
@@ -6404,19 +6417,22 @@ export class CompiledGroupConfiguration {
       }
     }
     const bindings = operation.effectiveBehaviorBindings.filter((binding) => group.group.operation.effectiveBehaviorBindings.some((ceiling) => ceiling.behaviorContractId === binding.behaviorContractId));
+    if (Array.isArray(request.input) && request.input.some((item: InputItem) => item.type === 'web_search_call'
+      && item.extensions?.['anthropic.messages'] !== undefined
+      && (operation.providerDialectId !== 'anthropic.messages' || (item.extensions['anthropic.messages']['deployment'] ?? member.deploymentId) !== member.deploymentId))) {
+      throw signedSearchRefusal();
+    }
     const admission = assertRequestBehavior(group, approved, member, request, bindings);
-    if (nativeRequestPreservationCapability(request) !== undefined && (admission.dropped.length > 0 || admission.effortPinned !== undefined || admission.budgetLeveled !== undefined || admission.stopOmitted !== undefined || admission.seedOmitted !== undefined)) throw unsupportedRequestError('member transformation cannot preserve the native request');
+    if (nativeRequestPreservationCapability(request) !== undefined && (admission.dropped.length > 0 || admission.effortPinned !== undefined || admission.budgetLeveled !== undefined || admission.seedOmitted !== undefined)) throw unsupportedRequestError('member transformation cannot preserve the native request');
     const defaulted = withMemberDefaultEffort(group, member, request);
     const dropped = dropUnboundControls(group, defaulted, admission.dropped);
     const pinned = admission.effortPinned === undefined ? dropped.request : { ...dropped.request, reasoning: { ...dropped.request.reasoning, effort: 'none' as const } };
     const leveled = admission.budgetLeveled === undefined ? pinned : withBudgetAsLevel(pinned, admission.budgetLeveled.effort);
-    const stopped = admission.stopOmitted === undefined ? leveled : withoutStop(leveled);
-    const prepared = admission.seedOmitted === undefined ? stopped : withoutSeed(stopped);
+    const prepared = admission.seedOmitted === undefined ? leveled : withoutSeed(leveled);
     const losses = [
       ...dropped.degradations, ...admission.approximated,
       ...(admission.effortPinned === undefined ? [] : [admission.effortPinned]),
       ...(admission.budgetLeveled === undefined ? [] : [admission.budgetLeveled.loss]),
-      ...(admission.stopOmitted === undefined ? [] : [admission.stopOmitted]),
       ...(admission.seedOmitted === undefined ? [] : [admission.seedOmitted]),
     ];
     // A member serves only what it admits itself, the projection's
@@ -6447,7 +6463,7 @@ export class CompiledGroupConfiguration {
       if (admission.approximated.some((loss) => !disclosed.some((entry) => entry.code === loss.code && entry.path === loss.path && entry.action === loss.action))) return false;
       // This is an effective-input check, not permission to silently perform a
       // new member-specific transformation after public preparation.
-      return admission.dropped.length === 0 && admission.effortPinned === undefined && admission.budgetLeveled === undefined && admission.stopOmitted === undefined && admission.seedOmitted === undefined;
+      return admission.dropped.length === 0 && admission.effortPinned === undefined && admission.budgetLeveled === undefined && admission.seedOmitted === undefined;
     } catch (error) {
       if (!admissionRefusal(error)) throw error;
       return false;
@@ -7378,7 +7394,15 @@ export class CompiledGroupConfiguration {
       clientDialectId: group.group.clientDialectId, requestContractId: group.group.projectionContract.requestContractId,
     }) !== undefined) throw unsupportedRequestError('Native fallback cannot preserve translated search', 'web-search-unsupported');
     const verified = searchEnvelope ? prepare(asserted, []) : undefined;
-    const source = verified === undefined ? asserted : 'degradations' in verified ? verified.request : verified;
+    let source = verified === undefined ? asserted : 'degradations' in verified ? verified.request : verified;
+    // Canonicalisation checks exhaustion and deducts past calls for visible
+    // history. With the signed blocks restored, the provider sees the
+    // calls. Reducing the limit too would change the signed declaration.
+    if (verified !== undefined && asserted.tools && signedSearch(asserted)
+      && group.group.operation.providerDialectId === 'anthropic.messages') {
+      source = { ...source, tools: asserted.tools };
+    }
+    carrySearches(asserted, source);
     const projectedTools = projectUnsupportedToolFamilies(group, source);
     const carried = gateCarriedReasoning(group, projectedTools.request);
     const dropped = dropForeignReasoningState(group, carried.request, DEFAULTED_FIDELITY.has(asserted));
@@ -7482,6 +7506,8 @@ export class CompiledGroupConfiguration {
           passedOver.add(member.binding);
           return [];
         }
+        // A default or credited fallback serves a model the request does not name, so no reviewed fact covers its stop.
+        if (stopSequences(request).length > 0) throw fallbackStopRefusal();
         const analysis = analyzeAnthropicRequest({ ...request, model: primary.upstreamModelId }, ANTHROPIC_MESSAGES_PROFILE, 'strict', deploymentMessagesWire(primary));
         if (analysis.fidelity === 'unsupported') throw new FidelityError([{ path: '$.fallbacks', feature: 'protected native request requires unmodified primary controls', fidelity: 'unsupported' }], 'request');
         return [Object.freeze({ primary: member.binding, targets: Object.freeze([]), kind: intent.kind })];
@@ -7514,11 +7540,18 @@ export class CompiledGroupConfiguration {
     // request is refused only when no member offers every target it names.
     const notOffered = Symbol('member does not offer the target');
     let unofferedIndex: number | undefined;
+    // A member whose chain has a model that would end its answer at a stop in
+    // its reasoning is passed over; with no other member the stop is refused.
+    const keepsStop = (operation: StopEmulationOperation | undefined) => operation !== undefined && !emulatesStopSequences(operation);
+    const stopped = stopSequences(request).length > 0;
+    const stopNotKept = Symbol('chain cannot keep the stop');
+    let stopRefused = false;
     const passedOver = new Set<CompiledAdapterBinding>();
     const members = this.#reachableGroups(root).flatMap((group) => this.#capableMembers(group, request).filter((member) => this.#dispatchable(context, group.tenantId, member.binding.deployment)).flatMap((member) => {
      try {
       const offered = this.#memberFallback(group, member).targetModelIds;
       const primary = member.binding.deployment;
+      if (stopped && !keepsStop(primary.operations.find((operation) => operation.operationId === group.group.operation.operationId))) throw stopNotKept;
       const primaryAnalysis = analyzeAnthropicRequest({ ...request, model: primary.upstreamModelId }, ANTHROPIC_MESSAGES_PROFILE, 'strict', deploymentMessagesWire(primary));
       if (primaryAnalysis.fidelity === 'unsupported') throw new FidelityError([{ path: '$.fallbacks', feature: 'native fallback chain requires an unmodified admitted primary request', fidelity: 'unsupported' }], 'request');
       const seen = new Set<string>([primary.upstreamModelId]);
@@ -7595,6 +7628,7 @@ export class CompiledGroupConfiguration {
         // The effective clone has no native per-message effort evidence.
         // Check both the public ceiling and the exact selected target operation.
         const targetOperation = deployment.operations.find((operation) => operation.operationId === targetGroup!.group.operation.operationId);
+        if (stopped && !keepsStop(targetOperation)) throw stopNotKept;
         if (hasCompiledAnthropicMessageEffort(request)) {
           const approved = this.#approval(targetGroup!);
           if (targetOperation === undefined || evaluateMemberBehavior(
@@ -7611,13 +7645,15 @@ export class CompiledGroupConfiguration {
       });
       return [Object.freeze({ primary: member.binding, targets: Object.freeze(targets) })];
      } catch (error) {
-      if (error === notOffered) {
+      if (error === notOffered || error === stopNotKept) {
+        if (error === stopNotKept) stopRefused = true;
         passedOver.add(member.binding);
         return [];
       }
       throw error;
      }
     }));
+    if (members.length === 0 && stopRefused) throw fallbackStopRefusal();
     if (members.length === 0 && unofferedIndex !== undefined) refuse(unofferedIndex);
     return Object.freeze({ kind: 'named', capability: nativeRequestPreservationCapability(request)!, association, targets: intent.targets, members: Object.freeze(members), targetGroups, ...(passedOver.size === 0 ? {} : { passedOver }) });
   }
@@ -7871,6 +7907,30 @@ export class CompiledGroupConfiguration {
       for (const rule of current.group.routing.fallbackRules) pending.push(...rule.fallbackGroupIds);
     }
     return reached;
+  }
+
+  // Native results supplied outside the gateway have no authenticated issuer.
+  // Check the whole address before credential readiness or a retry can narrow
+  // it to a different deployment. Protected results carry their own pin.
+  #assertSearchOrigin(roots: readonly CompiledPublicGroup[], request: CanonicalResponseRequest, context: CredentialContext, modelGroup?: CompiledModelGroup): void {
+    if (!hasRawSignedSearch(request)) return;
+    const issuers = new Set<string>();
+    for (const root of roots) {
+      const scope = modelGroup === undefined ? context : modelGroupProviderContext(modelGroup, root, context);
+      const transports = modelGroup === undefined
+        ? [root, ...addressedGroupRoutes(root.group.routing).map(({ groupId }) => this.#byId.get(groupId)!)] : [root];
+      for (const transport of transports) for (const group of this.#reachableGroups(transport)) {
+        for (const { binding: { deployment } } of this.#approval(group).members) {
+          if (!providerAllowed(scope.providerConfinement, deployment.providerId) || excludesProvider(scope, deployment)) continue;
+          const operation = deployment.operations.find((entry) => entry.operationId === group.group.operation.operationId);
+          // The caller may have omitted fidelity. The current turn's default
+          // cannot tell us which deployment signed the previous one.
+          if (operation?.providerDialectId !== 'anthropic.messages' || !searchGrant(group, operation.fidelityAdmission)) continue;
+          issuers.add(deployment.deploymentId);
+          if (issuers.size > 1) throw signedSearchRefusal();
+        }
+      }
+    }
   }
 
   /** Whether a member's own provider wire can send every provider file reference the request carries. */
@@ -8138,6 +8198,7 @@ export class CompiledGroupConfiguration {
     onlyOff?: RequestRanking,
   ): Promise<ModelGroupPlan> {
     const configured = this.#admittedModelGroup(handle, context);
+    this.#assertSearchOrigin(configured.candidates, request, context, configured.modelGroup);
     const admittedGroup = scopedRanking(configured, (group) => this.#eligibleMembers(group, modelGroupProviderContext(configured.modelGroup, group, context)));
     // Pins read only the admitted candidates, so they resolve before the ranking can refuse.
     const custodyPin = custody ? await this.#modelGroupCustodyPin(handle, admittedGroup, request, context) : undefined;
@@ -8821,7 +8882,10 @@ export class CompiledGroupConfiguration {
               approvedCompiledRequestGuard(binding, targetGroup.group.operation.operationId)(effective);
             }
           }, namedSession === undefined ? undefined : { session: namedSession, binding: member.binding },
-          purpose === 'count' ? undefined : this.#documentPreparation(group, member), pickKey),
+          purpose === 'count' ? undefined : this.#documentPreparation(group, member), pickKey,
+          context.searchReplay !== undefined && memberOperation?.providerDialectId === 'anthropic.messages'
+            && request.tools?.some((tool) => tool.type === 'web_search')
+            ? () => context.searchReplay!(member.deploymentId) : undefined),
           // Trusted execution uses this opaque id for the serving receipt;
           // it is not public routing authority.
           deploymentId: member.deploymentId,
@@ -9010,6 +9074,7 @@ export class CompiledGroupConfiguration {
     }
     this.#assertPinServable(target, context);
     const approved = this.#admittedModelGroup(target, context);
+    this.#assertSearchOrigin(approved.candidates, request, context, approved.modelGroup);
     const requested = request.fidelity ?? 'strict';
     const pinned = context.requiredServingReceipt === undefined ? undefined : this.#validateModelGroupReceipt(target, context.requiredServingReceipt).candidate;
     let firstRefusal: unknown;

@@ -91,8 +91,11 @@ test('a model several providers serve gets an ordered cell for its catalogue ord
 
 test('a recorded member order is restored over the catalogue order, and an order of other members is refused', async () => {
   const { authority, cells } = await qualificationAuthority();
-  const [cell] = orderedCells(authority, cells);
-  const group = authority.deploymentGroups.find((candidate) => candidate.groupId === cell.order.groupId);
+  // A Group takes its continuation domain from its first member, so only hosts that share one can be reordered.
+  const domain = new Map(cells.map((candidate) => [candidate.deploymentId, candidate.continuationDomainId]));
+  const group = orderedCells(authority, cells).map((cell) => authority.deploymentGroups.find((candidate) => candidate.groupId === cell.order.groupId))
+    .find((candidate) => new Set(candidate.deploymentIds.map((id) => domain.get(id))).size === 1);
+  assert.ok(group, 'a multi-provider Group whose hosts share a continuation domain');
   const recorded = [...group.deploymentIds].reverse();
   const restored = recordedOrderAuthority(authority, group.groupId, recorded);
   assert.deepEqual(restored.deploymentGroups.find((candidate) => candidate.groupId === group.groupId).deploymentIds, recorded);
@@ -130,6 +133,44 @@ test('base dependency scopes preserve public dispatch and refuse a substituted d
   const original = authority.deployments.find((deployment) => deployment.deploymentId === cell.deploymentId);
   scoped.deployments.find((deployment) => deployment.deploymentId === cell.deploymentId).wireModelId = 'caller-mutated';
   assert.notEqual(original.wireModelId, 'caller-mutated', 'scoped caller mutations cannot change source authority');
+});
+
+test('a handoff leaves out a host whose bindings refuse its adaptive thinking at its effort', () => {
+  const adaptive = (effortDomain, modeDomain = 'domain.test.mode') => ({ behaviorContractId: 'behavior.anthropic.messages.adaptive-reasoning.v1', parameterBindings: [
+    ...(effortDomain === undefined ? [] : [{ parameterId: 'reasoning.effort', parameterDomainId: effortDomain }]),
+    { parameterId: 'reasoning.mode', parameterDomainId: modeDomain },
+  ] });
+  const tools = { behaviorContractId: 'behavior.anthropic.messages.function-roundtrip.v1', parameterBindings: [] };
+  const hosts = {
+    'host-a': [tools, adaptive('domain.test.effort-high')],
+    'host-b': [tools, adaptive('domain.test.effort-high')],
+    // Accepts every effort and ignores it, so it binds none.
+    'host-c': [tools],
+    // Binds adaptive thinking, but not at the handoff's effort.
+    'host-d': [tools, adaptive('domain.test.effort-low')],
+    // Binds the handoff's effort, but not adaptive mode.
+    'host-e': [tools, adaptive('domain.test.effort-high', 'domain.test.mode-other')],
+    // Binds adaptive mode with no effort.
+    'host-f': [tools, adaptive(undefined)],
+  };
+  const deployments = Object.keys(hosts).map((providerId) => ({ deploymentId: `${providerId}--test-model`, providerId, enabled: true }));
+  const authority = {
+    deploymentGroups: [{ groupId: 'test-group', clientDialectId: 'anthropic.messages', publicModelId: 'test/model', enabled: true, deploymentIds: deployments.map((deployment) => deployment.deploymentId) }],
+    deployments,
+    parameterDomainDefinitions: [
+      { parameterDomainId: 'domain.test.effort-high', domain: { kind: 'enum', values: ['low', 'high'] } },
+      { parameterDomainId: 'domain.test.effort-low', domain: { kind: 'enum', values: ['low'] } },
+      { parameterDomainId: 'domain.test.mode', domain: { kind: 'enum', values: ['adaptive'] } },
+      { parameterDomainId: 'domain.test.mode-other', domain: { kind: 'enum', values: ['enabled'] } },
+    ],
+  };
+  const cells = deployments.map(({ deploymentId, providerId }) => ({ deploymentId, providerId, dialect: 'anthropic.messages', continuationDomainId: 'domain.test.continuation', alias: deploymentId, behaviorBindings: hosts[providerId] }));
+  const handoffs = agenticCells(authority, cells).filter((cell) => cell.scenario === 'handoff');
+  assert.equal(handoffs.length, 1);
+  assert.deepEqual(handoffs[0].hops.map((hop) => hop.providerId), ['host-a', 'host-b']);
+  // With one serving host left there is no handoff.
+  const alone = agenticCells(authority, cells.map((cell) => cell.providerId === 'host-b' ? { ...cell, behaviorBindings: [tools] } : cell));
+  assert.equal(alone.filter((cell) => cell.scenario === 'handoff').length, 0);
 });
 
 test('agentic cells cover each tool-capable provider and explicit-selection Chat deployment and hand off within one continuation domain', async () => {

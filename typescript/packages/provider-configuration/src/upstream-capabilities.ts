@@ -105,7 +105,7 @@ function subset(narrow: ParameterDomainDefinition, broad: ParameterDomainDefinit
 }
 
 type CapabilitySubject = Pick<CompiledDeployment, 'deploymentId' | 'modelId' | 'endpointId' | 'providerId' | 'providerApiId' | 'upstreamModelId' | 'adapterManifestRef' | 'trustedImplementationId' | 'native'> & {
-  readonly operations: readonly Pick<CompiledDeployment['operations'][number], 'operationId' | 'nativeOperationId' | 'hostDefaultReasoningEffort' | 'thinkingBudgetLevels' | 'stopSequencesRefused' | 'maxToolDefinitions' | 'requiresExplicitToolChoice' | 'effectiveBehaviorBindings' | 'reviewedDegradationApprovals'>[];
+  readonly operations: readonly Pick<CompiledDeployment['operations'][number], 'operationId' | 'nativeOperationId' | 'hostDefaultReasoningEffort' | 'thinkingBudgetLevels' | 'stopSequencesRefused' | 'stopSequencesAnswerOnly' | 'maxToolDefinitions' | 'requiresExplicitToolChoice' | 'effectiveBehaviorBindings' | 'reviewedDegradationApprovals'>[];
 };
 
 /** The upstream transport key also pins the identities used for fallback targets and prices. */
@@ -138,6 +138,7 @@ export function assertUpstreamCapabilities(deployment: CapabilitySubject, author
     if (!same(operation.thinkingBudgetLevels ?? null, budgetLevels ?? null)) fail(`operation ${operation.operationId} thinking budget levels`);
     const stopRefused = declaredRoute?.stopSequencesRefused;
     if (operation.stopSequencesRefused !== stopRefused) fail(`operation ${operation.operationId} stop sequences refused`);
+    if (operation.stopSequencesAnswerOnly !== declaredRoute?.stopSequencesAnswerOnly) fail(`operation ${operation.operationId} stop sequences answer only`);
     const toolLimit = declaredRoute?.maxToolDefinitions;
     if (operation.maxToolDefinitions !== toolLimit) fail(`operation ${operation.operationId} maximum tool definitions`);
     if (operation.requiresExplicitToolChoice !== declaredRoute?.requiresExplicitToolChoice) fail(`operation ${operation.operationId} explicit tool choice`);

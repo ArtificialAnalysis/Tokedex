@@ -25,9 +25,9 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=UTF-8",
-          "x-tokedex-deployment": "anthropic-messages--claude-fable-5-2--default",
+          "x-tokedex-deployment": "anthropic-messages--claude-fable-5-1--default",
           "x-tokedex-fidelity-policy": "strict",
-          "x-tokedex-model": "claude-fable-5-2",
+          "x-tokedex-model": "claude-fable-5-1",
           "x-tokedex-provider": "anthropic",
           "x-tokedex-strategy": "fixture-policy-time-per-task-strict"
         },
@@ -57,7 +57,7 @@
       "method": "POST",
       "url": "https://api.anthropic.com/v1/messages",
       "body": {
-        "model": "claude-fable-5-2",
+        "model": "claude-fable-5-1",
         "messages": [
           {
             "role": "user",
@@ -97,5 +97,5 @@
       }
     }
   },
-  "caseDigest": "7ee76b2d2149590db06cf6297ae17f612063b54ee023bb4c4ff3920db6eae49a"
+  "caseDigest": "63767dbf9cdbd051a1791894802d30426d713d7e64102c51b509da708610cbf9"
 }

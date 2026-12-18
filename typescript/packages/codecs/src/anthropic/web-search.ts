@@ -123,15 +123,15 @@ export function publicSearchBlocks(item: Extract<OutputItem, { type: 'web_search
 
 // The server's input and result are two native blocks but only one hosted
 // call. Never send either as a function call to be executed by the client,
-// or forward the provider's encrypted search results and citation handles.
+// or expose the provider’s encrypted search results as public sources.
 export class AnthropicSearches {
-  readonly #actions = new Map<string, JsonObject>();
+  readonly #actions = new Map<string, { action: JsonObject; call: JsonObject }>();
   readonly #seen = new Set<string>();
   #completed = false;
 
   get hasCompletedSearch(): boolean { return this.#completed; }
 
-  constructor(private readonly source: 'provider' | 'history' = 'provider') {}
+  constructor(private readonly source: 'provider' | 'history' = 'provider', private readonly retain = false) {}
 
   capture(block: Record<string, unknown>, inputJson = ''): void {
     const id = string(block['id'], 'Anthropic web search id');
@@ -146,17 +146,21 @@ export class AnthropicSearches {
       || (action['query'] === undefined && !(Array.isArray(action['queries']) && action['queries'].length > 0)))) {
       throw new TypeError('Missing Anthropic web search query');
     }
-    this.#actions.set(id, { type: 'search', ...action });
+    this.#actions.set(id, { action: { type: 'search', ...action }, call: canonicalJson({ ...block, input }) as JsonObject });
     this.#seen.add(id);
   }
 
   result(block: Record<string, unknown>, assistantMessageId: string): OutputItem {
     const id = string(block['tool_use_id'], 'Anthropic web search result id');
-    const action = this.#actions.get(id);
-    if (action === undefined) throw new TypeError('Anthropic web search result has no matching call');
+    const pair = this.#actions.get(id);
+    if (pair === undefined) throw new TypeError('Anthropic web search result has no matching call');
     this.#actions.delete(id);
     const content = block['content'];
-    const call = { type: 'web_search_call', id, idSource: 'provider', assistantMessageId } as const;
+    const { action } = pair;
+    const call = {
+      type: 'web_search_call', id, idSource: 'provider', assistantMessageId,
+      ...(this.retain ? { extensions: { 'anthropic.messages': { call: pair.call, result: canonicalJson(block) } } } : {}),
+    } as const;
     if (!Array.isArray(content)) {
       if (object(content, 'Anthropic web search result')['type'] !== 'web_search_tool_result_error') {
         throw new TypeError('Invalid Anthropic web search result');

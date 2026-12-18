@@ -31,11 +31,16 @@
             "rejected_prediction_tokens": null
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "accounts/fireworks/models/deepseek-v4p1-flash-1017": {
@@ -66,11 +71,56 @@
             "rejected_prediction_tokens": null
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
+      "status": 200
+    },
+    "accounts/fireworks/models/deepseek-v4p1-flash-1214": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "**Task Overview**\n- Use `exec_command` exactly once with `printf AA_MATRIX_TOOL_731`.\n- After reading its output, call `finish` with `AA_MATRIX_TOOL_731` in the reason and an empty `paths` array.\n- Retain provided filler text until native compaction; no files are changed.\n\n**Progress Made**\n- Called `exec_command` exactly once with: `printf AA_MATRIX_TOOL_731`\n- Tool output was: `AA_MATRIX_TOOL_731`\n- No files were created or modified.\n- No other tools have been called.\n\n**Current State**\n- The required command has completed successfully.\n- The only remaining action is the final `finish` tool call.\n\n**Next Steps**\n- Call `finish` with a reason containing `AA_MATRIX_TOOL_731` and paths set to `[]`.\n- Do not invoke `exec_command` again.\n\n**Important Context**\n- Exact finish requirement: reason must include `AA_MATRIX_TOOL_731`; `paths` must be an empty array because the command changed no files.",
+              "reasoning_content": "We need produce summary, no tools. Need note task done almost except final finish call. Must include exact requirement. Since context compaction. Then next step call finish with reason containing token and empty paths. We should be concise.",
+              "role": "assistant"
+            },
+            "raw_output": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_367037a25af7724b",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "max"
+      },
       "status": 200
     },
     "accounts/fireworks/models/glm-5p3": {
@@ -101,11 +151,16 @@
             "rejected_prediction_tokens": null
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "accounts/fireworks/models/glm-5p3-flash": {
@@ -128,12 +183,58 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
-          "output_tokens_details": { "reasoning_tokens": 149 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 149
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
+      },
+      "status": 200
+    },
+    "accounts/fireworks/models/hy4-flash": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "stop",
+            "index": 0,
+            "logprobs": null,
+            "message": {
+              "content": "1. **Task Overview**: The main goal is to follow the user’s exact two-step instruction sequence: run one specific shell command exactly once, then call the `finish` tool with a specific reason and an empty paths array.\n\n2. **Progress Made**:\n   - Key files created/modified: None.\n   - Important functions/classes implemented: None.\n   - Tools used and outcomes:\n     - `exec_command` was called exactly once with:\n       ```sh\n       printf AA_MATRIX_TOOL_731\n       ```\n     - Tool output was exactly:\n       ```text\n       AA_MATRIX_TOOL_731\n       ```\n   - The `finish` tool has not yet been called.\n\n3. **Current State**:\n   - The required single `exec_command` call has completed successfully.\n   - No files were created or modified.\n   - The next required step is still pending: calling `finish`.\n\n4. **Next Steps**:\n   - Call the `finish` tool with:\n     - `reason`: must include `AA_MATRIX_TOOL_731`\n     - `paths`: empty array `[]`\n   - Do not call `exec_command` again.\n\n5. **Important Context**:\n   - Original constraint: “Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`.”\n   - Original constraint: “After reading its output, call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array because the command changes no files.”\n   - The user also included harmless filler text: `context-filler-731` repeated many times, to be retained until native compaction.\n   - Current user instruction asked for this summary and explicitly said not to use tools, so no further tools were called in this turn.",
+              "reasoning_content": "We need respond to user asking summary, \"do not use tools\" from user. Need produce summary. But note original task required after reading output call finish tool with AA... Now this interjected user asks summary, likely compaction request. We need not use tools (also user specifically \"Do not use any tools\" now). Need summarize conversation. Need mention no files created, tool exec used once output AA... Need mention next step: call finish with reason containing AA_MATRIX_TOOL_731 empty paths, but since on compaction? The \"successful compaction\" maybe future model should continue. Need be concise comprehensive. Need maybe include filler context? We can mention filler phrase. Need no tools. Final answer should be summary only.  Ensure no call finish now? User says do not use tools and asks summary. In these contexts, compaction summary should be given as assistant final, not finish. Need perhaps include \"Task Overview: complete exact two-tool sequence\". Need include exact command used and outcome. Need include \"finish tool hasn't been called yet\". Need include special constraints: exec_command exactly once, cmd exactly `printf AA_MATRIX_TOOL_731`; finish reason must include AA_MATRIX_TOOL_731 and paths empty; command changes no files; retain harmless filler until native compaction. Need include \"we are at step 2/8; no issues.\" Need maybe \"The user included long filler context-filler-731 repeated\".\n\nNeed craft concise but comprehensive. Ensure summary. Since instructions \"Do not use any tools\" we comply with no tool.\n\nNeed think about whether to include exact tool output. Yes.\n\nNeed include \"paths []\". Done.\n\nFinal no tools. Need maybe not call finish. OK.",
+              "role": "assistant"
+            },
+            "raw_output": null
+          }
+        ],
+        "created": 1700000000,
+        "id": "chatcmpl_mock_611266dcbd384f1b",
+        "model": "accounts/fireworks/models/hy4-flash",
+        "object": "chat.completion",
+        "service_tier": null,
+        "system_fingerprint": null,
+        "usage": {
+          "completion_tokens": 0,
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          },
+          "prompt_tokens": 0,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "total_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "reasoning_effort": "high"
       },
       "status": 200
     },
@@ -165,11 +266,16 @@
             "rejected_prediction_tokens": null
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "accounts/fireworks/models/kimi-k3": {
@@ -200,11 +306,16 @@
             "rejected_prediction_tokens": null
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "audio_tokens": null, "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "audio_tokens": null,
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "accounts/fireworks/models/kimi-k3p1-pro": {
@@ -236,7 +347,9 @@
             "rejected_prediction_tokens": null
           },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -262,10 +375,16 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
-          "output_tokens_details": { "reasoning_tokens": 100 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 100
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -290,10 +409,16 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
-          "output_tokens_details": { "reasoning_tokens": 0 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -321,14 +446,22 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
-          "output_tokens_details": { "reasoning_tokens": 328 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 328
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "accounts/fireworks/models/nemotron-3-ultra-nvfp4": {
@@ -352,14 +485,22 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
-          "output_tokens_details": { "reasoning_tokens": 25 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 25
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
-      "request_parameters": { "reasoning_effort": "medium" },
+      "request_parameters": {
+        "reasoning_effort": "medium"
+      },
       "status": 200
     },
     "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b": {
@@ -382,10 +523,16 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
-          "output_tokens_details": { "reasoning_tokens": 312 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 312
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },
@@ -412,10 +559,16 @@
         "object": "chat.completion",
         "usage": {
           "completion_tokens": 0,
-          "completion_tokens_details": { "reasoning_tokens": 0 },
-          "output_tokens_details": { "reasoning_tokens": 124 },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 124
+          },
           "prompt_tokens": 0,
-          "prompt_tokens_details": { "cached_tokens": 0 },
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
           "total_tokens": 0
         }
       },

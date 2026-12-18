@@ -183,6 +183,80 @@ def test_native_named_fallback_preserves_observed_handoff(
     assert sent[0]["fallbacks"] == [{"model": target["upstreamModelId"]}]
 
 
+@pytest.mark.parametrize("streaming", [False, True])
+@pytest.mark.parametrize(
+    ("reviewed", "fallbacks", "kept"),
+    [
+        (("primary", "target"), "named", True),
+        (("primary",), "named", False),
+        (("target",), "named", False),
+        # A default target is the provider's choice, so no reviewed fact covers it.
+        (("primary", "target"), "default", False),
+    ],
+)
+def test_fallback_keeps_stop_sequences_only_when_every_model_in_the_chain_ends_just_its_answer(
+    native_authority: tuple[Json, Json, Json],
+    streaming: bool,
+    reviewed: tuple[str, ...],
+    fallbacks: str,
+    kept: bool,
+) -> None:
+    _, primary, target = native_authority
+    for name, deployment in (("primary", primary), ("target", target)):
+        for operation in deployment["operations"]:
+            operation.pop("stopSequencesAnswerOnly", None)
+            if name in reviewed:
+                operation["stopSequencesAnswerOnly"] = True
+    sent: list[Json] = []
+    response = message(primary["upstreamModelId"])
+
+    def dispatch(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return (
+            httpx2.Response(
+                200, text=stream(response), headers={"content-type": "text/event-stream"}
+            )
+            if streaming
+            else httpx2.Response(200, json=response)
+        )
+
+    options: Json = {
+        "model": "fixture-messages",
+        "messages": [{"role": "user", "content": "hello"}],
+        "max_tokens": 64,
+        "stop_sequences": ["END"],
+        "fallbacks": [{"model": target["upstreamModelId"]}] if fallbacks == "named" else "default",
+    }
+
+    def call(router: Router) -> None:
+        if streaming:
+            with router.messages.stream(**options) as source:
+                assert [event for event in source]
+        else:
+            router.messages.create(**options)
+
+    with (
+        httpx2.Client(transport=httpx2.MockTransport(dispatch)) as client,
+        Router(
+            credentials={primary["credentialResolverRef"]["reference"]: "obvious-fixture-key"},
+            http_client=client,
+        ) as router,
+    ):
+        if kept:
+            call(router)
+        else:
+            with pytest.raises(FidelityError) as refused:
+                call(router)
+            assert refused.value.issues[0].path == "$.stop"
+            assert "provider-managed fallback" in refused.value.issues[0].feature
+    if kept:
+        assert len(sent) == 1
+        assert sent[0]["stop_sequences"] == ["END"]
+        assert sent[0]["fallbacks"] == options["fallbacks"]
+    else:
+        assert sent == []
+
+
 @pytest.mark.parametrize("edited", [False, True])
 def test_fallback_owned_tool_history_requires_unchanged_exact_prefix(
     native_authority: tuple[Json, Json, Json], edited: bool

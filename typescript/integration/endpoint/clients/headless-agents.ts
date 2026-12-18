@@ -499,6 +499,8 @@ const HEADLESS_AGENTS: Readonly<Record<HeadlessAgentClient, HeadlessAgent>> =
         }),
       }),
       environment: () => ({
+        // Only this child runs in the empty workspace created for its cell.
+        CLINE_TRUST_WORKSPACE: "1",
         CLINE_NO_AUTO_UPDATE: "1",
         CLINE_TELEMETRY_DISABLED: "1",
         DO_NOT_TRACK: "1",

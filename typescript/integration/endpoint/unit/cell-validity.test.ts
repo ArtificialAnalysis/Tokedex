@@ -26,7 +26,7 @@ import { basicCaptureBody } from "../mock/capture-parameters.ts";
 
 const reasoning = "behavior.openai.chat-completions.reasoning.v1";
 const history = "behavior.chat.history.v1";
-const tool = "chat.tools.named-function-choice";
+const tool = "chat.tools.parallel-calls-disabled";
 const dialect = "openai.chat-completions";
 
 function fixture() {
@@ -114,19 +114,19 @@ function fixture() {
   );
   operation.effectiveBehaviorBindings = bindings;
   const decision = {
-    degradationId: "proof-named-loss",
+    degradationId: "proof-parallel-loss",
     operationId: operation.operationId,
     clientDialectId: dialect,
     reportCarrierId: "proof-carrier",
     when: {
-      semanticFeatureId: "operational.named-tool-choice" as const,
-      canonicalPath: "$.toolChoice",
+      semanticFeatureId: "operational.parallel-tool-calls-false" as const,
+      canonicalPath: "$.parallelToolCalls",
     },
     semanticClass: "operational" as const,
     action: "forward_unhonoured" as const,
     resultContract: {
       kind: "reported-degradation" as const,
-      reportCode: "provider.degradation.tools.named_choice_unhonoured",
+      reportCode: "provider.degradation.tools.parallel_false_unhonoured",
     },
   };
   operation.fidelityAdmission = {
@@ -166,7 +166,7 @@ function fixture() {
     "conversation.history",
     "reasoning.control",
     "tools.function-roundtrip",
-    "tools.named-function-choice",
+    "tools.parallel-calls-disabled",
   ];
   const projection = runtime.registries.projectionContract.contracts.find(
     (entry) =>

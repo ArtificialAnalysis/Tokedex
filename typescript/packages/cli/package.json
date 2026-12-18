@@ -1,5 +1,6 @@
 {
   "name": "@tokedex/cli",
+  "gatewayExecutable": "@tokedex/gateway",
   "version": "0.0.1",
   "description": "Administrative CLI for a self-host Tokedex gateway.",
   "homepage": "https://tokedex.artificialanalysis.ai/",

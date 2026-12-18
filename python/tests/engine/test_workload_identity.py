@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import gc
 import json
+import weakref
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack
 from dataclasses import replace
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import parse_qsl
 
@@ -17,10 +20,11 @@ import pytest
 from tokedex.catalogue import load_runtime
 from tokedex.conformance import vectors_root
 from tokedex.core.errors import NetworkError, ProviderError, RouterError
-from tokedex.engine import workload_identity
+from tokedex.engine import aws_sigv4, workload_identity
 from tokedex.engine.errors import GatewayError
 from tokedex.engine.workload_identity import (
     WORKLOAD_IDENTITY_BINDINGS,
+    AwsWorkloadIdentityProfile,
     EntraWorkloadIdentityProfile,
     IdentitySource,
     PrincipalRefusal,
@@ -54,6 +58,7 @@ def sent_body(request: httpx2.Request) -> dict[str, Any]:
 REFUSALS = {
     "credential-fault": ("Authentication", True),
     "service-unavailable": ("ServiceUnavailable", False),
+    "malformed": ("ServerError", False),
     "rate-limit": ("RateLimit", False),
 }
 
@@ -83,10 +88,26 @@ def test_only_a_first_party_implementation_of_its_own_provider_at_its_reviewed_o
         if workload_identity_of(deployment) is not None
     }
     reviewed = {
-        (implementation, row["providerId"], row["origin"])
+        (implementation, row["providerId"], row.get("globalOrigin", row["origin"]))
         for implementation, row in WORKLOAD_IDENTITY_BINDINGS.items()
+        if implementation != "anthropic.vertex"  # Fixture only, no shipped deployment.
     }
-    assert minting == reviewed
+    runtime_chat = (
+        "amazon-bedrock-runtime.chat-completions",
+        "amazon-bedrock",
+        "https://bedrock-runtime.{region}.amazonaws.com/openai",
+    )
+    assert runtime_chat in reviewed
+    assert minting == reviewed - {runtime_chat}
+    for implementation, row in WORKLOAD_IDENTITY_BINDINGS.items():
+        if row["exchange"] == "google-sts":
+            for origin in (row["origin"], row["globalOrigin"]):
+                deployment = {
+                    "trustedImplementationId": implementation,
+                    "providerId": "vertex",
+                    "providerApiOrigin": origin.replace(".googleapis.com", ".example.invalid"),
+                }
+                assert workload_identity_of(deployment) is None
     first_party = {
         "trustedImplementationId": "openai.direct",
         "providerId": "openai",
@@ -116,12 +137,22 @@ def test_workload_identity_principal(case: dict[str, Any]) -> None:
 @pytest.mark.parametrize("script", VECTOR["scripts"], ids=lambda script: script["name"])
 async def test_workload_identity_script(script: dict[str, Any]) -> None:
     binding = VECTOR["bindings"][script["binding"]]
-    profile = workload_identity_profile(binding)
     clock = [float(script["startMs"])]
     state: dict[str, Any] = {"token": "", "step": script["steps"][0], "count": 0, "exchanged": None}
     accepted: set[str] = set()
 
     def issuer(request: httpx2.Request) -> httpx2.Response:
+        assert request.method == "POST"
+        if "posts" in state["step"]:
+            reply = state["step"]["posts"][len(state["posts"])]
+            state["posts"].append(
+                {
+                    "url": str(request.url),
+                    "headers": sent_headers(request),
+                    "body": sent_body(request),
+                }
+            )
+            return httpx2.Response(reply["issuerStatus"], content=reply["issuerBody"].encode())
         assert str(request.url) == script["tokenUrl"]
         state["count"] += 1
         body = sent_body(request)
@@ -172,16 +203,8 @@ async def test_workload_identity_script(script: dict[str, Any]) -> None:
             if step.get("restart"):
                 minter = start()
             state["exchanged"] = None
-            result = authorize(
-                script["requestHeaders"],
-                static_header=script["profile"]["header"],
-                identity=profile,
-                principal=script["principal"],
-                minter=minter,
-                scope=("tenant", "default", "KEY"),
-                candidate_id="KEY",
-                sensitive=[],
-            )
+            state["posts"] = []
+            result = vector_headers(script, minter, clock)
             if "refused" not in step:
                 assert await result == step["sent"], f"step {index}"
             else:
@@ -196,6 +219,39 @@ async def test_workload_identity_script(script: dict[str, Any]) -> None:
                     assert secret not in str(fault.value)
             await minter.settled()
             assert state["exchanged"] == step["exchange"], f"step {index} exchange"
+            assert state["posts"] == [
+                {key: post[key] for key in ("url", "headers", "body")}
+                for post in step.get("posts", [])
+            ], f"step {index} ordered exchanges"
+
+
+async def vector_headers(
+    script: dict[str, Any], minter: WorkloadIdentityMinter, clock: list[float]
+) -> dict[str, str] | None:
+    profile = workload_identity_profile(VECTOR["bindings"][script["binding"]])
+    scope = ("tenant", "default", "KEY")
+    if isinstance(profile, AwsWorkloadIdentityProfile):
+        region = aws_sigv4.bedrock_region(script["origin"], script["profile"])
+        session = await minter.aws(profile, region, scope, "KEY", script["principal"], [])
+        signer = aws_sigv4.signer_for_key(
+            script["profile"],
+            session.access_key_id,
+            session.secret_access_key,
+            session.session_token,
+            [],
+            lambda: datetime.fromtimestamp(clock[0] / 1000, UTC),
+        )
+        return signer("POST", script["origin"] + "/v1/fixture", script["requestHeaders"], b"{}")
+    return await authorize(
+        script["requestHeaders"],
+        static_header=script["profile"]["header"],
+        identity=profile,
+        principal=script["principal"],
+        minter=minter,
+        scope=scope,
+        candidate_id="KEY",
+        sensitive=[],
+    )
 
 
 PROFILE = workload_identity_profile(VECTOR["bindings"]["openai.direct"])
@@ -356,6 +412,57 @@ async def test_a_failed_exchange_is_retried_ten_seconds_after_it_was_sent_howeve
     ]
 
 
+async def test_a_cached_exchange_failure_releases_the_requests_sensitive_values(
+    harness: Callable[[], Harness],
+) -> None:
+    class Sensitive(list[str]):
+        pass
+
+    h = harness()
+    h.respond = lambda _: httpx2.Response(403, json={"detail": "minted-secret"})
+
+    async def refused() -> weakref.ReferenceType[Sensitive]:
+        sensitive = Sensitive()
+        with pytest.raises(ProviderError) as failed:
+            await h.minter.token(PROFILE, SCOPE, "OPENAI_API_KEY", PRINCIPAL, sensitive)
+        assert_fails(failed.value, ProviderError, "Authentication")
+        assert failed.value.data.credential_fault
+        assert h.assertion in sensitive
+        return weakref.ref(sensitive)
+
+    # Keep the minter alive across the retry. A cached traceback would pin the exchange
+    # frame, including the caller's list of secrets and the issuer response.
+    original = await refused()
+    with pytest.raises(ProviderError) as retry:
+        await h.headers()
+    assert_fails(retry.value, ProviderError, "Authentication")
+    assert retry.value.data.credential_fault
+    assert len(h.exchanges) == 1
+    gc.collect()
+    assert original() is None
+
+
+async def test_an_unexpected_parser_failure_is_sanitized_before_reporting_and_retry(
+    harness: Callable[[], Harness], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    h = harness()
+
+    def fail(content: bytes, *_: object) -> None:
+        raise ValueError(content.decode())
+
+    monkeypatch.setattr(workload_identity, "_minted", fail)
+    for _ in range(2):
+        with pytest.raises(ProviderError) as failed:
+            await h.headers()
+        assert_fails(failed.value, ProviderError, "ServerError")
+        assert failed.value.data.invalid_response
+    assert len(h.exchanges) == 1
+    assert h.reports == [
+        "workload identity for OPENAI_WORKLOAD_IDENTITY: source pod: "
+        "credential exchange failed: malformed response"
+    ]
+
+
 async def test_one_deadline_bounds_the_source_read_and_the_exchange(
     harness: Callable[[], Harness], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -385,6 +492,35 @@ async def test_one_deadline_bounds_the_source_read_and_the_exchange(
         await h.headers()
     assert_fails(stalled_failure.value, NetworkError, "Timeout")
     assert h.exchanges == []
+
+
+async def test_sts_success_finishing_at_the_deadline_is_never_cached() -> None:
+    script = next(s for s in VECTOR["scripts"] if s["binding"] == "amazon-bedrock.converse")
+    step = script["steps"][0]
+    clock = [float(script["startMs"])]
+    calls = 0
+
+    class Reply(httpx2.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            yield step["posts"][0]["issuerBody"].encode()
+            # The bytes arrive early, but the final read completing the body takes time.
+            clock[0] += 30_000 if calls == 1 else 29_999
+
+    def issuer(_: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        return httpx2.Response(200, stream=Reply())
+
+    sources = {"pod": IdentitySource(binding="AWS_BEDROCK_WORKLOAD_IDENTITY", read=lambda: jwt(1))}
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(issuer)) as client:
+        minter = WorkloadIdentityMinter(client, sources, lambda: clock[0] / 1000)
+        with pytest.raises(NetworkError) as late:
+            await vector_headers(script, minter, clock)
+        assert_fails(late.value, NetworkError, "Timeout")
+        # The retry interval has already elapsed since sending. Only a fresh session can sign.
+        signed = await vector_headers(script, minter, clock)
+        assert calls == 2
+        assert signed and signed["x-amz-security-token"] == step["sent"]["x-amz-security-token"]
 
 
 @pytest.mark.parametrize(
@@ -595,8 +731,9 @@ async def test_anthropic_spent_identity_tokens_are_kept_until_they_expire_and_fa
         h.assertion = expiring(n)
         await send(f"org-{n}")
     h.assertion = expiring(65)
-    with pytest.raises(GatewayError, match="too many unexpired exchanged tokens"):
-        await send("org-65")
+    for _ in range(2):
+        with pytest.raises(GatewayError, match="too many unexpired exchanged tokens"):
+            await send("org-65")
     assert len(h.exchanges) == 64
     # Once the spent tokens expire, with five minutes for the issuer's clock, they are forgotten.
     h.clock += 900_001

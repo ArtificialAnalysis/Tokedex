@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "catalogue/friendli-ai/friendli-ai-messages-zai-org-glm-5-4-default/responses-control-responses-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/responses",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key"
+        },
+        "body": {
+          "model": "sdk-qualification-b3bfd84d536cb4c03c8be50630345db5-responses-control",
+          "input": "Reply ready.",
+          "store": false,
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "streaming is not supported by this model; send the request without streaming",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "streaming is not supported by this model; send the request without streaming",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "98cb712d56429e9eea51dd2fe6d1828317c900cb5d6b651a9b80097216953f7d"
+}

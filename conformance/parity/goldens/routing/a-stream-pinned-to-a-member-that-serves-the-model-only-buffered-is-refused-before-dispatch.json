@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-stream-pinned-to-a-member-that-serves-the-model-only-buffered-is-refused-before-dispatch",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "friendli-ai"
+        },
+        "body": {
+          "model": "z-ai/glm-5.4",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Ready?"
+            }
+          ],
+          "max_tokens": 64,
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "provider_not_served",
+            "type": "invalid_request_error",
+            "message": "None of the requested providers (friendli-ai) can serve this request. Providers that can serve it here: baseten, crusoe, databricks, novita, verda, zai.",
+            "providers": [
+              "baseten",
+              "crusoe",
+              "databricks",
+              "novita",
+              "verda",
+              "zai"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "type": "invalid_request_error",
+      "message": "None of the requested providers (friendli-ai) can serve this request. Providers that can serve it here: baseten, crusoe, databricks, novita, verda, zai.",
+      "providers": [
+        "baseten",
+        "crusoe",
+        "databricks",
+        "novita",
+        "verda",
+        "zai"
+      ]
+    }
+  },
+  "caseDigest": "9eb2fcf2e41b3961a8b1b24f0a1feb63b362bc41444c189290f0dd9b55536ac6"
+}

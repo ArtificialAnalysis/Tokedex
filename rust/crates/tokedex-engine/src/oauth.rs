@@ -96,6 +96,7 @@ pub(super) enum Failure {
     /// A refused answer (400, 401 or 403) whose OAuth `error` was
     /// `temporarily_unavailable` (RFC 6749 section 5.2), where its exchange reads one.
     TemporarilyUnavailable(u16),
+    Throttled(u16),
     /// An identity source yielded no usable token.
     SourceUnavailable,
     /// The identity token was already exchanged where the issuer accepts each once.
@@ -110,6 +111,9 @@ impl Failure {
             Self::Redirect => "credential exchange failed: redirect".into(),
             Self::Malformed => "credential exchange failed: malformed response".into(),
             Self::Status(status) => format!("credential exchange failed: http status {status}"),
+            Self::Throttled(status) => {
+                format!("credential exchange failed: http status {status} (throttled)")
+            }
             Self::TemporarilyUnavailable(status) => {
                 format!(
                     "credential exchange failed: http status {status} (temporarily unavailable)"
@@ -156,6 +160,7 @@ impl Failure {
             _ if matches!(self, Self::TemporarilyUnavailable(_)) => {
                 ProviderErrorSubkind::ServiceUnavailable
             }
+            _ if matches!(self, Self::Throttled(_)) => ProviderErrorSubkind::RateLimit,
             _ if credential_fault => ProviderErrorSubkind::Authentication,
             402 => ProviderErrorSubkind::BadRequest,
             429 => ProviderErrorSubkind::RateLimit,
@@ -385,7 +390,7 @@ async fn exchange(
         ]),
         Value::String(body),
         Duration::from_secs(profile.exchange_timeout_seconds),
-        false,
+        None,
     )
     .await?;
     let body: Value = serde_json::from_slice(&bytes).map_err(|_| Failure::Malformed)?;
@@ -431,7 +436,7 @@ pub(super) async fn post_token_request(
     headers: BTreeMap<String, String>,
     body: Value,
     timeout: Duration,
-    read_error: bool,
+    read_error: Option<fn(u16, &[u8]) -> Failure>,
 ) -> Result<Vec<u8>, Failure> {
     let context = RequestContext {
         timeout: Some(timeout),
@@ -467,12 +472,12 @@ pub(super) async fn post_token_request(
             return Err(Failure::Redirect);
         }
         if !(200..300).contains(&response.status) {
-            if read_error && matches!(response.status, 400 | 401 | 403) {
+            if let Some(read_error) = read_error
+                && matches!(response.status, 400 | 401 | 403)
+            {
                 let body = tokio::time::timeout_at(deadline, error_body(response.body)).await;
-                if let Ok(Some(body)) = body
-                    && temporarily_unavailable(&body)
-                {
-                    return Err(Failure::TemporarilyUnavailable(response.status));
+                if let Ok(Some(body)) = body {
+                    return Err(read_error(response.status, &body));
                 }
             }
             return Err(Failure::Status(response.status));
@@ -531,11 +536,16 @@ async fn error_body(mut stream: tokedex_core::transport::HttpBody) -> Option<Vec
 }
 
 // An OAuth error answer's `temporarily_unavailable` (RFC 6749 section 5.2); no other field or value is read.
-fn temporarily_unavailable(body: &[u8]) -> bool {
-    std::str::from_utf8(body)
+pub(super) fn oauth_error(status: u16, body: &[u8]) -> Failure {
+    if std::str::from_utf8(body)
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(text).ok())
         .is_some_and(|value| value.get("error") == Some(&json!("temporarily_unavailable")))
+    {
+        Failure::TemporarilyUnavailable(status)
+    } else {
+        Failure::Status(status)
+    }
 }
 
 #[cfg(test)]

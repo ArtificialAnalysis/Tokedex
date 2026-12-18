@@ -22,6 +22,8 @@ fn exchange_named(name: &str) -> Exchange {
         Exchange::OpenAiTokenExchange,
         Exchange::AnthropicJwtBearer,
         Exchange::EntraClientAssertion,
+        Exchange::AwsWebIdentity,
+        Exchange::GoogleSts,
     ]
     .into_iter()
     .find(|exchange| exchange.name() == name)
@@ -50,6 +52,7 @@ type Respond = Box<dyn FnMut(usize, &Value) -> Result<HttpResponse, RouterError>
 /// A token endpoint: records each exchange and answers it with `respond(n, body)`, n counting from 1.
 struct Issuer {
     endpoint: String,
+    posts: Mutex<Option<std::collections::VecDeque<Value>>>,
     exchanges: Mutex<Vec<Value>>,
     respond: Mutex<Respond>,
 }
@@ -58,6 +61,7 @@ impl Issuer {
     fn new(endpoint: impl Into<String>, respond: Respond) -> Arc<Self> {
         Arc::new(Self {
             endpoint: endpoint.into(),
+            posts: Mutex::default(),
             exchanges: Mutex::default(),
             respond: Mutex::new(respond),
         })
@@ -79,7 +83,7 @@ impl HttpTransport for Issuer {
         request: HttpRequest,
         _: RequestContext,
     ) -> Result<HttpResponse, RouterError> {
-        assert_eq!(request.url, self.endpoint);
+        assert_eq!(request.method, tokedex_core::transport::HttpMethod::Post);
         // A form body is recorded as its fields, in order.
         let body = if request.headers.get("content-type").map(String::as_str)
             == Some("application/x-www-form-urlencoded")
@@ -93,6 +97,17 @@ impl HttpTransport for Issuer {
         } else {
             request.body
         };
+        if let Some(posts) = self.posts.lock().unwrap().as_mut() {
+            let post = posts.pop_front().expect("unexpected exchange");
+            assert_eq!(request.url, post["url"]);
+            assert_eq!(request.headers, strings(&post["headers"]));
+            assert_eq!(body, post["body"]);
+            return status_with(
+                u16::try_from(post["issuerStatus"].as_u64().unwrap()).unwrap(),
+                post["issuerBody"].as_str().unwrap(),
+            );
+        }
+        assert_eq!(request.url, self.endpoint);
         let n = {
             let mut exchanges = self.exchanges.lock().unwrap();
             exchanges.push(json!({"headers": request.headers, "body": body}));
@@ -173,6 +188,9 @@ fn the_reviewed_bindings_are_the_vectors() {
             if let Federation::AnthropicJwtBearer { anthropic_beta } = binding.federation {
                 row["anthropicBeta"] = json!(anthropic_beta);
             }
+            if let Federation::GoogleSts { global_origin, .. } = binding.federation {
+                row["globalOrigin"] = json!(global_origin);
+            }
             if let Some(scope) = binding.federation.scope() {
                 row["scope"] = json!(scope);
             }
@@ -230,12 +248,15 @@ async fn every_script_mints_as_the_vector_says() {
         let (before, after) = binding
             .origin
             .split_once("{resource}")
+            .or_else(|| binding.origin.split_once("{region}"))
             .unwrap_or((binding.origin, ""));
         assert!(
             origin.len() > before.len() + after.len()
                 && origin.starts_with(before)
                 && origin.ends_with(after)
-                || origin == binding.origin,
+                || origin == binding.origin
+                || matches!(binding.federation, Federation::GoogleSts { global_origin, .. }
+                    if origin == global_origin.replace("{project}", "fixture-project")),
             "{name}: origin {origin}"
         );
         let clock = Arc::new(AtomicU64::new(script["startMs"].as_u64().unwrap()));
@@ -331,21 +352,53 @@ async fn every_script_mints_as_the_vector_says() {
                     Some(other) => panic!("{label}: unknown issuerFailure {other:?}"),
                 },
             };
+            *issuer.posts.lock().unwrap() = step["posts"]
+                .as_array()
+                .map(|posts| posts.iter().cloned().collect());
             let before = issuer.exchanges.lock().unwrap().len();
             let mut headers = strings(&script["requestHeaders"]);
-            let result = authorize(
-                Some(&minter),
-                Authorization {
-                    binding,
-                    scope: ["tenant", "default", "KEY", "KEY"],
-                    principal: Some(principal.to_owned()),
-                    profile_header: script["profile"]["header"].as_str().unwrap(),
-                },
-                &mut headers,
-                &RequestContext::default(),
-                &mut Vec::new(),
-            )
-            .await;
+            let result = if binding.federation == Federation::AwsWebIdentity {
+                let region = crate::aws_sts::region(binding, origin).unwrap();
+                minter
+                    .aws(
+                        binding,
+                        ["tenant", "default", "KEY", "KEY"],
+                        principal,
+                        &region,
+                        &RequestContext::default(),
+                        &mut Vec::new(),
+                    )
+                    .await
+                    .map(|credentials| {
+                        headers = crate::aws_sigv4::sign_aws_request(
+                            &credentials,
+                            &region,
+                            script["profile"]["service"].as_str().unwrap(),
+                            "POST",
+                            &format!("{origin}/v1/fixture"),
+                            &headers,
+                            b"{}",
+                            clock.load(Ordering::SeqCst),
+                        )
+                        .unwrap()
+                        .0;
+                        true
+                    })
+            } else {
+                authorize(
+                    Some(&minter),
+                    Authorization {
+                        binding,
+                        scope: ["tenant", "default", "KEY", "KEY"],
+                        principal: Some(principal.to_owned()),
+                        profile_header: script["profile"]["header"].as_str().unwrap(),
+                    },
+                    &mut headers,
+                    &RequestContext::default(),
+                    &mut Vec::new(),
+                )
+                .await
+            };
             match step["refused"].as_str() {
                 None => {
                     let minted = result.unwrap_or_else(|error| panic!("{label}: {error:?}"));
@@ -356,6 +409,7 @@ async fn every_script_mints_as_the_vector_says() {
                     let (subkind, fault) = match refusal {
                         "credential-fault" => (ProviderErrorSubkind::Authentication, true),
                         "service-unavailable" => (ProviderErrorSubkind::ServiceUnavailable, false),
+                        "malformed" => (ProviderErrorSubkind::ServerError, false),
                         "rate-limit" => (ProviderErrorSubkind::RateLimit, false),
                         other => panic!("{label}: unknown refusal {other}"),
                     };
@@ -368,6 +422,15 @@ async fn every_script_mints_as_the_vector_says() {
                 }
             }
             minter.settled().await;
+            assert!(
+                issuer
+                    .posts
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .is_none_or(|posts| posts.is_empty()),
+                "{label}: missing exchange"
+            );
             let exchanges = issuer.exchanges.lock().unwrap();
             assert!(
                 exchanges.len() <= before + 1,
@@ -666,15 +729,41 @@ fn only_a_first_party_implementation_of_its_own_provider_at_its_reviewed_origin_
             .collect();
     let reviewed: BTreeSet<(String, String, String)> = BINDINGS
         .iter()
+        .filter(|(implementation, _)| *implementation != "anthropic.vertex") // Fixture only.
         .map(|(implementation, binding)| {
             (
                 (*implementation).to_owned(),
                 binding.provider_id.to_owned(),
-                binding.origin.to_owned(),
+                match binding.federation {
+                    Federation::GoogleSts { global_origin, .. } => global_origin,
+                    _ => binding.origin,
+                }
+                .to_owned(),
             )
         })
         .collect();
-    assert_eq!(minting, reviewed);
+    // Runtime Chat has a reviewed template but no shipped deployment.
+    let runtime_chat = (
+        "amazon-bedrock-runtime.chat-completions".to_owned(),
+        "amazon-bedrock".to_owned(),
+        "https://bedrock-runtime.{region}.amazonaws.com/openai".to_owned(),
+    );
+    assert!(!minting.contains(&runtime_chat));
+    let mut expected = minting;
+    expected.insert(runtime_chat);
+    assert_eq!(expected, reviewed);
+    for (implementation, binding) in BINDINGS {
+        if let Federation::GoogleSts { global_origin, .. } = binding.federation {
+            for origin in [binding.origin, global_origin] {
+                let deployment = json!({
+                    "trustedImplementationId": implementation,
+                    "providerId": "vertex",
+                    "providerApiOrigin": origin.replace(".googleapis.com", ".example.invalid"),
+                });
+                assert!(binding_of(&deployment).is_none());
+            }
+        }
+    }
     let first_party = json!({"trustedImplementationId": "openai.direct", "providerId": "openai", "providerApiOrigin": "https://api.openai.com"});
     for (field, other) in [
         ("trustedImplementationId", "openai.compatible"),
@@ -997,4 +1086,58 @@ async fn entra_deployments_share_a_token_only_when_they_ask_for_the_same_scope()
             json!("https://cognitiveservices.azure.com/.default")
         ]
     );
+}
+
+#[test]
+fn invalid_environment_text_cannot_turn_a_configured_principal_into_an_absent_one() {
+    use std::env::VarError;
+    let invalid = || Err(VarError::NotUnicode("fixture".into()));
+    for (_, binding) in BINDINGS {
+        let name = binding.reference;
+        let value = crate::engine::environment_credential(name, invalid());
+        assert!(principal_set(value.as_deref()), "{name}");
+        assert!(parse_principal(binding.federation.exchange(), &value.unwrap()).is_err());
+        assert_eq!(
+            crate::engine::environment_credential(name, Err(VarError::NotPresent)),
+            None
+        );
+    }
+    assert!(crate::engine::environment_credential("ORDINARY_KEY", invalid()).is_none());
+}
+
+#[tokio::test]
+async fn an_issuer_reply_at_the_mint_deadline_is_never_cached() {
+    let clock = Arc::new(AtomicU64::new(1_000_000_000_000));
+    let binding = &BINDINGS[0].1;
+    let issuer = Issuer::new(binding.token_endpoint, {
+        let clock = clock.clone();
+        Box::new(move |n, _| {
+            let sent = clock.fetch_add(30_000, Ordering::SeqCst);
+            hour(n, sent)
+        })
+    });
+    let minter = Minter::new(
+        BTreeMap::from([("pod".to_owned(), source(binding.reference, || Some(jwt(1))))]),
+        issuer.clone(),
+        Arc::new(move || clock.load(Ordering::SeqCst)),
+    );
+    for _ in 0..2 {
+        let result = minter
+            .token(
+                binding,
+                ["tenant", "default", "KEY", "KEY"],
+                OPENAI_PRINCIPAL,
+                &RequestContext::default(),
+                &mut Vec::new(),
+            )
+            .await;
+        assert!(matches!(
+            result,
+            Err(RouterError::Network {
+                subkind: NetworkErrorSubkind::Timeout,
+                ..
+            })
+        ));
+    }
+    assert_eq!(issuer.exchanges.lock().unwrap().len(), 2);
 }

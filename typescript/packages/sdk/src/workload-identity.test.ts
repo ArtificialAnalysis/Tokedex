@@ -1,3 +1,4 @@
+import { getCompiledProviderConfiguration } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { Router, RouterError } from './index.js';
@@ -193,3 +194,148 @@ test('an Azure principal mints one Entra token that Responses and Messages on th
     assert.equal(headers['x-api-key'], undefined);
   }
 });
+
+const BEDROCK_PRINCIPAL = JSON.stringify({ source: 'ci', roleArn: 'arn:aws:iam::000000000000:role/fixture', roleSessionName: 'sdk+test' });
+const BEDROCK_KEYS = {
+  AWS_BEDROCK_ACCESS_KEY_ID: 'FIXTURESTATIC', AWS_BEDROCK_SECRET_ACCESS_KEY: 'fixture-static',
+  AWS_BEDROCK_SESSION_TOKEN: 'fixture-static-session', AWS_BEDROCK_API_KEY: 'fixture-key',
+};
+const BEDROCK_CHAT = { model: 'team/mantle', provider: 'amazon-bedrock', protocol: 'openai.chat-completions', upstreamModel: 'fixture-model' } as const;
+const bedrockPrompt = { model: BEDROCK_CHAT.model, messages: [{ role: 'user' as const, content: 'hi' }] };
+const chatAnswer = () => Response.json({ id: 'fixture', object: 'chat.completion', created: 1, model: 'fixture-model',
+  choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: 'hosted' } }], usage: { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3 } });
+
+test('Bedrock signs each native route with one regional STS session and never reads a static key, even at expiry', async () => {
+  const now = Date.UTC(2025, 0, 1);
+  const clock = { now };
+  const reads: string[] = [];
+  const sent: Request[] = [];
+  const exchanges: Request[] = [];
+  const fetchStub: typeof fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    if (request.url === 'https://sts.us-west-2.amazonaws.com/') {
+      exchanges.push(request);
+      if (exchanges.length > 1) return new Response('<ErrorResponse><Error><Code>AccessDenied</Code></Error></ErrorResponse>', { status: 403 });
+      return new Response('<AssumeRoleWithWebIdentityResponse><AssumeRoleWithWebIdentityResult><Credentials><AccessKeyId>FIXTURETEMP</AccessKeyId>'
+        + '<SecretAccessKey>fixture-secret</SecretAccessKey><SessionToken>fixture-session</SessionToken><Expiration>2025-01-01T01:00:00Z</Expiration>'
+        + '</Credentials></AssumeRoleWithWebIdentityResult></AssumeRoleWithWebIdentityResponse>');
+    }
+    sent.push(request);
+    if (request.url.endsWith('/converse')) return Response.json({ output: { message: { role: 'assistant', content: [{ text: 'hosted' }] } },
+      stopReason: 'end_turn', usage: { inputTokens: 2, outputTokens: 1, totalTokens: 3 }, metrics: { latencyMs: 1 } });
+    if (request.url.endsWith('/invoke')) return Response.json({ id: 'msg_fixture', type: 'message', role: 'assistant', model: 'fixture-model',
+      content: [{ type: 'text', text: 'hosted' }], stop_reason: 'end_turn', usage: { input_tokens: 2, output_tokens: 1 } });
+    if (request.url.endsWith('/responses')) return Response.json({ id: 'resp_fixture', object: 'response', created_at: 1, model: 'fixture-model', status: 'completed',
+      output: [{ type: 'message', id: 'msg_fixture', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'hosted', annotations: [] }] }],
+      usage: { input_tokens: 2, output_tokens: 1, total_tokens: 3 } });
+    return chatAnswer();
+  };
+  const values: Record<string, string> = { ...BEDROCK_KEYS, AWS_BEDROCK_REGION: 'us-west-2', AWS_BEDROCK_WORKLOAD_IDENTITY: BEDROCK_PRINCIPAL };
+  const router = new Router({ fetch: fetchStub, now: () => clock.now, providers: ['amazon-bedrock'],
+    credentials: (name) => { if (Object.hasOwn(BEDROCK_KEYS, name)) reads.push(name); return values[name]; },
+    identitySources: { ci: { binding: 'AWS_BEDROCK_WORKLOAD_IDENTITY', read: () => IDENTITY_TOKEN } },
+    customModels: [
+      BEDROCK_CHAT,
+      { ...BEDROCK_CHAT, model: 'team/converse', protocol: 'bedrock.converse' },
+      { ...BEDROCK_CHAT, model: 'team/invoke', protocol: 'anthropic.messages', messages: { maxOutputTokens: 1024 } },
+    ] });
+  await router.chat.completions.create(bedrockPrompt);
+  await router.messages.create({ model: 'team/invoke', max_tokens: 16, messages: bedrockPrompt.messages });
+  // Runtime Responses has a shipped deployment but is not a custom-model template.
+  const { deployments, deploymentGroups } = getCompiledProviderConfiguration();
+  const runtime = deployments.find((row) => row.enabled && row.trustedImplementationId === 'amazon-bedrock-runtime.responses')!;
+  const group = deploymentGroups.find((row) => row.enabled && row.clientDialectId === 'openai.responses' && row.deploymentIds.includes(runtime.deploymentId))!;
+  for (const model of ['team/converse', group.publicModelId]) await router.responses.create({ model, input: 'hi' } as Parameters<typeof router.responses.create>[0]);
+  assert.equal(exchanges.length, 1);
+  const sts = exchanges[0]!;
+  assert.equal(sts.method, 'POST');
+  assert.equal(sts.headers.has('authorization'), false);
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(await sts.text())), { Action: 'AssumeRoleWithWebIdentity', Version: '2011-06-15',
+    RoleArn: 'arn:aws:iam::000000000000:role/fixture', RoleSessionName: 'sdk+test', WebIdentityToken: IDENTITY_TOKEN });
+  assert.deepEqual(sent.map(({ url }) => new URL(url).pathname), ['/v1/chat/completions', '/model/fixture-model/invoke', '/model/fixture-model/converse', '/openai/v1/responses']);
+  for (const { headers, url } of sent) {
+    const service = url.includes('mantle') ? 'bedrock-mantle' : 'bedrock';
+    assert.ok(headers.get('authorization')?.includes('Credential=FIXTURETEMP/20250101/us-west-2/' + service + '/aws4_request'));
+    assert.equal(headers.get('x-amz-security-token'), 'fixture-session');
+  }
+  clock.now += 3_570_000;
+  for (const stream of [false, true]) {
+    const denied = (call: Promise<unknown>) => assert.rejects(async () => {
+      const result = await call;
+      if (stream) for await (const _ of result as AsyncIterable<unknown>) { /* drain */ }
+    }, (error) => error instanceof RouterError && error.data.kind === 'Provider'
+      && error.data.subkind === 'Authentication' && error.data.credentialFault === true);
+    await denied(router.chat.completions.create({ ...bedrockPrompt, stream }));
+    await denied(router.messages.create({ model: 'team/invoke', max_tokens: 16, messages: bedrockPrompt.messages, stream }));
+    for (const model of [group.publicModelId, 'team/converse']) {
+      await denied(router.responses.create({ model, input: 'hi', stream } as Parameters<typeof router.responses.create>[0]));
+    }
+  }
+  assert.deepEqual([exchanges.length, sent.length, reads], [2, 4, []]);
+});
+
+test('a legacy Bedrock region still signs with a key pair and refuses workload identity before reading an assertion', async () => {
+  const sent: Request[] = [];
+  const reads: string[] = [];
+  const router = (principal?: string) => new Router({
+    fetch: async (input, init) => { sent.push(new Request(input, init)); return chatAnswer(); },
+    providers: ['amazon-bedrock'], customModels: [BEDROCK_CHAT],
+    credentials: (name) => {
+      if (name === 'AWS_BEDROCK_REGION') return 'us-gov-west-1';
+      if (name === 'AWS_BEDROCK_WORKLOAD_IDENTITY') return principal;
+      if (Object.hasOwn(BEDROCK_KEYS, name)) reads.push(name);
+      return BEDROCK_KEYS[name as keyof typeof BEDROCK_KEYS];
+    },
+    identitySources: { ci: { binding: 'AWS_BEDROCK_WORKLOAD_IDENTITY', read: () => { reads.push('source'); return IDENTITY_TOKEN; } } },
+  });
+  await router().chat.completions.create(bedrockPrompt);
+  assert.match(sent[0]!.headers.get('authorization')!, /Credential=FIXTURESTATIC\/\d+\/us-gov-west-1\/bedrock-mantle\//u);
+  reads.length = 0;
+  await assert.rejects(async () => router(BEDROCK_PRINCIPAL).chat.completions.create(bedrockPrompt));
+  assert.deepEqual([sent.length, reads], [1, []]);
+});
+
+for (const denied of [false, true]) {
+  test(`Vertex impersonation ${denied ? 'denied sends nothing' : 'sends only the IAM bearer'} and never opens the key`, async () => {
+    const urls: string[] = [];
+    const reads: string[] = [];
+    const fetchStub: typeof fetch = async (input, init) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      urls.push(request.url);
+      if (request.url === 'https://sts.googleapis.com/v1/token') {
+        assert.equal(request.headers.has('authorization'), false);
+        return Response.json({ access_token: 'fixture-intermediate', token_type: 'Bearer', expires_in: 3600 });
+      }
+      if (request.url.startsWith('https://iamcredentials.googleapis.com/')) {
+        assert.equal(request.headers.get('authorization'), 'Bearer fixture-intermediate');
+        return denied ? Response.json({ error: 'fixture-intermediate' }, { status: 403 })
+          : Response.json({ accessToken: 'fixture-final', expireTime: '2026-01-01T01:00:00Z' });
+      }
+      assert.equal(request.headers.get('authorization'), 'Bearer fixture-final');
+      return Response.json({ candidates: [{ content: { role: 'model', parts: [{ text: 'ready' }] }, finishReason: 'STOP', index: 0 }],
+        usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 } });
+    };
+    const router = new Router({
+      fetch: fetchStub, now: () => Date.UTC(2026, 0, 1), providers: ['vertex'],
+      credentials: (name) => {
+        reads.push(name);
+        if (name === 'VERTEX_PROJECT') return 'fixture-project';
+        if (name === 'VERTEX_WORKLOAD_IDENTITY') return JSON.stringify({
+          projectNumber: '12345', poolId: 'pool', providerId: 'issuer', source: 'ci', serviceAccountEmail: 'fixture-project@appspot.gserviceaccount.com',
+        });
+        if (name === 'VERTEX_SERVICE_ACCOUNT_JSON') throw new Error('key store unavailable');
+        return undefined;
+      },
+      customModels: [{ model: 'team/vertex', provider: 'vertex', upstreamModel: 'fixture-gemini', protocol: 'google.generate-content' }],
+      identitySources: { ci: { binding: 'VERTEX_WORKLOAD_IDENTITY', read: () => IDENTITY_TOKEN } },
+    });
+    const result = router.chat.completions.create({ model: 'team/vertex', messages: [{ role: 'user', content: 'hi' }] });
+    if (denied) await assert.rejects(result, (error) => error instanceof RouterError && error.data.kind === 'Provider' && error.data.subkind === 'Authentication'
+      && !JSON.stringify(error).includes('fixture-intermediate'));
+    else assert.equal((await result).choices[0]?.message.content, 'ready');
+    assert.equal(reads.includes('VERTEX_SERVICE_ACCOUNT_JSON'), false);
+    assert.deepEqual(urls, ['https://sts.googleapis.com/v1/token',
+      'https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/fixture-project%40appspot.gserviceaccount.com:generateAccessToken',
+      ...(denied ? [] : ['https://aiplatform.googleapis.com/v1/projects/fixture-project/locations/global/publishers/google/models/fixture-gemini:generateContent'])]);
+  });
+}

@@ -9,12 +9,22 @@ import { promisify } from "node:util";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 process.chdir(root);
-const { getDoc, getStaticSlugs, getAllDocMeta } = await import("./content.ts");
+const { docsVersion, getDoc, getStaticSlugs, getAllDocMeta } = await import("./content.ts");
 const { expandExampleModels } = await import("./example-models.mjs");
+const { SITE_VERSION } = await import("./nav-data.mjs");
 
-
-
-
+test("the header shows dev until a release manifest accompanies the docs", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "docs-version-"));
+  try {
+    const docs = path.join(directory, "docs-website");
+    await mkdir(docs);
+    assert.equal(docsVersion(docs), "dev");
+    await writeFile(path.join(directory, "release.json"), JSON.stringify({ stable: SITE_VERSION.slice(1) }));
+    assert.equal(docsVersion(docs), SITE_VERSION);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("raw publishing writes CLI twins, with example models filled in, into machine artifacts and leaves out unpublished pages", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "aa-docs-publication-"));

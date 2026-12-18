@@ -26,6 +26,24 @@ use tokedex_core::{
 };
 
 const MAX_BYTES: usize = 8 * crate::continuation::MAX_RESPONSE_CONTINUATION_RECORD_BYTES;
+/// Refuses stop sequences a provider-managed fallback cannot keep on `member`,
+/// the primary or a model the chain names. The provider applies a stop to
+/// whichever model serves, and a model whose host matches one in its reasoning
+/// ends the answer there; a delegated reply is published as the provider sent
+/// it, so the Router cannot cut it instead. A named chain keeps the stop only
+/// when every model in it ends just its answer at one; a default or credited
+/// fallback serves a model the request does not name, which no reviewed fact covers.
+fn refuse_fallback_stop(kind: Kind, member: &Target) -> Result<(), EngineError> {
+    if kind != Kind::Named
+        || crate::stop_emulation::emulates_member(&member.deployment, &member.group)
+    {
+        return Err(refusal(
+            "$.stop",
+            "stop sequences with provider-managed fallback",
+        ));
+    }
+    Ok(())
+}
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Named,
@@ -179,6 +197,12 @@ impl CompiledEngine {
             MessagesFallbackIntent::Default => Kind::Default,
             MessagesFallbackIntent::Credit => Kind::Credit,
         };
+        let stopped = snapshot.request().stop.as_ref().is_some_and(|stop| {
+            !crate::stop_emulation::stop_sequences(&json!({ "stop": stop })).is_empty()
+        });
+        if stopped {
+            refuse_fallback_stop(kind, target)?;
+        }
         let model_group = self
             .inner
             .catalogue
@@ -299,6 +323,9 @@ impl CompiledEngine {
                     ));
                 }
                 let candidate = matches.into_values().next().unwrap();
+                if stopped {
+                    refuse_fallback_stop(kind, &candidate)?;
+                }
                 if !allowed.contains(candidate.deployment["modelId"].as_str().unwrap_or(""))
                     || !own.contains(candidate.deployment["modelId"].as_str().unwrap_or(""))
                 {
@@ -1315,6 +1342,39 @@ mod member_fallback_tests {
 
     fn naming(fallback: &Value) -> MessagesRequestSnapshot {
         MessagesRequestSnapshot::decode(&json!({"model":"fixture","max_tokens":128,"messages":[{"role":"user","content":"hello"}],"fallbacks":[{"model":fallback["upstreamModelId"]}]})).unwrap()
+    }
+
+    #[test]
+    fn a_fallback_chain_keeps_stop_sequences_only_on_models_that_end_just_their_answer() {
+        let (_, group, primary, _) = installed();
+        let reviewed = |answer_only: bool| {
+            let mut deployment = primary.clone();
+            for operation in deployment["operations"].as_array_mut().unwrap() {
+                let operation = operation.as_object_mut().unwrap();
+                operation.remove("stopSequencesAnswerOnly");
+                if answer_only {
+                    operation.insert("stopSequencesAnswerOnly".into(), json!(true));
+                }
+            }
+            member(&group, deployment)
+        };
+        assert!(refuse_fallback_stop(Kind::Named, &reviewed(true)).is_ok());
+        let refused = |kind: Kind, answer_only: bool| {
+            refuse_fallback_stop(kind, &reviewed(answer_only))
+                .unwrap_err()
+                .to_string()
+        };
+        for message in [
+            refused(Kind::Named, false),
+            // The provider picks a default or credited target, so no reviewed fact covers it.
+            refused(Kind::Default, true),
+            refused(Kind::Credit, true),
+        ] {
+            assert!(
+                message.contains("stop sequences with provider-managed fallback"),
+                "{message}"
+            );
+        }
     }
 
     #[test]

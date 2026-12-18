@@ -128,7 +128,7 @@ impl HttpTransport for Recorded {
         request: HttpRequest,
         _: RequestContext,
     ) -> Result<HttpResponse, RouterError> {
-        if request.url == TOKEN_ENDPOINT {
+        if request.url == TOKEN_ENDPOINT || request.url == "https://sts.googleapis.com/v1/token" {
             self.exchanges.lock().unwrap().push(request);
             return Ok(HttpResponse::bytes(
                 200,
@@ -197,7 +197,7 @@ fn engine_with(
     family: Family,
     change: &dyn Fn(&mut Value, &str),
 ) -> (CompiledEngine, Arc<Recorded>) {
-    engine_reading(family, change, None, Arc::default())
+    engine_reading(family, change, None, Arc::default(), false)
 }
 
 /// As `engine_with`, with `unset` read as absent and every name read recorded in `reads`.
@@ -206,6 +206,7 @@ fn engine_reading(
     change: &dyn Fn(&mut Value, &str),
     unset: Option<&'static str>,
     reads: Arc<Mutex<Vec<String>>>,
+    federated: bool,
 ) -> (CompiledEngine, Arc<Recorded>) {
     let recorded = Arc::new(Recorded {
         reply: Mutex::new(family.reply()),
@@ -219,6 +220,8 @@ fn engine_reading(
                 return None;
             }
             match name {
+                "VERTEX_WORKLOAD_IDENTITY" if federated => Some(json!({"source":"pod","projectNumber":"12345","poolId":"pool","providerId":"issuer"}).to_string()),
+                "VERTEX_SERVICE_ACCOUNT_JSON" if federated => panic!("unexpected key read"),
                 "VERTEX_SERVICE_ACCOUNT_JSON" => Some(key.clone()),
                 "VERTEX_LOCATION" => Some("north-east1".into()),
                 "VERTEX_PROJECT" => Some("fixture-project".into()),
@@ -226,6 +229,10 @@ fn engine_reading(
                 _ => None,
             }
         })),
+        identity_sources: federated.then(|| std::collections::BTreeMap::from([("pod".into(), crate::config::IdentitySource {
+            binding: "VERTEX_WORKLOAD_IDENTITY".into(),
+            read: Arc::new(|| Box::pin(async { Some("fixture".to_owned()) })),
+        })])),
         transport: Some(recorded.clone()),
         now: Some(Arc::new(|| 1_700_000_000_000)),
         ..Default::default()
@@ -305,6 +312,7 @@ fn engine_reading(
         });
     }
     change(&mut compiled, id.as_str().unwrap());
+    let origin = deployment_mut(&mut compiled, id.as_str().unwrap())["providerApiOrigin"].clone();
     compiled.as_object_mut().unwrap().remove("contentDigest");
     compiled["contentDigest"] = json!(tokedex_catalogue::content_digest(
         "compiled-provider-configuration.v1/content",
@@ -317,7 +325,7 @@ fn engine_reading(
         .unwrap()
         .push(json!({
             "providerId": "vertex", "trustedImplementationId": family.implementation(),
-            "origin": REGIONAL, "providerTenantId": "vertex-default",
+            "origin": origin, "providerTenantId": "vertex-default",
             "credential": "VERTEX_SERVICE_ACCOUNT_JSON",
         }));
     reseal(&mut facts, &runtime);
@@ -346,6 +354,58 @@ fn reasoning(content: Value, state: Value) -> Value {
         item["providerState"] = state;
     }
     item
+}
+
+#[tokio::test]
+async fn vertex_identity_replaces_the_service_account_key() {
+    for family in [Family::Gemini, Family::Claude, Family::Chat] {
+        for regional in [true, false] {
+            let reads = Arc::default();
+            let (engine, recorded) = engine_reading(
+                family,
+                &|compiled, id| {
+                    if !regional {
+                        let deployment = deployment_mut(compiled, id);
+                        deployment["providerApiOrigin"] = json!(
+                            "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global"
+                        );
+                        for key in ["slots", "slotResolverRefs"] {
+                            deployment[key].as_object_mut().unwrap().remove("location");
+                        }
+                    }
+                },
+                None,
+                Arc::clone(&reads),
+                true,
+            );
+            engine
+                .respond(request(&[]), CallOptions::default(), false)
+                .await
+                .unwrap();
+            assert!(
+                !reads
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|name| name == "VERTEX_SERVICE_ACCOUNT_JSON")
+            );
+            let posts = recorded.exchanges.lock().unwrap();
+            assert_eq!(posts.len(), 1);
+            assert_eq!(posts[0].url, "https://sts.googleapis.com/v1/token");
+            let sent = recorded.sent.lock().unwrap();
+            let base = if regional {
+                BASE
+            } else {
+                "https://aiplatform.googleapis.com/v1/projects/fixture-project/locations/global"
+            };
+            assert_eq!(sent.len(), 1);
+            assert_eq!(sent[0].url, format!("{base}{}", family.path()));
+            assert_eq!(
+                sent[0].headers["authorization"],
+                "Bearer fixture-vertex-token"
+            );
+        }
+    }
 }
 
 #[tokio::test]
@@ -1028,7 +1088,7 @@ async fn gemini_on_vertex_beside_the_gemini_api_does_not_retry_a_missing_signatu
 fn a_vertex_chat_row_with_an_unset_slot_is_not_ready_before_the_key_is_read() {
     let ready = |unset: Option<&'static str>| {
         let reads = Arc::new(Mutex::new(Vec::new()));
-        let (engine, _) = engine_reading(Family::Chat, &|_, _| {}, unset, reads.clone());
+        let (engine, _) = engine_reading(Family::Chat, &|_, _| {}, unset, reads.clone(), false);
         let deployment = engine.inner.catalogue.compiled()["deployments"]
             .as_array()
             .unwrap()

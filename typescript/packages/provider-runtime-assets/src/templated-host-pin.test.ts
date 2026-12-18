@@ -7,7 +7,7 @@ import { createRequestAuthorizerRegistry, staticRequestAuthorizer } from '@toked
 import { createEngine, type CompiledAuthenticationResolver } from '@tokedex/engine';
 import { contentDigest, sealArtifact } from '@tokedex/provider-configuration/artifact-digests';
 import { BEDROCK_CONVERSE_HOST } from '@tokedex/provider-configuration/bedrock-hosts';
-import { AZURE_MESSAGES_HOST, BEDROCK_MESSAGES_HOST, MESSAGES_HOSTS } from '@tokedex/provider-configuration/messages-hosts';
+import { AZURE_MESSAGES_HOST, BEDROCK_MESSAGES_HOST, MESSAGES_HOSTS, messagesHost, type MessagesHost } from '@tokedex/provider-configuration/messages-hosts';
 import { VERTEX_HOSTS } from '@tokedex/provider-configuration/vertex-hosts';
 import { AdapterRegistrySnapshotSchema, type AdapterManifest } from '@tokedex/provider-configuration/schemas';
 import {
@@ -32,7 +32,7 @@ const BEHAVIORS = [{ behaviorContractId: 'behavior.chat.history.v1', parameterBi
 
 interface HostCase {
   readonly name: string;
-  readonly host: typeof AZURE_MESSAGES_HOST | typeof BEDROCK_MESSAGES_HOST;
+  readonly host: typeof AZURE_MESSAGES_HOST | typeof BEDROCK_MESSAGES_HOST | MessagesHost;
   readonly adapterId: string;
   readonly authProfileId: string;
   readonly wrongOrigin: string;
@@ -51,6 +51,11 @@ const CASES: readonly HostCase[] = [
     wrongOrigin: 'https://bedrock-runtime.{region}.example.invalid', slotValue: 'eu-west-3',
     expectedUrl: `https://bedrock-runtime.eu-west-3.amazonaws.com/model/${UPSTREAM}/invoke`,
   },
+  {
+    name: 'Databricks Messages', host: messagesHost('databricks.messages')!, adapterId: 'databricks.messages', authProfileId: 'databricks.bearer',
+    wrongOrigin: 'https://{instance}.databricks.example.invalid/ai-gateway/anthropic', slotValue: 'fixture-workspace',
+    expectedUrl: 'https://fixture-workspace.cloud.databricks.com/ai-gateway/anthropic/v1/messages',
+  },
 ];
 
 // The installed Messages operation, restated for the host's adapter and signing profile.
@@ -65,7 +70,7 @@ function manifest(entry: HostCase): AdapterManifest {
 }
 
 const ENV: Readonly<Record<string, string>> = {
-  AZURE_API_KEY: 'fixture-azure-key-value',
+  AZURE_API_KEY: 'fixture-azure-key-value', DATABRICKS_API_KEY: 'fixture-databricks-key-value',
   AWS_BEDROCK_SECRET_ACCESS_KEY: 'fixture-secret-access-value', AWS_BEDROCK_ACCESS_KEY_ID: 'AKIDEXAMPLE', AWS_BEDROCK_SESSION_TOKEN: 'fixture-session-token-value',
 };
 
@@ -155,7 +160,7 @@ function serve(entry: HostCase, origin: string) {
         },
         ports: {
           authentication,
-          slotResolver: { resolve: (_identity, reference) => (reference.kind === 'environment' && Object.values(entry.host.slotResolverRefs).some((ref) => ref.reference === reference.reference) ? entry.slotValue : undefined) },
+          slotResolver: { resolve: (_identity, reference) => (reference.kind === 'environment' && Object.values(entry.host.slotResolverRefs ?? {}).some((ref) => ref.reference === reference.reference) ? entry.slotValue : undefined) },
           continuationStore: createInMemoryContinuationLeaseStore(),
           fetchImpl: async (request, init) => {
             sent.push({ url: typeof request === 'string' ? request : request instanceof URL ? request.href : request.url, headers: new Headers(init?.headers) });

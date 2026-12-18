@@ -25,6 +25,7 @@ Each page here is built from the same schema as `tdx <command> --help`; `tdx <co
 | [tdx completion](/cli/reference/completion) | Generate shell completion. | Local |
 | [tdx config](/cli/reference/config) | Inspect compiled gateway configuration. | Group |
 | [tdx doctor](/cli/reference/doctor) | Check connection, auth, release, catalogue and backend information. | Read |
+| [tdx gateway](/cli/reference/gateway) | Run a single local gateway. | Group |
 | [tdx guide](/cli/reference/guide) | Print bundled agent getting-started material. | Local |
 | [tdx identity-settings](/cli/reference/identity-settings) | Inspect sign-in and session settings. | Group |
 | [tdx idp-bindings](/cli/reference/idp-bindings) | Stage IdP group binding edits across workspaces for you to approve. | Group |

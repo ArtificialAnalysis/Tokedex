@@ -271,6 +271,7 @@ async def send_json(
     ctx: RequestContext,
     *,
     stream: bool = False,
+    isolated: bool = False,
     sign_request: Callable[[str, str, Mapping[str, str], bytes], Mapping[str, str]] | None = None,
 ) -> httpx2.Response:
     if ctx.cancel.aborted:
@@ -279,15 +280,20 @@ async def send_json(
                 subkind="Abort", provider="tokedex", model="", message="request cancelled"
             )
         )
-    request = client.build_request(
-        "POST",
-        url,
-        headers=headers,
-        content=json.dumps(
-            body, ensure_ascii=False, separators=(",", ":"), allow_nan=False
-        ).encode(),
-        timeout=ctx.timeout_ms / 1000 if ctx.timeout_ms is not None else client.timeout,
+    content = json.dumps(body, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
+    timeout = (
+        httpx2.Timeout(ctx.timeout_ms / 1000) if ctx.timeout_ms is not None else client.timeout
     )
+    if isolated:
+        # A federated credential authorizes alone. Do not merge a borrowed
+        # client's default headers, cookies or query parameters.
+        request = httpx2.Request(
+            "POST", url, headers=headers, content=content, extensions={"timeout": timeout.as_dict()}
+        )
+    else:
+        request = client.build_request(
+            "POST", url, headers=headers, content=content, timeout=timeout
+        )
     if sign_request is not None:
         if request.url.userinfo:
             raise ConfigurationError(
@@ -311,7 +317,7 @@ async def send_json(
                 stream=stream,
                 follow_redirects=False,
                 # A client-level auth would replace the signature.
-                **({"auth": None} if sign_request is not None else {}),
+                **({"auth": None} if isolated or sign_request is not None else {}),
             ),
             ctx.cancel,
             cleanup_abandoned=lambda response: response.aclose(),
@@ -357,10 +363,11 @@ async def native_records(
     compatible_http_errors: bool = False,
     error_body_normalizer: Callable[[str], str] | None = None,
     sign_request: Callable[[str, str, Mapping[str, str], bytes], Mapping[str, str]] | None = None,
+    isolated: bool = False,
     framing: StreamFraming = "sse",
 ) -> AsyncIterator[Any]:
     response = await send_json(
-        client, url, headers, body, ctx, stream=True, sign_request=sign_request
+        client, url, headers, body, ctx, stream=True, sign_request=sign_request, isolated=isolated
     )
     try:
         if not response.is_success:
@@ -435,6 +442,7 @@ async def stream_events(
     error_body_normalizer: Callable[[str], str] | None = None,
     flat_chat: bool = False,
     sign_request: Callable[[str, str, Mapping[str, str], bytes], Mapping[str, str]] | None = None,
+    isolated: bool = False,
     framing: StreamFraming = "sse",
 ) -> AsyncIterator[DecodedEvent]:
     async with closing_stream(
@@ -451,6 +459,7 @@ async def stream_events(
             compatible_http_errors=compatible_http_errors,
             error_body_normalizer=error_body_normalizer,
             sign_request=sign_request,
+            isolated=isolated,
             framing=framing,
         )
     ) as active_stream:

@@ -804,8 +804,6 @@ test('a seed omission and the unchanged control forwards are closed rules on Cha
   const seed: Rule = { degradationId: 'fixture-seed', when: { semanticFeatureId: 'operational.seed', canonicalPath: '$.seed' }, action: 'omit',
     semanticClass: 'operational', resultContract: { kind: 'reported-degradation', reportCode: 'provider.degradation.request.seed_omitted' } };
   const forwards = ([
-    ['operational.named-tool-choice', '$.toolChoice', 'provider.degradation.tools.named_choice_unhonoured'],
-    ['operational.required-tool-choice', '$.toolChoice', 'provider.degradation.tools.required_choice_unhonoured'],
     ['operational.parallel-tool-calls-false', '$.parallelToolCalls', 'provider.degradation.tools.parallel_false_unhonoured'],
     ['operational.json-object-format', '$.text.format.type', 'provider.degradation.output.json_object_unhonoured'],
     ['operational.json-schema-format', '$.text.format.type', 'provider.degradation.output.json_schema_unhonoured'],
@@ -825,6 +823,28 @@ test('a seed omission and the unchanged control forwards are closed rules on Cha
     assert.throws(() => compileWith({ responses: [wrong] }), /closed unchanged-forward authority/);
   }
   assert.throws(() => compileWith({ responses: [{ ...forwards[0]!, resultContract: seed.resultContract }] }), /closed unchanged-forward authority/);
+});
+
+test('no rule may forward or omit a required or named tool choice', () => {
+  const { revision: _revision, contentDigest: _digest, ...adapters } = testArtifact('adapter-registry.v1.json') as AdapterRegistrySnapshot;
+  type Rule = Omit<AdapterRegistrySnapshot['manifests'][number]['operations'][number]['degradationRules'][number], 'operationId'>;
+  const compileWith = (rule: Rule, operationId: string) => compileProviderConfiguration({
+    catalogue: testArtifact('catalogue.v1.json') as CatalogueArtifact, tenantConfiguration: TenantConfigurationSchema.parse(testArtifact('tenant.v1.json')),
+    adapterRegistry: sealArtifact('adapter-registry-snapshot.v1', { ...adapters, manifests: adapters.manifests.map((manifest) => ({ ...manifest,
+      operations: manifest.operations.map((operation) => operation.operationId !== operationId ? operation
+        : { ...operation, degradationRules: [...operation.degradationRules, { ...rule, operationId }] }) })) }),
+    behaviorContractRegistry: testArtifact('behavior-contract-registry.v1.json'), projectionContractRegistry: testArtifact('projection-contract-registry.v1.json'),
+    routingStrategyRegistry: testArtifact('routing-strategy-registry.v1.json'), modelGroupStrategyRegistry: testArtifact('model-group-strategy-registry.v1.json'),
+    modelMetadata: testArtifact('model-metadata.v1.json'),
+  });
+  // A caller who forces a tool call cannot be served by a model that may answer in text instead.
+  for (const [semanticFeatureId, reportCode] of [
+    ['operational.named-tool-choice', 'provider.degradation.tools.named_choice_unhonoured'],
+    ['operational.required-tool-choice', 'provider.degradation.tools.required_choice_unhonoured'],
+  ] as const) for (const operationId of ['chat.completions', 'responses']) for (const action of ['forward_unhonoured', 'omit'] as const) {
+    assert.throws(() => compileWith({ degradationId: 'fixture-forced-choice', when: { semanticFeatureId, canonicalPath: '$.toolChoice' }, action,
+      semanticClass: 'operational', resultContract: { kind: 'reported-degradation', reportCode } }, operationId), /closed semantic feature authority/);
+  }
 });
 
 test('a Group\'s default reasoning summary compiles only when a member\'s Responses summary domain admits it', () => {
@@ -1760,8 +1780,6 @@ test('published package tarball excludes tests and fixture helpers', () => {
 });
 describe('reviewed degradation authority', () => {
   const tuples = [
-    ['operational.named-tool-choice', '$.toolChoice', 'provider.degradation.tools.named_choice_unhonoured'],
-    ['operational.required-tool-choice', '$.toolChoice', 'provider.degradation.tools.required_choice_unhonoured'],
     ['operational.parallel-tool-calls-false', '$.parallelToolCalls', 'provider.degradation.tools.parallel_false_unhonoured'],
     ['operational.json-object-format', '$.text.format.type', 'provider.degradation.output.json_object_unhonoured'],
     ['operational.json-schema-format', '$.text.format.type', 'provider.degradation.output.json_schema_unhonoured'],

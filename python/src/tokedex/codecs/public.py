@@ -1049,20 +1049,22 @@ class _MessagesRequest(CanonicalResponseRequest):
         return copy.deepcopy(self._public_body)
 
     def native_body(
-        self, admitted: Json, deployment: Json, encoded: Json, *, stream: bool
+        self,
+        admitted: Json,
+        deployment: Json,
+        encoded: Json,
+        *,
+        stream: bool,
+        stop_emulated: bool = False,
     ) -> Json | None:
         if deployment["operation"]["providerDialectId"] != MESSAGES:
             return None
+        # Admission takes away stop sequences the engine applies itself.
+        unsent = {"model", "stream", "fidelity", *(("stop",) if stop_emulated else ())}
         expected = {
-            key: child
-            for key, child in self._public_canonical.items()
-            if key not in {"model", "stream", "fidelity"}
+            key: child for key, child in self._public_canonical.items() if key not in unsent
         }
-        actual = {
-            key: child
-            for key, child in admitted.items()
-            if key not in {"model", "stream", "fidelity"}
-        }
+        actual = {key: child for key, child in admitted.items() if key not in unsent}
         stated = (
             None
             if actual == expected
@@ -1071,6 +1073,8 @@ class _MessagesRequest(CanonicalResponseRequest):
         if (actual != expected and stated is None) or request_dict(self) != self._public_canonical:
             refuse("$", "native Messages request changed during admission")
         body = copy.deepcopy(self._public_body)
+        if stop_emulated:
+            body.pop("stop_sequences", None)
         if stated is not None:
             # A Group default effort reaches a plain native request as its own output
             # effort, beside any output control it already carries, such as a format.
@@ -1151,11 +1155,20 @@ def native_messages_snapshot(value: Any) -> Json | None:
 
 
 def native_messages_body(
-    value: Any, admitted: Json, deployment: Json, encoded: Json, *, stream: bool
+    value: Any,
+    admitted: Json,
+    deployment: Json,
+    encoded: Json,
+    *,
+    stream: bool,
+    stop_emulated: bool = False,
 ) -> Json | None:
-    """Reuse checked native syntax only while it expresses the admitted request."""
+    """Reuse checked native syntax only while it expresses the admitted request.
+
+    Stop sequences the engine applies itself are left out of it.
+    """
     return (
-        value.native_body(admitted, deployment, encoded, stream=stream)
+        value.native_body(admitted, deployment, encoded, stream=stream, stop_emulated=stop_emulated)
         if isinstance(value, _MessagesRequest)
         else None
     )

@@ -9,12 +9,12 @@ import { GitHubIcon, Logo } from "./icons";
 import { ThemeToggle } from "./theme-toggle";
 import { CommandPalette } from "./command-palette";
 import { SidebarNav } from "./sidebar-nav";
-import { GITHUB_URL, SECTIONS, SITE_VERSION, normalizeHref, sectionsOf } from "@/lib/nav";
+import { GITHUB_URL, SECTIONS, normalizeHref, sectionsOf } from "@/lib/nav";
 import { useRememberSection } from "@/lib/use-remember-section";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import type { DocMeta } from "@/lib/content";
 
-export function Header({ searchIndex }: { searchIndex: DocMeta[] }) {
+export function Header({ searchIndex, version }: { searchIndex: DocMeta[]; version: string }) {
   const pathname = normalizeHref(usePathname() || "/");
   // One section for a section page; several for a shared page, none for the home page.
   const pageSections = sectionsOf(pathname);
@@ -78,7 +78,7 @@ export function Header({ searchIndex }: { searchIndex: DocMeta[] }) {
             <Menu size={20} aria-hidden />
           </button>
           <Logo />
-          <span className="version-badge">{SITE_VERSION}</span>
+          <span className="version-badge">{version}</span>
         </div>
 
         <nav className="primary-nav" aria-label="Primary">

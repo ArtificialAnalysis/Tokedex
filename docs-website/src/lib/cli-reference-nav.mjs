@@ -13,6 +13,7 @@ export const CLI_REFERENCE_PAGES = [
   { title: "tdx completion", href: "/cli/reference/completion" },
   { title: "tdx config", href: "/cli/reference/config" },
   { title: "tdx doctor", href: "/cli/reference/doctor" },
+  { title: "tdx gateway", href: "/cli/reference/gateway" },
   { title: "tdx guide", href: "/cli/reference/guide" },
   { title: "tdx identity-settings", href: "/cli/reference/identity-settings" },
   { title: "tdx idp-bindings", href: "/cli/reference/idp-bindings" },

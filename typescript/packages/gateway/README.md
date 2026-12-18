@@ -2,41 +2,27 @@
 
 The TypeScript Node gateway, Docker gateway, managed Worker and SDK `Router` serve reviewed compiled authority through the engine's shared `serveCompiled` session. `new Router()` serves the installed catalogue in process: each call names a model ID, `router.models.list()` returns per-dialect discovery rows, and `customModels` adds an OpenAI-compatible endpoint under an ID you choose. Core's caller-routed `createRouter({ routes })`, which the SDK re-exports, serves routes you supply. Python and Rust integrations use the SDKs.
 
-Docker Compose is the recommended default. From the repository root, run the following command.
+Run the matching gateway and dashboard with Node and npm.
 
 ```sh
-docker compose up --no-build
+npx @tokedex/cli gateway run
 ```
 
-The gateway saves its master key at `/home/node/.tokedex/master-key` in the Docker state volume and prints it in the startup logs unless `CI` is set. For a detached start, add `-d` and read the key with `docker compose logs gateway`.
+Already have the CLI? Run `tdx gateway run`. Wait for startup and read `~/.tokedex/master-key` in a private terminal. Press Ctrl+C to stop. Restart with the same release to reuse `~/.tokedex`. For Docker use `tdx gateway run --docker` or the [standalone Docker command](https://hub.docker.com/r/tokedex/gateway). The [Gateway quickstart](https://tokedex.artificialanalysis.ai/gateway/quickstart) covers sign-in and persistent storage for both.
 
-To run directly with Node, use a supported Node.js version and npm from the repository root.
+Open the address printed after successful startup. Node defaults to `http://127.0.0.1:4000` and reuses the port saved in an existing store. Sign in with the master key and connect a provider in the dashboard.
 
-```sh
-npm install && npm start
-```
-
-The repository also supports pnpm, which it uses internally.
+Set `TOKEDEX_URL` to that address without a trailing slash. Set `TOKEDEX_MASTER_KEY` in your client shell to the master key from the saved `master-key` file; quick start does not export it. In store mode, this key opens the dashboard and control plane. Mint an API key (`tokedex_ik_…`) for `/v1`; the response returns its secret once in `token`:
 
 ```sh
-pnpm install && pnpm start
-```
-
-Both package managers build and start the same gateway. Run `npm start` or `pnpm start` again for subsequent starts. Node quick start saves the master key at `~/.tokedex/master-key` and reuses it on later starts. It prints the key in an interactive terminal outside CI and copies it when a clipboard tool is available. Node gateway state lives in `~/.tokedex`.
-
-Open `http://127.0.0.1:4000`, sign in with the master key and connect a provider in the dashboard.
-
-Set `TOKEDEX_MASTER_KEY` in your client shell to the master key from the startup notice or saved `master-key` file; quick start does not export it. In store mode, this key opens the dashboard and control plane. Mint an API key (`tokedex_ik_…`) for `/v1`; the response returns its secret once in `token`:
-
-```sh
-export TOKEDEX_API_KEY="$(curl -s http://127.0.0.1:4000/control/v1/inference-keys \
+export TOKEDEX_API_KEY="$(curl -s "${TOKEDEX_URL:?Set the gateway address}/control/v1/inference-keys" \
   -H "Authorization: Bearer $TOKEDEX_MASTER_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"name":"quickstart","allowedModels":null}' \
   | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')"
 
-curl http://127.0.0.1:4000/v1/models -H "Authorization: Bearer $TOKEDEX_API_KEY"
-curl http://127.0.0.1:4000/v1/responses \
+curl "$TOKEDEX_URL/v1/models" -H "Authorization: Bearer $TOKEDEX_API_KEY"
+curl "$TOKEDEX_URL/v1/responses" \
   -H "Authorization: Bearer $TOKEDEX_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"model":"aa/cheapest","input":"Hello"}'
@@ -54,7 +40,7 @@ The staged release artifact is installable by a standalone consumer, including i
 corepack pnpm --filter @tokedex/gateway run package:tarball -- --pack-destination "$PWD/artifacts"
 ```
 
-Direct workspace pack/publish is intentionally refused. Registry publication remains deferred.
+Direct workspace pack/publish is refused. The published package provides the `tokedex-gateway` executable only. The unversioned local build also includes the embedding entries.
 
 ## Declarative configuration
 
@@ -67,7 +53,7 @@ server:
   masterKeyVerifier: "<verifier generated under your verifier root>"
 ```
 
-Generate the verifier using the gateway's `computeMasterKeyVerifier` with the same verifier root used when serving. The placeholder above must be replaced. Keep the plaintext master key outside the file.
+Copy the verifier from a wizard-generated store or use `computeMasterKeyVerifier` from the local embedding artifact with the same verifier root used when serving. The executable-only npm package does not export this helper. The placeholder above must be replaced. Keep the plaintext master key outside the file.
 
 ```sh
 tokedex-gateway --config ./gateway.yaml

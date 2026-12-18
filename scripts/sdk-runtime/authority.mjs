@@ -8,6 +8,7 @@ import { assertWireApprovals } from '../../typescript/packages/provider-configur
 import { placeholderSlotValue } from '../../typescript/packages/provider-configuration/dist/tenant-slots.js';
 import { validateCompiledAuthority } from '../../typescript/packages/provider-runtime-assets/dist/compiled-runtime-authority.js';
 import { companionReferences } from '../../typescript/packages/core/dist/provider-utils/index.js';
+import { HANDOFF_REASONING } from './live-agent.mjs';
 
 export const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
 export const cataloguePath = new URL('../../typescript/catalogue/production/expected/compiled.v1.json', import.meta.url);
@@ -99,6 +100,14 @@ export function orderedCells(authority, cells) {
 
 const toolCapable = (cell) => cell.behaviorBindings.some((binding) => binding.behaviorContractId.includes('function-roundtrip'));
 
+/** Whether a cell binds the adaptive thinking, at its effort, that every handoff turn asks for. */
+function servesHandoff(authority, cell) {
+  const admits = (binding, parameterId, value) => binding.parameterBindings.some((parameter) => parameter.parameterId === parameterId
+    && authority.parameterDomainDefinitions.find((row) => row.parameterDomainId === parameter.parameterDomainId)?.domain.values?.includes(value) === true);
+  return cell.behaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.anthropic.messages.adaptive-reasoning.v1'
+    && admits(binding, 'reasoning.mode', HANDOFF_REASONING.mode) && admits(binding, 'reasoning.effort', HANDOFF_REASONING.effort));
+}
+
 /**
  * Agentic cells: a tool loop the harness drives as an agent would, and a
  * conversation handed between the providers of one model.
@@ -110,7 +119,8 @@ const toolCapable = (cell) => cell.behaviorBindings.some((binding) => binding.be
  *   formats, so the loop crosses the translation too.
  * - `handoff`, one per Messages Group several Messages hosts serve on one
  *   continuation domain: turn n is pinned to the n-th host, so each host
- *   receives the earlier hosts' signed thinking and tool calls.
+ *   receives the earlier hosts' signed thinking and tool calls. A host whose
+ *   bindings refuse the handoff's reasoning request is not a hop.
  */
 export function agenticCells(authority, cells) {
   const agentic = [];
@@ -127,7 +137,7 @@ export function agenticCells(authority, cells) {
   }
   const pinned = pinnedCells(authority, cells).filter((cell) => cell.dialect === 'anthropic.messages' && toolCapable(cell));
   for (const cell of pinned) agentic.push({ ...cell, key: `agentic/tool-loop/${cell.key}`, scenario: 'tool-loop', operations: ['agent'] });
-  const byGroup = Map.groupBy(pinned.filter((cell) => cell.clientDialect === 'anthropic.messages'), (cell) => cell.pin.groupId);
+  const byGroup = Map.groupBy(pinned.filter((cell) => cell.clientDialect === 'anthropic.messages' && servesHandoff(authority, cell)), (cell) => cell.pin.groupId);
   for (const [groupId, members] of [...byGroup].sort(([a], [b]) => a.localeCompare(b))) {
     const domains = new Set(members.map((cell) => cell.continuationDomainId));
     if (members.length < 2 || domains.size !== 1) continue;

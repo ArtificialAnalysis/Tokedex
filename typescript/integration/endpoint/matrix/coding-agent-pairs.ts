@@ -176,6 +176,12 @@ export type CodingAgentPair = {
   client: Client;
   /** Candidate routes in client API order. */
   routes: readonly CodingAgentRoute[];
+  /**
+   * The host serves the model only buffered, and every agent streams its
+   * turns: the gateway refuses the pair before dispatch, so it is listed and
+   * never run. Its routes name the buffered members.
+   */
+  unsupported?: "streaming";
 };
 
 function definedMinimum(values: readonly (number | undefined)[]) {
@@ -196,6 +202,60 @@ function runsAgents(deployment: Deployment, operationId: string) {
         /\.function-roundtrip\.v\d+$/u.test(behaviorContractId),
       ),
   );
+}
+
+const STREAMING = /\.streaming\.v\d+$/u;
+
+function streams(deployment: Deployment, operationId: string) {
+  return deployment.operations.some(
+    (operation) =>
+      operation.operationId === operationId &&
+      operation.effectiveBehaviorBindings.some(({ behaviorContractId }) =>
+        STREAMING.test(behaviorContractId),
+      ),
+  );
+}
+
+/**
+ * Each host's routes from its members that stream, or, for a host with none,
+ * from its buffered members, marked as a pair no agent can use.
+ */
+function hostRoutes(
+  candidates: readonly {
+    protocol: Protocol;
+    serving: readonly Deployment[];
+    streaming: ReadonlySet<Deployment>;
+    groupId?: string;
+  }[],
+) {
+  const streamed = new Map<string, CodingAgentRoute[]>();
+  const buffered = new Map<string, CodingAgentRoute[]>();
+  for (const { protocol, serving, streaming, groupId } of candidates) {
+    for (const [provider, members] of Map.groupBy(
+      serving,
+      (member) => member.providerId,
+    )) {
+      const live = members.filter((member) => streaming.has(member));
+      const into = live.length ? streamed : buffered;
+      const routes = into.get(provider) ?? [];
+      routes.push(
+        planningRoute(protocol, live.length ? live : members, groupId),
+      );
+      into.set(provider, routes);
+    }
+  }
+  return [...new Set([...streamed.keys(), ...buffered.keys()])]
+    .sort()
+    .map((provider) => {
+      const routes = streamed.get(provider);
+      return routes
+        ? { provider, routes }
+        : {
+            provider,
+            routes: buffered.get(provider)!,
+            unsupported: "streaming" as const,
+          };
+    });
 }
 
 function planningRoute(
@@ -231,6 +291,12 @@ export function codingAgentPairs(
 ): readonly CodingAgentPair[] {
   const { deployments, deploymentGroups } = catalogue.compiled;
   const byId = new Map(deployments.map((entry) => [entry.deploymentId, entry]));
+  // A catalogue that binds no streaming at all (an invented one) says nothing
+  // about it, so only one that binds some leaves its buffered hosts unused.
+  const statesStreaming = deploymentGroups.some(
+    ({ deploymentIds, operation }) =>
+      deploymentIds.some((id) => streams(byId.get(id)!, operation.operationId)),
+  );
   const eligible = deploymentGroups.flatMap((group) => {
     if (!group.enabled || !group.capabilities.includes(FUNCTION_TOOLS))
       return [];
@@ -239,37 +305,36 @@ export function codingAgentPairs(
       .filter((deployment) =>
         runsAgents(deployment, group.operation.operationId),
       );
-    return serving.length === 0 ? [] : [{ ...group, serving }];
+    const streaming = new Set(
+      serving.filter(
+        (deployment) =>
+          !statesStreaming || streams(deployment, group.operation.operationId),
+      ),
+    );
+    return serving.length === 0 ? [] : [{ ...group, serving, streaming }];
   });
   const groups = Map.groupBy(eligible, (group) => group.publicModelId);
   const byGroupId = new Map(eligible.map((group) => [group.groupId, group]));
   const models = [...groups.keys()].sort();
   return Object.entries(CODING_AGENTS).flatMap(([agent, setup]) => {
     const { client } = setup;
-    const hosted = models.flatMap((model) => {
-      const byProvider = new Map<string, CodingAgentRoute[]>();
-      for (const protocol of setup.protocols) {
-        for (const group of groups.get(model)!) {
-          if (group.clientDialectId !== DIALECTS[protocol]) continue;
-          for (const [provider, serving] of Map.groupBy(
-            group.serving,
-            (deployment) => deployment.providerId,
-          )) {
-            const routes = byProvider.get(provider) ?? [];
-            routes.push(planningRoute(protocol, serving, group.groupId));
-            byProvider.set(provider, routes);
-          }
-        }
-      }
-      return [...byProvider.keys()].sort().map((provider) => ({
+    const hosted = models.flatMap((model) =>
+      hostRoutes(
+        setup.protocols.flatMap((protocol) =>
+          groups
+            .get(model)!
+            .filter((group) => group.clientDialectId === DIALECTS[protocol])
+            .map((group) => ({ ...group, protocol })),
+        ),
+      ).map(({ provider, ...routes }) => ({
         id: `${agent}/${model}@${provider}`,
         agent,
         model,
         provider,
         client,
-        routes: byProvider.get(provider)!,
-      }));
-    });
+        ...routes,
+      })),
+    );
     // Only an explicit selector may bill a mixed named route. An ordinary
     // model wildcard still exercises each host in isolation.
     const mixedNamed: CodingAgentPair[] = mixedModels
@@ -280,7 +345,7 @@ export function codingAgentPairs(
                 .get(model)!
                 .flatMap((group) =>
                   group.clientDialectId === DIALECTS[protocol]
-                    ? group.serving
+                    ? [...group.streaming]
                     : [],
                 ),
             );
@@ -304,15 +369,25 @@ export function codingAgentPairs(
       const protocols = [...setup.protocols, ...(setup.routerProtocols ?? [])];
       const groups = row.models.flatMap((entry) => entry.deploymentGroups);
       const candidates = protocols.flatMap((protocol) => {
-        const serving = new Set(
-          groups.flatMap(({ clientDialectId, groupId }) =>
-            clientDialectId === DIALECTS[protocol]
-              ? (byGroupId.get(groupId)?.serving ?? [])
-              : [],
-          ),
+        const members = groups.flatMap(({ clientDialectId, groupId }) =>
+          clientDialectId === DIALECTS[protocol]
+            ? [byGroupId.get(groupId)]
+            : [],
         );
-        return serving.size ? [{ protocol, serving: [...serving] }] : [];
+        const serving = new Set(
+          members.flatMap((group) => group?.serving ?? []),
+        );
+        const streaming = new Set(
+          members.flatMap((group) => [...(group?.streaming ?? [])]),
+        );
+        return serving.size
+          ? [{ protocol, serving: [...serving], streaming }]
+          : [];
       });
+      // The router itself sends a streamed turn only to members that stream.
+      const live = candidates.flatMap(({ protocol, streaming }) =>
+        streaming.size ? [{ protocol, serving: [...streaming] }] : [],
+      );
       if (!candidates.length) return [];
       const id = `${agent}/${model}`;
       const mixed: CodingAgentPair = {
@@ -321,31 +396,20 @@ export function codingAgentPairs(
         model,
         client,
         router: true,
-        routes: candidates.map(({ protocol, serving }) =>
+        routes: live.map(({ protocol, serving }) =>
           planningRoute(protocol, serving),
         ),
       };
-      if (!isolatedRouters) return [mixed];
-      const byProvider = new Map<string, CodingAgentRoute[]>();
-      for (const { protocol, serving } of candidates) {
-        for (const [provider, members] of Map.groupBy(
-          serving,
-          (member) => member.providerId,
-        )) {
-          const routes = byProvider.get(provider) ?? [];
-          routes.push(planningRoute(protocol, members));
-          byProvider.set(provider, routes);
-        }
-      }
-      return [
-        mixed,
-        ...[...byProvider.keys()].sort().map((provider) => ({
+      const isolated = hostRoutes(candidates).map(
+        ({ provider, ...routes }) => ({
           ...mixed,
           id: `${id}@${provider}`,
           provider,
-          routes: byProvider.get(provider)!,
-        })),
-      ];
+          ...routes,
+        }),
+      );
+      if (!isolatedRouters) return live.length ? [mixed] : [];
+      return [...(live.length ? [mixed] : []), ...isolated];
     });
     return [...hosted, ...mixedNamed, ...routed].filter(
       ({ id }) => !REFUSED_BY_HOST.has(id),
@@ -474,8 +538,11 @@ export function pairCost(
       unknownSearchFee: search && !priced,
     });
   }
-  type Pair = Pick<CodingAgentPair, "routes">;
-  function details({ routes }: Pair): PairEstimate {
+  type Pair = Pick<CodingAgentPair, "routes" | "unsupported">;
+  function details({ routes, unsupported }: Pair): PairEstimate {
+    // A pair the gateway refuses before dispatch is never run.
+    if (unsupported !== undefined)
+      return { estimateUsd: 0, unknownSearchFee: false };
     let dearest: PairEstimate | undefined;
     let unknownSearchFee = false;
     let hasTokenCost = false;

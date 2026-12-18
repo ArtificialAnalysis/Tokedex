@@ -28,7 +28,7 @@ import {
 export { validateCompiledAuthority, createTrustedModelMetadata, deepFreeze };
 export { attachInstalledRouters, installedRouterDefinitions, installedRouterStrategies } from './installed-routers.js';
 
-export { exchangeBindingCredentials, resolveAuthProfile, workloadIdentityBindingCredentials, workloadIdentityOf, signingBindingCredentials, trustedBindingCredentials, trustedChatPathPrefix } from './trusted-adapters.js';
+export { assertCloudCredentialBinding, exchangeBindingCredentials, resolveAuthProfile, workloadIdentityBindingCredentials, workloadIdentityOf, signingBindingCredentials, trustedBindingCredentials, trustedChatPathPrefix } from './trusted-adapters.js';
 
 // Each factory admits only the registry this package installed. The pins come
 // from those installed bytes, never from the snapshot a caller passes in.

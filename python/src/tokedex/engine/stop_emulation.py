@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import copy
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Callable, Hashable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
 
-from tokedex.codecs.canonical import RESPONSES
-from tokedex.core._internal.json import array_value
+from tokedex.codecs.canonical import CHAT, MESSAGES, RESPONSES
+from tokedex.core._internal.json import array_value, is_object, object_value
 from tokedex.core._internal.streams import closing_stream
 from tokedex.core.ir import (
     CanonicalResponse,
@@ -23,9 +23,35 @@ _T = TypeVar("_T")
 _TERMINAL = frozenset({"response.completed", "response.incomplete", "response.failed"})
 
 
+# A reasoning model's native stop also matches inside its reasoning on many Chat and
+# Messages hosts, which then end the reply before any answer; some hosts ignore it.
+_REASONING_CONTRACTS = frozenset(
+    {
+        "behavior.openai.chat-completions.reasoning.v1",
+        "behavior.chat.reasoning-output-observation.v1",
+        "behavior.anthropic.messages.reasoning.v1",
+        "behavior.anthropic.messages.adaptive-reasoning.v1",
+    }
+)
+
+
 def emulates_stop_sequences(operation: Json) -> bool:
-    """Responses has no ``stop``, so the engine cuts the answer itself and never sends it."""
-    return operation.get("providerDialectId") == RESPONSES
+    """Whether the engine cuts the answer at the stop sequences itself and never sends them.
+
+    Responses has no ``stop``; a route that refuses stop sequences has none either; and a
+    reasoning member on Chat Completions or Messages may apply a native stop to its
+    reasoning too, so the answer could end before it starts, unless reviewed live
+    evidence shows its host ends only the answer there.
+    """
+    dialect = operation.get("providerDialectId")
+    if dialect == RESPONSES or operation.get("stopSequencesRefused") is True:
+        return True
+    if operation.get("stopSequencesAnswerOnly") is True:
+        return False
+    return dialect in (CHAT, MESSAGES) and any(
+        binding.get("behaviorContractId") in _REASONING_CONTRACTS
+        for binding in array_value(operation.get("effectiveBehaviorBindings"))
+    )
 
 
 def stop_sequences(request: Json) -> tuple[str, ...]:
@@ -63,11 +89,62 @@ def _logprobs_within(logprobs: Sequence[Json], length: int) -> list[Json]:
     kept: list[Json] = []
     used = 0
     for entry in logprobs:
-        used += len(entry["token"])
+        token = entry.get("token")
+        used += len(token) if isinstance(token, str) else 0
         if used > length:
             break
         kept.append(entry)
     return kept
+
+
+def _chat_logprobs(node: Json) -> Json | None:
+    """Chat's own ``logprobs`` object, which a Chat decoder keeps verbatim beside the
+    tokens on a text part or delta and a Chat caller reads first."""
+    extensions = node.get("extensions")
+    chat = extensions.get("openai.chat") if is_object(extensions) else None
+    logprobs = chat.get("logprobs") if is_object(chat) else None
+    return logprobs if is_object(logprobs) else None
+
+
+def _chat_logprobs_within(logprobs: Json, length: int) -> Json:
+    """Chat logprobs keeping only the tokens within the first ``length`` characters."""
+    content = logprobs.get("content")
+    if not isinstance(content, list):
+        return logprobs
+    return {**logprobs, "content": _logprobs_within(array_value(content), length)}
+
+
+def _joined_chat_logprobs(logprobs: Sequence[Json]) -> Json | None:
+    """Several deltas' Chat logprobs as one delta's, their tokens in order."""
+    if len(logprobs) <= 1:
+        return logprobs[0] if logprobs else None
+    content = [
+        entry
+        for each in logprobs
+        if isinstance(each.get("content"), list)
+        for entry in array_value(each["content"])
+    ]
+    return {**logprobs[0], "content": content}
+
+
+def _with_chat_logprobs(node: Json, logprobs: Json | None) -> Json:
+    """The node with its Chat logprobs replaced, or left out when there are none."""
+    result = {key: value for key, value in node.items() if key != "extensions"}
+    extensions: Json = dict(node.get("extensions") or {})
+    chat = {
+        key: value
+        for key, value in object_value(extensions.get("openai.chat") or {}).items()
+        if key != "logprobs"
+    }
+    if logprobs is not None:
+        extensions["openai.chat"] = {**chat, "logprobs": logprobs}
+    elif chat:
+        extensions["openai.chat"] = chat
+    else:
+        extensions.pop("openai.chat", None)
+    if extensions:
+        result["extensions"] = extensions
+    return result
 
 
 def _annotation_within(annotation: Json, length: int) -> bool:
@@ -87,7 +164,9 @@ def _cut_text_part(part: Json, length: int, logprobs: Sequence[Json] | None = No
     ]
     if logprobs:
         result["logprobs"] = list(logprobs)
-    return result
+    chat = _chat_logprobs(part)
+    kept = None if chat is None else _chat_logprobs_within(chat, length)
+    return _with_chat_logprobs(result, kept)
 
 
 def _stopped_output(response: Json, output: list[Json], sequence: str) -> Json:
@@ -179,9 +258,10 @@ class _Segment:
     start: int
     end: int
     ended: bool = False
-    # Each delta's tokens as (start, end, tokens), released with the last of its text.
-    pending: list[tuple[int, int, list[Json]]] = field(
-        default_factory=list[tuple[int, int, list[Json]]]
+    # Each delta's tokens as (start, end, tokens, Chat logprobs), released with the last
+    # of its text.
+    pending: list[tuple[int, int, list[Json], Json | None]] = field(
+        default_factory=list[tuple[int, int, list[Json], Json | None]]
     )
     released: list[Json] = field(default_factory=list[Json])
     # What followed this part's text, sent once all of that text is.
@@ -210,8 +290,10 @@ def _key(event: Json) -> tuple[int, int]:
     return event.get("outputIndex", 0), event.get("contentIndex", 0)
 
 
-def _delta_event(template: Json, delta: str, logprobs: Sequence[Json]) -> Json:
-    return {
+def _delta_event(
+    template: Json, delta: str, logprobs: Sequence[Json], chat: Sequence[Json]
+) -> Json:
+    event = {
         "type": "response.output_text.delta",
         "sequenceNumber": template["sequenceNumber"],
         "responseId": template["responseId"],
@@ -221,6 +303,19 @@ def _delta_event(template: Json, delta: str, logprobs: Sequence[Json]) -> Json:
         "delta": delta,
         **({"logprobs": list(logprobs)} if logprobs else {}),
     }
+    return _with_chat_logprobs(event, _joined_chat_logprobs(chat))
+
+
+def _taken(segment: _Segment, until: int) -> tuple[list[Json], list[Json]]:
+    """The pending deltas wholly within ``until``, taken from the segment."""
+    logprobs: list[Json] = []
+    chat: list[Json] = []
+    while segment.pending and segment.pending[0][1] <= until:
+        _, _, tokens, raw = segment.pending.pop(0)
+        logprobs.extend(tokens)
+        if raw is not None:
+            chat.append(raw)
+    return logprobs, chat
 
 
 class _StopCutter:
@@ -249,14 +344,12 @@ class _StopCutter:
         out: list[tuple[Json, bool]] = []
         for segment in self.segments:
             until = min(up_to, segment.end)
-            logprobs: list[Json] = []
-            while segment.pending and segment.pending[0][1] <= until:
-                logprobs.extend(segment.pending.pop(0)[2])
+            logprobs, chat = _taken(segment, until)
             segment.released.extend(logprobs)
             delta = self.text[max(self.sent, segment.start) : until] if until > self.sent else ""
             self.sent = max(self.sent, until)
-            if delta or logprobs:
-                event = _delta_event(segment.template(sequence), delta, logprobs)
+            if delta or logprobs or chat:
+                event = _delta_event(segment.template(sequence), delta, logprobs, chat)
                 out.append((self.numbered(event), False))
             if up_to < segment.end or not segment.ended:
                 return out
@@ -367,8 +460,10 @@ class _StopCutter:
         start = len(self.text)
         self.text += arriving
         segment.end = len(self.text)
-        if delta and event.get("logprobs"):
-            segment.pending.append((start, len(self.text), list(event["logprobs"])))
+        chat = _chat_logprobs(event) if delta else None
+        if delta and (event.get("logprobs") or chat is not None):
+            tokens = list(array_value(event.get("logprobs") or []))
+            segment.pending.append((start, len(self.text), tokens, chat))
         match = _earliest_match(self.text, self.sent, self.stops)
         if match is not None:
             return self._stopped(event, match)
@@ -387,14 +482,14 @@ class _StopCutter:
         sequence: int = event["sequenceNumber"]
         events = self._release(sequence, segment.start)
         delta = self.text[max(self.sent, segment.start) : match.start]
-        logprobs: list[Json] = []
-        while segment.pending and segment.pending[0][1] <= match.start:
-            logprobs.extend(segment.pending.pop(0)[2])
+        logprobs, chat = _taken(segment, match.start)
         if segment.pending and segment.pending[0][0] < match.start:
-            start, _, tokens = segment.pending[0]
+            start, _, tokens, raw = segment.pending[0]
             logprobs.extend(_logprobs_within(tokens, match.start - start))
-        if delta or logprobs:
-            cut_delta = _delta_event(segment.template(sequence), delta, logprobs)
+            if raw is not None:
+                chat.append(_chat_logprobs_within(raw, match.start - start))
+        if delta or logprobs or chat:
+            cut_delta = _delta_event(segment.template(sequence), delta, logprobs, chat)
             events.append((self.numbered(cut_delta), False))
         tokens = [*segment.released, *logprobs]
         output_index, content_index = segment.key
@@ -466,43 +561,64 @@ class _StopCutter:
         return _Step(events, completed=completed)
 
 
+@dataclass
+class _Candidate:
+    """One candidate's cut, and once a stop matched, what ends it."""
+
+    cutter: _StopCutter
+    completed: Callable[[Any], Json] | None = None
+    packet: Any = None
+    done: bool = False
+
+
 async def _stopped(
     source: AsyncIterator[_T],
     stops: Sequence[str],
     unwrap: Callable[[_T], Json | None],
     wrap: Callable[[_T, Json, bool], _T],
+    key: Callable[[_T], Hashable],
 ) -> AsyncIterator[_T]:
-    cutter = _StopCutter(stops)
+    """Each candidate cut apart: one candidate's text never completes another's match,
+    and one candidate stopping leaves the others streaming."""
+    candidates: dict[Hashable, _Candidate] = {}
     async with closing_stream(source) as packets:
         async for packet in packets:
             event = unwrap(packet)
             if event is None:
                 yield packet
                 continue
-            step = cutter.feed(event)
+            candidate = candidates.setdefault(key(packet), _Candidate(_StopCutter(stops)))
+            if candidate.done:
+                continue
+            if candidate.completed is not None:
+                # The provider bills what it goes on generating, so the rest is read unsent.
+                if event["type"] in _TERMINAL:
+                    usage = (event.get("response") or Json()).get("usage")
+                    candidate.done = True
+                    yield wrap(candidate.packet, candidate.completed(usage), False)
+                continue
+            step = candidate.cutter.feed(event)
             for value, own in step.events:
                 yield packet if own and value == event else wrap(packet, value, own)
             if step.finished:
-                return
-            if step.completed is None:
-                continue
-            # The provider bills what it goes on generating, so the rest is read unsent.
-            usage: Any = None
-            async for rest in packets:
-                terminal = unwrap(rest)
-                if terminal is None:
-                    yield rest
-                    continue
-                if terminal["type"] in _TERMINAL:
-                    usage = (terminal.get("response") or Json()).get("usage")
-                    break
-            yield wrap(packet, step.completed(usage), False)
-            return
+                candidate.done = True
+            elif step.completed is not None:
+                candidate.completed, candidate.packet = step.completed, packet
+        for candidate in candidates.values():
+            if candidate.completed is not None and not candidate.done:
+                yield wrap(candidate.packet, candidate.completed(None), False)
 
 
 def stopped_stream(source: AsyncIterator[Json], stops: Sequence[str]) -> AsyncIterator[Json]:
     """Canonical stream events cut at their first stop sequence."""
-    return _stopped(source, stops, lambda event: event, lambda _packet, event, _own: event)
+    # Each candidate is its own response, so its events share a response id.
+    return _stopped(
+        source,
+        stops,
+        lambda event: event,
+        lambda _packet, event, _own: event,
+        lambda event: str(event.get("responseId", "")),
+    )
 
 
 def _candidate_event(packet: ModelStreamEvent) -> Json | None:
@@ -528,5 +644,11 @@ def _model_event(packet: ModelStreamEvent, event: Json, own: bool) -> ModelStrea
 def stopped_model_stream(
     source: AsyncIterator[ModelStreamEvent], stops: Sequence[str]
 ) -> AsyncIterator[ModelStreamEvent]:
-    """A model stream's candidate events cut at their first stop sequence."""
-    return _stopped(source, stops, _candidate_event, _model_event)
+    """A model stream's candidate events, each candidate cut at its first stop sequence."""
+    return _stopped(
+        source,
+        stops,
+        _candidate_event,
+        _model_event,
+        lambda packet: (packet.response_index, packet.input_index, packet.candidate_index),
+    )

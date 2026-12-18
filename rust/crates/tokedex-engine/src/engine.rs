@@ -16,6 +16,25 @@ use tokedex_catalogue::Catalogue;
 use tokedex_core::continuation::{ContinuationLeaseStore, InMemoryContinuationLeaseStore};
 use tokedex_core::transport::{HttpTransport, ReqwestTransport};
 
+/// Invalid environment text is present, so a principal must fail validation
+/// before any static credentials can be consulted. Discard the original bytes.
+pub(super) fn environment_credential(
+    name: &str,
+    value: Result<String, std::env::VarError>,
+) -> Option<String> {
+    match value {
+        Ok(text) => Some(text),
+        Err(std::env::VarError::NotUnicode(_))
+            if crate::workload_identity::BINDINGS
+                .iter()
+                .any(|(_, binding)| binding.reference == name) =>
+        {
+            Some(char::REPLACEMENT_CHARACTER.to_string())
+        }
+        Err(_) => None,
+    }
+}
+
 pub(super) struct EngineInner {
     pub(super) catalogue: Arc<Catalogue>,
     pub(super) claimed_models: BTreeSet<String>,
@@ -183,9 +202,9 @@ impl CompiledEngine {
             inner: Arc::new(EngineInner {
                 catalogue,
                 claimed_models,
-                credentials: options
-                    .credentials
-                    .unwrap_or_else(|| Arc::new(|name| std::env::var(name).ok())),
+                credentials: options.credentials.unwrap_or_else(|| {
+                    Arc::new(|name| environment_credential(name, std::env::var(name)))
+                }),
                 custom,
                 custom_order,
                 fireworks_account_id: options.fireworks_account_id,
@@ -265,6 +284,9 @@ impl CompiledEngine {
     }
     /// A signing host row's deployment is served only with that row's own profile.
     pub(super) fn signing_pinned(&self, deployment: &Value, operation: &Value) -> bool {
+        if !crate::aws_sts::reviewed(deployment, self.auth_profile(operation)) {
+            return false;
+        }
         // A Cohere deployment is its reviewed binding, sent Cohere's bearer only.
         if crate::cohere_direct::is_cohere(deployment) {
             return crate::cohere_direct::within_binding(
@@ -338,6 +360,12 @@ impl CompiledEngine {
                 .as_array()
                 .is_some_and(|operations| !operations.is_empty())
         {
+            let aws_region =
+                if binding.federation == crate::workload_identity::Federation::AwsWebIdentity {
+                    Some(crate::aws_sts::region(binding, &endpoint.origin)?)
+                } else {
+                    None
+                };
             // The key beside a principal is not read: the principal decides alone.
             let principal = (self.inner.credentials)(binding.reference);
             if crate::workload_identity::workload_identity_use(
@@ -346,6 +374,9 @@ impl CompiledEngine {
             )
             .principal
             {
+                if aws_region.is_some_and(|region| !crate::aws_sts::public_region(&region)) {
+                    return None;
+                }
                 let admitted = principal.is_some_and(|principal| {
                     self.inner
                         .identity

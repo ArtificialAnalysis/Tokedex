@@ -1,7 +1,7 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:0ecebac8047a26e7fd557e7e0f0be6e0550a489f539074859df7e92d6bfc6186",
-  "metadataDigest": "sha256:19407a4d87a175d1958bc5c0a3d1ba474cb7e72eea889de7974e9ee8360fc999",
+  "authorityDigest": "sha256:0af658c0b078336ae171b182d7a519e8ad4b9ae24dfc91448bb55f8d9d8737c0",
+  "metadataDigest": "sha256:57cccceefd232377396dbaa84c9285cf81f4fc01e8a72893004b039983cccc52",
   "deploymentGroups": [
     {
       "groupId": "agnes-ng-agnes-2-5-pro-chat-completions",
@@ -190,7 +190,9 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "alibaba-messages--qwen4-35b-a3b--default"
+        "makora-messages--Qwen/Qwen4-35B-A3B--default",
+        "alibaba-messages--qwen4-35b-a3b--default",
+        "deepinfra-messages--Qwen/Qwen4-35B-A3B--default"
       ]
     },
     {
@@ -200,7 +202,9 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "alibaba-messages--qwen4-35b-a3b--default"
+        "makora-messages--Qwen/Qwen4-35B-A3B--default",
+        "alibaba-messages--qwen4-35b-a3b--default",
+        "deepinfra-messages--Qwen/Qwen4-35B-A3B--default"
       ]
     },
     {
@@ -210,7 +214,9 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "alibaba-messages--qwen4-35b-a3b--default"
+        "makora-messages--Qwen/Qwen4-35B-A3B--default",
+        "alibaba-messages--qwen4-35b-a3b--default",
+        "deepinfra-messages--Qwen/Qwen4-35B-A3B--default"
       ]
     },
     {
@@ -250,7 +256,8 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default"
+        "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default",
+        "wafer-responses--Ergo--default"
       ]
     },
     {
@@ -260,7 +267,8 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default"
+        "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default",
+        "wafer-responses--Ergo--default"
       ]
     },
     {
@@ -270,7 +278,8 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default"
+        "amazon-bedrock-runtime-responses--global.amazon.ergo-1.0--default",
+        "wafer-responses--Ergo--default"
       ]
     },
     {
@@ -489,7 +498,8 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "anthropic-messages--claude-fable-5-2--default"
+        "anthropic-messages--claude-fable-5-2--default",
+        "azure-foundry-messages--claude-fable-5-2--default"
       ]
     },
     {
@@ -964,6 +974,36 @@
       "listed": true,
       "deploymentIds": [
         "openai-responses--gpt-6-sol--default"
+      ]
+    },
+    {
+      "groupId": "azure-claude-fable-5-2-fast-chat-completions",
+      "publicModelId": "anthropic/claude-fable-5.2-fast",
+      "clientDialectId": "openai.chat-completions",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "azure-foundry-messages--claude-fable-5-2-fast--default"
+      ]
+    },
+    {
+      "groupId": "azure-claude-fable-5-2-fast-messages",
+      "publicModelId": "anthropic/claude-fable-5.2-fast",
+      "clientDialectId": "anthropic.messages",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "azure-foundry-messages--claude-fable-5-2-fast--default"
+      ]
+    },
+    {
+      "groupId": "azure-claude-fable-5-2-fast-responses",
+      "publicModelId": "anthropic/claude-fable-5.2-fast",
+      "clientDialectId": "openai.responses",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "azure-foundry-messages--claude-fable-5-2-fast--default"
       ]
     },
     {
@@ -1916,6 +1956,36 @@
       ]
     },
     {
+      "groupId": "deepinfra-ling-3-2-flash-chat-completions",
+      "publicModelId": "inclusionai/ling-3.2-flash",
+      "clientDialectId": "openai.chat-completions",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "deepinfra-chat-completions--inclusionAI/Ling-3.2-flash--default"
+      ]
+    },
+    {
+      "groupId": "deepinfra-ling-3-2-flash-messages",
+      "publicModelId": "inclusionai/ling-3.2-flash",
+      "clientDialectId": "anthropic.messages",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "deepinfra-chat-completions--inclusionAI/Ling-3.2-flash--default"
+      ]
+    },
+    {
+      "groupId": "deepinfra-ling-3-2-flash-responses",
+      "publicModelId": "inclusionai/ling-3.2-flash",
+      "clientDialectId": "openai.responses",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "deepinfra-chat-completions--inclusionAI/Ling-3.2-flash--default"
+      ]
+    },
+    {
       "groupId": "deepinfra-llama-3-1-8b-instruct-chat-completions",
       "publicModelId": "meta-llama/llama-3.1-8b-instruct",
       "clientDialectId": "openai.chat-completions",
@@ -2318,8 +2388,18 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "wafer-chat-completions--DeepSeek-V4.1-Flash-1214--default",
+        "bitdeer-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "makora-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "coreweave-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1214--default",
+        "deepinfra-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "baseten-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "crusoe-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "deepseek-chat-completions--deepseek-flash--default",
-        "novita-chat-completions--deepseek/deepseek-v4.1-flash-1214--default"
+        "novita-chat-completions--deepseek/deepseek-v4.1-flash-1214--default",
+        "verda-chat-completions--deepseek-4-1-flash-1214--default"
       ]
     },
     {
@@ -2329,8 +2409,18 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "wafer-chat-completions--DeepSeek-V4.1-Flash-1214--default",
+        "bitdeer-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "makora-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "coreweave-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1214--default",
+        "deepinfra-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "baseten-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "crusoe-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "deepseek-chat-completions--deepseek-flash--default",
-        "novita-chat-completions--deepseek/deepseek-v4.1-flash-1214--default"
+        "novita-chat-completions--deepseek/deepseek-v4.1-flash-1214--default",
+        "verda-chat-completions--deepseek-4-1-flash-1214--default"
       ]
     },
     {
@@ -2340,8 +2430,18 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
+        "wafer-chat-completions--DeepSeek-V4.1-Flash-1214--default",
+        "bitdeer-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "makora-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "coreweave-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1214--default",
+        "deepinfra-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "baseten-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
+        "crusoe-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214--default",
         "deepseek-chat-completions--deepseek-flash--default",
-        "novita-chat-completions--deepseek/deepseek-v4.1-flash-1214--default"
+        "novita-chat-completions--deepseek/deepseek-v4.1-flash-1214--default",
+        "verda-chat-completions--deepseek-4-1-flash-1214--default"
       ]
     },
     {
@@ -2400,6 +2500,7 @@
       "listed": true,
       "deploymentIds": [
         "deepinfra-chat-completions--thinkingmachines/Inkling-2-Small--default",
+        "digitalocean-chat-completions--inkling-2-small--default",
         "fireworks-chat-completions--accounts/fireworks/models/inkling-2-small--default",
         "togetherai-chat-completions--thinkingmachines/Inkling-2-Small--default"
       ]
@@ -2412,6 +2513,7 @@
       "listed": true,
       "deploymentIds": [
         "deepinfra-chat-completions--thinkingmachines/Inkling-2-Small--default",
+        "digitalocean-chat-completions--inkling-2-small--default",
         "fireworks-chat-completions--accounts/fireworks/models/inkling-2-small--default",
         "togetherai-chat-completions--thinkingmachines/Inkling-2-Small--default"
       ]
@@ -2424,6 +2526,7 @@
       "listed": true,
       "deploymentIds": [
         "deepinfra-chat-completions--thinkingmachines/Inkling-2-Small--default",
+        "digitalocean-chat-completions--inkling-2-small--default",
         "fireworks-chat-completions--accounts/fireworks/models/inkling-2-small--default",
         "togetherai-chat-completions--thinkingmachines/Inkling-2-Small--default"
       ]
@@ -3555,6 +3658,66 @@
       ]
     },
     {
+      "groupId": "mistral-mistral-5-0-flash-chat-completions",
+      "publicModelId": "mistralai/mistral-5-flash",
+      "clientDialectId": "openai.chat-completions",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "mistral-chat-completions--mistral-5-0-flash--default"
+      ]
+    },
+    {
+      "groupId": "mistral-mistral-5-0-flash-messages",
+      "publicModelId": "mistralai/mistral-5-flash",
+      "clientDialectId": "anthropic.messages",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "mistral-chat-completions--mistral-5-0-flash--default"
+      ]
+    },
+    {
+      "groupId": "mistral-mistral-5-0-flash-responses",
+      "publicModelId": "mistralai/mistral-5-flash",
+      "clientDialectId": "openai.responses",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "mistral-chat-completions--mistral-5-0-flash--default"
+      ]
+    },
+    {
+      "groupId": "mistral-mistral-5-0-nano-chat-completions",
+      "publicModelId": "mistralai/mistral-5-nano",
+      "clientDialectId": "openai.chat-completions",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "mistral-chat-completions--mistral-5-0-nano--default"
+      ]
+    },
+    {
+      "groupId": "mistral-mistral-5-0-nano-messages",
+      "publicModelId": "mistralai/mistral-5-nano",
+      "clientDialectId": "anthropic.messages",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "mistral-chat-completions--mistral-5-0-nano--default"
+      ]
+    },
+    {
+      "groupId": "mistral-mistral-5-0-nano-responses",
+      "publicModelId": "mistralai/mistral-5-nano",
+      "clientDialectId": "openai.responses",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "mistral-chat-completions--mistral-5-0-nano--default"
+      ]
+    },
+    {
       "groupId": "mistral-mistral-large-4-0-chat-completions",
       "publicModelId": "mistralai/mistral-large-4-0",
       "clientDialectId": "openai.chat-completions",
@@ -4026,7 +4189,8 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "anthropic-messages--claude-fable-5-2--default"
+        "anthropic-messages--claude-fable-5-2--default",
+        "azure-foundry-messages--claude-fable-5-2--default"
       ]
     },
     {
@@ -4744,7 +4908,8 @@
       "enabled": true,
       "listed": true,
       "deploymentIds": [
-        "anthropic-messages--claude-fable-5-2--default"
+        "anthropic-messages--claude-fable-5-2--default",
+        "azure-foundry-messages--claude-fable-5-2--default"
       ]
     },
     {
@@ -5271,6 +5436,42 @@
       ]
     },
     {
+      "groupId": "tencent-hy4-flash-chat-completions",
+      "publicModelId": "tencent/hy4-flash",
+      "clientDialectId": "openai.chat-completions",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "tencent-chat-completions--hy4-flash--default",
+        "deepinfra-chat-completions--tencent/Hy4-flash--default",
+        "fireworks-chat-completions--accounts/fireworks/models/hy4-flash--default"
+      ]
+    },
+    {
+      "groupId": "tencent-hy4-flash-messages",
+      "publicModelId": "tencent/hy4-flash",
+      "clientDialectId": "anthropic.messages",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "tencent-chat-completions--hy4-flash--default",
+        "deepinfra-chat-completions--tencent/Hy4-flash--default",
+        "fireworks-chat-completions--accounts/fireworks/models/hy4-flash--default"
+      ]
+    },
+    {
+      "groupId": "tencent-hy4-flash-responses",
+      "publicModelId": "tencent/hy4-flash",
+      "clientDialectId": "openai.responses",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "tencent-chat-completions--hy4-flash--default",
+        "deepinfra-chat-completions--tencent/Hy4-flash--default",
+        "fireworks-chat-completions--accounts/fireworks/models/hy4-flash--default"
+      ]
+    },
+    {
       "groupId": "tencent-hy4-messages",
       "publicModelId": "tencent/hy4",
       "clientDialectId": "anthropic.messages",
@@ -5611,7 +5812,12 @@
       "deploymentIds": [
         "verda-messages--glm-5-4--default",
         "zai-messages--glm-5.4--default",
-        "baseten-messages--zai-org/GLM-5.4--default"
+        "baseten-messages--zai-org/GLM-5.4--default",
+        "crusoe-messages--zai-org/GLM-5.4--default",
+        "databricks-messages--system.ai.glm-5-4--default",
+        "friendli-ai-messages--zai-org/GLM-5.4--default",
+        "gmi-messages--zai-org/GLM-5.4--default",
+        "novita-messages--zai-org/glm-5.4--default"
       ]
     },
     {
@@ -5623,7 +5829,12 @@
       "deploymentIds": [
         "verda-messages--glm-5-4--default",
         "zai-messages--glm-5.4--default",
-        "baseten-messages--zai-org/GLM-5.4--default"
+        "baseten-messages--zai-org/GLM-5.4--default",
+        "crusoe-messages--zai-org/GLM-5.4--default",
+        "databricks-messages--system.ai.glm-5-4--default",
+        "friendli-ai-messages--zai-org/GLM-5.4--default",
+        "gmi-messages--zai-org/GLM-5.4--default",
+        "novita-messages--zai-org/glm-5.4--default"
       ]
     },
     {
@@ -5635,7 +5846,12 @@
       "deploymentIds": [
         "verda-messages--glm-5-4--default",
         "zai-messages--glm-5.4--default",
-        "baseten-messages--zai-org/GLM-5.4--default"
+        "baseten-messages--zai-org/GLM-5.4--default",
+        "crusoe-messages--zai-org/GLM-5.4--default",
+        "databricks-messages--system.ai.glm-5-4--default",
+        "friendli-ai-messages--zai-org/GLM-5.4--default",
+        "gmi-messages--zai-org/GLM-5.4--default",
+        "novita-messages--zai-org/glm-5.4--default"
       ]
     }
   ],
@@ -6943,6 +7159,56 @@
       }
     },
     {
+      "endpointId": "azure-foundry-messages--claude-fable-5-2",
+      "prices": {
+        "input": "8",
+        "output": "40",
+        "cachedInput": "0.2",
+        "cacheWrite": "10",
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {
+          "web_search": "0.007"
+        }
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+          "retrievedAt": "2026-12-17"
+        }
+      }
+    },
+    {
+      "endpointId": "azure-foundry-messages--claude-fable-5-2-fast",
+      "prices": {
+        "input": "16",
+        "output": "80",
+        "cachedInput": "0.4",
+        "cacheWrite": "20",
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {
+          "web_search": "0.007"
+        }
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://tokedex.artificialanalysis.ai/gateway/spend-and-usage#assumed-search-fees",
+          "retrievedAt": "2026-12-17"
+        }
+      }
+    },
+    {
       "endpointId": "azure-foundry-messages--claude-opus-4-6",
       "prices": {
         "input": "5",
@@ -7397,6 +7663,24 @@
       }
     },
     {
+      "endpointId": "baseten-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "prices": {
+        "input": "0.25",
+        "output": "1",
+        "cachedInput": "0.005",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
+        }
+      }
+    },
+    {
       "endpointId": "baseten-chat-completions--meta-models/muse-spark-open",
       "prices": {
         "input": "1.25",
@@ -7537,6 +7821,24 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-12-11"
+        }
+      }
+    },
+    {
+      "endpointId": "bitdeer-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "prices": {
+        "input": "0.1",
+        "output": "0.4",
+        "cachedInput": "0.002",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
         }
       }
     },
@@ -7700,6 +8002,24 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-30"
+        }
+      }
+    },
+    {
+      "endpointId": "coreweave-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "prices": {
+        "input": "0.15",
+        "output": "0.6",
+        "cachedInput": "0.003",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
         }
       }
     },
@@ -7886,6 +8206,24 @@
       }
     },
     {
+      "endpointId": "crusoe-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "prices": {
+        "input": "0.29",
+        "output": "1.2",
+        "cachedInput": "0.007",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
+        }
+      }
+    },
+    {
       "endpointId": "crusoe-chat-completions--zai-org/GLM-5.3-Flash",
       "prices": {
         "input": "0.15",
@@ -7900,6 +8238,25 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-04"
+        }
+      }
+    },
+    {
+      "endpointId": "crusoe-messages--zai-org/GLM-5.4",
+      "prices": {
+        "input": "1.4",
+        "output": "4.4",
+        "cachedInput": "0.26",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.crusoe.ai/cloud/pricing",
+          "retrievedAt": "2026-12-17"
         }
       }
     },
@@ -7919,6 +8276,25 @@
           "kind": "reviewed",
           "documentation": "https://www.databricks.com/product/pricing/foundation-model-serving",
           "retrievedAt": "2026-11-29"
+        }
+      }
+    },
+    {
+      "endpointId": "databricks-messages--system.ai.glm-5-4",
+      "prices": {
+        "input": "1.4",
+        "output": "4.4",
+        "cachedInput": "0.26",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.databricks.com/product/pricing/foundation-model-serving",
+          "retrievedAt": "2026-12-17"
         }
       }
     },
@@ -8337,6 +8713,24 @@
       }
     },
     {
+      "endpointId": "deepinfra-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "prices": {
+        "input": "0.2",
+        "output": "0.6",
+        "cachedInput": "0.006",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
+        }
+      }
+    },
+    {
       "endpointId": "deepinfra-chat-completions--google/gemma-3-12b-it",
       "prices": {
         "input": "0.05",
@@ -8441,6 +8835,25 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-30"
+        }
+      }
+    },
+    {
+      "endpointId": "deepinfra-chat-completions--inclusionAI/Ling-3.2-flash",
+      "prices": {
+        "input": "0.3",
+        "output": "0.9",
+        "cachedInput": "0.06",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://deepinfra.com/models/text-generation",
+          "retrievedAt": "2026-12-17"
         }
       }
     },
@@ -8679,6 +9092,24 @@
       }
     },
     {
+      "endpointId": "deepinfra-chat-completions--tencent/Hy4-flash",
+      "prices": {
+        "input": "0.07",
+        "output": "0.281",
+        "cachedInput": "0.003",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
+        }
+      }
+    },
+    {
       "endpointId": "deepinfra-chat-completions--thinkingmachines/Inkling-2-Mini",
       "prices": {
         "input": "0.075",
@@ -8819,6 +9250,24 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-12-12"
+        }
+      }
+    },
+    {
+      "endpointId": "deepinfra-messages--Qwen/Qwen4-35B-A3B",
+      "prices": {
+        "input": "0.06",
+        "output": "0.36",
+        "cachedInput": "0.003",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
         }
       }
     },
@@ -8966,6 +9415,31 @@
       }
     },
     {
+      "endpointId": "digitalocean-chat-completions--inkling-2-small",
+      "prices": {
+        "input": "0.3",
+        "output": "1",
+        "cachedInput": "0.03",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {
+          "web_search": "0.01"
+        }
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://docs.digitalocean.com/products/inference/details/pricing/",
+          "retrievedAt": "2026-12-17"
+        }
+      }
+    },
+    {
       "endpointId": "digitalocean-chat-completions--kimi-k3.1-pro",
       "prices": {
         "input": "2",
@@ -9095,6 +9569,24 @@
       }
     },
     {
+      "endpointId": "fireworks-chat-completions--accounts/fireworks/models/deepseek-v4p1-flash-1214",
+      "prices": {
+        "input": "0.15",
+        "output": "0.6",
+        "cachedInput": "0.003",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
+        }
+      }
+    },
+    {
       "endpointId": "fireworks-chat-completions--accounts/fireworks/models/glm-5p3",
       "prices": {
         "input": "1.4",
@@ -9127,6 +9619,24 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-18"
+        }
+      }
+    },
+    {
+      "endpointId": "fireworks-chat-completions--accounts/fireworks/models/hy4-flash",
+      "prices": {
+        "input": "0.07",
+        "output": "0.281",
+        "cachedInput": "0.003",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
         }
       }
     },
@@ -9311,6 +9821,24 @@
       }
     },
     {
+      "endpointId": "friendli-ai-messages--zai-org/GLM-5.4",
+      "prices": {
+        "input": "1.4",
+        "output": "4.4",
+        "cachedInput": "0.26",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
+        }
+      }
+    },
+    {
       "endpointId": "gmi-chat-completions--zai-org/GLM-5.3-Flash",
       "prices": {
         "input": "0.075",
@@ -9325,6 +9853,24 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-04"
+        }
+      }
+    },
+    {
+      "endpointId": "gmi-messages--zai-org/GLM-5.4",
+      "prices": {
+        "input": "1.4",
+        "output": "4.4",
+        "cachedInput": "0.26",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-11"
         }
       }
     },
@@ -9699,6 +10245,24 @@
       }
     },
     {
+      "endpointId": "makora-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "prices": {
+        "input": "0.1",
+        "output": "0.6",
+        "cachedInput": "0.003",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
+        }
+      }
+    },
+    {
       "endpointId": "makora-chat-completions--zai-org/GLM-5.3-Flash",
       "prices": {
         "input": "0.14",
@@ -9713,6 +10277,24 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-12-12"
+        }
+      }
+    },
+    {
+      "endpointId": "makora-messages--Qwen/Qwen4-35B-A3B",
+      "prices": {
+        "input": "0.06",
+        "output": "0.35",
+        "cachedInput": "0.003",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
         }
       }
     },
@@ -9965,6 +10547,42 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "endpointId": "mistral-chat-completions--mistral-5-0-flash",
+      "prices": {
+        "input": "0.21",
+        "output": "0.6",
+        "cachedInput": "0.025",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
+        }
+      }
+    },
+    {
+      "endpointId": "mistral-chat-completions--mistral-5-0-nano",
+      "prices": {
+        "input": "0.105",
+        "output": "0.3",
+        "cachedInput": "0.0125",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
         }
       }
     },
@@ -10542,6 +11160,24 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-30"
+        }
+      }
+    },
+    {
+      "endpointId": "novita-messages--zai-org/glm-5.4",
+      "prices": {
+        "input": "1.4",
+        "output": "4.4",
+        "cachedInput": "0.26",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
         }
       }
     },
@@ -11842,6 +12478,24 @@
       }
     },
     {
+      "endpointId": "tencent-chat-completions--hy4-flash",
+      "prices": {
+        "input": "0.07",
+        "output": "0.281",
+        "cachedInput": "0.003",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
+        }
+      }
+    },
+    {
       "endpointId": "thinking-machines-chat-completions--thinkingmachines/Inkling-2-Mini:peft:262144",
       "prices": {
         "input": "0.15",
@@ -11946,6 +12600,24 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-30"
+        }
+      }
+    },
+    {
+      "endpointId": "togetherai-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "prices": {
+        "input": "0.24",
+        "output": "0.96",
+        "cachedInput": "0.0048",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
         }
       }
     },
@@ -12185,6 +12857,24 @@
       }
     },
     {
+      "endpointId": "verda-chat-completions--deepseek-4-1-flash-1214",
+      "prices": {
+        "input": "0.3",
+        "output": "1.2",
+        "cachedInput": "0.012",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
+        }
+      }
+    },
+    {
       "endpointId": "verda-chat-completions--kimi-k3-1-pro",
       "prices": {
         "input": "1.9",
@@ -12302,6 +12992,25 @@
       }
     },
     {
+      "endpointId": "wafer-chat-completions--DeepSeek-V4.1-Flash-1214",
+      "prices": {
+        "input": "0.066",
+        "output": "0.5",
+        "cachedInput": "0.0065",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://app.wafer.ai/pricing",
+          "retrievedAt": "2026-12-17"
+        }
+      }
+    },
+    {
       "endpointId": "wafer-chat-completions--GLM-5.3",
       "prices": {
         "input": "0.2",
@@ -12352,6 +13061,24 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-18"
+        }
+      }
+    },
+    {
+      "endpointId": "wafer-responses--Ergo",
+      "prices": {
+        "input": "1",
+        "output": "3",
+        "cachedInput": "0.03",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "capture",
+          "capturedAt": "2026-12-18"
         }
       }
     },
@@ -16274,6 +17001,44 @@
       ]
     },
     {
+      "modelId": "aa-release:mistral-5-0-flash",
+      "publicModelId": "mistralai/mistral-5-flash",
+      "variants": [
+        {
+          "variantId": "max",
+          "effort": "max",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 40.4,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "0.830197"
+          },
+          "timePerTask": null
+        }
+      ]
+    },
+    {
+      "modelId": "aa-release:mistral-5-0-nano",
+      "publicModelId": "mistralai/mistral-5-nano",
+      "variants": [
+        {
+          "variantId": "max",
+          "effort": "max",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 35.6,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "0.478583"
+          },
+          "timePerTask": null
+        }
+      ]
+    },
+    {
       "modelId": "aa-release:mistral-large-3",
       "publicModelId": "mistralai/mistral-large-2512",
       "variants": [
@@ -17258,6 +18023,28 @@
             "seconds": 596.8
           },
           "medianAnswerOutputTokensPerSecond": 130.796309635013
+        }
+      ]
+    },
+    {
+      "modelId": "aa-release:tencent-hy4-flash",
+      "publicModelId": "tencent/hy4-flash",
+      "variants": [
+        {
+          "variantId": "high",
+          "effort": "high",
+          "reasoning": true,
+          "intelligenceIndex": {
+            "value": 24.3,
+            "estimated": false
+          },
+          "costPerTask": {
+            "usd": "0.056201"
+          },
+          "timePerTask": {
+            "seconds": 235.1
+          },
+          "medianAnswerOutputTokensPerSecond": 176.418660298308
         }
       ]
     }

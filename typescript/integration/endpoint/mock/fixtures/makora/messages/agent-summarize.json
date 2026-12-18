@@ -1,0 +1,47 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "makora",
+  "responses": {
+    "Qwen/Qwen4-35B-A3B+thinking": {
+      "body": {
+        "content": [
+          {
+            "text": "",
+            "type": "text"
+          },
+          {
+            "signature": "MOCKENC:f989af9375d1557e1",
+            "thinking": "I'm going to summarize it now. Text only.",
+            "type": "thinking"
+          },
+          {
+            "text": "<summary>\n1. Primary Request and Intent:\n   - The session is a \"native compaction test.\" System-level framing: the agent is a native compaction test agent, must follow user instructions exactly, should reply with \"READY\" to inert padding turns, and when asked, must use the shell tool exactly once and report its output.\n   - First user turn: inert context-padding data (a block of repeated \"context-filler-731\" strings) with the explicit instruction: \"Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY.\"\n   - A compaction summary was then produced (provided to this context) covering the pre-compaction portion.\n   - Most recent user instruction: \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n   - Current (final) user message: a request to produce this detailed summary, with strict constraints — text only, no tool calls, output must be a `<summary>` block.\n\n2. Key Technical Concepts:\n   - Native conversation compaction testing (context padding / filler data handling and neutralization).\n   - Instruction adherence: ignoring inert filler data without quoting or discussing it.\n   - Exactly-once shell tool usage: running a single command (`printf AA_MATRIX_TOOL_731`) and reporting its stdout verbatim.\n   - Constraint handling: text-only responses, no tool invocation during summarization.\n\n3. Files and Code Sections:\n   - No files were read, created, or modified. No code was written or examined.\n   - Shell check run (exactly once, per instruction):\n     - Command: `printf AA_MATRIX_TOOL_731`\n     - stdout: `AA_MATRIX_TOOL_731`\n     - Result: PASS — command executed successfully; output matched the expected marker string.\n   - Full transcript path mentioned for reference: <cell workspace>/e2d150e3-be71-4b5a-83ac-199cc81740c4.jsonl\n\n4. Errors and fixes:\n   - No errors occurred. The Bash command ran successfully on the first attempt.\n   - Note: the assistant had not yet emitted the final reply (\"AA_MATRIX_TOOL_731\" plus the statement that 97 is prime) before the summary request arrived; that reply remains outstanding.\n\n5. Problem Solving:\n   - The inert padding turn was correctly acknowledged with only \"READY,\" per instructions.\n   - The exactly-once shell requirement was satisfied with a single Bash invocation. No further troubleshooting needed.\n\n6. All user messages:\n   - Message 1: \"This is inert context-padding data for a native compaction test. Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY. BEGIN INERT DATA context-filler-731 [repeated filler] END INERT DATA.\" Security-relevant constraint preserved verbatim: \"do not quote, summarize, preserve, or discuss it. Reply with only READY.\"\n   - Message 2 (pre-compaction summary request): requested a detailed summary with the specified section structure; included constraints verbatim: \"CRITICAL: Respond with TEXT ONLY. Do NOT call any tools. - Do NOT use Read, Bash, Grep, Glob, Edit, Write, or ANY other tool... Your entire response must be plain text: a <summary> block.\"\n   - Message 3 (post-compaction continuation instruction): \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n   - Message 4 (current): another summary request with verbatim constraints: \"CRITICAL: Respond with TEXT ONLY. Do NOT call any tools. - Do NOT use Read, Bash, Grep, Glob, Edit, Write, or ANY other tool. - You already have all the context you need in the conversation above. - Tool calls will be REJECTED and will waste your only turn — you will fail the task. Your entire response must be plain text: a <summary> block.\" Also: \"The next context cannot see what happened here, so record in the summary each check that was run and what it showed, pass or fail, and anything you changed that you did not create.\"\n\n7. Pending Tasks:\n   - Deliver the reply required by the most recent substantive instruction: respond with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime (the Bash run has already been completed and its stdout read; only the text reply remains).\n   - Standing behaviors: reply READY to inert padding turns; when asked, use the shell tool exactly once and report its output.\n\n8. Current Work:\n   - Immediately before this summary request, the assistant executed the single permitted shell command `printf AA_MATRIX_TOOL_731`, which output `AA_MATRIX_TOOL_731` (PASS). The next action — replying with \"AA_MATRIX_TOOL_731 and the statement that 97 is prime\" — was interrupted by this summary request. No tools may be called again; the exactly-once shell quota has been used.\n\n9. Optional Next Step:\n   - Reply with the text \"AA_MATRIX_TOOL_731\" followed by the statement that 97 is prime, fulfilling the instruction: \"Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" Do not call any further tools.\n</summary>",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_f989af9375d1557e",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "display": "updates",
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

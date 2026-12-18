@@ -44,9 +44,9 @@ export type CredentialExchangeFailure = 'http-status' | 'network' | 'timeout' | 
  * What a refused answer's own documented error said, where its exchange reads one.
  * `temporarily-unavailable`: an OAuth `error` of `temporarily_unavailable` (RFC 6749 section 5.2).
  */
-export type CredentialExchangeCode = 'temporarily-unavailable';
+export type CredentialExchangeCode = 'temporarily-unavailable' | 'throttled';
 
-const CODE_MESSAGES: Readonly<Record<CredentialExchangeCode, string>> = { 'temporarily-unavailable': 'temporarily unavailable' };
+const CODE_MESSAGES: Readonly<Record<CredentialExchangeCode, string>> = { throttled: 'throttled', 'temporarily-unavailable': 'temporarily unavailable' };
 
 const FAILURE_MESSAGES: Readonly<Record<Exclude<CredentialExchangeFailure, 'http-status'>, string>> = {
   network: 'network',
