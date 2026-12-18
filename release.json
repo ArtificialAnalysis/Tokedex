@@ -1,5 +1,5 @@
 {
-  "version": "0.1.9-rc.1",
-  "channel": "prerelease",
-  "stable": "0.1.8"
+  "version": "0.1.9",
+  "channel": "stable",
+  "stable": "0.1.9"
 }
