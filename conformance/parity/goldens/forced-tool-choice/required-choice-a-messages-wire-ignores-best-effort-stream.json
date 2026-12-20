@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "forced-tool-choice/required-choice-a-messages-wire-ignores-best-effort-stream",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/messages",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-provider": "zai"
+        },
+        "body": {
+          "model": "z-ai/glm-5.4",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call lookup."
+            }
+          ],
+          "max_tokens": 64,
+          "tools": [
+            {
+              "name": "lookup",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          ],
+          "tool_choice": {
+            "type": "any"
+          },
+          "stream": true
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "type": "error",
+          "error": {
+            "code": "unsupported",
+            "type": "invalid_request_error",
+            "message": "request cannot be represented by this deployment without losing required state: $.toolChoice"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "type": "invalid_request_error",
+      "message": "request cannot be represented by this deployment without losing required state: $.toolChoice"
+    }
+  },
+  "caseDigest": "c115ac8b97cd326e0b4ef6c864e55d01d9d9c90ca7ad2dbcc9d48d4cfd3ce930"
+}

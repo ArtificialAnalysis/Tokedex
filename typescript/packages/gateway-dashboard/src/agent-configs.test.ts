@@ -45,6 +45,15 @@ describe('coding agent setups', () => {
     } }), true);
   });
 
+  it('guards manual shell setup against an unset key instead of exporting a placeholder', () => {
+    for (const id of ['codex', 'claude-code'] as const) {
+      const cli = agentSetupPresentation(setup(id), null).tabs.find((tab) => tab.kind === 'cli');
+      const command = cli?.methods.find((method) => method.kind === 'command')?.text ?? '';
+      assert.ok(command.includes('${TOKEDEX_API_KEY:?'), id);
+      assert.ok(!command.includes(KEY_PLACEHOLDER), id);
+    }
+  });
+
   it('groups every setup into at most three client tabs with official references and secret-free prompts', () => {
     for (const id of CODING_AGENTS) {
       const presentation = agentSetupPresentation(setup(id, { token }), token);

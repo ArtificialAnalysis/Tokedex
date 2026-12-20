@@ -10,7 +10,6 @@
 import { readCatalogueKeyScopes } from '../config/catalogue-key-scopes.js';
 import { isDeepStrictEqual } from 'node:util';
 import { serve } from '@hono/node-server';
-import type { GatewayController } from '../control-plane/controller.js';
 import { createControlPlaneApp } from '../control-plane/router.js';
 import { credentialWarnings } from '../control-plane/credential-bindings.js';
 import { createAdminCustomModelManager, type AdminCustomModelManager } from '../compiled/admin-custom-models.js';
@@ -51,7 +50,7 @@ import { createCredentialCustody, type CredentialCustody } from '../control-plan
 import { createKekKeyWrapper, resolveKekCustody } from '../control-plane/kek-custody.js';
 import type { KeyWrapper } from '@tokedex/credential-envelope';
 import { reuseAuthorityForUnchangedInputs } from '../compiled/authority-reuse.js';
-import { createCompiledGatewayController } from '../compiled/controller.js';
+import { createCompiledGatewayController, type CompiledGatewayController } from '../compiled/controller.js';
 import { createProviderTransport } from './provider-transport.js';
 import { workloadIdentityMinterFromEnv } from './identity-sources.js';
 import { createCompiledGatewayDepsFromStore, createCompiledQualificationDepsFromStore, reviewedCredentialNamesOf, type CompiledGatewayAuthority, type CompiledGatewayFromStoreOptions } from '../compiled/from-store.js';
@@ -71,6 +70,7 @@ import { createAccessControlPlane, type AccessControlPlane } from '../access/con
 import { catalogueDigest, releaseRead } from '../status/release.js';
 import { createUpdateChecker, type UpdateChecker } from '../status/update-check.js';
 import { releaseVersion } from '../status/release-version.js';
+import { connectManagedNode } from './managed-node.js';
 import { releaseIdentity } from '../status/routes.js';
 
 export const DEFAULT_BIND_HOST = '127.0.0.1';
@@ -143,6 +143,8 @@ export interface StandaloneOptions {
    * SQLite observability store, in-memory continuation and per-replica key cooling.
    */
   readonly backends?: Backends;
+  /** Only the CLI's explicit --local entry point may negotiate with its parent. */
+  readonly localLauncher?: boolean;
   /**
    * Test seam: with a shared store, start neither the config poll nor the
    * access store's, so the access store is polled only when the test calls
@@ -301,7 +303,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
   // when a prepared build is activated (below); a build that never activates
   // is closed when the next one is prepared, or at shutdown.
   let tracker: HealthTracker | undefined;
-  let controller: GatewayController;
+  let controller: CompiledGatewayController;
   let closeCompiledController: (() => Promise<void>) | undefined;
   const providerTransport = createProviderTransport();
   // Startup configuration, like the provider transport: one guarded document fetch per gateway.
@@ -310,15 +312,22 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
   let compiledAddresses: CompiledAddressManager | undefined;
   let customModels: AdminCustomModelManager | undefined;
   let createQualificationCandidate: CustomQualificationPorts['createCandidate'] | undefined;
+  const auditShutdown = new AbortController();
   let closeQualifications: (() => Promise<void>) | undefined;
   // Startup configuration only: the admin store can never widen operator egress.
   const operatorPolicy = { allowPrivateNetworkOrigins: opts.baseEnv.TOKEDEX_ALLOW_PRIVATE_NETWORK_ORIGINS === 'true' };
   let coordinator: MutationCoordinator | undefined;
   let configPoll: ReturnType<typeof setInterval> | undefined;
   let updates: UpdateChecker | undefined;
+  let restartAfterDrain: () => void;
   let configReplication: StandaloneServer['configReplication'];
   // Whether the last read of a shared config store found a catalogue this build cannot load. `/readyz` reports it.
   let catalogueOutOfSync = false;
+  const backendReadiness = backends?.readiness;
+  const readiness = backendReadiness === undefined ? undefined : async (): Promise<readonly string[]> => {
+    const unavailable = await backendReadiness();
+    return catalogueOutOfSync ? [...unavailable, CATALOGUE_OUT_OF_SYNC] : unavailable;
+  };
   // User Management: the holder exists before the gateway is built, and the
   // service once the coordinator does. The stores belong to the composition root.
   let accessBoot: BootedAccessAuthority | undefined;
@@ -447,11 +456,6 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
       });
       tracker = compiledTracker;
       opts.dataPlane?.onTracker?.(compiledTracker);
-      const backendReadiness = backends?.readiness;
-      const readiness = backendReadiness === undefined ? undefined : async (): Promise<readonly string[]> => {
-        const unavailable = await backendReadiness();
-        return catalogueOutOfSync ? [...unavailable, CATALOGUE_OUT_OF_SYNC] : unavailable;
-      };
       const fromStoreOptions = (next: StoreState): CompiledGatewayFromStoreOptions => ({
             state: next,
             baseEnv: opts.baseEnv,
@@ -695,14 +699,22 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
 
     // User management's single gate, its foundation routes, the `/auth/v1`
     // plane, cookie sessions and the leak report.
+    const managedNode = opts.localLauncher && host === DEFAULT_BIND_HOST && backends?.mode === 'embedded' && !opts.baseEnv.TOKEDEX_PUBLIC_URL
+      ? await connectManagedNode(releaseVersion(), coordinator, () => restartAfterDrain()) : undefined;
     const plane = await createAccessControlPlane(runtime, {
+      ...(managedNode === undefined ? {} : { managedNode }),
       masterKeyVerifier: state.config.server.masterKeyVerifier,
       env: opts.baseEnv,
       bindHost: host,
       catalogue: (workspaceId?: string) => controller.catalogue?.(workspaceId),
-      release: () => {
+      release: async (verify) => {
+        // A separate /readyz could land on another replica. On demand, use its probes here, then read
+        // the live catalogue and degraded components together without yielding between them.
+        const unavailable = verify ? await readiness?.() : undefined;
         const installed = opts.compiled?.authoring;
-        return releaseRead(releaseVersion(), releaseIdentity(opts.baseEnv), controller.state().catalogueAuthoring ?? installed, installed, checker.read());
+        const release = releaseRead(releaseVersion(), releaseIdentity(opts.baseEnv), controller.state().catalogueAuthoring ?? installed, installed, checker.read());
+        if (!verify) return release;
+        return { ...release, readiness: unavailable?.length || catalogueOutOfSync ? 'unavailable' : controller.degraded().length ? 'degraded' : 'ready' };
       },
       coordinator,
       warn,
@@ -720,6 +732,7 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
       && qualificationBackend.store === opts.userManagement.store && qualificationBackend.spend === opts.userManagement.spend
       && opts.userManagement.spendShared === true;
     const controlPlane = createControlPlaneApp({
+      auditShutdown: auditShutdown.signal,
       controller,
       masterKeyVerifier: state.config.server.masterKeyVerifier,
       persist: (next, options) => opts.store.write(next, options),
@@ -818,6 +831,8 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
             process.off('SIGINT', onSignal);
             shutdownPromise = (async () => {
               const failures: unknown[] = [];
+              // Continuous audit follows have no natural end. Ordinary requests still drain through HTTP close.
+              auditShutdown.abort();
               try { await closeQualifications?.(); } catch (error) { failures.push(error); }
               try { await closeServer(); } catch (error) { failures.push(error); }
               failures.push(...await disposeAttempt());
@@ -830,14 +845,19 @@ async function startStandaloneAttempt(opts: StandaloneOptions, durableWinner?: S
 
         // Container stop (SIGTERM) / Ctrl-C (SIGINT): flush buffered spans before
         // the process exits.
-        const onSignal = (): void => {
+        const exitAfterDrain = (code: 0 | 76): void => {
           void shutdown().then(
-            () => process.exit(0),
+            () => process.exit(code),
             (error: unknown) => {
               console.error('[tokedex] shutdown did not complete cleanly:', error);
               process.exit(1);
             },
           );
+        };
+        const onSignal = (): void => exitAfterDrain(0);
+        // Let Hono send the acceptance response. A signal or an existing shutdown always wins.
+        restartAfterDrain = () => {
+          setImmediate(() => { if (!shutdownPromise) exitAfterDrain(76); });
         };
         process.once('SIGTERM', onSignal);
         process.once('SIGINT', onSignal);

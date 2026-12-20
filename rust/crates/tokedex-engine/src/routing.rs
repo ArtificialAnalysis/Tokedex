@@ -1514,7 +1514,7 @@ impl CompiledEngine {
     }
 }
 
-fn hosted_reasoning_ceiling<'a>(
+fn hosted_adapter_ceiling<'a>(
     catalogue: &'a tokedex_catalogue::Catalogue,
     deployment: &Value,
     operation: &Value,
@@ -1537,6 +1537,26 @@ fn hosted_reasoning_ceiling<'a>(
         })
         .and_then(|candidate| candidate.get("behaviorCeiling"))
         .ok_or_else(|| config("provider-hosted API has no installed adapter operation"))
+}
+
+/// The custom tool contracts a behavior ceiling binds.
+fn hosted_custom_tool_bindings(ceiling: &Value, registry: &Value) -> Vec<Value> {
+    ceiling
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|binding| {
+            registry["behaviorContracts"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|contract| {
+                    contract["behaviorContractId"] == binding["behaviorContractId"]
+                        && contract["capabilityId"] == "tools.custom-roundtrip"
+                })
+        })
+        .cloned()
+        .collect()
 }
 
 /// Reuse the installed reasoning domains from the host and client's projection.
@@ -1712,12 +1732,9 @@ fn provider_hosted_target(
         }
         CustomProtocol::GoogleGenerateContent | CustomProtocol::BedrockConverse => &[],
     };
+    let adapter_ceiling = hosted_adapter_ceiling(catalogue, template, template_operation)?;
     let mut deployment_bindings = if !passthrough && !controls.is_empty() {
-        hosted_reasoning_bindings(
-            hosted_reasoning_ceiling(catalogue, template, template_operation)?,
-            registry,
-            controls,
-        )
+        hosted_reasoning_bindings(adapter_ceiling, registry, controls)
     } else {
         Vec::new()
     };
@@ -1735,6 +1752,20 @@ fn provider_hosted_target(
     let (admission, approvals) = hosted_admission(&shared);
     let replay_bindings = hosted_replay_bindings(catalogue, provider, dialect, template_operation);
     deployment_bindings.extend(replay_bindings.iter().cloned());
+    // An API that takes custom tools itself gets one as a function only where
+    // its provider's reviewed models all share that translation.
+    let translates_custom = shared
+        .iter()
+        .any(|decision| decision["when"]["semanticFeatureId"] == "operational.custom-tool");
+    deployment_bindings.extend(
+        hosted_custom_tool_bindings(adapter_ceiling, registry)
+            .into_iter()
+            .filter(|binding| {
+                translates_custom
+                    || binding["behaviorContractId"]
+                        != "behavior.openai.responses.translated.custom-roundtrip.v1"
+            }),
+    );
     let upstream = custom.upstream_model.as_deref().unwrap_or(&custom.model);
     let binding = tokedex_catalogue::content_digest(
         "sdk-custom-provider-target.v1",
@@ -1770,40 +1801,23 @@ fn provider_hosted_target(
         json!(deployment_bindings),
     );
     fields.insert("fidelityAdmission".into(), admission);
-    let base_projection = hosted_projection(catalogue, client)?;
-    // This installed variant carries Responses effort on Chat. Keep the base
-    // projection for fidelity admission so the new binding grants no extra losses.
-    let projection = if client == "openai.chat-completions"
-        && dialect == "openai.responses"
-        && !effort_levels.is_empty()
-    {
-        catalogue.registries()["projectionContract"]["contracts"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|projection| {
-                projection["projectionContractId"] == "gateway.openai-chat.custom.v5"
-                    && projection["projectionContractVersion"] == "5.0.0"
-                    && projection["targetOperationIds"]
-                        .as_array()
-                        .is_some_and(|ids| ids.contains(&operation["operationId"]))
-            })
-            .ok_or_else(|| {
-                config("the reviewed projection registry has no Chat Responses projection")
-            })?
-    } else {
-        base_projection
-    };
+    let projection = hosted_projection(catalogue, client)?;
     let mut group_bindings =
         hosted_reasoning_bindings(&projection["behaviorCeiling"], registry, controls);
+    group_bindings.extend(hosted_custom_tool_bindings(
+        &projection["behaviorCeiling"],
+        registry,
+    ));
     group_bindings.retain(|binding| {
         deployment_bindings
             .iter()
             .any(|member| member["behaviorContractId"] == binding["behaviorContractId"])
     });
     group_bindings.extend(replay_bindings);
+    let carries_custom_tools =
+        !hosted_custom_tool_bindings(&json!(group_bindings), registry).is_empty();
     let (group_admission, group_approvals) =
-        crate::catalogue::group_fidelity(&[&operation], base_projection, &BTreeSet::new())
+        crate::catalogue::group_fidelity(&[&operation], projection, &BTreeSet::new())
             .ok_or_else(|| config("provider-hosted Group fidelity is not derivable"))?;
     let mut group_operation = operation.clone();
     let fields = group_operation.as_object_mut().expect("compiled operation");
@@ -1864,6 +1878,9 @@ fn provider_hosted_target(
         json!("streaming.lifecycle"),
         json!("tools.function-roundtrip"),
     ];
+    if carries_custom_tools {
+        capabilities.push(json!("tools.custom-roundtrip"));
+    }
     capabilities.extend(custom.inputs.iter().map(|input| json!(input.capability())));
     // One Group id on every client API, so a stored turn continues whichever served it.
     let group = json!({
@@ -1872,7 +1889,7 @@ fn provider_hosted_target(
         "publicModelId": custom.model,
         "clientDialectId": client,
         "capabilities": capabilities,
-        "projectionContract": base_projection,
+        "projectionContract": projection,
         "operation": group_operation,
         "totalNativeAttemptCeiling": 1,
         "routing": {"maxTotalNativeAttempts": 1, "withinGroupRetryableFailureClasses": []}

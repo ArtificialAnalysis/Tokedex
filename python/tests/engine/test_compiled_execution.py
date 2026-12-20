@@ -2028,12 +2028,10 @@ async def test_responses_custom_carrier_follows_the_member_approval_on_both_turn
         assert replay["input"] == text
 
 
-@pytest.mark.parametrize("case", ["strict", "implicit", "grammar", "excluded"])
+@pytest.mark.parametrize("case", ["strict", "implicit", "excluded"])
 async def test_custom_carrier_requires_a_permitted_translation(authority: Json, case: str) -> None:
     grant_custom_carrier(authority)
     tool: Json = {"type": "custom", "name": "save"}
-    if case == "grammar":
-        tool["format"] = {"type": "grammar", "syntax": "regex", "definition": "[a-z]+"}
     if case == "excluded":
         # A policy shared with other Groups cannot restore an excluded binding.
         group = authority["deploymentGroups"][0]
@@ -2067,6 +2065,39 @@ async def test_custom_carrier_requires_a_permitted_translation(authority: Json, 
                 )
     assert any(issue.path.startswith("$.tools") for issue in error.value.issues)
     assert not sent
+
+
+async def test_custom_carrier_describes_a_grammar_under_best_effort(authority: Json) -> None:
+    # A Chat member can't enforce a grammar, so it tells the model the grammar
+    # instead, as the gateway does; under strict the grammar is refused.
+    grant_custom_carrier(authority)
+    grammar: Json = {"type": "grammar", "syntax": "regex", "definition": "[a-z]+"}
+    sent: list[Json] = []
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json=completion())
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
+        async with ManagedEngine(
+            credentials={"OPENAI_API_KEY": "fixture"}, http_client=client
+        ) as engine:
+            request: Json = {
+                "model": "fixture-alpha",
+                "input": "save",
+                "tools": [{"type": "custom", "name": "save", "format": grammar}],
+            }
+            with pytest.raises(FidelityError) as error:
+                await engine.create(request, CallOptions(fidelity="strict"))
+            assert not sent
+            assert any(issue.path.startswith("$.tools") for issue in error.value.issues)
+            await engine.create(request, CallOptions(fidelity="best_effort"))
+    [body] = sent
+    assert body["tools"][0]["function"]["parameters"]["properties"]["input"] == {
+        "type": "string",
+        "description": "Input constrained by the caller's custom format: "
+        + json.dumps(grammar, separators=(",", ":")),
+    }
 
 
 async def test_tool_runs_forward_compiled_call_controls(

@@ -186,7 +186,7 @@ interface RequestOptions {
 export interface HttpCredential { readonly token: string; readonly source: { readonly origin: string } }
 interface HttpResponse { status: number; body: unknown; bodyFormat: 'json' | 'empty' | 'withheld' }
 // A null token is a public route: no Authorization header is sent.
-interface RequestTarget { readonly token: string | null; readonly qualificationSession?: string; readonly source: { readonly origin: string } }
+interface RequestTarget { readonly token: string | null; readonly qualificationSession?: string; readonly source: { readonly origin: string; readonly hostSource?: string } }
 
 /** One origin-bound request, no cookies, redirects or retries; bounds include body reading. */
 async function request(connection: RequestTarget, path: string, options: RequestOptions,
@@ -212,7 +212,10 @@ async function request(connection: RequestTarget, path: string, options: Request
   let acceptedStatus: number | undefined;
   let refusedStatus: number | undefined;
   try {
-    dispatcher = proxyDispatcher(controller.signal);
+    // Keep the implicit login direct through redemption, identity validation and cleanup.
+    dispatcher = connection.source.hostSource === 'default'
+      ? new Client(url.origin, { connect: { timeout: 0, signal: controller.signal } })
+      : proxyDispatcher(controller.signal);
     const response = await fetch(url, {
       method: options.method, headers: { ...(connection.token === null ? {} : { Authorization: `Bearer ${connection.token}` }), Accept: 'application/json',
         ...(connection.qualificationSession === undefined ? {} : { 'X-TOKEDEX-Qualification-Session': connection.qualificationSession }),
@@ -299,8 +302,8 @@ export async function requestJson(connection: BearerConnection, path: string, op
 
 /** Dedicated human-device transport. Never sends bearer credentials or cookies. */
 /** A public route: no credential is sent, and a refusal blames none. */
-export async function publicJson(origin: string, path: string, options: RequestOptions): Promise<unknown> {
-  return (await request({ token: null, source: { origin } }, path, options, 'json')).body;
+export async function publicJson(source: RequestTarget['source'], path: string, options: RequestOptions): Promise<unknown> {
+  return (await request({ token: null, source }, path, options, 'json')).body;
 }
 
 export async function qualificationJson(origin: string, credential: string | null, path: string, options: RequestOptions): Promise<unknown> {

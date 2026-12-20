@@ -113,6 +113,7 @@ export function Frame({
   overlays,
   badges,
   release,
+  upgradeReview,
   onSignOut,
   children,
 }: {
@@ -126,6 +127,7 @@ export function Frame({
   account?: FrameAccount;
   overlays?: ReactNode;
   badges?: Readonly<Record<string, NavBadge>> | undefined;
+  upgradeReview?: ReactNode;
   /** The release and catalogue a signed-in read reported, shown at the foot of Help. */
   release?: ReleaseView | null | undefined;
   onSignOut: () => void;
@@ -222,6 +224,7 @@ export function Frame({
                 <span className="sb-link-icon"><Icon name="external" /></span>
                 <span>Open an issue on GitHub</span>
               </a>
+              {upgradeReview}
               {release != null && <ReleaseLine release={release} />}
             </nav>
             </div>

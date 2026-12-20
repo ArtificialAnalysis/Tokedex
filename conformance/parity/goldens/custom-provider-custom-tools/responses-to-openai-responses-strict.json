@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-provider-custom-tools/responses-to-openai-responses-strict",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "UnsupportedRequest",
+      "message": "compiled public group: Group operator-b158227c6e0186b7 reshapes tool 0 only at best effort"
+    }
+  },
+  "caseDigest": "3c08b8c1ca82d29be1d5f115e7c205e50cc40c2ec3b9539abe709deebfbff98a"
+}

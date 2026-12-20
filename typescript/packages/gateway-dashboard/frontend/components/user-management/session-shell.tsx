@@ -13,6 +13,7 @@
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as client from '../../../src/client.js';
+import { quickStartSession } from '../../../src/quick-start.js';
 import { createSessionGuard, type DashboardSession } from '../../../src/session-guard.js';
 import { badgeLabel, badgeText } from '../../../src/user-management/alerts.js';
 import {
@@ -53,7 +54,7 @@ import { useWorkspaceScope } from './workspace-scope.js';
 import { ScopeSelector } from './scope-selector.js';
 import { WorkspaceScopeProvider } from './workspaces/data.js';
 import { CatalogueReportBanner } from '../catalogue-report-banner.js';
-import { UPDATE_BANNER_KEY, UpdateBanner } from '../update-banner.js';
+import { UpdateBanner } from '../update-banner.js';
 
 const SESSION_MARKER = 'cookie';
 const SOLO_BANNER_KEY = 'tokedex-um-solo-banner-dismissed';
@@ -104,6 +105,7 @@ export function UserManagementShell({
     fragment?.kind === 'invite' ? { kind: 'invite', token: fragment.token } : fragment?.kind === 'reset' ? { kind: 'reset', token: fragment.token } : { kind: 'restoring' },
   );
   const [expired, setExpired] = useState(false);
+  const [quickStart, setQuickStart] = useState(() => ({ id: 0, ...quickStartSession(authSession.controller.signal) }));
   const [reentryOpen, setReentryOpen] = useState(false);
   // The master key chose to make the first account: its form shows in place of the dashboard.
   const [creatingAccount, setCreatingAccount] = useState(false);
@@ -138,7 +140,9 @@ export function UserManagementShell({
       }
       const previous = principal;
       if (who?.kind === 'user') setPersonSeen(true);
-      setAuthSession(guard.adopt(SESSION_MARKER));
+      const session = guard.adopt(SESSION_MARKER);
+      setAuthSession(session);
+      setQuickStart((previous) => ({ id: previous.id + 1, ...quickStartSession(session.controller.signal) }));
       setPrincipal(who);
       setExpired(false);
       setSignOutFailure(null);
@@ -224,13 +228,14 @@ export function UserManagementShell({
       if (decision === 'obsolete') throw new DOMException('Authentication session ended', 'AbortError');
       // A model call never rides the session: its refusal is that key's, not this session's.
       if (decision === 'rejected' && !spec.url.startsWith('/v1/')) {
+        quickStart.expire();
         setExpired(true);
         setReturnNotice((notice) => returnNoticeAfter(notice, { kind: 'ended' }));
         clearStepUpPending();
       }
       return response;
     },
-    [authSession, guard],
+    [authSession, guard, quickStart],
   );
 
   const request = useCallback(
@@ -346,7 +351,7 @@ export function UserManagementShell({
         <UserManagementProvider session={sessionView} theme={theme.theme}>
           <WorkspaceScopeProvider>
           <PlaygroundKeysProvider generation={generation}>
-            <QuickStartTokenProvider>
+            <QuickStartTokenProvider session={expired ? null : quickStart}>
             <AlertsUnreadProvider>
               <SessionFrame
                 theme={theme}
@@ -367,7 +372,7 @@ export function UserManagementShell({
                 returnNotice={returnNotice}
                 onReturnNoticeSeen={() => setReturnNotice((notice) => returnNoticeAfter(notice, { kind: 'dismissed' }))}
               >
-                <CatalogueReportBanner />
+                {!expired && !signingOut && <CatalogueReportBanner />}
                 {children}
               </SessionFrame>
             </AlertsUnreadProvider>
@@ -435,9 +440,9 @@ function SessionFrame({
   const release = useCapabilityRead(controlRequests.release(), parseRelease);
   // A newer release is news for the people who can upgrade: org Owners and Admins, and the master key.
   const newer = release.value?.update.state === 'available' ? release.value.update.latest : null;
-  const [updateDismissed, setUpdateDismissed] = useState(true);
-  useEffect(() => setUpdateDismissed(newer === null || readFlag(UPDATE_BANNER_KEY(newer))), [newer]);
-  const showUpdate = newer !== null && !updateDismissed && orgAdminOf(principal.kind, um.can);
+  const upgrade = samePrincipal(principal, um.me) && orgAdminOf(principal.kind, um.can) && !expired && !signingOut ? release.value : null;
+  const managed = um.canInstallWide('identity.manage') && um.canInstallWide('catalogue.manage');
+  const upgradeKey = JSON.stringify([upgrade?.version, newer, upgrade?.catalogueRevision, managed, principal.id]);
   return (
     <Frame
       theme={theme}
@@ -447,6 +452,7 @@ function SessionFrame({
       pathname={router.pathname}
       badges={unreadText === null ? undefined : { alerts: { text: unreadText, label: badgeLabel(unread, unread.needsPrice.length) } }}
       release={release.value}
+      upgradeReview={upgrade && <UpdateBanner key={upgradeKey} release={upgrade} managed={managed} help />}
       onSignOut={um.session.signOut}
       status={expired ? 'expired' : signingOut ? 'signing-out' : 'signed-in'}
       account={{
@@ -494,16 +500,8 @@ function SessionFrame({
           </div>
         </div>
       )}
-      {showUpdate && release.value != null && (
-        <div className="um-banners">
-          <UpdateBanner
-            release={release.value}
-            onDismiss={() => {
-              writeFlag(UPDATE_BANNER_KEY(newer));
-              setUpdateDismissed(true);
-            }}
-          />
-        </div>
+      {router.pathname === '/' && newer !== null && upgrade && (
+        <UpdateBanner key={upgradeKey} release={upgrade} managed={managed} />
       )}
       {(masterWithAccounts || (soloMaster && !soloBannerDismissed)) && (
         <div className="um-banners">

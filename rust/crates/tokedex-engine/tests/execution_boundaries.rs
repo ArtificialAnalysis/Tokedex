@@ -489,7 +489,35 @@ impl HttpTransport for UnavailableThenRefused {
 }
 #[tokio::test]
 async fn a_later_models_refusal_ends_the_walk_and_reports_the_earlier_models_failure_beside_it() {
-    let (authority, model) = bounded_authority();
+    let (mut authority, model) = bounded_authority();
+    // Only single-host candidates, so the overloaded attempt ends its model
+    // and the walk moves on to the next one rather than to a sibling host.
+    let hosts: std::collections::BTreeMap<String, usize> = authority["deploymentGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|group| {
+            (
+                group["groupId"].as_str().unwrap().to_owned(),
+                group["deploymentIds"].as_array().unwrap().len(),
+            )
+        })
+        .collect();
+    for cell in authority["modelGroups"][0]["clientDialects"]
+        .as_array_mut()
+        .unwrap()
+    {
+        if cell["clientDialectId"] == "openai.chat-completions" {
+            let candidates = cell["candidates"].as_array_mut().unwrap();
+            candidates.retain(|candidate| hosts[candidate["groupId"].as_str().unwrap()] == 1);
+            assert!(candidates.len() >= 2, "two single-host candidates");
+        }
+    }
+    authority.as_object_mut().unwrap().remove("contentDigest");
+    authority["contentDigest"] = json!(content_digest(
+        "compiled-provider-configuration.v1/content",
+        &authority
+    ));
     for stream in [false, true] {
         let transport = Arc::new(UnavailableThenRefused {
             calls: Mutex::new(Vec::new()),
@@ -593,8 +621,12 @@ async fn a_retry_within_the_group_ending_the_walk_adds_nothing() {
     });
     let error = CompiledEngine::new(EngineOptions {
         authority: Some(compiled),
-        credentials: Some(Arc::new(|name: &str| {
-            (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-only-key".into())
+        credentials: Some(Arc::new(|name: &str| match name {
+            // A region and a key id of AWS's shape, so a Bedrock host in the
+            // chosen Group serves like any other.
+            "AWS_BEDROCK_REGION" => Some("us-east-1".into()),
+            "AWS_BEDROCK_ACCESS_KEY_ID" => Some("FIXTUREONLYKEYID".into()),
+            _ => (!name.ends_with("_WORKLOAD_IDENTITY")).then(|| "fixture-only-key".into()),
         })),
         transport: Some(transport.clone()),
         ..Default::default()

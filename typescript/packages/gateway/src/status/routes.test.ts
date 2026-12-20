@@ -57,12 +57,13 @@ describe('compiled status routes', () => {
       async createIfAbsent() { return false; },
       async write() { assert.fail('status probes never write the store'); },
     };
+    let probes = 0;
     let unavailable: readonly string[] = [];
     const backends = {
       contract: { configShared: false, configPollIntervalMs: 0, continuationTtlMs: 60_000 },
       auditJournal: createInMemoryAuditJournal(),
       journalDir: '/synthetic/status/events',
-      readiness: async () => unavailable,
+      readiness: async () => { probes += 1; return unavailable; },
     } as unknown as Backends;
     const update = { state: 'available', latest: '0.2.0', url: 'https://github.com/ArtificialAnalysis/Tokedex/releases/tag/v0.2.0', checkedAt: 1, catalogue: 'known' } as const;
     const notice = 'latest="0.2.0", url="https://github.com/ArtificialAnalysis/Tokedex/releases/tag/v0.2.0", catalogue=?1';
@@ -75,17 +76,31 @@ describe('compiled status routes', () => {
       // The exact release and catalogue only behind sign-in; the catalogue is named by its stored document's digest.
       const anonymous = await fetch(`http://127.0.0.1:${server.port}/control/v1/release`);
       assert.deepEqual([anonymous.status, anonymous.headers.get('tokedex-update')], [401, null]);
+      const verify = `http://127.0.0.1:${server.port}/control/v1/release?verify=1`;
+      const before = probes;
+      assert.equal((await fetch(verify)).status, 401);
       const catalogue = authoringDigest(installed.authoring!);
       const read = await fetch(`http://127.0.0.1:${server.port}/control/v1/release`, { headers: AUTH });
       assert.deepEqual(await read.json(), {
         object: 'release', version: releaseVersion(), environment: 'nonprod', commit: 'b'.repeat(40),
         catalogue: { revision: catalogue, releaseRevision: catalogue, isReleaseCatalogue: true }, update,
       });
+      assert.equal(probes, before, 'normal release reads and rejected requests never probe the backends');
+      const verified = await fetch(verify, { headers: AUTH });
+      assert.equal(probes, before + 1);
+      assert.match(verified.headers.get('cache-control') ?? '', /no-store/u);
+      assert.deepEqual(await verified.json(), {
+        object: 'release', version: releaseVersion(), environment: 'nonprod', commit: 'b'.repeat(40),
+        catalogue: { revision: catalogue, releaseRevision: catalogue, isReleaseCatalogue: true }, update, readiness: 'ready',
+      });
       // A newer release is named on signed-in control responses only, never on a model request or the public reads.
       assert.equal(read.headers.get('tokedex-update'), notice);
       assert.equal((await fetch(`http://127.0.0.1:${server.port}/v1/models`, { headers: AUTH })).headers.get('tokedex-update'), null);
       assert.equal((await fetch(`http://127.0.0.1:${server.port}/version`)).headers.get('tokedex-update'), null);
       unavailable = ['postgres'];
+      const degraded = await fetch(verify, { headers: AUTH });
+      assert.equal(degraded.status, 200);
+      assert.equal((await degraded.json() as { readiness: string }).readiness, 'unavailable');
       const failed = await fetch(`http://127.0.0.1:${server.port}/readyz`);
       assert.equal(failed.status, 503);
       assert.deepEqual(await failed.json(), { ok: false, release, service: 'tokedex', unavailable: ['postgres'] });

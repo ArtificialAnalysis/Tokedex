@@ -62,18 +62,20 @@ function isCompactionScenario(scenario: string) {
   );
 }
 
-// Gemini 4 keeps three cells per model, each recorded per model and replayed:
-// Copilot's tool turn on Responses, whose apply_patch is a custom tool, witnesses
-// the custom-tool policy these models share with Gemini 3.8 Flash; the Stirrup
-// agent's tool turn records the agent keys; curl's transcript replay records both
-// replay turns. Vertex-only models cannot replay the credential exchange.
-const GEMINI_4_SLUGS = Object.freeze([
+// Gemini 4 and Gemini Helium keep three cells per model, each recorded per
+// model and replayed: Copilot's tool turn on Responses, whose apply_patch is a
+// custom tool, witnesses the custom-tool policy these models share with Gemini
+// 3.8 Flash; the Stirrup agent's tool turn records the agent keys; curl's
+// transcript replay records both replay turns. Vertex-only models cannot replay
+// the credential exchange.
+const GEMINI_WITNESS_SLUGS = Object.freeze([
   "google/gemini-4-carbon",
   "google/gemini-4-hydrogen",
   "google/gemini-4-neon",
+  "google/gemini-helium",
 ]);
-const GEMINI_4_CELLS = Object.freeze(
-  GEMINI_4_SLUGS.flatMap((slug) => [
+const GEMINI_WITNESS_CELLS = Object.freeze(
+  GEMINI_WITNESS_SLUGS.flatMap((slug) => [
     `agent-tool-turn::copilot-cli::responses::${slug}::best_effort`,
     `agent-tool-turn::stirrup-agent::responses::${slug}::strict`,
     `non-agent-transcript-replay::curl::chat-completions::${slug}::best_effort`,
@@ -94,7 +96,7 @@ const ASTRA_CELLS = Object.freeze([
 const MATRIX_SLUGS = Object.freeze([
   "anthropic/claude-haiku-5.5",
   "google/gemini-3.8-flash",
-  ...GEMINI_4_SLUGS,
+  ...GEMINI_WITNESS_SLUGS,
   ASTRA_SLUG,
   "openai/gpt-6-luna",
   "x-ai/grok-4.7",
@@ -198,8 +200,8 @@ const CODING_AGENT_FIX_CELLS: readonly string[] = Object.freeze([
 function representativeCell(cell: Coordinates, hostDirect: boolean) {
   if (CODING_AGENT_FIX_CELLS.includes(cellKey(cell))) return true;
   if (cell.slug === ASTRA_SLUG) return ASTRA_CELLS.includes(cellKey(cell));
-  if (GEMINI_4_SLUGS.includes(cell.slug))
-    return GEMINI_4_CELLS.includes(cellKey(cell));
+  if (GEMINI_WITNESS_SLUGS.includes(cell.slug))
+    return GEMINI_WITNESS_CELLS.includes(cellKey(cell));
   if (staticLimitation(cell) !== undefined) {
     // Client and protocol limitations do not depend on the chosen model or
     // fidelity. Keep each unsupported interface once, with an explicit row.
@@ -669,8 +671,8 @@ function manifestHash(cells: readonly unknown[]) {
 
 export {
   CODING_AGENT_FIX_CELLS,
-  GEMINI_4_CELLS,
-  GEMINI_4_SLUGS,
+  GEMINI_WITNESS_CELLS,
+  GEMINI_WITNESS_SLUGS,
   hostDirectDialects,
   FIDELITIES,
   hostDirectMatrixSlugs,

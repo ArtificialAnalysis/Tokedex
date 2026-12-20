@@ -165,7 +165,7 @@ const GATEWAY_ARTIFACT_RUNNER_CELLS: Readonly<Record<string, GatewayArtifactRunn
   },
   'openai-chat-to-google-tool-roundtrip': {
     clientDialectId: 'openai.chat-completions', providerId: 'google', modelId: 'gemini-3.5-flash-lite', deploymentId: 'google-generate-content--gemini-3.5-flash-lite--default',
-    groupId: 'openai-chat-gemini-3-5-flash-lite', projectionContractId: 'gateway.openai-chat.custom.v5', projectionContractVersion: '5.0.0',
+    groupId: 'openai-chat-gemini-3-5-flash-lite', projectionContractId: 'gateway.openai-chat.v5', projectionContractVersion: '5.0.0',
     evidence: { dialect: 'openai.chat-completions', providerFamily: 'google', feature: 'tools' },
     additionalFeatures: ['multiturn'],
     gatewayTestTitles: {

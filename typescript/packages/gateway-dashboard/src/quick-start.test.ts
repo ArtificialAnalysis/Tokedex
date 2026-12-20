@@ -8,6 +8,11 @@ import {
   anyProviderConfigured,
   callableModelsText,
   quickStartCommand,
+  quickStartModel,
+  quickStartTarget,
+  quickStartSession,
+  quickStartAgentReady,
+  quickStartGrant,
   quickStartHiddenKey,
   madeBy,
   madeSinceReset,
@@ -18,6 +23,7 @@ import {
   quickStartResetKey,
   quickStartResetPoint,
 } from './quick-start.js';
+import { parseKeyPreview, parseWorkspaceAvailability } from './user-management/workspaces.js';
 import { controlRequests } from './user-management/shared.js';
 
 const [FIRST, SECOND, THIRD] = QUICK_START_PROVIDERS as [string, string, string];
@@ -99,6 +105,58 @@ describe('the first command', () => {
     assert.equal(controlRequests.keys('inference', { tag: QUICK_START_TAG, limit: 1 }).url, `/control/v1/inference-keys?tag=${QUICK_START_TAG}&limit=1`);
   });
 
+  it('ends Quick start on expiry while keeping the page alive for same-person reentry', () => {
+    const page = new AbortController();
+    const first = quickStartSession(page.signal);
+    first.expire();
+    assert.equal(first.signal.aborted, true);
+    assert.equal(page.signal.aborted, false);
+    const next = quickStartSession(page.signal);
+    first.expire();
+    assert.equal(next.signal.aborted, false);
+    page.abort();
+    assert.equal(next.signal.aborted, true);
+  });
+
+  it('keeps a selected read-only workspace even when first-key defaults suggest a different one', () => {
+    const defaults = { owner: { kind: 'personal' as const, userId: 'fixture-user', workspaceId: 'fixture-developer' } };
+    assert.deepEqual(quickStartTarget('fixture-viewer', defaults), { workspace: 'fixture-viewer', defaults: undefined });
+    assert.deepEqual(quickStartTarget('fixture-developer', defaults), { workspace: 'fixture-developer', defaults });
+    assert.deepEqual(quickStartTarget('all', defaults), { workspace: 'fixture-developer', defaults });
+    assert.equal(quickStartTarget('fixture-viewer', { choose: ['fixture-developer'] }).defaults, undefined);
+  });
+
+  it('requires a permitted chat route in the selected workspace before issuance', () => {
+    const rows = [
+      { id: 'fixture-other', clientDialects: ['openai.responses'] },
+      ...['fixture-one', 'fixture-two'].map((id) => ({ id, clientDialects: ['openai.chat-completions'] })),
+    ];
+    const availability = parseWorkspaceAvailability({
+      workspaceId: 'fixture', workspaceStatus: 'active', modelAccess: { mode: 'all' },
+      models: rows.map(({ id }) => ({ id, status: 'available', providers: ['ready'], providersOff: [], restricted: false })),
+      providers: [{ id: 'ready', status: 'connected', models: 3, callableModels: 3 }],
+    });
+    const preview = parseKeyPreview({ allowed: true, draft: { allowedModels: ['fixture-two'] } });
+    const grant = quickStartGrant(preview)!;
+    assert.equal(quickStartModel(rows, availability, grant), 'fixture-two');
+    assert.equal(quickStartGrant({ ...preview, allowed: false }), null);
+    assert.equal(quickStartGrant({ ...preview, draft: null }), null);
+    const other = { ...grant, allowedModels: ['fixture-other'] };
+    assert.equal(quickStartModel(rows, availability, other), null);
+    assert.equal(quickStartModel(rows, availability, other, 'responses'), 'fixture-other');
+    const profile = { providerDialectIds: ['openai.responses'], reasoningEfforts: [], reasoningModes: [], fidelityModes: [], toolNamespaceModes: ['strict' as const] };
+    const group = { id: 'fixture-other', kind: 'model-group' as const, clientDialects: ['openai.responses'], clientProfiles: { 'openai.responses': profile } };
+    assert.equal(quickStartModel([group], availability, other, 'responses'), null);
+    assert.equal(quickStartAgentReady('codex', [group], availability, other), true);
+    assert.equal(quickStartAgentReady('codex', [group], availability, grant), false);
+    assert.equal(quickStartAgentReady('codex', [group], availability, { ...other, allowedProviders: [] }), false);
+    const incompatible = { ...group, clientProfiles: { 'openai.responses': { ...profile, functionTools: false as const } } };
+    assert.equal(quickStartAgentReady('codex', [incompatible], availability, other), false);
+    assert.equal(quickStartModel(rows, availability, { ...grant, allowedProviders: ['different'] }), null);
+    assert.equal(quickStartModel(rows, { ...availability, workspaceStatus: 'paused' }, grant), null);
+    assert.equal(quickStartModel([], availability, grant), null);
+  });
+
   it('is ready to paste: the address, a model, and the key while the page holds it', () => {
     const token = 'tokedex_ik_fixture-token-0123456789';
     const command = quickStartCommand({ origin: 'https://gateway.example.test/', model: 'fixture-model', token });
@@ -109,9 +167,11 @@ describe('the first command', () => {
     assert.equal(command.containsSecret, true);
     assert.equal(command.masked.includes(token), false, 'the page shows the key masked until asked');
     // After a reload the key is gone from the page: the command reads it from the shell.
-    const later = quickStartCommand({ origin: 'https://gateway.example.test', model: null, token: null });
-    assert.ok(later.text.includes('Bearer $TOKEDEX_API_KEY'));
-    assert.ok(later.text.includes('"model":"<model>"'));
+    const later = quickStartCommand({ origin: 'https://gateway.example.test', model: 'fixture-model', token: null });
+    assert.ok(later.text.includes('Bearer ${TOKEDEX_API_KEY:?'));
+    assert.ok(later.text.includes('"model":"fixture-model"'));
+    assert.equal(command.masked, later.text);
+    assert.equal(command.masked.includes('…'), false);
     assert.equal(later.containsSecret, false);
     assert.equal(later.masked, later.text);
   });

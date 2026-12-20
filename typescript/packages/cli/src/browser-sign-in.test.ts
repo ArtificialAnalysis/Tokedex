@@ -3,7 +3,9 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, it } from 'vitest';
+import { beforeEach, describe, it, vi } from 'vitest';
+import * as http from './http.js';
+import { CliError } from './errors.js';
 import { MEMBER_USER, accessHarness, signIn as dashboardSignIn, type AccessHarness } from '../../gateway/src/access/control-plane.fixtures.js';
 import { run } from './main.js';
 
@@ -110,6 +112,98 @@ const signInTest = it.extend<{ g: Awaited<ReturnType<typeof gateway>>; directory
   },
   env: async ({ g, directory }, use) => { await use({ XDG_CONFIG_HOME: directory, HOME: directory, TOKEDEX_HOST: g.origin }); },
   profileFile: async ({ directory }, use) => { await use(join(directory, 'tokedex', 'default.json')); },
+});
+
+describe('browser login destination', () => {
+  beforeEach(() => {
+    const tty = Object.getOwnPropertyDescriptor(process.stderr, 'isTTY');
+    Object.defineProperty(process.stderr, 'isTTY', { configurable: true, value: true });
+    for (const key of ['http_proxy', 'HTTP_PROXY', 'https_proxy', 'HTTPS_PROXY', 'no_proxy', 'NO_PROXY']) vi.stubEnv(key, undefined);
+    return () => {
+      vi.unstubAllEnvs();
+      vi.restoreAllMocks();
+      if (tty) Object.defineProperty(process.stderr, 'isTTY', tty);
+      else Reflect.deleteProperty(process.stderr, 'isTTY');
+    };
+  });
+
+  signInTest('refuses an implicit proxy but honours it for an explicit gateway and respects local exclusions', async ({ g, directory, onTestFinished }) => {
+    let contacts = 0;
+    const proxy = createServer();
+    proxy.on('connection', () => { contacts += 1; });
+    proxy.on('connect', (_, socket) => { socket.destroy(); });
+    await new Promise<void>((resolve) => { proxy.listen(0, '127.0.0.1', resolve); });
+    onTestFinished(() => new Promise<void>((resolve) => { proxy.close(() => resolve()); }));
+    const address = proxy.address();
+    assert.ok(address && typeof address !== 'string');
+    vi.stubEnv('HTTP_PROXY', `http://127.0.0.1:${address.port}`);
+    vi.stubEnv('NO_PROXY', 'other.invalid');
+    const env = { XDG_CONFIG_HOME: directory };
+    // Route even a mistaken direct connection to the disposable fixture.
+    const send = http.publicJson;
+    vi.spyOn(http, 'publicJson').mockImplementation((host, path, options) => send({ ...host, origin: g.origin }, path, options));
+    const get = http.getJson;
+    vi.spyOn(http, 'getJson').mockImplementation((target, path) => get({ ...target, source: { ...target.source, origin: g.origin } }, path));
+    const blocked = await invoke(signIn, env);
+    assert.equal(contacts, 0);
+    assert.equal(g.received.length, 0);
+    assert.equal(errorCode(blocked), 'USAGE');
+    assert.match(blocked.stderr, /NO_PROXY/u);
+    await invoke([...signIn, '--host', g.origin], env);
+    assert.equal(contacts, 1);
+    vi.stubEnv('NO_PROXY', 'other.invalid,localhost');
+    const direct = await invoke(signIn, env);
+    assert.equal(direct.code, 0, direct.stderr);
+    assert.equal(contacts, 1);
+    assert.deepEqual(g.received.map(({ path }) => path), ['/control/v1/cli-sign-in/start', '/control/v1/cli-sign-in/redeem',
+      '/control/v1/cli-sign-in/redeem', '/control/v1/me']);
+  });
+
+  signInTest('keeps the timeout code and identifies the local sign-in attempt', async ({ directory }) => {
+    vi.spyOn(http, 'publicJson').mockRejectedValue(new CliError(7, 'REQUEST_TIMEOUT', 'Timed out', 'Check the deadline.'));
+    const result = await invoke(signIn, { XDG_CONFIG_HOME: directory });
+    assert.equal(errorCode(result), 'REQUEST_TIMEOUT');
+    assert.match(result.stderr, /TOKEDEX_HOST/u);
+  });
+
+  signInTest('announces the local default before starting and explains a connection failure', async ({ directory }) => {
+    let output = '';
+    let beforeStart = '';
+    const start = vi.spyOn(http, 'publicJson').mockImplementation(async () => {
+      beforeStart = output;
+      throw new CliError(7, 'TRANSPORT_FAILED', 'Unavailable', 'Check the connection.');
+    });
+    const env = { XDG_CONFIG_HOME: directory };
+    const explicit = await invoke([...signIn, '--profile', 'default'], env);
+    assert.equal(explicit.code, 2);
+    assert.equal(start.mock.calls.length, 0);
+    const result = await invoke(['auth', 'login', '--no-browser'], env, (text) => { output = text; });
+    assert.equal(result.code, 7, result.stderr);
+    assert.equal(errorCode(result), 'TRANSPORT_FAILED');
+    assert.deepEqual(start.mock.calls.map(([host, path]) => [host.origin, path]), [['http://localhost:4000', '/control/v1/cli-sign-in/start']]);
+    assert.ok(beforeStart.includes('http://localhost:4000'));
+    assert.match(result.stderr, /TOKEDEX_HOST.*--host/u);
+  });
+
+  signInTest('distinguishes a responding service that cannot start sign-in', async ({ directory }) => {
+    vi.spyOn(http, 'publicJson').mockRejectedValue(new CliError(7, 'GATEWAY_UNAVAILABLE', 'Unavailable', 'Check availability.'));
+    const result = await invoke(signIn, { XDG_CONFIG_HOME: directory });
+    assert.equal(result.code, 7);
+    assert.equal(errorCode(result), 'GATEWAY_UNAVAILABLE');
+    assert.match(result.stderr, /responded.*sign-in/u);
+  });
+
+  signInTest('keeps implicit login on localhost when a listener advertises another origin', async ({ g, directory }) => {
+    const send = http.publicJson;
+    vi.spyOn(http, 'publicJson').mockImplementation((host, path, options) => send({ ...host, origin: g.origin }, path, options));
+    g.verificationUri('https://untrusted.invalid/cli-sign-in');
+    g.outcome('denied');
+    const result = await invoke(signIn, { XDG_CONFIG_HOME: directory });
+    assert.equal(errorCode(result), 'SIGN_IN_DENIED');
+    assert.ok(result.stderr.includes('Open http://localhost:4000/cli-sign-in'));
+    assert.doesNotMatch(result.stderr, /untrusted/u);
+    assert.ok(g.received.every((request) => request.authorization === undefined));
+  });
 });
 
 describe.concurrent('auth login --method browser', () => {

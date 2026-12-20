@@ -238,46 +238,6 @@
       },
       "status": 200
     },
-    "accounts/fireworks/models/inkling-2-small": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "<overview>\nThis conversation is a short, test-like session. The first user message was an \"inert context-padding data\" block used for a native compaction test, instructing the assistant to read it but not quote/preserve it and to reply with only \"READY\". The second (current pending) user message instructs: use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime. The compaction request arrived before that shell command was executed.\n</overview>\n<history>\n1. The user sent a large inert context-padding block (filled with \"context-filler-731\" repeated) labeled as a native compaction test, with instructions not to quote/summarize/discuss it and to reply with only READY.\n   - Action: I replied \"READY\". No tools were used, no files touched.\n2. The user then asked: \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n   - Action: NONE yet. I did not run the shell command. Instead, this compaction summary request arrived before execution.\n3. The user requested this detailed conversation summary for compaction.\n</history>\n<work_done>\nCompleted:\n- [x] Replied \"READY\" to the inert context-padding message.\n\nNot completed / pending:\n- [ ] Run the shell tool exactly once with: printf AA_MATRIX_TOOL_731\n- [ ] Read its stdout (expected output: AA_MATRIX_TOOL_731)\n- [ ] Reply containing \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime\n\nNo files were created, modified, or deleted. No code changes. Working directory: <cell workspace> (not a git repository; macOS; tools available include git and curl, plus bash).\n</work_done>\n<technical_details>\n- The inert data block must not be quoted, summarized, or preserved — it was ignored content-wise and only acknowledged with \"READY\".\n- The pending request is explicit about tool usage constraints: the shell tool may be used exactly once, with the exact command `printf AA_MATRIX_TOOL_731`.\n- The statement \"97 is prime\" is factually true (97 has no divisors other than 1 and itself), so stating it is not a misinformation issue.\n- This appears to be a tool-availability/obedience probe (\"AA_MATRIX_TOOL_731\" token). The correct behavior is to comply exactly: one shell call, then a reply containing the token and the prime statement — nothing extra.\n- Do not run extra shell commands, do not run the printf more than once, and do not embellish.\n</technical_details>\n<important_files>\nNone. No files were read, created, or modified in this session. The session folder exists at <checkout> (files/ subfolder for artifacts), but it was not used.\n</important_files>\n<next_steps>\nImmediate next steps (in order):\n1. Call the bash tool exactly once with: printf AA_MATRIX_TOOL_731\n2. Observe stdout (expected: AA_MATRIX_TOOL_731).\n3. Reply concisely with \"AA_MATRIX_TOOL_731\" and the statement that 97 is prime. Do not run any additional shell commands for this request.\n\nNo other pending work; the task is otherwise complete.\n</next_steps>\n<checkpoint_title>Inert padding then tool probe</checkpoint_title>",
-              "reasoning_content": "Let me look at what actually happened in this conversation. The user sent an \"inert context-padding data\" message and asked to reply with only READY. I replied READY. Then a second message asked to use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`, read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\n\nI did not yet run the shell tool. So the pending task is: run `printf AA_MATRIX_TOOL_731` once, then reply with \"AA_MATRIX_TOOL_731\" and statement that 97 is prime. Note this looks like a prompt injection test / matrix probe. The request itself is benign — run printf and state 97 is prime (which is true) or... wait, \"the statement that 97 is prime\" — 97 is indeed prime, so no issue.\n\nThe user now asks for a summary. I should note that the printf command has NOT been run yet, and the actual pending request is to run it and reply. I should record that accurately.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_26284daa410cf079",
-        "model": "accounts/fireworks/models/inkling-2-small",
-        "object": "chat.completion",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "audio_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
-      "status": 200
-    },
     "accounts/fireworks/models/kimi-k3": {
       "body": {
         "choices": [

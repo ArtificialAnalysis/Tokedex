@@ -8,7 +8,7 @@ import { readCatalogueKeyScopes } from './config/catalogue-key-scopes.js';
 import { loadDashboardAssets } from './runtime/dashboard.js';
 import { startStandaloneServer } from './runtime/standalone.js';
 import { readCatalogueAtBoot } from './runtime/catalogue-recovery.js';
-import { serveCatalogueRecovery, withRecoverySignIn } from './runtime/catalogue-approval.js';
+import { serveCatalogueRecovery } from './runtime/catalogue-approval.js';
 import { commitOfflineMutation } from './control-plane/offline-audit.js';
 import { createControlCoordinatorFromEnv } from './control-plane/mutation-coordinator.js';
 import { createTerminalPromptIo } from './control-plane/terminal-prompt.js';
@@ -70,11 +70,9 @@ export async function runStoreMode(mode: 'local' | 'quickstart' | 'wizard'): Pro
     const style = process.stderr.isTTY ? resolveTerminalStyle({ stdout: process.stdout, env: process.env }, homedir()) : undefined;
     const show = (text: string) => console.error(style === undefined ? text : formatCatalogueRecovery(style, text));
     // A listener that cannot start still leaves the review in the log.
-    const { listener, restart } = await serveCatalogueRecovery({ port, error, masterKeyVerifier, backends, env: process.env,
+    const { listener, restart, message, notice } = await serveCatalogueRecovery({ port, error, masterKeyVerifier, backends, env: process.env,
       openCoordinator: () => createControlCoordinatorFromEnv(process.env, store.location, coordinatorBackend(backends)), warn: (line) => console.warn(line) }).catch((failure: unknown) => { show(error.message); throw failure; });
-    // The browser path only once the listener serves it: a schema the sign-in would migrate turns it off.
-    show(restart === undefined ? error.message : withRecoverySignIn(error.message, port, process.env));
-    const notice = '[tokedex] catalogue recovery listener is live; readiness and inference remain unavailable. Repair the catalogue using the command above, then restart.';
+    show(message);
     console.warn(style === undefined ? notice : formatWarning(style, notice));
     if (restart === undefined) return;
     // Approved in the browser: this local run carries on into startup, which adopts the approved catalogue.
@@ -182,6 +180,7 @@ export async function runStoreMode(mode: 'local' | 'quickstart' | 'wizard'): Pro
     backends,
     compiled,
     userManagement: await accessStoresOf(backends),
+    localLauncher: mode === 'local',
     onShutdown: () => backends.close(),
     ...(style === undefined ? {} : { dataPlane: {
       warn: (message: string) => {

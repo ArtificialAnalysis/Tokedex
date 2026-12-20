@@ -1371,6 +1371,12 @@ pre, .code {
  * position: fixed (JS pins it to the input's rect) because .pg-workspace sets
  * overflow: hidden and would otherwise clip an absolutely-positioned panel. */
 .pg-combo { position: relative; }
+.pg-model-full { display: grid; grid-template-columns: minmax(0, 1fr); word-break: break-all; font: 12px/1.5 var(--font-mono); }
+.pg-model-full:empty:not([data-reserve]) { display: none; }
+.pg-model-full > span, .pg-model-full::after { grid-area: 1 / 1; align-self: start; }
+.pg-model-full[data-reserve] { max-height: min(6lh, 20dvh); overflow-y: auto; }
+.pg-model-full[data-reserve]::after { max-height: min(6lh, 20dvh); overflow: hidden; content: attr(data-reserve); visibility: hidden; }
+.pg-model-full[role="tooltip"] > span { background: var(--surface-hover); border-radius: var(--radius-control); }
 .pg-combo .input { padding-right: 32px; text-overflow: ellipsis; }
 .pg-combo-list {
   position: fixed;
@@ -1398,7 +1404,7 @@ pre, .code {
   color: var(--app-fg);
   cursor: pointer;
   flex: 0 0 auto;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: normal; overflow-wrap: anywhere;
 }
 .pg-combo-opt:hover, .pg-combo-opt.active { background: var(--surface-hover); }
 .pg-combo-empty {
@@ -2541,7 +2547,7 @@ fieldset.field > legend { padding: 0; margin-bottom: 4px; }
 #page-playground .key-picker-management[hidden] { display: none; }
 .pg-model-notice { color: var(--fg-muted-2); }
 /* The refresh control starts on the page's left edge, as a button that looks like one. */
-#pg-model-status { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+#pg-model-status { display: flex; flex-wrap: wrap; overflow-wrap: anywhere; align-items: center; gap: 12px; margin-bottom: 12px; }
 #pg-model-status > .btn-ghost { background: var(--surface); color: var(--app-fg); border-color: var(--border-2); box-shadow: 0 1px 0 color-mix(in srgb, var(--app-fg) 6%, transparent); }
 
 /* ---------------- PHONE ---------------- */
@@ -2589,3 +2595,62 @@ fieldset.field > legend { padding: 0; margin-bottom: 4px; }
 .workspace-row-chevron { flex-shrink: 0; margin-left: auto; color: var(--fg-subtle-2); transform: rotate(-90deg); }
 .workspaces-list .clickable:hover .workspace-row-chevron,
 .workspaces-list .clickable:focus-visible .workspace-row-chevron { color: var(--app-fg); }
+
+/* Gateway release notice and guided review */
+.um-banner.upgrade-notice {
+  justify-content: space-between; gap: 16px; padding: 16px 20px;
+  border-radius: var(--radius-panel); background: var(--surface);
+  border-inline-start: 4px solid var(--accent); overflow-wrap: anywhere;
+}
+.upgrade-notice strong { font: var(--text-item); }
+.upgrade-versions { margin: 4px 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.upgrade-notice [role="status"] > span { color: var(--fg-muted-2); }
+.upgrade-actions, .upgrade-notes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.upgrade-notes { justify-content: space-between; font: var(--text-item); }
+.upgrade-help.sb-link { width: 100%; background: transparent; border: 0; cursor: pointer; }
+.upgrade-help.sb-link:hover { background: var(--surface-hover); }
+.upgrade-review { display: grid; gap: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.upgrade-review p, .upgrade-steps { margin: 0; }
+.upgrade-review a:not(.btn) { text-decoration: underline; font-size: 14px; }
+.upgrade-recovery summary { font-weight: 600; cursor: pointer; }
+.upgrade-recovery p { margin-block: 8px; }
+.upgrade-facts strong + p { margin-top: 4px; }
+.upgrade-verify { display: grid; gap: 8px; justify-items: start; padding-top: 12px; border-top: 1px solid var(--border-2); }
+.upgrade-verify [role="status"]:empty { display: none; }
+.upgrade-recovery { padding: 14px; border-radius: var(--radius-control); background: var(--surface-2); }
+.upgrade-steps { padding-inline-start: 22px; }
+.upgrade-review pre { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; margin-block: 8px; }
+.upgrade-steps, .upgrade-review pre { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.upgrade-steps li + li { margin-top: 6px; }
+.upgrade-review .field, .upgrade-review select { min-width: 0; width: 100%; }
+@media (max-width: 540px) {
+  .upgrade-actions, .upgrade-actions .btn { width: 100%; }
+  .um-banner.upgrade-notice { padding: 14px; }
+}
+
+/* Manual gateway upgrades */
+.manual-upgrade, .manual-upgrade-prompt {
+  display: grid; min-width: 0; gap: 10px; align-content: start;
+}
+.manual-upgrade { grid-template-columns: minmax(0, 1fr); }
+.manual-upgrade-prompt { gap: 6px; }
+.manual-upgrade .btn { max-width: 100%; height: auto; white-space: normal; }
+.manual-upgrade .copy-status:empty { display: none; }
+.manual-upgrade .link-button, .manual-upgrade > a { justify-self: start; }
+.manual-upgrade-prompt p, .manual-upgrade .field > span { font-size: 13px; color: var(--fg-muted-2); }
+.manual-upgrade-text {
+  min-width: 0; max-width: 100%; margin: 0; padding: 12px;
+  white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+  font-size: 13px; line-height: 1.5; background: var(--surface-2); color: var(--app-fg);
+  border-radius: var(--radius-control);
+}
+.manual-upgrade-prompt { position: relative; }
+.manual-upgrade-text[data-placement] {
+  position: absolute; z-index: 2; inset-inline: 0; margin: 0;
+  max-height: min(16rem, 30vh); overflow-y: auto;
+  border: 1px solid var(--border-2); box-shadow: var(--shadow-dialog);
+}
+.manual-upgrade-text[data-placement="above"] { bottom: 100%; }
+.manual-upgrade-text[data-placement="below"] { top: 100%; }
+.manual-upgrade-text[hidden] { display: none; }
+.manual-upgrade .input, .manual-upgrade .copy-control { min-width: 0; max-width: 100%; }

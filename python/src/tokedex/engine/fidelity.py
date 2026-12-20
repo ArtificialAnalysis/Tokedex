@@ -65,6 +65,35 @@ NATIVE_REPLAY_STATE_TYPES: dict[str, tuple[str, ...]] = {
 }
 
 
+_CUSTOM_TOOL_REASON = (
+    "The target has no custom tool, so supported unconstrained or text custom tools use a "
+    "function tool with one string input; this adaptation does not support custom grammars."
+)
+
+
+def _describes_custom_format(operation: Json) -> bool:
+    """Whether this member's codec describes a custom tool's format to the model.
+
+    Chat, Messages, Gemini and xAI do. A member that sends custom tools to
+    another Responses API, Cohere or Bedrock Converse cannot carry a grammar,
+    so it refuses one and a router passes over it.
+    """
+    return (
+        operation["providerDialectId"] in (CHAT, MESSAGES, GOOGLE)
+        or operation["continuationDomainId"] == "xai.responses.conversation"
+    )
+
+
+def _custom_format_description(fmt: Json) -> str:
+    # Chat nests a grammar one level deeper than Responses; describe it as the
+    # flattened Responses format, with the grammar's own fields first.
+    if fmt.get("type") == "grammar" and is_object(fmt.get("grammar")):
+        fmt = {**fmt["grammar"], **{key: value for key, value in fmt.items() if key != "grammar"}}
+    return "Input constrained by the caller's custom format: " + json.dumps(
+        fmt, ensure_ascii=False, separators=(",", ":")
+    )
+
+
 _SEARCH_TRANSLATIONS = {
     "translate-cached-web-search": "provider.degradation.responses.cached_search_as_live_search",
     "translate-hosted-web-search-explicit": "provider.degradation.hosted_web_search_translated",
@@ -362,21 +391,28 @@ def project_request(
     # The selected member must bind custom tools on this Group as well as
     # approve their representation. A Responses host can need the same
     # string carrier as a cross-dialect host.
-    custom_rule = rules.get("custom-tool-as-string-function")
-    translate_custom = (
-        "tools.custom-roundtrip" in capabilities
-        and custom_rule is not None
-        and custom_rule["operationId"] == deployment["operation"]["operationId"]
-        and custom_rule["clientDialectId"] == group["clientDialectId"]
-        and custom_rule["when"]["semanticFeatureId"] == "operational.custom-tool"
-        and custom_rule["when"]["canonicalPath"] == "$.tools"
-        and custom_rule["action"] == "approximate"
+    custom_rule = next(
+        (
+            rule
+            for rule in rules.values()
+            if "tools.custom-roundtrip" in capabilities
+            and rule["when"].get("semanticFeatureId") == "operational.custom-tool"
+            and rule["when"]["canonicalPath"] == "$.tools"
+            and rule["action"] == "approximate"
+            and rule["operationId"] == deployment["operation"]["operationId"]
+            and rule["clientDialectId"] == group["clientDialectId"]
+        ),
+        None,
     )
     declared: list[Json] = request.get("tools") or list[Json]()
     for index, tool in enumerate(declared):
         kind = tool["type"]
-        if kind == "custom" and translate_custom:
-            if tool.get("format") is not None and tool["format"].get("type") != "text":
+        if kind == "custom" and custom_rule is not None:
+            fmt = tool.get("format")
+            describes = policy == "best_effort" and _describes_custom_format(
+                deployment["operation"]
+            )
+            if fmt is not None and fmt.get("type") != "text" and not describes:
                 raise FidelityError(
                     [
                         FidelityIssue(
@@ -387,19 +423,36 @@ def project_request(
                     "request",
                 )
             declare(
-                "custom-tool-as-string-function", "custom tool", target="string_input_function_tool"
+                custom_rule["degradationId"],
+                "custom tool",
+                source="custom tool",
+                target="string_input_function_tool",
+                reason=_CUSTOM_TOOL_REASON,
             )
             custom_names.add(tool["name"])
             tools.append(
                 {
                     "type": "function",
                     "name": tool["name"],
-                    "description": tool.get("description", ""),
+                    **(
+                        {"description": tool["description"]}
+                        if tool.get("description") is not None
+                        else {}
+                    ),
                     "parameters": {
                         "type": "object",
-                        "properties": {"input": {"type": "string"}},
+                        "properties": {
+                            "input": {
+                                "type": "string",
+                                **(
+                                    {}
+                                    if fmt is None
+                                    else {"description": _custom_format_description(fmt)}
+                                ),
+                            }
+                        },
                         "required": ["input"],
-                        "additionalProperties": False,
+                        **({} if dialect == GOOGLE else {"additionalProperties": False}),
                     },
                 }
             )
@@ -459,20 +512,19 @@ def project_request(
     if is_array(request.get("input")):
         projected: list[Json] = []
         for index, item in enumerate(request["input"]):
-            if item["type"] in {"custom_tool_call", "custom_tool_call_output"} and translate_custom:
+            if (
+                item["type"] in {"custom_tool_call", "custom_tool_call_output"}
+                and custom_rule is not None
+            ):
                 if not any(loss.feature == "custom tool" for loss in losses):
                     declare(
-                        "custom-tool-as-string-function",
+                        custom_rule["degradationId"],
                         "custom tool",
                         path=f"$.input[{index}]",
                         related_paths=["$.tools"],
                         target="string_input_function_tool",
                         source="custom tool",
-                        reason=(
-                            "The target has no custom tool, so supported unconstrained or text "
-                            "custom tools use a function tool with one string input; this "
-                            "adaptation does not support custom grammars."
-                        ),
+                        reason=_CUSTOM_TOOL_REASON,
                     )
                 # Messages keeps the custom family for canonical cache placement.
                 if dialect != MESSAGES:

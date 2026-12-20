@@ -2676,6 +2676,67 @@ pub struct AnalysisContract<'a> {
     pub leading_system_message: bool,
 }
 
+/// Controls a model's reviewed Messages wire takes but ignores: the wire field,
+/// the signal its profile's forward-unhonoured degradation answers, the report
+/// code the Chat hosts use for the same loss, the canonical path and the
+/// feature named in the refusal. An ignored forced tool choice is not one:
+/// `refused_messages_tool_choice` refuses it under either policy.
+const IGNORED_WIRE_CONTROLS: [(&str, &str, &str, &str, &str); 2] = [
+    (
+        "parallelToolUse",
+        "tools.parallel_false_ignored",
+        "provider.degradation.tools.parallel_false_unhonoured",
+        "$.parallelToolCalls",
+        "disabled parallel tool use",
+    ),
+    (
+        "stopSequences",
+        "output.stop_sequences_ignored",
+        "provider.degradation.output.stop_sequences_unhonoured",
+        "$.stop",
+        "stop sequences",
+    ),
+];
+
+/// The requested controls a Messages wire takes but ignores, each with the
+/// signal that admits it unhonoured at best effort and the issue that refuses
+/// it under strict.
+fn ignored_messages_controls(
+    request: &Value,
+    wire: Option<&Value>,
+    model: &str,
+) -> Vec<(&'static str, tokedex_core::ir::FidelityIssue)> {
+    let Some(wire) = wire else {
+        return Vec::new();
+    };
+    let stop = &request["stop"];
+    let requested = |signal: &str| match signal {
+        "tools.parallel_false_ignored" => {
+            request["parallelToolCalls"] == false
+                && request["tools"]
+                    .as_array()
+                    .is_some_and(|tools| !tools.is_empty())
+        }
+        "output.stop_sequences_ignored" => {
+            stop.as_str().is_some_and(|stop| !stop.is_empty())
+                || stop.as_array().is_some_and(|stop| !stop.is_empty())
+        }
+        _ => false,
+    };
+    IGNORED_WIRE_CONTROLS
+        .iter()
+        .filter(|(field, signal, ..)| wire[*field] == "ignored" && requested(signal))
+        .map(|(_, signal, code, path, feature)| {
+            let reason = format!(
+                "\"{model}\" takes {feature} on the wire but does not honour it; best effort sends it unchanged."
+            );
+            let mut issue = tokedex_core::ir::unsupported(path, feature, Some(&reason));
+            issue.code = Some((*code).into());
+            (*signal, issue)
+        })
+        .collect()
+}
+
 pub fn analyze_native_request_with_policy(
     provider: &str,
     dialect: &str,
@@ -3203,6 +3264,24 @@ pub fn analyze_native_request_with_policy(
         report.fidelity = report.fidelity.max(extra.fidelity);
         report.issues.extend(extra.issues);
         report.degradations.extend(extra.degradations);
+    }
+    if dialect == "anthropic.messages" {
+        let catalogue =
+            Catalogue::bundled().map_err(|_| unsupported("$", "catalogue unavailable"))?;
+        let wire = messages_wire.or_else(|| {
+            catalogue.anthropic_messages_wire(catalogue_model.unwrap_or(&request.model))
+        });
+        for (signal, issue) in ignored_messages_controls(&raw, wire, &request.model) {
+            let extra = tokedex_core::ir::apply_provider_degradations(
+                &profile,
+                &std::collections::BTreeSet::from([signal.to_owned()]),
+                vec![issue],
+                request.fidelity.unwrap_or_default(),
+            )?;
+            report.fidelity = report.fidelity.max(extra.fidelity);
+            report.issues.extend(extra.issues);
+            report.degradations.extend(extra.degradations);
+        }
     }
     let notice = if google_reasoning_disclosed {
         Some((

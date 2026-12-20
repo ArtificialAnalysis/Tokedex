@@ -90,3 +90,14 @@ export function forwardedForcedChoiceAuthoring(current: CompiledGatewayAuthoring
   } as unknown as CompiledGatewayAuthoring;
   return { authoring, groups };
 }
+
+/**
+ * `current` with a measured output speed on every model metadata variant,
+ * under each of `names`: `medianAnswerOutputTokensPerSecond` alone is how
+ * builds before the rename stored it.
+ */
+export function measuredSpeedAuthoring(current: CompiledGatewayAuthoring, names: readonly string[]): CompiledGatewayAuthoring {
+  const { revision: _revision, contentDigest: _digest, ...metadata } = structuredClone(current.modelMetadata) as unknown as Record<string, unknown> & { models: { variants: Record<string, unknown>[] }[] };
+  for (const variant of metadata.models.flatMap((model) => model.variants)) for (const name of names) variant[name] = 100;
+  return { ...current, modelMetadata: sealArtifact('model-metadata.v3', metadata as never) } as unknown as CompiledGatewayAuthoring;
+}

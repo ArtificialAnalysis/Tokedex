@@ -501,8 +501,8 @@ import {
   CODING_AGENT_FIX_CELLS,
   FIDELITIES,
   ASTRA_SLUG,
-  GEMINI_4_CELLS,
-  GEMINI_4_SLUGS,
+  GEMINI_WITNESS_CELLS,
+  GEMINI_WITNESS_SLUGS,
   hostDirectDialects,
   hostDirectMatrixSlugs,
   hostDirectPublicIds,
@@ -1116,13 +1116,13 @@ test("representative routes retain client, fidelity and continuation boundaries"
   for (const slug of new Set(cells.map((cell) => cell.slug))) {
     // Astra's direct recording cases are listed with the other witnesses below.
     if (slug === ASTRA_SLUG) continue;
-    // A Gemini 4 slug carries exactly its three cells: Copilot's custom-tool
+    // A Gemini witness slug carries exactly its three cells: Copilot's custom-tool
     // turn and the Stirrup agent's turn on Responses, and curl's transcript
     // replay on Chat. Nothing else of the matrix.
-    if (GEMINI_4_SLUGS.includes(slug)) {
+    if (GEMINI_WITNESS_SLUGS.includes(slug)) {
       assert.deepEqual(
         cells.filter((cell) => cell.slug === slug).map((cell) => cell.id),
-        GEMINI_4_CELLS.filter((id) => id.includes(`::${slug}::`)),
+        GEMINI_WITNESS_CELLS.filter((id) => id.includes(`::${slug}::`)),
         slug,
       );
       continue;
@@ -1561,7 +1561,7 @@ test("representative routes retain client, fidelity and continuation boundaries"
     expected.add(
       [scenario, client, "responses", ASTRA_SLUG, "strict"].join("::"),
     );
-  for (const id of GEMINI_4_CELLS) expected.add(id);
+  for (const id of GEMINI_WITNESS_CELLS) expected.add(id);
   for (const id of CODING_AGENT_FIX_CELLS) expected.add(id);
   assert.deepEqual(cells.map((cell) => cell.id).sort(), [...expected].sort());
   // Completeness and execution disposition are separate contracts: a present

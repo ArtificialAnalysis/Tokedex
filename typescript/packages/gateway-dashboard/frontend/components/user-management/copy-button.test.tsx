@@ -59,6 +59,18 @@ describe('copying text', () => {
     assert.equal(page.areasCreated(), 0);
   });
 
+  it('respects clipboard denial for a secret and retries only on another copy', async (t) => {
+    let attempts = 0;
+    const page = clipboard(t, {
+      write: async () => { if (++attempts === 1) throw new Error('Permission denied'); },
+      legacyCopy: () => true,
+    });
+    assert.equal(await copyText('placeholder-only', true), false);
+    assert.equal(page.areasCreated(), 0);
+    assert.equal(await copyText('placeholder-only', true), true);
+    assert.equal(attempts, 2);
+  });
+
   it('falls back when clipboard permission is refused and removes the temporary text', async (t) => {
     const page = clipboard(t, {
       write: async () => { throw new Error('Permission denied'); },

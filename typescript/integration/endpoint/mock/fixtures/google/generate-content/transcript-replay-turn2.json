@@ -209,6 +209,52 @@
         }
       },
       "status": 200
+    },
+    "gemini-helium": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "The project codename is violet-731.",
+                  "thoughtSignature": "MOCKENC:1c723ea1773335130"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "modelVersion": "gemini-helium",
+        "responseId": "resp_mock_1c723ea177333513",
+        "usageMetadata": {
+          "candidatesTokenCount": 0,
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "thoughtsTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      },
+      "request_parameters": {
+        "generationConfig": {
+          "maxOutputTokens": 2048
+        }
+      },
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

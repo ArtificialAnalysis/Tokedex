@@ -179,6 +179,19 @@ export function bindRequestAuthority(principal: ControlPrincipal, authority: Req
   requestAuthorities.set(principal, authority);
 }
 
+/** Recheck the bound gate at dispatch, even if only session liveness or step-up changed.
+ * Hold the access serialiser through dispatch, never while the launcher works. */
+export async function dispatchAuthorized<T>(service: AccessService, principal: ControlPrincipal,
+  dispatch: (current: ControlPrincipal) => Promise<T>): Promise<T> {
+  const authority = requestAuthorities.get(principal);
+  if (!authority) throw new AccessApiError('session_required', 'sign in again to continue');
+  const { reply } = await service.serialiser.run(async () => {
+    const current = await authority.reauthorize(service.model());
+    return { reply: dispatch(current) };
+  });
+  return reply;
+}
+
 /**
  * A foundation route may also re-scope a management key. Its grants stay held
  * to the actor's own by `assertKeyWrite`, so the patch cannot widen a key past

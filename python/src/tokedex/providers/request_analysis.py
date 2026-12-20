@@ -20,6 +20,7 @@ from tokedex.codecs.canonical import (
     encode_request,
     file_name_issues,
     google_reasoning_include_issues,
+    ignored_messages_controls,
     messages_cache_hint_mapped,
     project_flat_chat_body,
     refuse,
@@ -574,6 +575,10 @@ class RequestAnalysis:
                 features.add("reasoning.adaptive_manual_budget")
             if self.dialect == MESSAGES and thinking_budget_omitted(prepared, wire):
                 features.add("reasoning.thinking_budget_omitted")
+            if self.dialect == MESSAGES:
+                ignored = ignored_messages_controls(prepared, wire)
+                features.update(signal for signal, _ in ignored)
+                reports.append(fidelity_report([issue for _, issue in ignored], policy))
         except FidelityError as error:
             if policy == "strict" and any(
                 issue.code == "provider.fidelity.google.thought_signature_replay"

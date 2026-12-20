@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-provider-custom-tools/responses-to-anthropic-messages-strict",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "UnsupportedRequest",
+      "message": "compiled public group: Group operator-d597c5f8356470a6-responses reshapes tool 0 only at best effort"
+    }
+  },
+  "caseDigest": "b7ee1b31f0c23814915d22729c2018a67c00f59f6bf318864de8c6b186f57353"
+}

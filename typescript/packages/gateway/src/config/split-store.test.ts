@@ -357,24 +357,33 @@ test('a supported predecessor with retired strategy fields requires exact approv
   const backends = { configStore: store, journalDir: join(f.path, '..', 'events') } as unknown as Backends;
   const command = (...args: string[]) => runAdminCommand(args, backends, f.env, f.installed);
   await assert.rejects(f.store.prepareCatalogueReplacement([]), /catalogue rebuild --acknowledge/);
+  const preview = JSON.parse(await command('preview'));
   assert.equal(await readCatalogueAtBoot(store, async (_port, error) => {
     assert.match(error.message, /recognized predecessor.*needs review/u);
     assert.match(error.message, /cannot compare the stored catalogue/u);
     assert.doesNotMatch(error.message, /unsupported|not a supported automatic predecessor/u);
-    const ready = await createCatalogueRecoveryApp(error.recovery).request('/readyz');
+    assert.equal(error.recovery, 'approval-required');
+    assert.ok(error.pending);
+    const { reviewDigest } = error.pending;
+    assert.match(reviewDigest, /^sha256:[0-9a-f]{64}$/u);
+    assert.equal(reviewDigest, preview.reviewDigest);
+    const ready = await createCatalogueRecoveryApp(error.recovery, error.pending).request('/readyz');
     assert.equal(ready.status, 503);
-    const { unavailable, message } = await ready.json() as { unavailable: string[]; message: string };
-    assert.deepEqual(unavailable, ['catalogue_recovery_required']);
+    const body = await ready.json();
+    const { message } = body as { message: string };
+    assert.deepEqual(body, { status: 'unavailable', unavailable: ['catalogue_recovery_required'], message });
     assert.match(message, /recognized predecessor.*needs review.*catalogue status --json.*catalogue preview.*catalogue apply --acknowledge <reviewDigest>/u);
     assert.match(message, /To decline the change, run the earlier release instead/u);
     assert.doesNotMatch(message, /catalogue rebuild/u);
-    assert.doesNotMatch(message, /unrecognized|sha256:/u);
-    assert.ok(!message.includes(f.cataloguePath));
+    assert.ok(message.includes(`Review digest: ${reviewDigest}.`));
+    assert.doesNotMatch(message.replaceAll(reviewDigest, ''), /unrecognized|sha256:|[0-9a-f]{64}/iu);
+    for (const value of [f.path, f.cataloguePath, f.state.config.server.masterKeyVerifier, f.state.sealedKeys!.RETAINED_CREDENTIAL!.ciphertext]) {
+      assert.ok(!message.includes(value));
+    }
   }), null);
   const status = JSON.parse(await command('status'));
   assert.equal(status.recoveryRequired, true);
   assert.match(status.message, /catalogue apply --acknowledge sha256:[0-9a-f]{64}$/mu);
-  const preview = JSON.parse(await command('preview'));
   assert.equal(preview.unknownSemanticChange, true);
   for (const field of ['added', 'removed', 'changed', 'addressKeys']) assert.equal(preview[field], null);
   assert.equal(preview.previousCatalogueRevision, createHash('sha256').update(original.catalogue!).digest('hex'));
@@ -403,6 +412,17 @@ test('a supported predecessor with retired strategy fields requires exact approv
   await assert.rejects(stat(`${f.cataloguePath}.unreadable-${digest.slice(0, 16)}`), { code: 'ENOENT' });
 });
 
+
+test('a recognized predecessor without a prepared review offers recovery without approval or private details', async () => {
+  const ready = await createCatalogueRecoveryApp('approval-required').request('/readyz');
+  assert.equal(ready.status, 503);
+  assert.deepEqual(await ready.json(), {
+    status: 'unavailable',
+    unavailable: ['catalogue_recovery_required'],
+    message: 'The gateway recognised the stored catalogue but could not prepare a catalogue review. Nothing was applied. ' +
+      'Inference and administration are unavailable. Use a compatible release or restore a complete pre-upgrade backup.',
+  });
+});
 
 test('a key-only write and following refresh reuse the validated catalogue and derived authority', async (t) => {
   const f = await fixture(t);

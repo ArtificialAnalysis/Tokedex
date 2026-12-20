@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-forced-tool-choice/provider-hosted-automatic-choice-best-effort-create",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://apihub.agnes-ai.com/v1/chat/completions",
+      "body": {
+        "model": "fixture-unlisted-upstream",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call lookup."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              },
+              "strict": false
+            }
+          }
+        ],
+        "tool_choice": "auto",
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": "fixture reply",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "upstream-fixture",
+      "model": "fixture-provider-chat",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "ffbad0df5f5c2a7546938ef9184af405607b2531934d0c6f2a78c4227918e502"
+}

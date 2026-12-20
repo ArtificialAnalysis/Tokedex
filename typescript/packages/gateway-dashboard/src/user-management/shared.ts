@@ -10,12 +10,12 @@
 // imports are `../client-kit.ts`, the leaf of request and narrowing
 // primitives it shares with `client.ts`, `../model-choice.ts`, the leaf that
 // picks a default model, and `../agent-configs.ts`, the leaf that writes a
-// coding agent's setup; every other import is type-only (erased at compile
+// coding agent's setup, and the local Node upgrade contract; every other import is type-only (erased at compile
 // time). `workspaces.ts` beside it imports from those two at runtime,
 // and nothing else.
 
 import type { RequestSpec } from '../client.js';
-import { JSON_HEADERS, get, num, numOrNull, passiveRead, queryString, str, strOrNull, strings } from '../client-kit.js';
+import { JSON_HEADERS, get, num, numOrNull, passiveRead, queryString, stableGatewayVersion, str, strOrNull, strings } from '../client-kit.js';
 import { ROUTER_PREFIX, preferredCatalogueModel, type CodexSearch } from '../model-choice.js';
 import { MODEL_PLACEHOLDER, agentSetup, agentSetupModels, shellQuote, type SetupMethodKind } from '../agent-configs.js';
 import type { SignInErrorCode } from '../sign-in-error-codes.js';
@@ -389,6 +389,9 @@ export const controlRequests = {
   me: (): RequestSpec => get(`${V1}/me`),
   features: (): RequestSpec => get(`${V1}/features`),
   release: (): RequestSpec => get(`${V1}/release`),
+  verifyRelease: (): RequestSpec => get(`${V1}/release?verify=1`),
+  checkRelease: (): RequestSpec => sessionOnly(send('POST', `${V1}/release/check`, {})),
+  upgradeRelease: (ticket: string): RequestSpec => sessionOnly(send('POST', `${V1}/release/upgrade`, { ticket })),
   permissions: (): RequestSpec => get(`${V1}/permissions`),
   catalogueModels: (): RequestSpec => get(`${V1}/catalogue/models`),
   catalogueProviders: (): RequestSpec => get(`${V1}/catalogue/providers`),
@@ -1422,10 +1425,17 @@ export function parseRelease(json: unknown): ReleaseView {
   const o = expectObject(json, '/control/v1/release');
   if (o['object'] !== 'release' || typeof o['version'] !== 'string') throw new UserManagementShapeError('/control/v1/release');
   const catalogue = o['catalogue'];
+  const launcher = o['launcher'];
+  const cliVersion = isObject(launcher) ? launcher['cliVersion'] : undefined;
+  const previous = isObject(launcher) ? launcher['previous'] : undefined;
+  const managed = stableGatewayVersion(cliVersion) && stableGatewayVersion(o['version'])
+    && (previous === undefined || previous === 'upgraded');
   return {
     version: o['version'],
+    ...(managed ? { launcher: { cliVersion, ...(previous === undefined ? {} : { previous }) } } : {}),
     catalogueRevision: isObject(catalogue) ? strOrNull(catalogue['revision']) : null,
-    isReleaseCatalogue: !isObject(catalogue) || catalogue['isReleaseCatalogue'] !== false,
+    releaseRevision: isObject(catalogue) ? strOrNull(catalogue['releaseRevision']) : null,
+    isReleaseCatalogue: isObject(catalogue) && catalogue['isReleaseCatalogue'] === true,
     update: parseReleaseUpdate(o['update']),
   };
 }
@@ -1434,12 +1444,15 @@ const RELEASE_PAGE = 'https://github.com/ArtificialAnalysis/Tokedex/releases/tag
 
 /** Anything but a whole, named newer release reads as not known, so the page never shows a link it was not meant to. */
 function parseReleaseUpdate(value: unknown): ReleaseUpdateView {
-  const unknown = { state: 'unknown', latest: null, url: null, catalogue: null } as const;
+  const unknown = { state: 'unknown', latest: null, url: null, catalogue: null, checkedAt: null } as const;
   if (!isObject(value) || typeof value['state'] !== 'string') return unknown;
+  const stamp = value['checkedAt'];
+  const checkedAt = typeof stamp === 'number' && Number.isSafeInteger(stamp) && stamp > 0 && Number.isFinite(new Date(stamp).getTime()) ? stamp : null;
+  if (value['state'] === 'current') return { ...unknown, state: 'current', checkedAt };
   if (value['state'] !== 'available') return { ...unknown, state: value['state'] };
   const latest = value['latest'];
   if (typeof latest !== 'string' || !/^\d+\.\d+\.\d+$/u.test(latest) || value['url'] !== `${RELEASE_PAGE}${latest}`) return unknown;
-  return { state: 'available', latest, url: `${RELEASE_PAGE}${latest}`, catalogue: value['catalogue'] === 'known' ? 'known' : 'check' };
+  return { state: 'available', latest, checkedAt, url: `${RELEASE_PAGE}${latest}`, catalogue: value['catalogue'] === 'known' ? 'known' : 'check' };
 }
 
 export function parseProfile(json: unknown): ProfileView {

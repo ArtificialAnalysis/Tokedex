@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-router-with-no-member-that-carries-a-custom-tool-grammar-refuses-it-before-dispatch",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "fixture/no-custom-grammar",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "tools": [
+            {
+              "type": "custom",
+              "custom": {
+                "name": "lookup",
+                "description": "Look up a phrase.",
+                "format": {
+                  "type": "grammar",
+                  "grammar": {
+                    "syntax": "lark",
+                    "definition": "start: \"patch\""
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.tools[0].format",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.tools[0].format",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "bf007d31d04faa4fbe1f9ba44979f3ddb1dc960ffc1100bedc27b7a70006d0fb"
+}

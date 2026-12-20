@@ -12,6 +12,7 @@ import type { HealthTracker } from '@tokedex/engine';
 import { computeMasterKeyVerifier } from '../auth/master-key.js';
 import { createAdminConfiguration } from '../compiled/admin-configuration.js';
 import { initializeAdminState } from '../compiled/admin-lifecycle.js';
+import { isObject } from '../config/parse.js';
 import type { StateStore } from '../config/store.js';
 import type { StoreState } from '../config/store-state.js';
 import { testCredentialCustody } from '../control-plane/credential-custody.fixtures.js';
@@ -143,6 +144,41 @@ test('app assembly failure after reconciliation disposes once and stops the conf
   await assertNotListening(port);
 });
 
+
+test('graceful shutdown ends an open audit subscription before draining HTTP', async () => {
+  const journal = createInMemoryAuditJournal();
+  const { options, port } = await probe({ name: 'audit-drain', publicationUpdate: false, journal });
+  const server = await startStandaloneServer(options);
+  const abort = new AbortController();
+  try {
+    await mintInferenceKey(server.userManagement.service);
+    const events = await journal.readAll();
+    assert.ok(events.length > 0);
+    const record = events[0]?.record;
+    assert.ok(isObject(record));
+    const response = await fetch(`http://127.0.0.1:${port}/control/v1/events/stream`, {
+      headers: { authorization: 'Bearer synthetic-cleanup-master' }, signal: abort.signal,
+    });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type') ?? '', /text\/event-stream/u);
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let frames = '';
+    while (frames.split('data: ').length - 1 < events.length) {
+      const chunk = await reader.read();
+      assert.equal(chunk.done, false);
+      frames += decoder.decode(chunk.value);
+    }
+    const closing = server.close();
+    // A subscriber left running would receive another frame instead of EOF.
+    await journal.append(record);
+    assert.equal((await reader.read()).done, true);
+    await closing;
+  } finally {
+    abort.abort();
+    await server.close();
+  }
+});
 
 test('graceful shutdown still runs onShutdown when a dispose step throws', async () => {
   const cleanup = new Error('synthetic observability close failure');

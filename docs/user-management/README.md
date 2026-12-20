@@ -1532,15 +1532,15 @@ organisation, false for the rest.
   (Anthropic's `fallbacks`) is charged the `max_tokens` it is sent: its own,
   else the request's, else the ceiling of the deployment the call went to.
   When its client leaves, the gateway requests upstream cancellation. For an
-  operation with reviewed cancellation evidence, a measured median answer
-  speed, and a request signed by the environment credential, the gateway can
-  estimate a cut stream's output from its relayed UTF-8 bytes plus three times
-  AA's median answer tokens per second for the unseen
+  operation with reviewed cancellation evidence, a measured output speed, and
+  a request signed by the environment credential, the gateway can estimate a
+  cut stream's output from its relayed UTF-8 bytes plus four times AA's output
+  tokens per second for the model over the unseen
   interval and the reviewed post-cut stop time, rounded up. The full allowance
   caps the estimate and the relayed bytes set its floor, even above the
   allowance. The interval starts at dispatch when reasoning is hidden or relay
   lag is unknown. Otherwise it starts at the last observed output minus the
-  reviewed relay lag, at the earliest at dispatch. Three times the median is a
+  reviewed relay lag, at the earliest at dispatch. Four times the speed is a
   pricing policy with accepted tail risk. Faster generation, including hidden
   reasoning, can result in a higher provider bill than the estimate. Where the
   evidence, speed or client cancellation is absent, the gateway uses the full

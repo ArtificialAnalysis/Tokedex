@@ -70,8 +70,10 @@ async function send(parsed: ParsedCommand, env: Environment, request: Request, a
   preflightRequest(sent, [connection.token]);
   // Compiled-catalogue writes and previews republish the catalogue, which can take seconds on a large one.
   const publication = method !== 'GET' && path.startsWith('/control/compiled/');
-  // The inventory combines all Groups, routers and deployments in one reply.
-  const inventoryLimits = path === groupInventoryPath ? { responseLimitMiB: 2 } : undefined;
+  // The inventory combines all Groups, routers and deployments in one reply,
+  // so it may be twice the usual size and have twice the nodes to mask.
+  const inventory = path === groupInventoryPath;
+  const inventoryLimits = inventory ? { responseLimitMiB: 2 } : undefined;
   const value = method === 'GET' && !path.includes('?') ? await getJson(connection, path, inventoryLimits)
     : await requestJson(connection, path, { method, mutating: write, ...(publication ? { timeoutMs: 30_000 } : {}),
       ...(body === undefined ? {} : { body }) });
@@ -81,7 +83,7 @@ async function send(parsed: ParsedCommand, env: Environment, request: Request, a
   // Learn aliases from the whole reply, then mask the projection in one pass.
   // The projection copies validated values out of the reply, so learning from
   // it again would visit parts of the catalogue twice against the same limit.
-  const masker = createMasker({ request: sent, response: value }, [connection.token], { requestRoot: sent });
+  const masker = createMasker({ request: sent, response: value }, [connection.token], { requestRoot: sent, ...(inventory ? { maxNodes: 200_000 } : {}) });
   const masked = masker.mask(output);
   if (masker.limit !== null || !record(masked)) {
     if (!write) throw outputMaskLimit();

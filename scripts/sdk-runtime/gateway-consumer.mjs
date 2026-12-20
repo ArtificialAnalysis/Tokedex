@@ -64,11 +64,12 @@ const firstProviderBillingEvidence = ([failure]) =>
   failure?.kind === 'Provider' && hasInsufficientBalance(failure) ? { firstProviderBillingUnavailable: true } : {};
 
 function gatewayConfiguration(command) {
-  const requests = [];
-  // Each provider failure the engine saw, typed (kind, subkind, the client's message): the public
-  // error the gateway answers cannot tell a provider's error event from a stream cut short.
-  const providerFailures = [];
-  let fixtureIndex = 0;
+  // What the command being served sends and sees. Each provider failure the engine saw, typed (kind,
+  // subkind, the client's message): the public error the gateway answers cannot tell a provider's
+  // error event from a stream cut short.
+  const begin = (current) => ({ command: current, requests: [], providerFailures: [], fixtureIndex: 0 });
+  const serving = begin(command);
+  const transport = (url, init) => dispatch(url, init, serving.command, serving.requests, () => serving.fixtureIndex++);
   const credentials = command.credentials ?? {};
   const credentialNames = new Set([
     ...command.authority.deployments.map((deployment) => deployment.credentialResolverRef.reference),
@@ -77,14 +78,14 @@ function gatewayConfiguration(command) {
   const env = { TOKEDEX_VERIFIER_ROOT: 'a'.repeat(64), TOKEDEX_FINGERPRINT_KEY: 'offline-native-differential-fingerprint' };
   const virtual = mintVirtualKey(0, env);
   // A host that exchanges its key for a token (Vertex) calls its token endpoint through the same recorded transport.
-  const authorizers = createRequestAuthorizerRegistry({ kinds: ['static-header', 'aws-sigv4', 'oauth2-jwt-bearer'], fetch: (url, init) => dispatch(url, init, command, requests, () => fixtureIndex++) });
+  const authorizers = createRequestAuthorizerRegistry({ kinds: ['static-header', 'aws-sigv4', 'oauth2-jwt-bearer'], fetch: transport });
   const deps = {
     tenantId: command.authority.tenantId,
     compiled: {
       input: command.authority, composition: getInstalledComposition(),
       ports: {
         continuationStore: createInMemoryContinuationLeaseStore(),
-        fetchImpl: (url, init) => dispatch(url, init, command, requests, () => fixtureIndex++),
+        fetchImpl: transport,
         slotResolver: { resolve: ({ deployment }, slot) => !credentialNames.has(slot.reference)
           && !slot.reference.startsWith('TOKEDEX_')
           && Object.values(deployment.slotResolverRefs ?? {}).some((ref) => ref.reference === slot.reference)
@@ -109,10 +110,10 @@ function gatewayConfiguration(command) {
     bindings: [compiledResponsesBinding(), compiledAnthropicMessagesBinding(), compiledOpenAiChatBinding(), compiledGoogleGenerateContentBinding()],
     authEnv: env,
     logger: () => {},
-    sinks: [{ onError: ({ data }) => { providerFailures.push(data); } }],
+    sinks: [{ onError: ({ data }) => { serving.providerFailures.push(data); } }],
     auth: { server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier('offline-native-differential-master', env) }, virtualKeys: [virtual.entry] },
   };
-  return { deps, requests, providerFailures, apiKey: virtual.token, ownerKey: `virtual:${virtual.entry.keyId}` };
+  return { deps, serve: (next) => Object.assign(serving, begin(next)), requests: serving.requests, apiKey: virtual.token, ownerKey: `virtual:${virtual.entry.keyId}` };
 }
 
 /** Bind an isolated gateway to loopback so remote SDKs exercise their actual HTTP transport. */
@@ -127,7 +128,14 @@ export async function startNativeGateway(command) {
  * With `transport: 'curl'` the gateway serves on loopback and each request is the system curl's.
  */
 export async function consumeGateway(command) {
-  const { deps, requests, providerFailures, apiKey, ownerKey } = gatewayConfiguration(command);
+  const gateway = await openGateway(command);
+  try { return await gateway.consume(command); } finally { await gateway.close(); }
+}
+
+/** A gateway that keeps its state between commands, as one that serves a conversation does. */
+export async function openGateway(command) {
+  const configured = gatewayConfiguration(command);
+  const { deps } = configured;
   let send;
   let close;
   if (command.transport === 'curl') {
@@ -139,6 +147,11 @@ export async function consumeGateway(command) {
     send = (path, init) => app.request(path, init);
     close = () => runtime.close();
   }
+  return { consume: (next) => serveCommand(next, send, configured), close };
+}
+
+async function serveCommand(command, send, { serve, apiKey, ownerKey }) {
+  const { requests, providerFailures } = serve(command);
   try {
     const results = [];
     let previous;
@@ -200,7 +213,5 @@ export async function consumeGateway(command) {
       ...firstProviderBillingEvidence(providerFailures) };
   } catch (error) {
     return { ok: false, harnessError: true, error: { kind: error.kind ?? error.name, message: error.message }, requests };
-  } finally {
-    await close();
   }
 }

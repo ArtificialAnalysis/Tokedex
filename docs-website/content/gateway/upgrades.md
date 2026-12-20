@@ -6,9 +6,9 @@ platforms: [kubernetes, docker, npm]
 
 # Upgrades and migrations
 
-Move the gateway to a new release with its data intact. Take a [complete backup](/gateway/backup-restore) first: an earlier release cannot always read what a later one wrote, and going back after a database migration needs that backup.
+Move the gateway to a new release with its data intact. Keep a complete backup so you can [restore your data](#restore-a-backup) if the earlier release cannot read the migrated store.
 
-Each release ships its own model catalogue, bringing new models, prices and providers. Before replacing the running gateway, the catalogue check compares the new catalogue with your store, read-only, and reports what the new gateway will do at start-up. On Kubernetes and Docker the running gateway keeps serving during the check; with npm, stop it first and back up the entire `~/.tokedex` directory securely.
+Each release ships its own model catalogue, bringing new models, prices and providers. Before replacing the running gateway, the catalogue check compares the new catalogue with your store, read-only, and reports what the new gateway will do at start-up. The gateway can keep serving during the dashboard check. For a manual upgrade, follow the shutdown and backup steps for your installation below.
 
 :::when platform=kubernetes
 
@@ -85,7 +85,18 @@ With several replicas on `compose.self-host.yaml`, keep your `--scale` option on
 
 ### With the CLI on Node
 
-Stop `tdx gateway run` and back up `~/.tokedex`. Use the same account and home directory in a trusted, empty directory outside any project, with a trusted `PATH`. Choose an exact [release](https://github.com/ArtificialAnalysis/Tokedex/releases). Run this in Bash and enter its number without the leading `v` when prompted.
+For a local Node gateway started with the CLI, leave its terminal open. Sign in as the organisation Owner or with the master key. If **Check for updates** is unavailable, follow the manual steps below.
+
+1. Open **Help → Gateway updates → Check for updates**. The launcher contacts the public npm registry, downloads the latest stable gateway if newer and compares the catalogue with your local store.
+2. Review the release notes and model counts. **Upgrade now** appears only when the check confirms the gateway can start without a separate decision. For a conflict or an unavailable check, follow the manual steps below.
+3. Choose **Upgrade now** when you can pause requests. The launcher stops the gateway, repeats the check and copies your local store to a private backup under `~/.tokedex-runtime` before starting the selected release.
+4. Wait for **Reconnected** and choose **Reload dashboard**. Keep the backup path printed in the terminal private. For future starts, use the exact CLI version shown after the upgrade.
+
+The gateway software and model catalogue ship together. A software-only upgrade keeps your catalogue. A release with new models or prices updates both. The launcher leaves your installed CLI in place.
+
+Before upgrading, record the running gateway version and save the [recovery steps](#restore-a-backup) outside the dashboard. The local manual goes offline when the gateway stops.
+
+For a manual upgrade, stop `tdx gateway run` and back up `~/.tokedex`. Use the same account and home directory in a trusted, empty directory outside any project, with a trusted `PATH`. Choose an exact [release](https://github.com/ArtificialAnalysis/Tokedex/releases). Run this in Bash and enter its number without the leading `v` when prompted.
 
 ```bash
 read -r -p 'Release number: ' version
@@ -140,7 +151,19 @@ When migrations are pending, the new gateway applies them before reviewing the c
 
 ## Approve a catalogue change
 
-Read the check output for model, price and router changes, plus any entries the upgrade turns off (run `catalogue preview --json` for the full details). Approve that review using its digest:
+Read the check output for model, price and router changes, plus any entries the upgrade turns off. Run `catalogue preview --json` for the full details.
+
+If the gateway stops at start-up and offers a recovery page, sign in as an Owner using the address in the start-up log.
+
+1. Open **Review upgrade** and expand the affected models, routers and API keys.
+2. Open **Compare models** for each conflicting custom model. Choose **Stop and resolve** to keep the change pending, or **Disable saved model** to let the catalogue take over the model ID. A saved model can also lose its provider.
+3. Check the **Recovery plan** and your complete backup. Choose **Approve and start** only when you accept every change. The gateway saves the previous catalogue and attempts to start.
+
+If the gateway can prepare a review but cannot list the model changes, the impact is unknown. Approve only if you accept that uncertainty.
+
+If you see **Review unavailable**, the gateway recognises the stored catalogue but could not prepare a review. There is nothing to approve. Check your saved settings and choose **Retry review**. This reads the store again without applying changes. If the problem persists or you cannot sign in, [recover the previous installation](#recover-a-failed-upgrade).
+
+When the check produces a review, you can also apply it using its exact digest.
 
 :::when platform=kubernetes
 
@@ -160,13 +183,13 @@ To decline, keep your current release. If the pre-rollout check stopped the upgr
 
 :::when platform=docker,npm
 
-With `gateway run`, read the review and start the new version. If the log offers a recovery page, open the address it prints, sign in as an Owner and choose **Approve and start** only if you accept the changes. The CLI ignores `.env`.
+With `gateway run`, start the selected version and follow the browser steps above. The CLI ignores `.env`.
 
 :::
 
 :::when platform=npm
 
-If the page is unavailable, stop the gateway. In the same [CLI shell](#with-the-cli-on-node), run `gateway_admin catalogue preview --json`. Only if you accept the review, set `digest` to its exact digest and run `gateway_admin catalogue apply --acknowledge "${digest:?}"`. Check again before starting.
+If recovery sign-in is unavailable and the check produced a review, stop the gateway. In the same [CLI shell](#with-the-cli-on-node), run `gateway_admin catalogue preview --json`. Only if you accept the review, set `digest` to its exact digest and run `gateway_admin catalogue apply --acknowledge "${digest:?}"`. Check again before starting.
 
 :::
 
@@ -180,7 +203,7 @@ TOKEDEX_CATALOGUE_ACKNOWLEDGE=<review digest>
 
 The check now exits `0`. A digest never approves any other change, so the variable is safe to leave in `.env`. With `docker run`, pass it with `-e` to both the check and the gateway.
 
-If you started the new release without checking first and it stopped for approval, either set `.env` as above and restart, or (when the log offers the recovery page) open the gateway on its own machine, sign in as an Owner with a password or the master key, and choose **Approve and start**.
+If the new release stops for approval at start-up, you can follow the browser steps above instead.
 
 To decline, stay on your current release. If the check stopped before start-up, nothing changed.
 
@@ -199,6 +222,10 @@ With the CLI, run the previous pinned version. From source, check out your previ
 :::
 
 ## Check the upgraded gateway
+
+Return to the open review and choose **Verify upgrade**. **Reconnected** means the gateway answered ready and reported the selected version with its matching catalogue. Choose **Reload dashboard** to see the running release and any catalogue change report.
+
+If you closed the manual review, open **Help → Gateway updates → Verify gateway** to check the running release. Compare its version with the release you intended to install. For a rollout, check every replica.
 
 :::when platform=kubernetes
 
@@ -238,11 +265,13 @@ gateway_admin catalogue status --json
 
 ## Recover a failed upgrade
 
-How you go back depends on how far the upgrade went:
+If an older gateway detects that a newer release replaced its catalogue, open its local address in a browser. Select your installation and check your records for the exact release that upgraded the store. Use the same settings and storage to run that release, or open **View recovery options** to restore a compatible backup. The page only shows instructions.
+
+How you go back depends on how far the upgrade went.
 
 - **The check stopped the upgrade.** Nothing changed; keep your current release. See [An upgrade stops or fails](/gateway/troubleshooting#an-upgrade-stops-or-fails).
 - **The new release adopted its catalogue and no migration ran.** [Restore the replaced catalogue](/gateway/troubleshooting#go-back-after-an-adopted-upgrade), then start the earlier release.
-- **The new release migrated the database.** [Restore your pre-upgrade backup](/gateway/backup-restore#restore-into-a-clean-place).
+- **The new release migrated the database.** [Restore your pre-upgrade backup](#restore-a-backup).
 
 :::when platform=kubernetes
 
@@ -259,6 +288,83 @@ gateway_admin catalogue restore --backup "${backup:?}" --acknowledge "${catalogu
 ```
 
 For a source checkout, use `node --env-file-if-exists=.env typescript/packages/gateway/dist/cli.js` in place of `gateway_admin`. Then check out the earlier release tag and run `npm install` and `npm start`.
+
+:::
+
+## Restore a backup
+
+:::when platform=kubernetes,docker
+
+Follow [Back up and restore](/gateway/backup-restore#restore-into-a-clean-place) for your installation. For a local Node gateway, select **npm** under **Run with**.
+
+:::
+
+:::when platform=npm
+
+For a managed Node upgrade, use the exact `~/.tokedex-runtime/backup-…/store` path printed by the launcher. This private snapshot includes keys, settings and databases. Restoring it discards later changes from the active store and can reactivate revoked keys and sessions.
+
+1. Block client traffic. Stop the launcher with Ctrl+C, wait for it to exit and stop every other writer to `~/.tokedex`, including automatic restarts.
+2. Confirm the snapshot belongs to this upgrade. Never use `.incomplete`, a catalogue-only backup or a directory chosen by date alone.
+3. Run this in Bash as the original gateway user with the same home directory, without `sudo`. Enter only the directory name starting with `backup-`. The commands copy the whole snapshot into a fresh directory, then move the failed store aside.
+
+```bash
+(
+  set -eu
+  umask 077
+  read -r -p 'Backup directory name: ' name
+  [[ $name =~ ^backup-[a-zA-Z0-9]+$ ]]
+  cache="$HOME/.tokedex-runtime"
+  snapshot="$cache/$name/store"
+  live="$HOME/.tokedex"
+  for dir in "$cache" "$cache/$name" "$snapshot" "$live"; do
+    [[ -d $dir && -O $dir && ! -L $dir ]]
+  done
+  [[ -f $snapshot/events/manifest.json ]]
+  unsafe=$(find "$snapshot" ! -type d ! -type f -print)
+  [[ -z $unsafe ]]
+  work=$(mktemp -d "$HOME/.tokedex-restore.XXXXXX")
+  cp -RP "$snapshot" "$work/restored"
+  find "$work/restored" -type d -exec chmod 700 {} +
+  find "$work/restored" -type f -exec chmod 600 {} +
+  mv "$live" "$work/failed"
+  mv "$work/restored" "$live"
+  printf 'Previous store saved in ~/%s/failed\n' "${work##*/}"
+)
+```
+
+If any step fails, stop. Keep both copies private. If the last move failed, the previous store is in `failed` under the new `~/.tokedex-restore.…` directory. Never start with a missing or partially restored store.
+
+**If there is no backup**, leave the store in place. If the launcher confirms it stopped before switching, restart the original release below. If the newer gateway may have written data, keep a private copy of the stopped store and use the last release that wrote it or recover a compatible full backup. Avoid starting an older release against migrated data.
+
+Start from a trusted empty directory with a trusted `PATH`. Enter the exact gateway version running immediately before the upgrade, without the leading `v`. The matching CLI and gateway must already be cached for this offline start.
+
+```bash
+(
+  set -eu
+  read -r -p 'Original release number: ' original
+  [[ $original =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(preview|alpha|beta|rc)\.[0-9]+)?$ ]]
+  [[ -f "$HOME/.tokedex/events/manifest.json" && -d "$HOME/.tokedex-runtime/$original" ]]
+  env -i HOME="$HOME" PATH="$PATH" npx --offline --ignore-scripts "@tokedex/cli@$original" gateway run
+)
+```
+
+If a package is missing, obtain that exact release before retrying. In another Bash terminal, enter the loopback address printed at start-up without a trailing slash. Use an API key that was active at backup time. Both checks should return `200` without calling a provider or displaying the key.
+
+```bash
+(
+  set +x
+  read -r -p 'Gateway address: ' TOKEDEX_URL
+  [[ $TOKEDEX_URL =~ ^http://127\.0\.0\.1:[0-9]+$ ]] || exit 1
+  curl -q --noproxy '*' -fsS -o /dev/null -w '%{http_code}\n' "$TOKEDEX_URL/readyz" || exit 1
+  unset key
+  read -rs -p 'API key: ' key || exit 1
+  printf '\n'
+  printf 'Authorization: Bearer %s\n' "$key" |
+    curl -q --noproxy '*' -fsS -o /dev/null -w '%{http_code}\n' -H @- "$TOKEDEX_URL/v1/models"
+)
+```
+
+Sign in as an Owner, confirm the original version and review **API keys**, **Workspaces** and **Spend & budgets**. Reapply revocations and access changes before reopening traffic. Keep the snapshot and failed store until you have verified recovery.
 
 :::
 
@@ -291,9 +397,9 @@ After an adopted upgrade, the dashboard shows a **The installed catalogue was up
 
 ## Know when a release is out
 
-The local quickstart disables the daily release check. When enabled, each gateway replica asks GitHub once a day for the newest Tokedex release. When a newer one is out, the dashboard shows organisation Owners and Admins a banner, and its **Help** section names the release for everyone signed in. `tdx doctor` and `tdx auth status` list it under `notices`, and, where `tdx` keeps saved profiles, its other commands print it on stderr at most once a day. The gateway never upgrades itself.
+The local quickstart disables the daily release check. When enabled, each gateway replica asks GitHub once a day for the newest Tokedex release. When a newer one is out, the dashboard shows organisation Owners and Admins a banner, and its **Help** section names the release for everyone signed in. `tdx doctor` and `tdx auth status` list it under `notices`, and, where `tdx` keeps saved profiles, its other commands print it on stderr at most once a day. An update notice leaves your gateway running until you choose to upgrade.
 
-The check reads the latest release from `api.github.com`, then that release's catalogue file from `raw.githubusercontent.com`, to say whether its catalogue change needs a check first. It sends nothing about your gateway: GitHub sees only the replica's address. A gateway built from source doesn't check. Without access to GitHub, the gateway shows nothing and logs one line a day.
+The daily check is optional. Source builds skip it. If GitHub is unreachable, the gateway keeps the last successful result and logs at most once a day. The check reads release information from `api.github.com` and the list of supported catalogues from `raw.githubusercontent.com`. GitHub sees the replica’s address. Your model inventory, API keys and settings stay local.
 
 :::when platform=kubernetes
 
@@ -306,3 +412,13 @@ To turn the check off, add `--set updateCheck.enabled=false` to `helm upgrade`, 
 To turn the check off, set `TOKEDEX_UPDATE_CHECK=off` in the gateway's environment. With Compose, set it in `.env`, then run `docker compose up -d` so the container is recreated with it.
 
 :::
+
+### Review a gateway upgrade
+
+You can review upgrades as an organisation Owner or Admin or with the master key. When there’s no release notice, open **Help → Gateway updates** to see the check status and the upgrade guide.
+
+1. On **Home**, choose **Review upgrade** to compare the running and available versions and open the **Release notes**. **Remind me later** hides the notice for this release in this browser for 24 hours. **Help → Review upgrade** stays available.
+2. For a manual upgrade, choose how you normally start Tokedex. Enter the exact stable release if asked. Read the **Recovery plan**. Copy each command from its step and run it in your terminal. To ask a coding agent, open **Preview prompt** and choose **Copy prompt for your agent**. Nothing is sent automatically.
+3. Check the release against your storage before switching. Only this local comparison can tell you how it affects your models and access.
+
+If the recovery page says your catalogue needs a newer gateway, it offers the same two choices. Use the release that last upgraded your store. If you are unsure which release to run, check the previous installation or use the prompt to help identify it. Keep the same storage and settings.

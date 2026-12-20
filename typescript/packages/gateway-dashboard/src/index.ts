@@ -1,3 +1,4 @@
+export { installationChoices, upgradeInstructions } from './upgrade-instructions.js';
 export type { CodexSearch } from './model-choice.js';
 export { codexSetupControls } from './agent-configs.js';
 export {
@@ -87,3 +88,6 @@ export type {
   UsageScopeSummary,
   UsageWindow,
 } from './observability-dto.js';
+export { recoveryGuides } from './upgrade-instructions.js';
+export { stableGatewayVersion } from './client-kit.js';
+export { readUpgrade, type NodeUpgradeCheck } from './node-upgrade.js';

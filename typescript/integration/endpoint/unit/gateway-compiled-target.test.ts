@@ -13,7 +13,11 @@ import {
 } from "@tokedex/engine";
 import { VERTEX_GENERATE_CONTENT_HOST } from "@tokedex/provider-configuration/vertex-hosts";
 
-import { catalogueSlugs, ASTRA_SLUG, GEMINI_4_SLUGS } from "../matrix/cells.ts";
+import {
+  catalogueSlugs,
+  ASTRA_SLUG,
+  GEMINI_WITNESS_SLUGS,
+} from "../matrix/cells.ts";
 import { ROUTER_SLUGS } from "../matrix/router-coverage.ts";
 import { readAdmissionLog } from "../run/model-group-admissions.ts";
 import { runPreflight } from "../run/preflight.ts";
@@ -133,7 +137,7 @@ test("the compiled gateway target passes the compiled preflight", async () => {
       ...ROUTER_SLUGS,
       "anthropic/claude-haiku-5.5",
       "google/gemini-3.8-flash",
-      ...GEMINI_4_SLUGS,
+      ...GEMINI_WITNESS_SLUGS,
       ASTRA_SLUG,
       "openai/gpt-6-luna",
       "x-ai/grok-4.7",

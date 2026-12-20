@@ -47,6 +47,24 @@ async function noHorizontalOverflow(page) {
   assert.ok(dimensions.document <= dimensions.viewport + 1, `document width ${dimensions.document} fits viewport ${dimensions.viewport}`);
 }
 
+test('a Node upgrade link opens the matching instructions without changing the saved platform', async ({ t }) => {
+  const page = await publicPage(t);
+  const runWith = page.getByRole('radiogroup', { name: 'Run with' });
+  const npm = runWith.getByRole('radio', { name: 'npm', checked: true });
+  await page.goto(new URL('/docs/upgrades/?platform=npm#with-the-cli-on-node', base).href);
+  await npm.waitFor();
+  await page.locator('#with-the-cli-on-node').waitFor();
+  assert.ok(await page.locator('.docs-prose pre').filter({ hasText: 'gateway_admin catalogue check' }).count() > 0);
+  await runWith.getByRole('radio', { name: 'Docker' }).click();
+  await runWith.getByRole('radio', { name: 'Docker', checked: true }).waitFor();
+  await page.goto(new URL('/docs/upgrades/?platform=npm#approve-a-catalogue-change', base).href);
+  await npm.waitFor();
+  await page.locator('#approve-a-catalogue-change').waitFor();
+  assert.equal(await page.locator('.docs-prose pre').filter({ hasText: 'helm upgrade' }).count(), 0);
+  await page.goto(new URL('/docs/upgrades/', base).href);
+  await runWith.getByRole('radio', { name: 'Docker', checked: true }).waitFor();
+});
+
 test('public direct articles retain gateway security headers, local links and heading anchors', async ({ t }) => {
   const page = await publicPage(t);
   const response = await openGuide(page, 'quickstart', 'Gateway quickstart');

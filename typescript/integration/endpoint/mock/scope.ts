@@ -42,6 +42,7 @@ import {
   issuePaths,
   matchesRule,
   refusalOnly,
+  customToolGrammarRefusal,
   customToolRefusal,
   effortValueRefusal,
   explicitToolChoiceRefusal,
@@ -53,9 +54,11 @@ import {
   chatEffortNoneRefusal,
 } from "../matrix/expected-errors.ts";
 import {
+  approximatesCustomTools,
   COPILOT_REASONING_EFFORT,
   copilotEffortUnadmitted,
   copilotEffortUnbound,
+  customToolGrammarUnadmitted,
   customToolUnadmitted,
   sendsCustomTool,
   strictEffortRefusedFirst,
@@ -1124,7 +1127,7 @@ function strictCustomToolDegradations(
       (member) =>
         member.groupId !== first?.groupId &&
         member.capabilities.includes("tools.custom-roundtrip") &&
-        !member.degradationIds.includes("custom-tool-as-string-function") &&
+        !approximatesCustomTools(member.degradationIds) &&
         member.reasoningEffortValues?.includes(COPILOT_REASONING_EFFORT),
     )
   )
@@ -1132,7 +1135,7 @@ function strictCustomToolDegradations(
   const degradationIds = first?.degradationIds ?? [];
   return cell.fidelity === "strict" &&
     sendsCustomTool(cell) &&
-    degradationIds.includes("custom-tool-as-string-function")
+    approximatesCustomTools(degradationIds)
     ? degradationIds
     : [];
 }
@@ -1278,6 +1281,9 @@ function admissionRefusals(
       : []),
     ...(customToolBestEffortOnly(cell, route)
       ? [customToolRefusal(cell, targetKind)]
+      : []),
+    ...(customToolGrammarUnadmitted(cell, route)
+      ? [customToolGrammarRefusal(cell, targetKind)]
       : []),
     ...(customToolUnboundEffortFirst(cell, route)
       ? [unboundEffortRefusal(cell, targetKind)]

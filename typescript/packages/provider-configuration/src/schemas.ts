@@ -330,7 +330,7 @@ export const EndpointVariantSchema = z.strictObject({
 
 export const EndpointVariantsSchema = z.array(EndpointVariantSchema).min(1);
 
-export const MedianAnswerOutputSpeedSchema = z.number().finite().positive();
+export const OutputTokensPerSecondSchema = z.number().finite().positive();
 
 const StreamCancellationTimingSchema = z.strictObject({
   stopBoundMs: z.number().int().nonnegative(),
@@ -975,7 +975,8 @@ export const CompiledDeploymentSchema = z.strictObject({
   modelId: OpaqueIdSchema,
   endpointId: OpaqueIdSchema,
   upstreamModelId: z.string().min(1).max(512),
-  medianAnswerOutputTokensPerSecond: MedianAnswerOutputSpeedSchema.optional(),
+  /** AA's output tokens per second for the model, the highest of its reachable variants; not a measurement of this deployment's host. */
+  outputTokensPerSecond: OutputTokensPerSecondSchema.optional(),
   wireModelId: z.string().min(1).max(512).refine((value) => !/[\u0000-\u001f\u007f]/u.test(value)).optional(),
   modelPathSegments: ModelPathSegmentsSchema.optional(),
   providerTenantId: OpaqueIdSchema,

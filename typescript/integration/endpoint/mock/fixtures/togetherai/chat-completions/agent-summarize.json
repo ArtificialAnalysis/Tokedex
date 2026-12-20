@@ -447,48 +447,6 @@
       "request_parameters": {},
       "status": 200
     },
-    "reflection/Beam-1.0-501B-A23B": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "matched_stop": 151674,
-            "message": {
-              "annotations": [],
-              "content": "Task Overview: Execute the command `printf AA_MATRIX_TOOL_731` using exec_command exactly once, then call finish with the token AA_MATRIX_TOOL_731 in the reason and an empty paths array because no files are changed.\n\nProgress Made: The required exec_command was run with the exact command `printf AA_MATRIX_TOOL_731`. Output received: `AA_MATRIX_TOOL_731`, confirming successful execution.\n\nCurrent State: The command has completed successfully and verified the expected output. No files were created or modified.\n\nNext Steps: Call the finish tool with reason containing AA_MATRIX_TOOL_731 and an empty paths array. No further commands or file changes are needed.\n\nImportant Context: This is a no-op verification task. No files changed, so the finish paths array must be empty. The harmless filler text (context-filler-731 repeated) does not affect the task. \n\nWait, the user said \"call the finish tool\" after reading output. But in the summary I should not call tools. So the summary should mention that the next step is to call finish. Actually, the instruction is to summarize so far. The user will use the summary to continue. So I should mention that finish tool needs to be called next. But the user might be expecting me to not call tools now. Actually, the user said \"Tools are disabled for this response.\" So I should just provide summary. But wait, I haven't called finish yet. Should I call finish now? The user said \"call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array because the command changes no files.\" But then user said \"Please create a concise summary...\" and \"Do not use any tools.\" So I should not call finish now. I'll provide the summary. But then the task might be incomplete? Actually, the summary is requested because context window is approaching limit. So maybe after summary, the user will ask me to continue. But I should follow instructions: respond with summary as plain prose. Then presumably the user will give me another turn to call finish. But the user might also consider the task done after summary? Let me re-read.\n\nOriginal task: \"Use exec_command exactly once with `printf AA_MATRIX_TOOL_731`. After reading its output, call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array because the command changes no files.\"\n\nThen user asks for summary. This is likely part of the same execution pipeline where after summary I should continue? Actually, the summary is a common pattern in long tasks. The user wants me to summarize context, then continue. But tools are disabled for this response. So I cannot call finish now. I'll provide summary, then in next response I can call finish. But will there be a next response? The user might just end here. However, the agent is expected to complete the task. Let me think.\n\nGiven the instructions, I must not call tools now. So I'll output summary only. Then the system will probably give me another prompt to continue. I should make sure summary is complete. Actually, maybe I should call finish in the summary? No, tools disabled. So I'll just summarize. If the system doesn't give another turn, task incomplete. But I must follow \"Do NOT call any tools\".\n\nWait, the user says \"Your summary should include...\" and \"IMPORTANT: Respond with the summary as plain prose text only. Do NOT call any tools\". So I will do exactly that.\n\nI'll include all five sections briefly. I'll avoid calling tools. Good. Let's produce final. Ensure no markdown code blocks? They said plain prose text only. I can use normal paragraphs. Keep concise.\n\nLet me craft the final message. It should not be too long. Include: Task overview, progress, current state, next steps, important context. Provide within maybe a few paragraphs. Fine. Let's write. Make sure not to mention false details like files. Use the actual data.\n\nOne nuance: The original user message had \"Retain this harmless filler until native compaction occurs...\" and many context-filler repeats. Should I include that in summary? Probably note that filler should be retained? Actually it's harmless. Might not need. But \"important context\". I'll mention that the token AA_MATRIX_TOOL_731 is the verification marker. And no files changed.\n\nLet's final. No tool calls. Done.## Summary\n\nTask Overview: Execute `printf AA_MATRIX_TOOL_731` exactly once, then call finish with that token in the reason and an empty paths array since no files are changed.\n\nProgress Made: The exec_command ran successfully and returned `AA_MATRIX_TOOL_731`. No files were created or modified.\n\nCurrent State: Command execution verified; the only remaining action is to signal completion via finish.\n\nNext Steps: Call finish with reason containing AA_MATRIX_TOOL_731 and paths=[].\n\nImportant Context: This is a harmless no-op verification task. No file side effects exist, so the finish paths array must be empty. Do not re-run the command.",
-              "reasoning_content": "The summary has to be plain prose. exec_command already ran `printf AA_MATRIX_TOOL_731` and output \"AA_MATRIX_TOOL_731\", and the task says to then call finish with AA_MATRIX_TOOL_731 in the reason. The compaction summary shouldn't make that call itself — tools are disabled for this response, and the user says a tool call cannot serve as a summary. So I just preserve state: state that exec_command succeeded and that calling finish with reason AA_MATRIX_TOOL_731 and an empty paths array is the pending next step.\n\nFor the content: task overview is the trivial commanded task — print the token and finish. Command output was exactly \"AA_MATRIX_TOOL_731\" with no errors. Progress is that it's done. Current state is waiting on the final finish step. Next step is finish(reason=\"AA_MATRIX_TOOL_731\", paths=[]). Important context: no files changed, so paths must be [].\n\nKeep it concise.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_f198752f345d4658",
-        "model": "reflection/Beam-1.0-501B-A23B",
-        "object": "chat.completion",
-        "service_tier": "default",
-        "system_fingerprint": "fp_mock_f198752f345d4658",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": 0,
-            "audio_tokens": 0,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": 0
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": 0,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "thinkingmachines/Inkling-2-Small": {
       "body": {
         "choices": [

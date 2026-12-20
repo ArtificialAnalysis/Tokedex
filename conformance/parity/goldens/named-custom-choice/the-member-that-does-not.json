@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "named-custom-choice/the-member-that-does-not",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "amazon-bedrock",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "qwen/qwen3-235b-a22b-2507",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call lookup."
+            }
+          ],
+          "tools": [
+            {
+              "type": "custom",
+              "custom": {
+                "name": "lookup"
+              }
+            }
+          ],
+          "tool_choice": {
+            "type": "custom",
+            "custom": {
+              "name": "lookup"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_not_served",
+            "message": "None of the requested providers (amazon-bedrock) can serve this request. Providers that can serve it here: deepinfra.",
+            "type": "invalid_request_error",
+            "param": "x-tokedex-provider",
+            "providers": [
+              "deepinfra"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "message": "None of the requested providers (amazon-bedrock) can serve this request. Providers that can serve it here: deepinfra.",
+      "type": "invalid_request_error",
+      "param": "x-tokedex-provider",
+      "providers": [
+        "deepinfra"
+      ]
+    }
+  },
+  "caseDigest": "c8974908b14b042acc5875d90a2853137d43e94b2d464f6881a7ccf066b2ca03"
+}

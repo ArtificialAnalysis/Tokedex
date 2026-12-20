@@ -359,7 +359,7 @@ describe('router preview', () => {
     const { revision: _revision, contentDigest: _digest, ...tenant } = authoring.tenantConfiguration as TenantConfiguration;
     const { revision: _registryRevision, contentDigest: _registryDigest, ...registry } = authoring.projectionContractRegistry as ProjectionContractRegistrySnapshot;
     const chat = registry.contracts.find((contract) => contract.clientDialectId === CHAT)!;
-    const alternate = { ...chat, projectionContractId: 'gateway.openai-chat.custom.v5', trustedImplementationId: 'projection.gateway.openai-chat.custom.v5' };
+    const alternate = { ...chat, projectionContractId: 'gateway.openai-chat.strict.v5', trustedImplementationId: 'projection.gateway.openai-chat.strict.v5' };
     const projectionContractRegistry = sealArtifact('projection-contract-registry-snapshot.v1', { ...registry, contracts: [...registry.contracts, alternate] });
     const tenantConfiguration = sealArtifact('tenant-configuration.v1', { ...tenant, deploymentGroups: tenant.deploymentGroups.map((group) => group.groupId !== ANTHROPIC_CHAT ? group : {
       ...group, projectionContractRef: { projectionContractId: alternate.projectionContractId, projectionContractVersion: alternate.projectionContractVersion },

@@ -10,6 +10,8 @@ const nestedLinkValue = /([?&#])([^=?&#\s]+)=([^&#?\s"'<>]*)/gu;
 const assignment = /(?<![a-z0-9_-])((['"]?)([a-z_][a-z0-9_-]*)\2\s*[:=]\s*)(?:"((?:\\.|[^"\\])*)"|'([^']*)'|([^\s,;&#"'<>}]+))/giu;
 const credentialValue = /tokedex_[a-zA-Z0-9]+_[a-zA-Z0-9_-]+|\b[Bb][Ee][Aa][Rr][Ee][Rr]\s+([a-zA-Z0-9._~+/-]+=*)/gu;
 const maxDepth = 32;
+/** The nodes a masker visits by default: enough for a 1 MiB reply. */
+const defaultMaxNodes = 100_000;
 const responseAliasMinLength = 8;
 // Response strings whose grammar cannot carry a credential: a time in RFC 3339 syntax to at most nanoseconds that
 // Date.parse accepts (which rolls an impossible day such as 02-30 over rather than refusing it), or a gateway
@@ -231,6 +233,8 @@ export interface Masker {
  */
 export function createMasker(collectFrom: unknown, knownSecrets: readonly string[] = [],
   options: { knownOnly?: boolean; requestRoot?: Record<string, unknown>; onLimit?: (kind: MaskLimit) => void;
+    /** A larger node limit, for a read the CLI allows a larger reply. The work budget still applies. */
+    maxNodes?: number;
     publicLinks?: { readonly [kind in LinkContract]?: readonly string[] };
     exposure?: { readonly mode: 'counted' | 'printed'; readonly bodies: Map<string, { readonly limit: number; readonly shown: Uint8Array }> } } = {}): Masker {
   const secrets = new Set(knownSecrets.filter((secret) => secret.length > 0));
@@ -271,7 +275,7 @@ export function createMasker(collectFrom: unknown, knownSecrets: readonly string
   const collect = (node: unknown, depth: number, sensitive = false, requestAlias = false): void => {
     const fromRequest = requestAlias || (options.requestRoot !== undefined && node === options.requestRoot);
     if (depth > maxDepth) exceeded ??= 'depth';
-    if (++nodes > 100_000) exceeded ??= 'nodes';
+    if (++nodes > (options.maxNodes ?? defaultMaxNodes)) exceeded ??= 'nodes';
     if (exceeded) return;
     if (typeof node === 'string') {
       // CLI provenance contains public labels such as credential: profile.

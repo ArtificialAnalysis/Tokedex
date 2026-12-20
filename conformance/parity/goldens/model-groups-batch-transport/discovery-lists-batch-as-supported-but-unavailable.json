@@ -112,15 +112,16 @@
               "client_dialect_id": "openai.chat-completions",
               "native_batch": [
                 {
-                  "operation": "messages",
-                  "status": "supported",
-                  "available": true
+                  "operation": "chat.completions",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
                 }
               ],
               "context_window": 1000000,
               "max_input_tokens": 1000000,
               "provider_ids": [
-                "anthropic"
+                "alibaba"
               ]
             },
             {
@@ -289,9 +290,10 @@
               "client_dialect_id": "openai.chat-completions",
               "native_batch": [
                 {
-                  "operation": "messages",
-                  "status": "supported",
-                  "available": true
+                  "operation": "chat.completions",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
                 },
                 {
                   "operation": "responses",
@@ -303,7 +305,7 @@
               "context_window": 400000,
               "max_input_tokens": 400000,
               "provider_ids": [
-                "anthropic",
+                "alibaba",
                 "openai"
               ]
             },
@@ -663,9 +665,10 @@
               "available": true,
               "native_batch": [
                 {
-                  "operation": "messages",
-                  "status": "supported",
-                  "available": true
+                  "operation": "chat.completions",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
                 }
               ],
               "context_window": 1000000,
@@ -822,9 +825,10 @@
               "available": true,
               "native_batch": [
                 {
-                  "operation": "messages",
-                  "status": "supported",
-                  "available": true
+                  "operation": "chat.completions",
+                  "status": "unsupported",
+                  "available": false,
+                  "unavailableReason": "unsupported"
                 },
                 {
                   "operation": "responses",
@@ -1188,15 +1192,16 @@
         "max_input_tokens": 1000000,
         "native_batch": [
           {
-            "available": true,
-            "operation": "messages",
-            "status": "supported"
+            "available": false,
+            "operation": "chat.completions",
+            "status": "unsupported",
+            "unavailableReason": "unsupported"
           }
         ],
         "object": "model",
         "owned_by": "tokedex",
         "provider_ids": [
-          "anthropic"
+          "alibaba"
         ]
       },
       {
@@ -1365,9 +1370,10 @@
         "max_input_tokens": 400000,
         "native_batch": [
           {
-            "available": true,
-            "operation": "messages",
-            "status": "supported"
+            "available": false,
+            "operation": "chat.completions",
+            "status": "unsupported",
+            "unavailableReason": "unsupported"
           },
           {
             "available": false,
@@ -1379,7 +1385,7 @@
         "object": "model",
         "owned_by": "tokedex",
         "provider_ids": [
-          "anthropic",
+          "alibaba",
           "openai"
         ]
       },

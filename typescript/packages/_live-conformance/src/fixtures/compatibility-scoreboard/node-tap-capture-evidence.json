@@ -180,42 +180,6 @@
     "runnerId": "post-sdk-gateway-artifacts.v1"
   },
   {
-    "evidenceId": "post-sdk-gateway-artifacts.v1:node:openai-chat-claude-haiku-5-5.buffered",
-    "source": {
-      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "tree": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "reviewedSourceDigest": "sha256:008a0e591109add5fa882641bf79d210fa62e4a22d250de331d8b574fea18840",
-      "compiledConfigurationRevision": "sha256:1bd5258991f32e2973e7af30bd91155a4fe063c32c9f013dc2248e15bd57c0c7",
-      "compiledConfigurationDigest": "sha256:2acf18df48fd08d9c59bfe0ab4b2a8ec3c16fa9f24acdfd57a0d7807c41a7fad"
-    },
-    "dialect": "openai.chat-completions",
-    "providerFamily": "anthropic",
-    "modelId": "aa-release:claude-haiku-5-5",
-    "feature": "text",
-    "runtime": "node",
-    "kind": "offline",
-    "result": "passed",
-    "runnerId": "post-sdk-gateway-artifacts.v1"
-  },
-  {
-    "evidenceId": "post-sdk-gateway-artifacts.v1:node:openai-chat-claude-haiku-5-5.streamed",
-    "source": {
-      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "tree": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "reviewedSourceDigest": "sha256:008a0e591109add5fa882641bf79d210fa62e4a22d250de331d8b574fea18840",
-      "compiledConfigurationRevision": "sha256:1bd5258991f32e2973e7af30bd91155a4fe063c32c9f013dc2248e15bd57c0c7",
-      "compiledConfigurationDigest": "sha256:2acf18df48fd08d9c59bfe0ab4b2a8ec3c16fa9f24acdfd57a0d7807c41a7fad"
-    },
-    "dialect": "openai.chat-completions",
-    "providerFamily": "anthropic",
-    "modelId": "aa-release:claude-haiku-5-5",
-    "feature": "stream",
-    "runtime": "node",
-    "kind": "offline",
-    "result": "passed",
-    "runnerId": "post-sdk-gateway-artifacts.v1"
-  },
-  {
     "evidenceId": "post-sdk-gateway-artifacts.v1:node:openai-chat-gpt-5-3-codex.buffered",
     "source": {
       "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",

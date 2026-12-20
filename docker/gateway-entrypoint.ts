@@ -12,7 +12,7 @@ import { computeMasterKeyVerifier, verifyMasterKey } from '../typescript/package
 import { loadDashboardAssets } from '../typescript/packages/gateway/src/runtime/dashboard.js';
 import { startStandaloneServer } from '../typescript/packages/gateway/src/runtime/standalone.js';
 import { readCatalogueAtBoot } from '../typescript/packages/gateway/src/runtime/catalogue-recovery.js';
-import { serveCatalogueRecovery, withRecoverySignIn } from '../typescript/packages/gateway/src/runtime/catalogue-approval.js';
+import { serveCatalogueRecovery } from '../typescript/packages/gateway/src/runtime/catalogue-approval.js';
 import { readCatalogueKeyScopes } from '../typescript/packages/gateway/src/config/catalogue-key-scopes.js';
 import { createInstalledCompiledGatewayAuthority } from '../typescript/packages/gateway/src/compiled/installed-authority.js';
 import { initializeAdminState, assertAdminStateInitialized } from '../typescript/packages/gateway/src/compiled/admin-lifecycle.js';
@@ -83,12 +83,10 @@ async function main(): Promise<void> {
     const style = process.stderr.isTTY ? resolveTerminalStyle({ stdout: process.stdout, env: CONTAINER_ENV }, homedir()) : undefined;
     const show = (text: string) => console.error(style === undefined ? text : formatCatalogueRecovery(style, text));
     // A listener that cannot start still leaves the review in the log.
-    const { listener, restart } = await serveCatalogueRecovery({ port, error, masterKeyVerifier, backends, env: CONTAINER_ENV, host: BIND_HOST,
+    const { listener, restart, message, notice } = await serveCatalogueRecovery({ port, error, masterKeyVerifier, backends, env: CONTAINER_ENV, host: BIND_HOST,
       openCoordinator: () => createControlCoordinatorFromEnv(CONTAINER_ENV, store.location, coordinatorBackendOf(backends)), warn: (line) => console.warn(`gateway: ${line}`) }).catch((failure: unknown) => { show(error.message); throw failure; });
     checkPublishedPort(listener.port);
-    // The browser path only once the listener serves it: a schema the sign-in would migrate turns it off.
-    show(restart === undefined ? error.message : withRecoverySignIn(error.message, port, CONTAINER_ENV));
-    const notice = 'catalogue recovery listener is live; repair the catalogue using the command above, then restart. Readiness and inference remain unavailable.';
+    show(message);
     console.warn(style === undefined ? `gateway: ${notice}` : formatWarning(style, notice));
     if (restart === undefined) return;
     // Approved in the browser: startup carries on in this process and adopts the approved catalogue. An exit would

@@ -36,6 +36,7 @@ import { mkdirSync } from 'node:fs';
 import { test as playwrightTest } from './node-test-context.mjs';
 import { chromium } from 'playwright';
 import { ROUTER_PREFIX } from '../dist/model-choice.js';
+import { syntheticCatalogueReport } from '../src/catalogue-report.fixtures.ts';
 import { detectUserManagement, openPage, signInWithKey, signInWithPassword } from './user-management-harness.mjs';
 import { assertReadOnlyUserDrawer } from './read-only-user-drawer.mjs';
 
@@ -416,8 +417,16 @@ test('the quick start makes a developer in two workspaces their key in the one c
   await page.waitForURL((url) => url.searchParams.get('ws') === beta);
   await page.getByRole('button', { name: 'Workspace: Beta', exact: true }).waitFor();
   const minted = await callOfClick(page, '/control/v1/inference-keys', () => createKey.click());
-  assert.deepEqual([minted.status, minted.sent.owner, minted.sent.tags], [201, { kind: 'personal', userId: people.twoPlaces, workspaceId: beta }, ['quick-start']], JSON.stringify(minted.reply));
+  assert.deepEqual([minted.status, minted.sent.owner, minted.sent.tags], [201, { kind: 'personal', userId: people.twoPlaces, workspaceId: beta }, ['quick-start']]);
   await card.locator('.quick-start-command pre').waitFor();
+  await card.getByRole('button', { name: 'Show key' }).click();
+  assert.ok((await card.locator('.quick-start-command pre').textContent()).includes(minted.reply.token));
+  await trigger.click();
+  await menu.getByRole('menuitemradio').filter({ has: page.locator('.scope-item-name').getByText('Atlas', { exact: true }) }).click();
+  await page.getByRole('button', { name: 'Workspace: Atlas', exact: true }).waitFor();
+  await card.getByRole('button', { name: 'Copy template' }).waitFor();
+  assert.ok(!(await card.textContent()).includes(minted.reply.token));
+  assert.equal(await card.getByRole('button', { name: 'Show key' }).count(), 0);
 });
 
 test('a member with no role in a workspace, and someone with no org role, are offered no access token', async ({ t }) => {
@@ -561,37 +570,182 @@ test('a member with no role in a workspace opens the Playground from the sidebar
   assert.deepEqual(mints, [], 'no playground key is made: there is no workspace to make it in');
 });
 
-/** The gateway's release read as it is once its daily check finds a newer release; the test gateway never asks GitHub. */
+test('catalogue reports follow refreshed grants even when an old read completes late', async ({ t }) => {
+  const page = await openPage(t, browser, base);
+  const reason = 'A saved key loses access to a model.';
+  const reports = { reports: [{ ...syntheticCatalogueReport, verdict: 'review', reasons: [reason] }] };
+  const path = '/control/catalogue/reports';
+  await page.route('**' + path, (route) => route.fulfill({ json: reports }));
+  await signInWithPassword(page, base, ORG_ADMIN.email, ORG_ADMIN.password);
+  const banner = page.getByRole('status', { name: 'Catalogue updated' });
+  await banner.getByText('Review catalogue changes', { exact: true }).click();
+  await banner.getByText(reason).waitFor();
+
+  // A normal demotion retains catalogue.read. Also exercise a context with no read grant.
+  const admin = await (await page.request.get(base + '/control/v1/me')).json();
+  const refresh = async (permissions) => {
+    const me = permissions === null ? admin : { ...admin, permissions, installPermissions: permissions, grants: [] };
+    await page.route('**/control/v1/me', (route) => route.fulfill({ json: me }), { times: 1 });
+    const reread = responseTo(page, '/control/v1/me');
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await reread;
+  };
+  await refresh(['catalogue.read']);
+  await banner.getByText('An administrator can acknowledge these changes.').waitFor();
+  assert.equal(await banner.getByText(reason).count(), 0);
+  await refresh([]);
+  await banner.waitFor({ state: 'detached' });
+
+  const late = Promise.withResolvers();
+  await page.route('**' + path, (route) => late.resolve(route), { times: 1 });
+  await refresh(null);
+  const pending = await late.promise;
+  const updates = page.getByRole('button', { name: 'Gateway updates', exact: true });
+  await updates.waitFor();
+  await refresh([]);
+  await updates.waitFor({ state: 'detached' });
+  const reply = responseTo(page, path);
+  await pending.fulfill({ json: reports });
+  await (await reply).finished();
+  await page.waitForLoadState('networkidle');
+  assert.equal(await banner.count(), 0, 'a late report cannot reappear after permission loss');
+});
+
+/** Only the release versions/check are synthetic. Preserve the running gateway's authentication, catalogue and readiness. */
 async function newerRelease(page) {
-  await page.route('**/control/v1/release', async (route) => {
-    const reply = await route.fetch();
+  const release = { running: '0.4.1', available: '0.5.0' };
+  await page.route(/\/control\/v1\/release(?:\?verify=1)?$/u, async (route) => {
+    // Each intercepted read crosses a real gateway connection, including after a reload.
+    const reply = await route.fetch({ headers: { ...await route.request().allHeaders(), connection: 'close' } });
+    if (!reply.ok()) return route.fulfill({ response: reply });
     const body = await reply.json();
-    await route.fulfill({ response: reply, json: { ...body, version: '0.4.1', update: {
-      state: 'available', latest: '0.5.0', url: 'https://github.com/ArtificialAnalysis/Tokedex/releases/tag/v0.5.0', checkedAt: Date.now(), catalogue: 'check',
-    } } });
+    const { running, available } = release;
+    const update = available === null
+      ? { state: 'off', latest: null, url: null, checkedAt: null, catalogue: null }
+      : { state: 'available', latest: available, url: `https://github.com/ArtificialAnalysis/Tokedex/releases/tag/v${available}`, checkedAt: Date.now(), catalogue: 'check' };
+    await route.fulfill({ response: reply, json: { ...body, version: running, update } });
   });
+  return release;
 }
 
 test('a newer Tokedex release is shown to an organisation Admin until they dismiss it, and never to a member', async ({ t }) => {
   const admin = await openPage(t, browser, base);
-  await newerRelease(admin);
+  const release = await newerRelease(admin);
   await signInWithPassword(admin, base, ORG_ADMIN.email, ORG_ADMIN.password);
-  const banner = admin.getByRole('status').filter({ hasText: 'Tokedex 0.5.0 is available.' });
+  // An onboarded admin avoids Home's first-key preview during the upgrade checks.
+  const { status, body: { id } } = await asPage(admin, 'POST', '/control/v1/inference-keys', {
+    name: 'Quick start', tags: ['quick-start'], allowedModels: null, expiresIn: '30d',
+    owner: { kind: 'personal', userId: people.orgAdmin, workspaceId: 'ws_default' },
+  });
+  assert.equal(status, 201);
+  assert.ok(typeof id === 'string' && id.length > 0);
+  t.after(async () => { await control('POST', `/control/v1/inference-keys/${id}/revoke`, { reason: 'operator' }); });
+  await admin.reload();
+  const banner = admin.getByRole('region', { name: 'Gateway update' });
   await banner.waitFor();
-  assert.equal(await banner.innerText(), 'Tokedex 0.5.0 is available. This gateway runs 0.4.1. Its catalogue change needs a check before you upgrade. Release notes · How to upgrade\nDismiss');
-  assert.equal(await banner.getByRole('link', { name: 'Release notes', exact: true }).getAttribute('href'), 'https://github.com/ArtificialAnalysis/Tokedex/releases/tag/v0.5.0');
+  const notice = await banner.getByRole('status').innerText();
+  assert.match(notice, /A new version of Tokedex is available/u);
+  assert.ok(notice.includes('Gateway 0.4.1 → 0.5.0'));
+  assert.ok(notice.includes('Check the catalogue before upgrading.'));
+  assert.ok(notice.includes('Model impact unknown.'));
   await shot(admin, 'roles-update-banner');
-  await banner.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  const review = admin.getByRole('dialog', { name: 'Review upgrade' });
+  const requestChanges = [];
+  const probes = [];
+  admin.on('request', (request) => {
+    const { pathname, search } = new URL(request.url());
+    if (pathname === '/readyz' || (pathname === '/control/v1/release' && search)) probes.push(pathname + search);
+    if (request.method() !== 'GET' && /^\/(control|recovery)\//u.test(new URL(request.url()).pathname)) requestChanges.push(request.method());
+  });
+  await banner.getByRole('button', { name: 'Review upgrade' }).click();
+  await review.waitFor();
+  assert.equal(await review.getByRole('link', { name: 'Release notes', exact: true }).getAttribute('href'), 'https://github.com/ArtificialAnalysis/Tokedex/releases/tag/v0.5.0');
+  assert.equal(await review.getByRole('link', { name: 'Upgrade guide', exact: true }).getAttribute('href'), '/docs/upgrades/');
+  assert.equal(await review.getByRole('combobox').inputValue(), '', 'no guessed installation');
+  assert.equal(await review.getByRole('button', { name: /Upgrade now|Schedule upgrade|Acknowledge changes/u }).count(), 0);
+  await review.getByText('Recovery plan', { exact: true }).click();
+  await review.getByRole('link', { name: 'Backup and restore' }).waitFor();
+  await shot(admin, 'roles-upgrade-review');
+  await review.getByRole('button', { name: 'Cancel' }).click();
+  await review.waitFor({ state: 'detached' });
+  await banner.getByRole('button', { name: 'Remind me later', exact: true }).click();
+  await banner.waitFor({ state: 'detached' });
   await admin.reload();
   await admin.locator('.sb-release').filter({ hasText: '0.5.0 available' }).waitFor({ state: 'attached' });
-  assert.equal(await admin.getByText('Tokedex 0.5.0 is available.').count(), 0, 'dismissed for this release');
+  assert.equal(await banner.count(), 0, 'dismissed for this release');
+  await admin.getByRole('navigation', { name: 'Help' }).getByRole('button', { name: 'Review upgrade' }).click();
+  await review.getByRole('combobox').selectOption({ label: 'Terminal (npx)' });
+  await review.getByRole('button', { name: 'Copy check command', exact: true }).waitFor();
+  await review.getByRole('button', { name: 'Copy start command', exact: true }).waitFor();
+  await review.getByRole('combobox').selectOption({ label: 'Docker (docker run)' });
+  await review.getByRole('button', { name: 'Copy download command', exact: true }).waitFor();
+  await review.locator('.upgrade-steps').getByText(/persistent volume/u).waitFor();
+  const prompt = review.getByRole('button', { name: 'Copy prompt for your agent', exact: true });
+  const tooltip = review.getByRole('tooltip');
+  await prompt.focus();
+  await tooltip.waitFor();
+  const focusedPrompt = await tooltip.innerText();
+  assert.match(focusedPrompt, /docker pull tokedex\/gateway:0\.5\.0/u);
+  await admin.keyboard.press('Tab');
+  await tooltip.waitFor({ state: 'hidden' });
+  await prompt.hover();
+  await tooltip.waitFor();
+  // The scrollable preview can cover the download button. Leave it via the dialog header.
+  await tooltip.hover();
+  assert.equal(await tooltip.innerText(), focusedPrompt);
+  await review.getByRole('heading', { name: 'Review upgrade', exact: true }).hover();
+  await tooltip.waitFor({ state: 'hidden' });
+  await review.getByRole('button', { name: 'Copy download command', exact: true }).hover();
+  await tooltip.waitFor({ state: 'hidden' });
+  // A tall viewport lets the centred dialog move if blur collapses the preview mid-click.
+  const originalViewport = admin.viewportSize();
+  assert.ok(originalViewport);
+  await admin.setViewportSize({ width: 1650, height: 1280 });
+  await prompt.focus();
+  await tooltip.waitFor();
+  await review.getByRole('button', { name: 'Preview prompt', exact: true }).click();
+  assert.equal(await review.getByRole('button', { name: 'Hide prompt', exact: true }).getAttribute('aria-expanded'), 'true');
+  await tooltip.waitFor();
+  assert.equal(await tooltip.innerText(), focusedPrompt);
+  await review.getByRole('button', { name: 'Hide prompt', exact: true }).click();
+  await admin.setViewportSize(originalViewport);
+  await review.getByRole('button', { name: 'Verify upgrade' }).click();
+  await review.getByText(/hasn’t reported 0\.5\.0/u).waitFor();
+  release.running = release.available;
+  release.available = null;
+  await review.getByRole('button', { name: 'Verify upgrade' }).click();
+  await review.getByText('Reconnected.', { exact: true }).waitFor();
+  assert.deepEqual(probes, ['/control/v1/release?verify=1', '/control/v1/release?verify=1'], 'each verification asks one replica for both release and health');
+  await shot(admin, 'roles-upgrade-verified');
+  await review.getByRole('button', { name: 'Reload dashboard' }).click();
+  await admin.locator('.sb-release').filter({ hasText: 'update check off' }).waitFor({ state: 'attached' });
+  await admin.getByRole('button', { name: 'Gateway updates', exact: true }).click();
+  const guide = admin.getByRole('dialog', { name: 'Gateway updates' });
+  await guide.getByText(/Background checks are off/u).waitFor();
+  assert.equal(await guide.getByRole('button', { name: 'Verify upgrade' }).count(), 0);
+  await guide.getByRole('button', { name: 'Verify gateway' }).click();
+  await guide.getByText('Gateway ready.', { exact: true }).waitFor();
+  await shot(admin, 'roles-upgrade-off');
+  await admin.keyboard.press('Escape');
+  await guide.waitFor({ state: 'detached' });
+  release.available = '0.6.0';
+  await admin.reload();
+  await banner.getByText('Gateway 0.5.0 → 0.6.0').waitFor();
+  await admin.setViewportSize({ width: 390, height: 844 });
+  await banner.getByRole('button', { name: 'Review upgrade' }).click();
+  await review.getByRole('combobox').selectOption({ label: 'Docker Compose' });
+  await review.locator('.upgrade-steps').getByText(/one-off gateway service/u).waitFor();
+  assert.equal(await review.evaluate((element) => element.scrollWidth <= element.clientWidth && element.getBoundingClientRect().width <= window.innerWidth), true);
+  await shot(admin, 'roles-upgrade-mobile');
+  assert.deepEqual(requestChanges, [], 'review, reminders and verification do not write to the gateway');
 
   const member = await openPage(t, browser, base);
   await newerRelease(member);
   await signInWithPassword(member, base, MEMBER.email, MEMBER.password);
-  // Help names the newer release to everyone signed in; the banner is for those who can upgrade.
+  // Help names the newer release to everyone signed in. Only administrators can review it.
   await member.locator('.sb-release').filter({ hasText: '0.5.0 available' }).waitFor({ state: 'attached' });
-  assert.equal(await member.getByText('Tokedex 0.5.0 is available.').count(), 0, 'a member cannot upgrade the gateway');
+  assert.equal(await member.getByText('A new version of Tokedex is available').count(), 0, 'a member cannot upgrade the gateway');
+  assert.equal(await member.getByRole('button', { name: /Review upgrade|Gateway updates/u }).count(), 0);
 });
 
 /** Text matched literally inside a regular expression. */

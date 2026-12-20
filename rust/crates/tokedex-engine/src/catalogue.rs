@@ -349,7 +349,7 @@ pub(crate) fn group_fidelity(
 }
 
 /// The request feature each classified Chat control honours, by capability.
-pub(crate) const CHAT_CONTROL_SEMANTIC_FEATURES: [(&str, &str); 5] = [
+const CHAT_CONTROL_SEMANTIC_FEATURES: [(&str, &str); 5] = [
     (
         "tools.named-function-choice",
         "operational.named-tool-choice",
@@ -368,27 +368,6 @@ pub(crate) const CHAT_CONTROL_SEMANTIC_FEATURES: [(&str, &str); 5] = [
 pub(crate) fn exact_chat_controls(
     catalogue: &Catalogue,
     bindings: &Value,
-) -> Vec<(&'static str, &'static str)> {
-    chat_controls_where(catalogue, bindings, |values| *values == json!(["EXACT"]))
-}
-
-/// The classified Chat controls `bindings` admit honouring exactly, as
-/// (capability, semantic feature) pairs: a binding whose domain holds EXACT.
-pub(crate) fn honoured_chat_controls(
-    catalogue: &Catalogue,
-    bindings: &Value,
-) -> Vec<(&'static str, &'static str)> {
-    chat_controls_where(catalogue, bindings, |values| {
-        values
-            .as_array()
-            .is_some_and(|values| values.iter().any(|value| value == "EXACT"))
-    })
-}
-
-fn chat_controls_where(
-    catalogue: &Catalogue,
-    bindings: &Value,
-    admits: impl Fn(&Value) -> bool,
 ) -> Vec<(&'static str, &'static str)> {
     let registry = &catalogue.registries()["behaviorContract"];
     let rows = |key: &str| registry[key].as_array().into_iter().flatten();
@@ -415,7 +394,7 @@ fn chat_controls_where(
                     domain["parameterDomainId"]
                         == binding["parameterBindings"][0]["parameterDomainId"]
                         && domain["domain"]["kind"] == "enum"
-                        && admits(&domain["domain"]["values"])
+                        && domain["domain"]["values"] == json!(["EXACT"])
                 })
         })
         .map(|(capability, _)| capability)
@@ -439,10 +418,13 @@ const CLASSIFIED_RESPONSES_CONTROLS: [&str; 5] = [
     "responses.output.json-schema",
 ];
 
-/// A Responses route holds classified controls to its bindings only if it binds one.
+/// Whether a route holds callers' classified controls to its own bindings, as
+/// the installed adapters decide: every Chat Completions route, and a Responses
+/// route only if it binds one. Any other route takes a control on its own wire.
 pub(crate) fn holds_classified_controls(operation: &Value) -> bool {
-    operation["providerDialectId"] != "openai.responses"
-        || operation["effectiveBehaviorBindings"]
+    match operation["providerDialectId"].as_str() {
+        Some("openai.chat-completions") => true,
+        Some("openai.responses") => operation["effectiveBehaviorBindings"]
             .as_array()
             .into_iter()
             .flatten()
@@ -450,7 +432,110 @@ pub(crate) fn holds_classified_controls(operation: &Value) -> bool {
                 CLASSIFIED_RESPONSES_CONTROLS
                     .iter()
                     .any(|control| binding["behaviorContractId"] == *control)
+            }),
+        _ => false,
+    }
+}
+
+/// Why a member cannot promise to honour a classified control exactly.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ControlShortfall {
+    /// The member, or its Group, binds no reviewed authority for the control.
+    Missing,
+    /// The member honours the control only with a reviewed loss.
+    LossRequired,
+}
+
+/// Why a member's bindings of the classified control `capability`, paired
+/// with its Group's (`ceiling`), cannot promise to honour it exactly; none
+/// when they can. Each binding keeps only the parameters both sides bind.
+pub(crate) fn control_shortfalls(
+    catalogue: &Catalogue,
+    capability: &str,
+    ceiling: &[Value],
+    member: &[Value],
+) -> Result<Vec<ControlShortfall>, crate::error::EngineError> {
+    let compiled = catalogue.compiled();
+    let definitions = |key: &str| compiled[key].as_array().map_or(&[][..], Vec::as_slice);
+    let controls = |binding: &&Value| {
+        definitions("behaviorContractDefinitions")
+            .iter()
+            .any(|definition| {
+                definition["behaviorContractId"] == binding["behaviorContractId"]
+                    && definition["capabilityId"] == capability
             })
+    };
+    let parameters = |binding: &Value| -> Vec<Value> {
+        binding["parameterBindings"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+    };
+    let selected: Vec<Vec<Value>> = member
+        .iter()
+        .filter_map(|binding| {
+            let restriction = ceiling
+                .iter()
+                .filter(controls)
+                .find(|entry| entry["behaviorContractId"] == binding["behaviorContractId"])?;
+            let (own, theirs) = (parameters(binding), parameters(restriction));
+            let shared = |parameter: &Value| {
+                [&own, &theirs].iter().all(|side| {
+                    side.iter()
+                        .any(|entry| entry["parameterId"] == parameter["parameterId"])
+                })
+            };
+            let mut paired: Vec<Value> = Vec::new();
+            for parameter in own
+                .iter()
+                .chain(&theirs)
+                .filter(|parameter| shared(parameter))
+            {
+                if !paired.iter().any(|entry| {
+                    entry["parameterId"] == parameter["parameterId"]
+                        && entry["parameterDomainId"] == parameter["parameterDomainId"]
+                }) {
+                    paired.push(parameter.clone());
+                }
+            }
+            Some(paired)
+        })
+        .collect();
+    if selected.is_empty() {
+        return Ok(vec![ControlShortfall::Missing]);
+    }
+    let honoring = |parameters: &&Vec<Value>| {
+        parameters
+            .iter()
+            .any(|parameter| parameter["parameterId"] == "control.honoring")
+    };
+    let exercised: Vec<&Vec<Value>> = selected.iter().filter(honoring).collect();
+    let mut shortfalls = Vec::new();
+    if exercised.is_empty() {
+        shortfalls.push(ControlShortfall::Missing);
+    }
+    let checked = if exercised.is_empty() {
+        selected.iter().collect()
+    } else {
+        exercised
+    };
+    for parameter in checked.into_iter().flatten() {
+        let domain = definitions("parameterDomainDefinitions")
+            .iter()
+            .find(|domain| domain["parameterDomainId"] == parameter["parameterDomainId"])
+            .filter(|domain| domain["parameterId"] == parameter["parameterId"])
+            .ok_or_else(|| crate::error::config("Invalid classified control authority"))?;
+        if parameter["parameterId"] == "control.honoring"
+            && !(domain["domain"]["kind"] == "enum"
+                && domain["domain"]["values"]
+                    .as_array()
+                    .is_some_and(|values| values.iter().any(|value| value == "EXACT")))
+            && !shortfalls.contains(&ControlShortfall::LossRequired)
+        {
+            shortfalls.push(ControlShortfall::LossRequired);
+        }
+    }
+    Ok(shortfalls)
 }
 
 /// Whether a member operation's own Responses summary binding admits a Group's default summary.

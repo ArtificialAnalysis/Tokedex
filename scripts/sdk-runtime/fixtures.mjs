@@ -26,6 +26,11 @@ export function awsEventStream(events) {
     Buffer.from(JSON.stringify({ bytes: Buffer.from(JSON.stringify(event)).toString('base64') })))));
 }
 
+/** Converse events, `[type, payload]` pairs, framed as Bedrock's ConverseStream answers them. */
+export function converseEventStream(events) {
+  return Buffer.concat(events.map(([type, payload]) => awsEventFrame({ ':event-type': type, ':content-type': 'application/json', ':message-type': 'event' }, Buffer.from(JSON.stringify(payload)))));
+}
+
 export function nativeFixture(cell, streamed, text = 'ready λ') {
   const model = cell.upstreamModelId;
   switch (cell.dialect) {
@@ -75,6 +80,27 @@ export function nativeFixture(cell, streamed, text = 'ready λ') {
     case 'google.generate-content': {
       const response = { responseId: 'google_fixture', modelVersion: model, candidates: [{ index: 0, content: { role: 'model', parts: [{ text }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 2, totalTokenCount: 5 } };
       return streamed ? { text: frame(response) } : { json: response };
+    }
+    case 'cohere.chat': {
+      const usage = { tokens: { input_tokens: 3, output_tokens: 2 } };
+      return streamed ? { text: [
+        { type: 'message-start', id: 'cohere_fixture', delta: { message: { role: 'assistant' } } },
+        { type: 'content-start', index: 0, delta: { message: { content: { type: 'text', text: '' } } } },
+        { type: 'content-delta', index: 0, delta: { message: { content: { text } } } },
+        { type: 'content-end', index: 0 },
+        { type: 'message-end', delta: { finish_reason: 'COMPLETE', usage } },
+      ].map((event) => frame(event, event.type)).join('') } : { json: { id: 'cohere_fixture', finish_reason: 'COMPLETE', message: { role: 'assistant', content: [{ type: 'text', text }] }, usage } };
+    }
+    case 'bedrock.converse': {
+      const usage = { inputTokens: 3, outputTokens: 2, totalTokens: 5 };
+      const metrics = { latencyMs: 1 };
+      return streamed ? { headers: { 'content-type': 'application/vnd.amazon.eventstream' }, base64: converseEventStream([
+        ['messageStart', { role: 'assistant' }],
+        ['contentBlockDelta', { contentBlockIndex: 0, delta: { text } }],
+        ['contentBlockStop', { contentBlockIndex: 0 }],
+        ['messageStop', { stopReason: 'end_turn' }],
+        ['metadata', { usage, metrics }],
+      ]).toString('base64') } : { json: { output: { message: { role: 'assistant', content: [{ text }] } }, stopReason: 'end_turn', usage, metrics } };
     }
     default: throw new Error(`unhandled reviewed provider dialect ${cell.dialect}`);
   }

@@ -1,10 +1,10 @@
 {
   "schemaVersion": "sdk-provider-facts.v1",
   "revisionInputs": {
-    "runtimeDigest": "sha256:9a84535bed1353254e4d34bca070259326f329e5af17ea06f17fdf3265b6bf72",
-    "catalogueRevision": "sha256:6174a8d8d7e441ba1391f519f024e94e47ebbcfa2651edf7b8a26a2a3bdc84d3",
-    "resolvedRoutersDigest": "sha256:997d9437e073fd87391e474d25c5e8ae235d3d36783a770e360c3dde7fe5bfbf",
-    "reviewedSupplementDigest": "sha256:030e85af3afcd6ddc4fb9a3c5fc706513339f0b3900f6d1bb5a2e00ecdc653e9",
+    "runtimeDigest": "sha256:8c8471eb7c5f3746514017fe3bf60b26c7fddffb9527a8f417c0ac0cb44ee289",
+    "catalogueRevision": "sha256:371a27df5bda5efdd2239e73a243e967afc83e557fb13ff821e6c5fe7d68c84a",
+    "resolvedRoutersDigest": "sha256:218007dadfb1909b1fdeff36fc849213e48626bab23952a4572fb23470953d0b",
+    "reviewedSupplementDigest": "sha256:d6d7718600d7eaa2cf2d5636e5b7e9282b916a55d48e91291f5a9cd39a313f7f",
     "compatibleHostsDigest": "sha256:71818e91f246036a1c9862457f70c2b2aca4eae5eb72523310698a14ac00ad99",
     "staticAuthProfilesDigest": "sha256:8b6b697595b42da713f58f215f0257db86dfc9b1c9d4cffae0b2d5f0d0d65209",
     "reservedCredentialsDigest": "sha256:7f5e626afe346577f73aff8041bdea31673f22cf7c75bd2cbb16bf18e74a3b5d",
@@ -296,6 +296,16 @@
         ]
       ],
       [
+        "gemini-helium",
+        [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      ],
+      [
         "gemma-4-26b-a4b-it",
         [
           "minimal",
@@ -357,6 +367,13 @@
         ]
       ],
       [
+        "gemini-helium",
+        [
+          "penalties",
+          "logprobs"
+        ]
+      ],
+      [
         "gemma-4-26b-a4b-it",
         [
           "penalties",
@@ -378,7 +395,8 @@
       "gemini-4-argon",
       "gemini-4-carbon",
       "gemini-4-hydrogen",
-      "gemini-4-neon"
+      "gemini-4-neon",
+      "gemini-helium"
     ]
   },
   "providerFileUrlSchemes": {
@@ -3411,6 +3429,6 @@
       "credential": "ZAI_API_KEY"
     }
   ],
-  "revision": "sha256:5623036144f4d6e671ef0a743b307c87124792e9c24e5905da415bb572aa3d7e",
-  "contentDigest": "sha256:58100882b37b3b402bc9043488bc4e16477b2015d0b2439b2a82d3ee7a362021"
+  "revision": "sha256:0fd9f9aef33d265ddc20c047425360f71f090bd3d82209c346c69563f57e55ec",
+  "contentDigest": "sha256:259933241721483c821da2e945cfe10952ed3b557e5a2efd65db4ed1bea0f24f"
 }

@@ -3054,12 +3054,6 @@
     "fireworks",
     "chat-completions",
     "agent-finish",
-    "accounts/fireworks/models/inkling-2-small"
-  ],
-  [
-    "fireworks",
-    "chat-completions",
-    "agent-finish",
     "accounts/fireworks/models/kimi-k3"
   ],
   [
@@ -3139,12 +3133,6 @@
     "chat-completions",
     "agent-post-tool",
     "accounts/fireworks/models/hy4-flash"
-  ],
-  [
-    "fireworks",
-    "chat-completions",
-    "agent-post-tool",
-    "accounts/fireworks/models/inkling-2-small"
   ],
   [
     "fireworks",
@@ -3234,12 +3222,6 @@
     "fireworks",
     "chat-completions",
     "agent-seed",
-    "accounts/fireworks/models/inkling-2-small"
-  ],
-  [
-    "fireworks",
-    "chat-completions",
-    "agent-seed",
     "accounts/fireworks/models/kimi-k3"
   ],
   [
@@ -3313,12 +3295,6 @@
     "chat-completions",
     "agent-summarize",
     "accounts/fireworks/models/hy4-flash"
-  ],
-  [
-    "fireworks",
-    "chat-completions",
-    "agent-summarize",
-    "accounts/fireworks/models/inkling-2-small"
   ],
   [
     "fireworks",
@@ -3408,12 +3384,6 @@
     "fireworks",
     "chat-completions",
     "agent-tool",
-    "accounts/fireworks/models/inkling-2-small"
-  ],
-  [
-    "fireworks",
-    "chat-completions",
-    "agent-tool",
     "accounts/fireworks/models/kimi-k3"
   ],
   [
@@ -3493,12 +3463,6 @@
     "chat-completions",
     "one-shot",
     "accounts/fireworks/models/hy4-flash"
-  ],
-  [
-    "fireworks",
-    "chat-completions",
-    "one-shot",
-    "accounts/fireworks/models/inkling-2-small"
   ],
   [
     "fireworks",
@@ -3588,12 +3552,6 @@
     "fireworks",
     "chat-completions",
     "transcript-replay-turn1",
-    "accounts/fireworks/models/inkling-2-small"
-  ],
-  [
-    "fireworks",
-    "chat-completions",
-    "transcript-replay-turn1",
     "accounts/fireworks/models/kimi-k3"
   ],
   [
@@ -3673,12 +3631,6 @@
     "chat-completions",
     "transcript-replay-turn2",
     "accounts/fireworks/models/hy4-flash"
-  ],
-  [
-    "fireworks",
-    "chat-completions",
-    "transcript-replay-turn2",
-    "accounts/fireworks/models/inkling-2-small"
   ],
   [
     "fireworks",
@@ -3780,11 +3732,13 @@
   ["google", "generate-content", "agent-finish", "gemini-4-carbon"],
   ["google", "generate-content", "agent-finish", "gemini-4-hydrogen"],
   ["google", "generate-content", "agent-finish", "gemini-4-neon"],
+  ["google", "generate-content", "agent-finish", "gemini-helium"],
   ["google", "generate-content", "agent-post-tool", "gemini-3.5-flash-lite"],
   ["google", "generate-content", "agent-post-tool", "gemini-3.8-flash"],
   ["google", "generate-content", "agent-post-tool", "gemini-4-carbon"],
   ["google", "generate-content", "agent-post-tool", "gemini-4-hydrogen"],
   ["google", "generate-content", "agent-post-tool", "gemini-4-neon"],
+  ["google", "generate-content", "agent-post-tool", "gemini-helium"],
   ["google", "generate-content", "agent-seed", "gemini-3.8-flash"],
   ["google", "generate-content", "agent-seed-post-tool", "gemini-3.8-flash"],
   ["google", "generate-content", "agent-seed-summarize", "gemini-3.8-flash"],
@@ -3795,12 +3749,14 @@
   ["google", "generate-content", "agent-tool", "gemini-4-carbon"],
   ["google", "generate-content", "agent-tool", "gemini-4-hydrogen"],
   ["google", "generate-content", "agent-tool", "gemini-4-neon"],
+  ["google", "generate-content", "agent-tool", "gemini-helium"],
   ["google", "generate-content", "one-shot", "gemini-3.1-pro-preview"],
   ["google", "generate-content", "one-shot", "gemini-3.5-flash-lite"],
   ["google", "generate-content", "one-shot", "gemini-3.8-flash"],
   ["google", "generate-content", "one-shot", "gemini-4-carbon"],
   ["google", "generate-content", "one-shot", "gemini-4-hydrogen"],
   ["google", "generate-content", "one-shot", "gemini-4-neon"],
+  ["google", "generate-content", "one-shot", "gemini-helium"],
   ["google", "generate-content", "one-shot", "gemma-4-26b-a4b-it"],
   ["google", "generate-content", "one-shot", "gemma-4-31b-it"],
   [
@@ -3818,6 +3774,7 @@
     "gemini-4-hydrogen"
   ],
   ["google", "generate-content", "transcript-replay-turn1", "gemini-4-neon"],
+  ["google", "generate-content", "transcript-replay-turn1", "gemini-helium"],
   [
     "google",
     "generate-content",
@@ -3833,6 +3790,7 @@
     "gemini-4-hydrogen"
   ],
   ["google", "generate-content", "transcript-replay-turn2", "gemini-4-neon"],
+  ["google", "generate-content", "transcript-replay-turn2", "gemini-helium"],
   ["groq", "chat-completions", "agent-finish", "openai/gpt-oss-120b"],
   ["groq", "chat-completions", "agent-finish", "openai/gpt-oss-20b"],
   ["groq", "chat-completions", "agent-post-tool", "openai/gpt-oss-120b"],
@@ -5717,12 +5675,6 @@
     "togetherai",
     "chat-completions",
     "agent-finish",
-    "reflection/Beam-1.0-501B-A23B"
-  ],
-  [
-    "togetherai",
-    "chat-completions",
-    "agent-finish",
     "thinkingmachines/Inkling-2-Small"
   ],
   ["togetherai", "chat-completions", "agent-finish", "zai-org/GLM-5.2"],
@@ -5783,12 +5735,6 @@
     "chat-completions",
     "agent-post-tool",
     "nvidia/NVIDIA-Nemotron-3.5-Super-VL"
-  ],
-  [
-    "togetherai",
-    "chat-completions",
-    "agent-post-tool",
-    "reflection/Beam-1.0-501B-A23B"
   ],
   [
     "togetherai",
@@ -5876,12 +5822,6 @@
     "togetherai",
     "chat-completions",
     "agent-summarize",
-    "reflection/Beam-1.0-501B-A23B"
-  ],
-  [
-    "togetherai",
-    "chat-completions",
-    "agent-summarize",
     "thinkingmachines/Inkling-2-Small"
   ],
   ["togetherai", "chat-completions", "agent-summarize", "zai-org/GLM-5.2"],
@@ -5947,12 +5887,6 @@
     "togetherai",
     "chat-completions",
     "agent-tool",
-    "reflection/Beam-1.0-501B-A23B"
-  ],
-  [
-    "togetherai",
-    "chat-completions",
-    "agent-tool",
     "thinkingmachines/Inkling-2-Small"
   ],
   ["togetherai", "chat-completions", "agent-tool", "zai-org/GLM-5.2"],
@@ -6008,12 +5942,6 @@
     "chat-completions",
     "one-shot",
     "nvidia/NVIDIA-Nemotron-3.5-Super-VL"
-  ],
-  [
-    "togetherai",
-    "chat-completions",
-    "one-shot",
-    "reflection/Beam-1.0-501B-A23B"
   ],
   [
     "togetherai",
@@ -6089,12 +6017,6 @@
     "chat-completions",
     "transcript-replay-turn1",
     "nvidia/NVIDIA-Nemotron-3.5-Super-VL"
-  ],
-  [
-    "togetherai",
-    "chat-completions",
-    "transcript-replay-turn1",
-    "reflection/Beam-1.0-501B-A23B"
   ],
   [
     "togetherai",
@@ -6185,12 +6107,6 @@
     "chat-completions",
     "transcript-replay-turn2",
     "nvidia/NVIDIA-Nemotron-3.5-Super-VL"
-  ],
-  [
-    "togetherai",
-    "chat-completions",
-    "transcript-replay-turn2",
-    "reflection/Beam-1.0-501B-A23B"
   ],
   [
     "togetherai",

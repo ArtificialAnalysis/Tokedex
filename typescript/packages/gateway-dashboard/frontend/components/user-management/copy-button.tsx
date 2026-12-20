@@ -8,13 +8,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
  * (https or loopback); elsewhere a hidden textarea and `execCommand` do it.
  * The textarea is removed at once, so a secret never stays in the page.
  */
-export async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string, secret = false): Promise<boolean> {
   try {
     if (navigator.clipboard !== undefined && window.isSecureContext) {
       await navigator.clipboard.writeText(text);
       return true;
     }
   } catch {
+    if (secret) return false;
     // Fall through to the selection copy.
   }
   const area = document.createElement('textarea');
@@ -37,6 +38,7 @@ export async function copyText(text: string): Promise<boolean> {
 /** A Copy button that says so, in words a screen reader hears too. */
 export function CopyButton({
   text,
+  secret = false,
   label = 'Copy',
   className = 'btn btn-secondary',
   onCopied,
@@ -46,6 +48,7 @@ export function CopyButton({
   failureAction,
 }: {
   text: string;
+  secret?: boolean;
   label?: ReactNode;
   className?: string;
   onCopied?: () => void;
@@ -67,7 +70,7 @@ export function CopyButton({
         className={className}
         aria-describedby={describedBy}
         onClick={() => {
-          void copyText(text).then((copied) => {
+          void copyText(text, secret).then((copied) => {
             setStatus(copied ? 'copied' : 'failed');
             if (copied) onCopied?.();
             else onCopyFailed?.();

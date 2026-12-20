@@ -8438,26 +8438,21 @@ test('public Responses custom tools are refused under strict before credentials 
 
 test('public Chat custom projection identity includes refusing candidates without granting them custom acceptance', () => {
   const binding = compiledOpenAiChatBinding();
-  const custom = binding.projectionVariants?.find((variant) => variant.projectionContractId === 'gateway.openai-chat.custom.v5');
-  assert.deepEqual(custom, {
-    projectionContractId: 'gateway.openai-chat.custom.v5', projectionContractVersion: '5.0.0',
-    trustedProjectionImplementationId: 'projection.gateway.openai-chat.custom.v5', trustedProjectionImplementationVersion: '5.0.0',
-  });
-  const groups = productionGatewayTestAuthority().input.deploymentGroups.filter((group) => group.projectionContract.projectionContractId === custom.projectionContractId);
+  const groups = productionGatewayTestAuthority().input.deploymentGroups.filter((group) => group.clientDialectId === binding.clientDialectId);
   const roundTrips = groups.filter((group) => group.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId.includes('custom-roundtrip')));
   assert.ok(roundTrips.length > 0 && roundTrips.length < groups.length);
   for (const group of groups) {
-    assert.equal(group.clientDialectId, binding.clientDialectId);
-    assert.equal(group.projectionContract.projectionContractVersion, custom.projectionContractVersion);
-    assert.equal(group.projectionContract.trustedImplementationId, custom.trustedProjectionImplementationId);
-    assert.equal(group.projectionContract.trustedImplementationVersion, custom.trustedProjectionImplementationVersion);
+    assert.equal(group.projectionContract.projectionContractId, binding.projectionContractId);
+    assert.equal(group.projectionContract.projectionContractVersion, binding.projectionContractVersion);
+    assert.equal(group.projectionContract.trustedImplementationId, binding.trustedProjectionImplementationId);
+    assert.equal(group.projectionContract.trustedImplementationVersion, binding.trustedProjectionImplementationVersion);
   }
 });
 
 /**
  * The test catalogue's OpenAI model whose Chat route pins effort none for
- * tools, with its Chat Group on the custom Chat projection, which offers
- * custom tools as a string function the tenant approves.
+ * tools, with the Chat projection widened to offer custom tools as a string
+ * function the tenant approves.
  */
 function directChatCustomLossAuthority() {
   const CUSTOM = { behaviorContractId: 'behavior.openai.chat-completions.custom-roundtrip.v1', parameterBindings: [] };
@@ -8466,16 +8461,15 @@ function directChatCustomLossAuthority() {
   const registry = ProjectionContractRegistrySnapshotSchema.parse(source.projectionContractRegistry);
   const plain = registry.contracts.find((contract) => contract.projectionContractId === 'gateway.openai-chat.v5');
   assert.ok(plain !== undefined, 'the test catalogue projects Chat');
-  const custom = { ...plain, projectionContractId: 'gateway.openai-chat.custom.v5', trustedImplementationId: 'projection.gateway.openai-chat.custom.v5',
+  const custom = { ...plain,
     behaviorCeiling: [CUSTOM, ...plain.behaviorCeiling],
     fidelityCeiling: { ...plain.fidelityCeiling, allowedDegradationIds: [LOSS, ...plain.fidelityCeiling.allowedDegradationIds] } };
   const { revision: _registryRevision, contentDigest: _registryDigest, ...registryBody } = registry;
   const projectionContractRegistry = ProjectionContractRegistrySnapshotSchema.parse(sealArtifact('projection-contract-registry-snapshot.v1', {
-    ...registryBody, contracts: [...registry.contracts, custom] }));
+    ...registryBody, contracts: registry.contracts.map((contract) => contract === plain ? custom : contract) }));
   const tenant = structuredClone(testCatalogue().tenantConfiguration);
   tenant.deploymentGroups = tenant.deploymentGroups.filter((group) => group.publicModelId === OPENAI).map((group) => group.clientDialectId === 'openai.chat-completions'
-    ? { ...group, projectionContractRef: { projectionContractId: custom.projectionContractId, projectionContractVersion: custom.projectionContractVersion },
-      behaviorSelections: [...group.behaviorSelections, CUSTOM] }
+    ? { ...group, behaviorSelections: [...group.behaviorSelections, CUSTOM] }
     : group);
   delete tenant.modelGroups;
   const chat = tenant.deploymentGroups.find((group) => group.clientDialectId === 'openai.chat-completions');

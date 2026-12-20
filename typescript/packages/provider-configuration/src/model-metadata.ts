@@ -2,7 +2,7 @@ import * as z from 'zod';
 
 import { assertArtifactDigest } from './artifact-digests.js';
 import { canonicalJson, type JsonValue } from './canonical-json.js';
-import { ContentDigestSchema, MedianAnswerOutputSpeedSchema, OpaqueIdSchema, ReasoningEffortSchema, RegistryIdSchema } from './schemas.js';
+import { ContentDigestSchema, OpaqueIdSchema, OutputTokensPerSecondSchema, ReasoningEffortSchema, RegistryIdSchema } from './schemas.js';
 import { assertSecretFreeArtifact } from './secret-safety.js';
 
 export const MODEL_METADATA_DOMAIN = 'model-metadata.v3';
@@ -294,8 +294,8 @@ export const CostPerTaskValueSchema = z.strictObject({ usd: UsdPerTaskSchema });
 
 /**
  * An estimate of seconds per task over those same components, not measured wall time: the
- * sum over components of ((answer + reasoning tokens) / task count / median answer output
- * speed) × component index weight, published to one decimal place.
+ * sum over components of ((answer + reasoning tokens) / task count / output speed) ×
+ * component index weight, published to one decimal place.
  */
 export const TimePerTaskValueSchema = z.strictObject({
   seconds: z.number().finite().positive()
@@ -330,8 +330,8 @@ export const ModelMetadataArtifactSchema = z.strictObject({
       costPerTask: CostPerTaskValueSchema.nullable(),
       /** Null unless every component is complete for this model and effort. */
       timePerTask: TimePerTaskValueSchema.nullable(),
-      /** AA's median canonical answer output tokens per second on long, single-query runs. */
-      medianAnswerOutputTokensPerSecond: MedianAnswerOutputSpeedSchema.optional(),
+      /** AA's published output tokens per second for the model: the speed its time per task divides by. */
+      outputTokensPerSecond: OutputTokensPerSecondSchema.optional(),
     })).min(1),
   })),
 }).superRefine((artifact, context) => {

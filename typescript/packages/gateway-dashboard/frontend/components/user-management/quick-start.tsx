@@ -8,10 +8,10 @@
 // coding agent at the gateway with the same key.
 
 import Link from 'next/link';
-import { createContext, useCallback, useContext, useEffect, useId, useState, type ReactNode } from 'react';
-import { CODING_AGENTS, CODING_AGENT_LABELS, KEY_VARIABLE, maskKey, shellQuote, type CodingAgentId } from '../../../src/agent-configs.js';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { CODING_AGENTS, CODING_AGENT_LABELS, KEY_VARIABLE, shellQuote, type CodingAgentId } from '../../../src/agent-configs.js';
 import * as client from '../../../src/client.js';
-import { catalogueCandidates, preferredConcreteModel } from '../../../src/model-choice.js';
+import { preferredConcreteModel } from '../../../src/model-choice.js';
 import {
   QUICK_START_TAG,
   anyProviderConfigured,
@@ -21,6 +21,10 @@ import {
   firstRequestSummary,
   ownQuickStartKey,
   quickStartCommand,
+  quickStartModel,
+  quickStartTarget,
+  quickStartAgentReady,
+  quickStartGrant,
   quickStartHiddenKey,
   quickStartKeyDraft,
   quickStartProviders,
@@ -31,54 +35,65 @@ import {
   type QuickStartProvider,
 } from '../../../src/quick-start.js';
 import type { CallSummary } from '../../../src/observability-dto.js';
-import { controlRequests, firstKeyMode, parseKeyList, parseMintedKey, requestHref, scopedHref } from '../../../src/user-management/shared.js';
+import { ONE_CLICK_KEY_EXPIRY, controlRequests, firstKeyMode, parseKeyList, parseMintedKey, requestHref, scopedHref } from '../../../src/user-management/shared.js';
 import type { KeyView } from '../../../src/user-management/shared-dto.js';
-import { mintAdjustedNote } from '../../../src/user-management/workspaces.js';
+import { keyWorkspaceId, mayCreateKey, mintAdjustedNote, parseKeyPreview, parseWorkspaceAvailability, workspacesRequests, type KeyPreviewView } from '../../../src/user-management/workspaces.js';
 import { AgentMark } from '../agent-icons.js';
 import { Drawer, readPreference, writePreference } from '../common.js';
-import { useGateway } from '../gateway.js';
+import { HttpError, useGateway } from '../gateway.js';
 import { HighlightedCode } from '../highlighted-code.js';
 import { AgentSetupFor, AgentTiles } from './agent-setup.js';
-import { CopyButton } from './copy-button.js';
+import { CopyButton, copyText } from './copy-button.js';
 import { FirstKeyWorkspacePicker } from './create-key-drawer.js';
 import { useCatalogue, useRequiredUserManagement } from './features.js';
 import { FirstRequestStep, useFirstRequest, watchWhileLooking } from './first-request.js';
 import { useQueryState } from './page.js';
 import { FixLinkContext, fixReaderOf } from '../failure-help.js';
-import { useAction } from './use-loaded.js';
-import { firstKeyDefaults } from './workspaces/data.js';
+import { useWorkspaceScope } from './workspace-scope.js';
+import { useAction, useCapabilityRead } from './use-loaded.js';
+import { firstKeyDefaults, useWorkspacesData, workspaceNameOf } from './workspaces/data.js';
 
 // ── The token of the key the quick start made ────────────────────────────────
 
 interface HeldToken {
   readonly keyId: string;
   readonly token: string;
+  readonly workspace: string;
+  readonly session: AbortSignal;
 }
 
-const TokenContext = createContext<[HeldToken | null, (held: HeldToken | null) => void] | null>(null);
+type QuickStartSession = { readonly id: number; readonly signal: AbortSignal };
+type TokenState = [HeldToken | null, (held: HeldToken | null) => void];
+const TokenContext = createContext<{ session: QuickStartSession | null; state: TokenState } | null>(null);
+
+function useQuickStartSignal() {
+  const { authSignal } = useGateway();
+  return useContext(TokenContext)?.session?.signal ?? authSignal;
+}
 
 /**
  * Holds the quick-start key's token in memory for the session, so leaving
  * Home and coming back keeps the command whole. Never stored: a reload,
  * signing out or another session forgets it, as the shown-once secret it is.
  */
-export function QuickStartTokenProvider({ children }: { children: ReactNode }) {
-  const { authSignal } = useGateway();
+export function QuickStartTokenProvider({ session, children }: { session: QuickStartSession | null; children: ReactNode }) {
+  const authSignal = session?.signal;
+  const scope = useWorkspaceScope();
   const state = useState<HeldToken | null>(null);
   const [, setHeld] = state;
-  useEffect(() => {
+  useLayoutEffect(() => {
     setHeld(null);
     const forget = () => setHeld(null);
-    authSignal.addEventListener('abort', forget);
-    return () => authSignal.removeEventListener('abort', forget);
-  }, [authSignal]);
-  return <TokenContext.Provider value={state}>{children}</TokenContext.Provider>;
+    authSignal?.addEventListener('abort', forget);
+    return () => authSignal?.removeEventListener('abort', forget);
+  }, [authSignal, scope?.id]);
+  return <TokenContext.Provider value={{ session, state }}>{children}</TokenContext.Provider>;
 }
 
-function useHeldToken(): [HeldToken | null, (held: HeldToken | null) => void] {
+function useHeldToken(): TokenState {
   const value = useContext(TokenContext);
   const fallback = useState<HeldToken | null>(null);
-  return value ?? fallback;
+  return value?.state ?? fallback;
 }
 
 // ── Reads ────────────────────────────────────────────────────────────────────
@@ -158,14 +173,39 @@ function useCallableModels(enabled: boolean, watch: boolean): number | null | un
 // ── The card ─────────────────────────────────────────────────────────────────
 
 export function QuickStart() {
+  const scope = useWorkspaceScope();
+  const um = useRequiredUserManagement();
+  const session = useContext(TokenContext)?.session;
+  if (session === null || session?.signal.aborted || (scope && !scope.settled)) return null;
+  return <ScopedStart key={JSON.stringify([session?.id, scope?.id, um.principal.kind, um.principal.id])} selected={scope?.id ?? null} />;
+}
+
+function ScopedStart({ selected }: { selected: string | null }) {
+  const um = useRequiredUserManagement();
+  const [place, setPlace] = useState<string | null>(null);
+  const initial = quickStartTarget(selected, firstKeyDefaults(um.me, um.features, null, selected));
+  const places = initial.defaults?.choose;
+  const { workspace, defaults } = places && place
+    ? quickStartTarget(place, firstKeyDefaults(um.me, um.features, place, selected))
+    : initial;
+  return <WorkspaceStart key={workspace} workspace={workspace} defaults={defaults} places={places} place={place} setPlace={setPlace} />;
+}
+
+function WorkspaceStart({ workspace, defaults, places, place, setPlace }: {
+  workspace: string | null;
+  defaults: ReturnType<typeof firstKeyDefaults>;
+  places: QuickStartMint['places'];
+  place: string | null;
+  setPlace(place: string | null): void;
+}) {
   const um = useRequiredUserManagement();
   const { request, sendInference } = useGateway();
+  const authSignal = useQuickStartSignal();
   const titleId = useId();
   const hiddenKey = quickStartHiddenKey(um.principal);
-  // Hidden for good once someone hides it: nothing on Home brings it back in this browser.
   const [hidden, setHidden] = useState(() => readPreference<boolean>(hiddenKey, false));
   // Set by Reset: keys made before it are not this run's, and only this run's own key finishes it.
-  const resetKey = quickStartResetKey(um.principal);
+  const resetKey = `${quickStartResetKey(um.principal)}:${workspace}`;
   const [resetAt, setResetAt] = useState(() => {
     const saved = readPreference<unknown>(resetKey, null);
     return typeof saved === 'string' && Number.isFinite(Date.parse(saved)) ? saved : null;
@@ -184,28 +224,27 @@ export function QuickStart() {
   const [held, setHeld] = useHeldToken();
   // One read for the view, shared by every harness its agent card opens; a new quick-start key reads again.
   const catalogue = useCatalogue(quickKey?.id ?? null);
+  const [readFailed, setReadFailed] = useState(false);
   const readsKeys = um.can('inference_keys.read');
-  useEffect(() => {
-    // Until the session's grants are read, nothing is known either way. A hidden card still finds its key: Home's agent setup uses it.
-    if (um.me === null) return;
-    if (!readsKeys) {
-      setQuickKey(null);
-      return;
-    }
-    const abort = new AbortController();
+  const findKey = useCallback(async (signal?: AbortSignal) => {
+    if (!workspace || !readsKeys) return null;
     const owner = um.principal.kind === 'user' ? { owner: 'self' } : {};
-    request(controlRequests.keys('inference', { ...owner, tag: QUICK_START_TAG, status: 'active', limit: 200 }), abort.signal)
-      .then(parseKeyList)
-      .then(
-        (list) => {
-          if (!abort.signal.aborted) setQuickKey(ownQuickStartKey(list.data, { kind: um.principal.kind, id: um.principal.id }, resetAt));
-        },
-        () => {
-          if (!abort.signal.aborted) setQuickKey(null);
-        },
-      );
+    const spec = controlRequests.keys('inference', { ...owner, workspaceId: workspace, tag: QUICK_START_TAG, status: 'active', limit: 200 });
+    const list = parseKeyList(await request(spec, signal));
+    const keys = list.data.filter((key) => keyWorkspaceId(key.owner) === workspace);
+    const found = ownQuickStartKey(keys, { kind: um.principal.kind, id: um.principal.id }, resetAt);
+    if (!found && list.next) throw new Error('Review the remaining API keys before continuing.');
+    return found;
+  }, [workspace, readsKeys, request, um.principal.kind, um.principal.id, resetAt]);
+  useEffect(() => {
+    if (!um.me) return;
+    const abort = new AbortController();
+    void findKey(abort.signal).then(
+      (key) => { if (!abort.signal.aborted) setQuickKey(key); },
+      () => { if (!abort.signal.aborted) setReadFailed(true); },
+    );
     return () => abort.abort();
-  }, [request, um.principal.kind, um.principal.id, um.me === null, readsKeys, resetAt]);
+  }, [findKey, um.me === null]);
 
   const first = useFirstRequest(hidden ? null : (quickKey?.id ?? null), madeHere);
   // Only a request with this person's own quick-start key finishes their steps: someone else's request is not theirs.
@@ -219,25 +258,32 @@ export function QuickStart() {
   const provider = providerState({ requestDone, bindings: readsCredentials ? credentials.bindings : undefined, callableModels: readsCredentials ? undefined : callableModels });
   const providerDone = provider === 'connected';
 
-  const mint = useQuickStartMint(quickKey, (key, token) => {
-    // A new key for a lost one leaves the lost one working: say so, as Reset does.
-    if (quickKey !== null && quickKey !== undefined && quickKey.id !== key.id) setEarlierKey(quickKey);
+  const availability = useCapabilityRead(workspace && um.can('workspaces.read') ? workspacesRequests.availability(workspace) : null, parseWorkspaceAvailability);
+  const routes = availability.value?.workspaceId === workspace ? availability.value : null;
+  const issuance = useQuickStartMint(quickKey, readFailed, defaults, findKey, (key, token) => {
     setQuickKey(key);
-    setHeld({ keyId: key.id, token });
-    setMadeHere(true);
+    if (workspace && token) setHeld({ keyId: key.id, token, workspace, session: authSignal });
+    setMadeHere(token !== null);
   });
+  const mint = { ...issuance, places, place, setPlace };
+  const grant = mint.preview && quickStartGrant(mint.preview);
+  const templateModel = routes && catalogue.status === 'loaded'
+    ? quickStartModel(catalogue.rows, routes, quickKey ?? grant ?? { allowedModels: null, allowedProviders: null })
+    : availability.failed || catalogue.status === 'unavailable' ? undefined : null;
   const offered = (mintable || readsCredentials) && !hidden;
   // The harness whose setup is open, in the address so it survives a reload and can be linked.
   const query = useQueryState();
   const opened = query.get('agent');
   const openAgent = (CODING_AGENTS as readonly string[]).includes(opened) ? (opened as CodingAgentId) : null;
-  const heldToken = held !== null && quickKey !== null && quickKey !== undefined && held.keyId === quickKey.id ? held.token : null;
+  useLayoutEffect(() => {
+    if (held && workspace && held.workspace !== workspace) setHeld(null);
+  }, [held, workspace, setHeld]);
+  const heldToken = held !== null && held.workspace === workspace && held.session === authSignal && !authSignal.aborted && quickKey !== null && quickKey !== undefined && held.keyId === quickKey.id ? held.token : null;
   // Held back only when no provider is known to be connected; a reader who cannot tell is not held back.
   const enabled = provider === 'connected' || provider === 'unknown';
   const waiting = provider === 'none' ? (managesCredentials ? 'Connect a provider first.' : 'Waiting for an administrator to connect a provider.') : null;
   const done = providerDone && requestDone;
-  // While the quick start's request step is there to make the key, the agent card points to it rather than offering a second way.
-  // A hidden quick start reads no provider state, so the agent card is not held back for want of one.
+  // Both entry points share the same workspace preview and pending action.
   const agents = (
     <AgentCard
       open={openAgent}
@@ -250,19 +296,36 @@ export function QuickStart() {
           catalogue={catalogue}
           token={heldToken}
           allowedModels={quickKey?.allowedModels ?? null}
-          keyPanel={<QuickStartKeyPanel quickKey={quickKey} held={heldToken} issuedByAdministrator={!mintable || mint.places?.length === 0} mint={mint} enabled={hidden || enabled} waiting={waiting} />}
+          keyPanel={<QuickStartKeyPanel
+            agent={agent}
+            quickKey={quickKey}
+            held={heldToken}
+            issuedByAdministrator={!mintable || !defaults || places?.length === 0}
+            mint={mint}
+            enabled={(hidden || enabled) && catalogue.status === 'loaded' && !!routes && !!grant &&
+              quickStartAgentReady(agent, catalogue.rows, routes, grant)}
+            waiting={waiting}
+          />}
         />
       )}
     />
   );
-  if (!offered) return agents;
+  if (!offered) return <>
+    {hidden && (mintable || readsCredentials) && (
+      <button type="button" className="btn btn-secondary" onClick={() => {
+        writePreference(hiddenKey, false);
+        setHidden(false);
+      }}>Show Quick start</button>
+    )}
+    {agents}
+  </>;
   return (
     <>
     <section className="um-card quick-start" aria-labelledby={titleId}>
       <div className="quick-start-head">
         <h3 id={titleId}>{done ? "You're set up" : 'Quick start'}</h3>
         <span className="row">
-          {done && (
+          {(done || (mintable && quickKey && !heldToken)) && (
             <button
               type="button"
               className="btn btn-ghost"
@@ -273,7 +336,7 @@ export function QuickStart() {
                 writePreference(resetKey, point);
                 setResetAt(point);
                 setEarlierKey(quickKey ?? null);
-                setQuickKey(null);
+                setQuickKey(undefined);
                 setHeld(null);
                 setMadeHere(false);
               }}
@@ -285,7 +348,7 @@ export function QuickStart() {
           <button
             type="button"
             className="btn btn-ghost"
-            title="Hide the quick start for good in this browser"
+            title="Hide Quick start in this browser"
             onClick={() => {
               writePreference(hiddenKey, true);
               setHidden(true);
@@ -318,27 +381,30 @@ export function QuickStart() {
           error={credentials.error}
           onSaved={() => {
             credentials.reload();
+            availability.reload();
             void um.catalogue(true).catch(() => undefined);
           }}
         />
         <CommandStep
           enabled={enabled}
           waiting={waiting}
-          mintable={mintable}
+          mintable={mintable && !!defaults}
           quickKey={quickKey}
           held={heldToken}
           servedCall={servedCall}
           first={first}
           readsRequests={readsRequests}
           mint={mint}
+          templateModel={templateModel}
+          onReload={() => {
+            availability.reload();
+            void um.catalogue(true).catch(() => undefined);
+          }}
           chooseModel={async (token) => {
-            // The key's own discovery first: what it may call once its workspace's policy applies.
-            if (token !== null) {
-              const response = await sendInference(client.listModelsRequest(), token);
-              if (response.ok) return preferredConcreteModel(client.playgroundModelCandidates(client.parseModels(await response.json()), 'chat'));
-            }
-            // Its token gone (a reload), the gateway's catalogue is the best guess left; without it, nobody here can tell.
-            return um.can('catalogue.read') ? preferredConcreteModel(catalogueCandidates(await um.catalogue(true), 'chat')) : undefined;
+            const response = await sendInference(client.listModelsRequest(), token, authSignal);
+            if (!response.ok || authSignal.aborted) return undefined;
+            const rows = client.parseModels(await response.json());
+            return preferredConcreteModel(client.playgroundModelCandidates(rows, 'chat'));
           }}
         />
         <TraceStep call={servedCall} readsRequests={readsRequests} />
@@ -395,7 +461,10 @@ interface QuickStartMint {
   readonly places: NonNullable<ReturnType<typeof firstKeyDefaults>>['choose'];
   readonly place: string | null;
   setPlace(place: string | null): void;
-  run(from: MintSource): Promise<void>;
+  readonly destination: string | null;
+  readonly blocked: boolean;
+  readonly preview: KeyPreviewView | null | undefined;
+  run(from: MintSource, agent?: CodingAgentId): Promise<boolean>;
 }
 
 type MintSource = 'command' | 'agent';
@@ -405,33 +474,86 @@ type MintSource = 'command' | 'agent';
  * one place a key is minted here, so where it lands follows one rule
  * (`firstKeyDefaults`, and the workspace a person picks when that asks).
  */
-function useQuickStartMint(quickKey: KeyView | null | undefined, onMinted: (key: KeyView, token: string) => void): QuickStartMint {
+function useQuickStartMint(
+  quickKey: KeyView | null | undefined,
+  readFailed: boolean,
+  defaults: ReturnType<typeof firstKeyDefaults>,
+  findKey: () => Promise<KeyView | null>,
+  onMinted: (key: KeyView, token: string | null) => void,
+): Omit<QuickStartMint, 'places' | 'place' | 'setPlace'> {
   const um = useRequiredUserManagement();
   const { request } = useGateway();
+  const authSignal = useQuickStartSignal();
   const action = useAction();
   const [from, setFrom] = useState<MintSource>('command');
   const [adjusted, setAdjusted] = useState('');
-  const places = firstKeyDefaults(um.me, um.features)?.choose;
-  const [place, setPlace] = useState<string | null>(null);
+  const data = useWorkspacesData();
+  const owner = defaults?.owner;
+  const permitted = um.me !== null && firstKeyMode(um.me) === 'direct' && mayCreateKey(um.me, 'inference', true, { kind: um.me.kind === 'user' ? 'me' : 'nobody' }, defaults);
+  const workspace = owner && permitted ? keyWorkspaceId(owner) : null;
+  const kind = owner?.kind === 'personal' ? 'personal' : 'workspace';
+  const spec = workspace && quickKey === null ? workspacesRequests.keyPreview(workspace, { owner: kind, allowedModels: null, expiresIn: ONE_CLICK_KEY_EXPIRY }) : null;
+  const checked = useCapabilityRead(spec, parseKeyPreview);
+  const preview = spec ? checked.value ?? (checked.failed ? null : undefined) : undefined;
+  const current = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    const attempt = new AbortController();
+    current.current = attempt;
+    return () => attempt.abort();
+  }, [workspace, authSignal, um.grants]);
+  const [uncertain, setUncertain] = useState(false);
+  const blocked = uncertain || readFailed || (permitted && quickKey === null && !um.can('inference_keys.read'));
   return {
+    blocked,
+    preview,
+    destination: owner ? `${owner.kind === 'personal' ? 'Your personal key' : 'A key with no holder'} in ${workspaceNameOf(data, keyWorkspaceId(owner))}` : null,
     pending: action.pending,
     error: action.error ? { from, message: action.error } : null,
-    adjusted,
-    places,
-    place,
-    setPlace,
-    async run(source) {
-      // A new key for a lost one goes where that one is; a first key, where the person may mint one, or chose to.
-      const defaults = firstKeyDefaults(um.me, um.features, place);
-      const owner = quickKey?.owner ?? defaults?.owner;
-      if ((quickKey === null || quickKey === undefined) && defaults?.choose !== undefined) return;
+    adjusted: quickKey ? adjusted : '',
+    async run(source, agent) {
+      if (blocked || quickKey !== null || !owner || !workspace || !preview || !quickStartGrant(preview) || !spec) return false;
       setFrom(source);
-      await action.run(async () => {
-        const created = parseMintedKey(await request(controlRequests.createInferenceKey(quickStartKeyDraft(owner))));
-        if (created.token === null) throw new Error('The gateway did not return the key.');
-        setAdjusted(mintAdjustedNote(created.name, created.adjustments));
-        onMinted(created, created.token);
-      });
+      let issued = false;
+      const attempt = current.current;
+      if (!attempt) return false;
+      const create = async () => {
+        if (attempt.signal.aborted || authSignal.aborted) return;
+        const existing = await findKey();
+        if (attempt.signal.aborted || authSignal.aborted) return;
+        if (existing) {
+          onMinted(existing, null);
+          return;
+        }
+        // Recheck after waiting for the lock or for step-up. A preview is not a reservation.
+        const [policy, availability, rows] = await Promise.all([
+          request(spec, attempt.signal).then(parseKeyPreview),
+          request(workspacesRequests.availability(workspace), attempt.signal).then(parseWorkspaceAvailability),
+          um.catalogue(true),
+        ]);
+        if (attempt.signal.aborted || authSignal.aborted) return;
+        const grant = quickStartGrant(policy);
+        const ready = grant && (agent ? quickStartAgentReady(agent, rows, availability, grant) : quickStartModel(rows, availability, grant) !== null);
+        if (availability.workspaceId !== workspace || !ready) {
+          checked.reload();
+          throw new Error(policy.refusal?.message ?? 'No permitted model is ready. Check your workspace and provider.');
+        }
+        try {
+          const created = parseMintedKey(await request(controlRequests.createInferenceKey(quickStartKeyDraft(owner))));
+          if (attempt.signal.aborted || authSignal.aborted) return;
+          if (keyWorkspaceId(created.owner) !== workspace || created.owner.userId !== owner.userId || !created.token) throw new Error('The gateway did not return the key.');
+          setAdjusted(mintAdjustedNote(created.name, created.adjustments));
+          const { token: secret, shownOnce: _shownOnce, adjustments: _adjustments, ...key } = created;
+          onMinted(key, secret);
+          issued = true;
+        } catch (error) {
+          if (error instanceof HttpError && error.status >= 400 && error.status < 500 && error.status !== 408) throw error;
+          setUncertain(true);
+          throw new Error('Creation could not be confirmed. Check API keys before continuing.');
+        }
+      };
+      // Serialise cooperating tabs. A fresh read also catches a completed mint after reload.
+      await action.run(() => navigator.locks ? navigator.locks.request(`quick-start:${workspace}`, create) : create());
+      return issued;
     },
   };
 }
@@ -440,7 +562,8 @@ function useQuickStartMint(quickKey: KeyView | null | undefined, onMinted: (key:
  * The agent setup's key step: the quick start's own key, made here when there
  * is none yet, so the setup never sends its reader to another page first.
  */
-function QuickStartKeyPanel({ quickKey, held, issuedByAdministrator, mint, enabled, waiting }: {
+function QuickStartKeyPanel({ agent, quickKey, held, issuedByAdministrator, mint, enabled, waiting }: {
+  agent: CodingAgentId;
   quickKey: KeyView | null | undefined;
   held: string | null;
   /** This person cannot make a key of their own here. */
@@ -459,6 +582,7 @@ function QuickStartKeyPanel({ quickKey, held, issuedByAdministrator, mint, enabl
   if (issuedByAdministrator) {
     return <p className="notice">Export the key your administrator gave you as <code>{KEY_VARIABLE}</code> in the shell where you start your coding agent.</p>;
   }
+  if (mint.blocked) return <CheckKeys />;
   if (quickKey === undefined) return <p className="notice">Reading your key…</p>;
   if (quickKey === null) {
     return (
@@ -468,12 +592,13 @@ function QuickStartKeyPanel({ quickKey, held, issuedByAdministrator, mint, enabl
           <summary>Using custom models?</summary>
           <p>Custom models need an inherited model list that includes them or a key created with <strong>Only the models I choose</strong>.</p>
         </details>
+        {mint.destination && <p>{mint.destination}</p>}
         {mint.places !== undefined && <FirstKeyWorkspacePicker choices={mint.places} value={mint.place} onChange={mint.setPlace} />}
         <span className="row">
-          <button type="button" className="btn btn-secondary" disabled={!enabled || mint.pending || (mint.places !== undefined && mint.place === null)} onClick={() => void mint.run('agent')}>
+          <button type="button" className="btn btn-secondary" disabled={!enabled || !mint.destination || mint.pending || (mint.places !== undefined && mint.place === null)} onClick={() => void mint.run('agent', agent)}>
             {mint.pending ? 'Creating key…' : 'Create API key'}
           </button>
-          {!enabled && waiting !== null && <span className="field-hint">{waiting}</span>}
+          {!enabled && <span className="field-hint">{waiting ?? mint.preview?.refusal?.message ?? 'Check workspace access and enable a model for this agent under Models.'}</span>}
         </span>
         {failure}
       </div>
@@ -485,12 +610,12 @@ function QuickStartKeyPanel({ quickKey, held, issuedByAdministrator, mint, enabl
       <div className="agent-key stack-tight">
         <p>Add this line to your shell profile so your coding agent can read the Quick start key. Save it before reloading this page.</p>
         <div className="code-copy">
-          <pre className="mono" aria-label="Key export line"><HighlightedCode text={shown ? line(held) : line(maskKey(held))} language="shell" /></pre>
+          <pre className="mono" aria-label="Key export line"><HighlightedCode text={shown ? line(held) : '# Key hidden. Use Copy key line or Show key.'} language="shell" /></pre>
           <span className="row">
             <button type="button" className="btn btn-ghost" aria-pressed={shown} onClick={() => setShown(!shown)}>
               {shown ? 'Hide key' : 'Show key'}
             </button>
-            <CopyButton text={line(held)} label="Copy key line" />
+            <CopyButton secret text={line(held)} label="Copy key line" />
           </span>
         </div>
         {mint.adjusted && <p className="notice">{mint.adjusted}</p>}
@@ -502,14 +627,17 @@ function QuickStartKeyPanel({ quickKey, held, issuedByAdministrator, mint, enabl
       <p>
         Export your saved Quick start key as <code>{KEY_VARIABLE}</code> in the shell where you start your coding agent.
       </p>
-      <span className="row">
-        <button type="button" className="btn btn-ghost" disabled={mint.pending} onClick={() => void mint.run('agent')}>
-          {mint.pending ? 'Making a key…' : 'Lost it? Make a new key'}
-        </button>
-      </span>
+      <CheckKeys existing />
       {failure}
     </div>
   );
+}
+
+function CheckKeys({ existing = false }: { existing?: boolean }) {
+  return <p className="notice">
+    {existing ? 'Your earlier key remains active. If you lost it, review and revoke it before creating another.' : 'Could not confirm your keys. Check for an active key before reloading.'}{' '}
+    <Link className="doc-link" href="/api-keys/">Manage API keys</Link>
+  </p>;
 }
 
 /** A fix link inside the dashboard, followed without a reload. */
@@ -656,8 +784,10 @@ function PasteProviderKey({ providers, onSaved }: { providers: readonly QuickSta
   );
 }
 
-function CommandStep({ enabled, waiting, mintable, quickKey, held, servedCall, first, readsRequests, mint, chooseModel }: {
+function CommandStep({ templateModel, onReload, enabled, waiting, mintable, quickKey, held, servedCall, first, readsRequests, mint, chooseModel }: {
   enabled: boolean;
+  templateModel: string | null | undefined;
+  onReload(): void;
   /** Why the command waits, when it does. */
   waiting: string | null;
   mintable: boolean;
@@ -668,36 +798,83 @@ function CommandStep({ enabled, waiting, mintable, quickKey, held, servedCall, f
   readsRequests: boolean;
   mint: QuickStartMint;
   /** The command's model: null when none is callable, undefined when this reader cannot tell. */
-  chooseModel(token: string | null): Promise<string | null | undefined>;
+  chooseModel(token: string): Promise<string | null | undefined>;
 }) {
   const um = useRequiredUserManagement();
-  const readsCatalogue = um.can('catalogue.read');
-  // Undefined until chosen, and when it cannot be told; null only when nothing is callable.
-  const [model, setModel] = useState<string | null | undefined>(undefined);
+  const authSignal = useQuickStartSignal();
+  const [discovered, setDiscovered] = useState<string | null>();
   const [shown, setShown] = useState(false);
-  // A person who mints keys of their own in several workspaces, none theirs by default, picks one first, as the first-key flow asks.
+  const [message, setMessage] = useState('');
+  const [revision, setRevision] = useState(0);
   const { places, place, setPlace } = mint;
   const error = mint.error?.from === 'command' ? mint.error.message : '';
   const keyId = quickKey?.id ?? null;
-  useEffect(() => {
+  const template = useRef<HTMLPreElement>(null);
+  const [selected, setSelected] = useState(false);
+  const copyIntent = useRef(false);
+  const [copyPending, setCopyPending] = useState<'waiting' | 'writing' | null>(null);
+  const cancelCopy = useCallback(() => {
+    copyIntent.current = false;
+    setCopyPending((status) => status === 'writing' ? status : null);
+  }, []);
+  useLayoutEffect(() => {
+    // A later native copy takes precedence over the pending clipboard write, even during issuance.
+    document.addEventListener('copy', cancelCopy, true);
+    document.addEventListener('visibilitychange', cancelCopy);
+    window.addEventListener('pagehide', cancelCopy);
+    return () => {
+      cancelCopy();
+      document.removeEventListener('copy', cancelCopy, true);
+      document.removeEventListener('visibilitychange', cancelCopy);
+      window.removeEventListener('pagehide', cancelCopy);
+    };
+  }, [authSignal, place, enabled, mint.destination, cancelCopy, um.grants]);
+  useLayoutEffect(() => {
     let live = true;
-    chooseModel(held).then(
-      (chosen) => {
-        if (live) setModel(chosen);
-      },
-      () => {
-        if (live) setModel(undefined);
-      },
-    );
+    setShown(false);
+    if (!held) setMessage('');
+    setDiscovered(undefined);
+    if (!enabled || !held || authSignal.aborted) return;
+    void chooseModel(held).catch(() => undefined).then(async (chosen) => {
+      if (!live || authSignal.aborted) return;
+      setDiscovered(chosen ?? null);
+      if (!copyIntent.current) return;
+      copyIntent.current = false;
+      if (!chosen || document.hidden) {
+        cancelCopy();
+        return;
+      }
+      setCopyPending('writing');
+      const copied = await copyText(quickStartCommand({ origin: window.location.origin, model: chosen, token: held }).text, true);
+      if (!live || authSignal.aborted) return;
+      setCopyPending(null);
+      setMessage(copied ? 'Key created. Command copied.' : 'Key created. Copy blocked. Retry copy or Show key to select it.');
+    });
     return () => {
       live = false;
+      setCopyPending((status) => status === 'writing' ? null : status);
     };
-  }, [keyId, held, enabled, readsCatalogue]);
+  }, [keyId, held, enabled, revision, authSignal]);
+  const model = held ? discovered : templateModel;
   const done = servedCall !== null;
-  const command = quickStartCommand({ origin: typeof window === 'undefined' ? '' : window.location.origin, model: model ?? null, token: held });
-  const run = () => {
-    setShown(false);
-    void mint.run('command');
+  const command = (quickKey !== undefined || mint.blocked) && enabled && model ? quickStartCommand({ origin: typeof window === 'undefined' ? '' : window.location.origin, model, token: held }) : null;
+  const canCreate = Boolean(command && mint.preview?.allowed && mint.preview.draft && mint.destination && !mint.pending && quickKey === null && !mint.blocked && mintable && places?.length !== 0 && held === null && !done);
+  useEffect(() => {
+    if (!canCreate) return;
+    const onSelection = () => {
+      const selection = document.getSelection();
+      setSelected(Boolean(template.current && selection && !selection.isCollapsed && selection.containsNode(template.current, true)));
+    };
+    onSelection();
+    document.addEventListener('selectionchange', onSelection);
+    return () => document.removeEventListener('selectionchange', onSelection);
+  }, [canCreate]);
+  const run = async () => {
+    if (!command || mint.pending || copyIntent.current) return;
+    copyIntent.current = true;
+    setCopyPending('waiting');
+    setMessage('');
+    if (!(await mint.run('command'))) cancelCopy();
   };
   return (
     <FirstRequestStep
@@ -713,38 +890,61 @@ function CommandStep({ enabled, waiting, mintable, quickKey, held, servedCall, f
       before={
         done ? null : (
           <>
-            <p>{held !== null ? 'Run this in a terminal. It holds the key itself, shown this once: copy it now if you want to keep it.' : 'Set TOKEDEX_API_KEY to your Quick start key, then run this in a terminal.'}</p>
-            {model === null && <p className="notice">No model is callable on Chat Completions yet: connect a provider, or enable a model under Models.</p>}
+            {copyPending === 'waiting' && <button type="button" className="btn btn-ghost" onClick={() => {
+              cancelCopy();
+              setMessage('Copy canceled. Save the created key or revoke it under API keys.');
+            }}>Cancel copy</button>}
+            {mint.blocked ? <CheckKeys /> : held === null && (
+              !mintable || places?.length === 0 ? (
+                <p className="notice">Keys here are issued by an administrator. Ask one for a key, then call a model with it.</p>
+              ) : quickKey ? <CheckKeys existing /> : (
+                <>
+                  {places !== undefined && <FirstKeyWorkspacePicker choices={places} value={place} onChange={setPlace} />}
+                  <p>{mint.destination ?? 'Choose a workspace'} · All permitted models for up to 30 days, less if your workspace limits the duration or your access ends sooner.</p>
+                  <p>The command includes the secret. Clipboard and shell history can retain it. On a shared machine, use an existing key instead.</p>
+                  <span className="row">
+                    <button type="button" className="btn btn-primary" disabled={!canCreate} onClick={() => void run()}>
+                      {mint.pending ? 'Making a key…' : 'Create API key & copy cURL'}
+                    </button>
+                  </span>
+                </>
+              )
+            )}
+            {mint.preview?.refusal && <p className="notice">{mint.preview.refusal.message}</p>}
+            {quickKey === null && mintable && mint.preview === null && <p className="notice">Could not check workspace access. Review API keys or reload.</p>}
+            {waiting && <p className="notice">{waiting}</p>}
+            {enabled && !command && <p className="notice">
+              {model === undefined && !held ? 'Could not verify model access. Check your key and try again.' : model === null ? 'No Chat Completions model is available. Connect a provider or enable a model under Models.' : 'Checking for a Chat Completions model. If none appears, check model access.'}{' '}
+              <button type="button" className="btn btn-ghost" onClick={() => { cancelCopy(); if (!held) onReload(); setRevision(revision + 1); }}>Check models again</button>
+            </p>}
+            {held !== null ? <p>Save the key before reloading or <Link className="doc-link" href={scopedHref(`/api-keys/?key=${encodeURIComponent(keyId ?? '')}`, quickKey?.owner.workspaceId ?? null)}>review and revoke it</Link>. {shown ? 'The key is visible.' : 'Key hidden. Selecting the template never copies the key.'}</p> :
+              <p>Use an existing key · Set <code>{KEY_VARIABLE}</code> in your terminal to a key with access to this model.</p>}
             <div className="code-copy quick-start-command">
-              <pre className="mono"><HighlightedCode text={held !== null && !shown ? command.masked : command.text} language="shell" /></pre>
+              {command ? <pre ref={template} className="mono"><HighlightedCode text={shown ? command.text : command.masked} language="shell" /></pre> :
+                held && shown && <pre className="mono">{held}</pre>}
+              {canCreate && selected && (
+                <span role="tooltip">Don’t have an API key? Click <strong>Create API key &amp; copy cURL</strong>.</span>
+              )}
               <span className="row">
                 {held !== null && (
                   <button type="button" className="btn btn-ghost" aria-pressed={shown} onClick={() => setShown(!shown)}>
                     {shown ? 'Hide key' : 'Show key'}
                   </button>
                 )}
-                <CopyButton text={command.text} label="Copy command" />
-                {held === null && keyId !== null && mintable && places?.length !== 0 && (
-                  <button type="button" className="btn btn-ghost" disabled={mint.pending} onClick={run}>
-                    {mint.pending ? 'Making a key…' : 'Lost it? Make a new key'}
-                  </button>
+                {command && !mint.pending && !copyPending && (
+                  <CopyButton
+                    key={keyId ?? 'template'}
+                    text={command.text}
+                    secret={held !== null}
+                    label={held ? 'Copy command with key' : 'Copy template'}
+                    onCopied={() => setMessage('')}
+                    onCopyFailed={() => setMessage('')}
+                    failureAction={held ? 'Retry or Show key to select it.' : 'Select the template.'}
+                  />
                 )}
               </span>
             </div>
-            {!mintable || places?.length === 0 ? (
-              <p className="notice">Keys here are issued by an administrator. Ask one for a key, then call a model with it.</p>
-            ) : keyId === null && (
-              <>
-                <p>Create a key for all permitted models that expires in 30 days, or sooner if your workspace sets a shorter limit or your access ends first. It is shown once. Custom models need an inherited model list that includes them or a key created with <strong>Only the models I choose</strong>.</p>
-                {places !== undefined && <FirstKeyWorkspacePicker choices={places} value={place} onChange={setPlace} />}
-                <span className="row">
-                  <button type="button" className="btn btn-primary" disabled={!enabled || mint.pending || quickKey === undefined || (places !== undefined && place === null)} onClick={run}>
-                    {mint.pending ? 'Making a key…' : 'Create API key'}
-                  </button>
-                  {!enabled && waiting !== null && <span className="field-hint">{waiting}</span>}
-                </span>
-              </>
-            )}
+            {held && <p role="status">{message}</p>}
             {mint.adjusted && <p className="notice">{mint.adjusted}</p>}
             {error && (
               <p className="form-error" role="alert">

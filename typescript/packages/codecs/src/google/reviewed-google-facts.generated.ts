@@ -9,6 +9,7 @@ export const REVIEWED_GEMINI_THINKING_LEVELS: ReadonlyMap<string, readonly strin
   ['gemini-4-carbon', ['low', 'medium', 'high']],
   ['gemini-4-hydrogen', ['low', 'medium', 'high', 'xhigh']],
   ['gemini-4-neon', ['low', 'medium', 'high', 'xhigh']],
+  ['gemini-helium', ['minimal', 'low', 'medium', 'high', 'xhigh']],
   ['gemma-4-26b-a4b-it', ['minimal', 'high']],
   ['gemma-4-31b-it', ['minimal', 'high']],
 ]);
@@ -22,6 +23,7 @@ export const REVIEWED_GEMINI_REFUSED_CONTROLS: ReadonlyMap<string, readonly ('pe
   ['gemini-4-carbon', ['penalties']],
   ['gemini-4-hydrogen', ['penalties']],
   ['gemini-4-neon', ['penalties']],
+  ['gemini-helium', ['penalties', 'logprobs']],
   ['gemma-4-26b-a4b-it', ['penalties', 'logprobs']],
   ['gemma-4-31b-it', ['penalties', 'logprobs']],
 ]);

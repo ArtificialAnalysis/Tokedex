@@ -30,6 +30,11 @@ function sendsCustomTool(cell: ClientTurn) {
   );
 }
 
+/** Whether a Group sends a custom tool as a string function, by default or on request. */
+export const approximatesCustomTools = (degradationIds: readonly string[]) =>
+  degradationIds.includes("custom-tool-as-string-function") ||
+  degradationIds.includes("custom-tool-as-string-function-explicit");
+
 const servedBy = (
   route: RouteFacts,
   test: (deployment: CompiledRouteDeployment) => boolean,
@@ -37,6 +42,31 @@ const servedBy = (
   route !== undefined &&
   route.deployments.length > 0 &&
   route.deployments.every(test);
+
+/**
+ * Whether best effort refuses Copilot's apply_patch, a custom tool whose
+ * format is a grammar, because every member sends custom tools to a Responses,
+ * Cohere or Bedrock Converse API as a function of one string, which cannot
+ * carry a grammar. A Chat, Messages or Gemini member describes the grammar to
+ * the model instead, and so does xAI's codec, which carries custom tools
+ * itself. A route with any such member serves the request there: routing
+ * passes over the members that refuse it.
+ */
+function customToolGrammarUnadmitted(cell: EffortTurn, route: RouteFacts) {
+  return (
+    cell.fidelity === "best_effort" &&
+    sendsCustomTool(cell) &&
+    servedBy(
+      route,
+      (deployment) =>
+        (deployment.providerDialectId === "cohere.chat" ||
+          deployment.providerDialectId === "bedrock.converse" ||
+          (deployment.providerDialectId === "openai.responses" &&
+            deployment.providerId !== "xai")) &&
+        approximatesCustomTools(deployment.degradationIds),
+    )
+  );
+}
 
 /**
  * Whether a route takes function tools but no member takes a custom round
@@ -55,7 +85,7 @@ function customToolUnadmitted(cell: ClientTurn, route: RouteFacts) {
       route,
       (deployment) =>
         !deployment.capabilities.includes("tools.custom-roundtrip") &&
-        !deployment.degradationIds.includes("custom-tool-as-string-function"),
+        !approximatesCustomTools(deployment.degradationIds),
     )
   );
 }
@@ -148,6 +178,7 @@ export {
   COPILOT_REASONING_EFFORT,
   copilotEffortUnadmitted,
   copilotEffortUnbound,
+  customToolGrammarUnadmitted,
   customToolUnadmitted,
   sendsCustomTool,
   strictEffortRefusedFirst,

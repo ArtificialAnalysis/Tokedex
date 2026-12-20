@@ -83,8 +83,8 @@ const sessionShellPages = new WeakSet();
  * test leaves unanswered fails the test: the gateway refuses the forced
  * shell's master key there, and never issued the session shell's held key.
  */
-async function newContext(t, { masterKeyShell = false, deviceScaleFactor = 1 } = {}) {
-  const context = await browser.newContext({ deviceScaleFactor });
+async function newContext(t, { masterKeyShell = false, deviceScaleFactor = 1, hasTouch = false } = {}) {
+  const context = await browser.newContext({ deviceScaleFactor, hasTouch });
   t.after(() => context.close());
   const unanswered = [];
   await context.route('**/*', (route) => {
@@ -112,9 +112,9 @@ async function newContext(t, { masterKeyShell = false, deviceScaleFactor = 1 } =
   return context;
 }
 
-async function session(t, fields = {}, { masterKeyShell = false, deviceScaleFactor = 1 } = {}) {
+async function session(t, fields = {}, { masterKeyShell = false, deviceScaleFactor = 1, hasTouch = false } = {}) {
   const sessionShell = userManagement && !masterKeyShell;
-  const context = await newContext(t, { masterKeyShell, deviceScaleFactor });
+  const context = await newContext(t, { masterKeyShell, deviceScaleFactor, hasTouch });
   // The session shell signs in through its cookie; the master-key shell keeps the key in the tab.
   if (sessionShell) await masterKeySession(context, base, key);
   await context.addInitScript(
@@ -4570,6 +4570,48 @@ for (const target of [
     );
   });
 }
+
+test('Playground keeps long model suffixes visible on hover, keyboard selection and narrow screens', async ({ t }) => {
+  const page = await session(t, {}, { hasTouch: true });
+  const ids = ['first', 'second'].map((suffix) => `fixture/${'long'.repeat(24)}-${suffix}`);
+  await page.route('**/v1/models', (route) => route.fulfill({ json: { data: ids.map((id) => ({ id })) } }));
+  await openPlayground(page);
+  const input = page.locator('#test-model');
+  const options = page.locator('#test-model-listbox [role=option]');
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await input.fill('fixture/');
+    await options.last().waitFor();
+    assert.deepEqual(await options.allTextContents(), ids);
+    assert.ok(await page.locator('#pg-model-status').evaluate((status) => {
+      const { left, right } = status.getBoundingClientRect();
+      return status.scrollWidth <= status.clientWidth && ['button', 'label', 'input'].every((selector) => {
+        const bounds = status.querySelector(selector)?.getBoundingClientRect();
+        return bounds && bounds.width > 0 && bounds.left >= left && bounds.right <= right && bounds.right <= innerWidth;
+      });
+    }), 'refresh and direct-address controls fit within the page');
+    const target = await options.last().boundingBox();
+    await options.last().hover();
+    assert.equal(await page.locator('#pg-model-full[role=tooltip]').textContent(), ids[1]);
+    assert.deepEqual(await options.last().boundingBox(), target, 'hover keeps the same option under the pointer');
+    assert.ok(await options.evaluateAll((rows) => rows.length === 2 && rows.every((row) => row.scrollWidth <= row.clientWidth)));
+    assert.ok(await options.evaluateAll((rows) => rows.every((row) => {
+      const { left, right, top, height } = row.getBoundingClientRect();
+      return [left + 4, right - 4].every((x) => document.elementFromPoint(x, top + height / 2) === row);
+    })), 'both edges of each option are reachable beside the navigation rail');
+    await input.press('ArrowDown');
+    assert.equal(await input.getAttribute('aria-activedescendant'), 'model-option-0');
+    assert.equal(await page.locator('#pg-model-full').textContent(), ids[0]);
+    assert.deepEqual(await options.last().boundingBox(), target, 'keyboard navigation keeps the list in place');
+    await input.press('ArrowDown');
+    await input.press('Enter');
+    assert.equal(await input.inputValue(), ids[1]);
+    assert.equal(await page.locator('#pg-model-full').textContent(), ids[1]);
+    await input.click();
+    await options.first().tap();
+    assert.equal(await page.locator('#pg-model-full').textContent(), ids[0]);
+  }
+});
 
 test('discovery transitions discard obsolete success and failure even when transport ignores abort', async ({ t }) => {
   const page = await session(t);

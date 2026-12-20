@@ -290,7 +290,7 @@ A field of the wrong type, such as a string in `temperature`, returns `400`, exc
 | `temperature`, `top_p`, `seed`, `logprobs`, `parallel_tool_calls` | Sent to the model |
 | `top_logprobs` | Sent to the model with `logprobs: true`; without it, dropped |
 | `stop` | A string or an array of strings; anything else returns `400`. The Router applies it itself for some models, including most that reason ([Stop sequences the Router applies](/sdk/translation#stop-sequences-the-router-applies)) |
-| `tools` | `function` and `custom` tools; another type returns `400` |
+| `tools` | `function` and `custom` tools; another type returns `400`. Send `x-tokedex-fidelity-policy: best_effort` to use a `custom` tool with a model that only has functions: it gets a function with one string, and you get a custom call back. A grammar `format` is then described to the model, not enforced. Some models refuse it, and a router skips them for one that takes it |
 | `web_search_options` | Send `{}` at the top level for [web search](/gateway/models#check-web-search-support) with `best_effort` and automatic tool selection. Translation requires the default search settings |
 | `tool_choice` | `auto`, `none`, `required`, or one named function or custom tool; another form returns `400` |
 | `response_format` | `text`, `json_object`, or `json_schema` with a `json_schema.schema`; another type returns `400` |

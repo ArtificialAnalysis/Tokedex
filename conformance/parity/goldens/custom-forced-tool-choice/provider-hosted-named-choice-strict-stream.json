@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-forced-tool-choice/provider-hosted-named-choice-strict-stream",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "FidelityError",
+      "message": "Canonical mapping is unsupported ($.toolChoice: tools.named-function-choice)",
+      "phase": "request",
+      "issues": [
+        {
+          "code": "provider.degradation.tools.named_choice_unhonoured",
+          "path": "$.toolChoice",
+          "feature": "tools.named-function-choice",
+          "fidelity": "unsupported",
+          "reason": "This control has no reviewed exact authority."
+        }
+      ]
+    }
+  },
+  "caseDigest": "eecf4edbb9b412dad93eb5be123dc6cac47e7c69d28be68fdf9f0a3e5848135e"
+}

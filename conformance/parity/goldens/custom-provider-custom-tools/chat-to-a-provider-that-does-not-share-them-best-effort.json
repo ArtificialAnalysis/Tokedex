@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-provider-custom-tools/chat-to-a-provider-that-does-not-share-them-best-effort",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "UnsupportedRequest",
+      "message": "compiled public group: The selected encoder requires approved custom tool representation loss"
+    }
+  },
+  "caseDigest": "21c4af45456b72f9428f7cd992402a473c53b36b728e4a7985cd423eddee1913"
+}

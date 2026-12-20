@@ -22,7 +22,7 @@ If you already have the CLI, run `tdx gateway run`. The first run installs the m
 
 If an older CLI reports an unknown command on a fresh installation, try `npx --package=@tokedex/cli@latest tdx gateway run`. If the command is still missing, wait for a release that includes it.
 
-For restarts, pin the version you installed. For example, check `npx @tokedex/cli@0.1.9 gateway run --help` first, replacing the version with yours. Only remove `--help` if the CLI shows help for `gateway run`.
+For restarts, pin the version you installed. For example, check `npx @tokedex/cli@0.1.10 gateway run --help` first, replacing the version with yours. Only remove `--help` if the CLI shows help for `gateway run`.
 
 Wait for the gateway to print its address after startup. Use that address throughout this guide. Node defaults to `http://127.0.0.1:4000` and keeps the port saved in an existing store. In a second, private terminal, read your master key.
 
@@ -47,7 +47,7 @@ docker run --rm --name tokedex-gateway \
   -p 127.0.0.1:4000:4000 \
   -v tokedex-gateway-data:/home/node/.tokedex \
   -e PRODUCTION=1 -e TOKEDEX_UPDATE_CHECK=off \
-  tokedex/gateway:0.1.9
+  tokedex/gateway:0.1.10
 ```
 
 If you already have the CLI, `tdx gateway run --docker` uses the image matching your CLI version. Both commands use the same named volume.

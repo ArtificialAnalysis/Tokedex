@@ -480,7 +480,12 @@ async fn a_responses_route_binding_a_classified_control_holds_callers_controls_t
         )
         .await
         .expect_err("a route binding a classified control refuses one it does not bind");
-    assert!(error.to_string().contains("structured output"), "{error:?}");
+    assert!(
+        matches!(&error, EngineError::Router(router)
+            if matches!(router.as_ref(), RouterError::FidelityError(refusal)
+                if refusal.issues.iter().any(|issue| issue.feature == "output.json-schema"))),
+        "{error:?}"
+    );
     assert!(sent(&replay).is_empty());
 
     // A Responses member binding no classified control is not held to the Group's.

@@ -303,11 +303,17 @@ export interface ReleaseView {
   readonly catalogueRevision: string | null;
   /** Whether that catalogue is the one this release ships. */
   readonly isReleaseCatalogue: boolean;
+  /** The digest shipped by the running release. Only compare with an explicitly reported active digest. */
+  readonly releaseRevision: string | null;
+  /** Available only when the local Node launcher has connected to this gateway. */
+  readonly launcher?: { readonly cliVersion: string; readonly previous?: 'upgraded' };
   /** The gateway's daily check for a newer release. */
   readonly update: ReleaseUpdateView;
 }
 
 export interface ReleaseUpdateView {
+  /** When the gateway last received this result, in milliseconds since the epoch. */
+  readonly checkedAt: number | null;
   /** `available`, `current`, `unknown` (not checked yet, or GitHub unreachable), `off` or `source`. */
   readonly state: string;
   readonly latest: string | null;

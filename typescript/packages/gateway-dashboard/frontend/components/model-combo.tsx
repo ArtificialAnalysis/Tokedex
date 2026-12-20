@@ -21,6 +21,8 @@ export function ModelCombo({
   options: string[];
   onChange: (value: string) => void;
 }) {
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState(false);
   const [active, setActive] = useState(-1);
@@ -28,10 +30,15 @@ export function ModelCombo({
   activeOption.current = active;
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const full = useRef<HTMLSpanElement>(null);
   const visible = filter
     ? options.filter((option) => option.toLowerCase().includes(value.toLowerCase()))
     : options;
   const inventory = JSON.stringify(visible);
+  // The list is anchored below this label. Reserve its wrapped height before
+  // hover or keyboard navigation can move another option under the pointer.
+  const longest = open ? visible.reduce((text, id) => id.length > text.length ? id : text, value) : undefined;
+  const label = hovered || (open && visible[active]) || value;
 
   useLayoutEffect(() => {
     setActive(-1);
@@ -53,11 +60,12 @@ export function ModelCombo({
       const viewportHeight = viewport?.height ?? window.innerHeight;
       const margin = 8;
       const gap = 4;
-      const width = Math.min(rect.width, Math.max(0, viewportWidth - margin * 2));
-      const left = Math.max(
-        viewportLeft + margin,
-        Math.min(rect.left, viewportLeft + viewportWidth - margin - width),
-      );
+      // The navigation rail occupies part of the visual viewport.
+      const page = panel.closest('.page')?.getBoundingClientRect();
+      const start = Math.max(viewportLeft, page?.left ?? viewportLeft) + margin;
+      const end = Math.min(viewportLeft + viewportWidth, page?.right ?? Infinity) - margin;
+      const width = Math.min(Math.max(rect.width, 440), Math.max(0, end - start));
+      const left = Math.max(start, Math.min(rect.left, end - width));
       panel.style.setProperty('left', `${left}px`);
       panel.style.setProperty('width', `${width}px`);
 
@@ -65,7 +73,8 @@ export function ModelCombo({
         240,
         panel.scrollHeight + panel.offsetHeight - panel.clientHeight,
       );
-      const below = Math.max(0, viewportTop + viewportHeight - margin - rect.bottom - gap);
+      const anchorBottom = full.current?.getBoundingClientRect().bottom || rect.bottom;
+      const below = Math.max(0, viewportTop + viewportHeight - margin - anchorBottom - gap);
       const above = Math.max(0, rect.top - gap - viewportTop - margin);
       const openAbove = below < desiredHeight && above > below;
       panel.style.setProperty('max-height', `${Math.min(240, openAbove ? above : below)}px`);
@@ -73,7 +82,7 @@ export function ModelCombo({
       const top = Math.max(
         viewportTop + margin,
         Math.min(
-          openAbove ? rect.top - gap - height : rect.bottom + gap,
+          openAbove ? rect.top - gap - height : anchorBottom + gap,
           viewportTop + viewportHeight - margin - height,
         ),
       );
@@ -90,12 +99,15 @@ export function ModelCombo({
       }
     };
     position();
+    const observer = new ResizeObserver(() => position());
+    if (full.current) observer.observe(full.current);
     window.addEventListener('resize', position);
     window.visualViewport?.addEventListener('resize', position);
     window.visualViewport?.addEventListener('scroll', position);
     document.addEventListener('scroll', position, true);
     document.addEventListener('mousedown', outside);
     return () => {
+      observer.disconnect();
       window.removeEventListener('resize', position);
       window.visualViewport?.removeEventListener('resize', position);
       window.visualViewport?.removeEventListener('scroll', position);
@@ -111,6 +123,7 @@ export function ModelCombo({
 
   const close = () => {
     setOpen(false);
+    setHovered(null);
     setActive(-1);
   };
   const pick = (model: string) => {
@@ -120,85 +133,100 @@ export function ModelCombo({
     input.current?.focus();
   };
   return (
-    <div className="select pg-combo">
-      <input
-        ref={input}
-        id="test-model"
-        className="input"
-        role="combobox"
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        aria-autocomplete="list"
-        aria-controls="test-model-listbox"
-        aria-describedby="pg-model-status"
-        aria-activedescendant={
-          open && visible[active] ? `model-option-${active}` : undefined
-        }
-        value={value}
-        required
-        autoComplete="off"
-        placeholder="model id — type or pick"
-        onClick={() => {
-          setOpen(!open);
-          setFilter(false);
-          setActive(-1);
-        }}
-        onChange={(event) => {
-          onChange(event.target.value);
-          setOpen(true);
-          setFilter(true);
-          setActive(-1);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            if (open) event.preventDefault();
-            close();
+    <>
+      <div className="select pg-combo">
+        <input
+          ref={input}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onMouseEnter={() => setHovered(value)}
+          onMouseLeave={() => setHovered(null)}
+          id="test-model"
+          className="input"
+          role="combobox"
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          aria-autocomplete="list"
+          aria-controls="test-model-listbox"
+          aria-describedby="pg-model-status pg-model-full"
+          aria-activedescendant={
+            open && visible[active] ? `model-option-${active}` : undefined
           }
-          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            event.preventDefault();
+          value={value}
+          required
+          autoComplete="off"
+          placeholder="model id — type or pick"
+          onClick={() => {
+            setOpen(!open);
+            setFilter(false);
+            setActive(-1);
+          }}
+          onChange={(event) => {
+            setHovered(null);
+            onChange(event.target.value);
             setOpen(true);
-            setActive((index) =>
-              visible.length
-                ? Math.max(0, Math.min(visible.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)))
-                : -1,
-            );
-          }
-          if (event.key === 'Enter' && open) {
-            event.preventDefault();
-            const model = visible[active];
-            if (model) pick(model);
-            else close();
-          }
-          if (event.key === 'Tab') close();
-        }}
-      />
-      <div
-        ref={list}
-        id="test-model-listbox"
-        className="pg-combo-list"
-        role="listbox"
-        aria-label="Configured models"
-        hidden={!open}
-      >
-        {visible.map((model, index) => (
-          <div
-            id={`model-option-${index}`}
-            key={model}
-            role="option"
-            aria-selected={index === active}
-            className={`pg-combo-opt ${index === active ? 'active' : ''}`}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => pick(model)}
-          >
-            {model}
-          </div>
-        ))}
-        {!visible.length && (
-          <div className="pg-combo-empty">
-            No matching models — type a custom id.
-          </div>
-        )}
+            setFilter(true);
+            setActive(-1);
+          }}
+          onKeyDown={(event) => {
+            setHovered(null);
+            if (event.key !== 'Escape') setFocused(true);
+            if (event.key === 'Escape') {
+              setFocused(false);
+              if (open) event.preventDefault();
+              close();
+            }
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              event.preventDefault();
+              setOpen(true);
+              setActive((index) =>
+                visible.length
+                  ? Math.max(0, Math.min(visible.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)))
+                  : -1,
+              );
+            }
+            if (event.key === 'Enter' && open) {
+              event.preventDefault();
+              const model = visible[active];
+              if (model) pick(model);
+              else close();
+            }
+            if (event.key === 'Tab') close();
+          }}
+        />
+        <div
+          ref={list}
+          id="test-model-listbox"
+          className="pg-combo-list"
+          role="listbox"
+          aria-label="Configured models"
+          hidden={!open}
+        >
+          {visible.map((model, index) => (
+            <div
+              id={`model-option-${index}`}
+              key={model}
+              role="option"
+              aria-selected={index === active}
+              className={`pg-combo-opt ${index === active ? 'active' : ''}`}
+              onMouseEnter={() => setHovered(model)}
+              onMouseLeave={() => setHovered(null)}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => pick(model)}
+            >
+              {model}
+            </div>
+          ))}
+          {!visible.length && (
+            <div className="pg-combo-empty">
+              No matching models — type a custom id.
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+      <span ref={full} id="pg-model-full" className="pg-model-full" data-reserve={longest} role={focused || hovered ? 'tooltip' : undefined}>
+        {label && <span>{label}</span>}
+      </span>
+    </>
   );
 }

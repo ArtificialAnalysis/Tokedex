@@ -114,7 +114,7 @@ type RefusalCell = Pick<
 function cellRefusal(
   cell: RefusalCell,
   targetKind: string,
-  publicReason: string,
+  publicReason: string | undefined,
   reasonFragments: readonly string[],
 ): Readonly<FidelityRule> {
   const target = policyTargetKind(targetKind);
@@ -127,7 +127,7 @@ function cellRefusal(
     runtimes: Object.freeze(["compiled"]),
     targets: Object.freeze([target]),
     refusalOnlyTargets: Object.freeze([target]),
-    publicReason,
+    ...(publicReason === undefined ? {} : { publicReason }),
     status: 422,
     reasonFragments: Object.freeze([...reasonFragments]),
   });
@@ -252,6 +252,20 @@ function unadmittedCustomToolRefusal(cell: RefusalCell, targetKind: string) {
     "] of type ",
     "custom",
     "is not supported by this model",
+  ]);
+}
+
+/**
+ * The refusal a compiled target gives a custom tool whose format is a grammar
+ * when its route sends custom tools to a Responses API as a function of one
+ * string, which cannot carry a grammar. It names no public reason, so it is a
+ * fidelity rejection. The path names the tool's index, which the client
+ * decides, so only the refused field is matched.
+ */
+function customToolGrammarRefusal(cell: RefusalCell, targetKind: string) {
+  return cellRefusal(cell, targetKind, undefined, [
+    "request cannot be represented by this deployment without losing required state: $.tools[",
+    "].format",
   ]);
 }
 
@@ -724,6 +738,7 @@ export {
   toolRoundtripRefusal,
   providerStateContinuationRefusal,
   chatEffortNoneRefusal,
+  customToolGrammarRefusal,
   customToolRefusal,
   effortValueRefusal,
   explicitToolChoiceRefusal,

@@ -2,7 +2,6 @@
 // sign-in, sees the review and approves exactly it. Nothing else of the control plane is served while the
 // gateway is stopped. The sign-in answers loopback Host names only (a port-forward, or the machine running the
 // gateway), whatever TOKEDEX_PUBLIC_URL says; the normal server is not relaxed.
-import { createHash } from 'node:crypto';
 import { hostname } from 'node:os';
 import { Hono, type Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -18,9 +17,10 @@ import { accessErrorReply } from '../access/http-errors.js';
 import { misdirectedPage } from '../access/identity/http-guards.js';
 import { bootAccessAuthority, startAccessRuntime } from '../access/runtime.js';
 import { readBoundedBody } from '../bounded-body.js';
+import { readCatalogueKeyScopes } from '../config/catalogue-key-scopes.js';
 import { applyApprovedCatalogueReview } from '../compiled/admin-command.js';
 import { CATALOGUE_ACKNOWLEDGE_ENV, CatalogueApprovalMismatch, recoverySignInEnabled, type CatalogueOutOfSync, type PendingCatalogueReview } from '../config/split-store.js';
-import { startCatalogueRecoveryServer, type CatalogueRecoveryListener } from './catalogue-recovery.js';
+import { recoveryHash, recoveryStyle, startCatalogueRecoveryServer, type CatalogueRecoveryListener } from './catalogue-recovery.js';
 import { StoreGenerationConflictError } from '../config/store-document.js';
 import { AuditDisabledError, type MutationCoordinator } from '../control-plane/mutation-coordinator.js';
 import { AUTH_DENIED_REASON_CODES, type AuthDeniedReasonCode } from '../access/contract/audit.js';
@@ -76,8 +76,8 @@ export interface CatalogueApprovalOptions {
   readonly backends: Pick<Backends, 'configStore' | 'openAccess' | 'openAccessForReview' | 'contract'>;
   readonly env: EnvSource;
   readonly masterKeyVerifier: string;
-  /** The review startup stopped on, with the reasons it gave. */
-  readonly pending: PendingCatalogueReview & { readonly reasons: readonly string[] };
+  /** Undefined only if the recognised predecessor's review could not be prepared. */
+  readonly pending: (PendingCatalogueReview & { readonly reasons: readonly string[] }) | undefined;
   readonly coordinator: MutationCoordinator;
   readonly now?: () => number;
   readonly warn?: (message: string) => void;
@@ -97,7 +97,8 @@ export interface CatalogueApproval {
 export async function createCatalogueApproval(options: CatalogueApprovalOptions): Promise<CatalogueApproval> {
   const clock = options.now ?? Date.now;
   const warn = options.warn ?? ((message: string) => console.warn(message));
-  const { backends, env, pending, coordinator } = options;
+  const { backends, env, coordinator } = options;
+  let pending = options.pending;
   const boot = await bootAccessAuthority(await accessStoresOf(backends), clock(), { env, warn });
   let runtime;
   try {
@@ -189,7 +190,18 @@ export async function createCatalogueApproval(options: CatalogueApprovalOptions)
   app.get('/recovery/v1/review', async (c) => {
     try {
       await owner(c, VIEW);
-      return c.json({ reviewDigest: pending.reviewDigest, changes: pending.changes, reasons: pending.reasons }, 200, { 'cache-control': 'no-store' });
+      if (!pending) {
+        // Reuse startup's read-only inspection. Never start, rebuild or publish on a review read.
+        const scopes = await readCatalogueKeyScopes(approving.openAccessForReview);
+        const inspection = await backends.configStore.inspectCatalogueStartup?.(scopes);
+        const refusal = inspection?.kind === 'refused' ? inspection.refusal : undefined;
+        if (refusal?.pending === undefined) {
+          return c.json({ unavailable: true, ...(inspection?.kind === 'known-predecessor' || inspection?.kind === 'equal'
+            ? { restartRequired: true } : {}) }, 200, { 'cache-control': 'no-store' });
+        }
+        pending ??= { ...refusal.pending, reasons: refusal.reasons };
+      }
+      return c.json({ reviewDigest: pending.reviewDigest, changes: pending.changes, reasons: pending.reasons, impact: pending.impact }, 200, { 'cache-control': 'no-store' });
     } catch (error) { return refuse(c, error); }
   });
   app.post('/recovery/v1/approve', async (c) => {
@@ -205,7 +217,7 @@ export async function createCatalogueApproval(options: CatalogueApprovalOptions)
       try { digest = (JSON.parse(new TextDecoder().decode(bytes)) as { reviewDigest?: unknown } | null)?.reviewDigest; } catch { digest = undefined; }
       if (typeof digest !== 'string') throw new AccessApiError('validation_failed', 'the body must be {"reviewDigest": "<the review digest shown>"}', { param: 'reviewDigest' });
       // The person approves the review they saw; one the gateway did not stop on approves nothing.
-      if (digest !== pending.reviewDigest) throw new AccessApiError('plan_stale', 'this is not the review the gateway stopped on; reload the page');
+      if (!pending || digest !== pending.reviewDigest) throw new AccessApiError('plan_stale', 'this is not the review the gateway stopped on; reload the page');
       if (applying || settled) throw new AccessApiError('write_conflict', 'this review is already being applied');
       applying = true;
       try {
@@ -253,7 +265,103 @@ const SCRIPT = `
 const $ = (id) => document.getElementById(id);
 let csrf = '';
 let master = false;
-const show = (id) => { for (const s of ['signin', 'review', 'done']) $(s).hidden = s !== id; };
+let reviewDigest;
+let busy = false;
+const choices = [];
+function updateApproval() {
+  const stopped = choices.some((choice) => choice.value === 'stop');
+  $('stop').hidden = !stopped;
+  $('approve').disabled = busy || !reviewDigest || choices.some((choice) => choice.value !== 'adopt');
+}
+function append(parent, tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  parent.append(node);
+  return node;
+}
+function section(title, lines) {
+  const details = append($('impact'), 'details', '');
+  append(details, 'summary', title);
+  const list = append(details, 'ul', '');
+  for (const line of lines) append(list, 'li', line);
+}
+function describeRouter(row) {
+  return row ? 'members ' + row.members.join(', ') + ' · ranking ' + (row.ranking.join(' → ') || 'none') : 'absent';
+}
+function clearReview() {
+  reviewDigest = undefined;
+  $('secret').value = '';
+  $('confirm').hidden = true;
+  for (const id of ['impact', 'reasons', 'conflicts']) $(id).replaceChildren();
+  choices.length = 0;
+  updateApproval();
+}
+function renderReview({ impact, changes, reasons, reviewDigest: digest }) {
+  clearReview();
+  if (impact.counts) {
+    for (const [kind, title] of [['added', 'New models'], ['changed', 'Updated models'], ['removed', 'Removed models']]) {
+      const heading = title + ' · ' + impact.counts[kind];
+      if (impact.counts[kind]) section(heading, impact.models.filter((model) => model.change === kind).map((model) => model.line));
+      else append($('impact'), 'p', heading);
+    }
+  } else {
+    append($('impact'), 'p', 'Detailed model comparison unavailable.');
+  }
+  section('Startup summary', changes);
+  if (impact.disabled.length) section('Entries disabled', impact.disabled.map((entry) => entry.kind + ' ' + entry.id));
+  if (impact.lostMembers.length) section('Custom router members lost', impact.lostMembers.map((row) =>
+    row.customModel + ' in ' + row.modelGroupId));
+  if (impact.routers === null) append($('impact'), 'p', 'Router comparison unavailable.');
+  else if (impact.routers.length) section('Router changes', impact.routers.map((router) =>
+    router.routerId + ' (' + router.clientDialectId + ') · Before: ' + describeRouter(router.before) + ' · After: ' + describeRouter(router.after)));
+  for (const [title, losses] of [['Keys with model limits', impact.modelLosses], ['Keys with provider limits only', impact.providerLosses]]) {
+    if (losses === null) append($('impact'), 'p', title + ' · comparison unavailable.');
+    else if (losses.length) section(title, losses.map((loss) =>
+      (loss.keyId || 'Unnamed key') + ' loses access to ' + loss.addresses.join(', ')));
+  }
+  for (const reason of reasons) append($('reasons'), 'li', reason);
+  $('conflicts').hidden = !impact.conflicts.length;
+  const count = impact.conflicts.length;
+  $('why').open = !count;
+  if (count) {
+    append($('conflicts'), 'legend', count + (count === 1 ? ' saved model needs a decision' : ' saved models need a decision'));
+    append($('conflicts'), 'p', 'Approval disables ' + (count === 1 ? 'this saved model.' : 'these saved models.') + ' Choose an action for each one.');
+  }
+  for (const conflict of impact.conflicts) {
+    const field = append($('conflicts'), 'fieldset', '');
+    append(field, 'legend', conflict.id);
+    append(field, 'p', conflict.shadowed
+      ? 'This ID will serve a catalogue model or alias instead.'
+      : 'This model will no longer be available through its provider.');
+    const details = append(field, 'details', '');
+    append(details, 'summary', 'Compare models');
+    const comparison = append(details, 'div', '');
+    comparison.className = 'comparison';
+    const saved = append(comparison, 'section', '');
+    append(saved, 'strong', 'Your saved model');
+    append(saved, 'p', conflict.id + (conflict.protocol ? ' · ' + conflict.protocol : ''));
+    const incoming = append(comparison, 'section', '');
+    append(incoming, 'strong', 'Incoming catalogue');
+    if (conflict.shadowed) {
+      if (!conflict.incoming.length) append(incoming, 'p', 'Catalogue model or alias. No details available.');
+      for (const line of conflict.incoming) append(incoming, 'p', line);
+    } else {
+      append(incoming, 'p', 'The saved model will no longer be available through its provider.');
+    }
+    const label = append(field, 'label', 'Choose how to proceed');
+    const choice = append(label, 'select', '');
+    choice.append(new Option('Choose an action', ''), new Option('Disable saved model', 'adopt'),
+      new Option('Stop and resolve', 'stop'));
+    choice.addEventListener('change', updateApproval);
+    choices.push(choice);
+  }
+  reviewDigest = digest;
+  updateApproval();
+}
+const show = (id) => {
+  $('stopped').hidden = id === 'done';
+  for (const s of ['signin', 'review', 'blocked', 'done']) $(s).hidden = s !== id;
+};
 const say = (text) => { $('message').textContent = text; };
 async function call(path, method, body) {
   const headers = { 'content-type': 'application/json' };
@@ -276,9 +384,15 @@ async function load() {
     $('sso').hidden = !(config.ok && config.data.ssoRequired);
     return;
   }
-  $('digest').textContent = r.data.reviewDigest;
-  const list = $('changes'); list.replaceChildren();
-  for (const line of [...r.data.changes, ...r.data.reasons]) { const li = document.createElement('li'); li.textContent = line; list.append(li); }
+  if (r.data.unavailable) {
+    clearReview();
+    $('retry').hidden = Boolean(r.data.restartRequired);
+    $('retry-reason').textContent = r.data.restartRequired
+      ? 'This store no longer needs a decision. Stop this instance and restart with the same settings after checking your backup.'
+      : 'The gateway recognises your catalogue but could not prepare a review. Nothing was applied. Check the saved configuration and retry.';
+    show('blocked'); say(''); return;
+  }
+  renderReview(r.data);
   say(''); show('review');
 }
 async function signIn(event) {
@@ -292,16 +406,43 @@ async function signIn(event) {
   await load();
 }
 async function signOut() {
+  clearReview();
   await call('/auth/v1/logout', 'POST');
   csrf = ''; master = false; say('');
   await load();
 }
 async function approve() {
-  $('approve').disabled = true;
-  try { await approveOnce(); } finally { $('approve').disabled = false; }
+  updateApproval();
+  if ($('approve').disabled) return;
+  busy = true;
+  $('signout-review').disabled = true;
+  $('conflicts').disabled = true;
+  updateApproval();
+  try { await approveOnce(); }
+  catch { say('Could not confirm approval. Check the gateway status before trying again.'); }
+  finally {
+    busy = false;
+    $('signout-review').disabled = false;
+    $('conflicts').disabled = false;
+    updateApproval();
+  }
+}
+function signInAgain(r) {
+  // A step-up or a disabled audit journal leaves the Owner's session in force.
+  if (r.status !== 401 && !(r.status === 403 && ['permission_denied', 'csrf_failed', 'session_required'].includes(r.data.error?.code))) return false;
+  clearReview();
+  csrf = '';
+  master = false;
+  $('password').value = '';
+  $('key').value = '';
+  $('signout').hidden = true;
+  show('signin');
+  say((r.data.error && r.data.error.message) || 'Sign in as an Owner to review this change again.');
+  return true;
 }
 async function approveOnce() {
-  let r = await call('/recovery/v1/approve', 'POST', { reviewDigest: $('digest').textContent });
+  let r = await call('/recovery/v1/approve', 'POST', { reviewDigest });
+  if (signInAgain(r)) return;
   if (!r.ok && r.data.error && r.data.error.code === 'reauthentication_required') {
     $('confirm-label').textContent = master ? 'Enter the master key again to confirm.' : 'Enter your password again to confirm.';
     $('confirm').hidden = false;
@@ -309,23 +450,29 @@ async function approveOnce() {
     if (!secret) { $('secret').focus(); return; }
     $('secret').value = '';
     const again = master ? await call('/auth/v1/session', 'POST', { credential: secret }) : await call('/auth/v1/password/reauth', 'POST', { password: secret });
+    if (signInAgain(again)) return;
     if (!again.ok) { say((again.data.error && again.data.error.message) || 'Confirmation failed.'); return; }
     csrf = again.data.csrfToken || csrf;
     $('confirm').hidden = true;
-    r = await call('/recovery/v1/approve', 'POST', { reviewDigest: $('digest').textContent });
+    r = await call('/recovery/v1/approve', 'POST', { reviewDigest });
+    if (signInAgain(r)) return;
   }
-  if (r.ok) { show('done'); say(''); return; }
+  if (r.ok && r.data.approved && r.data.restarting) { clearReview(); show('done'); say(''); return; }
+  if (r.data.error && r.data.error.code === 'plan_stale') reviewDigest = undefined;
   say((r.data.error && r.data.error.message) || 'Approval failed.');
 }
 $('form').addEventListener('submit', signIn);
 $('approve').addEventListener('click', approve);
-for (const id of ['signout', 'signout-review']) $(id).addEventListener('click', signOut);
+$('retry').addEventListener('click', async () => {
+  $('retry').disabled = true;
+  try { await load(); } catch { say('Could not reach the gateway. Check the connection and retry.'); }
+  finally { $('retry').disabled = false; }
+});
+for (const id of ['signout', 'signout-review', 'signout-blocked']) $(id).addEventListener('click', signOut);
 load();
 `;
-const STYLE = 'body{font:15px/1.5 system-ui,sans-serif;max-width:46rem;margin:3rem auto;padding:0 1rem}code{word-break:break-all}label{display:block;margin:.5rem 0}input{width:100%;padding:.4rem}button{margin-top:1rem;padding:.5rem 1rem}#message{color:#b00020}';
-const sha = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
-const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Catalogue review</title><style>${STYLE}</style></head><body>
-<h1>The gateway is stopped for a catalogue review</h1>
+const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Catalogue review</title><style>${recoveryStyle}</style></head><body>
+<header>Tokedex</header><main><h1>Review upgrade</h1><p id="stopped">The gateway is stopped for a catalogue review.</p>
 <p id="message" role="alert"></p>
 <section id="signin" hidden><p>Sign in as an Owner to see the review.</p>
 <p id="sso" hidden>Single sign-on is not available while the gateway is stopped. Sign in with the master key, or an Owner's break-glass password.</p>
@@ -334,16 +481,29 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 <label>Password <input id="password" type="password" autocomplete="current-password"></label>
 <label>Or the master key <input id="key" type="password" autocomplete="off"></label>
 <button type="submit">Sign in</button></form></section>
-<section id="review" hidden><h2>What changes</h2><ul id="changes"></ul><p>Review digest: <code id="digest"></code></p>
-<p>Approving adopts exactly this review, as <code>catalogue apply --acknowledge</code> would, saves the replaced catalogue as a backup, and starts the gateway.</p>
+<section id="blocked" hidden><h2>Review unavailable</h2>
+<p id="retry-reason"></p>
+<button id="retry" type="button">Retry review</button> <button id="signout-blocked" type="button">Sign out</button>
+<details><summary>View recovery options</summary>
+<p>Stop this instance. Use the last compatible release with the original settings and storage.
+If migrations ran, restore a complete pre-upgrade backup to a clean location first. A catalogue backup alone cannot undo database migrations.</p></details></section>
+<section id="review" hidden><fieldset id="conflicts"></fieldset>
+<p id="stop" hidden>Approval is blocked. Sign out and resolve conflicts on the previous installation before retrying.</p>
+<h2>What changes</h2><div id="impact"></div>
+<details id="why"><summary>Why this needs review</summary><ul id="reasons"></ul></details>
+<details><summary>Recovery plan</summary><p>To decline, sign out and stop this instance. Keep the previous release if it can still read the store.
+If migrations ran, restore a compatible pre-upgrade backup before returning to that release.</p></details>
+<p>Verify your full backup first. Approval backs up only the catalogue and requests startup with the reviewed changes.</p>
 <p id="confirm" hidden><label><span id="confirm-label"></span> <input id="secret" type="password" autocomplete="current-password"></label></p>
-<button id="approve" type="button">Approve and start</button> <button id="signout-review" type="button">Sign out</button></section>
-<section id="done" hidden><p>Approved. The gateway is starting with the new catalogue; this page stops answering.</p></section>
-<script>${SCRIPT}</script></body></html>`;
+<button id="approve" type="button" disabled>Approve and start</button> <button id="signout-review" type="button">Sign out</button></section>
+<section id="done" hidden><h2>Catalogue approved</h2><p>The previous catalogue was saved. Startup was requested. This page cannot verify health or reconnection.</p>
+<p>Reopen the dashboard. Check the running version, active catalogue and readiness, then review the changes.
+If startup fails, keep the backup and check the startup log.</p></section>
+</main><script>${SCRIPT}</script></body></html>`;
 const PAGE_HEADERS: Readonly<Record<string, string>> = {
   'content-type': 'text/html; charset=utf-8',
   'cache-control': 'no-store',
-  'content-security-policy': `default-src 'none'; script-src ${sha(SCRIPT)}; style-src ${sha(STYLE)}; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`,
+  'content-security-policy': `default-src 'none'; script-src ${recoveryHash(SCRIPT)}; style-src ${recoveryHash(recoveryStyle)}; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`,
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
 };
@@ -357,9 +517,17 @@ export function recoveryMasterKeyVerifier(env: EnvSource, stored: string): strin
   return supplied === undefined ? stored : computeMasterKeyVerifier(supplied, env);
 }
 
-/** The stop message with the way into the recovery sign-in, placed before its details. */
-export function withRecoverySignIn(message: string, port: number, env: EnvSource): string {
-  const steps = recoverySignInSteps(port, env).join('\n');
+/** Tell the operator only about actions this listener can serve. */
+export function recoveryNotice(error: CatalogueOutOfSync, signIn: boolean): string {
+  const next = signIn ? (error.pending ? 'Open the review above to decide whether to start.' : 'Sign in above to retry the review.')
+    : 'Follow the recovery instructions above before restarting.';
+  return `[tokedex] catalogue recovery listener is live; readiness and inference remain unavailable. ${next}`;
+}
+
+function withRecoverySignIn(error: CatalogueOutOfSync, port: number, env: EnvSource): string {
+  const { message } = error;
+  const instructions = recoverySignInSteps(port, env);
+  const steps = (!error.pending ? ['Retry the review in a browser, signed in as an Owner:', ...instructions.slice(1)] : instructions).join('\n');
   const at = message.lastIndexOf('\nDetails\n');
   return at < 0 ? `${message}\n\n${steps}` : `${message.slice(0, at)}\n${steps}\n${message.slice(at)}`;
 }
@@ -378,28 +546,33 @@ export async function serveCatalogueRecovery(options: {
   readonly host?: string;
   readonly openCoordinator: () => MutationCoordinator;
   readonly warn: (message: string) => void;
-}): Promise<{ readonly listener: CatalogueRecoveryListener; readonly restart?: Promise<'approved' | 'stale'> }> {
+}): Promise<{ readonly listener: CatalogueRecoveryListener; readonly message: string; readonly notice: string; readonly restart?: Promise<'approved' | 'stale'> }> {
   const { error, backends, env } = options;
   let approval: CatalogueApproval | undefined;
   // Sign-in must not migrate the access store: declining the upgrade has to leave it readable by the earlier release.
-  const unavailable = error.pending === undefined || !recoverySignInEnabled(env) ? undefined : await backends.accessMigrationPending();
+  const fallback = error.pending ? `Approve with ${CATALOGUE_ACKNOWLEDGE_ENV} or catalogue apply instead.` : 'No review is available to approve.';
+  const signIn = error.recovery === 'approval-required' && recoverySignInEnabled(env);
+  const unavailable = signIn ? await backends.accessMigrationPending() : undefined;
   if (unavailable !== undefined) {
-    options.warn(`[tokedex] the recovery sign-in is off: ${unavailable}, and signing in would migrate it before the upgrade is approved. Approve with ${CATALOGUE_ACKNOWLEDGE_ENV} or catalogue apply instead.`);
-  } else if (error.pending !== undefined && recoverySignInEnabled(env)) {
+    options.warn(`[tokedex] the recovery sign-in is off: ${unavailable}, and signing in would migrate it before the upgrade is approved. ${fallback}`);
+  } else if (signIn) {
     const coordinator = options.openCoordinator();
     try {
       const created = await createCatalogueApproval({ backends, env, masterKeyVerifier: recoveryMasterKeyVerifier(env, options.masterKeyVerifier),
-        pending: { ...error.pending, reasons: error.reasons }, coordinator, warn: options.warn });
+        pending: error.pending && { ...error.pending, reasons: error.reasons }, coordinator, warn: options.warn });
       approval = { ...created, close: async () => { try { await created.close(); } finally { await coordinator.close(); } } };
-    } catch (failure) {
+    } catch {
       await coordinator.close();
-      options.warn(`[tokedex] the recovery sign-in is unavailable (${failure instanceof Error ? failure.message : String(failure)}); approve with ${CATALOGUE_ACKNOWLEDGE_ENV} or catalogue apply instead.`);
+      options.warn(`[tokedex] the recovery sign-in is unavailable. ${fallback}`);
     }
   }
   const listener = await startCatalogueRecoveryServer(options.port, error.recovery, () => backends.close(), {
     ...(options.host === undefined ? {} : { host: options.host }),
+    replacedByNewerRelease: error.replacedByNewerRelease,
     ...(error.pending === undefined ? {} : { pending: error.pending }),
     ...(approval === undefined ? {} : { approval }),
   });
-  return { listener, ...(approval === undefined ? {} : { restart: approval.restart }) };
+  const message = approval === undefined ? error.message : withRecoverySignIn(error, listener.port, env);
+  return { listener, message, notice: recoveryNotice(error, approval !== undefined),
+    ...(approval === undefined ? {} : { restart: approval.restart }) };
 }

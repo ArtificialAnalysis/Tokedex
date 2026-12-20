@@ -186,7 +186,7 @@ describe('control-event conformance vectors', () => {
     assert.deepEqual([...CONTROL_CORE_VOCABULARY.actions], [
       'provider.create', 'provider.update', 'provider.enable', 'provider.disable', 'provider.delete',
       'compiled_group.create', 'compiled_group.enable', 'compiled_group.disable', 'compiled_group.update', 'compiled_group.delete',
-      'catalogue.release.apply', 'catalogue.release.rollback',
+      'gateway.upgrade.request', 'catalogue.release.apply', 'catalogue.release.rollback',
       'credential.set', 'credential.rotate', 'credential.delete',
       'virtual_key.create', 'virtual_key.delete',
       'observability.enable', 'observability.disable', 'config.initialize',

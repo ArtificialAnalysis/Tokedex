@@ -32,6 +32,7 @@ function operationPath(cell, streamed, origin = cell.providerApiOrigin) {
   if (cell.nativeTransport) return base + cell.nativeTransport.basePath + (streamed ? cell.nativeTransport.streamPath ?? cell.nativeTransport.requestPath : cell.nativeTransport.requestPath).replaceAll('{model}', model).replace(/\?.*$/u, '');
   if (cell.dialect === 'google.generate-content') return `${base}/v1beta/models/${model}:${streamed ? 'streamGenerateContent' : 'generateContent'}`;
   if (cell.dialect === 'anthropic.messages') return `${base}/v1/messages`;
+  if (cell.dialect === 'cohere.chat') return `${base}/v2/chat`;
   const prefix = hosts.find((host) => host.providerId === cell.providerId)?.pathPrefix ?? '/v1';
   assert.ok(['openai.responses', 'openai.chat-completions'].includes(cell.dialect), 'qualification requires a reviewed native operation');
   return base + prefix + (cell.dialect === 'openai.responses' ? '/responses' : '/chat/completions');
@@ -70,8 +71,8 @@ export function assertLiveDispatch(cell, allRequests, maximum = 1, streamed = fa
     assert.equal(new URL(request.url).origin, new URL(origin).origin, 'dispatch must use the selected installed origin');
     assert.equal(new URL(request.url).pathname, operationPath(cell, streamed, origin), 'dispatch must use the selected installed operation path');
     if (cell.dialect === 'google.generate-content') assert.ok(decodeURIComponent(request.url).includes(`/models/${cell.upstreamModelId}:`));
-    // A host that takes the model in the path (Bedrock's InvokeModel) carries none in the body; the path check above names it.
-    else if (cell.nativeTransport?.messagesEnvelope?.model === 'path') assert.equal(request.body.model, undefined, 'a path-addressed host must not repeat the model in the body');
+    // A host that takes the model in the path (Bedrock's InvokeModel and Converse) carries none in the body; the path check above names it.
+    else if (cell.nativeTransport?.messagesEnvelope?.model === 'path' || cell.dialect === 'bedrock.converse') assert.equal(request.body.model, undefined, 'a path-addressed host must not repeat the model in the body');
     else assert.equal(request.body.model, cell.upstreamModelId, 'dispatch must use the selected installed deployment');
   }
   return requests.length === 0 ? undefined : cell.deploymentId;
@@ -120,9 +121,10 @@ export function nativeFrames(captured, streamed) {
     return decodeAwsEventStream(Buffer.from(captured.base64, 'base64')).map((message) => {
       const exception = awsEventStreamString(message, ':exception-type');
       if (exception !== undefined) return { error: { type: exception } };
-      assert.equal(awsEventStreamString(message, ':event-type'), 'chunk', 'expected a Bedrock chunk');
-      const chunk = JSON.parse(Buffer.from(message.payload).toString('utf8'));
-      return JSON.parse(Buffer.from(chunk.bytes, 'base64').toString('utf8'));
+      const type = awsEventStreamString(message, ':event-type');
+      const payload = JSON.parse(Buffer.from(message.payload).toString('utf8'));
+      // InvokeModel wraps each Messages event in a chunk; Converse names its own events.
+      return type === 'chunk' ? JSON.parse(Buffer.from(payload.bytes, 'base64').toString('utf8')) : { [type]: payload };
     });
   }
   return captured.text.split(/\r?\n\r?\n/u).flatMap((frame) => {

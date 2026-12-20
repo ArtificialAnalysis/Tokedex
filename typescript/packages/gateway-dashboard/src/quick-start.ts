@@ -8,11 +8,19 @@
 // browser: hiding the card, opening the finished card's steps again, and
 // where a reset started it over.
 
-import { MODEL_PLACEHOLDER, maskKey } from './agent-configs.js';
+import { agentModelCandidates, type CodingAgentId } from './agent-configs.js';
 import { credentialStatus, formatCost, type KeyView as CredentialView } from './client.js';
 import type { CallSummary } from './observability-dto.js';
+import { catalogueCandidates, preferredConcreteModel, type CatalogueModelRow, type ClientApi } from './model-choice.js';
+import { ALL_WORKSPACES, keyWorkspaceId, type FirstKeyDefaults, type KeyPreviewView, type WorkspaceAvailabilityView, firstKeyShapeFromPreview } from './user-management/workspaces.js';
 import { ONE_CLICK_KEY_EXPIRY, type InferenceKeyDraft } from './user-management/shared.js';
 import type { KeyOwnerView } from './user-management/shared-dto.js';
+
+/** A 401 leaves the page mounted for reentry, but its secrets must expire immediately. */
+export function quickStartSession(page: AbortSignal) {
+  const expiry = new AbortController();
+  return { signal: AbortSignal.any([page, expiry.signal]), expire: () => expiry.abort() };
+}
 
 /** The tag on keys the quick start makes, so a later visit finds the one it made. */
 export const QUICK_START_TAG = 'quick-start';
@@ -132,6 +140,50 @@ export function quickStartKeyDraft(owner?: KeyOwnerView): InferenceKeyDraft & { 
   return { name: QUICK_START_KEY_NAME, allowedModels: null, expiry: { expiresIn: ONE_CLICK_KEY_EXPIRY }, tags: [QUICK_START_TAG], ...(owner === undefined ? {} : { owner }) };
 }
 
+/** First-key defaults can suggest another workspace. Home must follow the sidebar even for a viewer. */
+export function quickStartTarget(selected: string | null, defaults: FirstKeyDefaults | undefined) {
+  const suggested = defaults?.owner ? keyWorkspaceId(defaults.owner) : null;
+  if (selected && selected !== ALL_WORKSPACES && selected !== suggested) {
+    return { workspace: selected, defaults: undefined };
+  }
+  return { workspace: suggested, defaults };
+}
+
+type QuickStartGrant = { readonly allowedModels: readonly string[] | null; readonly allowedProviders: readonly string[] | null };
+
+/** Intersect a workspace's live routes with the key's grant before selecting an API. */
+function reachableModels(rows: readonly CatalogueModelRow[], availability: WorkspaceAvailabilityView, grant: QuickStartGrant) {
+  if (availability.workspaceStatus !== 'active') return [];
+  const connected = new Set(availability.providers.filter((provider) => provider.status === 'connected').map(({ id }) => id));
+  const reachable = new Set(availability.models.filter((model) =>
+    model.status === 'available' && !model.restricted && model.providers.some((provider) =>
+      connected.has(provider) && !model.providersOff.includes(provider) &&
+      (grant.allowedProviders === null || grant.allowedProviders.includes(provider)) &&
+      (model.kind === 'custom' || !model.prices?.length || model.prices.some((price) => price.provider === provider)),
+    ),
+  ).map(({ id }) => id));
+  return rows.filter(({ id }) => reachable.has(id) && (grant.allowedModels === null || grant.allowedModels.includes(id)));
+}
+
+export function quickStartModel(rows: readonly CatalogueModelRow[], availability: WorkspaceAvailabilityView, grant: QuickStartGrant, api: ClientApi = 'chat'): string | null {
+  return preferredConcreteModel(catalogueCandidates(reachableModels(rows, availability, grant), api));
+}
+
+export function quickStartAgentReady(agent: CodingAgentId, rows: readonly CatalogueModelRow[], availability: WorkspaceAvailabilityView, grant: QuickStartGrant): boolean {
+  return agentModelCandidates(agent, reachableModels(rows, availability, grant), null).length > 0;
+}
+
+export function quickStartGrant(preview: KeyPreviewView) {
+  if (!preview.allowed || !preview.draft) return null;
+  const { models } = firstKeyShapeFromPreview(preview);
+  const providers = preview.draft['allowedProviders'];
+  const effective = preview.effective.providers.value;
+  return {
+    allowedModels: models ?? (preview.effective.models.value === 'all' ? null : preview.effective.models.value),
+    allowedProviders: Array.isArray(providers) ? providers.filter((id): id is string => typeof id === 'string') : effective === 'all' ? null : effective,
+  };
+}
+
 export interface QuickStartCommand {
   /** What Copy copies: the real token when there is one. */
   readonly text: string;
@@ -145,15 +197,12 @@ export interface QuickStartCommand {
  * a model the key can call, and the key itself while the page holds it, or
  * `$TOKEDEX_API_KEY` once it does not.
  */
-export function quickStartCommand({ origin, model, token }: { readonly origin: string; readonly model: string | null; readonly token: string | null }): QuickStartCommand {
+export function quickStartCommand({ origin, model, token }: { readonly origin: string; readonly model: string; readonly token: string | null }): QuickStartCommand {
   const base = origin.replace(/\/+$/, '');
-  const body = JSON.stringify({ model: model ?? MODEL_PLACEHOLDER, messages: [{ role: 'user', content: QUICK_START_PROMPT }] });
+  const body = JSON.stringify({ model, messages: [{ role: 'user', content: QUICK_START_PROMPT }] });
   const command = (auth: string) => `curl ${base}/v1/chat/completions \\\n  -H "Authorization: Bearer ${auth}" \\\n  -H "Content-Type: application/json" \\\n  -d '${body.replace(/'/g, `'\\''`)}'`;
-  if (token === null) {
-    const text = command('$TOKEDEX_API_KEY');
-    return { text, masked: text, containsSecret: false };
-  }
-  return { text: command(token), masked: command(maskKey(token)), containsSecret: true };
+  const masked = '# TOKEDEX_API_KEY="your-api-key"\n' + command('${TOKEDEX_API_KEY:?Set TOKEDEX_API_KEY first}');
+  return { text: token === null ? masked : command(token), masked, containsSecret: token !== null };
 }
 
 /**

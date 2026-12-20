@@ -16,8 +16,8 @@ import type { DashboardAssets, DashboardServeOptions } from '../dashboard/serve.
 import type { ControllerCatalogue } from '../control-plane/controller.js';
 import type { CoordinatorActor, MutationCoordinator } from '../control-plane/mutation-coordinator.js';
 import type { ObservabilityReadAccess } from '../observability/read-api/router.js';
-import { describeError, principalAllows, type ReleaseDto, type RouteRow } from './contract/index.js';
-import { createAccessControlApi } from './control-api.js';
+import { describeError, principalAllows, type RouteRow } from './contract/index.js';
+import { createAccessControlApi, type AccessControlApiOptions } from './control-api.js';
 import { createControlGate, gateDecision, type ControlGate, type GateEvent, type GateResourceResolver } from './control-gate.js';
 import { coordinatorActorFor } from './coordinator-actor.js';
 import { createAuthLimiter } from './identity/auth-limiter.js';
@@ -54,7 +54,8 @@ export interface AccessControlPlaneOptions {
   readonly bindHost: string;
   readonly catalogue: (workspaceId?: string) => ControllerCatalogue | undefined;
   /** What `GET /control/v1/release` reports; absent, it answers not found. */
-  readonly release?: () => ReleaseDto;
+  readonly release?: NonNullable<AccessControlApiOptions['release']>;
+  readonly managedNode?: NonNullable<AccessControlApiOptions['managedNode']>;
   /** Journals the gate's refusals, sign-ins and sign-outs; absent in unaudited embeddings. */
   readonly coordinator?: MutationCoordinator;
   readonly now?: () => number;
@@ -182,6 +183,7 @@ export async function createAccessControlPlane(runtime: AccessRuntime, options: 
     },
     identityTier: () => identityTierOf(identity),
     ...(options.release === undefined ? {} : { release: options.release }),
+    ...(options.managedNode === undefined ? {} : { managedNode: options.managedNode }),
   });
   registerSessionRoutes(api.app, identity);
   qualificationDevice.register(api.app);

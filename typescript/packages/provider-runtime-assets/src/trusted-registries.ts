@@ -80,10 +80,6 @@ const GATEWAY_PROJECTIONS = {
     projectionContractId: 'gateway.openai-chat.strict.v5', clientDialectId: 'openai.chat-completions',
     nativeProtocolId: 'openai.chat-completions', nativeOperationId: 'openai.chat-completions.create', version: '5.0.0',
   },
-  'projection.gateway.openai-chat.custom.v5': {
-    projectionContractId: 'gateway.openai-chat.custom.v5', clientDialectId: 'openai.chat-completions',
-    nativeProtocolId: 'openai.chat-completions', nativeOperationId: 'openai.chat-completions.create', version: '5.0.0',
-  },
   'projection.gateway.openai-responses.v2': {
     projectionContractId: 'gateway.openai-responses.v2', clientDialectId: 'openai.responses',
     nativeProtocolId: 'openai.responses', nativeOperationId: 'openai.responses.create', version: '2.0.0',

@@ -1,7 +1,7 @@
 // Approving a pending catalogue review from the recovery listener: who may, what they must send, what is written,
 // and that the loopback Host a port-forward uses is admitted by recovery alone.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
@@ -16,15 +16,19 @@ import { createAccessControlPlane } from '../access/control-plane.js';
 import { accessHarness, assignmentEntity, bearer, issueSession, mintManagementKey, MASTER_TOKEN, MASTER_VERIFIER, OTHER_MEMBER, seedIdentity, sessionHeaders, TEST_PASSWORD_PEPPER, TEST_SCRYPT, userSubject, ADMIN_USER, MEMBER_USER } from '../access/control-plane.fixtures.js';
 import { bootAccessAuthority, startAccessRuntime } from '../access/runtime.js';
 import { STEP_UP_WINDOW_MS } from '../access/contract/principals.js';
+import { runAdministration, type AdminIo } from '../admin-cli/run.js';
+import { runAdminCommand } from '../compiled/admin-command.js';
 import { authoringDigest } from '../compiled/admin-configuration.js';
+import { inspectOperatorDeclarations } from '../compiled/operator/declarations.js';
 import { testAuthorityOver } from '../compiled/installed-authority.fixtures.js';
 import { models, without } from '../config/catalogue-upgrade.fixtures.js';
+import { COOLDOWN, leastBusyAuthoring } from '../config/retired-catalogue-shapes.fixtures.js';
 import { predecessorStore } from '../config/predecessor-store.fixtures.js';
-import { CatalogueOutOfSync, assertCatalogueStartupSettings, recoverySignInEnabled } from '../config/split-store.js';
+import { createSplitConfigStore, CatalogueOutOfSync, assertCatalogueStartupSettings, recoverySignInEnabled } from '../config/split-store.js';
 import { createControlCoordinatorFromEnv } from '../control-plane/mutation-coordinator.js';
 import { computeMasterKeyVerifier, verifyMasterKey } from '../auth/master-key.js';
 import { createBackendsFromEnv, type Backends } from './backends.js';
-import { createCatalogueApproval, recoveryMasterKeyVerifier, recoverySignInSteps, serveCatalogueRecovery } from './catalogue-approval.js';
+import { createCatalogueApproval, recoveryNotice, recoveryMasterKeyVerifier, recoverySignInSteps, serveCatalogueRecovery } from './catalogue-approval.js';
 import { createCatalogueRecoveryApp, readCatalogueForStartup } from './catalogue-recovery.js';
 
 const PUBLIC = 'https://gateway.example';
@@ -32,11 +36,25 @@ const PUBLIC = 'https://gateway.example';
 const LOCAL = 'http://localhost:4000';
 const T0 = Date.UTC(2026, 11, 5, 12);
 
-/** A store an earlier build left, whose upgrade stops for review (an alias would be disabled), and its recovery. */
-async function stopped(seeded?: AccessStore, options: { readonly shared?: boolean; readonly journalMode?: string } = {}) {
+function savedModel(publicModelId: string) {
+  const model = {
+    publicModelId, baseUrl: 'https://synthetic.test:8000', upstreamModelId: 'synthetic-upstream',
+    protocol: 'openai.chat-completions', credential: { environment: 'AA_OPERATOR_KEY_SYNTHETIC' }, price: { free: true },
+  };
+  const admission = inspectOperatorDeclarations([model], {
+    policy: { allowPrivateNetworkOrigins: false }, reservedCredentialNames: new Set(), custody: true,
+  });
+  assert.deepEqual(admission.disabled, [], 'the saved model must be valid before the new catalogue claims its ID');
+  return model;
+}
+
+/** An earlier store and its recovery, stopped for review over a disabled alias or a conflicting custom model. */
+async function stopped(seeded?: AccessStore, options: { readonly collision?: boolean; readonly shared?: boolean; readonly journalMode?: string } = {}) {
   const { full, single } = models();
   const aliases = { sourceEdits: {}, addresses: { [single.clientDialectId]: { 'synthetic-alias': { target: { sourceGroupId: single.groupId }, replaces: null } } } };
-  const f = await predecessorStore(full, { current: testAuthorityOver(without(full, [single.groupId])), aliases });
+  const f = options.collision === true
+    ? await predecessorStore(without(full, [single.groupId]), { customModels: [savedModel(single.publicModelId)] })
+    : await predecessorStore(full, { current: testAuthorityOver(without(full, [single.groupId])), aliases });
   const journal = createInMemoryAuditJournal();
   const access = seeded ?? createInMemoryAccessStore({ now: () => T0 });
   if (seeded === undefined) await seedIdentity(access);
@@ -68,6 +86,101 @@ async function stopped(seeded?: AccessStore, options: { readonly shared?: boolea
 
 const json = (headers: Record<string, string>, body: unknown) => ({ method: 'POST', headers, body: JSON.stringify(body) });
 
+test('the Owner sees a catalogue addition that disables a saved model without exposing its configuration', async () => {
+  const run = await stopped(undefined, { collision: true });
+  const { approval, app } = await run.open();
+  const owner = sessionHeaders(await issueSession(approval.plane, userSubject(approval.plane, ADMIN_USER), 'password', T0), LOCAL);
+  const review = await app.request(`${LOCAL}/recovery/v1/review`, { headers: { cookie: owner['cookie']! } });
+  assert.equal(review.status, 200);
+  assert.equal(review.headers.get('cache-control'), 'no-store');
+  const shown = await review.json() as { impact: NonNullable<CatalogueOutOfSync['pending']>['impact'] };
+  const id = models().single.publicModelId;
+  assert.equal(shown.impact.conflicts.length, 1);
+  const conflict = shown.impact.conflicts[0]!;
+  assert.equal(conflict.id, id);
+  assert.equal(conflict.shadowed, true);
+  assert.equal(conflict.protocol, 'openai.chat-completions');
+  assert.ok(conflict.incoming.length > 0 && conflict.incoming.every((line) => line.includes(id)));
+  assert.ok(shown.impact.counts && shown.impact.counts.added > 0);
+  assert.ok(shown.impact.models.some((model) => model.change === 'added' && model.line.includes(id)));
+  assert.doesNotMatch(JSON.stringify(shown), /synthetic\.test|synthetic-upstream|AA_OPERATOR_KEY_SYNTHETIC|keyScopes/u);
+  const page = await (await app.request(LOCAL)).text();
+  assert.ok(!page.includes(id) && !page.includes(run.refusal.pending!.reviewDigest));
+  assert.match(page, /id="conflicts".*id="impact"/su);
+  assert.match(page, /Compare models/u);
+  assert.match(page, /id="stopped"/u);
+  assert.match(page, /Startup was requested.*cannot verify health/su);
+  assert.deepEqual(await run.f.documents.read(), run.before);
+});
+
+test('a valid review with an unknown comparison retains its exact approval and reports no invented counts', async () => {
+  const { full } = models();
+  const old = leastBusyAuthoring(full, { ...COOLDOWN, cooldownMs: 30001 }).authoring;
+  const f = await predecessorStore(old, { current: testAuthorityOver(full) });
+  const before = await f.documents.read();
+  const review = await f.store.prepareCatalogueReplacement([]);
+  const inspection = await f.open().inspectCatalogueStartup?.([]);
+  assert.ok(inspection?.kind === 'refused' && inspection.refusal?.pending);
+  assert.equal(inspection.refusal.pending.reviewDigest, review.review.reviewDigest);
+  assert.equal(inspection.refusal.pending.impact.counts, null);
+  assert.match(inspection.refusal.message, /Model changes unknown/u);
+  assert.deepEqual(await f.documents.read(), before);
+});
+
+test('a recognised predecessor without a preview can be retried by an Owner but cannot be approved', async () => {
+  const run = await stopped();
+  let failed = true;
+  const store = createSplitConfigStore(run.f.documents, run.env, {
+    ...run.f.installed,
+    admit(...args) {
+      if (failed) throw new Error('synthetic-private-failure');
+      return run.f.installed.admit(...args);
+    },
+  });
+  const refusal = await readCatalogueForStartup(store, () => run.coordinator(), async () => [])
+    .then(() => assert.fail('expected a failed review'), (error: unknown) => error);
+  assert.ok(refusal instanceof CatalogueOutOfSync);
+  assert.equal(refusal.recovery, 'approval-required');
+  assert.equal(refusal.pending, undefined);
+  const check = JSON.parse(await runAdminCommand(['check'], run.backends(store), run.env, run.f.current)) as Record<string, unknown>;
+  assert.equal(check['outcome'], 'refused');
+  assert.equal(check['changes'], false);
+  assert.ok(!('reviewDigest' in check));
+  let output = '';
+  const io = { env: run.env, stdout: { write: (line: string) => { output += line; } }, stderr: { write: () => assert.fail('check should report a refusal') } } as unknown as AdminIo;
+  const code = await runAdministration(['catalogue', 'check'], io, async () => ({
+    adminOperations: { 'catalogue.check': async () => ({ ok: true, data: { check } }) },
+  }));
+  assert.equal(code, 11);
+  assert.match(output, /could not prepare a catalogue review/u);
+  assert.match(output, /unchanged.*Keep the current release/u);
+  assert.doesNotMatch(output, /unavailable|stop this instance|--acknowledge|synthetic-private-failure/iu);
+  assert.deepEqual(await run.f.documents.read(), run.before);
+  assert.equal(run.f.backups.size, 0);
+  assert.match(refusal.message, /could not prepare a catalogue review/u);
+  assert.match(recoveryNotice(refusal, true), /retry the review/u);
+  assert.doesNotMatch(recoveryNotice(refusal, false), /Sign in|Open the review|command above/u);
+  assert.match(recoveryNotice(run.refusal, true), /Open the review/u);
+  assert.doesNotMatch(refusal.message, /synthetic-private-failure|--acknowledge|<reviewDigest>|catalogue rebuild/u);
+  const coordinator = run.coordinator();
+  const approval = await createCatalogueApproval({ backends: run.backends(store), env: run.env, masterKeyVerifier: MASTER_VERIFIER,
+    pending: undefined, coordinator, now: () => T0, plane: { identity: { scrypt: TEST_SCRYPT }, alerts: { keyWrapper: () => new InMemoryKeyWrapper() } } });
+  onTestFinished(async () => { await approval.close(); await coordinator.close(); });
+  const app = createCatalogueRecoveryApp(refusal.recovery, undefined, approval.app);
+  const owner = sessionHeaders(await issueSession(approval.plane, userSubject(approval.plane, ADMIN_USER), 'password', T0), LOCAL);
+  const view = () => app.request(`${LOCAL}/recovery/v1/review`, { headers: { cookie: owner['cookie']! } });
+  assert.equal((await app.request(`${LOCAL}/recovery/v1/review`)).status, 401);
+  assert.deepEqual(await (await view()).json(), { unavailable: true });
+  const guessed = await app.request(`${LOCAL}/recovery/v1/approve`, json(owner, { reviewDigest: run.refusal.pending!.reviewDigest }));
+  assert.equal(guessed.status, 409);
+  failed = false;
+  const retry = await view();
+  assert.equal(retry.status, 200);
+  assert.equal((await retry.json() as { reviewDigest: string }).reviewDigest, run.refusal.pending!.reviewDigest);
+  assert.deepEqual(await run.f.documents.read(), run.before);
+  assert.equal(run.f.backups.size, 0);
+});
+
 test('an Owner who signed in recently approves the pending review from the recovery listener, and startup adopts it', async () => {
   const run = await stopped();
   const { approval, app, warnings } = await run.open();
@@ -76,6 +189,7 @@ test('an Owner who signed in recently approves the pending review from the recov
   assert.equal(review.status, 200);
   const shown = await review.json() as { reviewDigest: string; changes: string[]; reasons: string[] };
   assert.equal(shown.reviewDigest, run.refusal.pending!.reviewDigest);
+  assert.deepEqual(shown.changes, run.refusal.pending!.changes);
   assert.ok(shown.reasons.some((line) => line.startsWith('Alias ')));
   // Another digest is refused before anything is tried, so the review shown can still be approved.
   const other = await app.request(`${LOCAL}/recovery/v1/approve`, json(owner, { reviewDigest: `sha256:${'0'.repeat(64)}` }));
@@ -119,6 +233,7 @@ test('the recovery listener approves nothing for anyone but a recently signed-in
   assert.deepEqual(await code(await app.request(`${LOCAL}/recovery/v1/review`)), [401, 'Unauthorized'], 'no session');
   assert.deepEqual(await code(await app.request(`${LOCAL}/recovery/v1/approve`, json({ 'content-type': 'application/json', origin: LOCAL }, { reviewDigest: digest }))), [401, 'Unauthorized']);
   for (const userId of [MEMBER_USER, OTHER_MEMBER]) {
+    assert.deepEqual(await code(await app.request(`${LOCAL}/recovery/v1/review`, { headers: await session(userId) })), [403, 'permission_denied']);
     assert.deepEqual(await code(await app.request(`${LOCAL}/recovery/v1/approve`, json(await session(userId), { reviewDigest: digest }))), [403, 'permission_denied'], `${userId} is not an Owner`);
   }
   const { 'x-tokedex-csrf': _csrf, ...withoutCsrf } = owner;
@@ -277,6 +392,76 @@ test('in recovery the master key the deployment sets is the one that signs in, n
   assert.equal(verifyMasterKey('o'.repeat(40), verifier, env), false, 'the replaced key');
   assert.equal(recoveryMasterKeyVerifier({}, stored), stored, 'none set: the stored key');
   assert.throws(() => recoveryMasterKeyVerifier({ TOKEDEX_MASTER_KEY: 'short' }, stored));
+});
+
+test('container recovery offers retry for an unavailable review only when sign-in was composed', async () => {
+  const run = await stopped();
+  const error = new CatalogueOutOfSync({ location: '/synthetic', storedRevision: 'stored', installedRevision: 'installed',
+    ownership: undefined, recovery: 'approval-required', digest: 'synthetic' });
+  for (const enabled of [true, false]) {
+    const env = { ...run.env, KUBERNETES_SERVICE_HOST: '127.0.0.1', HOSTNAME: 'synthetic-pod',
+      TOKEDEX_CATALOGUE_RECOVERY_SIGNIN: enabled ? 'on' : 'off' };
+    const backends = { ...run.backends(), accessMigrationPending: async () => undefined, close: async () => {} } as unknown as Backends;
+    const recovery = await serveCatalogueRecovery({ port: 0, host: '127.0.0.1', error, backends, env,
+      masterKeyVerifier: MASTER_VERIFIER, openCoordinator: () => run.coordinator(), warn: () => {} });
+    try {
+      assert.equal(recovery.restart !== undefined, enabled);
+      assert.doesNotMatch(recovery.message + recovery.notice, /approve it in a browser|command above|--acknowledge/iu);
+      if (enabled) {
+        assert.match(recovery.message, /Retry the review in a browser/u);
+        assert.ok(recovery.message.includes(`kubectl port-forward pod/synthetic-pod ${recovery.listener.port}:${recovery.listener.port}`));
+        assert.match(recovery.notice, /retry the review/u);
+      } else {
+        assert.doesNotMatch(recovery.message + recovery.notice, /port-forward|Sign in above|open http/iu);
+      }
+    } finally { await recovery.listener.close(); }
+  }
+  assert.deepEqual(await run.f.documents.read(), run.before);
+});
+
+test('only a confirmed older gateway gives a local browser static recovery instructions', async () => {
+  const run = await stopped();
+  const error = new CatalogueOutOfSync({ location: '/private/store', installedRevision: 'private-installed', storedRevision: 'private-stored',
+    ownership: undefined, recovery: 'review', upgradedBy: { backup: 'private-backup', storedCatalogueHash: 'private-hash' } });
+  const backends = { ...run.backends(), close: async () => {} } as unknown as Backends;
+  const { listener, restart } = await serveCatalogueRecovery({ port: 0, host: '127.0.0.1', error, backends, env: run.env,
+    masterKeyVerifier: MASTER_VERIFIER, openCoordinator: () => assert.fail('no approval'), warn: () => {} });
+  onTestFinished(() => listener.close());
+  assert.equal(restart, undefined);
+  const url = `http://127.0.0.1:${listener.port}`;
+  const headers = { accept: 'text/html,application/xhtml+xml' };
+  const page = await fetch(url, { headers });
+  assert.equal(page.status, 503);
+  assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'none'/u);
+  assert.equal(page.headers.get('cache-control'), 'no-store');
+  const html = await page.text();
+  assert.match(html, /Use the newer gateway/u);
+  assert.match(html, /Restore a compatible backup/u);
+  assert.match(html, /Your catalogue needs a newer gateway/u);
+  assert.match(html, /Copy prompt for your agent/u);
+  assert.match(html, /How do you normally start Tokedex\?/u);
+  assert.match(html, /Copy check command.*Copy start command/su);
+  assert.match(html, /Copy download command/u);
+  assert.doesNotMatch(html, /private|<form|href=|src=|<script\s|unsafe-inline/iu);
+  const hash = (tag: 'script' | 'style') => {
+    const blocks = html.split(`<${tag}>`);
+    assert.equal(blocks.length, 2);
+    return createHash('sha256').update(blocks[1]!.split(`</${tag}>`)[0]!).digest('base64');
+  };
+  assert.equal(page.headers.get('content-security-policy'),
+    `default-src 'none'; script-src 'sha256-${hash('script')}'; style-src 'sha256-${hash('style')}'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`);
+  assert.equal((await fetch(url + '/healthz', { headers })).status, 200);
+  const app = createCatalogueRecoveryApp('review', undefined, undefined, true);
+  for (const response of [
+    await fetch(url), await fetch(url + '/readyz', { headers }), await fetch(url + '/v1/models', { headers }),
+    await fetch(url, { method: 'POST', headers }), await app.request(PUBLIC, { headers }),
+    await createCatalogueRecoveryApp('review').request(LOCAL, { headers }),
+  ]) {
+    assert.equal(response.status, 503);
+    assert.match(response.headers.get('content-type') ?? '', /application\/json/u);
+    assert.doesNotMatch(await response.text(), /private/u);
+  }
+  assert.deepEqual(await run.f.documents.read(), run.before);
 });
 
 test('recovery stays health-only when signing in would migrate the access store', async () => {

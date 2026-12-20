@@ -390,6 +390,8 @@ const VERSIONED_CONTROL_ROWS: readonly RowInput[] = [
   gated('POST', `${V1}/me/revoke`, 'authenticated', 'self', { principalKinds: ['user'] }),
   gated('GET', `${V1}/features`, 'authenticated', 'self'),
   gated('GET', `${V1}/release`, 'authenticated', 'self'),
+  gated('POST', `${V1}/release/check`, { allOf: ['identity.manage', 'catalogue.manage'] }, 'install', { sessionOnly: true, stepUp: 'always' }),
+  gated('POST', `${V1}/release/upgrade`, { allOf: ['identity.manage', 'catalogue.manage'] }, 'install', { sessionOnly: true, stepUp: 'always' }),
   gated('GET', `${V1}/permissions`, 'authenticated', 'self'),
   gated('GET', `${V1}/catalogue/models`, 'catalogue.read', 'install'),
   gated('GET', `${V1}/catalogue/providers`, 'catalogue.read', 'install'),

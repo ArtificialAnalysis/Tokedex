@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-forced-tool-choice/provider-hosted-required-choice-best-effort-create",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "FidelityError",
+      "message": "Canonical mapping is unsupported ($.toolChoice: tools.required-choice)",
+      "phase": "request",
+      "issues": [
+        {
+          "code": "provider.degradation.tools.required_choice_unhonoured",
+          "path": "$.toolChoice",
+          "feature": "tools.required-choice",
+          "fidelity": "unsupported",
+          "reason": "This control has no reviewed exact authority."
+        }
+      ]
+    }
+  },
+  "caseDigest": "6d9e81b0485d04c001b8b8c68f90cb0e127171ca4ed1d18ab6333d1d74d88a54"
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { predecessorStore } from './predecessor-store.fixtures.js';
-import { COOLDOWN, forwardedForcedChoiceAuthoring, leastBusyAuthoring } from './retired-catalogue-shapes.fixtures.js';
+import { COOLDOWN, forwardedForcedChoiceAuthoring, leastBusyAuthoring, measuredSpeedAuthoring } from './retired-catalogue-shapes.fixtures.js';
 import { adminDependencyChanges, createAdminConfiguration } from '../compiled/admin-configuration.js';
 import type { CompiledGatewayAuthoring } from '../compiled/authoring.js';
 import { defaultTestAuthority } from '../compiled/installed-authority.fixtures.js';
@@ -55,6 +55,32 @@ test('a forwarded forced choice that differs from the table leaves the compariso
   const { review } = await store.prepareCatalogueReplacement([]);
   assert.equal(review.added, null);
   assert.equal(review.dependencyChanges, null);
+  assert.equal(review.unknownSemanticChange, true);
+  assert.equal(review.retiredBehaviour, undefined);
+});
+
+test('a known predecessor that stored the measured speed under its earlier name is reviewed as it would be under today\'s, in memory only', async () => {
+  const current = defaultTestAuthority();
+  const earlier = measuredSpeedAuthoring(current.authoring, ['medianAnswerOutputTokensPerSecond']);
+  assert.throws(() => createAdminConfiguration(earlier), /medianAnswerOutputTokensPerSecond/, 'this build cannot compile the earlier name directly');
+  const { store, documents } = await storeOf(earlier);
+  const stored = await documents.read();
+  const { review } = await store.prepareCatalogueReplacement([]);
+  const today = (await (await storeOf(measuredSpeedAuthoring(current.authoring, ['outputTokensPerSecond']))).store.prepareCatalogueReplacement([])).review;
+  assert.ok(review.added !== null && review.dependencyChanges !== null);
+  const outcome = ({ verdict, reasons, added, removed, changed, unknownSemanticChange, dependencyChanges }: typeof review) =>
+    ({ verdict, reasons, added, removed, changed, unknownSemanticChange, dependencyChanges });
+  assert.deepEqual(outcome(review), outcome(today));
+  assert.equal(review.verdict, 'automatic');
+  assert.deepEqual(review.retiredBehaviour, [], 'a rename retires no behaviour');
+  assert.deepEqual(await documents.read(), stored, 'the rewritten baseline is never written');
+});
+
+test('a variant that stored the measured speed under both names leaves the comparison uncomputed', async () => {
+  const current = defaultTestAuthority();
+  const { store } = await storeOf(measuredSpeedAuthoring(current.authoring, ['medianAnswerOutputTokensPerSecond', 'outputTokensPerSecond']));
+  const { review } = await store.prepareCatalogueReplacement([]);
+  assert.equal(review.added, null);
   assert.equal(review.unknownSemanticChange, true);
   assert.equal(review.retiredBehaviour, undefined);
 });

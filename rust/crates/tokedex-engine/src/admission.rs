@@ -119,29 +119,76 @@ fn forced_tool_choice(request: &Value) -> bool {
         || (choice.is_object() && matches!(choice["type"].as_str(), Some("function" | "custom")))
 }
 
-/// Where a request uses the classified Chat control honouring `feature`.
-fn requested_chat_control(request: &Value, feature: &str) -> Option<&'static str> {
+/// A classified control: the capability that honours it, the request feature
+/// and path it governs, and the loss a target reports when it forwards the
+/// control without honouring it.
+struct ClassifiedControl {
+    capability: &'static str,
+    feature: &'static str,
+    path: &'static str,
+    report_code: &'static str,
+}
+
+const CLASSIFIED_CONTROLS: [ClassifiedControl; 5] = [
+    ClassifiedControl {
+        capability: "tools.named-function-choice",
+        feature: "operational.named-tool-choice",
+        path: "$.toolChoice",
+        report_code: "provider.degradation.tools.named_choice_unhonoured",
+    },
+    ClassifiedControl {
+        capability: "tools.required-choice",
+        feature: "operational.required-tool-choice",
+        path: "$.toolChoice",
+        report_code: "provider.degradation.tools.required_choice_unhonoured",
+    },
+    ClassifiedControl {
+        capability: "tools.parallel-calls-disabled",
+        feature: "operational.parallel-tool-calls-false",
+        path: "$.parallelToolCalls",
+        report_code: "provider.degradation.tools.parallel_false_unhonoured",
+    },
+    ClassifiedControl {
+        capability: "output.json-object",
+        feature: "operational.json-object-format",
+        path: "$.text.format.type",
+        report_code: "provider.degradation.output.json_object_unhonoured",
+    },
+    ClassifiedControl {
+        capability: "output.json-schema",
+        feature: "operational.json-schema-format",
+        path: "$.text.format.type",
+        report_code: "provider.degradation.output.json_schema_unhonoured",
+    },
+];
+
+/// Whether a request asks for `control`. A custom tool the member sends as a
+/// function is chosen as that function.
+fn requests_control(
+    request: &Value,
+    control: &ClassifiedControl,
+    custom_as_function: bool,
+) -> bool {
     let choice = &request["toolChoice"];
     let format = request.pointer("/text/format/type");
-    match feature {
-        "operational.named-tool-choice" => {
-            (choice.is_object() && choice["type"] == "function").then_some("$.toolChoice")
+    match control.capability {
+        "tools.named-function-choice" => {
+            choice.is_object()
+                && (choice["type"] == "function"
+                    || custom_as_function && choice["type"] == "custom")
         }
-        "operational.required-tool-choice" => (choice == "required").then_some("$.toolChoice"),
+        "tools.required-choice" => choice == "required",
         // As in TypeScript: disabling parallel calls asks nothing of a
         // request that offers no tools.
-        "operational.parallel-tool-calls-false" => (request["parallelToolCalls"] == false
-            && request["tools"]
-                .as_array()
-                .is_some_and(|tools| !tools.is_empty()))
-        .then_some("$.parallelToolCalls"),
-        "operational.json-object-format" => {
-            (format == Some(&json!("json_object"))).then_some("$.text.format")
+        "tools.parallel-calls-disabled" => {
+            request["parallelToolCalls"] == false
+                && request["tools"]
+                    .as_array()
+                    .is_some_and(|tools| !tools.is_empty())
         }
-        "operational.json-schema-format" => {
-            (format == Some(&json!("json_schema"))).then_some("$.text.format")
-        }
-        _ => None,
+        "output.json-object" => format == Some(&json!("json_object")),
+        "output.json-schema" => format == Some(&json!("json_schema")),
+        _ => false,
     }
 }
 
@@ -303,8 +350,16 @@ impl CompiledEngine {
             .into_iter()
             .flatten()
             .any(|rule| rule["degradationId"] == FORCED_CHOICE_PIN);
-        // A Chat control the Group binds EXACT goes only to a member that
-        // honours it exactly itself; another member is passed over for it.
+        // Same-dialect Responses normally carries custom tools natively. Only
+        // an explicitly reviewed member may instead use the function carrier.
+        let lowers_custom = operation["providerDialectId"] != "openai.responses"
+            || binds_contract(
+                operation,
+                "behavior.openai.responses.translated.custom-roundtrip.v1",
+            )
+            || binds_contract(operation, "behavior.xai.responses.custom-roundtrip.v1");
+        // A Chat control the Group binds EXACT promises no loss: the classified
+        // control admission below passes over a member that honours it only lossily.
         let exact = if target.custom.is_some() {
             Vec::new()
         } else {
@@ -313,23 +368,6 @@ impl CompiledEngine {
                 &target.group["operation"]["effectiveBehaviorBindings"],
             )
         };
-        if !exact.is_empty() && crate::catalogue::holds_classified_controls(operation) {
-            let honoured = crate::catalogue::exact_chat_controls(
-                &self.inner.catalogue,
-                &operation["effectiveBehaviorBindings"],
-            );
-            for control in &exact {
-                if let Some(path) = requested_chat_control(&effective, control.1)
-                    && !honoured.contains(control)
-                {
-                    return Err(unsupported(
-                        path,
-                        "the selected member honours this control only with a loss",
-                    )
-                    .into());
-                }
-            }
-        }
         // A member's own decisions, not the Group's union, say what it serves,
         // and none for a control the Group promises exactly.
         let mut own = member_decisions(target, operation, defaulted);
@@ -338,45 +376,6 @@ impl CompiledEngine {
                 .iter()
                 .any(|(_, feature)| decision["when"]["semanticFeatureId"] == *feature)
         });
-        // A Chat member, or a Responses member binding a classified control,
-        // serves a classified control only if it honours it exactly or, at best
-        // effort, forwards it under its own reviewed loss, whatever its Group
-        // binds. No loss is ever reviewed for a forced tool choice, so a member
-        // that does not honour one is refused it under either policy.
-        if target.custom.is_none()
-            && (operation["providerDialectId"] == "openai.chat-completions"
-                || operation["providerDialectId"] == "openai.responses"
-                    && crate::catalogue::holds_classified_controls(operation))
-        {
-            let honoured = crate::catalogue::honoured_chat_controls(
-                &self.inner.catalogue,
-                &operation["effectiveBehaviorBindings"],
-            );
-            let best_effort = effective["fidelity"] == "best_effort";
-            for (control, feature) in crate::catalogue::CHAT_CONTROL_SEMANTIC_FEATURES {
-                let Some(path) = requested_chat_control(&effective, feature) else {
-                    continue;
-                };
-                let forwarded = best_effort
-                    && own.iter().any(|decision| {
-                        decision["when"]["semanticFeatureId"] == feature
-                            && decision["action"] == "forward_unhonoured"
-                    });
-                if !forwarded && !honoured.iter().any(|(honoured, _)| *honoured == control) {
-                    let name = match control {
-                        "tools.named-function-choice" => "a named tool choice",
-                        "tools.required-choice" => "a required tool choice",
-                        "tools.parallel-calls-disabled" => "disabled parallel tool calls",
-                        _ => "structured output",
-                    };
-                    return Err(unsupported(
-                        path,
-                        &format!("the selected member does not honour {name} exactly"),
-                    )
-                    .into());
-                }
-            }
-        }
         let decisions = own.as_slice();
         let search_loss =
             tool_admission::translate_search(&mut effective, target, operation, decisions)?;
@@ -494,22 +493,13 @@ impl CompiledEngine {
             .and_then(|family| family.pointer("/crossDialect/semanticFeatureId"))
             .and_then(|feature| {
                 decisions.iter().find(|rule| {
-                    rule["degradationId"] == "custom-tool-as-string-function"
-                        && rule["action"] == "approximate"
+                    rule["action"] == "approximate"
                         && rule["clientDialectId"] == target.group["clientDialectId"]
                         && rule["when"]["canonicalPath"] == "$.tools"
                         && rule["when"]["semanticFeatureId"] == *feature
                 })
             });
-        // Same-dialect Responses normally carries custom tools natively. Only
-        // an explicitly reviewed member may instead use the function carrier.
-        let custom_requested = requests_tool_roundtrip(&effective, "custom")
-            && (operation["providerDialectId"] != "openai.responses"
-                || binds_contract(
-                    operation,
-                    "behavior.openai.responses.translated.custom-roundtrip.v1",
-                )
-                || binds_contract(operation, "behavior.xai.responses.custom-roundtrip.v1"));
+        let custom_requested = lowers_custom && requests_tool_roundtrip(&effective, "custom");
         let custom_loss = if custom_requested {
             let path = if effective["tools"]
                 .as_array()
@@ -566,6 +556,13 @@ impl CompiledEngine {
         } else {
             None
         };
+        let control_losses = self.classified_controls(
+            &effective,
+            target,
+            operation,
+            decisions,
+            custom_loss.is_some(),
+        )?;
         let mut loss = None;
         // A none-only effort domain is not a claim about tools: only the selected
         // member's reviewed rule may change this target-local request.
@@ -874,7 +871,14 @@ impl CompiledEngine {
         // replay. Other approved members reuse their normal function codecs.
         let dialect = operation["providerDialectId"].as_str().unwrap_or("");
         if custom_loss.is_some() && dialect != "google.generate-content" {
-            tool_admission::string_functions(&mut effective, dialect)?;
+            // Chat, Messages and xAI describe a custom tool's format to the
+            // model under best effort. A member that sends custom tools to
+            // another Responses API, Cohere or Bedrock Converse can't carry a
+            // grammar, so it refuses one here and routing passes over it.
+            let describes_format = effective["fidelity"] == "best_effort"
+                && (matches!(dialect, "openai.chat-completions" | "anthropic.messages")
+                    || operation["continuationDomainId"] == "xai.responses.conversation");
+            tool_admission::string_functions(&mut effective, dialect, describes_format)?;
             self.admit(&effective, target, native_messages, search_loss.is_some())
                 .map_err(|error| namespaces.caller_position(error))?;
         }
@@ -948,6 +952,10 @@ impl CompiledEngine {
             fidelity.degradations.extend(reasoning_losses);
             fidelity.fidelity = Fidelity::LossyTransform;
         }
+        if !control_losses.is_empty() {
+            fidelity.degradations.extend(control_losses);
+            fidelity.fidelity = Fidelity::LossyTransform;
+        }
         if let Some(loss) = loss {
             fidelity.degradations.push(loss);
             fidelity.fidelity = Fidelity::LossyTransform;
@@ -1016,6 +1024,104 @@ impl CompiledEngine {
             effective["reasoning"]["summary"] = json!(summary);
         }
         Ok((effective, fidelity))
+    }
+
+    /// The classified controls a request asks of a route that holds them to
+    /// its bindings, before any provider call: each is honoured exactly, or
+    /// forwarded unhonoured at best effort under the member's own reviewed
+    /// loss, which the Group approves too. Any other is refused, so a
+    /// candidate without reviewed authority for a control never receives it.
+    fn classified_controls(
+        &self,
+        request: &Value,
+        target: &Target,
+        operation: &Value,
+        decisions: &[Value],
+        custom_as_function: bool,
+    ) -> Result<Vec<FidelityDegradation>, EngineError> {
+        if !crate::catalogue::holds_classified_controls(operation) {
+            return Ok(Vec::new());
+        }
+        let group = &target.group["operation"];
+        let rows = |value: &'_ Value| value.as_array().cloned().unwrap_or_default();
+        let ceiling = rows(&group["effectiveBehaviorBindings"]);
+        let member: Vec<Value> = rows(&operation["effectiveBehaviorBindings"])
+            .into_iter()
+            .filter(|binding| {
+                ceiling
+                    .iter()
+                    .any(|entry| entry["behaviorContractId"] == binding["behaviorContractId"])
+            })
+            .collect();
+        let approved = |field: &Value, decision: &Value| rows(field).contains(decision);
+        let best_effort = request["fidelity"] == "best_effort";
+        let mut issues = Vec::new();
+        let mut losses = Vec::new();
+        for control in CLASSIFIED_CONTROLS
+            .iter()
+            .filter(|control| requests_control(request, control, custom_as_function))
+        {
+            let decision = decisions.iter().any(|candidate| {
+                candidate["operationId"] == group["operationId"]
+                    && candidate["when"]["semanticFeatureId"] == control.feature
+                    && candidate["when"]["canonicalPath"] == control.path
+                    && candidate["semanticClass"] == "operational"
+                    && candidate["action"] == "forward_unhonoured"
+                    && candidate["resultContract"]["kind"] == "reported-degradation"
+                    && candidate["resultContract"]["reportCode"] == control.report_code
+                    && approved(&group["reviewedDegradationApprovals"], candidate)
+                    && approved(&operation["reviewedDegradationApprovals"], candidate)
+            });
+            for shortfall in crate::catalogue::control_shortfalls(
+                &self.inner.catalogue,
+                control.capability,
+                &ceiling,
+                &member,
+            )? {
+                let loss_required = shortfall == crate::catalogue::ControlShortfall::LossRequired;
+                if loss_required && best_effort && decision {
+                    losses.push(FidelityDegradation {
+                        reasoning: None,
+                        code: control.report_code.into(),
+                        path: control.path.into(),
+                        related_paths: None,
+                        feature: control.capability.into(),
+                        action: FidelityDegradationAction::ForwardUnhonoured,
+                        source: "requested".into(),
+                        target: Some("unchanged".into()),
+                        reason: "The target receives the unchanged control without its honoring guarantee.".into(),
+                        provider_profile_id: None,
+                    });
+                    continue;
+                }
+                issues.push(FidelityIssue {
+                    code: Some(control.report_code.into()),
+                    path: control.path.into(),
+                    related_paths: None,
+                    feature: control.capability.into(),
+                    fidelity: Fidelity::Unsupported,
+                    reason: Some(
+                        if loss_required {
+                            "The target requires an approved loss of this control guarantee."
+                        } else {
+                            "This control has no reviewed exact authority."
+                        }
+                        .into(),
+                    ),
+                    provider_profile_id: None,
+                });
+            }
+        }
+        if !issues.is_empty() {
+            return Err(
+                RouterError::FidelityError(tokedex_core::errors::FidelityError::new(
+                    issues,
+                    tokedex_core::errors::FidelityPhase::Request,
+                ))
+                .into(),
+            );
+        }
+        Ok(losses)
     }
 
     fn admit(
@@ -1122,7 +1228,13 @@ impl CompiledEngine {
                 &self.inner.catalogue.facts()["toolFamilies"],
                 native_responses,
                 false,
-                |capability| capability == "tools.function-roundtrip",
+                |capability| {
+                    capability == "tools.function-roundtrip"
+                        || capability == "tools.custom-roundtrip"
+                            && target.group["capabilities"]
+                                .as_array()
+                                .is_some_and(|carried| carried.iter().any(|it| it == capability))
+                },
             )
             .map_err(Into::into);
         }
@@ -1372,9 +1484,7 @@ impl CompiledEngine {
             ));
         }
         let format = request.pointer("/text/format/type").and_then(Value::as_str);
-        if (operation["providerDialectId"] == "openai.chat-completions"
-            || operation["providerDialectId"] == "openai.responses"
-                && crate::catalogue::holds_classified_controls(operation))
+        if crate::catalogue::holds_classified_controls(operation)
             && matches!(format, Some("json_schema" | "json_object"))
             && !supports(if format == Some("json_schema") {
                 "output.json-schema"

@@ -23,7 +23,7 @@ const TYPESCRIPT = fileURLToPath(new URL('../../../', import.meta.url));
 test('installed Chat projections admit only their exact reviewed identity and contract', () => {
   const production = productionCatalogue();
   const registry = createTrustedGatewayProjectionRegistry(production.registries.projectionContract);
-  const contracts = ['gateway.openai-chat.v5', 'gateway.openai-chat.strict.v5', 'gateway.openai-chat.custom.v5']
+  const contracts = ['gateway.openai-chat.v5', 'gateway.openai-chat.strict.v5']
     .map((id) => production.registries.projectionContract.contracts.find((contract) => contract.projectionContractId === id)!);
   // A registered projection need not serve a shipped Group, so each is checked on a shipped Chat Group projected through it.
   const chat = production.compiled.deploymentGroups.find((group) => group.clientDialectId === 'openai.chat-completions');

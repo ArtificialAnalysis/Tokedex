@@ -367,6 +367,18 @@ export function approvedCompiledCustomToolLowering(binding: CompiledAdapterBindi
   return selected.customToolsAsStringFunctions || projectsStringFunction(selected);
 }
 
+/**
+ * Whether this member refuses a custom tool whose format is a grammar. It
+ * sends custom tools to an API that has only functions, through a codec that
+ * can't describe a grammar to the model. Other members that lower custom tools
+ * describe the grammar under best effort.
+ */
+export function approvedCompiledCustomGrammarRefused(binding: CompiledAdapterBinding, operationId: string): boolean {
+  const selected = APPROVED_BINDINGS.get(binding)?.operations.get(operationId);
+  if (selected === undefined) throw new CompiledBindingError('custom grammar admission requires an approved binding operation');
+  return projectsStringFunction(selected);
+}
+
 /** Exact installed wire tuple; behavior narrowing never installs another grammar. */
 export function assertInstalledOperationTuple(manifests: readonly AdapterManifest[], operation: CompiledOperationContract): void {
   if (!manifests.some((manifest) => manifest.operations.some((candidate) =>

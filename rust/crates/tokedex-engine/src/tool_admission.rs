@@ -17,13 +17,20 @@ fn contains(value: &Value, entry: &str) -> bool {
 
 /// Lower only the selected member's copy, after admitting the original custom
 /// tools. The caller's request keeps the names needed to restore the response.
-pub(super) fn string_functions(request: &mut Value, dialect: &str) -> Result<(), RouterError> {
+/// A member that `describes_format` tells the model a custom tool's format;
+/// any other refuses a grammar, which a function of one string can't carry.
+pub(super) fn string_functions(
+    request: &mut Value,
+    dialect: &str,
+    describes_format: bool,
+) -> Result<(), RouterError> {
     let mut names = BTreeSet::new();
-    for tool in request
+    for (index, tool) in request
         .get_mut("tools")
         .and_then(Value::as_array_mut)
         .into_iter()
         .flatten()
+        .enumerate()
     {
         if matches!(tool["type"].as_str(), Some("custom" | "function"))
             && !names.insert(tool["name"].as_str().unwrap_or_default().to_owned())
@@ -31,13 +38,29 @@ pub(super) fn string_functions(request: &mut Value, dialect: &str) -> Result<(),
             return Err(unsupported("$.tools", "ambiguous custom tool name"));
         }
         if tool["type"] == "custom" {
-            if !tool["format"].is_null() && tool["format"]["type"] != "text" {
-                return Err(unsupported("$.tools", "custom tool grammar"));
+            let format = tool
+                .as_object_mut()
+                .expect("custom tool")
+                .remove("format")
+                .filter(|format| !format.is_null());
+            if format
+                .as_ref()
+                .is_some_and(|format| format["type"] != "text" && !describes_format)
+            {
+                return Err(unsupported(
+                    &format!("$.tools[{index}].format"),
+                    "custom tool grammar",
+                ));
             }
-            tool.as_object_mut().expect("custom tool").remove("format");
+            let mut input = json!({"type":"string"});
+            if let Some(format) = format {
+                input["description"] = json!(format!(
+                    "Input constrained by the caller's custom format: {format}"
+                ));
+            }
             tool["type"] = json!("function");
             tool["parameters"] = json!({
-                "type":"object","properties":{"input":{"type":"string"}},
+                "type":"object","properties":{"input":input},
                 "required":["input"],"additionalProperties":false
             });
         }
@@ -807,9 +830,9 @@ mod tests {
         });
         let ordinary = request["tools"][1].clone();
         let mut messages = request.clone();
-        string_functions(&mut messages, "anthropic.messages").unwrap();
+        string_functions(&mut messages, "anthropic.messages", true).unwrap();
         assert_eq!(messages["input"], request["input"]);
-        string_functions(&mut request, "openai.chat-completions").unwrap();
+        string_functions(&mut request, "openai.chat-completions", true).unwrap();
         assert_eq!(messages["tools"], request["tools"]);
         assert_eq!(messages["toolChoice"], request["toolChoice"]);
         assert_eq!(request["tools"][1], ordinary);
@@ -817,7 +840,7 @@ mod tests {
             request["tools"][0],
             json!({
                 "type":"function","name":"patch","description":"Edit.",
-                "parameters":{"type":"object","properties":{"input":{"type":"string"}},"required":["input"],"additionalProperties":false}
+                "parameters":{"type":"object","properties":{"input":{"type":"string","description":"Input constrained by the caller's custom format: {\"type\":\"text\"}"}},"required":["input"],"additionalProperties":false}
             })
         );
         assert_eq!(
@@ -841,8 +864,34 @@ mod tests {
             json!({"input":[{"type":"custom_tool_call","name":"patch","namespace":"nested","input":"edit"}]}),
             json!({"instructions":[{"type":"custom_tool_call_output","callId":"id","caller":{"type":"direct"},"output":"done"}]}),
         ] {
-            assert!(string_functions(&mut request.clone(), "anthropic.messages").is_err());
-            assert!(string_functions(&mut request, "openai.chat-completions").is_err());
+            // A member that can't describe the grammar refuses it.
+            assert!(string_functions(&mut request.clone(), "anthropic.messages", false).is_err());
+            assert!(string_functions(&mut request, "openai.chat-completions", false).is_err());
+        }
+    }
+
+    #[test]
+    fn custom_string_functions_describe_a_grammar_or_refuse_it_at_its_format() {
+        let grammar = json!({"type":"grammar","syntax":"regex","definition":"a+"});
+        let request = json!({"tools":[
+            {"type":"function","name":"lookup","parameters":{"type":"object"}},
+            {"type":"custom","name":"patch","format":grammar}
+        ]});
+        for dialect in [
+            "anthropic.messages",
+            "openai.chat-completions",
+            "openai.responses",
+        ] {
+            let error = string_functions(&mut request.clone(), dialect, false).unwrap_err();
+            assert!(error.to_string().contains("$.tools[1].format"), "{error}");
+            let mut described = request.clone();
+            string_functions(&mut described, dialect, true).unwrap();
+            assert_eq!(
+                described["tools"][1]["parameters"]["properties"]["input"]["description"],
+                json!(format!(
+                    "Input constrained by the caller's custom format: {grammar}"
+                ))
+            );
         }
     }
 

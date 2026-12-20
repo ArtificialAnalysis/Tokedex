@@ -212,7 +212,7 @@ export function agentSetupPresentation(setup: AgentSetup, token: string | null):
   const desktop = find('desktop') ?? find('settings');
   const sharedConfig = setup.id === 'codex' ? config : undefined;
   const keyExport = (value: string) => value === KEY_PLACEHOLDER
-    ? `export ${KEY_VARIABLE}="\${${KEY_VARIABLE}:-${KEY_PLACEHOLDER}}"`
+    ? `export ${KEY_VARIABLE}="\${${KEY_VARIABLE}:?Set ${KEY_VARIABLE} first}"`
     : `export ${KEY_VARIABLE}=${shellQuote(value)}`;
   const withKey = (method: SetupMethod): SetupMethod => {
     // Existing commands that embed the key already have their own masked form.
