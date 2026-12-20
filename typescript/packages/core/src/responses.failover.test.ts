@@ -569,27 +569,29 @@ describe('canonical failover predicate', () => {
     }
   }
 
-  it('emits a terminal error when fidelity admission vetoes before provider execution', async () => {
-    const lifecycle: string[] = [];
-    let invocations = 0;
-    const provider = defineProvider({
-      name: 'admission', capabilities: [] as const, profile: profile('admission'),
-      async chat(request: ChatRequest) { return legacy(request.model); },
-      async invoke(request: CanonicalResponseRequest) {
-        invocations += 1;
-        return result(response(request.model));
-      },
-    });
-    const router = createRouter({ routes: [{ provider, model: 'm' }] });
-    await assert.rejects(
-      respond(router, REQUEST, {
-        admitFidelity: async () => { throw new Error('trusted admission veto'); },
-        observers: [(event) => lifecycle.push(event.stage)],
-      }),
-      /trusted admission veto/,
-    );
-    assert.equal(invocations, 0);
-    assert.deepEqual(lifecycle, ['route-select', 'pre-submit', 'error']);
+  it('records no provider attempt when fidelity admission vetoes before provider execution', async () => {
+    const veto = new FidelityError([{ path: '$.parallelToolCalls', feature: 'parallel tool control', fidelity: 'unsupported' }], 'request');
+    for (const operation of ['respond', 'stream'] as const) {
+      const lifecycle: string[] = [];
+      let invocations = 0;
+      const provider = defineProvider({
+        name: 'admission', capabilities: [] as const, profile: profile('admission'),
+        async chat(request: ChatRequest) { return legacy(request.model); },
+        async invoke(request: CanonicalResponseRequest) {
+          invocations += 1;
+          return result(response(request.model));
+        },
+        async *streamEvents(): AsyncIterable<ModelStreamEvent> { invocations += 1; },
+      });
+      // A second route would serve it: a veto is the caller's answer, not a failure to fail over from.
+      const router = createRouter({ routes: [{ provider, model: 'm' }, { provider, model: 'n' }] });
+      const options = { admitFidelity: async () => { throw veto; }, observers: [(event: RouterLifecycleEvent) => lifecycle.push(event.stage)] };
+      const call = operation === 'respond' ? respond(router, REQUEST, options)
+        : (async () => { for await (const _event of streamResponse(router, REQUEST, options)) { /* drain */ } })();
+      await assert.rejects(call, (error: unknown) => error === veto, operation);
+      assert.equal(invocations, 0, operation);
+      assert.deepEqual(lifecycle, [], operation);
+    }
   });
 
 

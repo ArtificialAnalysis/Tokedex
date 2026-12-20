@@ -42,6 +42,7 @@ for (const operation of ['respond', 'stream', 'count'] as const) {
       assert.equal(released, false, 'cancellation must not wait for admission to finish');
       assert.equal(calls, 0);
       assert.equal(admissions, pending ? 1 : 0);
+      // A cancellation is not an admission veto: the attempt records it.
       if (operation !== 'count') {
         assert.equal(lifecycle.filter((event) => event.stage === 'route-select').length, 1);
         assert.equal(lifecycle.filter((event) => event.stage === 'error').length, 1);

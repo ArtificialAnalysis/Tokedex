@@ -162,7 +162,9 @@ export async function checkTraceRoundTrip({ gatewayUrl, authorization, inference
   const failure = await responseJson('compiled smoke completion', completion);
   assert(completion.status === 404, `compiled smoke completion returned HTTP ${completion.status}`);
   assert(failure?.['error']?.type === 'invalid_request_error', 'compiled smoke credential failure is not an invalid_request_error');
-  assert(failure?.['error']?.message === 'not found', 'compiled smoke credential failure leaked internal configuration detail');
+  // A model none of whose providers has a key is the documented model_not_found.
+  assert(failure?.['error']?.code === 'model_not_found', 'compiled smoke credential failure is not model_not_found');
+  assert(failure?.['error']?.message === 'model is not available on this gateway', 'compiled smoke credential failure leaked internal configuration detail');
 
   // The trajectory an authenticated caller names is filed as its key's
   // session, which keeps the id the caller sent and is found by it.
@@ -190,8 +192,10 @@ async function checkGuaranteedMissingCredential({ gatewayUrl, inference }: Quick
   assert(body?.['error']?.type === 'invalid_request_error', 'missing credential is not an invalid_request_error');
   // Public compiled errors intentionally do not disclose internal error kinds
   // or credential-binding names. The admitted model plus CI's empty key make
-  // this a deterministic pre-egress availability failure.
-  assert(body?.['error']?.message === 'not found', 'missing credential leaked internal configuration detail');
+  // this a deterministic pre-egress availability failure: the documented
+  // model_not_found, whose message names no key.
+  assert(body?.['error']?.code === 'model_not_found', 'missing credential is not model_not_found');
+  assert(body?.['error']?.message === 'model is not available on this gateway', 'missing credential leaked internal configuration detail');
 }
 
 // A key for every model, expiring in a day, so a smoke run against a long-lived

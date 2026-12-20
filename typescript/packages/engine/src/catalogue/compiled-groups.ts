@@ -1954,6 +1954,9 @@ export const COMPILED_GROUP_PUBLIC_REASONS = Object.freeze([
   'provider-confined',
   'chat-tools-require-effort-none',
   'chat-tools-require-effort-none-or-best-effort',
+  'forced-tool-choice-requires-effort-none',
+  'forced-tool-choice-requires-effort-none-or-best-effort',
+  'parallel-tool-calls-false-requires-best-effort',
   'reasoning-effort-unadmitted',
   'reasoning-effort-requires-best-effort',
   'reasoning-effort-value-unadmitted',
@@ -2100,6 +2103,18 @@ export class CompiledGroupError extends Error {
     this.publicTool = options?.publicTool;
     this.publicValues = options?.publicValues;
     this.publicFieldOmitted = options?.publicFieldOmitted ?? false;
+  }
+}
+
+/**
+ * The addressed model has nothing this call can dispatch to: it is turned
+ * off, or none of its providers has a credential and a valid endpoint. A
+ * ModelGroup walk skips it like any unavailable candidate; a caller hears
+ * that the model is unavailable, not that a path is missing.
+ */
+export class CompiledModelUnavailableError extends CompiledGroupError {
+  constructor(message: string) {
+    super(message, { kind: 'NotFound' });
   }
 }
 
@@ -3490,6 +3505,21 @@ function addressedRefusal<T>(error: T, publicModelId: string | undefined): T | C
  * the candidate first in authored order, so the answer does not depend on how
  * the strategy ranked the candidates.
  */
+/**
+ * Refusals a ModelGroup walk answers with in place of an unavailable ranking:
+ * the walk may still try its reasoning-off ranking, as for NotFound.
+ */
+const unreadyWalkRefusals = new WeakSet<object>();
+
+function markUnreadyWalkRefusal<T>(error: T): T {
+  if (typeof error === 'object' && error !== null) unreadyWalkRefusals.add(error);
+  return error;
+}
+
+function unreadyWalkRefusal(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && unreadyWalkRefusals.has(error);
+}
+
 class AuthoredFirstRefusal {
   readonly #authored: readonly CompiledPublicGroup[];
   #first: { readonly index: number; readonly error: unknown } | undefined;
@@ -4741,6 +4771,8 @@ function assertRequestBehavior(
     })), group.group.operation.effectiveBehaviorBindings, effectiveBindings, approved.behaviorContracts,
     approved.parameterDomains, { 'control.honoring': 'EXACT' }, group.group.operation.operationId);
     const issues: FidelityIssue[] = [];
+    // Whether best effort would serve every refused control: each has a reviewed loss.
+    let bestEffortServes = true;
     for (const result of results) {
       if (result.kind === 'supported') continue;
       if (result.kind === 'invalid-authority') throw new CompiledGroupError('Invalid classified control authority');
@@ -4759,12 +4791,18 @@ function assertRequestBehavior(
           feature: control.capabilityId, action: 'forward_unhonoured', source: 'requested', target: 'unchanged',
           reason: 'The target receives the unchanged control without its honoring guarantee.' });
       } else {
+        bestEffortServes &&= result.kind === 'domain-mismatch' && decision !== undefined;
         issues.push({ code: control.reportCode, path: control.path, feature: control.capabilityId,
           fidelity: 'unsupported', reason: result.kind === 'domain-mismatch'
             ? 'The target requires an approved loss of this control guarantee.' : 'This control has no reviewed exact authority.' });
       }
     }
-    if (issues.length > 0) throw new FidelityError(issues, 'request');
+    if (issues.length > 0) {
+      // A strict parallel_tool_calls: false that best effort would forward
+      // without its guarantee says so, as any other refusal best effort serves.
+      if (bestEffortServes && issues.every((issue) => issue.path === '$.parallelToolCalls')) throw new CompiledFidelityRefusal(issues, 'parallel-tool-calls-false-requires-best-effort');
+      throw new FidelityError(issues, 'request');
+    }
   }
   if (
     group.group.operation.requestContractId === 'google.generate-content.request.v2'
@@ -4858,10 +4896,12 @@ function assertRequestBehavior(
     const decision = own.degradationDecisions.find((candidate) => candidate.degradationId === FORCED_TOOL_CHOICE_REQUIRES_EFFORT_NONE_DEGRADATION_ID && candidate.action === 'approximate');
     const reason = 'This model takes a required or named tool choice here only with reasoning effort none.';
     if (decision === undefined || request.fidelity !== 'best_effort') {
-      throw new FidelityError([{
+      // Best effort can state `none` only for an effort the caller left to
+      // the provider: a Group default it must send is never changed.
+      throw new CompiledFidelityRefusal([{
         code: decision?.resultContract.reportCode ?? 'provider.parameter.unsupported', path: CANONICAL_PARAMETER_PATHS['reasoning.effort']!,
         feature: 'reasoning effort with forced tool choice', fidelity: 'unsupported', reason: `${reason} Best effort states it.`,
-      }], 'request');
+      }], decision === undefined || synthesized ? 'forced-tool-choice-requires-effort-none' : 'forced-tool-choice-requires-effort-none-or-best-effort');
     }
     effortPinned = {
       code: decision.resultContract.reportCode as FidelityDegradation['code'],
@@ -5123,7 +5163,12 @@ function assertRequestBehavior(
     }
   }
   if (synthesized && (effortPinned !== undefined || dropped.includes('reasoning.effort') || approximated.some((loss) => loss.path === CANONICAL_PARAMETER_PATHS['reasoning.effort']))) {
-    throw unsupportedRequestError('The selected member cannot preserve the exact Group default reasoning effort');
+    // A pin names what the caller can send instead of the Group's default.
+    const pinReason: CompiledGroupPublicReason | undefined = effortPinned?.feature === 'reasoning effort with forced tool choice' ? 'forced-tool-choice-requires-effort-none'
+      : effortPinned !== undefined && group.group.operation.clientDialectId === 'openai.chat-completions' ? 'chat-tools-require-effort-none' : undefined;
+    throw unsupportedRequestError(pinReason === 'forced-tool-choice-requires-effort-none'
+      ? 'a required or named tool_choice on this model needs reasoning effort "none"; send "none", or send tool_choice "auto"'
+      : 'The selected member cannot preserve the exact Group default reasoning effort', pinReason);
   }
   if (approximated.length > 0 && request.fidelity !== 'best_effort') {
     const issues = approximated.map(({ code, path, feature, reason }) => ({ code, path, feature, reason, fidelity: 'unsupported' as const }));
@@ -6328,12 +6373,12 @@ export class CompiledGroupConfiguration {
   /** The target at `address`; given the request, the Group that would serve it (see `#routed`). */
   resolve(address: CompiledPublicAddress, request?: CanonicalResponseRequest, scope?: CompiledDiscoveryContext): CompiledPublicTarget {
     const target = this.#byAddress.get(addressKey(address));
-    if (target === undefined) throw new CompiledGroupError('public address is missing, stale, or does not match this dialect', { kind: 'NotFound' });
+    if (target === undefined) throw new CompiledModelUnavailableError('public address is missing, stale, or does not match this dialect');
     if (target instanceof CompiledPublicModelGroup) {
-      if (!target.enabled) throw new CompiledGroupError(`ModelGroup ${target.modelGroupId} is disabled`, { kind: 'NotFound' });
+      if (!target.enabled) throw new CompiledModelUnavailableError(`ModelGroup ${target.modelGroupId} is disabled`);
       return target;
     }
-    if (!target.group.enabled) throw new CompiledGroupError(`Group ${target.group.groupId} is disabled`, { kind: 'NotFound' });
+    if (!target.group.enabled) throw new CompiledModelUnavailableError(`Group ${target.group.groupId} is disabled`);
     if (request === undefined) return target;
     this.#assertSearchOrigin([target], request, scope ?? {});
     return this.#routed(this.#availableTransport(target, scope, request), request);
@@ -6491,29 +6536,11 @@ export class CompiledGroupConfiguration {
     const references = requestedFileReferences(request);
     const capable = this.#approval(group).members.filter((member) => {
       if (pinnedDeploymentId !== undefined && member.deploymentId !== pinnedDeploymentId) return false;
-      const approved = approvedCompiledCapabilityIds(member.binding, group.group.operation.operationId);
-      const missing = required.find(([capabilityId]) => !approved.includes(capabilityId));
-      if (missing !== undefined) {
-        firstRefusal ??= missing[1](group, request);
-        return false;
-      }
-      // Admission bound the request's file references to one account, so
-      // only that account's members carry them: this is what keeps every
-      // retry, fallback and candidate on it.
-      if (!this.#carriesFileReferences(group, member, references)) {
-        firstRefusal ??= fileReferenceRefusal('router.file_reference.incompatible_route', references, 'This member cannot read the provider file reference: another provider or account holds it, or its wire has no carrier for it.');
-        return false;
-      }
-      try {
-        return this.#memberAdmits(group, member, this.#prepareMemberRequest(group, member, request, purpose));
-      } catch (error) {
-        if (!admissionRefusal(error)) throw error;
-        if (searchRefusal(error)) {
-          firstRefusal ??= error;
-          refusedSearch.push({ member, error });
-        } else if (error instanceof FidelityError && error.phase === 'request') firstRefusal ??= error;
-        return false;
-      }
+      const refused = this.#memberRefusal(group, member, request, required, references, purpose);
+      if (refused === undefined) return true;
+      if (searchRefusal(refused.error)) refusedSearch.push({ member, error: refused.error });
+      if (refused.surfaces) firstRefusal ??= refused.error;
+      return false;
     });
     // Only initial admission surfaces semantic refusals. A later fallback probe
     // must not replace the actual upstream failure that caused the walk.
@@ -6528,6 +6555,58 @@ export class CompiledGroupConfiguration {
       }
     }
     return capable;
+  }
+
+  /**
+   * Why one member refuses the request, or `undefined` when it admits it. A
+   * member that refuses without a reason has none to give (`error` undefined).
+   * `surfaces` marks the refusals a Group with no admitting member names in
+   * place of its own: a missing capability, a file reference the member cannot
+   * read, a search refusal and a request-phase fidelity refusal.
+   */
+  #memberRefusal(
+    group: CompiledPublicGroup,
+    member: CompiledGroupMember,
+    request: CanonicalResponseRequest,
+    required: ReturnType<typeof refusingRequestCapabilities>,
+    references: ReturnType<typeof requestedFileReferences>,
+    purpose: 'execute' | 'count',
+  ): { readonly error: unknown; readonly surfaces: boolean } | undefined {
+    const approved = approvedCompiledCapabilityIds(member.binding, group.group.operation.operationId);
+    const missing = required.find(([capabilityId]) => !approved.includes(capabilityId));
+    if (missing !== undefined) return { error: missing[1](group, request), surfaces: true };
+    // Admission bound the request's file references to one account, so
+    // only that account's members carry them: this is what keeps every
+    // retry, fallback and candidate on it.
+    if (!this.#carriesFileReferences(group, member, references)) {
+      return { error: fileReferenceRefusal('router.file_reference.incompatible_route', references, 'This member cannot read the provider file reference: another provider or account holds it, or its wire has no carrier for it.'), surfaces: true };
+    }
+    try {
+      return this.#memberAdmits(group, member, this.#prepareMemberRequest(group, member, request, purpose)) ? undefined : { error: undefined, surfaces: false };
+    } catch (error) {
+      if (!admissionRefusal(error)) throw error;
+      return { error, surfaces: searchRefusal(error) || (error instanceof FidelityError && error.phase === 'request') };
+    }
+  }
+
+  /**
+   * The refusal of the first member this call can dispatch to, in the
+   * caller's provider order, for a Group whose admitting members it cannot
+   * dispatch to. Those members' missing keys are not what keeps the request
+   * from being served: the members that have keys refuse it, so the caller
+   * hears why and can change the request. `undefined` when no member is
+   * ready, so the Group stays unavailable.
+   */
+  #readyMemberRefusal(group: CompiledPublicGroup, request: CanonicalResponseRequest, context: CredentialContext, purpose: 'execute' | 'count' = 'execute'): unknown {
+    const ready = orderByProviders(this.#eligibleMembers(group, context), context.providerOrder, memberProvider);
+    if (ready.length === 0) return undefined;
+    const required = refusingRequestCapabilities(request, group.group.operation.providerDialectId);
+    const references = requestedFileReferences(request);
+    for (const member of ready) {
+      const refused = this.#memberRefusal(group, member, request, required, references, purpose);
+      if (refused?.error !== undefined) return refused.error;
+    }
+    return unsupportedRequestError(`Group ${group.group.groupId} has no ready member admitting the complete request`);
   }
 
   /**
@@ -7331,14 +7410,14 @@ export class CompiledGroupConfiguration {
     if (approved === undefined || this.#byAddress.get(addressKey(handle)) !== handle) {
       throw new CompiledGroupError('execution requires a ModelGroup admitted by this compiled configuration');
     }
-    if (!handle.enabled) throw new CompiledGroupError(`ModelGroup ${handle.modelGroupId} is disabled`, { kind: 'NotFound' });
+    if (!handle.enabled) throw new CompiledModelUnavailableError(`ModelGroup ${handle.modelGroupId} is disabled`);
     if (approved.providerConfined) {
       // Retain the actual first blocking trusted source before naming the authored router limit.
       assertProviderConfinement(context, approved.dialect.candidates.flatMap((candidate) => this.#approval(this.#candidateGroup(candidate.groupId)!).members
         .map((member) => member.binding.deployment)));
       throw new CompiledProviderConfinementError(`router ${handle.publicModelId} provider limit`);
     }
-    if (!hasQualifyingMember(approved)) throw new CompiledGroupError(`ModelGroup ${handle.modelGroupId} has no qualifying member`, { kind: 'NotFound' });
+    if (!hasQualifyingMember(approved)) throw new CompiledModelUnavailableError(`ModelGroup ${handle.modelGroupId} has no qualifying member`);
     return approved;
   }
 
@@ -7350,7 +7429,7 @@ export class CompiledGroupConfiguration {
     }
     // A handle returned by discovery is not an execution grant: state can be
     // replaced between listing and use, and disabled Groups always fail here.
-    if (!root.group.enabled) throw new CompiledGroupError(`Group ${root.group.groupId} is disabled`, { kind: 'NotFound' });
+    if (!root.group.enabled) throw new CompiledModelUnavailableError(`Group ${root.group.groupId} is disabled`);
     return root;
   }
 
@@ -8177,7 +8256,7 @@ export class CompiledGroupConfiguration {
     try {
       return await this.#rankedModelGroupPlan(handle, request, context, custody);
     } catch (error) {
-      if (!(error instanceof CompiledGroupError) || (error.kind !== 'NotFound' && !effortSlotAdmissionRefusal(error) && !searchRefusal(error))) throw error;
+      if (!unreadyWalkRefusal(error) && (!(error instanceof CompiledGroupError) || (error.kind !== 'NotFound' && !effortSlotAdmissionRefusal(error) && !searchRefusal(error)))) throw error;
       const configured = this.#admittedModelGroup(handle, context);
       const approved = scopedRanking(configured, (group) => this.#eligibleMembers(group, modelGroupProviderContext(configured.modelGroup, group, context)));
       const ranking = this.#onlyReadyOffRanking(approved, approved.candidates, request, context);
@@ -8239,6 +8318,7 @@ export class CompiledGroupConfiguration {
     const outcomes: CompiledModelGroupAdmission[] = [];
     const admitted: ModelGroupPlan['admitted'][number][] = [];
     const refusals = new AuthoredFirstRefusal(approved.candidates);
+    const candidateRefusals = new Map<CompiledPublicGroup, unknown>();
     // Candidates that would admit the turn but cannot store it; the caller
     // could still have them serve it unstored.
     let tooLargeToStore = false;
@@ -8289,6 +8369,7 @@ export class CompiledGroupConfiguration {
       } catch (error) {
         if (!admissionRefusal(error)) throw error;
         refusals.note(candidate, error);
+        candidateRefusals.set(candidate, error);
         if (searchRefusal(error)) searchRefusals.push({ candidate, context: candidateContext, error });
         if (!effortSlotAdmissionRefusal(error)) {
           refusedForEffortSlot = false;
@@ -8341,7 +8422,19 @@ export class CompiledGroupConfiguration {
         throw new CompiledProviderExcludedError();
       }
       if (leasePin !== undefined) throw affinityRefusal('router.continuation.affinity_unavailable', '$', 'The leased target is no longer a ready candidate of this ModelGroup.');
-      throw new CompiledGroupError(`ModelGroup ${handle.modelGroupId} has no credential-ready candidate with valid endpoint configuration`, { kind: 'NotFound' });
+      // The candidates this call can dispatch to refused the request, so
+      // the first of them, in authored order as for any refusal, answers for
+      // it, not the missing keys of the candidates that admit it.
+      if (pin === undefined) {
+        for (const candidate of approved.candidates) {
+          const entry = admitted.find((admittedEntry) => admittedEntry.candidate === candidate);
+          const refusal = entry !== undefined
+            ? this.#readyMemberRefusal(candidate, entry.prepared, entry.context)
+            : this.#eligibleMembers(candidate, modelGroupProviderContext(approved.modelGroup, candidate, context)).length > 0 ? candidateRefusals.get(candidate) : undefined;
+          if (refusal !== undefined) throw markUnreadyWalkRefusal(addressedRefusal(refusal, handle.publicModelId));
+        }
+      }
+      throw new CompiledModelUnavailableError(`ModelGroup ${handle.modelGroupId} has no credential-ready candidate with valid endpoint configuration`);
     }
     const byModel = new Map(ready.map((entry) => [entry.candidate.group.canonicalModelId, entry]));
     const ranked = ordered.flatMap((candidate) => {
@@ -8695,7 +8788,9 @@ export class CompiledGroupConfiguration {
       const effortRefusal = pinnedDeploymentId === undefined ? this.#reachableEffortRefusal(group, request, context) : undefined;
       if (effortRefusal !== undefined) throw effortRefusal;
       if (capable.some((member) => excludesProvider(context, member.binding.deployment))) throw new CompiledProviderExcludedError();
-      throw new CompiledGroupError(pinnedDeploymentId === undefined ? `Group ${group.group.groupId} has no credential-ready deployment with valid endpoint configuration` : 'compiled continuation target deployment is unavailable', { kind: 'NotFound' });
+      const readyRefusal = scope === undefined && pinnedDeploymentId === undefined && countMember === undefined ? this.#readyMemberRefusal(group, request, context, purpose) : undefined;
+      if (readyRefusal !== undefined) throw readyRefusal;
+      throw pinnedDeploymentId === undefined ? new CompiledModelUnavailableError(`Group ${group.group.groupId} has no credential-ready deployment with valid endpoint configuration`) : new CompiledGroupError('compiled continuation target deployment is unavailable', { kind: 'NotFound' });
     }
     // A deployment receipt without an admitted key pin cannot choose among a pool.
     if (pinnedDeploymentId !== undefined && pin?.credentialAffinity === undefined && eligible.some((member) => this.#pooled(context, group.tenantId, member.binding.deployment))) {
@@ -9092,21 +9187,33 @@ export class CompiledGroupConfiguration {
     const requested = request.fidelity ?? 'strict';
     const pinned = context.requiredServingReceipt === undefined ? undefined : this.#validateModelGroupReceipt(target, context.requiredServingReceipt).candidate;
     let firstRefusal: unknown;
+    // Each candidate's refusal, in authored order, or the request its keyless
+    // admitting members would count. Once readiness has been read, the first
+    // refusal from a candidate this call can dispatch to answers in place of
+    // those missing keys, as it does for respond and stream.
+    const walked: { readonly owner: CompiledGroupConfiguration; readonly candidate: CompiledPublicGroup; readonly context: CredentialContext; readonly refusal?: unknown; readonly prepared?: CanonicalResponseRequest }[] = [];
     let unavailable = false;
     let excluded = false;
     let confined: CompiledProviderConfinementError | undefined;
     for (const candidate of approved.candidates) {
       if (pinned !== undefined && candidate !== pinned) continue;
       const { policy, request: candidateRequest } = candidateAdmission(candidate, request);
+      const candidateContext = modelGroupProviderContext(approved.modelGroup, candidate, context);
+      const owner = this.#own(candidate);
       try {
         if (policy === undefined) throw unsupportedRequestError(`Group ${candidate.group.groupId} rejects fidelity policy ${requested}`);
-        return await this.#own(candidate).#countPreparedTokens(candidate, this.#preparedRequest(candidate, candidateRequest), modelGroupProviderContext(approved.modelGroup, candidate, context), target, context, this);
+        return await owner.#countPreparedTokens(candidate, this.#preparedRequest(candidate, candidateRequest), candidateContext, target, context, this);
       } catch (error) {
         if (error instanceof CompiledProviderConfinementError) { confined ??= error; continue; }
         if (error instanceof CompiledProviderExcludedError) { excluded = true; continue; }
-        if (error instanceof CompiledGroupError && error.kind === 'NotFound') { unavailable = true; continue; }
+        if (error instanceof CompiledGroupError && error.kind === 'NotFound') {
+          unavailable = true;
+          if (policy !== undefined) walked.push({ owner, candidate, context: candidateContext, prepared: this.#preparedRequest(candidate, candidateRequest) });
+          continue;
+        }
         if (!admissionRefusal(error)) throw error;
         firstRefusal ??= error;
+        walked.push({ owner, candidate, context: candidateContext, refusal: error });
       }
     }
     // As the plan for respond and stream: once exclusion emptied a candidate
@@ -9114,7 +9221,14 @@ export class CompiledGroupConfiguration {
     // candidate's refusal.
     if (confined !== undefined) throw confined;
     if (excluded) throw new CompiledProviderExcludedError();
-    if (unavailable) throw new CompiledGroupError('no credential-ready count candidate with valid endpoint configuration', { kind: 'NotFound' });
+    if (unavailable) {
+      for (const entry of pinned === undefined ? walked : []) {
+        const refusal = entry.prepared !== undefined ? entry.owner.#readyMemberRefusal(entry.candidate, entry.prepared, entry.context, 'count')
+          : entry.owner.#eligibleMembers(entry.candidate, entry.context).length > 0 ? entry.refusal : undefined;
+        if (refusal !== undefined) throw addressedRefusal(refusal, target.publicModelId);
+      }
+      throw new CompiledModelUnavailableError('no credential-ready count candidate with valid endpoint configuration');
+    }
     throw addressedRefusal(firstRefusal, target.publicModelId);
   }
 
@@ -9152,7 +9266,9 @@ export class CompiledGroupConfiguration {
       if (refusal !== undefined && this.#eligibleMembers(root, context).length > 0) throw refusal;
       // A ModelGroup count moves on to its next candidate, and names the exclusion only if none counts.
       if (capable.some((candidate) => excludesProvider(context, candidate.binding.deployment))) throw new CompiledProviderExcludedError();
-      throw new CompiledGroupError('no credential-ready count deployment with valid endpoint configuration', { kind: 'NotFound' });
+      const readyRefusal = modelGroup === undefined && pinnedDeploymentId === undefined ? this.#readyMemberRefusal(serving, publicRequest, context, 'count') : undefined;
+      if (readyRefusal !== undefined) throw readyRefusal;
+      throw new CompiledModelUnavailableError('no credential-ready count deployment with valid endpoint configuration');
     }
     let firstUnsupported: unknown;
     for (const member of members) {
@@ -9244,7 +9360,9 @@ export class CompiledGroupConfiguration {
       const effortRefusal = pinnedDeploymentId === undefined ? this.#reachableEffortRefusal(target, preparedRequest, context) : undefined;
       if (effortRefusal !== undefined) throw effortRefusal;
       if (capable.some((member) => excludesProvider(context, member.binding.deployment))) throw new CompiledProviderExcludedError();
-      throw new CompiledGroupError(pinnedDeploymentId === undefined ? `Group ${target.group.groupId} has no credential-ready deployment with valid endpoint configuration` : 'compiled native continuation target is unavailable', { kind: 'NotFound' });
+      const readyRefusal = scope === undefined && pinnedDeploymentId === undefined ? this.#readyMemberRefusal(target, preparedRequest, context) : undefined;
+      if (readyRefusal !== undefined) throw readyRefusal;
+      throw pinnedDeploymentId === undefined ? new CompiledModelUnavailableError(`Group ${target.group.groupId} has no credential-ready deployment with valid endpoint configuration`) : new CompiledGroupError('compiled native continuation target is unavailable', { kind: 'NotFound' });
     }
     const namedFallbackPlan = scope?.namedFallbackPlan ?? this.#namedFallbackAdmission(root, preparedRequest, context);
     const leasePorts = (scope?.router ?? this).#ports;

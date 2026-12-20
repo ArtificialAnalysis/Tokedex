@@ -556,9 +556,9 @@ The Tokedex SDKs send it from a call option or from a per-model Router setting; 
 | What you see | Why |
 | --- | --- |
 | Listed only for another API | The model is served there only |
-| `404` `model_not_found` | The ID is misspelled, not served on this API, turned off, or its provider has no credentials |
+| `404` `model_not_found` | The ID is misspelled, not served on this API, turned off, or none of its providers has credentials |
 | `403` `permission_denied` | Your key, workspace or organisation does not allow the model or its provider. A key limited to some models gets this for every other ID, misspelled ones included. |
-| `422` `unsupported` | The model or API cannot serve part of the request, such as a tool, an image, or reasoning another model wrote earlier in the conversation |
+| `422` `unsupported` | The model or API cannot serve part of the request, such as a tool, an image, or reasoning another model wrote earlier in the conversation. You get this too when the providers that have credentials refuse the request and only providers without credentials could serve it; the message names the part to change |
 | Not listed, yet it answers | The model is hidden from the list |
 | An empty list | No provider is connected, or your key can call no model |
 
@@ -582,9 +582,9 @@ Without the header, most models allow some approximations by default. Models on 
 
 Some changes require explicit `best_effort`. These include dropping another model's reasoning from history (such as thinking blocks or Gemini thought signatures), turning off reasoning for a required or named `tool_choice` on models that cannot combine both, and mapping a thinking budget to the nearest effort level.
 
-A required or named `tool_choice` is never relaxed, even under `best_effort`. The gateway skips a provider whose model might answer in text instead of making the call you required, including on fallback. If none is left, it returns `422` `unsupported` before contacting a provider.
+A required or named `tool_choice` is never relaxed, even under `best_effort`. The gateway skips a provider whose model might answer in text instead of making the call you required, including on fallback. If none is left, it returns `422` `unsupported` before contacting a provider. Some providers take a required or named `tool_choice` only with reasoning off; where the model's default reasoning effort cannot be changed for you, the message asks you to send reasoning effort `"none"` or `tool_choice` `"auto"`.
 
-`parallel_tool_calls: false` goes only to providers whose reviewed facts say they honour it. The gateway skips a provider with no such fact under either policy. A provider known to accept it without always honouring it serves it only under `best_effort`, which reports `provider.degradation.tools.parallel_false_unhonoured`. The SDKs apply the same rules.
+`parallel_tool_calls: false` goes only to providers whose reviewed facts say they honour it. The gateway skips a provider with no such fact under either policy. A provider known to accept it without always honouring it serves it only under `best_effort`, and only on models reviewed for that loss, which reports `provider.degradation.tools.parallel_false_unhonoured`. If no provider with credentials can promise it, the gateway returns `422` `unsupported` naming `$.parallelToolCalls`: on a model reviewed for that loss, the message says to send `best_effort`; otherwise leave it out to have the request served. The SDKs apply the same rules.
 
 ## Check web search support
 

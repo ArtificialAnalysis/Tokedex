@@ -56,6 +56,7 @@ import {
   CompiledFidelityRefusal,
   CompiledGroupEngine,
   CompiledGroupError,
+  CompiledModelUnavailableError,
   FORCED_TOOL_CHOICE_REQUIRES_EFFORT_NONE_DEGRADATION_ID,
   THINKING_BUDGET_AS_LEVEL_DEGRADATION_ID,
   CompiledInputModalityRefusal,
@@ -110,6 +111,7 @@ import { reviewedValidator } from './compiled-validator.fixtures.js';
 import { selectGroup, traits } from '../../../provider-configuration/src/catalogue-traits.fixtures.js';
 import { CLASSIFIED_CHAT_CONTROLS, CLASSIFIED_RESPONSES_CONTROLS } from '@tokedex/provider-configuration/behavior-coverage';
 import { CHAT_CONTROL_REQUIREMENTS } from './request-behavior.js';
+import { publicErrorFor } from '../public-error-mapping.js';
 import type { ProviderContinuationLease } from '@tokedex/core/ir';
 import type { MessagesNativeBlock } from '@tokedex/provider-configuration/native-registry/anthropic-messages';
 
@@ -1211,6 +1213,20 @@ describe('homogeneous classified Chat control admission', () => {
     for (const request of requests.filter((_request, index) => index !== 3)) await unbound.engine.respond(unbound.address, { ...REQUEST, ...request }, executionContext());
     assert.equal(unbound.counts.calls, 4, 'the bound controls are served');
   });
+  it('names best effort in a strict parallel_tool_calls: false refusal only where a reviewed loss lets best effort serve it', async () => {
+    const request = { ...REQUEST, ...requests[2], fidelity: 'strict' as const };
+    const reviewed = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT'], true);
+    const named = await reviewed.engine.respond(reviewed.address, request, executionContext()).then(() => undefined, (error: unknown) => error);
+    assert.ok(named instanceof CompiledFidelityRefusal && named.publicReason === 'parallel-tool-calls-false-requires-best-effort');
+    assert.match(publicErrorFor(named).message ?? '', /x-tokedex-fidelity-policy: best_effort.*or omit it/);
+    const unreviewed = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT'], false);
+    const omitted = await unreviewed.engine.respond(unreviewed.address, request, executionContext()).then(() => undefined, (error: unknown) => error);
+    assert.ok(omitted instanceof FidelityError && !(omitted instanceof CompiledFidelityRefusal));
+    const message = publicErrorFor(omitted).message ?? '';
+    assert.match(message, /omit it to have the request served/);
+    assert.doesNotMatch(message, /best_effort/);
+    assert.deepEqual([reviewed.counts.calls, unreviewed.counts.calls], [0, 0]);
+  });
   it('restores asymmetric Chat control admission and custom representation without borrowing permission', async () => {
     for (const restored of [false, true]) {
       const control = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT'], true, { restored });
@@ -1666,6 +1682,31 @@ describe('homogeneous classified Chat control admission', () => {
     assert.equal(probe.attempted.length, 2);
     assert.deepEqual(probe.source.deploymentGroups[0]!.deploymentIds, ['fixture-member-2', 'fixture-member-1', 'synthetic-one-test-deployment']);
     assert.deepEqual(probe.attempted, ['fixture-member-2', 'fixture-member-1']);
+  });
+  it('answers with the keyed member\'s refusal, not an unavailable model, when only members without keys would admit the request', async () => {
+    // The base deployment can honour disabled parallel tool use only with a
+    // loss that strict refuses; the two added members honour it exactly.
+    const probe = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT'], true, { members: 3, mixed: true });
+    const lossyId = probe.source.deploymentGroups[0]!.deploymentIds.find((id) => !id.startsWith('fixture-member-'))!;
+    const request = { ...REQUEST, ...requests[2], fidelity: 'strict' as const };
+    const engineWith = (ready: (deploymentId: string) => boolean) => new CompiledGroupEngine(probe.source, probe.setup, { ...enginePorts(ready),
+      authentication: testStaticAuthentication(() => () => 'fixture-key', ({ deployment }: CompiledBindingIdentity) => ready(deployment.deploymentId)) });
+    const run = async (engine: CompiledGroupEngine, stream: boolean) => {
+      if (stream) { for await (const _packet of engine.stream(probe.address, request, executionContext())) { /* drain */ } }
+      else await engine.respond(probe.address, request, executionContext());
+    };
+    for (const stream of [false, true]) {
+      const before = { ...probe.counts };
+      await assert.rejects(run(engineWith((id) => id === lossyId), stream), (error: unknown) => error instanceof FidelityError && error.issues.some((issue) => issue.path === '$.parallelToolCalls'));
+      await assert.rejects(engineWith((id) => id === lossyId).countTokens(probe.address, request, executionContext()), (error: unknown) => error instanceof FidelityError);
+      assert.deepEqual(probe.counts, before, 'the refusal reaches no provider');
+      // With no keyed member the model is unavailable on this gateway.
+      await assert.rejects(run(engineWith(() => false), stream), (error: unknown) => error instanceof CompiledModelUnavailableError
+        && publicErrorFor(error).code === 'model_not_found');
+      // A keyed member that admits the request still serves it.
+      await run(engineWith((id) => id !== lossyId), stream);
+      assert.equal(probe.counts.calls, before.calls + 1);
+    }
   });
   it('installed and compiled Responses-labelled Chat tuple passes installation but semantic recognition rejects before activity', () => {
     const counts = { factories: 0, credentials: 0, calls: 0 };

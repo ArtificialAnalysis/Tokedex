@@ -55,7 +55,7 @@
         "body": {
           "error": {
             "code": "unsupported",
-            "message": "request cannot be represented by this deployment without losing required state: $.reasoning.effort",
+            "message": "request cannot be represented by this deployment without losing required state: $.reasoning.effort; a required or named tool_choice on this model needs reasoning effort ($.reasoning.effort) \"none\"; send \"none\", or send tool_choice \"auto\"",
             "type": "invalid_request_error"
           }
         }
@@ -68,7 +68,7 @@
     "status": 422,
     "error": {
       "code": "unsupported",
-      "message": "request cannot be represented by this deployment without losing required state: $.reasoning.effort",
+      "message": "request cannot be represented by this deployment without losing required state: $.reasoning.effort; a required or named tool_choice on this model needs reasoning effort ($.reasoning.effort) \"none\"; send \"none\", or send tool_choice \"auto\"",
       "type": "invalid_request_error"
     }
   },

@@ -4,7 +4,7 @@
     "sources": {
       "docs-website/content/for-agents.md": "e89e65c16c4c9b2c8bab01845139fe510974b0670637e57d4246b463a357af67",
       "docs-website/src/lib/strip-tab-meta.mjs": "8ec5a9bec0f352956458de00f38b9a22311028abca1cb912cc130ca5fd7fbdbe",
-      "docs-website/src/lib/nav-data.mjs": "9b8475300e31669229ff24bc95bb4a65ebcc1e2a0c800894bdb8af7886d5d10a",
+      "docs-website/src/lib/nav-data.mjs": "9c5dfb46a57d90b7753f3fe0db7185aef48baf2b414525b552b883db8b770e2d",
       "docs-website/src/lib/cli-reference-nav.mjs": "d550767417c4993b3875ef2606fe2ea805242a2481c7255a8e6acb55c337af5a",
       "docs-website/src/lib/publication.mjs": "727e950b4cc929d237383c108c2f8698cd40f553709f421a5103aa4270879d40",
       "docs-website/src/lib/example-models.mjs": "d07be0f0e1cafb62d7016ac826db3f3c334da5c13b6def8fdd79d5a3cdfa945f",

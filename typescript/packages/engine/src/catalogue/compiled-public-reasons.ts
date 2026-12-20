@@ -37,6 +37,9 @@ export const COMPILED_GROUP_PUBLIC_REASON_MESSAGES: Readonly<Record<CompiledGrou
   'provider-confined': () => 'no provider permitted by the configured provider limit can serve this model',
   'chat-tools-require-effort-none': () => 'tools on this model require reasoning_effort "none" on Chat Completions; use /v1/responses for reasoning with tools',
   'chat-tools-require-effort-none-or-best-effort': () => 'tools on this model require reasoning_effort "none" on Chat Completions: send it, send x-tokedex-fidelity-policy: best_effort to have it sent for you, or use /v1/responses for reasoning with tools',
+  'forced-tool-choice-requires-effort-none': () => 'a required or named tool_choice on this model needs reasoning effort ($.reasoning.effort) "none"; send "none", or send tool_choice "auto"',
+  'forced-tool-choice-requires-effort-none-or-best-effort': () => 'a required or named tool_choice on this model needs reasoning effort ($.reasoning.effort) "none"; send "none", send x-tokedex-fidelity-policy: best_effort to have it sent for you, or send tool_choice "auto"',
+  'parallel-tool-calls-false-requires-best-effort': () => 'this model cannot guarantee parallel_tool_calls: false; send x-tokedex-fidelity-policy: best_effort to have it forwarded without that guarantee, or omit it',
   'reasoning-effort-unadmitted': () => 'reasoning effort ($.reasoning.effort) is not supported by this model; omit it',
   'reasoning-control-unadmitted': (_tool, values = []) =>
     `${values[0] === undefined ? 'this reasoning control' : `the reasoning control ${values[0]}`} is not supported by this model; omit it`,
@@ -164,6 +167,15 @@ function refusedGenerationControlsMessage(error: FidelityError): string | undefi
 }
 
 /**
+ * A refused `parallel_tool_calls: false` with no reviewed loss: no route of
+ * this model can promise one tool call per turn, whether the provider would
+ * ignore the flag or the wire has no flag at all. One with a reviewed loss
+ * names best effort instead (`parallel-tool-calls-false-requires-best-effort`).
+ */
+const PARALLEL_FALSE_REFUSALS = new Set(['provider.degradation.tools.parallel_false_unhonoured', 'provider.degradation.google.parallel_tool_calls_serialized']);
+const PARALLEL_FALSE_REFUSAL = 'this model cannot guarantee parallel_tool_calls: false; omit it to have the request served';
+
+/**
  * The public message of a request-phase fidelity refusal. A refusal of a
  * degradation best effort would take also says how to get it served.
  */
@@ -179,5 +191,6 @@ export function compiledRequestRefusalMessage(error: FidelityError): string {
   if (error.issues.some((issue) => DOCUMENT_CITATIONS_OMITTED.test(issue.code ?? ''))) return `${refusal}; ${DOCUMENT_CITATIONS_REFUSAL}`;
   const controls = refusedGenerationControlsMessage(error);
   if (controls !== undefined) return `${refusal}; ${controls}`;
+  if (!(error instanceof CompiledFidelityRefusal) && error.issues.some((issue) => PARALLEL_FALSE_REFUSALS.has(issue.code ?? ''))) return `${refusal}; ${PARALLEL_FALSE_REFUSAL}`;
   return error instanceof CompiledFidelityRefusal ? `${refusal}; ${publicReasonMessage(error.publicReason, undefined, undefined)}` : refusal;
 }

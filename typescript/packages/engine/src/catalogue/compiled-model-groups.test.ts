@@ -47,6 +47,7 @@ import { createInMemoryResponseContinuationStore, MAX_RESPONSE_CONTINUATION_RECO
 import {
   CompiledGroupEngine,
   CompiledFidelityRefusal,
+  CompiledModelUnavailableError,
   CompiledGroupError,
   CompiledInputModalityRefusal,
   CompiledProviderExcludedError,
@@ -1139,6 +1140,39 @@ describe('compiled ModelGroup execution', () => {
         }
       }
     });
+  });
+
+  it('answers with the refusal of the candidate that has keys, not an unavailable model, when only a candidate without keys admits the request', async () => {
+    // Strict tools at medium effort: none-tools' Group refuses them at plan,
+    // and multi-host admits them. Only none-tools has keys.
+    const refusing = 'fixture/fixture-openai-chat-none-tools';
+    const admitting = 'fixture/fixture-multi-host';
+    const publicModelId = 'test/keyed-refusal';
+    const plan = modelGroupPlan([{ modelGroupId: 'test-keyed-refusal', publicModelId, models: [admitting, refusing], dialects: ['openai.chat-completions'] }]);
+    const modelOf = (deploymentId: string) => plan.deployments.find((deployment) => deployment.deploymentId === deploymentId)!.modelId;
+    const target = address('openai.chat-completions', publicModelId);
+    const request: CanonicalResponseRequest = { ...chat({ tools: TOOLS, reasoning_effort: 'medium' }, publicModelId), fidelity: 'strict' };
+    for (const stream of [false, true]) {
+      const run = (compiled: CompiledGroupEngine) => stream
+        ? (async () => { for await (const _event of compiled.streamProjected(target, { ...request, stream: true }, context())) { /* drain */ } })()
+        : compiled.respond(target, request, context());
+      const provider = harness();
+      await assert.rejects(run(engine(plan, provider.fetchImpl, { isReady: (id) => modelOf(id) === testModelId(refusing) })),
+        (error: unknown) => error instanceof CompiledFidelityRefusal && error.publicReason === 'chat-tools-require-effort-none-or-best-effort');
+      // With no keyed candidate the model is unavailable on this gateway.
+      await assert.rejects(run(engine(plan, provider.fetchImpl, { isReady: () => false })),
+        (error: unknown) => error instanceof CompiledModelUnavailableError && publicErrorFor(error).code === 'model_not_found');
+      assert.deepEqual(provider.models(), [], 'no request reached a provider');
+      // With keys for both, the candidate that admits the request serves it.
+      await run(engine(plan, provider.fetchImpl));
+      assert.deepEqual(provider.models(), [wireModel(admitting)]);
+    }
+    // A count answers the same way, naming the keyed candidate's refusal.
+    const provider = harness();
+    await assert.rejects(engine(plan, provider.fetchImpl, { isReady: (id) => modelOf(id) === testModelId(refusing) }).countTokens(target, request, context()),
+      (error: unknown) => error instanceof CompiledFidelityRefusal && error.publicReason === 'chat-tools-require-effort-none-or-best-effort');
+    await assert.rejects(engine(plan, provider.fetchImpl, { isReady: () => false }).countTokens(target, request, context()),
+      (error: unknown) => error instanceof CompiledModelUnavailableError && publicErrorFor(error).code === 'model_not_found');
   });
 
   describe('provider key cooling', () => {
@@ -2507,7 +2541,7 @@ describe('whole-member image admission before ModelGroup availability', () => {
     }));
   }
 
-  for (const streamed of [false, true]) for (const state of ['ready', 'unready', 'all-incapable'] as const) {
+  for (const streamed of [false, true]) for (const state of ['ready', 'unready', 'all-incapable', 'only-incapable-keyed'] as const) {
     it(`reports incapable candidates independently of ${state} capability availability (${streamed ? 'streamed' : 'buffered'})`, async () => {
       const source = plan(state === 'all-incapable');
       const provider = harness();
@@ -2524,8 +2558,10 @@ describe('whole-member image admission before ModelGroup availability', () => {
         },
       };
       const compiled = engine(source, provider.fetchImpl, { health, projections, isReady: (id) => {
-        assert.ok(capableIds.has(id), 'incapable member readiness must not be read');
-        return state !== 'unready';
+        // Once no capable member is ready, an incapable member's readiness
+        // decides whether its refusal or the missing keys answer.
+        assert.ok(capableIds.has(id) || state === 'unready' || state === 'only-incapable-keyed', 'incapable member readiness must not be read');
+        return state === 'only-incapable-keyed' ? !capableIds.has(id) : state !== 'unready';
       } });
       let outcomes: readonly CompiledModelGroupAdmission[] = [];
       const run = async () => {
@@ -2534,8 +2570,8 @@ describe('whole-member image admission before ModelGroup availability', () => {
         else await compiled.respond(target, request, options);
       };
       if (state === 'ready') await run();
-      else if (state === 'all-incapable') await assert.rejects(run, (error: unknown) => error instanceof Error && 'kind' in error && error.kind === 'CapabilityUnsupported');
-      else await assert.rejects(run, (error: unknown) => error instanceof CompiledGroupError && error.kind === 'NotFound');
+      else if (state === 'all-incapable' || state === 'only-incapable-keyed') await assert.rejects(run, (error: unknown) => error instanceof Error && 'kind' in error && error.kind === 'CapabilityUnsupported');
+      else await assert.rejects(run, (error: unknown) => error instanceof CompiledModelUnavailableError);
       assert.deepEqual(outcomes.map((entry) => [entry.modelId, entry.admitted]), [[testModelId(models[0]!), false], [testModelId(models[1]!), state !== 'all-incapable']]);
       assert.deepEqual(provider.models(), state === 'ready' ? [wireModel(models[1]!)] : []);
       base.close();

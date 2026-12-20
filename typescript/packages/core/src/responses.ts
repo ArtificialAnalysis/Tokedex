@@ -51,7 +51,7 @@ import {
 } from "./ir/validate.js";
 import type { TokedexRouter, Route } from "./router.js";
 import type { CanonicalRequestContext, PromptCachePlacement, ProviderClient } from "./provider.js";
-import type { LifecycleObserver, RouterLifecycleEvent } from "./observers.js";
+import type { LifecycleEventBase, LifecycleObserver, RouterLifecycleEvent } from "./observers.js";
 import type {
   AttemptData,
   ConfigurationErrorData,
@@ -1218,7 +1218,7 @@ export async function respond(
     let retried: RetriedFailure | undefined;
 
     while (attemptNumber < router.retries.maxAttempts) {
-      let decision = selectedDecision;
+      const { decision, ended } = await admitRoute(route, selectedDecision, signal, options);
       const eventBase = () =>
         lifecycleBase({
           route,
@@ -1227,20 +1227,8 @@ export async function respond(
           requestId,
           tags: options.tags,
         });
-      fanoutResponseObservers(router, options.observers, {
-        ...eventBase(),
-        protocol: "responses",
-        stage: "route-select",
-        route,
-      });
-      fanoutResponseObservers(router, options.observers, {
-        ...eventBase(),
-        protocol: "responses",
-        stage: "pre-submit",
-        request: routedRequest,
-      });
+      openAttempt(router, options.observers, eventBase, route, routedRequest);
       const startedAt = new Date();
-      let fidelityAdmitted = false;
       let providerBoundary = false;
       let sessionVeto = false;
       let sessionCompleted = false;
@@ -1248,12 +1236,8 @@ export async function respond(
       // Only the served attempt's body reaches the caller's audit record.
       let attemptRaw: { readonly value: unknown } | undefined;
       try {
-        // Admission is part of this selected attempt's lifecycle.  It must be
-        // inside the terminal-error boundary so route-select cannot leave an
-        // observer (notably health inFlight accounting) open on a trusted veto.
-        decision = await whileActive(signal, () => options.admitFidelity?.(decision), () => cancelledRequest(route.provider.name, route.model, signal)) ?? decision;
-        throwIfCallEnded(route.provider.name, route.model, signal, options.remainingMs);
-        fidelityAdmitted = true;
+        // A call that ended during admission records that ending on this attempt.
+        if (ended !== undefined) throw ended;
         sessionVeto = true;
         sessionAttempt = options.continuationSession?.beginAttempt(responseContinuationTarget(route));
         sessionVeto = false;
@@ -1378,10 +1362,7 @@ export async function respond(
         // A provider result that passed canonical validation must never be
         // submitted again merely because committing its continuation failed.
         // It still needs a terminal error event to close observers.
-        // Admission is a trusted embedder-policy boundary, not provider code: its
-        // original veto must reach the caller rather than be reclassified as a
-        // provider author bug or considered for retry/failover.
-        if (!fidelityAdmitted || sessionVeto || !providerBoundary || isCandidateLocalRefusal(error)) throw admissionVeto(error);
+        if (sessionVeto || !providerBoundary || isCandidateLocalRefusal(error)) throw admissionVeto(error);
         // A fired signal ends the call whatever its reason; a deadline's own
         // Timeout is retryable in itself, but leaves nothing to retry with.
         if (signal.aborted || (data.kind === "Network" && data.subkind === "Abort")) {
@@ -1508,12 +1489,8 @@ export async function countInputTokens(
       continue;
     }
     const selected = fidelityDecision(effectiveProviderProfile(route.provider), analysis, policy);
-    let decision: FidelityDecision;
-    try {
-      decision = await whileActive(signal, () => options.admitFidelity?.(selected), () => cancelledRequest(route.provider.name, route.model, signal)) ?? selected;
-      throwIfCallEnded(route.provider.name, route.model, signal, options.remainingMs);
-    }
-    catch (error) { throw admissionVeto(error); }
+    const { decision, ended } = await admitRoute(route, selected, signal, options);
+    if (ended !== undefined) throw admissionVeto(ended);
     const count = route.provider.countInputTokens;
     if (count === undefined) {
       return { inputTokens: estimateCanonicalInputTokens(routedRequest), estimated: true, route };
@@ -1583,6 +1560,47 @@ function admissionVeto(error: unknown): unknown {
   const data = extractRouterErrorData(error);
   if (data?.kind !== 'AllRoutesFailed' && ((data?.kind !== 'Provider' && data?.kind !== 'Network') || data.admittedFidelity === undefined)) return error;
   return materializeRouterError(admittedProviderFailure(data, undefined));
+}
+
+/**
+ * Asks the embedder's admission about one route before anything is recorded
+ * for it. Admission is a trusted embedder-policy boundary, not provider code:
+ * its veto reaches the caller as itself, outside retry and failover, and no
+ * observer records a provider attempt that was never made. A call that ended
+ * first (cancelled or out of time) is not a veto: the attempt still opens and
+ * records that ending, as it would at any later step (`ended`).
+ */
+async function admitRoute(
+  route: Route,
+  selected: FidelityDecision,
+  signal: AbortSignal,
+  options: { readonly admitFidelity?: ResponseFidelityAdmission; readonly remainingMs?: () => number },
+): Promise<{ readonly decision: FidelityDecision; readonly ended?: unknown }> {
+  let decision: FidelityDecision;
+  try {
+    decision = await whileActive(signal, () => options.admitFidelity?.(selected), () => cancelledRequest(route.provider.name, route.model, signal)) ?? selected;
+  } catch (error) {
+    if (signal.aborted) return { decision: selected, ended: error };
+    throw admissionVeto(error);
+  }
+  try {
+    throwIfCallEnded(route.provider.name, route.model, signal, options.remainingMs);
+  } catch (error) {
+    return { decision, ended: error };
+  }
+  return { decision };
+}
+
+/** Opens an admitted attempt's lifecycle: the route it selected and the request it submits. */
+function openAttempt(
+  router: TokedexRouter,
+  observers: ReadonlyArray<LifecycleObserver<RouterLifecycleEvent>> | undefined,
+  eventBase: () => LifecycleEventBase,
+  route: Route,
+  request: CanonicalResponseRequest,
+): void {
+  fanoutResponseObservers(router, observers, { ...eventBase(), protocol: "responses", stage: "route-select", route });
+  fanoutResponseObservers(router, observers, { ...eventBase(), protocol: "responses", stage: "pre-submit", request });
 }
 
 /**
@@ -1762,7 +1780,7 @@ export async function* streamResponse(
       // Each native invocation, a retry included, has its own token, so an
       // embedder discards what an uncommitted attempt projected.
       const attemptToken = `${requestId}:${nextAttemptToken++}`;
-      let decision = routeDecision;
+      const { decision, ended } = await admitRoute(route, routeDecision, signal, options);
       const eventBase = () =>
         lifecycleBase({
           route,
@@ -1771,18 +1789,7 @@ export async function* streamResponse(
           requestId,
           tags: options.tags,
         });
-      fanoutResponseObservers(router, options.observers, {
-        ...eventBase(),
-        protocol: "responses",
-        stage: "route-select",
-        route,
-      });
-      fanoutResponseObservers(router, options.observers, {
-        ...eventBase(),
-        protocol: "responses",
-        stage: "pre-submit",
-        request: routedRequest,
-      });
+      openAttempt(router, options.observers, eventBase, route, routedRequest);
       const startedAt = new Date();
       fanoutResponseObservers(router, options.observers, {
         ...eventBase(),
@@ -1837,7 +1844,6 @@ export async function* streamResponse(
       >();
       let invocation: InvocationMetadata | undefined;
       let decisionAttached = false;
-      let fidelityAdmitted = false;
       let providerBoundary = false;
       let sessionVeto = false;
       let sessionCompleted = false;
@@ -1857,11 +1863,8 @@ export async function* streamResponse(
       );
 
       try {
-        // Keep admission inside the same terminal boundary as provider stream
-        // setup: a trusted veto must close the preceding route-select event.
-        decision = await whileActive(signal, () => options.admitFidelity?.(decision), () => cancelledRequest(route.provider.name, route.model, signal)) ?? decision;
-        throwIfCallEnded(route.provider.name, route.model, signal, options.remainingMs);
-        fidelityAdmitted = true;
+        // A call that ended during admission records that ending on this attempt.
+        if (ended !== undefined) throw ended;
         sessionVeto = true;
         sessionAttempt = options.continuationSession?.beginAttempt(target);
         sessionVeto = false;
@@ -2237,9 +2240,9 @@ export async function* streamResponse(
         durationMs,
       });
 
-      // As in the synchronous path, preserve a trusted admission veto after
-      // emitting the lifecycle error that balances route selection.
-      if (!fidelityAdmitted || sessionVeto || !providerBoundary || isCandidateLocalRefusal(caughtError)) throw admissionVeto(caughtError);
+      // As in the synchronous path, a failure before the provider boundary
+      // reaches the caller as itself, after the error that balances route selection.
+      if (sessionVeto || !providerBoundary || isCandidateLocalRefusal(caughtError)) throw admissionVeto(caughtError);
       // A fired signal ends the call whatever its reason; a deadline's own
       // Timeout is retryable in itself, but leaves nothing to retry with.
       if (signal.aborted || (errorData.kind === "Network" && errorData.subkind === "Abort")) {
