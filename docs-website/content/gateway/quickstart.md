@@ -22,7 +22,7 @@ If you already have the CLI, run `tdx gateway run`. The first run installs the m
 
 If an older CLI reports an unknown command on a fresh installation, try `npx --package=@tokedex/cli@latest tdx gateway run`. If the command is still missing, wait for a release that includes it.
 
-For restarts, pin the version you installed. For example, check `npx @tokedex/cli@0.1.10 gateway run --help` first, replacing the version with yours. Only remove `--help` if the CLI shows help for `gateway run`.
+For restarts, pin the version you installed. For example, check `npx @tokedex/cli@0.1.11 gateway run --help` first, replacing the version with yours. Only remove `--help` if the CLI shows help for `gateway run`.
 
 Wait for the gateway to print its address after startup. Use that address throughout this guide. Node defaults to `http://127.0.0.1:4000` and keeps the port saved in an existing store. In a second, private terminal, read your master key.
 
@@ -47,7 +47,7 @@ docker run --rm --name tokedex-gateway \
   -p 127.0.0.1:4000:4000 \
   -v tokedex-gateway-data:/home/node/.tokedex \
   -e PRODUCTION=1 -e TOKEDEX_UPDATE_CHECK=off \
-  tokedex/gateway:0.1.10
+  tokedex/gateway:0.1.11
 ```
 
 If you already have the CLI, `tdx gateway run --docker` uses the image matching your CLI version. Both commands use the same named volume.
@@ -76,8 +76,10 @@ The master key has full access, so keep it private. To sign in with a password f
 Follow the **Quick start** card at the top of **Home**:
 
 1. Under **Connect a model provider**, choose your provider, paste its API key and choose **Save key**. The card says the provider is connected.
-2. Under **Make your first request**, choose **Create API key**. The card's command now holds a new API key, shown this once.
-3. Choose **Copy command** and run it in a terminal.
+2. Under **Make your first request**, choose **Create API key & copy cURL**. The card creates an API key, shown only this once, and copies a `curl` command that contains it. Choose **Show key** to see the key and save it.
+3. Paste the command into a terminal and run it. If the copy failed, choose **Copy command with key**.
+
+The command includes the key, and your clipboard and shell history can keep it. On a shared machine, use an existing key instead: set `TOKEDEX_API_KEY` in your terminal, then choose **Copy template**, which copies the command without the key.
 
 Use the address you opened, without a trailing slash. Replace the default below if the gateway printed a different address.
 

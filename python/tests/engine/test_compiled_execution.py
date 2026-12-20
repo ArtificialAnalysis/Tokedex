@@ -1407,6 +1407,81 @@ async def test_model_group_filters_reviewed_variant_facts_before_ranking(authori
     assert selected == ["fixture-beta"]
 
 
+async def test_model_group_answers_with_a_keyed_candidates_refusal_not_an_unavailable_model(
+    authority: Json, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Alpha cannot read images and beta can; only alpha has keys.
+    groups = authority["deploymentGroups"][:2]
+    for group, identity in zip(groups, ("fixture-text-only", "fixture-reader"), strict=True):
+        group["canonicalModelId"] = identity
+    alpha = next(d for d in authority["deployments"] if d["deploymentId"] == "fixture-alpha")
+    for operation in alpha["operations"]:
+        operation["effectiveBehaviorBindings"] = [
+            binding
+            for binding in operation["effectiveBehaviorBindings"]
+            if binding["behaviorContractId"] != "behavior.chat.image-input.v1"
+        ]
+    authority["modelGroups"] = [
+        {
+            "modelGroupId": "fixture-keyed",
+            "publicModelId": "fixture-keyed",
+            "enabled": True,
+            "discovery": {"listed": True},
+            "clientDialects": [
+                {
+                    "clientDialectId": "openai.chat-completions",
+                    "candidates": [{"groupId": group["groupId"]} for group in groups],
+                }
+            ],
+            "models": [{"modelId": group["canonicalModelId"]} for group in groups],
+            "modelGroupStrategy": {"strategy": {"pipeline": []}, "facts": {}},
+            "maxRequestNativeAttempts": 2,
+            "fallbackEligibleFailureClasses": ["provider-unavailable"],
+        }
+    ]
+    request = {
+        "model": "fixture-keyed",
+        "input": [
+            {
+                "type": "message",
+                "role": "user",
+                "content": [
+                    {
+                        "type": "input_image",
+                        "source": {"type": "url", "url": "https://example.invalid/image.png"},
+                    }
+                ],
+            }
+        ],
+    }
+    sent: list[str] = []
+
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content)["model"])
+        return httpx2.Response(200, json=completion())
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(upstream)) as client:
+        engine = CompiledEngine(credentials={"OPENAI_API_KEY": "fixture"}, http_client=client)
+
+        def only_alpha(member: Json) -> bool:
+            return member["deploymentId"] == "fixture-alpha"
+
+        def none(_member: Json) -> bool:
+            return False
+
+        monkeypatch.setattr(engine, "deployment_ready", only_alpha)
+        with pytest.raises((FidelityError, GatewayError)) as refused:
+            await engine.create(request)
+        assert not (isinstance(refused.value, GatewayError) and refused.value.kind == "NotFound")
+        assert "image" in str(refused.value)
+        # With no keyed candidate the model is unavailable.
+        monkeypatch.setattr(engine, "deployment_ready", none)
+        with pytest.raises(GatewayError) as unavailable:
+            await engine.create(request)
+        assert unavailable.value.kind == "NotFound"
+    assert sent == []
+
+
 async def _walk_failure(authority: Json, group_ids: list[str]) -> tuple[list[str], ProviderError]:
     """A ModelGroup over the named Groups: one call overloaded, then one refused."""
     authority["modelGroups"] = [

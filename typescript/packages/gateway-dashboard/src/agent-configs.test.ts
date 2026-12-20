@@ -188,6 +188,19 @@ describe('coding agent setups', () => {
     }
   });
 
+  it('warns that Codex with full access asks for live search whatever its cached setting says', () => {
+    for (const mode of ['cached', undefined] as const) {
+      const codex = setup('codex', mode === undefined ? {} : { codexSearchMode: mode });
+      for (const text of [method(codex, 'prompt').text, method(codex, 'config').troubleshooting?.join(' ') ?? '']) {
+        assert.match(text, /danger-full-access/);
+        assert.match(text, /requests live web search even when its search setting is cached/);
+        assert.match(text, /read-only or workspace-write sandbox/);
+      }
+    }
+    // Without search there is nothing to keep in the cache.
+    assert.doesNotMatch(method(setup('codex', { codexSearchMode: 'disabled' }), 'prompt').text, /danger-full-access/);
+  });
+
   it('clears inherited Codex effort and credential settings before a no-effort setup', () => {
     const codex = setup('codex');
     for (const kind of ['command', 'config'] as const) {

@@ -1128,6 +1128,11 @@ def messages_envelope(deployment: Json) -> Json | None:
 
 
 _FALLBACK_STOP = "stop sequences with provider-managed fallback"
+# A Group default effort a member must change for a required or named tool choice.
+FORCED_TOOL_CHOICE_EFFORT_REFUSAL = (
+    'a required or named tool_choice on this model needs reasoning effort "none"; '
+    'send "none", or send tool_choice "auto"'
+)
 
 
 def refused_betas(deployment: Json) -> tuple[str, ...]:
@@ -3572,9 +3577,14 @@ class CompiledEngine:
             (request.get("reasoning") or Json()).get("effort") != group_default
             or any(loss.path == "$.reasoning.effort" for loss in losses)
         ):
+            forced = any(
+                loss.feature == "reasoning effort with forced tool choice" for loss in losses
+            )
             refuse(
                 "$.reasoning.effort",
-                "The selected member cannot preserve the exact Group default reasoning effort",
+                FORCED_TOOL_CHOICE_EFFORT_REFUSAL
+                if forced
+                else "The selected member cannot preserve the exact Group default reasoning effort",
             )
         reasoning = request.get("reasoning")
         if (
@@ -4113,6 +4123,8 @@ class CompiledEngine:
         # but unconfigured member accounts for an unavailable ModelGroup.
         authored = {member["modelId"]: i for i, member in enumerate(model_group["models"])}
         refusal: tuple[int, Exception] | None = None
+        # The first refusal from a member this call can dispatch to.
+        ready_refusal: tuple[int, Exception] | None = None
         ready_groups: list[Json] = []
         admitted_any = too_large = False
         for group in groups:
@@ -4137,6 +4149,10 @@ class CompiledEngine:
                     position = authored[group["canonicalModelId"]]
                     if refusal is None or position < refusal[0]:
                         refusal = position, error
+                    if self.deployment_ready(member) and (
+                        ready_refusal is None or position < ready_refusal[0]
+                    ):
+                        ready_refusal = position, error
                     continue
                 admitted_any = True
                 if (
@@ -4157,6 +4173,11 @@ class CompiledEngine:
                 raise ResponseContinuationInputTooLargeError()
             if not admitted_any and refusal:
                 raise refusal[1]
+            # The members this call can dispatch to refused the request, so the
+            # first of them answers for it, not the missing keys of the members
+            # that admit it.
+            if ready_refusal:
+                raise ready_refusal[1]
             raise GatewayError(
                 "NotFound",
                 f"ModelGroup {model_group['modelGroupId']} has no credential-ready candidate "

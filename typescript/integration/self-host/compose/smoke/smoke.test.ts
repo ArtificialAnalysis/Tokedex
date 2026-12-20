@@ -120,9 +120,10 @@ async function fixture(options: FixtureOptions = {}) {
       const malformed = Object.keys(body).length === 0;
       const suppliedTrajectory = request.headers['x-tokedex-trajectory-id'];
       if (typeof suppliedTrajectory === 'string') trajectory = suppliedTrajectory;
-      json(response, malformed ? 400 : 404, { error: {
-        type: path === '/v1/messages' && !malformed ? 'not_found_error' : 'invalid_request_error', message: 'not found',
-      } });
+      json(response, malformed ? 400 : 404, { error: path === '/v1/chat/completions' && !malformed
+        // The Chat model the smoke sends has no ready key: the documented model_not_found.
+        ? { type: 'invalid_request_error', code: 'model_not_found', message: 'model is not available on this gateway' }
+        : { type: path === '/v1/messages' && !malformed ? 'not_found_error' : 'invalid_request_error', message: 'not found' } });
     } else {
       throw new Error(`unexpected smoke request ${request.method} ${path}`);
     }

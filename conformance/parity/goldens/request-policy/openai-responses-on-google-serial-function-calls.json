@@ -42,7 +42,7 @@
         "body": {
           "error": {
             "code": "unsupported",
-            "message": "request cannot be represented by this deployment without losing required state: $.parallelToolCalls",
+            "message": "request cannot be represented by this deployment without losing required state: $.parallelToolCalls; this model cannot guarantee parallel_tool_calls: false; omit it to have the request served",
             "type": "invalid_request_error"
           }
         }
@@ -55,7 +55,7 @@
     "status": 422,
     "error": {
       "code": "unsupported",
-      "message": "request cannot be represented by this deployment without losing required state: $.parallelToolCalls",
+      "message": "request cannot be represented by this deployment without losing required state: $.parallelToolCalls; this model cannot guarantee parallel_tool_calls: false; omit it to have the request served",
       "type": "invalid_request_error"
     }
   },

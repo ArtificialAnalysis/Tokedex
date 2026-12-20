@@ -642,3 +642,121 @@ async fn a_retry_within_the_group_ending_the_walk_adds_nothing() {
     assert_eq!(transport.calls.lock().unwrap().len(), 2);
     assert_eq!(error.to_string(), "provider request failed with HTTP 400");
 }
+#[tokio::test]
+async fn a_model_group_answers_with_its_keyed_candidates_refusal_not_an_unavailable_model() {
+    let mut compiled = common::model_group_fixture(Catalogue::bundled().unwrap());
+    let groups: std::collections::BTreeMap<String, Value> = compiled["deploymentGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|group| (group["groupId"].as_str().unwrap().to_owned(), group.clone()))
+        .collect();
+    let deployments: std::collections::BTreeMap<String, Value> = compiled["deployments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| {
+            (
+                row["deploymentId"].as_str().unwrap().to_owned(),
+                row.clone(),
+            )
+        })
+        .collect();
+    let references = |group_id: &str| -> std::collections::BTreeSet<String> {
+        groups[group_id]["deploymentIds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|id| {
+                deployments[id.as_str().unwrap()]["credentialResolverRef"]["reference"].as_str()
+            })
+            .map(str::to_owned)
+            .collect()
+    };
+    let reads_images = |group_id: &str| {
+        groups[group_id]["capabilities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|capability| capability == "input.image")
+    };
+    // A Chat ModelGroup with a candidate that cannot read images and one that
+    // can, on credentials of their own.
+    let (index, refusing, admitting) = compiled["modelGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+        .find_map(|(index, model_group)| {
+            let cell = model_group["clientDialects"]
+                .as_array()?
+                .iter()
+                .find(|cell| cell["clientDialectId"] == "openai.chat-completions")?;
+            let ids: Vec<&str> = cell["candidates"]
+                .as_array()?
+                .iter()
+                .filter_map(|candidate| candidate["groupId"].as_str())
+                .collect();
+            ids.iter().find_map(|refusing| {
+                (!reads_images(refusing)).then_some(())?;
+                let admitting = ids.iter().find(|admitting| {
+                    reads_images(admitting) && references(refusing).is_disjoint(&references(admitting))
+                })?;
+                Some((index, refusing.to_string(), admitting.to_string()))
+            })
+        })
+        .expect("a Chat ModelGroup with a text-only candidate beside an image reader on another credential");
+    let model = compiled["modelGroups"][index]["publicModelId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for cell in compiled["modelGroups"][index]["clientDialects"]
+        .as_array_mut()
+        .unwrap()
+    {
+        if cell["clientDialectId"] == "openai.chat-completions" {
+            cell["candidates"]
+                .as_array_mut()
+                .unwrap()
+                .retain(|candidate| {
+                    candidate["groupId"] == refusing.as_str()
+                        || candidate["groupId"] == admitting.as_str()
+                });
+        }
+    }
+    common::narrow_authority(&mut compiled, &[&model]);
+    compiled.as_object_mut().unwrap().remove("contentDigest");
+    compiled["contentDigest"] = json!(content_digest(
+        "compiled-provider-configuration.v1/content",
+        &compiled
+    ));
+    let request = || {
+        CanonicalResponseRequest::from_value(json!({"model": model, "input": [{"type": "message", "role": "user",
+            "content": [{"type": "input_image", "source": {"type": "url", "url": "https://example.invalid/image.png"}}]}]}))
+        .unwrap()
+    };
+    let keyed = references(&refusing);
+    for (ready, unavailable) in [(keyed, false), (Default::default(), true)] {
+        let transport = Arc::new(Recorded {
+            calls: Mutex::new(Vec::new()),
+            stream: false,
+        });
+        let engine = CompiledEngine::new(EngineOptions {
+            authority: Some(compiled.clone()),
+            credentials: Some(Arc::new(move |name: &str| {
+                ready.contains(name).then(|| "fixture-only-key".into())
+            })),
+            transport: Some(transport.clone()),
+            ..Default::default()
+        })
+        .unwrap();
+        let error = engine
+            .respond(request(), CallOptions::default(), true)
+            .await
+            .unwrap_err();
+        let not_found = matches!(&error, tokedex_engine::EngineError::Gateway(error)
+            if error.kind == tokedex_engine::GatewayErrorKind::NotFound);
+        assert_eq!(not_found, unavailable, "{error:?}");
+        assert!(transport.calls.lock().unwrap().is_empty());
+    }
+}

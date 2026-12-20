@@ -54,6 +54,8 @@ fn member_decisions(target: &Target, operation: &Value, defaulted: bool) -> Vec<
 }
 
 const FORCED_CHOICE_PIN: &str = "pin-reasoning-effort-none-with-forced-tool-choice";
+/// A Group default effort a member must change for a required or named tool choice.
+const FORCED_TOOL_CHOICE_EFFORT_REFUSAL: &str = "a required or named tool_choice on this model needs reasoning effort \"none\"; send \"none\", or send tool_choice \"auto\"";
 
 /// The seed omission a native operation with no seed carries, whatever its degradation id.
 fn seed_decision(rule: &Value) -> bool {
@@ -794,9 +796,16 @@ impl CompiledEngine {
                     .iter()
                     .any(|loss| loss.path == "$.reasoning.effort"))
         {
+            let forced = loss
+                .as_ref()
+                .is_some_and(|loss| loss.feature == "reasoning effort with forced tool choice");
             return Err(unsupported(
                 "$.reasoning.effort",
-                "The selected member cannot preserve the exact Group default reasoning effort",
+                if forced {
+                    FORCED_TOOL_CHOICE_EFFORT_REFUSAL
+                } else {
+                    "The selected member cannot preserve the exact Group default reasoning effort"
+                },
             )
             .into());
         }

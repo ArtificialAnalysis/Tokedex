@@ -87,9 +87,11 @@ Codex can declare web search even when you only ask it to write code. The dashbo
 
 - **Native search.** Keep your search preference. Cached search uses an index. Live search can query the public web.
 - **Translated search.** With `best_effort`, a provider can run a cached request as a live public query and charge search fees. Choose a model with native cached search and use `strict` if your queries must stay in the cache.
-- **Cached search only.** Choose **Use cached web search** to set `web_search = "cached"`. If queries must stay in the cache, also set the fidelity policy to `strict` and choose a model with native cached search.
+- **Cached search only.** Choose **Use cached web search** to set `web_search = "cached"`. If queries must stay in the cache, also set the fidelity policy to `strict`, choose a model with native cached search, and keep Codex out of full access (below).
 - **No web search.** Connect shows "This setup cannot run web search." The model's providers run no hosted search, as is common on inference hosts. Because Codex declares search, the gateway refuses each request with `422` until you select **Continue without web search**, which sets `web_search = "disabled"`. Codex then writes, runs and edits code as usual, without searching the web.
 - **Unverified search.** Check the key's access. Choose a compatible model or select **Continue without web search**. If the model also lacks the tools Codex needs to run commands, choose another model or agent.
+
+**Full access sends live search.** When Codex runs with full access (`sandbox_mode = "danger-full-access"` or `--dangerously-bypass-approvals-and-sandbox`), it asks for live search even when you set `web_search = "cached"`. The gateway serves what Codex asks for: a model with native live search queries the public web, and a model with only cached search refuses each request with `422`. To keep search in the cache, run Codex with the `read-only` or `workspace-write` sandbox, or set `web_search = "disabled"`. To check, open the request's **Raw** record in [Request details](/gateway/requests-and-sessions#request-details) when the gateway captures request text: the `web_search` tool carries `"external_web_access": false` for cached search, and `true` or no such field for live search.
 
 For Qwen4 35B A3B on Alibaba, keep `"x-tokedex-fidelity-policy" = "best_effort"` in the generated provider's `http_headers` to allow translated search. Both `web_search = "live"` and `web_search = "cached"` can send public queries and incur search fees. If you need `strict`, choose a model with native support for your search mode or set `web_search = "disabled"`. Disabling thinking alone leaves search enabled.
 
@@ -100,7 +102,7 @@ Test coding by asking Codex to write and run a Python Fibonacci script. Test sea
 ## Troubleshoot Codex
 
 - **Codex answers without searching.** In code mode with GPT-6 Luna on OpenAI, Codex can omit the web search tool even when you set `web_search = "live"`. The gateway cannot run a tool the client leaves out. If you need a sourced answer, use a client that sends `web_search` and check for a completed search and a source URL.
-- **A `422` error mentions web search.** The gateway refused a search setting the route cannot preserve. Check the model and key, [choose a supported search mode](#choose-web-search-for-codex) or explicitly disable search, then copy the updated setup and start a new session.
+- **A `422` error mentions web search.** The gateway refused a search setting the route cannot preserve. Check the model and key, [choose a supported search mode](#choose-web-search-for-codex) or explicitly disable search, then copy the updated setup and start a new session. With `web_search = "cached"`, also check that Codex is not running with full access, which asks for live search.
 
 - **An earlier configuration.** In `config.toml` and any active profile, replace the whole `[model_providers.tokedex]` table and its child tables, and remove `model_catalog_json` and `model_instructions_file` overrides. Restart Codex.
 - **"This chat uses model provider "tokedex", which is no longer configured".** The Codex CLI keeps a background server that read `config.toml` before the provider was added. Quit Codex, run `codex app-server daemon restart`, then start Codex again.

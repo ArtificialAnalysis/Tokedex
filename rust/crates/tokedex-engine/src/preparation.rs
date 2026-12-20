@@ -513,7 +513,10 @@ impl CompiledEngine {
             previous.is_some() || !leases.is_empty(),
         )?;
         // Local admission and unavailable credentials do not consume native attempts.
-        let mut refusal = None;
+        // The first refusal, by authored order then by target order, from a
+        // member this call cannot dispatch to and from one it can.
+        let mut refusal: Option<((usize, usize), EngineError)> = None;
+        let mut ready_refusal: Option<((usize, usize), EngineError)> = None;
         let input_too_large = serde_json::to_vec(&history)
             .map_err(|_| config("cannot encode continuation history"))?
             .len()
@@ -525,7 +528,7 @@ impl CompiledEngine {
             .get(&model)
             .and_then(|group| group.routing.as_ref());
         let authored = model_group.and_then(|group| group["models"].as_array());
-        let mut refusal_order = usize::MAX;
+        let mut refused = 0;
         let mut storage_refusal = false;
         let mut passed_over = None;
         let mut reported = BTreeMap::new();
@@ -584,9 +587,16 @@ impl CompiledEngine {
                             })
                         })
                         .unwrap_or(usize::MAX);
-                    if refusal.is_none() || order < refusal_order {
-                        refusal_order = order;
-                        refusal = Some(error);
+                    refused += 1;
+                    let ready = crate::routing::custom_server(&target)
+                        || self.credential_ready(&target.deployment);
+                    let first = if ready {
+                        &mut ready_refusal
+                    } else {
+                        &mut refusal
+                    };
+                    if first.as_ref().is_none_or(|(at, _)| (order, refused) < *at) {
+                        *first = Some(((order, refused), error));
                     }
                 }
                 Err(error) => return Err(error),
@@ -609,11 +619,25 @@ impl CompiledEngine {
                 return Err(ContinuationStoreError::InputTooLarge.into());
             }
             if refusal.is_none()
+                && ready_refusal.is_none()
                 && let Some((path, reason)) = passed_over
             {
                 return Err(unsupported(&path, reason).into());
             }
-            return Err(refusal.filter(|_| !unready).unwrap_or_else(|| {
+            // Where admitting members lack credentials, the members this call
+            // can dispatch to refused the request, so the first of them answers
+            // for it, not the missing keys. Otherwise the first refusal does.
+            let answer = if unready {
+                ready_refusal
+            } else {
+                match (refusal, ready_refusal) {
+                    (Some(other), Some(ready)) => {
+                        Some(if other.0 < ready.0 { other } else { ready })
+                    }
+                    (other, ready) => other.or(ready),
+                }
+            };
+            return Err(answer.map(|(_, error)| error).unwrap_or_else(|| {
                 gateway(
                     GatewayErrorKind::NotFound,
                     "no compatible deployment with available credentials",
