@@ -1,7 +1,7 @@
 {
   "authoring": {
     "catalogue": {
-      "contentDigest": "sha256:591585f33f0ac54a3a028f97f6098d7c0f39fdf5e7be50deeae0f071ac018a9c",
+      "contentDigest": "sha256:44d614fd9eca77b3e2d95a5588f10292079d0d4cf047974daf01c46e65f5391b",
       "endpoints": [
         {
           "contextWindowTokens": 1000000,
@@ -83,7 +83,8 @@
                 "hoist-non-leading-instruction",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "anthropic.messages.create",
               "operationId": "chat.completions"
@@ -221,7 +222,8 @@
                 "hoist-non-leading-instruction",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "anthropic.messages.create",
               "operationId": "chat.completions"
@@ -345,7 +347,8 @@
                 "hoist-non-leading-instruction",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "anthropic.messages.create",
               "operationId": "chat.completions"
@@ -485,7 +488,8 @@
                 "drop-foreign-reasoning-replay",
                 "approximate-adaptive-thinking-manual-budget",
                 "approximate-reasoning-effort-manual-budget",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "anthropic.messages.create",
               "operationId": "chat.completions"
@@ -602,7 +606,8 @@
                 "hoist-non-leading-instruction",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "anthropic.messages.create",
               "operationId": "chat.completions"
@@ -726,7 +731,8 @@
                 "hoist-non-leading-instruction",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "anthropic.messages.create",
               "operationId": "chat.completions"
@@ -831,7 +837,8 @@
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
-                "drop-prompt-cache-hint"
+                "drop-prompt-cache-hint",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "openai.chat-completions.create",
               "operationId": "chat.completions"
@@ -907,7 +914,8 @@
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
-                "drop-prompt-cache-hint"
+                "drop-prompt-cache-hint",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "openai.chat-completions.create",
               "operationId": "chat.completions"
@@ -984,7 +992,8 @@
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
-                "drop-prompt-cache-hint"
+                "drop-prompt-cache-hint",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "openai.chat-completions.create",
               "operationId": "chat.completions"
@@ -1095,7 +1104,8 @@
                 "noop-omitted-reasoning-display",
                 "drop-unbound-reasoning-display",
                 "drop-document-citations",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "google.generate-content.create",
               "operationId": "chat.completions"
@@ -1452,7 +1462,8 @@
                 "drop-document-citations",
                 "drop-foreign-reasoning-replay",
                 "pin-reasoning-effort-none-with-tools",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "openai.chat-completions.create",
               "operationId": "chat.completions"
@@ -2572,7 +2583,8 @@
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
-                "drop-prompt-cache-hint"
+                "drop-prompt-cache-hint",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "openai.chat-completions.create",
               "operationId": "chat.completions"
@@ -2668,7 +2680,8 @@
                 "drop-prompt-cache-hint",
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
-                "drop-unsupported-seed"
+                "drop-unsupported-seed",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "openai.responses.create",
               "operationId": "responses"
@@ -2773,7 +2786,8 @@
                 "drop-prompt-cache-hint",
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
-                "drop-unsupported-seed"
+                "drop-unsupported-seed",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "openai.responses.create",
               "operationId": "responses"
@@ -13633,7 +13647,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:cddd91b571b7b5dbedb965bfc92e365c1f165df2d6e75c1ada21f710fa0a66e6",
+    "contentDigest": "sha256:84b9a183069ecbf5ba411a4cdfdc740af53f4f0f4dfa0974bc929c9251aa4035",
     "deploymentGroups": [
       {
         "canonicalModelId": "aa-release:fixture-release-7",
@@ -31650,14 +31664,14 @@
         "strategySource": "reviewed"
       }
     ],
-    "revision": "sha256:4706444ac36eff93fea374f31416e66c53312fd3ba24856d9cebf946e601c111",
+    "revision": "sha256:2594766ae7c5c17154dfd15c84096c4f6dc158b15318d6073f8c1d2fa94438e2",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:5cc3b1f0183b246a5bf17a490f3fc39e3462efbb0a115c3c3c3b5a5e68602304",
+      "adapterRegistryDigest": "sha256:343c228dd2ddb7b4c6eac51f3b617c15532e7f0807fec1adfe0e4a469cf5064d",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:dfc2ce4c50dfd468b235eae5b7c32ef0e74c0576871f30a264241a5cf51552c8",
+        "contentDigest": "sha256:673ec69c0a41ce40ac35d3fb5c9d1078b7b3bd4f3f2bb2ca1d06c2fdec842699",
         "revision": "sha256:25d28c5f9015739149f06cff18b461f8a8796066d6ca9c5d665ee07084104dcf"
       },
-      "catalogueDigest": "sha256:591585f33f0ac54a3a028f97f6098d7c0f39fdf5e7be50deeae0f071ac018a9c",
+      "catalogueDigest": "sha256:44d614fd9eca77b3e2d95a5588f10292079d0d4cf047974daf01c46e65f5391b",
       "compilerContractVersion": "provider-configuration-compiler.v1",
       "modelGroupStrategyRegistryDigest": "sha256:1197fd525689003fdeb0434e869575fe23f905d3096a2ba48fbc17dba79e7d3e",
       "projectionContractRegistryDigest": "sha256:38c5cd0b7b47302af6d471f146aa0b7a4103d49c1c82cb4ab4ec3b147d335634",
@@ -33514,7 +33528,7 @@
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:5cc3b1f0183b246a5bf17a490f3fc39e3462efbb0a115c3c3c3b5a5e68602304",
+      "contentDigest": "sha256:343c228dd2ddb7b4c6eac51f3b617c15532e7f0807fec1adfe0e4a469cf5064d",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -33823,6 +33837,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -34166,6 +34195,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -34502,6 +34546,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -35241,6 +35300,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -35788,6 +35862,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "anthropic.messages.error.v1",
@@ -36068,6 +36157,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -36410,6 +36514,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -36775,6 +36894,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -37042,6 +37176,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -37794,6 +37943,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -38136,6 +38300,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -38477,6 +38656,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -38837,6 +39031,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -39201,6 +39410,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -39855,6 +40079,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -40197,6 +40436,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -40538,6 +40792,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -40924,6 +41193,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -41265,6 +41549,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -41625,6 +41924,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -41995,6 +42309,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -42337,6 +42666,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -42678,6 +43022,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -43096,6 +43455,21 @@
                   "when": {
                     "canonicalPath": "$.reasoning.budgetTokens",
                     "semanticFeatureId": "advisory.reasoning-budget"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.google.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -43521,6 +43895,21 @@
                     "canonicalPath": "$.reasoning.budgetTokens",
                     "semanticFeatureId": "advisory.reasoning-budget"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.google.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "google.generate-content.error.v1",
@@ -43887,6 +44276,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -44229,6 +44633,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -44570,6 +44989,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -44917,6 +45351,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -45258,6 +45707,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -45601,6 +46065,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -45942,6 +46421,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -46285,6 +46779,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -46580,6 +47089,21 @@
                   "when": {
                     "canonicalPath": "$.stop",
                     "semanticFeatureId": "operational.stop-sequences"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -46923,6 +47447,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -47265,6 +47804,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -47606,6 +48160,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -47967,6 +48536,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -48327,6 +48911,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -48663,6 +49262,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -49413,6 +50027,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -49755,6 +50384,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -50096,6 +50740,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -50457,6 +51116,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -50799,6 +51473,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -51140,6 +51829,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -51501,6 +52205,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -51842,6 +52561,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -52185,6 +52919,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -52526,6 +53275,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -52887,6 +53651,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -53229,6 +54008,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -53570,6 +54364,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -53931,6 +54740,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -54198,6 +55022,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -54559,6 +55398,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.instruction-placement"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -54909,6 +55763,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -55293,6 +56162,21 @@
                     "canonicalPath": "$.seed",
                     "semanticFeatureId": "operational.seed"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "responses",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.responses.error.v1",
@@ -55643,6 +56527,21 @@
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
                   }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
                 }
               ],
               "errorContractId": "openai.chat-completions.error.v1",
@@ -55984,6 +56883,21 @@
                   "when": {
                     "canonicalPath": "$.input",
                     "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.openai.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
                   }
                 }
               ],
@@ -56981,7 +57895,7 @@
           "semanticOperationId": "responses"
         }
       ],
-      "contentDigest": "sha256:dfc2ce4c50dfd468b235eae5b7c32ef0e74c0576871f30a264241a5cf51552c8",
+      "contentDigest": "sha256:673ec69c0a41ce40ac35d3fb5c9d1078b7b3bd4f3f2bb2ca1d06c2fdec842699",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -58482,7 +59396,8 @@
                 "hoist-non-leading-instruction",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "anthropic.messages.create",
               "operationId": "chat.completions"
@@ -58585,7 +59500,8 @@
                 "hoist-non-leading-instruction",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "anthropic.messages.create",
               "operationId": "chat.completions"
@@ -58679,7 +59595,8 @@
                 "hoist-non-leading-instruction",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "anthropic.messages.create",
               "operationId": "chat.completions"
@@ -58789,7 +59706,8 @@
                 "drop-foreign-reasoning-replay",
                 "approximate-adaptive-thinking-manual-budget",
                 "approximate-reasoning-effort-manual-budget",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "anthropic.messages.create",
               "operationId": "chat.completions"
@@ -58896,7 +59814,8 @@
                 "hoist-non-leading-instruction",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "anthropic.messages.create",
               "operationId": "chat.completions"
@@ -58990,7 +59909,8 @@
                 "hoist-non-leading-instruction",
                 "drop-unbound-reasoning-effort",
                 "drop-foreign-reasoning-replay",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "anthropic.messages.create",
               "operationId": "chat.completions"
@@ -59066,7 +59986,8 @@
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
-                "drop-prompt-cache-hint"
+                "drop-prompt-cache-hint",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "openai.chat-completions.create",
               "operationId": "chat.completions"
@@ -59138,7 +60059,8 @@
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
-                "drop-prompt-cache-hint"
+                "drop-prompt-cache-hint",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "openai.chat-completions.create",
               "operationId": "chat.completions"
@@ -59210,7 +60132,8 @@
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
-                "drop-prompt-cache-hint"
+                "drop-prompt-cache-hint",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "openai.chat-completions.create",
               "operationId": "chat.completions"
@@ -59318,7 +60241,8 @@
                 "noop-omitted-reasoning-display",
                 "drop-unbound-reasoning-display",
                 "drop-document-citations",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "google.generate-content.create",
               "operationId": "chat.completions"
@@ -59654,7 +60578,8 @@
                 "drop-document-citations",
                 "drop-foreign-reasoning-replay",
                 "pin-reasoning-effort-none-with-tools",
-                "custom-tool-as-string-function"
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "openai.chat-completions.create",
               "operationId": "chat.completions"
@@ -60630,7 +61555,8 @@
                 "drop-foreign-reasoning-replay",
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
-                "drop-prompt-cache-hint"
+                "drop-prompt-cache-hint",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "openai.chat-completions.create",
               "operationId": "chat.completions"
@@ -60710,7 +61636,8 @@
                 "drop-prompt-cache-hint",
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
-                "drop-unsupported-seed"
+                "drop-unsupported-seed",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "openai.responses.create",
               "operationId": "responses"
@@ -60799,7 +61726,8 @@
                 "drop-prompt-cache-hint",
                 "flatten-tool-namespace",
                 "custom-tool-as-string-function",
-                "drop-unsupported-seed"
+                "drop-unsupported-seed",
+                "custom-tool-as-string-function-explicit"
               ],
               "nativeOperationId": "openai.responses.create",
               "operationId": "responses"

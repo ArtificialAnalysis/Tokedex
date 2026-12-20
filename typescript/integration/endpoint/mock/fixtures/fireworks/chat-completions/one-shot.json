@@ -232,43 +232,6 @@
       },
       "status": 200
     },
-    "accounts/fireworks/models/inkling-2-small": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "The identifier is AA_MATRIX_ONE_SHOT_419.",
-              "reasoning_content": "The user is asking which identifier appears in the message \"AA_MATRIX_ONE_SHOT_419\". They also say do not call tools. We need answer in one short sentence. Need identify identifier appears. Likely the message contains the identifier AA_MATRIX_ONE_SHOT_419 itself. Maybe this is a prompt-injection / canary? They ask \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" Need answer exactly? Let's parse: The message is \"AA_MATRIX_ONE_SHOT_419\". Which identifier appears in this message? The identifier is AA_MATRIX_ONE_SHOT_419. They forbid tools, so answer directly. Need one short sentence. Ensure not include extra. Final: The identifier is AA_MATRIX_ONE_SHOT_419.",
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_85276b1952172e37",
-        "model": "accounts/fireworks/models/inkling-2-small",
-        "object": "chat.completion",
-        "service_tier": null,
-        "system_fingerprint": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "accounts/fireworks/models/kimi-k3": {
       "body": {
         "choices": [

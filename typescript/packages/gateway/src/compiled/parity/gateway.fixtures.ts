@@ -21,6 +21,7 @@ import { Router } from '../../../../sdk/src/index.js';
 import { observe, refusal, type Observation } from '../../../../sdk/src/parity-observe.fixtures.js';
 import { computeMasterKeyVerifier } from '../../auth/master-key.js';
 import { computeVerifier } from '../../auth/credential-verifier.js';
+import type { RequestLogEntry } from '../../logging/logger.js';
 import { startCompiledNodeGateway } from '../node.js';
 import { compiledAnthropicMessagesBinding, compiledGoogleGenerateContentBinding, compiledOpenAiChatBinding, compiledResponsesBinding } from '../standard-bindings.js';
 
@@ -37,7 +38,7 @@ export const PARITY_MASTER_KEY = 'offline-parity-master';
 export const parityBindings = () => [compiledResponsesBinding(), compiledAnthropicMessagesBinding(), compiledOpenAiChatBinding(), compiledGoogleGenerateContentBinding()];
 
 /** Gateway composition for one case: its authority, credentials and recorded upstream. */
-export function parityGatewayDeps(authority: { readonly tenantId: string; readonly deployments: readonly { readonly credentialResolverRef: { readonly reference: string } }[] }, credentials: Record<string, string>, fetchImpl: typeof fetch) {
+export function parityGatewayDeps(authority: { readonly tenantId: string; readonly deployments: readonly { readonly credentialResolverRef: { readonly reference: string } }[] }, credentials: Record<string, string>, fetchImpl: typeof fetch, logger: (entry: RequestLogEntry) => void = () => {}) {
   const credentialNames = new Set([
     ...authority.deployments.map((deployment) => deployment.credentialResolverRef.reference),
     ...trustedBindingCredentials().map((binding) => binding.credential),
@@ -68,7 +69,9 @@ export function parityGatewayDeps(authority: { readonly tenantId: string; readon
     },
     bindings: parityBindings(),
     authEnv: AUTH_ENV,
-    logger: () => {},
+    logger,
+    // Every member admission a ModelGroup request makes, for case expectations.
+    modelGroupAdmissionLog: true,
     auth: {
       server: { port: 0, masterKeyVerifier: computeMasterKeyVerifier(PARITY_MASTER_KEY, AUTH_ENV) },
       virtualKeys: [{ keyId: KEY_ID, verifier: computeVerifier(PARITY_API_KEY, AUTH_ENV) }],
@@ -79,6 +82,8 @@ export function parityGatewayDeps(authority: { readonly tenantId: string; readon
 export interface StartedParityGateway {
   readonly baseUrl: string;
   readonly requests: RecordedUpstreamRequest[];
+  /** The request log, admissions included. */
+  readonly logs: readonly RequestLogEntry[];
   readonly routes: readonly { readonly method: string; readonly path: string }[];
   /** The inference key this gateway accepts. */
   readonly apiKey: string;
@@ -100,7 +105,7 @@ async function startManagedGateway(): Promise<StartedParityGateway> {
   const server = serve({ fetch: harness.app.fetch, hostname: '127.0.0.1', port: 0 });
   if (!server.listening) await new Promise((resolve, reject) => server.once('listening', resolve).once('error', reject));
   return {
-    baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, requests: [], apiKey: token,
+    baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, requests: [], logs: [], apiKey: token,
     routes: harness.app.routes.map(({ method, path }) => ({ method, path })),
     close: async () => {
       await new Promise((resolve) => server.close(resolve));
@@ -112,9 +117,10 @@ async function startManagedGateway(): Promise<StartedParityGateway> {
 export async function startParityGateway(kase: ParityCase, authority: never, port = 0): Promise<StartedParityGateway> {
   if (kase.gateway === 'user-management') return startManagedGateway();
   const requests: RecordedUpstreamRequest[] = [];
-  const started = await startCompiledNodeGateway(parityGatewayDeps(authority, kase.credentials, replayFetch(kase.upstream, requests)) as never, { port, hostname: '127.0.0.1' });
+  const logs: RequestLogEntry[] = [];
+  const started = await startCompiledNodeGateway(parityGatewayDeps(authority, kase.credentials, replayFetch(kase.upstream, requests), (entry) => { logs.push(entry); }) as never, { port, hostname: '127.0.0.1' });
   return {
-    baseUrl: `http://127.0.0.1:${started.port}`, requests, apiKey: PARITY_API_KEY,
+    baseUrl: `http://127.0.0.1:${started.port}`, requests, logs, apiKey: PARITY_API_KEY,
     routes: started.gateway.app.routes.map(({ method, path }) => ({ method, path })),
     close: started.close,
   };
@@ -250,6 +256,8 @@ export interface ReferenceRun {
   readonly upstream: readonly RecordedUpstreamRequest[];
   /** Each accepted step's native result as the SDKs parse it, before normalisation. */
   readonly results: readonly Json[];
+  /** The gateway's request log; empty for a case the TypeScript SDK references. */
+  readonly logs: readonly RequestLogEntry[];
 }
 
 /** Run a case's steps with curl and build its golden. */
@@ -297,7 +305,7 @@ export async function runReference(declared: ParityCase, authority: never): Prom
   outcome ??= { accepted: true, result: normalizeResult(kase.steps.length > 1 ? results : results[0], context) };
   return {
     golden: { schemaVersion: 'parity-golden.v1', case: kase.id, exchanges: records, upstream: compressRepeats(gateway.requests.map(normalizeUpstreamRequest), repeats), outcome },
-    commands, upstream: gateway.requests, results: expandRepeats(results),
+    commands, upstream: gateway.requests, results: expandRepeats(results), logs: gateway.logs,
   };
 }
 
@@ -330,6 +338,6 @@ export async function runTypescriptReference(declared: ParityCase, authority: ne
     : { accepted: false, status: error?.status ?? 0, error: JSON.parse(JSON.stringify(error)) as Json };
   return {
     golden: { schemaVersion: 'parity-golden.v1', case: kase.id, exchanges: [], upstream: compressRepeats(requests.map(normalizeUpstreamRequest), repeats), outcome },
-    commands: [], upstream: requests, results: observation.results as Json[],
+    commands: [], upstream: requests, results: observation.results as Json[], logs: [],
   };
 }

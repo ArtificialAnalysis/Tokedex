@@ -244,6 +244,52 @@
         }
       },
       "status": 200
+    },
+    "gemini-helium": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "The identifier that appears in your message is AA_MATRIX_ONE_SHOT_419.",
+                  "thoughtSignature": "MOCKENC:771b15c3381760b40"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "modelVersion": "gemini-helium",
+        "responseId": "resp_mock_771b15c3381760b4",
+        "usageMetadata": {
+          "candidatesTokenCount": 0,
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "thoughtsTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      },
+      "request_parameters": {
+        "generationConfig": {
+          "maxOutputTokens": 2048
+        }
+      },
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

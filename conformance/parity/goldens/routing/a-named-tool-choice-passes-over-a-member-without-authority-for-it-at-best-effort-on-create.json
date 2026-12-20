@@ -1,0 +1,183 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-named-tool-choice-passes-over-a-member-without-authority-for-it-at-best-effort-on-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort"
+        },
+        "body": {
+          "model": "fixture/forced-choice",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ],
+          "tool_choice": {
+            "type": "function",
+            "function": {
+              "name": "lookup"
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json; charset=UTF-8",
+          "x-tokedex-deployment": "deepinfra-chat-completions--XiaomiMiMo/MiMo-V2.6-Flash--default",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-fidelity-v1": "{\"degradations\":[],\"fidelity\":\"native\",\"policy\":\"best_effort\",\"providerProfileId\":\"deepinfra:openai-chat\"}",
+          "x-tokedex-model": "XiaomiMiMo/MiMo-V2.6-Flash",
+          "x-tokedex-provider": "deepinfra",
+          "x-tokedex-strategy": "routing.ordered.v1"
+        },
+        "body": {
+          "id": "upstream-fixture",
+          "object": "chat.completion",
+          "created": 1767225600,
+          "model": "fixture/forced-choice",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": null,
+                "tool_calls": [
+                  {
+                    "id": "call_fixture",
+                    "type": "function",
+                    "function": {
+                      "name": "lookup",
+                      "arguments": "{\"key\":\"value\"}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": "tool_calls",
+              "logprobs": null
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 3,
+            "completion_tokens": 2,
+            "total_tokens": 5
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.deepinfra.com/v1/openai/chat/completions",
+      "body": {
+        "model": "XiaomiMiMo/MiMo-V2.6-Flash",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "description": "",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "additionalProperties": false
+              },
+              "strict": false
+            }
+          }
+        ],
+        "tool_choice": {
+          "type": "function",
+          "function": {
+            "name": "lookup"
+          }
+        },
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "tool_calls",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": null,
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"key\":\"value\"}",
+                  "name": "lookup"
+                },
+                "id": "call_fixture",
+                "type": "function"
+              }
+            ]
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "upstream-fixture",
+      "model": "fixture/forced-choice",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "f28af816112785391393da7cf56887e7577275c88e536300f03e3a99e780ecad"
+}

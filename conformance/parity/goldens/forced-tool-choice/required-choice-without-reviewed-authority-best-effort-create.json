@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "forced-tool-choice/required-choice-without-reviewed-authority-best-effort-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "best_effort",
+          "x-tokedex-provider": "alibaba"
+        },
+        "body": {
+          "model": "qwen/qwen3.6-plus",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call lookup."
+            }
+          ],
+          "max_completion_tokens": 64,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ],
+          "tool_choice": "required"
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.toolChoice",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.toolChoice",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "5080565603a8ac014156bb650926644666ad42a33634a8cf75e3b8f78d7ab0c5"
+}

@@ -271,6 +271,29 @@ export function fixtureCredentials(authority, key) {
   return credentials;
 }
 
+/** Where a deployment's operation is called and what authorizes it, as each live and recorded call checks it. */
+export function callTarget(deployment, operation) {
+  return {
+    providerId: deployment.providerId,
+    providerApiId: deployment.providerApiId,
+    providerApiOrigin: deployment.providerApiOrigin,
+    ...(deployment.nativeTransport === undefined ? {} : { nativeTransport: deployment.nativeTransport }),
+    ...(deployment.modelPathSegments === undefined ? {} : { modelPathSegments: deployment.modelPathSegments }),
+    dialect: operation.providerDialectId,
+    ...(operation.requiresExplicitToolChoice ? { requiresExplicitToolChoice: true } : {}),
+    upstreamModelId: deployment.wireModelId ?? deployment.upstreamModelId,
+    credential: deployment.credentialResolverRef.reference,
+    // A host that signs each request (Bedrock's SigV4) reads companions beside its key: the access key id, and a session token when one is set.
+    ...(companionReferences(operation.authProfile ?? { type: 'none' }).required.length === 0 ? {} : { companions: companionReferences(operation.authProfile) }),
+    // A SigV4 profile that names a Bedrock API key authorizes with that key alone when the key pair is absent.
+    ...(operation.authProfile?.type === 'aws-sigv4' && operation.authProfile.bearerTokenReference !== undefined ? { bearerToken: operation.authProfile.bearerTokenReference } : {}),
+    // A host that exchanges its key for an access token first (Vertex's service account) calls its reviewed token endpoint before the dispatch.
+    ...(operation.authProfile?.type === 'oauth2-jwt-bearer' ? { tokenEndpoint: operation.authProfile.tokenEndpoint } : {}),
+    // Tenant slots (Azure's resource name) fill the origin template.
+    ...(deployment.slotResolverRefs === undefined ? {} : { slots: deployment.slots, slotResolverRefs: deployment.slotResolverRefs }),
+  };
+}
+
 /** Expose each reviewed deployment without changing its native authority. */
 export async function qualificationAuthority({ allResponsesControls = false, catalogue } = {}) {
   // `catalogue` is another revision's compiled.v1.json text (live-plan.mjs).
@@ -368,25 +391,9 @@ export async function qualificationAuthority({ allResponsesControls = false, cat
       }
       cells.push({
         deploymentId: deployment.deploymentId,
-        providerId: deployment.providerId,
-        providerApiId: deployment.providerApiId,
-        providerApiOrigin: deployment.providerApiOrigin,
-        ...(deployment.nativeTransport === undefined ? {} : { nativeTransport: deployment.nativeTransport }),
-        ...(deployment.modelPathSegments === undefined ? {} : { modelPathSegments: deployment.modelPathSegments }),
-        dialect: operation.providerDialectId,
+        ...callTarget(deployment, operation),
         continuationDomainId: operation.continuationDomainId,
         operationId: operation.operationId,
-        ...(operation.requiresExplicitToolChoice ? { requiresExplicitToolChoice: true } : {}),
-        upstreamModelId: deployment.wireModelId ?? deployment.upstreamModelId,
-        credential: deployment.credentialResolverRef.reference,
-        // A host that signs each request (Bedrock's SigV4) reads companions beside its key: the access key id, and a session token when one is set.
-        ...(companionReferences(operation.authProfile ?? { type: 'none' }).required.length === 0 ? {} : { companions: companionReferences(operation.authProfile) }),
-        // A SigV4 profile that names a Bedrock API key authorizes with that key alone when the key pair is absent.
-        ...(operation.authProfile?.type === 'aws-sigv4' && operation.authProfile.bearerTokenReference !== undefined ? { bearerToken: operation.authProfile.bearerTokenReference } : {}),
-        // A host that exchanges its key for an access token first (Vertex's service account) calls its reviewed token endpoint before the dispatch.
-        ...(operation.authProfile?.type === 'oauth2-jwt-bearer' ? { tokenEndpoint: operation.authProfile.tokenEndpoint } : {}),
-        // Tenant slots (Azure's resource name) fill the origin template.
-        ...(deployment.slotResolverRefs === undefined ? {} : { slots: deployment.slots, slotResolverRefs: deployment.slotResolverRefs }),
         alias,
         ...(referenceAlias === undefined ? {} : { referenceAlias }),
         ...(referenceUnavailable === undefined ? {} : { referenceUnavailable }),

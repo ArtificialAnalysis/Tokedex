@@ -33,6 +33,11 @@ export function queryString(params: Readonly<Record<string, string | undefined>>
   return parts.length === 0 ? '' : `?${parts.join('&')}`;
 }
 
+export function stableGatewayVersion(value: unknown): value is string {
+  return typeof value === 'string' && /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u.test(value)
+    && value.split('.').every((part) => Number.isSafeInteger(Number(part)));
+}
+
 export function str(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
 }

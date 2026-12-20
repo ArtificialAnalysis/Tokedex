@@ -82,8 +82,8 @@ export interface DocumentationArticle {
 
 export type DocumentationSearchEntry = Pick<DocumentationArticle, 'slug' | 'title' | 'description' | 'section' | 'text'>;
 
-export function docHref(slug: DocumentationSlug, anchor?: string): string {
-  return `/docs/${slug}/${anchor ? `#${encodeURIComponent(anchor.replace(/^#/, ''))}` : ''}`;
+export function docHref(slug: DocumentationSlug, anchor?: string, platform?: string): string {
+  return `/docs/${slug}/${platform ? `?platform=${encodeURIComponent(platform)}` : ''}${anchor ? `#${encodeURIComponent(anchor.replace(/^#/, ''))}` : ''}`;
 }
 
 function normalizeSearch(value: string): string {

@@ -49,7 +49,7 @@ function SetupSnippet({ label, method, note }: { label: string; method: SetupMet
   const methodLabel = SETUP_METHOD_LABELS[method.kind].toLowerCase();
   const collapsedProfile = method.kind === 'desktop' && method.language === 'json';
   const copyLabel = collapsedProfile ? 'Copy profile' : method.kind === 'config' ? 'Copy config' : `Copy ${methodLabel}`;
-  const preview = <pre aria-label={`${label} ${methodLabel}`}><HighlightedCode text={method.containsSecret && !shown ? method.masked : method.text} language={method.language} /></pre>;
+  const preview = <pre aria-label={`${label} ${methodLabel}`}><HighlightedCode text={method.containsSecret && !shown ? 'Key hidden. Show key to select the full text or copy it with the key.' : method.text} language={method.language} /></pre>;
   return (
     <div className="agent-setup-snippet">
       {method.steps === undefined
@@ -58,7 +58,7 @@ function SetupSnippet({ label, method, note }: { label: string; method: SetupMet
       <div className="snippet agent-setup-snippet">
         {!collapsedProfile && preview}
         <span className="row">
-          <CopyButton text={method.text} label={copyLabel} className={method.kind === 'prompt' ? 'btn btn-primary' : 'btn btn-secondary'} />
+          <CopyButton secret={method.containsSecret} text={method.text} label={copyLabel} className={method.kind === 'prompt' ? 'btn btn-primary' : 'btn btn-secondary'} />
           {method.containsSecret && !collapsedProfile && (
             <button type="button" className="btn btn-ghost" aria-pressed={shown} onClick={() => setShown(!shown)}>
               {shown ? 'Hide key' : 'Show key'}

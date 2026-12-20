@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-provider-custom-tools/chat-to-openai-chat-completions-best-effort",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.arcee.ai/api/v1/chat/completions",
+      "body": {
+        "model": "fixture-unlisted-upstream",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "input": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "input"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "tool_calls",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": null,
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "custom": {
+                  "input": "text",
+                  "name": "lookup"
+                },
+                "id": "call_fixture",
+                "type": "custom"
+              }
+            ]
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "upstream-fixture",
+      "model": "fixture-provider-openai-chat-completions",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "cbd3664476559aea68dbf24f3946253bb86ef72f0fef6ba697baed49629a56ea"
+}

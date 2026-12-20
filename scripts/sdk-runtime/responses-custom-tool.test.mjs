@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { afterAll, test } from 'vitest';
 import { validateCatalogueFile } from '../../typescript/packages/provider-configuration/dist/catalogue-file.js';
 import { cataloguePath, fixtureCredentials, retainAuthorityClosure } from './authority.mjs';
+import { functionCallFixture } from './custom-tool-fixtures.mjs';
 import { nativeFixture, responseText } from './fixtures.mjs';
 import { consumeGateway } from './gateway-consumer.mjs';
 import { SURFACES } from './live-cell.mjs';
@@ -45,63 +46,24 @@ const studio = targets.filter(({ cell }) => cell.tokenEndpoint === undefined);
 assert.ok(vertex.length, 'Vertex deployment with a reviewed custom tool round trip');
 assert.ok(studio.length, 'Google AI Studio deployment with a reviewed custom tool round trip');
 
-// Chat callers send their own history. For Responses callers select a stateless
-// host so the second request must carry the call and result even with store enabled.
-function directTarget(providerDialect, contract, client = 'openai.responses') {
+// Select a stateless host so the second request must carry the call and result
+// even with store enabled. chat-custom-tool.test.mjs covers Chat callers.
+function directTarget(providerDialect, contract) {
   const group = compiled.deploymentGroups.find(({ enabled, discovery, clientDialectId, deploymentIds, operation }) =>
-    enabled && discovery.listed && clientDialectId === client && deploymentIds.length === 1
+    enabled && discovery.listed && clientDialectId === 'openai.responses' && deploymentIds.length === 1
     && operation.providerDialectId === providerDialect
-    && (client !== 'openai.responses' || operation.continuationPolicyId === 'canonical-history')
+    && operation.continuationPolicyId === 'canonical-history'
     && !operation.requiresExplicitToolChoice
     && operation.effectiveBehaviorBindings.some(({ behaviorContractId }) => behaviorContractId === contract));
-  assert.ok(group, `listed ${client} Group with ${contract}`);
+  assert.ok(group, `listed Responses Group with ${contract}`);
   const deployment = compiled.deployments.find(({ deploymentId, enabled }) => enabled && deploymentId === group.deploymentIds[0]);
   assert.ok(deployment, `enabled deployment for ${group.groupId}`);
   return pinnedTarget(deployment, group);
 }
 const responses = directTarget('openai.responses', 'behavior.openai.responses.translated.custom-roundtrip.v1');
 const chat = directTarget('openai.chat-completions', 'behavior.openai.chat-completions.custom-roundtrip.v1');
-const chatClient = directTarget('openai.chat-completions', 'behavior.openai.chat-completions.custom-roundtrip.v1', 'openai.chat-completions');
-const nativeChat = directTarget('openai.responses', 'behavior.openai.responses.custom-roundtrip.v1', 'openai.chat-completions');
 const name = 'apply_patch';
 const patch = '*** Begin Patch\n+"quoted" \\ λ\n*** End Patch\n';
-
-function toolFixture(cell, streamed, identity) {
-  const { json } = nativeFixture(cell, false);
-  if (cell.dialect !== dialect) return functionFixture(json, streamed, identity.id);
-  json.responseId = 'fixture-call';
-  json.candidates[0].content.parts = [{ functionCall: { ...identity, name, args: { input: patch } }, thoughtSignature: 'c2ln' }];
-  return streamed ? { text: `data: ${JSON.stringify(json)}\n\n` } : { json };
-}
-
-function functionFixture(json, streamed, id) {
-  const args = JSON.stringify({ input: patch });
-  const split = args.indexOf('\\n') + 1;
-  const deltas = [args.slice(0, split), args.slice(split)];
-  const frame = (data) => `data: ${JSON.stringify(data)}\n\n`;
-  if (json.choices) {
-    const call = { id, type: 'function', function: { name, arguments: args } };
-    json.choices = [{ index: 0, message: { role: 'assistant', content: null, tool_calls: [call] }, finish_reason: 'tool_calls' }];
-    if (!streamed) return { json };
-    const base = { id: json.id, object: 'chat.completion.chunk', created: json.created, model: json.model };
-    const chunk = (delta, finish_reason = null) => frame({ ...base, choices: [{ index: 0, delta, finish_reason }] });
-    return { text: chunk({ role: 'assistant', tool_calls: [{ index: 0, ...call, function: { name, arguments: deltas[0] } }] })
-      + chunk({ tool_calls: [{ index: 0, function: { arguments: deltas[1] } }] })
-      + chunk({}, 'tool_calls') + frame({ ...base, choices: [], usage: json.usage }) + 'data: [DONE]\n\n' };
-  }
-  const item = { type: 'function_call', id: 'fc_fixture', call_id: id, name, arguments: args, status: 'completed' };
-  json.id = 'resp_call';
-  json.output = [item];
-  if (!streamed) return { json };
-  return { text: [
-    { type: 'response.created', response: { ...json, status: 'in_progress', output: [], usage: null } },
-    { type: 'response.output_item.added', output_index: 0, item: { ...item, arguments: '', status: 'in_progress' } },
-    ...deltas.map((delta) => ({ type: 'response.function_call_arguments.delta', output_index: 0, item_id: item.id, delta })),
-    { type: 'response.function_call_arguments.done', output_index: 0, item_id: item.id, name, arguments: args },
-    { type: 'response.output_item.done', output_index: 0, item },
-    { type: 'response.completed', response: json },
-  ].map((event, sequence_number) => `event: ${event.type}\n` + frame({ ...event, sequence_number })).join('') };
-}
 
 function assertFunctionReplay(cell, request, continuation, id) {
   const chatWire = cell.dialect === 'openai.chat-completions';
@@ -196,7 +158,7 @@ async function verifyToolRoundtrip(surface, target) {
     const follow = { operation, input: { ...base, previous_response_id: '$previous', ...(google ? { tool_choice: 'none' } : {}), store: false,
       input: [{ type: 'custom_tool_call_output', call_id: '$nativeCallId', output: 'Applied.' }] } };
     for (const identity of google ? [{ id: 'provider-call' }, {}] : [{ id: 'provider-call' }]) {
-      const fixtures = [toolFixture(cell, streamed, identity), nativeFixture(cell, streamed, 'Done.')];
+      const fixtures = [functionCallFixture(cell, streamed, { ...identity, name, text: patch }), nativeFixture(cell, streamed, 'Done.')];
       if (cell.tokenEndpoint) fixtures.unshift(token);
       const output = await run('best_effort', [start, follow], fixtures);
       assert.equal(output.ok, true, `${cell.deploymentId} ${operation}: ${JSON.stringify(output.error)}`);
@@ -235,79 +197,8 @@ async function verifyToolRoundtrip(surface, target) {
   }
 }
 
-function nativeCustomFixture(cell, streamed, id) {
-  const { json } = nativeFixture(cell, false);
-  const item = { type: 'custom_tool_call', id: 'ctc_fixture', call_id: id, name, input: patch, status: 'completed' };
-  json.output = [item];
-  if (!streamed) return { json };
-  return { text: [
-    { type: 'response.created', response: { ...json, status: 'in_progress', output: [], usage: null } },
-    { type: 'response.output_item.added', output_index: 0, item: { ...item, input: '', status: 'in_progress' } },
-    { type: 'response.custom_tool_call_input.delta', output_index: 0, item_id: item.id, delta: patch },
-    { type: 'response.custom_tool_call_input.done', output_index: 0, item_id: item.id, input: patch },
-    { type: 'response.output_item.done', output_index: 0, item },
-    { type: 'response.completed', response: json },
-  ].map((event, sequence_number) => `event: ${event.type}\ndata: ${JSON.stringify({ ...event, sequence_number })}\n\n`).join('') };
-}
-
-async function verifyChatCustomTool(surface, target) {
-  const { cell, credentials, model } = target;
-  const native = cell.dialect === 'openai.responses';
-  const tools = [{ type: 'custom', custom: { name, description: 'Apply the patch verbatim.' } }];
-  const messages = [{ role: 'user', content: 'Patch it.' }];
-  const id = 'provider-call';
-  const run = runner(surface, target);
-  for (const streamed of [false, true]) {
-    const operation = streamed ? 'native.chat.completions.stream' : 'native.chat.completions.create';
-    const start = { operation, input: { model, messages, tools } };
-    const follow = { operation, input: { model, tools, messages: [...messages,
-      { role: 'assistant', content: null, tool_calls: [{ type: 'custom', id: '$nativeCallId', custom: { name, input: patch } }] },
-      { role: 'tool', tool_call_id: '$nativeCallId', content: 'Applied.' },
-    ] } };
-    if (!native) {
-      const refused = await run('strict', [start], []);
-      assert.equal(refused.ok, false);
-      assert.equal(refused.requests.length, 0);
-      assert.match(JSON.stringify(refused.error), /custom.tool|only at best effort/iu);
-    }
-    const fixture = native ? nativeCustomFixture(cell, streamed, id) : toolFixture(cell, streamed, { id });
-    const output = await run(native ? 'strict' : 'best_effort', [start, follow], [fixture, nativeFixture(cell, streamed, 'Done.')]);
-    assert.equal(output.ok, true, JSON.stringify(output.error));
-    if (native) {
-      assertLiveDispatch(cell, output.requests, 2, streamed, credentials);
-      const [request, continuation] = output.requests.map(({ body }) => body);
-      assert.equal(request.tools[0].type, 'custom');
-      const [call, result] = continuation.input.slice(-2);
-      assert.equal(call.type, 'custom_tool_call');
-      assert.equal(call.call_id, id);
-      assert.equal(call.input, patch);
-      assert.equal(result.type, 'custom_tool_call_output');
-      assert.equal(result.call_id, id);
-      assert.equal(result.output, 'Applied.');
-    } else {
-      assertDispatches(target, output.requests, { id }, streamed);
-      const report = surface === 'gateway' ? output.fidelityReport : output.decisions.at(-1);
-      assert.ok(report.degradations.some(({ code }) => code === 'provider.degradation.openai.custom_tool_as_string_function'));
-    }
-    const [first, last] = output.result;
-    const parts = streamed ? first.flatMap((event) => event.choices[0]?.delta.tool_calls ?? []) : first.choices[0].message.tool_calls;
-    assert.equal(parts[0].id, id);
-    assert.equal(parts[0].type, 'custom');
-    assert.ok(parts.every((part) => !('function' in part)));
-    assert.equal(parts.map((part) => part.custom.name).join(''), name);
-    assert.equal(parts.map((part) => part.custom.input).join(''), patch);
-    assert.equal(streamed ? last.map((event) => event.choices[0]?.delta.content).join('') : last.choices[0].message.content, 'Done.');
-  }
-}
-
 afterAll(closeConsumers);
 for (const surface of SURFACES) {
-  test(`${surface} translates Chat custom tools and their results only at best effort`, async () => {
-    await verifyChatCustomTool(surface, chatClient);
-  });
-  test(`${surface} preserves Chat custom tools on native Responses`, async () => {
-    await verifyChatCustomTool(surface, nativeChat);
-  });
   test(`${surface} translates Responses custom tools over stateless Responses only at best effort`, async () => {
     await verifyToolRoundtrip(surface, responses);
   });

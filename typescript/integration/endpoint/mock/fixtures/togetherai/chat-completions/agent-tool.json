@@ -530,49 +530,6 @@
       "request_parameters": {},
       "status": 200
     },
-    "reflection/Beam-1.0-501B-A23B": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "tool_calls",
-            "index": 0,
-            "matched_stop": 151675,
-            "message": {
-              "reasoning_content": "The user wants me to run a specific command exactly once, then call finish with the output included in the reason.",
-              "role": "assistant",
-              "tool_calls": [
-                {
-                  "function": {
-                    "arguments": "{\"cmd\":\"printf AA_MATRIX_TOOL_731\"}",
-                    "name": "exec_command"
-                  },
-                  "id": "call_mock_725bd4ad0369d66a_0_0",
-                  "type": "function"
-                }
-              ]
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_725bd4ad0369d66a",
-        "model": "reflection/Beam-1.0-501B-A23B",
-        "object": "chat.completion",
-        "system_fingerprint": "fp_mock_725bd4ad0369d66a",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "thinkingmachines/Inkling-2-Small": {
       "body": {
         "choices": [

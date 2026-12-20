@@ -410,8 +410,8 @@ test('the quick start connects a provider, makes a ready-to-run command and clos
   const createKey = card.getByRole('button', { name: 'Create API key' });
   assert.equal(await createKey.isDisabled(), true, 'key creation waits for a provider');
   const command = card.locator('.quick-start-command pre');
-  await command.waitFor();
-  assert.ok((await command.textContent()).includes('Bearer $TOKEDEX_API_KEY'), 'the command is visible before key creation');
+  assert.equal(await command.count(), 0, 'no placeholder command without a provider');
+  assert.equal(await card.getByRole('button', { name: 'Copy template' }).count(), 0);
   assert.equal(mints.length, 0, 'showing the command does not create a key');
   // Hide is there from the start: a quick start someone cannot or need not finish is still theirs to put away.
   await card.getByRole('button', { name: 'Hide', exact: true }).waitFor();
@@ -454,7 +454,7 @@ test('the quick start connects a provider, makes a ready-to-run command and clos
   await card.locator('li.done').first().waitFor();
   assert.equal(await card.getByText('test-only-provider-placeholder').count(), 0);
 
-  // The command: a key for every model, never expiring, tagged, and a model it can call. The model is the
+  // The command: a key for all permitted models, tagged, and a model it can call. The model is the
   // key's own discovery's choice, not the catalogue's: here its workspace allows one model, not the first choice.
   const catalogue = await page.evaluate(async () => (await (await fetch('/control/v1/catalogue/models')).json()).data);
   const concrete = catalogue.filter((entry) => !entry.id.startsWith(ROUTER_PREFIX) && !/(?:^|[-_/])latest(?:$|[-_/])/.test(entry.id) && entry.kind !== 'model-group' && entry.clientDialects.includes(CLIENT_DIALECTS.chat));
@@ -463,25 +463,50 @@ test('the quick start connects a provider, makes a ready-to-run command and clos
   assert.ok(preferred !== null && model !== undefined, 'the catalogue has two concrete chat models');
   await page.waitForFunction((id) => document.querySelector('.quick-start-command pre')?.textContent?.includes(JSON.stringify(id)), preferred);
   assert.ok((await command.textContent()).includes(`"model":${JSON.stringify(preferred)}`), 'the command names a concrete catalogue model before key creation');
+  assert.ok((await command.textContent()).includes('Bearer ${TOKEDEX_API_KEY:?'), 'the guarded template is visible before key creation');
+  const template = await command.textContent();
+  assert.ok(template.startsWith('# TOKEDEX_API_KEY="your-api-key"\ncurl '));
+  const hint = card.getByRole('tooltip').filter({ hasText: 'Create API key & copy cURL' });
+  assert.equal(await hint.count(), 0);
+  const clearClipboard = () => page.evaluate(() => navigator.clipboard.writeText('fixture-sentinel'));
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  await clearClipboard();
+  await card.getByRole('button', { name: 'Copy template' }).click();
+  assert.ok(await clipboard() === template);
+  await clearClipboard();
+  await command.selectText();
+  await hint.waitFor();
+  await page.keyboard.press('Control+c');
+  assert.ok(await clipboard() === template);
   assert.equal(mints.length, 0, 'choosing the initial model does not create a key');
   await page.route('**/v1/models', (route) => route.fulfill({ json: { object: 'list', data: [{ id: model, object: 'model' }] } }));
-  await createKey.click();
+  await clearClipboard();
+  await createKey.dblclick();
+  await card.getByText('Key created. Command copied.').waitFor();
   // The agent card has key controls of its own: the command's are the request step's.
   const commandStep = card.locator('li.checklist-step').nth(1);
   await commandStep.getByRole('button', { name: 'Show key' }).waitFor();
   assert.deepEqual(mints.map(({ allowedModels, expiresIn, tags, name }) => ({ allowedModels, expiresIn, tags, name })), [{ allowedModels: null, expiresIn: '30d', tags: ['quick-start'], name: 'Quick start' }]);
   await page.waitForFunction((id) => document.querySelector('.quick-start-command pre')?.textContent?.includes(JSON.stringify(id)), model);
   const masked = await command.textContent();
+  assert.equal(await hint.count(), 0);
   assert.ok(await command.locator('.syntax-code .token').count() > 0, 'the masked quick-start command is highlighted');
-  assert.ok(masked.includes(`${base}/v1/chat/completions`), masked);
-  assert.ok(masked.includes(JSON.stringify(model)), masked);
-  assert.doesNotMatch(masked, /tokedex_ik_[0-9A-HJKMNP-TV-Z]{26}_/, 'the key is masked until asked');
+  assert.ok(masked.includes(`${base}/v1/chat/completions`));
+  assert.ok(masked.includes(JSON.stringify(model)));
+  assert.ok(!/tokedex_ik_[0-9A-HJKMNP-TV-Z]{26}_/.test(masked), 'the key is masked until asked');
   await commandStep.getByRole('button', { name: 'Show key' }).click();
   const shown = await command.textContent();
   const token = shown.match(/tokedex_ik_[0-9A-HJKMNP-TV-Z]{26}_[0-9A-Za-z]{49}/)?.[0];
-  assert.ok(token !== undefined, shown);
-  await commandStep.getByRole('button', { name: 'Copy command' }).click();
-  assert.ok((await page.evaluate(() => navigator.clipboard.readText())).includes(token), 'Copy copies the whole command');
+  assert.ok(token !== undefined, 'the revealed command contains the issued key');
+  assert.ok((await page.evaluate(() => navigator.clipboard.readText())) === shown, 'the first clipboard write matches the revealed command');
+  await commandStep.getByRole('button', { name: 'Hide key' }).click();
+  await clearClipboard();
+  await command.selectText();
+  await page.keyboard.press('Control+c');
+  assert.ok(await clipboard() === masked && !masked.includes('…'), 'selection copies only the guarded template');
+  await clearClipboard();
+  await commandStep.getByRole('button', { name: 'Copy command with key' }).click();
+  assert.ok(await clipboard() === shown, 'Copy copies the whole command');
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }) + location.href);
   assert.ok(!stored.includes(token), 'the key is in no storage and not in the address');
   await shot(page, 'um-06-quick-start-command');
@@ -504,7 +529,7 @@ test('the quick start connects a provider, makes a ready-to-run command and clos
   await tiles.filter({ hasText: 'Claude Code' }).click();
   await claudeDrawer.getByLabel('Key export line').waitFor();
   assert.equal(await claudeDrawer.getByRole('tablist', { name: 'Coding agent' }).count(), 0, 'the drawer is for one harness');
-  assert.doesNotMatch(await claudeDrawer.getByLabel('Key export line').textContent(), new RegExp(token), 'the key line is masked until asked');
+  assert.ok(!(await claudeDrawer.getByLabel('Key export line').textContent()).includes(token), 'the key line is masked until asked');
   await claudeDrawer.getByRole('heading', { name: 'Set up with a prompt', exact: true }).waitFor();
   const copyPrompt = claudeDrawer.getByRole('button', { name: 'Copy setup prompt', exact: true });
   const preview = claudeDrawer.getByRole('button', { name: 'Preview prompt', exact: true });
@@ -522,17 +547,21 @@ test('the quick start connects a provider, makes a ready-to-run command and clos
   await copyPrompt.click();
   await claudeDrawer.getByText('Copied. Paste the prompt into your coding agent.', { exact: true }).waitFor();
   const prompt = await page.evaluate(() => navigator.clipboard.readText());
-  assert.equal(await agentPreview.textContent(), prompt);
+  assert.ok(await agentPreview.textContent() === prompt);
   assert.ok(prompt.includes(agentModel));
-  assert.ok(prompt.includes(`Gateway: ${base}`) && prompt.includes('TOKEDEX_API_KEY environment variable'), prompt);
+  assert.ok(prompt.includes(`Gateway: ${base}`) && prompt.includes('TOKEDEX_API_KEY environment variable'));
   assert.ok(!prompt.includes(token), 'the prompt holds no key');
   await claudeDrawer.getByRole('button', { name: 'Hide preview', exact: true }).click();
   // The command does, masked on the page and whole when copied.
   await claudeDrawer.getByText('Manual instructions', { exact: true }).press('Enter');
   await claudeDrawer.getByRole('tab', { name: 'CLI' }).click();
   const agentCommand = claudeDrawer.getByLabel('Claude Code command');
-  assert.ok((await agentCommand.textContent()).includes(`"ANTHROPIC_BASE_URL": "${base}"`));
   assert.ok(!(await agentCommand.textContent()).includes(token));
+  assert.ok(!/tokedex_ik_|…/.test(await agentCommand.textContent()));
+  await agentCommand.locator('..').getByRole('button', { name: 'Show key' }).click();
+  assert.ok((await agentCommand.textContent()).includes(`"ANTHROPIC_BASE_URL": "${base}"`));
+  await agentCommand.locator('..').getByRole('button', { name: 'Hide key' }).click();
+  await clearClipboard();
   await claudeDrawer.getByRole('button', { name: 'Copy command' }).click();
   assert.ok((await page.evaluate(() => navigator.clipboard.readText())).includes(`export ANTHROPIC_AUTH_TOKEN='${token}'`));
   // When both clipboard paths fail, the same prompt can still be copied by hand.
@@ -595,7 +624,7 @@ test('the quick start connects a provider, makes a ready-to-run command and clos
   await page.reload();
   await card.getByRole('heading', { name: "You're set up" }).waitFor();
   await tiles.filter({ hasText: 'Codex' }).click();
-  await codexDrawer.getByRole('button', { name: 'Lost it? Make a new key' }).waitFor();
+  await codexDrawer.getByRole('link', { name: 'Manage API keys' }).waitFor();
   await codexDrawer.getByRole('combobox', { name: 'Model', exact: true }).waitFor();
   await shot(page, 'um-07-agent-drawer-saved-key');
   await codexDrawer.getByRole('button', { name: 'Close drawer' }).click();
@@ -612,12 +641,24 @@ test('the quick start connects a provider, makes a ready-to-run command and clos
   await connected.waitFor();
   assert.equal(await card.locator('li.done').count(), 1);
   // The next command makes a new key, and only that key's request finishes the run.
+  await clearClipboard();
+  await page.evaluate(() => {
+    const write = navigator.clipboard.writeText.bind(navigator.clipboard);
+    navigator.clipboard.writeText = async () => {
+      navigator.clipboard.writeText = write;
+      throw new DOMException('Clipboard denied', 'NotAllowedError');
+    };
+  });
   await createKey.click();
-  await commandStep.getByRole('button', { name: 'Show key' }).waitFor();
+  await commandStep.getByText('Key created. Copy blocked.', { exact: false }).waitFor();
+  assert.ok(await clipboard() === 'fixture-sentinel', 'denial leaves the clipboard untouched');
+  await commandStep.getByRole('button', { name: 'Copy command with key' }).click();
+  await commandStep.getByText('Copied', { exact: true }).waitFor();
   assert.equal(mints.length, 2, 'a new key for the new run');
   await commandStep.getByRole('button', { name: 'Show key' }).click();
   const again = (await command.textContent()).match(/tokedex_ik_[0-9A-HJKMNP-TV-Z]{26}_[0-9A-Za-z]{49}/)?.[0];
   assert.ok(again !== undefined && again !== token, 'the command holds the new key');
+  assert.ok(await clipboard() === await command.textContent(), 'retry copies exactly the newly issued command');
   const againId = again.split('_')[2];
   const activeQuickKeys = (await page.evaluate(async () => (await (await fetch('/control/v1/inference-keys?tag=quick-start&status=active&limit=10')).json()).data)).map((entry) => entry.id);
   assert.ok(activeQuickKeys.includes(keyId) && activeQuickKeys.includes(againId), 'the earlier key still works');
@@ -626,22 +667,41 @@ test('the quick start connects a provider, makes a ready-to-run command and clos
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await card.getByRole('heading', { name: "You're set up" }).waitFor();
   assert.equal(await trace.getByRole('link', { name: 'Open its trace →' }).getAttribute('href'), '/observability/?request=span-again');
-  // Rows without a served call: the command reads the key from TOKEDEX_API_KEY, and Lost it? makes another.
+  // Rows without a served call: the command reads the key from TOKEDEX_API_KEY, and reload offers no one-click replacement.
   rows = [];
   await page.reload();
   await card.getByRole('heading', { name: 'Quick start' }).waitFor();
   const later = await command.textContent();
-  assert.ok(later.includes('Bearer $TOKEDEX_API_KEY'), later);
-  assert.ok(!later.includes(token));
+  assert.ok(later.includes('Bearer ${TOKEDEX_API_KEY:?'));
+  assert.ok(!later.includes(token) && !later.includes(again));
+  assert.equal(await commandStep.getByRole('button', { name: 'Show key' }).count(), 0);
   // A new key for a lost one leaves the lost one working, and the card says so, with a link to it.
-  await commandStep.getByRole('button', { name: 'Lost it? Make a new key' }).click();
+  await commandStep.getByRole('link', { name: 'Manage API keys' }).waitFor();
+  assert.equal(await createKey.count(), 0);
+  await card.getByRole('button', { name: 'Reset' }).click();
+  assert.equal(mints.length, 2);
+  await clearClipboard();
+  let finishDiscovery;
+  const delayed = new Promise((resolve) => { finishDiscovery = resolve; });
+  await page.route('**/v1/models', async (route) => {
+    await delayed;
+    await route.fallback();
+  }, { times: 1 });
+  const discovery = page.waitForRequest('**/v1/models');
+  await createKey.click();
+  await discovery;
+  await commandStep.getByRole('button', { name: 'Cancel copy' }).click();
+  finishDiscovery();
+  await commandStep.getByRole('button', { name: 'Copy command with key' }).waitFor();
+  assert.ok(await clipboard() === 'fixture-sentinel', 'cancelling while discovery is pending never copies the created key');
+  assert.equal(mints.length, 3);
   await card.getByText('The earlier Quick start key still works', { exact: false }).waitFor();
   // In the workspace the key is in, so the selector follows it there.
   assert.equal(await card.getByRole('link', { name: 'Open that key' }).getAttribute('href'), `/api-keys/?key=${encodeURIComponent(againId)}&ws=ws_default`);
   await commandStep.getByRole('button', { name: 'Show key' }).click();
   const replacementId = (await command.textContent()).match(/tokedex_ik_([0-9A-HJKMNP-TV-Z]{26})_/)?.[1];
   assert.ok(replacementId !== undefined && replacementId !== againId, 'the command holds the new key');
-  // Done again, Hide puts it away for good: after a reload nothing on Home shows it or offers it back.
+  // Hide survives a reload until explicitly restored.
   rows = [{ ...servedRow, id: 'span-replacement', trajectoryId: 'trace-replacement', keyId: replacementId, startedAt: new Date().toISOString() }];
   await page.reload();
   await card.getByRole('heading', { name: "You're set up" }).waitFor();
@@ -650,15 +710,119 @@ test('the quick start connects a provider, makes a ready-to-run command and clos
   await page.reload();
   await page.locator('.home-features').waitFor();
   assert.equal(await card.count(), 0);
-  assert.equal(await page.getByRole('heading', { name: /quick start|set up/i }).count(), 0, 'nothing offers it back');
+  assert.equal(await page.getByRole('heading', { name: /quick start|set up/i }).count(), 0, 'the card stays hidden');
+  await page.getByRole('button', { name: 'Show Quick start' }).click();
+  await card.getByRole('heading', { name: "You're set up" }).waitFor();
+  // A native copy while the server is issuing the key supersedes the original clipboard intent.
+  await card.getByRole('button', { name: 'Reset' }).click();
+  let releasePost;
+  const holdPost = new Promise((resolve) => { releasePost = resolve; });
+  await page.route('**/control/v1/inference-keys', async (route) => {
+    const response = await route.fetch();
+    await holdPost;
+    await route.fulfill({ response });
+  }, { times: 1 });
+  const posting = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname === '/control/v1/inference-keys');
+  await clearClipboard();
+  await createKey.click();
+  await posting;
+  const cancel = commandStep.getByRole('button', { name: 'Cancel copy' });
+  try {
+    await cancel.waitFor();
+    await command.selectText();
+    await page.keyboard.press('Control+c');
+    assert.ok(await clipboard() === template, 'native copy selects the guarded template');
+    await cancel.waitFor({ state: 'hidden' });
+  } finally {
+    releasePost();
+  }
+  const retry = commandStep.getByRole('button', { name: 'Copy command with key' });
+  await retry.waitFor();
+  assert.ok(await clipboard() === template, 'the delayed response leaves the native copy intact');
+  await retry.click();
+  await commandStep.getByText('Copied', { exact: true }).waitFor();
+  await commandStep.getByRole('button', { name: 'Show key' }).click();
+  assert.ok(await clipboard() === await command.textContent(), 'explicit retry uses the issued key');
+  await commandStep.getByRole('button', { name: 'Hide key' }).click();
+  assert.equal(mints.length, 4);
+  await card.getByRole('button', { name: 'Hide', exact: true }).click();
   // The agent card stays, for the key the quick start made, and a harness's drawer now offers a new one itself.
   await agents.getByRole('heading', { name: 'Connect your coding agent' }).waitFor();
   // A link can open a harness's drawer straight away.
   await page.goto(`${base}/?agent=pi`);
   const piDrawer = page.getByRole('dialog', { name: 'Connect Pi' });
   await piDrawer.getByText('Export your saved Quick start key as', { exact: false }).waitFor();
-  await piDrawer.getByRole('button', { name: 'Lost it? Make a new key' }).waitFor();
+  await piDrawer.getByRole('link', { name: 'Manage API keys' }).waitFor();
 });
+
+for (const pending of ['discovery', 'clipboard success', 'clipboard denial']) {
+  test(`Quick start forgets the key on expiry during ${pending} and restores the template on reentry`, async ({ t }) => {
+    const page = await openPage(t, browser, base);
+    const card = page.locator('section.quick-start');
+    const template = card.getByRole('button', { name: 'Copy template' });
+    const placeholder = 'fixture-only-quick-start-value';
+    let issued = 0;
+    await page.route('**/control/v1/inference-keys**', (route) => {
+      const request = route.request();
+      if (request.method() === 'GET' && new URL(request.url()).searchParams.get('tag') === 'quick-start') {
+        return route.fulfill({ json: { data: [] } });
+      }
+      if (request.method() !== 'POST' || new URL(request.url()).pathname !== '/control/v1/inference-keys') return route.fallback();
+      issued++;
+      return route.fulfill({ status: 201, json: { ...request.postDataJSON(), id: 'fixture-issued', token: placeholder } });
+    });
+    await page.route('**/control/keys', (route) => route.fulfill({ json: [
+      { name: 'FIXTURE_KEY', source: 'store', providers: ['fixture'] },
+    ] }));
+    await signInWithKey(page, base, key);
+    await template.waitFor();
+    // Hold the reply in the page so even a transport that ignores abort settles after expiry.
+    await page.evaluate((pending) => {
+      const send = window.fetch.bind(window);
+      window.writes = 0;
+      window.fetch = (url, init) => {
+        if (!String(url).endsWith('/v1/models')) return send(url, init);
+        const reply = Response.json({ data: [{ id: 'fixture-chat' }] });
+        if (pending !== 'discovery') return Promise.resolve(reply);
+        return new Promise((resolve) => { window.finishDiscovery = () => resolve(reply); });
+      };
+      navigator.clipboard.writeText = () => {
+        window.writes++;
+        return new Promise((resolve, reject) => {
+          window.finishWrite = () => pending === 'clipboard denial' ? reject(new DOMException('Denied', 'NotAllowedError')) : resolve();
+        });
+      };
+    }, pending);
+    await card.getByRole('button', { name: 'Create API key & copy cURL' }).click();
+    await page.waitForFunction(() => Boolean(window.finishDiscovery || window.finishWrite));
+    await card.getByRole('button', { name: 'Show key' }).click();
+    const visible = () => page.evaluate((value) => document.body.textContent.includes(value), placeholder);
+    assert.ok(await visible());
+    await page.route('**/control/v1/me', (route) => route.fulfill({ status: 401, json: { error: { code: 'invalid_credentials' } } }), { times: 1 });
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.getByRole('alert').filter({ hasText: 'Your session expired.' }).waitFor();
+    assert.ok(!(await visible()));
+    assert.equal(await card.getByRole('button', { name: /Show key|Hide key|Copy command with key/ }).count(), 0);
+    if (pending === 'discovery') {
+      await page.evaluate(() => window.finishDiscovery());
+      assert.equal(await page.evaluate(() => window.writes), 0);
+    }
+    await page.getByRole('link', { name: 'Sign in again.' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Your session expired' });
+    const disclosure = dialog.getByText('Use the master key', { exact: true });
+    if (await disclosure.count()) await disclosure.click();
+    await dialog.getByLabel('Master key', { exact: true }).fill(key);
+    await dialog.getByRole('button', { name: /^(Continue with|Sign in with) master key$/ }).click();
+    await dialog.waitFor({ state: 'detached' });
+    await template.waitFor();
+    if (pending !== 'discovery') await page.evaluate(() => window.finishWrite());
+    assert.ok(await template.isEnabled());
+    assert.ok(!(await visible()));
+    assert.equal(await card.getByText(/Key created\.|Couldn’t copy/).count(), 0);
+    assert.equal(await page.evaluate(() => window.writes), pending === 'discovery' ? 0 : 1);
+    assert.equal(issued, 1);
+  });
+}
 
 test('Home and key setup keep a copyable prompt and manual instructions for an explicit-only model', async ({ t }) => {
   const page = await openPage(t, browser, base);
@@ -845,14 +1009,32 @@ test('Connect shows only the refusal once the catalogue is read and the key may 
   await shot(page, 'um-connect-catalogue-unavailable');
   await page.unroute('**/control/v1/inference-keys**');
 
-  // Quick start keeps its own key controls beside the refusal: it still creates, shows and copies its key.
-  catalogue = { status: 200, json: { data: [chatOnly] } };
-  await page.goto(`${base}/?agent=codex`);
+  // The only available route is a Responses Model Group compatible with Codex.
+  const groups = [{ ...choices[0], kind: 'model-group' }];
+  catalogue = { status: 200, json: { data: groups } };
+  await page.route('**/control/v1/workspaces/*/availability', (route) => route.fulfill({ json: {
+    workspaceId: new URL(route.request().url()).pathname.split('/').at(-2),
+    workspaceStatus: 'active', modelAccess: { mode: 'all' },
+    models: groups.map(({ id, kind }) => ({ id, kind, providers: ['fixture'], providersOff: [], status: 'available', restricted: false })),
+    providers: [{ id: 'fixture', status: 'connected', models: groups.length, callableModels: groups.length }],
+  } }));
+  await page.route('**/control/v1/inference-keys?*', (route) =>
+    new URL(route.request().url()).searchParams.get('tag') === 'quick-start'
+      ? route.fulfill({ json: { data: [] } }) : route.fallback());
+  await page.goto(`${base}/`);
+  const home = page.locator('section.quick-start');
+  await home.getByText('No Chat Completions model is available.', { exact: false }).waitFor();
+  await page.waitForURL((url) => url.searchParams.has('ws'));
+  await page.locator('.agent-tile-name').filter({ hasText: /^Codex$/ }).click();
   const quick = page.getByRole('dialog', { name: 'Connect Codex' });
+  await quick.getByRole('button', { name: 'Create API key' }).click();
+  await quick.getByLabel('Key export line', { exact: true }).waitFor();
+  catalogue = { status: 200, json: { data: [chatOnly] } };
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await quick.getByText(refusalText, { exact: true }).waitFor();
-  await quick.getByRole('button', { name: 'Lost it? Make a new key' }).click();
   await quick.getByRole('button', { name: 'Show key' }).click();
-  assert.match(await quick.getByLabel('Key export line', { exact: true }).textContent(), /export TOKEDEX_API_KEY='?tokedex_ik_[0-9A-HJKMNP-TV-Z]{26}_/);
+  assert.ok(/export TOKEDEX_API_KEY='?tokedex_ik_[0-9A-HJKMNP-TV-Z]{26}_/.test(await quick.getByLabel('Key export line', { exact: true }).textContent()));
+  await quick.getByRole('button', { name: 'Hide key' }).click();
   await quick.getByRole('button', { name: 'Copy key line' }).click();
   assert.equal(await quick.getByText('Copy setup prompt', { exact: false }).count(), 0);
   await shot(page, 'um-quick-start-refusal-key-controls');
@@ -1574,6 +1756,9 @@ test('a refused control request reads as "Your session expired", and signing in 
   await email.waitFor();
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 860 });
+    // The dialog opens by growing from 97% about its centre, and each box is
+    // read at its own moment: wait for the dialog to come to rest first.
+    await dialog.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
     const [frame, title, field] = await Promise.all([dialog.boundingBox(), heading.boundingBox(), email.boundingBox()]);
     assert.ok(frame && title && field, 'the dialog heading and email field are visible');
     const leftInset = field.x - frame.x;

@@ -13,6 +13,7 @@
 // once.
 
 import { randomUUID } from 'node:crypto';
+import type { ManagedNode } from '../runtime/managed-node.js';
 import { Hono, type Context, type Env } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AccessJson } from '@tokedex/ports';
@@ -100,7 +101,8 @@ export interface AccessControlApiOptions {
   /** The identity tier `/features` reports, which counts invites and identity providers. */
   readonly identityTier: () => Promise<IdentityTier>;
   /** What `/release` reports; absent where the gateway does not serve its catalogue, such as catalogue recovery. */
-  readonly release?: () => ReleaseDto;
+  readonly release?: (verify: boolean) => ReleaseDto | Promise<ReleaseDto>;
+  readonly managedNode?: ManagedNode;
 }
 
 export type AccessControlApi = ReturnType<typeof createAccessControlApi>;
@@ -464,9 +466,34 @@ export function createAccessControlApi(options: AccessControlApiOptions) {
   });
 
   // `/version` stays public and says less: the exact release only behind sign-in.
-  const releaseRead = app.get('/release', (c) => {
+  const releaseRead = app.get('/release', async (c) => {
     if (options.release === undefined) throw new AccessApiError('not_found', 'this gateway does not report its release here');
-    return send(c, options.release() satisfies ReleaseDto);
+    const release = await options.release(c.req.query('verify') === '1');
+    const principal = principalOf(c);
+    const launcher = principal.via.method === 'session' && principal.kind !== 'management_key' &&
+      principalAllows(principal, 'identity.manage', {}) && principalAllows(principal, 'catalogue.manage', {})
+      ? options.managedNode?.launcher() : undefined;
+    return send(c, { ...release, ...(launcher === undefined ? {} : { launcher }) } satisfies ReleaseDto);
+  });
+
+  function localLauncher() {
+    const launcher = options.managedNode;
+    if (!launcher?.launcher()) throw new AccessApiError('not_found', 'local upgrades are unavailable');
+    return launcher;
+  }
+  app.post('/release/check', async (c) => {
+    const launcher = localLauncher();
+    const body = await jsonBody(c);
+    if (Object.keys(body).length || new URL(c.req.url).search || !(await c.req.text())) throw invalid('body', 'expected an empty object');
+    return send(c, await launcher.check(principalOf(c), service));
+  });
+  app.post('/release/upgrade', async (c) => {
+    const launcher = localLauncher();
+    const body = await jsonBody(c);
+    const ticket = body['ticket'];
+    if (Object.keys(body).length !== 1 || typeof ticket !== 'string' || new URL(c.req.url).search) throw invalid('body', 'expected only the upgrade ticket');
+    await launcher.upgrade(principalOf(c), ticket, service);
+    return send(c, { state: 'accepted' });
   });
 
   app.get('/permissions', (c) => send(c, {

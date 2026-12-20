@@ -584,6 +584,8 @@ Some changes require explicit `best_effort`. These include dropping another mode
 
 A required or named `tool_choice` is never relaxed, even under `best_effort`. The gateway skips a provider whose model might answer in text instead of making the call you required, including on fallback. If none is left, it returns `422` `unsupported` before contacting a provider.
 
+`parallel_tool_calls: false` goes only to providers whose reviewed facts say they honour it. The gateway skips a provider with no such fact under either policy. A provider known to accept it without always honouring it serves it only under `best_effort`, which reports `provider.degradation.tools.parallel_false_unhonoured`. The SDKs apply the same rules.
+
 ## Check web search support
 
 Tokedex keeps the web search you request or returns an error before contacting an incompatible provider. Choose a compatible model or turn off search in your client if it supports that option. Declaring the tool with `tool_choice: "none"` still requires the provider to accept it and prevent calls on that turn. Functions your client runs itself are unaffected.

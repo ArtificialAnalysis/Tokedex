@@ -30,6 +30,7 @@ import {
   type PublicToolReplayStore,
   type RestoredPublicToolReplay,
 } from '../continuation/index.js';
+import { isClientToolCall } from '../continuation/public-tool-replay.js';
 import {
   CompiledFidelityRefusal,
   CompiledGroupError,
@@ -90,7 +91,7 @@ export interface CompiledToolCustodyFinalized {
   /** The current public assistant projection, already sliced after original public input. */
   readonly publicOutput: readonly InputItem[];
   /** Public opaque tool IDs and visible output, for the gateway's dialect projection. */
-  /** Present only when this result opened a new public function-tool turn. */
+  /** Present only when this result opened a new public tool turn. */
   readonly publicTurn?: ReturnType<typeof preparePublicToolReplayFromCanonical>['record']['publicTurn'];
 }
 
@@ -261,13 +262,14 @@ function nativeCallIds(records: readonly RestoredPublicToolReplay['records'][num
 const refusedPublicToolCallTypes = new Set(TOOL_FAMILIES.filter((family) => family.pairsClientCalls && family.id !== 'function')
   .flatMap((family) => family.callItemTypes));
 
-function outputCallIds(result: ModelInvocationResult): readonly string[] {
+function outputCallIds(result: ModelInvocationResult, clientDialectId: string): readonly string[] {
   if (result.responses.length !== 1) throw unsupported('public tool replay custody requires one canonical response');
   const response = result.responses[0];
   if (response === undefined) throw unsupported('public tool replay custody requires one canonical response');
   const ids: string[] = [];
   for (const item of response.output) {
-    if (item.type === 'function_call') ids.push(item.callId);
+    // Of the two dialects, only Chat Completions can carry a custom tool's call.
+    if (item.type === 'function_call' || (item.type === 'custom_tool_call' && clientDialectId === 'openai.chat-completions')) ids.push(item.callId);
     else if (refusedPublicToolCallTypes.has(
       item.type === 'opaque' && item.dialect === 'openai.responses' ? item.nativeType : item.type,
     )) throw unsupported('public tool replay custody cannot project a non-function tool call');
@@ -325,7 +327,7 @@ function fullNativeHistory(request: CanonicalResponseRequest, result: ModelInvoc
 function assistantMessageId(result: ModelInvocationResult): string {
   const response = result.responses[0];
   if (response === undefined) throw unsupported('public tool replay custody requires one canonical response');
-  const calls = response.output.filter((item): item is Extract<typeof item, { readonly type: 'function_call' }> => item.type === 'function_call');
+  const calls = response.output.filter((item) => isClientToolCall(item));
   const first = calls[0];
   if (first === undefined || calls.some((item) => item.assistantMessageId !== first.assistantMessageId)) {
     throw unsupported('public tool replay custody requires one assistant tool turn');
@@ -422,7 +424,7 @@ export async function beginCompiledToolCustody(
     reservation,
     release,
     async finalize(input: CompiledToolCustodyFinalizeInput): Promise<CompiledToolCustodyFinalized> {
-      const calls = outputCallIds(input.result);
+      const calls = outputCallIds(input.result, authority.clientDialectId);
       if (calls.length === 0) {
         await release();
         return Object.freeze({ nativeResult: input.result, publicOutput: Object.freeze([]) });

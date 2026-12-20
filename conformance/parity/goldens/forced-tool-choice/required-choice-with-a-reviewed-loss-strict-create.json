@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "forced-tool-choice/required-choice-with-a-reviewed-loss-strict-create",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "deepinfra"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4-flash-0731",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call lookup."
+            }
+          ],
+          "max_completion_tokens": 64,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ],
+          "tool_choice": "required"
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_not_served",
+            "message": "None of the requested providers (deepinfra) can serve this request. Providers that can serve it here: baseten, coreweave, novita.",
+            "type": "invalid_request_error",
+            "param": "x-tokedex-provider",
+            "providers": [
+              "baseten",
+              "coreweave",
+              "novita"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "message": "None of the requested providers (deepinfra) can serve this request. Providers that can serve it here: baseten, coreweave, novita.",
+      "type": "invalid_request_error",
+      "param": "x-tokedex-provider",
+      "providers": [
+        "baseten",
+        "coreweave",
+        "novita"
+      ]
+    }
+  },
+  "caseDigest": "c03a9905fe9e58a6c47f49620763b68cdaf592de2dbf267db364c34fd4209f34"
+}

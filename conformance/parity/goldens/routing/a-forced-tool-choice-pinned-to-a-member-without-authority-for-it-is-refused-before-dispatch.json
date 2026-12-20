@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-forced-tool-choice-pinned-to-a-member-without-authority-for-it-is-refused-before-dispatch",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "xiaomi"
+        },
+        "body": {
+          "model": "fixture/forced-choice",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ],
+          "tool_choice": "required"
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_not_served",
+            "message": "None of the requested providers (xiaomi) can serve this request. Providers that can serve it here: deepinfra.",
+            "type": "invalid_request_error",
+            "param": "x-tokedex-provider",
+            "providers": [
+              "deepinfra"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "message": "None of the requested providers (xiaomi) can serve this request. Providers that can serve it here: deepinfra.",
+      "type": "invalid_request_error",
+      "param": "x-tokedex-provider",
+      "providers": [
+        "deepinfra"
+      ]
+    }
+  },
+  "caseDigest": "cbda05c5742c865f8181480a68969e07366f943d2649ad0773661e45265cc0c8"
+}

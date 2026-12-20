@@ -301,54 +301,6 @@
       },
       "status": 200
     },
-    "accounts/fireworks/models/inkling-2-small": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "tool_calls",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": null,
-              "reasoning_content": "The task is straightforward: I already used exec_command exactly once with `printf AA_MATRIX_TOOL_731` and observed the output `AA_MATRIX_TOOL_731`. Now I need to call the finish tool with AA_MATRIX_TOOL_731 included in the reason. I should not call exec_command again. Let me call finish now.",
-              "role": "assistant",
-              "tool_calls": [
-                {
-                  "function": {
-                    "arguments": "{\"paths\":[],\"reason\":\"Completed required printf AA_MATRIX_TOOL_731; observed output AA_MATRIX_TOOL_731. Used exec_command exactly once as requested.\"}",
-                    "name": "finish"
-                  },
-                  "id": "call_mock_a1004b4072676da9_0_0",
-                  "index": 0,
-                  "type": "function"
-                }
-              ]
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_a1004b4072676da9",
-        "model": "accounts/fireworks/models/inkling-2-small",
-        "object": "chat.completion",
-        "service_tier": null,
-        "system_fingerprint": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "accounts/fireworks/models/kimi-k3": {
       "body": {
         "choices": [

@@ -173,7 +173,7 @@ export function createStreamClock(read: () => number = () => performance.now()):
 }
 
 export interface StreamCutPolicy {
-  readonly medianAnswerOutputTokensPerSecond: number;
+  readonly outputTokensPerSecond: number;
   readonly stopBoundMs: number;
   readonly relayLagBoundMs?: number | undefined;
 }

@@ -36,7 +36,7 @@ const DEPLOYMENT_KEYING = {
   // Outside the synchronous request a cell proves.
   nativeBatch: 'unkeyed', nativeBatchTransport: 'unkeyed', variants: 'unkeyed',
   // Measured speed sets the charge for a cut stream; it never shapes a request.
-  medianAnswerOutputTokensPerSecond: 'unkeyed',
+  outputTokensPerSecond: 'unkeyed',
 } as const satisfies Record<keyof Deployment, Keying>;
 const GROUP_KEYING = {
   addressable: 'keyed', canonicalModelId: 'keyed', capabilities: 'keyed', clientDialectId: 'keyed', deploymentIds: 'keyed', enabled: 'keyed',

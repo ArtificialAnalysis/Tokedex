@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-provider-custom-tools/responses-to-native-responses-best-effort",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "body": {
+        "model": "fixture-unlisted-upstream",
+        "input": "hello",
+        "tools": [
+          {
+            "type": "custom",
+            "name": "lookup"
+          }
+        ],
+        "store": false,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "fixture-provider-native",
+      "object": "response",
+      "output": [
+        {
+          "call_id": "call_fixture",
+          "id": "ctc_fixture",
+          "input": "text",
+          "name": "lookup",
+          "status": "completed",
+          "type": "custom_tool_call"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "18a8ee39a17c3a297c2b90bb7b93fd15f9f2804180de7fa5654f81e255c71037"
+}

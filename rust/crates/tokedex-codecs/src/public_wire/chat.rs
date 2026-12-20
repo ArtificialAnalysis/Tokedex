@@ -690,7 +690,7 @@ impl ChatProjector {
                             .insert(item["id"].as_str().unwrap_or("").into(), (index, custom));
                         let mut call = call(item)?;
                         if custom {
-                            call["custom"].as_object_mut().unwrap().remove("input");
+                            call["custom"]["input"] = json!("");
                         } else {
                             call["function"]
                                 .as_object_mut()

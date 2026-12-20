@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-provider-custom-tools/chat-to-openai-chat-completions-strict",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "UnsupportedRequest",
+      "message": "compiled public group: Group operator-ea8ec081814422f7 reshapes tool 0 only at best effort"
+    }
+  },
+  "caseDigest": "c91e2c387d091e77cf83fd5ae6e49fecaccbac8183dd4f4d0467642903a5f8b5"
+}

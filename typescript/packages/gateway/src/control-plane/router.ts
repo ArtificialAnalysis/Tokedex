@@ -84,6 +84,7 @@ export interface ControlPlaneDeps {
   // (unaudited; embeddable/test fallback). The standalone runtime always injects
   // one.
   readonly coordinator?: MutationCoordinator;
+  readonly auditShutdown?: AbortSignal;
   /**
    * BYOK key custody. REQUIRED, and required precisely because the
    * alternative is the defect this closed: an optional custody seam means every
@@ -926,6 +927,7 @@ export function createControlPlaneApp(deps: ControlPlaneDeps) {
   if (deps.coordinator !== undefined) {
     app.route('/v1', createControlEventsApp({
       coordinator: deps.coordinator,
+      ...(deps.auditShutdown === undefined ? {} : { stream: { shutdown: deps.auditShutdown } }),
       ...(deps.access === undefined ? {} : { stillAuthorized: deps.access.stillAuthorized }),
     }));
   }

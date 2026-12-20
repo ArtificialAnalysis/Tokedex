@@ -12,7 +12,7 @@ import { providerHostedDegradations, providerHostedProtocols, providerHostedTemp
 import { REPOSITORY_ROOT } from '../../../../sdk/src/parity.fixtures.js';
 import { installedCatalogue, retainAuthorityClosure } from './authority.fixtures.js';
 import type { DifferentialFamily } from './differential-cases.fixtures.js';
-import { nativeFixture } from './upstream.fixtures.js';
+import { nativeFixture, nativeToolFixture } from './upstream.fixtures.js';
 
 const contract = (): any => JSON.parse(readFileSync(join(REPOSITORY_ROOT, 'conformance/sdk-runtime/custom-endpoints.v1.json'), 'utf8'));
 const customModel = (protocol: string): any => contract().cases.find((entry: any) => entry.customModel.protocol === protocol).customModel;
@@ -47,6 +47,20 @@ function hostingProvider(protocol: string, losses: readonly string[], acceptsCon
   const size = (providerId: string) => deployments.filter((deployment: any) => deployment.providerId === providerId).length;
   providers.sort((left, right) => size(left) - size(right) || left.localeCompare(right));
   if (providers[0] === undefined) throw new Error(`no installed ${protocol} provider shares ${losses.join(', ')}`);
+  return providers[0];
+}
+
+/** The installed provider, with the fewest deployments, whose custom tool translations shared on Chat Completions, and reviewed behaviors, `matches` accepts. */
+function customToolProvider(protocol: string, matches: (translated: boolean, behaviors: readonly string[]) => boolean): string {
+  const { compiled: { deployments } } = installedCatalogue();
+  const serving = (providerId: string): any[] => deployments.filter((deployment: any) => deployment.providerId === providerId);
+  const providers = [...new Set<string>(deployments.map((deployment: any) => deployment.providerId))].filter((providerId) => {
+    if (!providerHostedProtocols(deployments, providerId).includes(protocol as never) || serving(providerId).some(({ slots }) => slots !== undefined)) return false;
+    const shared = providerHostedDegradations(deployments, providerHostedTemplate(deployments, providerId, protocol as never));
+    return matches(shared.some((decision) => decision.clientDialectId === 'openai.chat-completions' && decision.degradationId.startsWith('custom-tool-as-string-function')),
+      serving(providerId).flatMap(({ operations }) => operations.flatMap((operation: any) => operation.effectiveBehaviorBindings.map((binding: any) => binding.behaviorContractId))));
+  }).sort((left, right) => serving(left).length - serving(right).length || left.localeCompare(right));
+  if (providers[0] === undefined) throw new Error(`no installed ${protocol} provider has the custom tool support asked for`);
   return providers[0];
 }
 
@@ -96,6 +110,36 @@ export const NATIVE_INTERFACE_FAMILIES: readonly DifferentialFamily[] = [
         input: { ...responses, reasoning: { summary: 'detailed' } }, nativeHeaders: { 'x-tokedex-fidelity-policy': 'strict' },
         fixtures: [], accepted: false, calls: 0 }));
       return { authority: providersAuthority([chatProvider, messagesProvider]), cases };
+    },
+  },
+  {
+    // An unlisted model carries a custom tool when its provider's API takes one, or every reviewed model there is approved to translate it.
+    family: 'custom-provider-custom-tools', modes: ['embedded'], test: 'a custom model from a provider carries custom tools as its reviewed models do across all three languages',
+    build: () => {
+      const hosts = ([['openai.chat-completions', ''], ['openai.responses', ''], ['anthropic.messages', '-explicit'], ['google.generate-content', '']] as const)
+        .map(([protocol, optIn]) => ({ protocol, model: `fixture-provider-${protocol.replace('.', '-')}`, provider: hostingProvider(protocol,
+          [`openai.chat-completions custom-tool-as-string-function${optIn}`, 'openai.responses custom-tool-as-string-function']) }));
+      const native = { protocol: 'openai.responses', model: 'fixture-provider-native',
+        provider: customToolProvider('openai.responses', (translated, behaviors) => !translated && behaviors.includes('behavior.openai.responses.custom-roundtrip.v1')) };
+      // One reviewed model there is not approved to translate custom tools on Chat Completions.
+      const unshared = { protocol: 'openai.chat-completions', model: 'fixture-provider-unshared', provider: customToolProvider('openai.chat-completions', (translated) => !translated) };
+      const customModels = [...hosts, native, unshared].map(({ protocol, model, provider }) => ({ model, provider, upstreamModel: PROVIDER_UPSTREAM, protocol,
+        ...(protocol === 'anthropic.messages' ? { messages: { maxOutputTokens: 127 } } : {}) }));
+      const nativeCall = { ...nativeFixture({ dialect: 'openai.responses', upstreamModelId: PROVIDER_UPSTREAM }, false) };
+      nativeCall.json = { ...nativeCall.json, output: [{ type: 'custom_tool_call', id: 'ctc_fixture', call_id: 'call_fixture', name: 'lookup', input: 'text', status: 'completed' }] };
+      const cases = [...hosts, native].flatMap(({ protocol, model }) => [
+        { client: 'chat', operation: 'chat.completions.create', input: { model, messages: [{ role: 'user', content: 'hello' }], tools: [{ type: 'custom', custom: { name: 'lookup' } }] } },
+        { client: 'responses', operation: 'responses.create', input: { model, input: 'hello', store: false, tools: [{ type: 'custom', name: 'lookup' }] } },
+      ].flatMap(({ client, operation, input }) => ['best_effort', 'strict'].map((fidelity) => {
+        const accepted = fidelity === 'best_effort' || model === native.model;
+        return { reference: 'typescript', modes: ['embedded'], router: { customModels }, name: `${client} to ${model === native.model ? 'native responses' : protocol} ${fidelity}`, operation, input,
+          nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity }, accepted, calls: accepted ? 1 : 0,
+          fixtures: model === native.model ? [nativeCall] : accepted ? [nativeToolFixture({ dialect: protocol, upstreamModelId: PROVIDER_UPSTREAM }, false, JSON.stringify({ input: 'text' }))] : [] };
+      })));
+      cases.push({ reference: 'typescript', modes: ['embedded'], router: { customModels }, name: 'chat to a provider that does not share them best_effort', operation: 'chat.completions.create',
+        input: { model: unshared.model, messages: [{ role: 'user', content: 'hello' }], tools: [{ type: 'custom', custom: { name: 'lookup' } }] },
+        nativeHeaders: { 'x-tokedex-fidelity-policy': 'best_effort' }, accepted: false, calls: 0, fixtures: [] });
+      return { authority: providersAuthority([...hosts, native, unshared].map(({ provider }) => provider)), cases };
     },
   },
   {
@@ -331,6 +375,31 @@ export const NATIVE_INTERFACE_FAMILIES: readonly DifferentialFamily[] = [
           fixtures: [(streaming ? streamed : buffered)(variant.reasoning, variant.reasoningContent)], accepted: variant.accepted, calls: 1,
         }))),
       };
+    },
+  },
+  {
+    // No custom Chat model has reviewed authority for a forced choice, so it is refused at any policy; an automatic one is sent.
+    family: 'custom-forced-tool-choice', modes: ['embedded'], test: 'custom Chat models refuse a forced tool choice before any upstream dispatch across all three SDKs',
+    build: () => {
+      const protocol = 'openai.chat-completions';
+      const provider = hostingProvider(protocol, []);
+      const server = customModel(protocol);
+      const customModels = [server, { model: PROVIDER_CHAT, provider, upstreamModel: PROVIDER_UPSTREAM, protocol }];
+      const tools = [{ type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: {} } } }];
+      const choices: Record<string, unknown> = { automatic: 'auto', named: { type: 'function', function: { name: 'lookup' } }, required: 'required' };
+      const cases = [['server URL', server.model], ['provider-hosted', PROVIDER_CHAT]].flatMap(([label, model]) => [false, true].flatMap((streaming) =>
+        Object.entries(choices).flatMap(([name, choice]) => ['strict', 'best_effort'].map((fidelity) => {
+          const accepted = name === 'automatic';
+          const delivery = streaming ? 'stream' : 'create';
+          return {
+            reference: 'typescript', modes: ['embedded'], router: { customModels },
+            name: `${label} ${name} choice ${fidelity} ${delivery}`, operation: `chat.completions.${delivery}`,
+            input: { model, messages: [{ role: 'user', content: 'Call lookup.' }], tools, tool_choice: choice, ...(streaming ? { stream_options: { include_usage: true } } : {}) },
+            fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity },
+            fixtures: accepted ? [answer(protocol, streaming)] : [], accepted, calls: accepted ? 1 : 0, ...(accepted ? {} : { issuePath: '$.toolChoice' }),
+          };
+        }))));
+      return { authority: providersAuthority([provider]), cases };
     },
   },
   {

@@ -59,7 +59,7 @@ import { testEnv } from '../test-env.fixtures.js';
 import { workspacesComposition } from './access.fixtures.js';
 import { DEFAULT_WORKSPACE_ID, serializeWorkspace, defaultWorkspace, type WorkspaceRecord } from './workspaces/model.js';
 import type { EntityId, GrantStatement, KeyOwner, RoleAssignment, UserRecord } from './contract/index.js';
-import { createAccessControlPlane, type AccessControlPlane } from './control-plane.js';
+import { createAccessControlPlane, type AccessControlPlane, type AccessControlPlaneOptions } from './control-plane.js';
 import type { SpendAlertsOptions } from './alerts/plane.js';
 import type { GateEvent } from './control-gate.js';
 import { createEmbeddedStoreDrain } from '../observability/store/drain.js';
@@ -396,6 +396,8 @@ export async function accessHarness(
     readonly record?: boolean;
     /** Seed a viewer of the project workspace. */
     readonly projectViewer?: boolean;
+    /** Optional local launcher with the harness's real audit journal. */
+    readonly releaseControl?: (coordinator: MutationCoordinator) => Promise<Pick<AccessControlPlaneOptions, 'release' | 'managedNode'>>;
     /** The env the plane is composed under, in place of `PLANE_ENV`. */
     readonly planeEnv?: Readonly<Record<string, string>>;
     /** Where the plane's identity-provider requests go (an in-process provider). */
@@ -472,6 +474,7 @@ export async function accessHarness(
   const plane = await createAccessControlPlane(runtime, {
     masterKeyVerifier: MASTER_VERIFIER,
     env: options.planeEnv ?? PLANE_ENV,
+    ...(await options.releaseControl?.(coordinator)),
     bindHost: '127.0.0.1',
     catalogue: (workspaceId?: string) => controller.catalogue?.(workspaceId),
     coordinator,

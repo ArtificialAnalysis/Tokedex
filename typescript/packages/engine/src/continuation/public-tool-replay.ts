@@ -9,7 +9,10 @@ import {
   toolArgumentsKey,
   withoutEchoedArgumentDefaults,
   type CanonicalInput,
+  type CustomToolCallItem,
+  type CustomToolCallOutputItem,
   type FunctionCallItem,
+  type FunctionCallOutputItem,
   type InputContentPart,
   type InputItem,
   type JsonValue,
@@ -79,11 +82,29 @@ export interface PublicToolReplayAuthority {
   readonly modelGroupId?: string;
 }
 
+/** A call the caller runs itself: a function's, or a custom tool's. */
+export type ClientToolCall<Item = InputItem> = Extract<Item, { readonly type: 'function_call' | 'custom_tool_call' }>;
+
+export function isClientToolCall<Item extends { readonly type: string }>(item: Item): item is ClientToolCall<Item> {
+  return item.type === 'function_call' || item.type === 'custom_tool_call';
+}
+
+/** What the model wrote for the tool: a function's JSON arguments or a custom tool's free-form input. */
+export function clientToolPayload(call: Pick<FunctionCallItem, 'type' | 'arguments'> | Pick<CustomToolCallItem, 'type' | 'input'>): string {
+  return call.type === 'function_call' ? call.arguments : call.input;
+}
+
+function isClientToolResult(item: InputItem): item is FunctionCallOutputItem | CustomToolCallOutputItem {
+  return item.type === 'function_call_output' || item.type === 'custom_tool_call_output';
+}
+
 /** The public value that standard Chat/Messages/Responses clients echo. */
 export interface PublicToolReplayCall {
   readonly publicCallId: string;
   readonly nativeCallId: string;
   readonly name: string;
+  /** Set for a custom tool's call, whose arguments are its free-form input. */
+  readonly custom?: true;
   /** Exact native argument bytes retained for provider replay. */
   readonly nativeArguments: string;
   /** Client dialect's lossless tool-call argument representation. */
@@ -159,22 +180,21 @@ export interface PreparedPublicToolReplay {
   readonly reservation: PublicToolReplayReservation;
   readonly record: PublicToolTurnRecord;
   /** Ordered public IDs for codec projection; no native identifier is exposed. */
-  readonly toolCalls: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly arguments: string;
-  }[];
+  readonly toolCalls: readonly PublicToolReplayVisibleCall[];
+}
+
+export interface PublicToolReplayVisibleCall {
+  readonly id: string;
+  readonly name: string;
+  readonly custom?: true;
+  readonly arguments: string;
 }
 
 export interface PublicToolReplayVisibleTurn {
   /** Exact echoed assistant text blocks, in original order. */
   readonly content: readonly { readonly type: 'output_text'; readonly text: string }[];
   /** The full echoed assistant tool-call structure, in its original order. */
-  readonly toolCalls: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly arguments: string;
-  }[];
+  readonly toolCalls: readonly PublicToolReplayVisibleCall[];
   /** Results may be a strict subset while parallel calls are still outstanding. */
   readonly results: readonly {
     readonly callId: string;
@@ -229,7 +249,7 @@ const INLINE_SOURCE_KEYS = ['type', 'mediaType', 'data'] as const;
 const STORED_SOURCE_KEYS = ['type', 'mediaType', 'attachment'] as const;
 const PUBLIC_TURN_KEYS = ['assistantMessageId', 'nativeAssistantMessageId', 'content', 'visibleHistory', 'toolCalls'] as const;
 const PUBLIC_CALL_KEYS = ['publicCallId', 'nativeCallId', 'name', 'nativeArguments', 'arguments'] as const;
-const PUBLIC_CALL_OPTIONAL_KEYS = ['argumentDefaults'] as const;
+const PUBLIC_CALL_OPTIONAL_KEYS = ['argumentDefaults', 'custom'] as const;
 const PUBLIC_TOOL_ID_PREFIX = 'tokedex_public_tool_';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const GENERATED_CANONICAL_ID = /^(?:resp|msg|rs|call|item)_[0-9a-f]{32}$/i;
@@ -324,10 +344,12 @@ function parsePublicCall(value: unknown): PublicToolReplayCall {
   if (record.argumentDefaults !== undefined && !isToolArgumentDefaults(record.argumentDefaults)) {
     throw new TypeError('Public tool replay call argument defaults are malformed.');
   }
+  if (record.custom !== undefined && record.custom !== true) throw new TypeError('Public tool replay call is malformed.');
   const parsed = {
     publicCallId,
     nativeCallId,
     name,
+    ...(record.custom === undefined ? {} : { custom: true as const }),
     nativeArguments: record.nativeArguments,
     arguments: record.arguments,
     ...(record.argumentDefaults === undefined ? {} : { argumentDefaults: record.argumentDefaults }),
@@ -337,9 +359,9 @@ function parsePublicCall(value: unknown): PublicToolReplayCall {
   return Object.freeze(parsed);
 }
 
-function nativeCalls(history: readonly InputItem[], assistantMessageId: string): readonly FunctionCallItem[] {
-  const calls = history.filter((item): item is FunctionCallItem => (
-    item.type === 'function_call' && item.assistantMessageId === assistantMessageId
+function nativeCalls(history: readonly InputItem[], assistantMessageId: string): readonly ClientToolCall[] {
+  const calls = history.filter((item): item is ClientToolCall => (
+    isClientToolCall(item) && item.assistantMessageId === assistantMessageId
   ));
   if (calls.length === 0) throw new TypeError('Public tool replay history has no assistant tool calls.');
   const ids = new Set<string>();
@@ -371,8 +393,8 @@ function assertPublicHistory(record: PublicToolTurnRecord): void {
 function assertProjectionMatchesHistory(record: PublicToolTurnRecord): void {
   const calls = nativeCalls(record.history, record.publicTurn.nativeAssistantMessageId);
   assertPublicHistory(record);
-  const visibleCalls = record.publicTurn.visibleHistory.filter((item): item is FunctionCallItem => (
-    item.type === 'function_call' && item.assistantMessageId === record.publicTurn.assistantMessageId
+  const visibleCalls = record.publicTurn.visibleHistory.filter((item): item is ClientToolCall => (
+    isClientToolCall(item) && item.assistantMessageId === record.publicTurn.assistantMessageId
   ));
   if (calls.length !== record.publicTurn.toolCalls.length || visibleCalls.length !== calls.length) throw new TypeError('Public tool replay projection does not cover the native assistant turn.');
   const publicIds = new Set<string>();
@@ -387,17 +409,21 @@ function assertProjectionMatchesHistory(record: PublicToolTurnRecord): void {
       || publicIds.has(projection.publicCallId)
       || visibleCalls[index]!.callId !== projection.publicCallId
       || visibleCalls[index]!.name !== projection.name
-      || visibleCalls[index]!.arguments !== projection.arguments
+      || visibleCalls[index]!.type !== nativeCall.type
+      || clientToolPayload(visibleCalls[index]!) !== projection.arguments
       || projection.nativeCallId !== nativeCall.callId
       || projection.name !== nativeCall.name
-      || projection.nativeArguments !== nativeCall.arguments
+      || (projection.custom === true) !== (nativeCall.type === 'custom_tool_call')
+      || projection.nativeArguments !== clientToolPayload(nativeCall)
     ) throw new TypeError('Public tool replay projection does not match the native assistant turn.');
     publicIds.add(projection.publicCallId);
   }
 }
 
-function publicCallArguments(nativeArguments: string, clientDialectId: string): string {
+function publicCallArguments(call: ClientToolCall, clientDialectId: string): string {
+  const nativeArguments = clientToolPayload(call);
   if (clientDialectId !== 'anthropic.messages') return nativeArguments;
+  if (call.type !== 'function_call') throw new TypeError('Public tool replay custom tool call is not representable on Messages.');
   try {
     return JSON.stringify(canonicalJson(JSON.parse(nativeArguments)));
   } catch {
@@ -414,7 +440,7 @@ function hasPromptCacheBreakpoint(items: readonly InputItem[]): boolean {
   );
   return items.some((item) => {
     if (item.type === 'message') return hasPart(item.content);
-    if (item.type === 'function_call_output') return hasPart(item.output);
+    if (isClientToolResult(item)) return hasPart(item.output);
     return false;
   });
 }
@@ -690,13 +716,14 @@ export function preparePublicToolReplay(
   const recordId = reservation.recordId;
   const schemas = toolArgumentSchemas(nativeTurn.tools);
   const toolCalls = calls.map((call, ordinal) => {
-    const argumentDefaults = declaredToolArgumentDefaults(schemas.get(call.name));
+    const argumentDefaults = call.type === 'function_call' ? declaredToolArgumentDefaults(schemas.get(call.name)) : undefined;
     return Object.freeze({
       publicCallId: publicToolCallId(recordId, ordinal),
       nativeCallId: call.callId,
       name: call.name,
-      nativeArguments: call.arguments,
-      arguments: publicCallArguments(call.arguments, authority.clientDialectId),
+      ...(call.type === 'custom_tool_call' ? { custom: true as const } : {}),
+      nativeArguments: clientToolPayload(call),
+      arguments: publicCallArguments(call, authority.clientDialectId),
       ...(argumentDefaults === undefined ? {} : { argumentDefaults }),
     });
   });
@@ -728,6 +755,7 @@ export function preparePublicToolReplay(
     toolCalls: Object.freeze(checked.publicTurn.toolCalls.map((call) => Object.freeze({
       id: call.publicCallId,
       name: call.name,
+      ...(call.custom === undefined ? {} : { custom: call.custom }),
       arguments: call.arguments,
     }))),
   });
@@ -775,10 +803,14 @@ function projectChatOrMessagesAssistantTurn(
       projected.push({ type: 'message', role: 'assistant', assistantMessageId, content: projectedParts });
       continue;
     }
-    if (item.type === 'function_call' && item.assistantMessageId === nativeTurn.assistantMessageId) {
+    if (isClientToolCall(item) && item.assistantMessageId === nativeTurn.assistantMessageId) {
       const publicCallId = publicCallIds.get(item.callId);
       if (publicCallId === undefined) throw new TypeError('Public tool replay native call projection is invalid.');
-      const argumentsText = publicCallArguments(item.arguments, nativeTurn.authority.clientDialectId);
+      const argumentsText = publicCallArguments(item, nativeTurn.authority.clientDialectId);
+      if (item.type === 'custom_tool_call') {
+        projected.push({ type: 'custom_tool_call', assistantMessageId, callId: publicCallId, callIdSource: 'provider', name: item.name, input: argumentsText });
+        continue;
+      }
       let argumentsMalformed = false;
       try {
         JSON.parse(argumentsText);
@@ -846,10 +878,13 @@ function assertVisibleTurn(record: PublicToolTurnRecord, turn: PublicToolReplayV
       actual === undefined
       || actual.id !== expected.publicCallId
       || actual.name !== expected.name
-      || !sameToolArguments(
-        withoutEchoedArgumentDefaults(actual.arguments, expected.arguments, expected.argumentDefaults),
-        expected.arguments,
-      )
+      || actual.custom !== expected.custom
+      || (expected.custom === true
+        ? actual.arguments !== expected.arguments
+        : !sameToolArguments(
+          withoutEchoedArgumentDefaults(actual.arguments, expected.arguments, expected.argumentDefaults),
+          expected.arguments,
+        ))
     ) {
       throw new TypeError('Public tool replay assistant tool-call structure does not match the recorded turn.');
     }
@@ -865,6 +900,10 @@ function assertVisibleTurn(record: PublicToolTurnRecord, turn: PublicToolReplayV
       const parsed = CanonicalInputSchema.parse([{ type: 'function_call_output', callId: call.nativeCallId, output: result.output }]);
       if (!Array.isArray(parsed)) throw new TypeError('Public tool replay result is invalid.');
       assertNoAmbiguousCache(parsed);
+    }
+    if (call.custom === true) {
+      results.push({ type: 'custom_tool_call_output', callId: call.nativeCallId, output: result.output });
+      continue;
     }
     results.push({
       type: 'function_call_output',
@@ -950,7 +989,7 @@ function normalizedPublicEcho(
         ? [{ type: 'output_text', text: normalized.content, annotations: [] }]
         : [{ type: 'input_text', text: normalized.content }];
     }
-    if (normalized.type === 'function_call_output' && typeof normalized.output === 'string') {
+    if (isClientToolResult(item) && typeof normalized.output === 'string') {
       normalized.output = [{ type: 'input_text', text: normalized.output }];
     }
     const assistantMessageId = normalized.assistantMessageId;
@@ -988,7 +1027,7 @@ function publicResultFor(
   record: PublicToolTurnRecord,
   result: InputItem,
 ): InputItem {
-  if (result.type !== 'function_call_output') throw new TypeError('Public tool replay result association is invalid.');
+  if (!isClientToolResult(result)) throw new TypeError('Public tool replay result association is invalid.');
   const mapped = record.publicTurn.toolCalls.find((call) => call.nativeCallId === result.callId);
   if (mapped === undefined) throw new TypeError('Public tool replay result association is invalid.');
   return { ...result, callId: mapped.publicCallId };
@@ -1117,7 +1156,7 @@ interface ExtractedPublicToolTurn {
   readonly firstIndex: number;
   readonly assistantMessageId: string;
   readonly content: { readonly type: 'output_text'; readonly text: string }[];
-  readonly toolCalls: { readonly id: string; readonly name: string; readonly arguments: string }[];
+  readonly toolCalls: PublicToolReplayVisibleCall[];
   readonly results: { readonly callId: string; readonly output: string | readonly InputContentPart[]; readonly isError?: boolean | null }[];
 }
 
@@ -1134,7 +1173,7 @@ function extractPublicToolReplayRequest(input: readonly InputItem[]): {
   let lastReplayIndex = -1;
   for (let index = 0; index < input.length; index += 1) {
     const item = input[index]!;
-    if (item.type === 'function_call') {
+    if (isClientToolCall(item)) {
       if (!isPublicToolCandidate(item.callId)) continue;
       if (parsePublicToolCallId(item.callId) === undefined) throw new TypeError('Public tool replay handle is malformed.');
       let group = groups.get(item.assistantMessageId);
@@ -1148,12 +1187,12 @@ function extractPublicToolReplayRequest(input: readonly InputItem[]): {
         };
         groups.set(item.assistantMessageId, group);
       }
-      group.toolCalls.push({ id: item.callId, name: item.name, arguments: item.arguments });
+      group.toolCalls.push({ id: item.callId, name: item.name, ...(item.type === 'custom_tool_call' ? { custom: true } : {}), arguments: clientToolPayload(item) });
       calls.set(item.callId, group);
       lastReplayIndex = index;
       continue;
     }
-    if (item.type === 'function_call_output') {
+    if (isClientToolResult(item)) {
       if (!isPublicToolCandidate(item.callId)) continue;
       if (parsePublicToolCallId(item.callId) === undefined) throw new TypeError('Public tool replay handle is malformed.');
       const group = calls.get(item.callId);
@@ -1161,7 +1200,7 @@ function extractPublicToolReplayRequest(input: readonly InputItem[]): {
       group.results.push({
         callId: item.callId,
         output: item.output,
-        ...(item.isError === undefined ? {} : { isError: item.isError }),
+        ...(item.type === 'custom_tool_call_output' || item.isError === undefined ? {} : { isError: item.isError }),
       });
       lastReplayIndex = index;
     }
@@ -1205,9 +1244,7 @@ export function hasPublicToolReplayHandles(input: CanonicalInput): boolean {
   if (!Array.isArray(input)) return false;
   return input.some((item) => {
     if (item === null || typeof item !== 'object') return false;
-    const candidate = item as { readonly type?: unknown; readonly callId?: unknown };
-    if (candidate.type !== 'function_call' && candidate.type !== 'function_call_output') return false;
-    return typeof candidate.callId === 'string' && isPublicToolCandidate(candidate.callId);
+    return (isClientToolCall(item) || isClientToolResult(item)) && typeof item.callId === 'string' && isPublicToolCandidate(item.callId);
   });
 }
 

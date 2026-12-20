@@ -422,40 +422,6 @@
       "request_parameters": {},
       "status": 200
     },
-    "reflection/Beam-1.0-501B-A23B": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "matched_stop": 151674,
-            "message": {
-              "content": "The identifier that appears is AA_MATRIX_ONE_SHOT_419.",
-              "reasoning_content": "We need answer question: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419? Answer in one short sentence. Do not call tools.\" We need produce final. Need identify identifier appears in message. The message itself includes AA_MATRIX_ONE_SHOT_419. So identifier appears is AA_MATRIX_ONE_SHOT_419. Need one short sentence. No tools. Final concise. Ensure not overexplain.",
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_7b3b085c59638278",
-        "model": "reflection/Beam-1.0-501B-A23B",
-        "object": "chat.completion",
-        "system_fingerprint": "fp_mock_7b3b085c59638278",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "thinkingmachines/Inkling-2-Small": {
       "body": {
         "choices": [

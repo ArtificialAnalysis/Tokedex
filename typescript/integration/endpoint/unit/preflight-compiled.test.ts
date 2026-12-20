@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { catalogueSlugs, ASTRA_SLUG, GEMINI_4_SLUGS } from "../matrix/cells.ts";
+import {
+  catalogueSlugs,
+  ASTRA_SLUG,
+  GEMINI_WITNESS_SLUGS,
+} from "../matrix/cells.ts";
 import { ROUTER_SLUGS } from "../matrix/router-coverage.ts";
 import {
   compiledProviderScopes,
@@ -291,7 +295,7 @@ test("the compiled profile follows compiled discovery, never the legacy catalogu
     const available = [...(result.availableAddresses ?? [])].sort();
     const allDialects = [
       "anthropic/claude-haiku-5.5",
-      ...GEMINI_4_SLUGS,
+      ...GEMINI_WITNESS_SLUGS,
       ASTRA_SLUG,
       "openai/gpt-6-luna",
       "x-ai/grok-4.7",

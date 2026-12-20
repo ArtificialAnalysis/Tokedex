@@ -2410,7 +2410,7 @@ class ChatCompletionsProjector:
                                     "index": self.tool_indices[index],
                                     "id": item["callId"],
                                     "type": "custom",
-                                    "custom": {"name": item["name"]},
+                                    "custom": {"name": item["name"], "input": ""},
                                 }
                             ]
                         },

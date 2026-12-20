@@ -232,43 +232,6 @@
       },
       "status": 200
     },
-    "accounts/fireworks/models/inkling-2-small": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "Got it—project codename violet-731. I’ll keep that in mind.",
-              "reasoning_content": "The user asks for brief acknowledgment of context: codename violet-731. Need answer concise. Ensure not overthink. Just acknowledge. Final should briefly mention violet-731 noted. No need details.",
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_f68bac0d6c4d9dfa",
-        "model": "accounts/fireworks/models/inkling-2-small",
-        "object": "chat.completion",
-        "service_tier": null,
-        "system_fingerprint": null,
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "accounts/fireworks/models/kimi-k3": {
       "body": {
         "choices": [

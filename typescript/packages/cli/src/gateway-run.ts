@@ -5,6 +5,7 @@ import { createInterface } from 'node:readline';
 import { cliVersion, commandName, gatewayPackage } from './command-name.js';
 import type { Environment } from './connection.js';
 import { CliError, usageError } from './errors.js';
+import { nodeUpgrade, type ManagedRuntime } from './node-upgrade.js';
 import type { ParsedCommand } from './parser.js';
 import { directories } from './profiles.js';
 
@@ -14,6 +15,24 @@ const container = 'tokedex-gateway';
 function dockerUnavailable(): CliError {
   return new CliError(1, 'DOCKER_UNAVAILABLE', 'Docker could not start the local gateway.',
     `Install and start Docker, select a local Unix socket, then check docker info, port 4000, the container name tokedex-gateway and availability of tokedex/gateway:${cliVersion}. Or run ${commandName} gateway run without --docker for Node.`);
+}
+
+function dockerRunFailure(env: Environment): CliError {
+  const inspected = spawnSync('docker', ['container', 'inspect', '--format', '{{.State.Status}}', container], {
+    cwd: env.HOME, env, encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL', maxBuffer: 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (inspected.error || inspected.status !== 0 || inspected.stderr) return dockerUnavailable();
+  const state = inspected.stdout.replace(/\r?\n$/u, '');
+  if (state === 'running') {
+    return new CliError(1, 'DOCKER_UNAVAILABLE', `A running container already uses the name ${container}.`,
+      `Check docker ps to see if this is the gateway you want. This launcher uses the ${volume} volume, which may contain different data.`);
+  }
+  if (state === 'exited' || state === 'created') {
+    return new CliError(1, 'DOCKER_UNAVAILABLE', `A stopped container already uses the name ${container}.`,
+      `To keep it, rename it manually before retrying, for example with docker rename ${container} ${container}-old if that name is free. This launcher uses the ${volume} volume, which may contain different data.`);
+  }
+  return dockerUnavailable();
 }
 
 function localDockerEnvironment(environment: Environment, env: { HOME: string; PATH: string }): Environment {
@@ -41,16 +60,18 @@ function localDockerEnvironment(environment: Environment, env: { HOME: string; P
 }
 
 function runChild(command: string, args: string[], cwd: string, env: Environment, options: {
-  installing?: boolean; dockerLog?: (text: string) => void;
+  installing?: boolean; dockerLog?: (text: string) => void; launcher?: ReturnType<typeof nodeUpgrade>;
 } = {}): Promise<number | 'stopped'> {
   return new Promise((resolveExit, reject) => {
     // A terminal already signals its whole process group. Isolate the child so
     // it receives a single signal even when the wrapper forwards Ctrl+C.
     const child = spawn(command, args, {
       cwd, env, detached: process.platform !== 'win32',
-      stdio: options.installing ? 'ignore' : ['ignore', 'inherit', options.dockerLog ? 'pipe' : 'inherit'],
+      stdio: options.installing ? 'ignore' : options.launcher ? ['ignore', 'inherit', 'inherit', 'ipc']
+        : ['ignore', 'inherit', options.dockerLog ? 'pipe' : 'inherit'],
       ...(options.installing ? { timeout: 180_000 } : {}),
     });
+    options.launcher?.attach(child);
     if (child.stderr && options.dockerLog) {
       // Docker diagnostics can name private sockets or configuration files.
       // Forward gateway logs, including recovery instructions, from entrypoint start.
@@ -62,6 +83,7 @@ function runChild(command: string, args: string[], cwd: string, env: Environment
     }
     let forwarded: NodeJS.Signals | undefined;
     const forward = (signal: NodeJS.Signals) => {
+      options.launcher?.cancel();
       const stop = signal === 'SIGHUP' ? 'SIGTERM' : signal;
       if (child.kill(stop)) forwarded = stop;
     };
@@ -69,7 +91,8 @@ function runChild(command: string, args: string[], cwd: string, env: Environment
     process.on('SIGINT', forward);
     process.on('SIGTERM', forward);
     child.once('error', reject);
-    child.once('close', (code, signal) => {
+    // A managed child can disconnect IPC before it exits. Only Docker has logs to drain.
+    child.once(options.launcher && child.pid !== undefined ? 'exit' : 'close', (code, signal) => {
       process.off('SIGHUP', forward);
       process.off('SIGINT', forward);
       process.off('SIGTERM', forward);
@@ -97,7 +120,7 @@ function metadata(path: string): unknown {
   } finally { closeSync(file); }
 }
 
-function checkedEntry(directory: string): string {
+export function checkedEntry(directory: string, version: string): string {
   const root = join(directory, 'node_modules', gatewayPackage);
   const assets = join(root, 'dist', 'assets');
   if (!directories(directory, true) || !directories(assets, false)) throw new Error('Unsafe runtime directory');
@@ -108,7 +131,7 @@ function checkedEntry(directory: string): string {
   };
   const stamp = metadata(join(root, 'dist', 'release.json')) as { version?: string };
   const files = metadata(join(assets, 'manifest.json'));
-  if (manifest.name !== gatewayPackage || manifest.version !== cliVersion || stamp.version !== cliVersion ||
+  if (manifest.name !== gatewayPackage || manifest.version !== version || stamp.version !== version ||
       manifest.bin?.['tokedex-gateway'] !== './dist/cli.js' || !Array.isArray(files) || !files.includes('index.html')) {
     throw new Error('Invalid gateway runtime');
   }
@@ -140,7 +163,7 @@ async function installedGateway(home: string, env: Environment, log: (message: s
       try { mkdirSync(cache, { mode: 0o700 }); }
       catch (error) { if (!directories(cache, true)) throw error; }
     }
-    if (directories(destination, true)) return checkedEntry(destination);
+    if (directories(destination, true)) return checkedEntry(destination, cliVersion);
     // An interruption can only leave an unpublished staging directory. Never
     // run npm in the caller's project, or let it mutate a working version.
     const staging = mkdtempSync(join(cache, '.install-'));
@@ -151,13 +174,13 @@ async function installedGateway(home: string, env: Environment, log: (message: s
         '--no-fund', '--no-save', '--no-package-lock', '--no-workspaces', `${gatewayPackage}@${cliVersion}`], staging, env, { installing: true });
       if (status === 'stopped') return undefined;
       if (status !== 0) throw new Error('npm failed');
-      checkedEntry(staging);
+      checkedEntry(staging, cliVersion);
       try { renameSync(staging, destination); }
       catch (error) {
         // Another successful installer can win publication.
         if (!directories(destination, true)) throw error;
       }
-      return checkedEntry(destination);
+      return checkedEntry(destination, cliVersion);
     } finally {
       rmSync(staging, { recursive: true, force: true });
     }
@@ -191,14 +214,34 @@ export async function runGateway(parsed: ParsedCommand, environment: Environment
     const result = await runChild('docker', ['run', '--rm', '--name', container, '-p', '127.0.0.1:4000:4000',
       '-v', `${volume}:/home/node/.tokedex`, '-e', 'PRODUCTION=1', '-e', 'TOKEDEX_UPDATE_CHECK=off', '-e', 'TOKEDEX_LOCAL_RUN=1',
       `tokedex/gateway:${cliVersion}`], env.HOME, dockerEnv, { dockerLog: streams.stderr }).catch(() => 125);
-    if (result === 125) throw dockerUnavailable();
+    if (result === 125) throw dockerRunFailure(dockerEnv);
     if (result === 0 || result === 'stopped') return {};
   } else {
-    const entry = await installedGateway(env.HOME, env, streams.stderr);
-    if (entry === undefined) return {};
-    const result = await runChild(process.execPath, [entry, '--local'], env.HOME,
-      { ...env, TOKEDEX_UPDATE_CHECK: 'off' });
-    if (result === 0 || result === 'stopped') return {};
+    const initial = await installedGateway(env.HOME, env, streams.stderr);
+    if (initial === undefined) return {};
+    let active: ManagedRuntime | undefined;
+    for (;;) {
+      const launcher = nodeUpgrade({ version: active?.target ?? cliVersion, previous: active ? 'upgraded' : undefined,
+        env, checkedEntry, log: streams.stderr });
+      let result: number | 'stopped';
+      try {
+        let entry: string;
+        try {
+          entry = active ? active.entry() : initial;
+        } catch {
+          throw new CliError(1, 'UPGRADE_STOPPED', 'The upgrade stopped before restarting.',
+            'Check the local store, stop any other writers and review the upgrade again with the original gateway.');
+        }
+        result = await runChild(process.execPath, [entry, '--local'], env.HOME,
+          { ...env, TOKEDEX_UPDATE_CHECK: 'off' }, { launcher });
+      } finally {
+        active?.dispose();
+      }
+      if (result === 'stopped') return {};
+      active = await launcher.afterExit(result);
+      if (result === 0) return {};
+      if (!active) break;
+    }
   }
   throw new CliError(1, 'GATEWAY_EXITED', 'The gateway stopped with an error.',
     'Check the startup log. If the configured port (default 4000) is busy, free it before restarting. Do not sign in until startup succeeds.');

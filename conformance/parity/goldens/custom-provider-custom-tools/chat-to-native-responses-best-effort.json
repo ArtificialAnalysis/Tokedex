@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-provider-custom-tools/chat-to-native-responses-best-effort",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "body": {
+        "model": "fixture-unlisted-upstream",
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "content": "hello"
+          }
+        ],
+        "tools": [
+          {
+            "type": "custom",
+            "name": "lookup"
+          }
+        ],
+        "store": false,
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "authorization",
+        "content-type"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "choices": [
+        {
+          "finish_reason": "tool_calls",
+          "index": 0,
+          "logprobs": null,
+          "message": {
+            "content": null,
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "custom": {
+                  "input": "text",
+                  "name": "lookup"
+                },
+                "id": "call_fixture",
+                "type": "custom"
+              }
+            ]
+          }
+        }
+      ],
+      "created": "$clock",
+      "id": "resp_fixture",
+      "model": "fixture-provider-native",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 3,
+        "total_tokens": 5
+      }
+    }
+  },
+  "caseDigest": "df8c640db8b459c3dc791c3dbc3c73e3ef821ba6cd25df5e0b3a917eb15a8b2c"
+}

@@ -72,7 +72,7 @@ export function nativeOperation(cell, operation) {
  * The output a request may state: within the deployment's own limit, and at most
  * half its window, or a Group passes the member over for one the request fits.
  */
-const outputLimit = (cell, stated) => Math.min(stated, cell.limits?.maxOutputTokens ?? stated, Math.floor((cell.limits?.contextWindowTokens ?? Infinity) / 2));
+export const outputLimit = (cell, stated) => Math.min(stated, cell.limits?.maxOutputTokens ?? stated, Math.floor((cell.limits?.contextWindowTokens ?? Infinity) / 2));
 
 /** The smallest request in the cell's client API format. */
 export function nativeRequest(cell, operation, maxOutputTokens) {

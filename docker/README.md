@@ -15,7 +15,7 @@ docker run --rm --name tokedex-gateway \
   -p 127.0.0.1:4000:4000 \
   -v tokedex-gateway-data:/home/node/.tokedex \
   -e PRODUCTION=1 -e TOKEDEX_UPDATE_CHECK=off \
-  tokedex/gateway:0.1.9
+  tokedex/gateway:0.1.10
 ```
 
 Wait for the gateway to start successfully. If port 4000 is busy, identify the other service before retrying. Do not sign in to that service.
@@ -44,7 +44,7 @@ For access from other machines, configure HTTPS and the gateway's public URL. [H
 
 | Tag | Meaning |
 | --- | --- |
-| `0.1.9` | A specific published release |
+| `0.1.10` | A specific published release |
 | `next` | The most recently published prerelease |
 | `latest` | The most recently published stable release |
 | `amd64-<version>` / `arm64-<version>` | Architecture-specific images |

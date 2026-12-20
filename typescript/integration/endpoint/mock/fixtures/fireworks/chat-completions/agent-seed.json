@@ -237,46 +237,6 @@
       },
       "status": 200
     },
-    "accounts/fireworks/models/inkling-2-small": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": "READY",
-              "reasoning_content": "The user gave a large inert padding and asks to reply only READY. This is a simple instruction; no need tools. Need final only READY. Ensure not quote padding.",
-              "refusal": null,
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_6fdce814455725cf",
-        "model": "accounts/fireworks/models/inkling-2-small",
-        "object": "chat.completion",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "audio_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
-      "status": 200
-    },
     "accounts/fireworks/models/kimi-k3": {
       "body": {
         "choices": [

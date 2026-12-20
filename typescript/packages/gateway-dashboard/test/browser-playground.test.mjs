@@ -78,6 +78,8 @@ test('the master key opens the Playground with a key of its own, calls a model, 
   await page.getByRole('tab', { name: 'cURL', exact: true }).click();
   const curl = await page.locator('#test-output').innerText();
   assert.ok(curl.includes('$TOKEDEX_API_KEY'), curl);
+  assert.ok(curl.includes('${TOKEDEX_API_KEY:?'));
+  await page.getByText('Playground uses the selected key here.', { exact: false }).waitFor();
   assert.doesNotMatch(curl, /tokedex_ik_/);
   // Focus reads the models again and mints nothing.
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));

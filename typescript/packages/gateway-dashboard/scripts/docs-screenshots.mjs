@@ -105,7 +105,7 @@ try {
   await card.getByRole('button', { name: 'Show key' }).click();
   await page.waitForFunction((placeholder) => {
     const command = document.querySelector('.quick-start-command pre')?.textContent ?? '';
-    return command.includes('Bearer ') && !command.includes('$TOKEDEX_API_KEY') && !command.includes(placeholder);
+    return command.includes('Bearer ') && !command.includes('TOKEDEX_API_KEY') && !command.includes(placeholder);
   }, MODEL_PLACEHOLDER);
   const command = await card.locator('.quick-start-command pre').textContent();
   const first = { token: command.match(/Bearer ([^"\s]+)"/)[1], body: JSON.parse(command.match(/-d '(.+)'$/s)[1]) };

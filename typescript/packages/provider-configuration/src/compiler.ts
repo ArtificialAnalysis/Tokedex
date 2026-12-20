@@ -1357,7 +1357,7 @@ function compileProviderConfigurationInFull(input: {
   }
   const modelMetadata = input.modelMetadata === undefined ? undefined : validateModelMetadataArtifact(input.modelMetadata);
   const measuredVariants = new Map(modelMetadata?.models.map(({ modelId, variants }) => [modelId,
-    new Map(variants.map((variant) => [variant.variantId, variant.medianAnswerOutputTokensPerSecond]))] as const));
+    new Map(variants.map((variant) => [variant.variantId, variant.outputTokensPerSecond]))] as const));
   for (const [id, tree] of Object.entries(tenant.modelGroupStrategies ?? {})) {
     compileOperatorModelGroupStrategy(id, tree);
     if (modelGroupStrategyRegistry?.strategies.some((strategy) => strategy.id === id)) throw new Error('Operator strategy id uses the reviewed namespace');
@@ -1582,7 +1582,7 @@ function compileProviderConfigurationInFull(input: {
       modelId: endpoint.modelId,
       endpointId: endpoint.endpointId,
       upstreamModelId: endpoint.upstreamModelId,
-      ...(measuredSpeed === undefined ? {} : { medianAnswerOutputTokensPerSecond: measuredSpeed }),
+      ...(measuredSpeed === undefined ? {} : { outputTokensPerSecond: measuredSpeed }),
       ...(wireModelId === undefined ? {} : { wireModelId }),
       ...(endpoint.modelPathSegments === undefined ? {} : { modelPathSegments: endpoint.modelPathSegments }),
       providerTenantId: providerTenant.providerTenantId,

@@ -22,7 +22,10 @@ it('Help says whether a newer release is out, and the page takes only Tokedex’
   const url = 'https://github.com/ArtificialAnalysis/Tokedex/releases/tag/v0.5.0';
   const available = { state: 'available', latest: '0.5.0', url, checkedAt: 1, catalogue: 'known' };
   assert.equal(line({ ...shipped, update: available }), '<p class="sb-release">Tokedex 0.4.1 · 0.5.0 available</p>');
-  assert.equal(line({ ...shipped, update: { ...available, state: 'current' } }), '<p class="sb-release">Tokedex 0.4.1 · up to date</p>');
+  assert.equal(line({ ...shipped, update: { ...available, state: 'current', checkedAt: Date.now() } }), '<p class="sb-release">Tokedex 0.4.1 · up to date</p>');
+  for (const checkedAt of [undefined, 1, 'not a time', Number.MAX_SAFE_INTEGER]) {
+    assert.doesNotMatch(line({ ...shipped, update: { ...available, state: 'current', checkedAt } }), /up to date/);
+  }
   assert.equal(line({ ...shipped, update: { ...available, state: 'off' } }), '<p class="sb-release">Tokedex 0.4.1 · update check off</p>');
   assert.equal(parseRelease({ ...shipped, update: { ...available, url: 'https://example.test/v0.5.0' } }).update.state, 'unknown');
 });

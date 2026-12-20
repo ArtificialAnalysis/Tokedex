@@ -66,6 +66,36 @@ test('public tool stream projects opaque call IDs and removes only terminal-prov
   assert.equal((nativeEvents[1]!.event as { readonly item: { readonly callId: string } }).item.callId, nativeCallId);
 });
 
+test('public tool stream carries a custom tool call under its opaque ID', () => {
+  const input = '*** Begin Patch\n';
+  const call = { type: 'custom_tool_call', id: 'call-item-1', assistantMessageId: 'native-assistant-1', status: 'completed',
+    callId: nativeCallId, callIdSource: 'provider', name: 'apply_patch', input } as const;
+  const response: CanonicalResponse = { ...terminal, output: [call] };
+  const turn: PublicToolTurnRecord['publicTurn'] = { ...publicTurn, content: [],
+    toolCalls: [{ publicCallId, nativeCallId, name: 'apply_patch', custom: true, nativeArguments: input, arguments: input }] };
+  const at = { responseId: 'response-1', outputIndex: 0 };
+  const packets = (delta: string) => [
+    packet({ type: 'response.output_item.added', sequenceNumber: 0, ...at, item: { ...call, status: 'in_progress', input: '' } }),
+    packet({ type: 'response.custom_tool_call_input.delta', sequenceNumber: 1, ...at, itemId: call.id, delta }),
+    packet({ type: 'response.custom_tool_call_input.done', sequenceNumber: 2, ...at, itemId: call.id, value: input }),
+    packet({ type: 'response.output_item.done', sequenceNumber: 3, ...at, item: call }),
+    packet({ type: 'response.completed', sequenceNumber: 4, responseId: 'response-1', response }),
+  ];
+  const projected = projectPublicToolReplayStream({ events: packets(input), publicOutput: [{ ...call, callId: publicCallId }], publicTurn: turn });
+  const visible = { ...call, callId: publicCallId };
+  assert.deepEqual(projected.map((entry) => entry?.event), [
+    { type: 'response.output_item.added', sequenceNumber: 0, ...at, item: { ...visible, status: 'in_progress', input: '' } },
+    packets(input)[1]!.event,
+    packets(input)[2]!.event,
+    { type: 'response.output_item.done', sequenceNumber: 3, ...at, item: visible },
+    { type: 'response.completed', sequenceNumber: 4, responseId: 'response-1', response: { ...response, output: [visible] } },
+  ]);
+  assert.throws(() => projectPublicToolReplayStream({ events: packets('other'), publicOutput: [visible], publicTurn: turn }), FidelityError);
+  // The same call recorded as a function's is another turn.
+  const { custom: _custom, ...asFunction } = turn.toolCalls[0]!;
+  assert.throws(() => projectPublicToolReplayStream({ events: packets(input), publicOutput: [visible], publicTurn: { ...turn, toolCalls: [asFunction] } }), FidelityError);
+});
+
 test('public tool stream rejects a detached signature without an exact committed counterpart', () => {
   const corrupted = events().map((entry) => entry.event.type === 'response.provider_replay_state.added'
     ? packet({ ...entry.event, state: { type: 'google.thought_signature', signature: 'other==', encoding: 'base64' } })

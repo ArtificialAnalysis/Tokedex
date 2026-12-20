@@ -122,6 +122,7 @@ import {
   approvedHasOutputTokenDefault,
   approvedProviderHosted,
   approvedCompiledCustomToolLowering,
+  approvedCompiledCustomGrammarRefused,
   createCompiledRoute,
   type CompiledAdapterBinding,
   type CompiledAuthenticationResolver,
@@ -4712,6 +4713,19 @@ function assertRequestBehavior(
   const customBound = effectiveBindings.some((binding) => approved.behaviorContracts.get(binding.behaviorContractId)?.capabilityId === 'tools.custom-roundtrip');
   if (lowersCustom && customBound && CANONICAL_REQUEST_CAPABILITIES['tools.custom-roundtrip']!(request) && !customToolApproximated(group)) {
     throw unsupportedRequestError('The selected encoder requires approved custom tool representation loss');
+  }
+  // A member that can't carry a custom tool's grammar refuses it here, so
+  // routing passes over it before ranking and on fallback, and refuses the
+  // request before dispatch only when no member can. Strict already refuses
+  // every translated custom tool, and a member without custom authority
+  // leaves the refusal to the capability admission below.
+  if (request.fidelity === 'best_effort' && lowersCustom && customBound
+    && approvedCompiledCustomGrammarRefused(member.binding, group.group.operation.operationId)) {
+    const index = request.tools?.findIndex((tool) => tool.type === 'custom' && tool.format != null && tool.format['type'] !== 'text') ?? -1;
+    if (index >= 0) {
+      throw new FidelityError([{ path: `$.tools[${index}].format`, feature: 'custom tool grammar', fidelity: 'unsupported',
+        reason: 'This model receives custom tools as a function taking one string, which cannot carry a grammar.' }], 'request');
+    }
   }
   if (approvedCompiledChatControls(member.binding, group.group.operation.operationId)) {
     // The selected custom projection carries this choice as a named function.

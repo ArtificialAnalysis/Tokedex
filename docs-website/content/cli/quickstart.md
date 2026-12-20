@@ -38,7 +38,11 @@ tdx --version
 
 ## Sign in
 
-Set `TOKEDEX_URL` to your gateway’s address. For `tdx gateway run`, use the address it prints after starting, including the saved port.
+For a first sign-in at a terminal, run `tdx auth login` if your gateway is at `http://localhost:4000`. With no host, explicit profile or saved address, the CLI shows that address before contacting it. It never tries localhost after a failed remote sign-in.
+
+If you use an HTTP proxy, add `localhost` to `NO_PROXY` (or `no_proxy` if set), keeping any existing exclusions. Automatic local sign-in requires a direct connection. To use your configured proxy settings, pass `--host` explicitly.
+
+For another address, set `TOKEDEX_URL` for the command below or set `TOKEDEX_HOST` for the CLI and omit `--host`. For `tdx gateway run`, use the address it prints after starting, including the saved port.
 
 ```bash
 tdx auth login --host "${TOKEDEX_URL:?Set the gateway address}"
@@ -53,7 +57,7 @@ Only enter a code that your own terminal shows you. The code expires in 10 minut
 Opened your browser. Waiting for approval… (Ctrl-C to cancel)
 ```
 
-The page is on the gateway's public URL (`TOKEDEX_PUBLIC_URL`) when it has one, even if `--host` is another address for it, so signing in through your identity provider brings you back to it. The exception is a public URL and `--host` on this machine with different ports, such as a port-forward on another port: the page is then on `--host`, and you sign in there with your email and password.
+With the local default, the CLI opens the sign-in page only at `http://localhost:4000`. With a configured or saved address, the page uses the gateway's public URL (`TOKEDEX_PUBLIC_URL`) when available so your identity provider can return you there. If both addresses are local but use different ports, the CLI keeps the selected port. For single sign-on in that case, pass the trusted public address with `--host`.
 
 In the browser page that opens:
 

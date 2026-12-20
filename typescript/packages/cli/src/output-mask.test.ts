@@ -215,6 +215,14 @@ test('a masker learns once and masks several values, each with its own work budg
   assert.deepEqual([limited.mask({ name: 'visible' }), limited.echoes('visible'), limited.limit, kinds], [maskedValue, true, 'depth', ['depth']]);
 });
 
+test('a masker given a larger node limit masks a reply past the default one', () => {
+  const wide = { rows: Array.from({ length: 100_001 }, () => null) };
+  assert.equal(createMasker(wide).limit, 'nodes');
+  const larger = createMasker(wide, [], { maxNodes: 200_000 });
+  assert.deepEqual([larger.mask({ name: 'visible' }), larger.limit], [{ name: 'visible' }, null]);
+  assert.equal(createMasker({ rows: Array.from({ length: 200_001 }, () => null) }, [], { maxNodes: 200_000 }).limit, 'nodes');
+});
+
 // Invented gateway key ids (26 Crockford base32 characters) and synthetic secrets shaped like real ones.
 const keyIdA = '01JD8X3K9QW8R5T2V7N4M6PABC';
 const keyIdB = '01JD8X3K9QW8R5T2V7N4M6PXYZ';

@@ -256,6 +256,60 @@
         }
       },
       "status": 200
+    },
+    "gemini-helium": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "functionCall": {
+                    "args": {
+                      "paths": [],
+                      "reason": "Successfully executed `printf AA_MATRIX_TOOL_731` once and observed output AA_MATRIX_TOOL_731. No files were created or modified."
+                    },
+                    "id": "call_17971548204594231421",
+                    "name": "finish"
+                  },
+                  "thoughtSignature": "MOCKENC:a11d3d09e1a0f5210"
+                }
+              ],
+              "role": "model"
+            },
+            "finishMessage": "Model generated function call(s).",
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "modelVersion": "gemini-helium",
+        "responseId": "resp_mock_a11d3d09e1a0f521",
+        "usageMetadata": {
+          "candidatesTokenCount": 0,
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "thoughtsTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      },
+      "request_parameters": {
+        "generationConfig": {
+          "maxOutputTokens": 2048
+        }
+      },
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

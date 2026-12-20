@@ -275,13 +275,13 @@ Each model has its own short list of changes on each API. For example, `best_eff
 
 - leave out `prompt_cache_key` for a provider with no such field;
 - leave out a reasoning `summary` that the model cannot return;
-- send a custom tool to an Anthropic model as a function that takes one string.
+- send a [custom tool](#custom-tools) as a function that takes one string.
 
 :::
 
 :::when api=chat
 
-- send a custom tool to an Anthropic model as a function that takes one string;
+- send a [custom tool](#custom-tools) as a function that takes one string;
 - leave out `seed` for a model served on the Responses API, such as OpenAI's models, since Responses has no `seed`.
 
 :::
@@ -298,6 +298,30 @@ When the Router translates a tool, check that your client can read the arguments
 `best_effort` never relaxes a required or named `tool_choice`. The Router skips a model that might answer in text instead of making the call you required, including on fallback. If no model is left, it refuses the request before contacting a provider.
 
 Under `best_effort`, pass [[onFidelityDecision|on_fidelity_decision|on_fidelity_decision]] as the opening sample does and log what it reports, so a dropped field shows in your logs and not only as a different answer.
+
+## Required and named tool choices
+
+A required or named `tool_choice` goes only to a provider whose reviewed facts say it honours that choice exactly, under either policy.
+
+- A provider without that fact is skipped before any call, including on fallback. If no provider remains, the Router refuses the request and names `$.toolChoice`.
+- A custom Chat Completions model has no such fact, so the Router refuses a required or named choice for it.
+- `parallel_tool_calls: false` follows the same rule, except that a provider known to accept it without always honouring it serves it under `best_effort`. The Router sends it unchanged and reports `provider.degradation.tools.parallel_false_unhonoured`.
+
+To check a model, send the choice under `strict`. If the request succeeds, the provider honours it.
+
+:::when api=responses,chat
+
+## Custom tools
+
+A custom tool takes free text instead of JSON arguments. OpenAI's models that have custom tools receive yours unchanged, under either policy. Most other models only have functions, so choose `best_effort` to use custom tools with them. The Router sends a function with one string called `input`, then gives you a custom call with the model's text, name and call ID. Send your result back as you would to OpenAI.
+
+- **Leave out grammars, and check the input yourself.** A function accepts any text, so it cannot enforce a grammar. Most models get your grammar as a description of the input, which they may not follow. Some refuse a grammar before the call. Leave `format` out or set it to `text`.
+- **Ask for `best_effort`.** Some models refuse custom tools if you leave the policy out, and every translated custom tool is refused under `strict`.
+- **Confirm the change.** The fidelity report has a code that ends in `custom_tool_as_string_function`, such as `provider.degradation.openai.custom_tool_as_string_function`. A model that took the tool unchanged reports no such code.
+
+A router skips the models that cannot take your custom tool or its grammar, on the first attempt and on fallback. If none can, it refuses the request before it calls a provider.
+
+:::
 
 ## Web search
 

@@ -490,10 +490,11 @@ _RESPONSES_CONTROL_CONTRACTS = frozenset(
 
 
 def _holds_classified_controls(operation: Json) -> bool:
-    """A Chat route holds callers' classified controls to its bindings, and so does a Responses
-    route that binds one."""
-    return operation["providerDialectId"] == CHAT or (
-        operation["providerDialectId"] == RESPONSES
+    """Whether a route holds callers' classified controls to its reviewed bindings: every Chat
+    Completions route, and a Responses route that binds one of them."""
+    dialect = operation["providerDialectId"]
+    return dialect == CHAT or (
+        dialect == RESPONSES
         and any(
             binding["behaviorContractId"] in _RESPONSES_CONTROL_CONTRACTS
             for binding in operation.get("effectiveBehaviorBindings", [])
@@ -559,23 +560,6 @@ def _control_shortfalls(
             ):
                 shortfalls.append("domain-mismatch")
     return list(dict.fromkeys(shortfalls))
-
-
-def _honours_exactly(operation: Json, capability: str, contracts: Json, domains: Json) -> bool:
-    """Whether a member's own binding of a classified Chat control admits honouring it exactly."""
-    for binding in operation.get("effectiveBehaviorBindings", []):
-        contract = contracts.get(binding["behaviorContractId"])
-        if contract is None or contract["capabilityId"] != capability:
-            continue
-        for parameter in binding.get("parameterBindings", []):
-            domain: Json = (domains.get(parameter["parameterDomainId"]) or Json()).get(
-                "domain"
-            ) or Json()
-            if parameter.get("parameterId") == "control.honoring" and "EXACT" in domain.get(
-                "values", []
-            ):
-                return True
-    return False
 
 
 def _admits_default_summary(operation: Json, summary: str, domains: Json) -> bool:
@@ -1883,6 +1867,11 @@ class CompiledEngine:
             and operation["requestContractId"] != "google.generate-content.request.v2"
         ):
             return result
+        return self._bind_custom_reasoning(
+            native, identifier, self._hosted_adapter_ceiling(template, operation), projections
+        )
+
+    def _hosted_adapter_ceiling(self, template: Json, operation: Json) -> list[Json]:
         manifest = next(
             entry
             for entry in self.registries["adapter"]["manifests"]
@@ -1895,9 +1884,32 @@ class CompiledEngine:
             if entry["operationId"] == operation["operationId"]
             and operation["nativeOperationId"] in entry["nativeOperationIds"]
         )
-        return self._bind_custom_reasoning(
-            native, identifier, adapter["behaviorCeiling"], projections
-        )
+        return adapter["behaviorCeiling"]
+
+    def _bind_hosted_custom_tools(
+        self, template: Json, operation: Json, projections: dict[str, Json]
+    ) -> dict[str | None, list[Json]]:
+        """The adapter's custom tool bindings, then those each client API's projection carries."""
+        contracts = {
+            entry["behaviorContractId"]: entry
+            for entry in self.registries["behaviorContract"]["behaviorContracts"]
+            if entry["capabilityId"] == "tools.custom-roundtrip"
+        }
+        bound: list[Json] = [
+            {"behaviorContractId": binding["behaviorContractId"], "parameterBindings": []}
+            for binding in self._hosted_adapter_ceiling(template, operation)
+            if binding["behaviorContractId"] in contracts
+        ]
+        for binding in bound:
+            identifier = binding["behaviorContractId"]
+            self._behaviors[identifier] = contracts[identifier]
+        result: dict[str | None, list[Json]] = {None: bound}
+        for dialect, projection in projections.items():
+            carried = {entry["behaviorContractId"] for entry in projection["behaviorCeiling"]}
+            result[dialect] = [
+                binding for binding in bound if binding["behaviorContractId"] in carried
+            ]
+        return result
 
     def _bind_custom_reasoning(
         self, native: str, identifier: str, bindings: list[Json], projections: dict[str, Json]
@@ -1908,13 +1920,6 @@ class CompiledEngine:
             entry["behaviorContractId"]: entry for entry in registry["behaviorContracts"]
         }
         domains = {entry["parameterDomainId"]: entry for entry in registry["parameterDomains"]}
-        projections_for_reasoning = dict(projections)
-        if native == RESPONSES and CHAT in projections:
-            # This reviewed Chat projection can express Responses effort. Keep every other
-            # binding and fidelity decision on the default Chat projection.
-            projections_for_reasoning[CHAT] = self._installed_projection(
-                "gateway.openai-chat.custom.v5", "5.0.0"
-            )
         result: dict[str | None, list[Json]] = {None: [], **{key: [] for key in projections}}
         for binding in bindings:
             contract_id = binding["behaviorContractId"]
@@ -1936,7 +1941,7 @@ class CompiledEngine:
                     projected = next(
                         (
                             entry
-                            for entry in projections_for_reasoning[dialect]["behaviorCeiling"]
+                            for entry in projections[dialect]["behaviorCeiling"]
                             if entry["behaviorContractId"] == contract_id
                         ),
                         None,
@@ -2117,6 +2122,7 @@ class CompiledEngine:
             if client_dialect is not None
             else self._bind_hosted_reasoning(template, template_operation, identifier, projections)
         )
+        custom_tools = self._bind_hosted_custom_tools(template, template_operation, projections)
         inputs = {"image": "input.image", "file": "input.file"}
         # The declared inputs as the behaviors request analysis reads them, unparameterized.
         declared = {inputs[value] for value in declared_inputs}
@@ -2151,7 +2157,11 @@ class CompiledEngine:
             },
             "continuationPolicyId": "canonical-history",
             "continuationDomainId": identifier,
-            "effectiveBehaviorBindings": [*input_bindings, *reasoning[None]],
+            "effectiveBehaviorBindings": [
+                *input_bindings,
+                *reasoning[None],
+                *custom_tools[None],
+            ],
             **_provider_hosted_admission(shared),
         }
         deployment: Json = {
@@ -2221,7 +2231,11 @@ class CompiledEngine:
                     if key != "reviewedDegradationApprovals"
                 },
                 "clientDialectId": dialect,
-                "effectiveBehaviorBindings": [*input_bindings, *reasoning[dialect]],
+                "effectiveBehaviorBindings": [
+                    *input_bindings,
+                    *reasoning[dialect],
+                    *custom_tools[dialect],
+                ],
                 "fidelityAdmission": fidelity,
                 **({"reviewedDegradationApprovals": approvals} if approvals else {}),
             }
@@ -2240,6 +2254,7 @@ class CompiledEngine:
                         "conversation.history",
                         "streaming.lifecycle",
                         "tools.function-roundtrip",
+                        *(["tools.custom-roundtrip"] if custom_tools[dialect] else []),
                         *(inputs[value] for value in declared_inputs),
                     ],
                     "discovery": {"listed": listed},
@@ -3574,32 +3589,12 @@ class CompiledEngine:
                     code="reasoning-control-unsupported",
                 )
             )
-        if not deployment.get("_custom") and _holds_classified_controls(deployment["operation"]):
+        if _holds_classified_controls(deployment["operation"]):
             control_issues, control_losses = self._classified_controls(
                 request, deployment, group, own, policy
             )
             issues.extend(control_issues)
             losses.extend(control_losses)
-        # A control the Group binds EXACT is served only by a member that honours it exactly; a
-        # member that would honour it only lossily is passed over for that control.
-        elif not deployment.get("_custom"):
-            exact = _exact_control_features(
-                group["operation"].get("effectiveBehaviorBindings", []),
-                self._behaviors,
-                self._domains,
-            )
-            for capability, (feature, path) in _requested_chat_controls(request).items():
-                if feature in exact and not _honours_exactly(
-                    deployment["operation"], capability, self._behaviors, self._domains
-                ):
-                    issues.append(
-                        FidelityIssue(
-                            path=path,
-                            feature=capability,
-                            code=capability.replace(".", "-") + "-unsupported",
-                            reason="the Group honours this control exactly; this member cannot",
-                        )
-                    )
         if issues:
             raise namespaces.caller_position(FidelityError(issues, "request"), request.get("tools"))
         if group["clientDialectId"] == RESPONSES:

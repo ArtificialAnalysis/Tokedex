@@ -304,56 +304,6 @@
       },
       "status": 200
     },
-    "accounts/fireworks/models/inkling-2-small": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "tool_calls",
-            "index": 0,
-            "logprobs": null,
-            "message": {
-              "content": null,
-              "reasoning_content": "The user wants me to run a specific command and then reply. Need be careful with shell security? Command is printf AA_MATRIX_TOOL_731, benign. Use bash tool exactly once. Then final with AA_MATRIX_TOOL_731 and statement that 97 is prime. Need actually verify 97 prime? It is prime. But user asks reply with statement that 97 is prime. We can run maybe only printf exactly once; cannot use shell again. We know 97 prime (not divisible by 2,3,5,7; sqrt ~9.85; 97 mod 7 = 6, mod 3=1, mod2=1; also mod 7 done). Need use shell exactly once.",
-              "refusal": null,
-              "role": "assistant",
-              "tool_calls": [
-                {
-                  "function": {
-                    "arguments": "{\"command\":\"printf AA_MATRIX_TOOL_731\",\"description\":\"Print requested marker once\",\"initial_wait\":30,\"mode\":\"sync\"}",
-                    "name": "bash"
-                  },
-                  "id": "call_mock_278906b7358da237_0_0",
-                  "type": "function"
-                }
-              ]
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_278906b7358da237",
-        "model": "accounts/fireworks/models/inkling-2-small",
-        "object": "chat.completion",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "accepted_prediction_tokens": null,
-            "audio_tokens": null,
-            "reasoning_tokens": 0,
-            "rejected_prediction_tokens": null
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "audio_tokens": null,
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {
-        "reasoning_effort": "medium"
-      },
-      "status": 200
-    },
     "accounts/fireworks/models/kimi-k3": {
       "body": {
         "choices": [

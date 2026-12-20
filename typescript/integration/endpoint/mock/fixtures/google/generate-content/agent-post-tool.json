@@ -244,6 +244,61 @@
         }
       },
       "status": 200
+    },
+    "gemini-helium": {
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "AA_MATRIX_TOOL_731\n\n97 is prime."
+                },
+                {
+                  "text": "",
+                  "thoughtSignature": "MOCKENC:889fbc03c0ba18870"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "modelVersion": "gemini-helium",
+        "responseId": "resp_mock_889fbc03c0ba1887",
+        "usageMetadata": {
+          "cacheTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 11639
+            }
+          ],
+          "cachedContentTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "promptTokenCount": 0,
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 0
+            }
+          ],
+          "serviceTier": "standard",
+          "thoughtsTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      },
+      "request_parameters": {
+        "generationConfig": {
+          "maxOutputTokens": 4096
+        }
+      },
+      "status": 200
     }
   },
   "schema": "aa-router.endpoint-mock/v2",

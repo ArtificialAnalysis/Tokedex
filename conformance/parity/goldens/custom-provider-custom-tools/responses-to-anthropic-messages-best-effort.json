@@ -1,0 +1,112 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-provider-custom-tools/responses-to-anthropic-messages-best-effort",
+  "exchanges": [],
+  "upstream": [
+    {
+      "method": "POST",
+      "url": "https://api.minimax.io/anthropic/v1/messages",
+      "body": {
+        "model": "fixture-unlisted-upstream",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 127,
+        "tools": [
+          {
+            "name": "lookup",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "input": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "input"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "stream": false
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "headerNames": [
+        "anthropic-version",
+        "content-type",
+        "x-api-key"
+      ]
+    }
+  ],
+  "outcome": {
+    "accepted": true,
+    "result": {
+      "completed_at": "$clock",
+      "created_at": "$clock",
+      "id": "$identity-0",
+      "model": "fixture-provider-anthropic-messages",
+      "object": "response",
+      "output": [
+        {
+          "call_id": "call_fixture",
+          "id": "$identity-1",
+          "input": "text",
+          "name": "lookup",
+          "status": "completed",
+          "type": "custom_tool_call"
+        }
+      ],
+      "status": "completed",
+      "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+      },
+      "x-tokedex-fidelity-v1": {
+        "degradations": [
+          {
+            "action": "approximate",
+            "code": "provider.degradation.anthropic.custom_tool_as_string_function",
+            "feature": "custom tool",
+            "path": "$.tools",
+            "reason": "The target has no custom tool, so supported unconstrained or text custom tools use a function tool with one string input; this adaptation does not support custom grammars.",
+            "source": "custom tool",
+            "target": "string_input_function_tool"
+          }
+        ],
+        "fidelity": "lossy_transform",
+        "issues": [
+          {
+            "code": "provider.max_output_tokens.provider_default",
+            "feature": "maximum output tokens",
+            "fidelity": "native",
+            "path": "$.maxOutputTokens",
+            "providerProfileId": "anthropic:messages",
+            "reason": "the request states no maximum and the Anthropic wire requires one, so the selected model's reviewed ceiling is sent"
+          }
+        ],
+        "policy": "best_effort",
+        "providerProfileId": "anthropic:messages"
+      }
+    }
+  },
+  "caseDigest": "baec14d2b643f8beb35c84cbcf9562d9df713df11664281496b543ae03bf36a1"
+}

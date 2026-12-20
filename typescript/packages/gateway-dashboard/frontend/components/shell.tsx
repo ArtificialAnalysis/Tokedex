@@ -498,7 +498,7 @@ function MasterKeyShell({
           </>
         }
       >
-        <CatalogueReportBanner />
+        {!masterKeyRejected && <CatalogueReportBanner />}
         {children}
       </Frame>
     </Gateway.Provider>

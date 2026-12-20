@@ -126,7 +126,6 @@ function googleCodec(): CompiledPublicCodec {
 export function openAiChatDialectBinding(): DialectBinding {
   return Object.freeze({ clientDialectId: 'openai.chat-completions', projectionContractId: 'gateway.openai-chat.v5', projectionContractVersion: '5.0.0', trustedProjectionImplementationId: 'projection.gateway.openai-chat.v5', trustedProjectionImplementationVersion: '5.0.0', projectionVariants: Object.freeze([
     Object.freeze({ projectionContractId: 'gateway.openai-chat.strict.v5', projectionContractVersion: '5.0.0', trustedProjectionImplementationId: 'projection.gateway.openai-chat.strict.v5', trustedProjectionImplementationVersion: '5.0.0' }),
-    Object.freeze({ projectionContractId: 'gateway.openai-chat.custom.v5', projectionContractVersion: '5.0.0', trustedProjectionImplementationId: 'projection.gateway.openai-chat.custom.v5', trustedProjectionImplementationVersion: '5.0.0' }),
   ]), method: 'POST', path: '/v1/chat/completions', codec: Object.freeze(chatCodec()) });
 }
 

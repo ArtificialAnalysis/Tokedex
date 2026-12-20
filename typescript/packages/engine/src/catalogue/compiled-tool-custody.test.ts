@@ -15,6 +15,7 @@ import {
 import { decodeResponsesResponse, OPENAI_RESPONSES_PROFILE } from '@tokedex/codecs/responses';
 import { MAX_RESPONSE_CONTINUATION_RECORD_BYTES, PublicToolTurnTooLargeError, createInMemoryResponseContinuationStore } from '../continuation/response-store.js';
 import { publicToolCallId } from '../continuation/public-tool-replay.js';
+import { projectPublicToolResult } from '../continuation/public-tool-stream.js';
 import { beginCompiledToolCustody, compiledToolCustodyLossPoint, compiledToolCustodyRestored, requiresCompiledToolCustody, supportsCompiledToolCustody } from './compiled-tool-custody.js';
 import { CompiledFidelityRefusal, CompiledGroupError, type CompiledPublicGroup, type CompiledServingReceipt } from './compiled-groups.js';
 
@@ -344,11 +345,10 @@ test('a strict unrestorable echo names only the calls under a public handle, nev
   );
 });
 
-// Only function calls ever receive a public handle, so the named refusal
-// above never has another tool call kind to name.
+// Messages has no custom tool, so a custom call has no public shape there.
 test('custody never hands a public handle to a non-function tool call', async () => {
   now = 25_560;
-  const custody = await beginCompiledToolCustody(options(undefined, undefined, request, signatureGroup));
+  const custody = await beginCompiledToolCustody(options(undefined, undefined, request, messagesGroup));
   const custom = result();
   const response = custom.responses[0]!;
   const withCustomCall = {
@@ -364,6 +364,47 @@ test('custody never hands a public handle to a non-function tool call', async ()
   await assert.rejects(
     custody.finalize({ result: withCustomCall, servingReceipt: receipt }),
     (error: unknown) => error instanceof CompiledGroupError && /non-function tool call/u.test(error.message),
+  );
+});
+
+test('custody restores a Chat custom tool call beside a function call and refuses a rewritten input', async () => {
+  now = 25_700;
+  const publicToolStore = createInMemoryResponseContinuationStore({ now: () => now });
+  const nativeContinuationStore = createInMemoryContinuationLeaseStore({ now: () => now });
+  const custody = await beginCompiledToolCustody(options(publicToolStore, nativeContinuationStore));
+  await lease(nativeContinuationStore, 'native-call-1');
+  await lease(nativeContinuationStore, 'native-custom-1');
+  // Input that happens to be JSON is still compared as text.
+  const input = '{"b": 1, "a": 2}\n';
+  const base = result();
+  const response = base.responses[0]!;
+  const custom = { type: 'custom_tool_call', id: 'custom-item', status: 'completed', assistantMessageId: 'native-assistant-1',
+    callId: 'native-custom-1', callIdSource: 'provider', name: 'apply_patch', input } as const;
+  const finalized = await custody.finalize({ result: { ...base, responses: [{ ...response, output: [...response.output, custom] }] }, servingReceipt: receipt });
+  const publicResponse = projectPublicToolResult(finalized).responses[0]!;
+  const [functionId, customId] = finalized.publicTurn!.toolCalls.map(({ publicCallId }) => publicCallId);
+  assert.deepEqual(publicResponse.output[2], { ...custom, callId: customId });
+  assert.deepEqual(finalized.publicOutput[2], { type: 'custom_tool_call', assistantMessageId: finalized.publicTurn!.assistantMessageId,
+    callId: customId, callIdSource: 'provider', name: 'apply_patch', input });
+
+  const results: readonly InputItem[] = [
+    { type: 'function_call_output', callId: functionId!, output: 'sunny' },
+    { type: 'custom_tool_call_output', callId: customId!, output: 'patched' },
+  ];
+  const echo: CanonicalResponseRequest = { ...request, input: [...inputItems(request), ...finalized.publicOutput, ...results] };
+  assert.equal(requiresCompiledToolCustody(echo), true);
+  const next = await beginCompiledToolCustody(options(publicToolStore, nativeContinuationStore, echo));
+  assert.equal(compiledToolCustodyRestored(next), true);
+  assert.deepEqual(inputItems(next.request).slice(-3), [
+    custom,
+    { type: 'function_call_output', callId: 'native-call-1', output: 'sunny' },
+    { type: 'custom_tool_call_output', callId: 'native-custom-1', output: 'patched' },
+  ]);
+
+  const rewritten = finalized.publicOutput.map((item) => item.type === 'custom_tool_call' ? { ...item, input: '{"a": 2, "b": 1}\n' } : item);
+  await assert.rejects(
+    beginCompiledToolCustody(options(publicToolStore, nativeContinuationStore, { ...request, input: [...inputItems(request), ...rewritten, ...results] })),
+    CompiledGroupError,
   );
 });
 

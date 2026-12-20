@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "custom-forced-tool-choice/provider-hosted-automatic-choice-best-effort-create",
+  "source": "custom Chat models refuse a forced tool choice before any upstream dispatch across all three SDKs > provider-hosted automatic choice best_effort create",
+  "authority": "differential-custom-forced-tool-choice",
+  "reference": "typescript",
+  "credentials": {
+    "AGNES_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR",
+    "customModels": [
+      {
+        "model": "fixture-custom",
+        "baseUrl": "https://custom.example.test/prefix/v1/",
+        "protocol": "openai.chat-completions",
+        "upstreamModel": "fixture-upstream",
+        "apiKey": "obvious-fixture-key"
+      },
+      {
+        "model": "fixture-provider-chat",
+        "provider": "agnes-ng",
+        "upstreamModel": "fixture-unlisted-upstream",
+        "protocol": "openai.chat-completions"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "fixture-provider-chat",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call lookup."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        ],
+        "tool_choice": "auto"
+      },
+      "headers": {
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort"
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "upstream-fixture",
+        "created": 1,
+        "model": "fixture-upstream",
+        "object": "chat.completion",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "fixture reply"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 3,
+          "completion_tokens": 2,
+          "total_tokens": 5
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded"
+  ]
+}

@@ -124,18 +124,43 @@ export async function browserLogin(parsed: ParsedCommand, env: Environment, stre
   // Checked after the dry run, which reads no environment bearer, as token login's does.
   if (env.TOKEDEX_TOKEN !== undefined) throw tokenSupplied();
   const saved = readProfile(env, profile.profile);
-  const host = requested ?? (saved === undefined ? undefined : { origin: canonicalOrigin(saved.origin), hostSource: 'profile' });
+  const localDefault = process.stderr.isTTY && profile.profileSource === 'default'
+    ? { origin: 'http://localhost:4000', hostSource: 'default' } : undefined;
+  const host = requested ?? (saved === undefined ? localDefault : { origin: canonicalOrigin(saved.origin), hostSource: 'profile' });
   if (host === undefined) throw usageError('Browser sign-in needs the gateway address.', `Pass --host https://<your-gateway> or set TOKEDEX_HOST, for example: ${commandName} auth login --host https://gateway.example.com`);
 
   // The secret never leaves this process except to the gateway, which keeps a digest.
   const secret = randomBytes(32).toString('base64url');
-  const started = await publicJson(host.origin, '/control/v1/cli-sign-in/start', { method: 'POST', body: { secret, name, expiresIn }, mutating: false });
+  if (host === localDefault) {
+    streams.stderr(`Signing in to ${host.origin}\n`);
+    // Accept explicit local exclusions only. Leave general proxy matching to Undici.
+    const proxy = process.env.http_proxy ?? process.env.HTTP_PROXY;
+    const exclusions = process.env.no_proxy ?? process.env.NO_PROXY ?? '';
+    if (proxy && exclusions !== '*' && !exclusions.split(/[,\s]+/u).some((entry) => /^(?:\*?\.)?localhost(?::4000)?$/iu.test(entry))) {
+      throw usageError('Automatic localhost sign-in requires a direct connection.',
+        'Add localhost to NO_PROXY (or no_proxy if set), keeping existing exclusions, or pass --host explicitly.');
+    }
+  }
+  let started: unknown;
+  try {
+    started = await publicJson(host, '/control/v1/cli-sign-in/start', { method: 'POST', body: { secret, name, expiresIn }, mutating: false });
+  } catch (error) {
+    if (host !== localDefault || !(error instanceof CliError)) throw error;
+    if (error.code === 'GATEWAY_UNAVAILABLE' || error.code === 'INVALID_RESPONSE') {
+      throw new CliError(error.exitCode, error.code, `${host.origin} responded but could not start browser sign-in.`, error.fix);
+    }
+    if (error.code !== 'TRANSPORT_FAILED' && error.code !== 'REQUEST_TIMEOUT') throw error;
+    const hint = error.code === 'REQUEST_TIMEOUT' ? `Sign-in at ${host.origin} timed out.` : `Could not reach ${host.origin}.`;
+    throw new CliError(error.exitCode, error.code, hint,
+      `Start the local gateway or check its port. For a remote gateway, set TOKEDEX_HOST or run ${commandName} auth login --host https://gateway.example.com.`);
+  }
   const named = record(started) ? namedPage(started.verificationUri, '/cli-sign-in') : undefined;
   if (!record(started) || started.object !== 'cli_sign_in_start' || typeof started.userCode !== 'string' || !/^[A-Z]{4}-[A-Z]{4}$/u.test(started.userCode)
     || named === undefined || typeof started.expiresIn !== 'number' || !Number.isInteger(started.expiresIn) || started.expiresIn < 1
     || typeof started.interval !== 'number' || !Number.isInteger(started.interval) || started.interval < 1 || started.interval > 60) throw invalidResponse();
   const userCode = started.userCode;
-  const url = pageToOpen(named, host.origin);
+  // An unsolicited local listener cannot choose a different browser origin.
+  const url = host === localDefault ? `${host.origin}/cli-sign-in` : pageToOpen(named, host.origin);
   // Timed on this machine's clock from the relative expiry: the gateway's may differ.
   const deadline = Date.now() + Math.min(WAIT_LIMIT_MS, started.expiresIn * 1000);
   showCode(streams, url, userCode, deadline);
@@ -149,7 +174,7 @@ export async function browserLogin(parsed: ParsedCommand, env: Environment, stre
     await delay(started.interval * 1000);
     let reply: unknown;
     try {
-      reply = await publicJson(host.origin, '/control/v1/cli-sign-in/redeem', { method: 'POST', body: { userCode, secret }, mutating: true, timeoutMs: 10_000 });
+      reply = await publicJson(host, '/control/v1/cli-sign-in/redeem', { method: 'POST', body: { userCode, secret }, mutating: true, timeoutMs: 10_000 });
     } catch (error) {
       if (!(error instanceof CliError)) throw error;
       if (error.code === 'CHANGE_APPLIED_RESPONSE_INVALID') throw unconfirmedDelivery();

@@ -106,9 +106,9 @@ function streamCancellationAuthority(scope: 'verified' | 'speed-only' | 'other-o
     }),
     modelMetadata: scope === 'no-speed' ? metadata : sealArtifact('model-metadata.v3', { ...metadataBody, models: metadata.models.map((entry) => entry.modelId !== deployment.modelId ? entry : {
       ...entry, variants: [
-        ...entry.variants.map((variant) => ({ ...variant, medianAnswerOutputTokensPerSecond: 200 })),
+        ...entry.variants.map((variant) => ({ ...variant, outputTokensPerSecond: 200 })),
         ...(mixed ? [{ ...entry.variants[0]!, variantId: secondVariant.variantId,
-          ...(scope === 'mixed-speeds' ? { medianAnswerOutputTokensPerSecond: 300 } : {}) }] : []),
+          ...(scope === 'mixed-speeds' ? { outputTokensPerSecond: 300 } : {}) }] : []),
       ].sort((left, right) => left.variantId < right.variantId ? -1 : left.variantId > right.variantId ? 1 : 0),
     }) }),
   });
@@ -181,16 +181,16 @@ describe('metering', () => {
       assert.equal(effective.operations.find((operation) => operation.operationId === operationId)?.streamCancellation, undefined);
     });
 
-  it('uses the highest reachable median only when all reachable variants have measurements', () => {
+  it('uses the highest reachable output speed only when all reachable variants have measurements', () => {
     const measured = streamCancellationAuthority('mixed-speeds').effective;
-    assert.equal(measured.medianAnswerOutputTokensPerSecond, 300);
+    assert.equal(measured.outputTokensPerSecond, 300);
     const incomplete = streamCancellationAuthority('missing-variant-speed').effective;
-    assert.equal(incomplete.medianAnswerOutputTokensPerSecond, undefined);
+    assert.equal(incomplete.outputTokensPerSecond, undefined);
   });
 
   it.each(['verified', 'sealed-credential', 'no-speed', 'speed-only'] as const)('settles a cancelled stream with %s cancellation inputs', async (scope) => {
     const { installed, effective, operationId } = streamCancellationAuthority(scope === 'sealed-credential' ? 'verified' : scope);
-    assert.equal(effective.medianAnswerOutputTokensPerSecond, scope === 'no-speed' ? undefined : 200);
+    assert.equal(effective.outputTokensPerSecond, scope === 'no-speed' ? undefined : 200);
     assert.equal(effective.operations.find((operation) => operation.operationId === operationId)?.streamCancellation?.stopBoundMs,
       scope === 'speed-only' ? undefined : 750);
     const credentialName = effective.credentialResolverRef.reference;
@@ -225,8 +225,8 @@ describe('metering', () => {
     assert.equal(signedKey, scope === 'sealed-credential' ? 'synthetic-sealed' : 'synthetic-ambient');
     const [settled] = await harness.settlements();
     assert.deepEqual([settled?.kind, settled?.pricing], ['attempt', 'estimated']);
-    // Twelve relayed bytes and 1.75 seconds at three times the 200 tok/s median.
-    assert.equal(settled?.usage?.outputTokens, scope === 'verified' ? 1_062 : 4_096);
+    // Twelve relayed bytes and 1.75 seconds at four times the 200 tok/s output speed.
+    assert.equal(settled?.usage?.outputTokens, scope === 'verified' ? 1_412 : 4_096);
     assert.equal(settled?.costNanoUsd, usd((settled!.usage!.inputTokens ?? 0) + (settled!.usage!.outputTokens ?? 0)));
     assert.equal(harness.gate.inFlight(), 0);
   });

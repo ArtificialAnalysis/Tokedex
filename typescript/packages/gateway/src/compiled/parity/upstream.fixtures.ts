@@ -75,10 +75,9 @@ export function nativeFixture(cell: { readonly dialect: string; readonly upstrea
 const namedFrame = (event: any, named = false): string => `${named ? `event: ${event.type}\n` : ''}data: ${JSON.stringify(event)}\n\n`;
 
 /** Native tool responses use the same call identity and arguments on every upstream dialect. */
-export function nativeToolFixture(cell: { readonly dialect: string; readonly upstreamModelId: string }, streaming: boolean): any {
+export function nativeToolFixture(cell: { readonly dialect: string; readonly upstreamModelId: string }, streaming: boolean, args = '{"key":"value"}'): any {
   const fixture = nativeFixture(cell, false);
   const body = fixture.json;
-  const args = '{"key":"value"}';
   if (cell.dialect === 'openai.responses') {
     const item = { type: 'function_call', id: 'fc_fixture', call_id: 'call_fixture', name: 'lookup', arguments: args, status: 'completed' };
     body.output = [item];

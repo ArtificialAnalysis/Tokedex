@@ -41,8 +41,9 @@ function harness(inputEstimate = 10, outputBound = 5, prices: Pricer = pricer) {
 
 const base = { providerName: 'openai', model: 'gpt-test', attempt: 0, routeIndex: 0, requestId: 'core-1', at: '2026-09-29T00:00:00.000Z' } as const;
 const route = { provider: { name: 'openai' }, model: 'gpt-test', deploymentId: 'dep-1' };
-const testCutPolicy = { medianAnswerOutputTokensPerSecond: 200, stopBoundMs: 750, relayLagBoundMs: 0 };
-const unseen = (from: number, cutAt: number) => Math.ceil(600 * (cutAt - from + 750) / 1_000);
+const testCutPolicy = { outputTokensPerSecond: 200, stopBoundMs: 750, relayLagBoundMs: 0 };
+// Four times testCutPolicy's 200 tok/s over the unseen window and its 750 ms stop bound.
+const unseen = (from: number, cutAt: number) => Math.ceil(800 * (cutAt - from + 750) / 1_000);
 
 function chat(observer: LifecycleObserver<RouterLifecycleEvent>, events: readonly Record<string, unknown>[]): void {
   for (const event of events) observer({ ...base, ...event } as unknown as RouterLifecycleEvent);
@@ -804,7 +805,7 @@ describe('the spend meter: a stream cut before its usage', () => {
     // A reasoning model cancelled before anything streamed uses the whole window.
     const minimax = streamHarness({ reasoningEnabled: () => true });
     minimax.cut(4_700);
-    assert.deepEqual(minimax.charged(), [['estimated', 3_270]]);
+    assert.deepEqual(minimax.charged(), [['estimated', 4_360]]);
     // Some reasoning streamed as text, and more came only as a summary or a redacted block: still timed from the dispatch.
     for (const hiddenPart of [responses({ type: 'response.reasoning_summary_text.delta', delta: 'sum' }),
       responses({ type: 'response.provider_replay_state.added', outputIndex: 1, itemId: 'rs_2', state: { type: 'anthropic.redacted_thinking', data: 'opaque' } })]) {
@@ -823,6 +824,14 @@ describe('the spend meter: a stream cut before its usage', () => {
     assert.deepEqual(signed.charged(), [['estimated', 4 + unseen(1_000, 4_700)]]);
   });
 
+  it('charges the unseen window at four times the AA output speed of the model', () => {
+    const s = streamHarness({ streamCutPolicyFor: () => ({ outputTokensPerSecond: 50, stopBoundMs: 0, relayLagBoundMs: 0 }) });
+    s.at(1_000, [{ stage: 'chunk', delta: { text: 'abc' } }]);
+    s.cut(2_000);
+    // Three relayed bytes, then one unseen second at 4 × 50 tok/s.
+    assert.deepEqual(s.charged(), [['estimated', 3 + 200]]);
+  });
+
   it('times a deployment that does not reason from its last relayed output, or its dispatch before any', () => {
     const quiet = streamHarness();
     quiet.cut(4_700);
@@ -834,7 +843,7 @@ describe('the spend meter: a stream cut before its usage', () => {
   });
 
   it('uses dispatch under unknown buffering and subtracts a reviewed relay lag when available', () => {
-    for (const [policy, anchor] of [[{ medianAnswerOutputTokensPerSecond: 200, stopBoundMs: 750 }, 0],
+    for (const [policy, anchor] of [[{ outputTokensPerSecond: 200, stopBoundMs: 750 }, 0],
       [{ ...testCutPolicy, relayLagBoundMs: 800 }, 1_200]] as const) {
       const s = streamHarness({ streamCutPolicyFor: () => policy });
       s.at(2_000, [{ stage: 'chunk', delta: { text: 'abc' } }]);
@@ -1085,7 +1094,7 @@ describe('the spend meter: a cut stream, through the real decoders', () => {
     s.messages(0, [messageStart]);
     s.messages(1_000, [{ type: 'message_delta', delta: { stop_reason: 'pause_turn', stop_sequence: null }, usage: { output_tokens: 0 } }]);
     s.cut(1_000);
-    assert.deepEqual(s.settled.map((entry) => [entry.pricing, entry.usage]), [['estimated', { inputTokens: 7, outputTokens: 1_050 }]]);
+    assert.deepEqual(s.settled.map((entry) => [entry.pricing, entry.usage]), [['estimated', { inputTokens: 7, outputTokens: unseen(0, 1_000) }]]);
   });
 
   it('estimates an empty Anthropic turn cut after a nonterminal usage update', () => {

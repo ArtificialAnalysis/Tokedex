@@ -118,6 +118,46 @@ test('Docker selection rejects remote or malformed endpoints before run and pins
   assert.deepEqual(JSON.parse(readFileSync(launched, 'utf8')), ['unix:///missing', null, null]);
 });
 
+test('Docker launch failure checks only the fixed container name and keeps diagnostics private', () => {
+  const { home, call } = fixture();
+  writeFileSync(join(home, 'docker'), `#!${process.execPath}
+    const fs = require('node:fs');
+    const args = process.argv.slice(2);
+    fs.appendFileSync('calls', args[0] + ' ');
+    if (args[0] === 'context') {
+      console.log('unix:///synthetic/socket');
+      process.exit(0);
+    }
+    if (process.env.DOCKER_HOST !== 'unix:///synthetic/socket' || process.env.TOKEDEX_TOKEN) process.exit(1);
+    if (args[0] === 'run') {
+      console.error('synthetic private run diagnostic');
+      process.exit(125);
+    }
+    require('node:assert/strict').deepEqual(args, ['container', 'inspect', '--format', '{{.State.Status}}', 'tokedex-gateway']);
+    console.log(fs.readFileSync('state', 'utf8'));
+  `, { mode: 0o700 });
+  for (const state of ['exited', 'running', 'exited\nsynthetic private inspect output']) {
+    writeFileSync(join(home, 'state'), state);
+    writeFileSync(join(home, 'calls'), '');
+    const result = call('--docker');
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.doesNotMatch(result.stderr, /synthetic|unix:|private/u);
+    const { hint, fix } = JSON.parse(result.stderr).error;
+    assert.deepEqual(JSON.parse(result.stderr), { error: { code: 'DOCKER_UNAVAILABLE', hint, fix } });
+    if (state === 'exited') {
+      assert.match(hint, /stopped container.*tokedex-gateway/u);
+      assert.match(fix, /docker rename tokedex-gateway .*tokedex-gateway-data/u);
+    } else if (state === 'running') {
+      assert.match(hint, /running container.*tokedex-gateway/u);
+      assert.doesNotMatch(fix, /rename/u);
+    } else {
+      assert.match(fix, /docker info/u);
+    }
+    assert.equal(readFileSync(join(home, 'calls'), 'utf8'), 'context run container ');
+  }
+});
+
 test('unavailable Docker names the Node alternative without a sign-in URL or implicit fallback', () => {
   const { home, call } = fixture();
   writeFileSync(join(home, 'docker'), '#!/bin/sh\nexit 125\n', { mode: 0o700 });

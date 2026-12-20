@@ -13,6 +13,8 @@ import { createCompiledGatewayApp, keyAdmitsModel, keyDiscoveryScope, trackClose
 const CUSTOM_ENDPOINTS = 'Custom endpoints';
 
 export interface CompiledGatewayController extends GatewayController {
+  /** Components reporting reduced service on this replica's readiness probe. */
+  degraded(): readonly string[];
   /** Close the live gateway's operator egress and wait for every gateway it replaced to finish closing. */
   close(): Promise<void>;
 }
@@ -73,6 +75,7 @@ export function createCompiledGatewayController(
 
   return {
     state: () => current,
+    degraded: () => currentApp.runtime.degraded(),
     prepare,
     activate,
     apply(next) {

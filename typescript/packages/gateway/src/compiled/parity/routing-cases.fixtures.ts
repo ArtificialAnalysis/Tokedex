@@ -163,6 +163,41 @@ function routingCases(): RoutingCases {
       success(alternateOf(chatOther))],
   }, false, [otherCustodian]);
 
+  // A forced tool choice passes over a member with no reviewed authority for it, before any call, to one that honours it exactly.
+  const choiceContracts = new Map<string, any>(registries.behaviorContract.behaviorContracts.map((row: any) => [row.behaviorContractId, row]));
+  const choiceDomains = new Map<string, any>(registries.behaviorContract.parameterDomains.map((row: any) => [row.parameterDomainId, row]));
+  const forcedChoices = { named: ['tools.named-function-choice', { type: 'function', function: { name: 'lookup' } }], required: ['tools.required-choice', 'required'] } as const;
+  const honouring = (g: any, d: any, capabilityId: string): 'exact' | 'lossy' | 'missing' => {
+    const grouped = new Set(g.operation.effectiveBehaviorBindings.filter((binding: any) => choiceContracts.get(binding.behaviorContractId)?.capabilityId === capabilityId)
+      .map((binding: any) => binding.behaviorContractId));
+    const values = d.operations.find((op: any) => op.operationId === g.operation.operationId).effectiveBehaviorBindings
+      .filter((binding: any) => grouped.has(binding.behaviorContractId)).flatMap((binding: any) => binding.parameterBindings)
+      .filter((parameter: any) => parameter.parameterId === 'control.honoring').map((parameter: any) => choiceDomains.get(parameter.parameterDomainId).domain.values);
+    if (values.length === 0) return 'missing';
+    return values.every((domain: readonly string[]) => domain.includes('EXACT')) ? 'exact' : 'lossy';
+  };
+  const honoursEvery = (g: any, d: any, state: string) => Object.values(forcedChoices).every(([capabilityId]) => honouring(g, d, capabilityId) === state);
+  const forcing = select(chat, (g, ds) => g.operation.providerDialectId === chat && g.routingStrategy.routingStrategyId === 'routing.ordered.v1'
+    && ds.some((d) => honoursEvery(g, d, 'missing')) && ds.some((d) => honoursEvery(g, d, 'exact')));
+  const unauthorised = hosts(forcing).find((d) => honoursEvery(forcing, d, 'missing'));
+  const authorised = hosts(forcing).find((d) => honoursEvery(forcing, d, 'exact'));
+  const forced = alias(forcing, 'forced-choice', { maxTotalNativeAttempts: 2 }, [unauthorised.deploymentId, authorised.deploymentId]);
+  for (const [choice, [, value]] of Object.entries(forcedChoices)) for (const streamed of [false, true]) {
+    const delivery = streamed ? 'stream' : 'create';
+    for (const fidelity of ['strict', 'best_effort']) {
+      scenario(`a ${choice} tool choice passes over a member without authority for it at ${fidelity} on ${delivery}`, {
+        ...chatCall(forced.publicModelId, { tools: [lookup], tool_choice: value, ...(streamed ? { stream_options: { include_usage: true } } : {}) }),
+        operation: `chat.completions.${delivery}`, fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity },
+        fixtures: [nativeToolFixture({ dialect: chat, upstreamModelId: authorised.upstreamModelId }, streamed)], upstreamBody: { tool_choice: value },
+      }, true, [authorised]);
+    }
+  }
+  // The pin leaves no member that can take the request, so the gateway names the providers that could.
+  scenario('a forced tool choice pinned to a member without authority for it is refused before dispatch', {
+    ...chatCall(forced.publicModelId, { tools: [lookup], tool_choice: 'required' }), providers: [unauthorised.providerId],
+    nativeHeaders: { 'x-tokedex-provider': unauthorised.providerId }, fixtures: [],
+  }, false, [], (run) => assert.match(outcomeText(run), new RegExp(authorised.providerId, 'u')));
+
   const multi = select(responses, (g, ds) => g.operation.providerDialectId === chat && ds.length >= 3
     && g.routingStrategy.routingStrategyId === 'routing.ordered.v1' && new Set(ds.map((d) => d.providerId)).size === ds.length);
   // Cross-group fallback is not combined with follow-up retries, so the siblings use a strategy without them.
@@ -291,6 +326,87 @@ function routingCases(): RoutingCases {
   const fileModel = modelGroup('document', [hidden, pdf]);
   scenario('ModelGroup members use only their own file bindings', { ...chatCall(fileModel, { messages: [{ role: 'user',
     content: [{ type: 'file', file: { filename: 'fixture.pdf', file_data: PDF } }] }] }), fixtures: [success(pdf)] }, true, [hosts(pdf)[0]]);
+
+  // A router over members that can and can't carry a custom tool: each request keeps the authored order among
+  // the members that can serve it, on the first attempt and on fallback.
+  const customContracts = new Set(registries.behaviorContract.behaviorContracts
+    .filter((contract: any) => contract.capabilityId === 'tools.custom-roundtrip').map((contract: any) => contract.behaviorContractId));
+  const translatesCustom = (g: any, ds: any[]): boolean => ds.length === 1 && g.operation.providerDialectId === chat && g.capabilities.includes('tools.custom-roundtrip')
+    && g.capabilities.includes('tools.function-roundtrip') && g.canonicalModelId !== pdf.canonicalModelId;
+  const carrier = select(chat, translatesCustom);
+  const nextCarrier = select(chat, (g, ds) => translatesCustom(g, ds) && g.canonicalModelId !== carrier.canonicalModelId);
+  const functionsOnly = select(chat, (g, ds) => translatesCustom(g, ds) && ![carrier, nextCarrier].some((taken) => taken.canonicalModelId === g.canonicalModelId));
+  const withoutCustom = alias(functionsOnly, 'functions-only', {});
+  const authored = tenant.deploymentGroups.find((g: any) => g.groupId === withoutCustom.groupId);
+  authored.behaviorSelections = authored.behaviorSelections.filter((selection: any) => !customContracts.has(selection.behaviorContractId));
+  const customRouter = modelGroup('custom-tools', [withoutCustom, carrier, nextCarrier], { fallback: ['provider-unavailable'] });
+  const customFallback = modelGroup('custom-tools-fallback', [carrier, withoutCustom, nextCarrier], { fallback: ['provider-unavailable'] });
+  const customNowhere = modelGroup('no-custom-tools', [withoutCustom]);
+  const customCall = (model: string, fidelity: string, delivery = 'create'): any => ({ ...chatCall(model, { tools: [{ type: 'custom', custom: { name: 'lookup', description: 'Look up a phrase.' } }] }),
+    operation: `chat.completions.${delivery}`, fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } });
+  const calledWith = (g: any, stream: boolean): any => nativeToolFixture({ dialect: g.operation.providerDialectId, upstreamModelId: hosts(g)[0].upstreamModelId }, stream,
+    JSON.stringify({ input: 'a "quoted" λ' }));
+  // Every attempt sent the tool as a function of one string, and the caller got a custom call back.
+  const translated = (run: ReferenceRun): void => {
+    for (const { body } of run.upstream) {
+      const [tool] = (body as any).tools;
+      assert.deepEqual([tool.type, tool.function.name, tool.function.parameters.required], ['function', 'lookup', ['input']]);
+    }
+    assert.match(outcomeText(run), /"custom":\{[^}]*"name":"lookup"/u);
+  };
+  scenario('a router over mixed custom tool support serves plain text from its first member', { ...chatCall(customRouter), fixtures: [success(withoutCustom)] }, true, hosts(withoutCustom));
+  scenario('a router over mixed custom tool support serves function tools from its first member', { ...chatCall(customRouter, { tools }), fixtures: [success(withoutCustom)] }, true, hosts(withoutCustom));
+  for (const delivery of ['create', 'stream']) {
+    const streamed = delivery === 'stream';
+    scenario(`a router over mixed custom tool support sends a custom tool to its first member that carries one on ${delivery}`, {
+      ...customCall(customRouter, 'best_effort', delivery), fixtures: [calledWith(carrier, streamed)] }, true, hosts(carrier), translated);
+    scenario(`a custom tool's fallback skips the router member that can't carry it on ${delivery}`, {
+      ...customCall(customFallback, 'best_effort', delivery), fixtures: [unavailable, calledWith(nextCarrier, streamed)] }, true, [...hosts(carrier), ...hosts(nextCarrier)], translated);
+  }
+  scenario('a router whose members only translate custom tools refuses one under strict', { ...customCall(customRouter, 'strict'), fixtures: [] }, false, [],
+    (run) => assert.match(outcomeText(run), /custom/iu));
+  scenario('a router with no member that carries custom tools refuses one under best effort', { ...customCall(customNowhere, 'best_effort'), fixtures: [] }, false, [],
+    (run) => assert.match(outcomeText(run), /custom/iu));
+
+  // A custom tool whose format is a grammar. A member that sends custom tools to a Responses API as a function of one
+  // string can't carry the grammar, so a router passes over it for the next member, which describes the grammar to the
+  // model, on the first attempt and on fallback. A router whose members all refuse it refuses before dispatch.
+  const sendsGrammarless = (g: any, ds: any[]): boolean => ds.length === 1 && g.operation.providerDialectId === responses
+    && g.capabilities.includes('tools.custom-roundtrip') && ds[0].operations.some((operation: any) => operation.operationId === g.operation.operationId
+      && operation.continuationDomainId !== 'xai.responses.conversation'
+      && operation.effectiveBehaviorBindings.some((binding: any) => binding.behaviorContractId === 'behavior.openai.responses.translated.custom-roundtrip.v1'));
+  const grammarless = select(chat, sendsGrammarless);
+  const nextGrammarless = select(chat, (g, ds) => sendsGrammarless(g, ds) && g.canonicalModelId !== grammarless.canonicalModelId);
+  const grammarMembers = [grammarless, carrier, nextCarrier];
+  const grammarFallbackMembers = [carrier, grammarless, nextCarrier];
+  const grammarRouter = modelGroup('custom-grammar', grammarMembers, { fallback: ['provider-unavailable'] });
+  const grammarFallback = modelGroup('custom-grammar-fallback', grammarFallbackMembers, { fallback: ['provider-unavailable'] });
+  const grammarNowhere = modelGroup('no-custom-grammar', [grammarless, nextGrammarless]);
+  const GRAMMAR = { type: 'grammar', grammar: { syntax: 'lark', definition: 'start: "patch"' } };
+  const grammarCall = (model: string, delivery = 'create', format: any = GRAMMAR): any => {
+    const call = customCall(model, 'best_effort', delivery);
+    return { ...call, input: { ...call.input, tools: [{ type: 'custom', custom: { ...call.input.tools[0].custom, format } }] } };
+  };
+  // Admission refused the member that can't carry the grammar before ranking, and admitted the others. Each
+  // attempt described the grammar to the model, and the caller got a custom call back.
+  const described = (members: readonly any[]) => (run: ReferenceRun): void => {
+    assert.deepEqual(run.logs.flatMap((entry) => entry.modelGroupAdmissions ?? []),
+      members.map((g) => (g === grammarless ? { groupId: g.groupId, admitted: false, code: 'fidelity_unsupported' } : { groupId: g.groupId, admitted: true })));
+    translated(run);
+    for (const { body } of run.upstream) assert.match(JSON.stringify((body as any).tools[0].function.parameters), /grammar/u);
+  };
+  for (const delivery of ['create', 'stream']) {
+    const streamed = delivery === 'stream';
+    scenario(`a grammar custom tool skips the router member that can't carry it on ${delivery}`, {
+      ...grammarCall(grammarRouter, delivery), fixtures: [calledWith(carrier, streamed)] }, true, hosts(carrier), described(grammarMembers));
+    scenario(`a grammar custom tool's fallback skips the router member that can't carry it on ${delivery}`, {
+      ...grammarCall(grammarFallback, delivery), fixtures: [unavailable, calledWith(nextCarrier, streamed)] }, true, [...hosts(carrier), ...hosts(nextCarrier)], described(grammarFallbackMembers));
+  }
+  scenario('a router keeps its first member for a custom tool without a grammar', {
+    ...grammarCall(grammarRouter, 'create', { type: 'text' }), fixtures: [calledWith(grammarless, false)] }, true, hosts(grammarless),
+  (run) => assert.match(outcomeText(run), /"custom":\{[^}]*"name":"lookup"/u));
+  scenario('a router with no member that carries a custom tool grammar refuses it before dispatch', { ...grammarCall(grammarNowhere), fixtures: [] }, false, [],
+    (run) => assert.match(outcomeText(run), /\$\.tools\[0\]\.format/u), { issuePath: '$.tools[0].format' });
 
   const prices = new Map<string, any>(modelMetadata.endpoints.map((e: any) => [e.endpointId, e.prices]));
   // These decimal rates put the binary64 blend immediately below 0.34.

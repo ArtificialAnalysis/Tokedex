@@ -125,6 +125,7 @@ export const CONTROL_CORE_VOCABULARY = {
     'compiled_group.disable',
     'compiled_group.update',
     'compiled_group.delete',
+    'gateway.upgrade.request',
     'catalogue.release.apply',
     'catalogue.release.rollback',
     'credential.set',

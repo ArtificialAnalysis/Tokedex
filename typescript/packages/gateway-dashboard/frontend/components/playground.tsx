@@ -764,7 +764,7 @@ export function Playground() {
   const curl = preview
     ? inferenceKey === null
       ? client.buildCurlCommand(preview, sessionKey, { origin })
-      : client.buildCurlCommand(preview, '$TOKEDEX_API_KEY', { tokenDisplay: 'env', origin })
+      : ': "${TOKEDEX_API_KEY:?Set TOKEDEX_API_KEY first}" && ' + client.buildCurlCommand(preview, '$TOKEDEX_API_KEY', { tokenDisplay: 'env', origin })
     : `Request preview unavailable: ${previewError}`;
 
   async function run(toolResults = false) {
@@ -1494,7 +1494,10 @@ export function Playground() {
                     <CopyButton key={state.text} text={state.text} className="copy-btn" label="Copy as Markdown" />
                   )}
                   {tab === 'Response' && <Markdown id="test-output" className="pg-markdown" text={state.text} />}
-                  {tab === 'cURL' && (
+                  {tab === 'cURL' && inferenceKey !== null && (
+                    <p className="field-hint">Playground uses the selected key here. In your shell, set <code>TOKEDEX_API_KEY</code> to your own <a className="doc-link" href="/api-keys/">API key</a>. The command leaves out the Playground key.</p>
+                  )}
+                  {tab === 'cURL' && preview && (
                     <CopyButton
                       key={curl}
                       text={curl}

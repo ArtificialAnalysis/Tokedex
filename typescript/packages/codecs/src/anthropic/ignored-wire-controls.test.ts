@@ -54,6 +54,16 @@ describe('Messages wire controls the model ignores', () => {
     }
   });
 
+  it('a named custom choice reaches the wire as a named tool choice, so it is refused under either policy too', () => {
+    const extra = { tools: [{ type: 'custom', name: 'patch' }], toolChoice: { type: 'custom', name: 'patch' } } as const satisfies Partial<CanonicalResponseRequest>;
+    for (const policy of ['strict', 'best_effort'] as const) {
+      const report = analyze(extra, IGNORING, policy);
+      assert.equal(report.fidelity, 'unsupported', policy);
+      assert.deepEqual(report.degradations, []);
+      assert.ok(report.issues.some((issue) => issue.path === '$.toolChoice' && issue.feature === 'a forced tool choice'), policy);
+    }
+  });
+
   it('a forced choice a native carrier would merge into the body is refused as the canonical one is', () => {
     const forced: JsonObject[] = [{ type: 'any' }, { type: 'tool', name: 'lookup' }];
     const carriers = (toolChoice: JsonObject): Partial<CanonicalResponseRequest>[] => [

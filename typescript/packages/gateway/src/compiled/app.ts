@@ -387,10 +387,10 @@ function servingDisclosure(input: unknown, outputCeilingFloor?: number, effectiv
     return [[text(deployment.deploymentId), variants.some((variant) => (variant as { readonly reasoning?: unknown } | null)?.reasoning === 'enabled')] as const];
   }));
   const streamCutPolicies: ServingDisclosure['streamCutPolicies'] = new Map(deployments.flatMap((deployment: CompiledProviderConfiguration['deployments'][number]) => {
-    const medianAnswerOutputTokensPerSecond = deployment.medianAnswerOutputTokensPerSecond;
-    if (medianAnswerOutputTokensPerSecond === undefined) return [];
+    const outputTokensPerSecond = deployment.outputTokensPerSecond;
+    if (outputTokensPerSecond === undefined) return [];
     const operations = new Map(deployment.operations.flatMap((operation) => operation.streamCancellation === undefined ? [] : [[
-      operation.operationId, { ...operation.streamCancellation, medianAnswerOutputTokensPerSecond },
+      operation.operationId, { ...operation.streamCancellation, outputTokensPerSecond },
     ] as const]));
     return operations.size === 0 ? [] : [[deployment.deploymentId, { wireModelId: deployment.wireModelId ?? deployment.upstreamModelId, operations }] as const];
   }));

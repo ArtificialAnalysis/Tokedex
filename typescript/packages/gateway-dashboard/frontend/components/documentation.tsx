@@ -225,12 +225,12 @@ function whenConditions(attributes: Record<string, string>): DocumentationViewCo
   return Object.fromEntries(Object.entries(attributes).filter(([name]) => name.startsWith('data-when-')).map(([name, value]) => [name.slice('data-when-'.length), value.split(' ')]));
 }
 
-function ViewBar({ views, view }: { views: DocumentationViewSwitch[]; view: ViewState }) {
-  return <div className="docs-view-bar" role="group" aria-label="Page view">{views.map((sw) => <ViewSwitch key={sw.key} view={sw} chosen={view.chosen[sw.key]!} />)}</div>;
+function ViewBar({ views, view, onChoose }: { views: DocumentationViewSwitch[]; view: ViewState; onChoose: typeof chooseView }) {
+  return <div className="docs-view-bar" role="group" aria-label="Page view">{views.map((sw) => <ViewSwitch key={sw.key} view={sw} chosen={view.chosen[sw.key]!} onChoose={onChoose} />)}</div>;
 }
 
 /** A single-choice switch: a radio group with a roving tab stop; arrow keys, Home and End move and select. */
-function ViewSwitch({ view, chosen }: { view: DocumentationViewSwitch; chosen: string }) {
+function ViewSwitch({ view, chosen, onChoose }: { view: DocumentationViewSwitch; chosen: string; onChoose: typeof chooseView }) {
   const labelId = useId();
   const group = useRef<HTMLDivElement>(null);
   function keydown(event: ReactKeyboardEvent<HTMLDivElement>) {
@@ -241,13 +241,13 @@ function ViewSwitch({ view, chosen }: { view: DocumentationViewSwitch; chosen: s
         : event.key === 'Home' ? 0 : event.key === 'End' ? last : null;
     if (next === null) return;
     event.preventDefault();
-    chooseView(view.key, view.options[next]!.id);
+    onChoose(view.key, view.options[next]!.id);
     group.current?.querySelectorAll<HTMLButtonElement>('[role=radio]')[next]?.focus();
   }
   return <div className="docs-view-switch">
     <span className="docs-view-switch-label" id={labelId}>{view.label}</span>
     <div className="docs-view-options" role="radiogroup" aria-labelledby={labelId} ref={group} onKeyDown={keydown}>
-      {view.options.map((option) => <button key={option.id} type="button" role="radio" aria-checked={option.id === chosen} tabIndex={option.id === chosen ? 0 : -1} className="docs-view-option" data-view-option={option.id} onClick={() => chooseView(view.key, option.id)}>{option.label}</button>)}
+      {view.options.map((option) => <button key={option.id} type="button" role="radio" aria-checked={option.id === chosen} tabIndex={option.id === chosen ? 0 : -1} className="docs-view-option" data-view-option={option.id} onClick={() => onChoose(view.key, option.id)}>{option.label}</button>)}
     </div>
   </div>;
 }
@@ -363,7 +363,21 @@ function Article({ article }: { article: DocumentationArticle }) {
   const previous = DOCUMENTATION_MANIFEST[index - 1];
   const next = DOCUMENTATION_MANIFEST[index + 1];
   const [activeHeading, setActiveHeading] = useState('');
-  const view = viewState(article.views, useStoredViews());
+  const stored = useStoredViews();
+  const router = useRouter();
+  const { platform, ...query } = router.query;
+  const linked = typeof platform === 'string' &&
+    article.views.some((sw) => sw.key === 'platform' && sw.options.some((option) => option.id === platform));
+  const view = viewState(article.views, linked ? { ...stored, platform } : stored);
+  useEffect(() => {
+    if (linked) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [linked]);
+  function selectView(key: string, id: string) {
+    chooseView(key, id);
+    if (key === 'platform' && linked) {
+      void router.replace({ pathname: router.pathname, query, hash: window.location.hash }, undefined, { shallow: true, scroll: false });
+    }
+  }
   const viewKey = JSON.stringify(view.chosen);
   const body = useRef<HTMLDivElement>(null);
   const contents = useRef<HTMLDetailsElement>(null);
@@ -385,7 +399,7 @@ function Article({ article }: { article: DocumentationArticle }) {
     <div className="docs-reading-layout">
       <div className="docs-reading-column">
         <header className="docs-article-header"><span className="docs-eyebrow">{article.section}</span><h1>{article.title}</h1><p>{article.description}</p><div className="docs-article-meta"><DocsIcon name="book" /><span>{Math.max(1, Math.ceil(article.text.split(/\s+/).length / 220))} min read</span><span aria-hidden="true">·</span><span>TypeScript gateway</span></div></header>
-        {article.views.length > 0 && <ViewBar views={article.views} view={view} />}
+        {article.views.length > 0 && <ViewBar views={article.views} view={view} onChoose={selectView} />}
         {article.headings.length > 0 && <details className="docs-mobile-toc" ref={contents}><summary>On this page<DocsIcon name="chevron" /></summary><ContentsLinks headings={article.headings} activeHeading={activeHeading} onSelect={selectHeading} view={view} /></details>}
         <div className="docs-prose" ref={body}>{article.content.map((node, index) => renderNode(node, index, view))}</div>
         <nav className="docs-article-pagination" aria-label="More guides">

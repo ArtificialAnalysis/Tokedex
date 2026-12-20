@@ -2827,6 +2827,54 @@ def _messages_context_value(value: Any) -> Any:
     return value
 
 
+# Controls a model's reviewed wire takes but ignores: the wire field, the signal its profile's
+# forward-unhonoured degradation answers, the report code the Chat hosts use for the same loss,
+# the canonical path and the feature named in the refusal. An ignored forced tool choice is not
+# one: `_messages_request` refuses it under either policy.
+_IGNORED_WIRE_CONTROLS: tuple[tuple[str, str, str, str, str], ...] = (
+    (
+        "parallelToolUse",
+        "tools.parallel_false_ignored",
+        "provider.degradation.tools.parallel_false_unhonoured",
+        "$.parallelToolCalls",
+        "disabled parallel tool use",
+    ),
+    (
+        "stopSequences",
+        "output.stop_sequences_ignored",
+        "provider.degradation.output.stop_sequences_unhonoured",
+        "$.stop",
+        "stop sequences",
+    ),
+)
+
+
+def ignored_messages_controls(request: Json, wire: Json) -> list[tuple[str, FidelityIssue]]:
+    """The requested controls a Messages wire takes but ignores, each with the signal that
+    admits it unhonoured at best effort and the issue that refuses it under strict."""
+    stop = request.get("stop")
+    requested = {
+        "tools.parallel_false_ignored": request.get("parallelToolCalls") is False
+        and bool(request.get("tools")),
+        "output.stop_sequences_ignored": bool(stop),
+    }
+    return [
+        (
+            signal,
+            FidelityIssue(
+                code=code,
+                path=path,
+                feature=feature,
+                fidelity="unsupported",
+                reason=f'"{request.get("model")}" takes {feature} on the wire but does not '
+                "honour it; best effort sends it unchanged.",
+            ),
+        )
+        for field, signal, code, path, feature in _IGNORED_WIRE_CONTROLS
+        if wire.get(field) == "ignored" and requested[signal]
+    ]
+
+
 def thinking_budget_omitted(request: Json, wire: Json) -> bool:
     """Whether a host refusing a thinking budget beside an effort gets adaptive thinking."""
     if wire.get("budgetWithEffort") != "refused":

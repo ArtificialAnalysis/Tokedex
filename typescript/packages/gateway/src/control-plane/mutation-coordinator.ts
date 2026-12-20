@@ -408,6 +408,8 @@ export function createMutationCoordinator(options: CoordinatorOptions): Mutation
     try {
       await journal.append(event);
     } catch (error) {
+      // The launcher waits for a clean, deliberate process exit. A missing terminal can still prevent the switch.
+      if (descriptor.action === 'gateway.upgrade.request' && outcome === 'committed') throw new AuditUnavailableError(reasonCodeFor(error), error);
       // A terminal that can't be recorded after activation is RECOVERABLE — the
       // intent-without-terminal is reconciled on restart. Degrade, never un-commit.
       warn('[tokedex] control audit terminal append failed — will reconcile on restart', error);

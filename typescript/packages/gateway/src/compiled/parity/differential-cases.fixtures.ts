@@ -186,6 +186,121 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
     },
   },
   {
+    family: 'forced-tool-choice', modes: ['embedded', 'gateway-client'],
+    test: 'a forced tool choice reaches a member only as its reviewed authority allows, and is refused before any provider call otherwise',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const { registries } = installedCatalogue();
+      const contracts = new Map<string, any>(registries.behaviorContract.behaviorContracts.map((row: any) => [row.behaviorContractId, row]));
+      const domains = new Map<string, any>(registries.behaviorContract.parameterDomains.map((row: any) => [row.parameterDomainId, row]));
+      const chat = 'openai.chat-completions', responses = 'openai.responses', messages = 'anthropic.messages';
+      const controls = {
+        named: { capabilityId: 'tools.named-function-choice' },
+        required: { capabilityId: 'tools.required-choice' },
+      } as const;
+      type Choice = keyof typeof controls;
+      const choices = Object.keys(controls) as Choice[];
+      const operationOf = (group: any, id: string) => deployments.get(id)?.operations.find((operation: any) => operation.operationId === group.operation.operationId);
+      const bindsControl = (bindings: readonly any[], capabilityId: string) => bindings.filter((binding: any) => contracts.get(binding.behaviorContractId)?.capabilityId === capabilityId);
+      // How a member's own bindings honour a control its Group binds: exactly, only with a reviewed loss, or with no authority at all.
+      const authority = (group: any, id: string, choice: Choice): 'exact' | 'loss' | 'missing' => {
+        const { capabilityId } = controls[choice];
+        const operation = operationOf(group, id);
+        const grouped = new Set(bindsControl(group.operation.effectiveBehaviorBindings, capabilityId).map((binding: any) => binding.behaviorContractId));
+        const honoring = operation.effectiveBehaviorBindings.filter((binding: any) => grouped.has(binding.behaviorContractId))
+          .flatMap((binding: any) => binding.parameterBindings).filter((parameter: any) => parameter.parameterId === 'control.honoring');
+        if (honoring.length === 0) return 'missing';
+        return honoring.every((parameter: any) => domains.get(parameter.parameterDomainId)?.domain.values.includes('EXACT')) ? 'exact' : 'loss';
+      };
+      const groups = source.deploymentGroups.filter((row: any) => row.enabled && row.addressable !== false
+        && row.deploymentIds.every((id: string) => deployments.get(id)?.enabled));
+      // A Chat Group and its member, pinned by provider, whose authority for both forced choices is the one named.
+      const servedBy = (state: string) => {
+        const holds = (row: any, id: string) => choices.every((choice) => authority(row, id, choice) === state);
+        const group = groups.find((row: any) => row.clientDialectId === chat && row.operation.providerDialectId === chat
+          && row.deploymentIds.some((id: string) => holds(row, id)));
+        assert.ok(group, `a Chat Group with a member whose authority for a forced choice is ${state}`);
+        return { group, member: deployments.get(group.deploymentIds.find((id: string) => holds(group, id))) };
+      };
+      const unverified = servedBy('missing');
+      const lossy = servedBy('loss');
+      const exact = servedBy('exact');
+      // A native Responses member binds no classified control: the provider honours the choice it is sent.
+      const unbound = (row: any, id: string) => choices.every((choice) => bindsControl(operationOf(row, id).effectiveBehaviorBindings, controls[choice].capabilityId).length === 0);
+      const nativeGroup = groups.find((row: any) => row.clientDialectId === responses && row.operation.providerDialectId === responses
+        && bindsControl(row.operation.effectiveBehaviorBindings, controls.named.capabilityId).length > 0 && row.deploymentIds.some((id: string) => unbound(row, id)));
+      assert.ok(nativeGroup, 'a native Responses Group with a member that binds no classified tool choice');
+      const native = { group: nativeGroup, member: deployments.get(nativeGroup.deploymentIds.find((id: string) => unbound(nativeGroup, id))) };
+      // A Messages model whose reviewed wire takes a control but ignores it.
+      const ignoring = (field: string) => {
+        const group = groups.find((row: any) => row.clientDialectId === messages && row.operation.providerDialectId === messages
+          && row.deploymentIds.some((id: string) => deployments.get(id).native?.messagesWire?.[field] === 'ignored'));
+        assert.ok(group, `a Messages Group with a member whose wire ignores ${field}`);
+        return { group, member: deployments.get(group.deploymentIds.find((id: string) => deployments.get(id).native?.messagesWire?.[field] === 'ignored')) };
+      };
+      const ignoredChoice = ignoring('toolChoice');
+      const ignoredParallel = ignoring('parallelToolUse');
+      const ignoredStop = ignoring('stopSequences');
+      const lookup = { name: 'lookup', parameters: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] } };
+      const chatChoice = { named: { type: 'function', function: { name: 'lookup' } }, required: 'required' };
+      const responsesChoice = { named: { type: 'function', name: 'lookup' }, required: 'required' };
+      const messagesChoice = { named: { type: 'tool', name: 'lookup' }, required: { type: 'any' } };
+      const cellOf = (group: any, member = deployments.get(group.deploymentIds[0])) => ({ dialect: group.operation.providerDialectId, upstreamModelId: member.upstreamModelId });
+      const policy = (fidelity: string, member?: any) => ({ fidelity, ...(member === undefined ? {} : { providers: [member.providerId] }),
+        nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity, ...(member === undefined ? {} : { 'x-tokedex-provider': member.providerId }) } });
+      const deliveries = [false, true];
+      const delivery = (streamed: boolean) => (streamed ? 'stream' : 'create');
+      const chatInput = (group: any, choice: Choice, streamed: boolean) => ({ model: group.publicModelId, messages: [{ role: 'user', content: 'Call lookup.' }],
+        max_completion_tokens: 64, tools: [{ type: 'function', function: lookup }], tool_choice: chatChoice[choice],
+        ...(streamed ? { stream_options: { include_usage: true } } : {}) });
+      const refused = (path: string) => ({ accepted: false, calls: 0, fixtures: [], errorStatus: 422, issuePath: path });
+      // A pin to the one member of several that cannot take the request answers that no requested provider serves it.
+      const refusedOn = ({ group }: any, path: string) => (group.deploymentIds.length > 1 ? { accepted: false, calls: 0, fixtures: [] } : refused(path));
+      const sent = (cell: any, streamed: boolean, upstreamBody: any) => ({ accepted: true, fixtures: [nativeToolFixture(cell, streamed)], upstreamBody });
+      const cases: any[] = [];
+      const onChat = ({ group, member }: any, choice: Choice, streamed: boolean, fidelity: string) => ({ cell: cellOf(group, member),
+        operation: `chat.completions.${delivery(streamed)}`, input: chatInput(group, choice, streamed), ...policy(fidelity, member) });
+      for (const choice of choices) for (const streamed of deliveries) {
+        // No loss stands in for a forced choice: a text answer cannot replace the call, so best effort refuses it too.
+        for (const fidelity of ['strict', 'best_effort']) {
+          cases.push({ name: `${choice} choice without reviewed authority ${fidelity} ${delivery(streamed)}`,
+            ...onChat(unverified, choice, streamed, fidelity), ...refusedOn(unverified, '$.toolChoice') });
+          cases.push({ name: `${choice} choice with a reviewed loss ${fidelity === 'strict' ? 'strict' : 'best effort'} ${delivery(streamed)}`,
+            ...onChat(lossy, choice, streamed, fidelity), ...refusedOn(lossy, '$.toolChoice') });
+        }
+        cases.push({ name: `${choice} choice honoured exactly strict ${delivery(streamed)}`, ...onChat(exact, choice, streamed, 'strict'),
+          ...sent(cellOf(exact.group, exact.member), streamed, { tool_choice: chatChoice[choice] }) });
+        cases.push({ name: `${choice} choice on a native Responses member strict ${delivery(streamed)}`, cell: cellOf(native.group, native.member),
+          operation: `responses.${delivery(streamed)}`, input: { model: native.group.publicModelId, input: 'Call lookup.', store: false, max_output_tokens: 64,
+            tools: [{ type: 'function', ...lookup }], tool_choice: responsesChoice[choice] }, ...policy('strict', native.member),
+          ...sent(cellOf(native.group, native.member), streamed, { tool_choice: responsesChoice[choice] }) });
+        const { group, member } = ignoredChoice;
+        const input = { model: group.publicModelId, messages: [{ role: 'user', content: 'Call lookup.' }], max_tokens: 64,
+          tools: [{ name: 'lookup', input_schema: lookup.parameters }], tool_choice: messagesChoice[choice] };
+        for (const fidelity of ['strict', 'best_effort']) {
+          cases.push({ name: `${choice} choice a Messages wire ignores ${fidelity === 'strict' ? 'strict' : 'best effort'} ${delivery(streamed)}`, cell: cellOf(group, member),
+            operation: `messages.${delivery(streamed)}`, input, ...policy(fidelity, member), ...refused('$.toolChoice') });
+        }
+      }
+      // Disabled parallel tool use a Messages wire ignores: strict refuses it, best effort sends it unchanged and reports the loss.
+      // Stop sequences it ignores go to a reasoning model, whose answer the Router cuts itself under either policy.
+      const wireControls = [
+        { name: 'disabled parallel tool use', ...ignoredParallel, path: '$.parallelToolCalls', cut: false,
+          fields: { tools: [{ name: 'lookup', input_schema: lookup.parameters }], tool_choice: { type: 'auto', disable_parallel_tool_use: true } } },
+        { name: 'stop sequences', ...ignoredStop, path: '$.stop', cut: true, fields: { stop_sequences: ['END'] } },
+      ];
+      for (const { name, group, member, path, cut, fields } of wireControls) for (const fidelity of ['strict', 'best_effort']) {
+        const cell = cellOf(group, member);
+        cases.push({ name: `${name} a Messages wire ignores ${fidelity}`, cell, operation: 'messages.create',
+          input: { model: group.publicModelId, messages: [{ role: 'user', content: 'Call lookup.' }], max_tokens: 64, ...fields }, ...policy(fidelity, member),
+          ...(fidelity === 'strict' && !cut ? refused(path) : { accepted: true, fixtures: [nativeFixture(cell, false)] }) });
+      }
+      const groupIds = [...new Set([unverified.group, lossy.group, exact.group, native.group, ignoredChoice.group, ignoredParallel.group, ignoredStop.group].map((group: any) => group.groupId))];
+      return { authority: retainAuthorityClosure(source, groupIds), cases };
+    },
+  },
+  {
     family: 'emulated-stop', modes: ['embedded', 'gateway-client'],
     test: 'Chat and Messages stop sequences never reach a Responses member, whose answer is cut at the first one',
     build: () => {
@@ -311,6 +426,42 @@ export const DIFFERENTIAL_FAMILIES: readonly DifferentialFamily[] = [
           { name: 'Messages required function', cell, operation: 'messages.create', input: { ...messageInput, tool_choice: { type: 'any' } },
             fixtures: [nativeToolFixture(cell, false)], accepted: true, calls: 1, upstreamBody: { tool_choice: 'required' } },
           { name: 'text without tools', cell, operation, input, fixtures: [nativeFixture(cell, false)], accepted: true, calls: 1 },
+        ],
+      };
+    },
+  },
+  {
+    family: 'named-custom-choice', modes: ['embedded', 'gateway-client'],
+    test: 'a named custom tool choice sent as a function reaches only a member that honours a named function',
+    build: () => {
+      const source = installed();
+      const deployments = deploymentsOf(source);
+      const capabilities = new Map<string, string>(installedCatalogue().registries.behaviorContract.behaviorContracts.map((row: any) => [row.behaviorContractId, row.capabilityId]));
+      const members = (group: any, honours: boolean): any[] => group.deploymentIds.map((id: string) => deployments.get(id)).filter((member: any) => {
+        const operation = member.operations.find((row: any) => row.operationId === group.operation.operationId);
+        const bound = new Set(operation.effectiveBehaviorBindings.map((binding: any) => capabilities.get(binding.behaviorContractId)));
+        return bound.has('tools.custom-roundtrip') && bound.has('tools.named-function-choice') === honours && operation.fidelityAdmission.degradationDecisions
+          .some((decision: any) => decision.clientDialectId === group.clientDialectId && decision.when.semanticFeatureId === 'operational.custom-tool');
+      });
+      const group = source.deploymentGroups.find((row: any) => row.enabled && row.addressable !== false && row.clientDialectId === 'openai.chat-completions'
+        && row.operation.providerDialectId === row.clientDialectId && members(row, true).length > 0 && members(row, false).length > 0);
+      assert.ok(group, 'a Chat Group whose members carry custom tools, one of them without a verified named choice');
+      const [honouring] = members(group, true);
+      const [other] = members(group, false);
+      const authority = retainAuthorityClosure(source, [group.groupId]);
+      const named = (member: any, name: string) => ({
+        name, cell: { dialect: group.operation.providerDialectId, upstreamModelId: member.upstreamModelId }, operation: 'chat.completions.create',
+        input: { model: group.publicModelId, messages: [{ role: 'user', content: 'Call lookup.' }], tools: [{ type: 'custom', custom: { name: 'lookup' } }],
+          tool_choice: { type: 'custom', custom: { name: 'lookup' } } },
+        fidelity: 'best_effort', providers: [member.providerId], nativeHeaders: { 'x-tokedex-provider': member.providerId, 'x-tokedex-fidelity-policy': 'best_effort' },
+      });
+      const sent = named(honouring, 'the member that honours it');
+      return {
+        authority, credentials: fixtureCredentials({ ...authority, deployments: [honouring, other] }, 'obvious-named-choice-fixture'),
+        cases: [
+          { ...sent, fixtures: [nativeToolFixture(sent.cell, false, JSON.stringify({ input: 'text' }))], accepted: true, calls: 1,
+            upstreamBody: { tool_choice: { type: 'function', function: { name: 'lookup' } } } },
+          { ...named(other, 'the member that does not'), fixtures: [], accepted: false, calls: 0 },
         ],
       };
     },

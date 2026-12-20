@@ -422,40 +422,6 @@
       "request_parameters": {},
       "status": 200
     },
-    "reflection/Beam-1.0-501B-A23B": {
-      "body": {
-        "choices": [
-          {
-            "finish_reason": "stop",
-            "index": 0,
-            "matched_stop": 151674,
-            "message": {
-              "content": "Acknowledged — project codename violet-731.",
-              "reasoning_content": "The user wants me to acknowledge briefly that the project codename is violet-731. I should keep it brief as requested.",
-              "role": "assistant"
-            }
-          }
-        ],
-        "created": 1700000000,
-        "id": "chatcmpl_mock_f01bf6a0f0420bd4",
-        "model": "reflection/Beam-1.0-501B-A23B",
-        "object": "chat.completion",
-        "system_fingerprint": "fp_mock_f01bf6a0f0420bd4",
-        "usage": {
-          "completion_tokens": 0,
-          "completion_tokens_details": {
-            "reasoning_tokens": 0
-          },
-          "prompt_tokens": 0,
-          "prompt_tokens_details": {
-            "cached_tokens": 0
-          },
-          "total_tokens": 0
-        }
-      },
-      "request_parameters": {},
-      "status": 200
-    },
     "thinkingmachines/Inkling-2-Small": {
       "body": {
         "choices": [

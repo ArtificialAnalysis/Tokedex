@@ -60,6 +60,14 @@ const FORCED_CHOICE = {
   ]),
 } as const;
 
+/**
+ * The measured output speed, stored in each model metadata variant as
+ * `medianAnswerOutputTokensPerSecond` until "Charge a cut stream at four times
+ * AA's Perf v3 output speed, and rename the speed field" named it
+ * `outputTokensPerSecond`. Only the name changed, so it retires no behaviour.
+ */
+const SPEED_NAME = { earlier: 'medianAnswerOutputTokensPerSecond', current: 'outputTokensPerSecond' } as const;
+
 /** One retired shape's rewrite: 'absent' when the stored authoring has none of it, undefined on a near miss. */
 type Rewrite = (stored: CompiledGatewayAuthoring, installed: CompiledGatewayAuthoring) =>
   { readonly authoring: CompiledGatewayAuthoring; readonly retiredBehaviour: readonly RetiredBehaviour[] } | 'absent' | undefined;
@@ -74,7 +82,7 @@ export function comparableRetiredAuthoring(stored: CompiledGatewayAuthoring, ins
   let authoring = stored;
   const retiredBehaviour: RetiredBehaviour[] = [];
   let rewritten = false;
-  for (const rewrite of [withoutLeastBusy, withoutForwardedForcedChoice]) {
+  for (const rewrite of [withoutLeastBusy, withoutForwardedForcedChoice, withCurrentSpeedName]) {
     const result = rewrite(authoring, installed);
     if (result === undefined) return undefined;
     if (result === 'absent') continue;
@@ -173,6 +181,27 @@ const withoutForwardedForcedChoice: Rewrite = (stored) => {
     projectionContractRegistry: reseal('projection-contract-registry-snapshot.v1', projection),
   } as unknown as CompiledGatewayAuthoring;
   return { authoring, retiredBehaviour: groupIds.length === 0 ? [] : [{ shape: FORCED_CHOICE.shape, change: FORCED_CHOICE.change, retiredBy: FORCED_CHOICE.retiredBy, groupIds }] };
+};
+
+const withCurrentSpeedName: Rewrite = (stored) => {
+  const mentions = (value: unknown) => JSON.stringify(value ?? null).includes(JSON.stringify(SPEED_NAME.earlier));
+  if (!mentions(stored.modelMetadata)) return 'absent';
+  const metadata = stored.modelMetadata as unknown as Json & { models: unknown };
+  if (!Array.isArray(metadata.models)) return undefined;
+  let both = false;
+  const models = (metadata.models as unknown[]).map((model) => {
+    const variants = (model as { variants?: unknown } | null)?.variants;
+    if (!Array.isArray(variants)) return model;
+    return { ...(model as Json), variants: variants.map((variant: unknown) => {
+      if (variant === null || typeof variant !== 'object' || !Object.hasOwn(variant, SPEED_NAME.earlier)) return variant;
+      if (Object.hasOwn(variant, SPEED_NAME.current)) both = true;
+      return Object.fromEntries(Object.entries(variant).map(([key, value]) => [key === SPEED_NAME.earlier ? SPEED_NAME.current : key, value]));
+    }) };
+  });
+  const rewritten = { ...metadata, models };
+  // A variant that carries both names, or the earlier name anywhere but a variant, is not this shape.
+  if (both || mentions(rewritten)) return undefined;
+  return { authoring: { ...stored, modelMetadata: reseal('model-metadata.v3', rewritten) } as unknown as CompiledGatewayAuthoring, retiredBehaviour: [] };
 };
 
 function reseal(domain: string, artifact: Json): Json {

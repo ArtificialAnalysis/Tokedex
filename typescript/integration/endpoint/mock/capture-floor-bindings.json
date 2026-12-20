@@ -36,6 +36,10 @@
     "deploymentId": "google-generate-content--gemini-4-neon--default"
   },
   {
+    "groupId": "google-gemini-helium-generate-content",
+    "deploymentId": "google-generate-content--gemini-helium--default"
+  },
+  {
     "groupId": "openai-responses-chat-latest",
     "deploymentId": "openai-responses--chat-latest--default"
   }

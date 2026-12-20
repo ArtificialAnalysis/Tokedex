@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "custom-provider-custom-tools/responses-to-google-generate-content-strict",
+  "exchanges": [],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 0,
+    "error": {
+      "kind": "UnsupportedRequest",
+      "message": "compiled public group: Group operator-75d93f7f88167b48-responses reshapes tool 0 only at best effort"
+    }
+  },
+  "caseDigest": "6d66e0a8e22038e06537a11a9ac399d87a946ef397de635559ae1461b8e2f197"
+}

@@ -878,7 +878,7 @@ def test_chat_native_stream_function_arguments_refusal_and_custom_calls() -> Non
         "index": 1,
         "id": "call-custom",
         "type": "custom",
-        "custom": {"name": "raw"},
+        "custom": {"name": "raw", "input": ""},
     }
     custom_delta = projector(
         event(

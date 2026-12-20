@@ -471,6 +471,8 @@ export interface FeaturesDto {
 /** `GET /control/v1/release`: which Tokedex release and catalogue this replica runs, for any signed-in principal. */
 export interface ReleaseDto {
   readonly object: 'release';
+  /** Present only for an interactive Owner on a connected local Node launcher. */
+  readonly launcher?: { readonly cliVersion: string; readonly previous?: 'upgraded' };
   /** `X.Y.Z` from the image build or an exact release tag of the checkout; `source` for any other build. */
   readonly version: string;
   /** As `/version` gives them. */
@@ -486,6 +488,8 @@ export interface ReleaseDto {
   } | null;
   /** The daily check for a newer Tokedex release. */
   readonly update: UpdateDto;
+  /** Only on a verification request. The readiness and degraded-service checks ran on this same replica. */
+  readonly readiness?: 'ready' | 'degraded' | 'unavailable';
 }
 
 export type UpdateState = 'available' | 'current' | 'unknown' | 'off' | 'source';

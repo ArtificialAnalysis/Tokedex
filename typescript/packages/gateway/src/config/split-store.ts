@@ -22,7 +22,7 @@ import { ModelMetadataArtifactSchema } from '@tokedex/provider-configuration/mod
 import { catalogueServingSide, describeCatalogueChange } from '../compiled/catalogue-change.js';
 import { publicModelIdKey, RESERVED_ADDRESS_PREFIX, storedOperatorModelId } from '../compiled/operator/declarations.js';
 import { customModelsLosingProviderAccess } from '../compiled/operator/provider-credentials.js';
-import { installedProviderHostedTemplate, providerHostedTemplate } from '@tokedex/custom-models';
+import { installedProviderHostedTemplate, isProviderHostedProtocol, providerHostedTemplate } from '@tokedex/custom-models';
 import type { CompiledDeployment, CompiledModelGroup, CompiledProviderConfiguration } from '@tokedex/provider-configuration';
 import { gatewayAdminLauncher, quoteLauncherArgument } from '../admin-cli/launcher.js';
 
@@ -116,7 +116,7 @@ export type CatalogueStartupDecision =
   /** `recordsSummary`: startup adds the exposure summary of the plan it serves to the catalogue document. */
   | { readonly kind: 'serve'; readonly recordsSummary?: true }
   /** `changes`: what the upgrade changes, the lines a stop message lists, so the check says it before startup adopts it. */
-  | { readonly kind: 'adopt'; readonly reviewDigest: string; readonly changes: readonly string[]; readonly acknowledged: boolean; readonly staleAcknowledgment?: string }
+  | { readonly kind: 'adopt'; readonly reviewDigest: string; readonly impact: ReturnType<typeof upgradeCounts>; readonly changes: readonly string[]; readonly acknowledged: boolean; readonly staleAcknowledgment?: string }
   /** The stored catalogue is unreadable, or missing (`created`), and startup writes this build's. */
   | { readonly kind: 'rebuild'; readonly reason: CatalogueRecovery['reason']; readonly created: boolean }
   | { readonly kind: 'refuse'; readonly refusal: CatalogueOutOfSync };
@@ -650,7 +650,7 @@ export function createSplitConfigStore(
     try { reviewed = reviewReplacement(pair, keyScopes, installed.authoring, approval); }
     catch (error) {
       return { refusal: catalogueOutOfSync(pair.catalogue, digest, error, 'approval-required',
-        [...replacedByReason(replacedBy), 'This gateway cannot compare the stored catalogue with its own, so it cannot describe the change.']) };
+        [...replacedByReason(replacedBy), CATALOGUE_REVIEW_UNAVAILABLE]) };
     }
     const { review } = reviewed;
     // An approval of another review never counts; an upgrade that needs none is adopted, and the stale value is reported.
@@ -668,7 +668,9 @@ export function createSplitConfigStore(
         : [`${CATALOGUE_UPGRADE_ENV} is review, so this gateway adopts a catalogue upgrade only when it is approved, even one its review allows.`]),
     ];
     return { refusal: catalogueOutOfSync(pair.catalogue, digest, undefined, 'approval-required', reasons,
-      { reviewDigest: review.reviewDigest, changes: catalogueReviewSummary(review, reviewed.modelChanges), ...(acknowledged === undefined ? {} : { staleAcknowledgment: acknowledged }) }) };
+      { reviewDigest: review.reviewDigest, changes: catalogueReviewSummary(review, reviewed.modelChanges),
+        impact: recoveryImpact(reviewed),
+        ...(acknowledged === undefined ? {} : { staleAcknowledgment: acknowledged }) }) };
   }
   /**
    * What startup does with the stored documents, decided without writing: `readAtStartup` acts on it, and
@@ -749,6 +751,7 @@ export function createSplitConfigStore(
       switch (decision.kind) {
         case 'adopt': return { kind: 'adopt', reviewDigest: decision.reviewed.review.reviewDigest, acknowledged: decision.acknowledged,
           changes: catalogueReviewSummary(decision.reviewed.review, decision.reviewed.modelChanges),
+          impact: upgradeCounts(decision.reviewed),
           ...(decision.staleAcknowledgment === undefined ? {} : { staleAcknowledgment: decision.staleAcknowledgment }) };
         case 'serve': return { kind: 'serve', ...(decision.summary === undefined ? {} : { recordsSummary: true as const }) };
         case 'rebuild': return { kind: 'rebuild', reason: decision.reason, created: decision.created };
@@ -1165,6 +1168,7 @@ const STARTUP_ADOPTION = Symbol('startup adoption of an automatic catalogue revi
 /** The stop message's line on what is unavailable; `catalogue check` prints its own in its place, as nothing has stopped. */
 export const CATALOGUE_STOPPED_FOR_APPROVAL = 'Inference and administration are unavailable until the change is approved, or the earlier release runs again.';
 export const CATALOGUE_CHECKED_FOR_APPROVAL = 'If this image starts now, it stops, not ready, until the change is approved. The check changed nothing: a gateway already running is unchanged.';
+export const CATALOGUE_REVIEW_UNAVAILABLE = 'The gateway recognised the stored catalogue but could not prepare a catalogue review. Nothing was applied.';
 export const CATALOGUE_PREDECESSOR_APPROVAL = 'The stored catalogue is a recognized predecessor. This upgrade needs review before the gateway adopts it.';
 export const CATALOGUE_REBUILD_EFFECT = 'Rebuild keeps operator settings, keys and users. It saves the old catalogue and its reports in a backup. The installed catalogue replaces the old routing, including its detached plan and any catalogue overrides. Saved operator overrides stay in the operator store.';
 export const CATALOGUE_REBUILD_FAILURE = 'If rebuild fails, stop. Keep the status JSON and the masked error for support. Remove credentials before sharing diagnostics.';
@@ -1173,8 +1177,49 @@ export const CATALOGUE_REBUILD_FAILURE = 'If rebuild fails, stop. Keep the statu
 export interface PendingCatalogueReview {
   readonly reviewDigest: string;
   readonly changes: readonly string[];
+  /** Owner-only display data, derived after the review digest is sealed. */
+  readonly impact: ReturnType<typeof recoveryImpact>;
   /** The configured approval, when it names another review. */
   readonly staleAcknowledgment?: string;
+}
+
+function upgradeCounts({ review, modelChanges }: Pick<CatalogueReplacement, 'review' | 'modelChanges'>) {
+  if (modelChanges === undefined) return null;
+  const conflicts = new Set([...(review.customModelsShadowed ?? []),
+    ...(review.customModelsUnavailable ?? []).map(({ publicModelId }) => publicModelId)].map(publicModelIdKey));
+  return { ...catalogueChangeCounts(modelChanges), conflicts: conflicts.size };
+}
+
+// Keep the full review, key scopes, operator declarations and backup location out of the browser.
+function recoveryImpact({ review, modelChanges: models, candidate }: Pick<CatalogueReplacement, 'review' | 'modelChanges' | 'candidate'>) {
+  const conflicts = new Map<string, { id: string; shadowed: boolean }>();
+  for (const { publicModelId: id } of review.customModelsUnavailable ?? []) {
+    conflicts.set(publicModelIdKey(id), { id, shadowed: false });
+  }
+  for (const id of review.customModelsShadowed ?? []) {
+    conflicts.set(publicModelIdKey(id), { id, shadowed: true });
+  }
+  // A saved entry can be malformed. Only a recognised protocol name may cross this boundary with its public ID.
+  const savedProtocols = new Map<string, string>();
+  for (const entry of candidate.adminConfiguration?.customModels ?? []) {
+    const id = storedOperatorModelId(entry);
+    if (id !== undefined && typeof entry === 'object' && entry !== null && 'protocol' in entry && isProviderHostedProtocol(entry.protocol)) {
+      savedProtocols.set(publicModelIdKey(id), entry.protocol);
+    }
+  }
+  return {
+    counts: models === undefined ? null : catalogueChangeCounts(models),
+    models: models?.map((model) => ({ change: model.change, line: catalogueChangeLine(model) })) ?? [],
+    conflicts: [...conflicts].map(([key, conflict]) => ({
+      ...conflict, protocol: savedProtocols.get(key) ?? null,
+      incoming: (models ?? []).filter((model) => model.change !== 'removed' && publicModelIdKey(model.publicModelId) === key).map(catalogueChangeLine),
+    })),
+    modelLosses: review.scopedAccessLost,
+    providerLosses: review.scopedProviderAccessLost,
+    disabled: review.disabled.map(({ kind, id }) => ({ kind, id })),
+    lostMembers: review.customRouterMembersLost,
+    routers: candidate.catalogueReports?.at(-1)?.routerChanges ?? null,
+  };
 }
 
 /** The model lines a stop message prints before pointing to `catalogue preview` for the rest. */
@@ -1242,6 +1287,7 @@ export function catalogueApprovalSteps(reviewDigest: string): readonly string[] 
 /** A stored catalogue this gateway cannot adopt automatically. */
 export class CatalogueOutOfSync extends UnreadableCatalogue {
   readonly recovery: CatalogueRefusal['recovery'];
+  readonly replacedByNewerRelease: boolean;
   /** Why the upgrade review stopped, as `catalogue preview` lists them. */
   readonly reasons: readonly string[];
   /** The review a person can approve, when the gateway computed one. */
@@ -1253,7 +1299,13 @@ export class CatalogueOutOfSync extends UnreadableCatalogue {
     const { label, command: launcher, stop, access, envNote } = gatewayAdminLauncher(process.env);
     const command = `${launcher} catalogue`;
     const detail = facts.ownership === undefined ? '' : ` (${facts.ownership.message})`;
-    super('schema', facts.ownership, facts.upgradedBy !== undefined ? [
+    const unavailable = facts.recovery === 'approval-required' && facts.pending === undefined;
+    super('schema', facts.ownership, unavailable ? [
+      CATALOGUE_REVIEW_UNAVAILABLE,
+      'Inference and administration are unavailable. There is no review to approve.',
+      'Retry the review if recovery sign-in is available. Otherwise stop this instance and check the saved settings with the last compatible release.',
+      'If migrations ran, restore a complete pre-upgrade backup to a clean location before using the earlier release.',
+    ].join('\n') : facts.upgradedBy !== undefined ? [
       'A newer release of the gateway upgraded this store: it replaced this gateway\'s catalogue with its own, so this older release does not start on it.',
       `This gateway's catalogue was kept as ${facts.upgradedBy.backup}.`,
       'Inference and administration are unavailable on this gateway.',
@@ -1339,6 +1391,7 @@ export class CatalogueOutOfSync extends UnreadableCatalogue {
       '  If a newer gateway stored this catalogue, upgrade this gateway or restore a backup instead.',
     ].join('\n'));
     this.recovery = facts.recovery;
+    this.replacedByNewerRelease = facts.upgradedBy !== undefined;
     this.reasons = facts.reasons ?? [];
     this.pending = facts.pending;
   }

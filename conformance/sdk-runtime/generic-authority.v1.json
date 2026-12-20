@@ -1,22 +1,22 @@
 {
   "schemaVersion": "compiled-provider-configuration.v1",
-  "revision": "sha256:084e34490ecdbd8cf3f6a71f5f589a624c42a2b4a6240f193128eb288a543895",
+  "revision": "sha256:af6495e790396ce873644e23901d76b3ffc165f59349f4ebeb9c5533dbf1d80b",
   "revisionInputs": {
     "reviewedSourceDigest": "sha256:7bce7d5b0e76b4ac4270fc075869b0d408f85d99dec2211b397d558ce6eaaa83",
     "selectorDigest": "sha256:a02ac0fd522794b39652c5a5033c4517e5340588c8ffaf346714d0ae3f97dc4b",
-    "catalogueDigest": "sha256:7830cc041224bfbb584cd5f7fe939b7097d239c1ccaedf4d42e4a957de182af9",
-    "tenantConfigurationDigest": "sha256:4daafc4632fe21f734c8053d6dd36747d67119e188643c7e149c900b8a2188ec",
-    "adapterRegistryDigest": "sha256:50f99ba83c3122a46378ec95d1b511544729507666aee031e291ee5403e08a6d",
+    "catalogueDigest": "sha256:2eb1cf914ca1c0a5811464cfd8740b5ba29f55aaeb02883ea4c64197ca76e912",
+    "tenantConfigurationDigest": "sha256:384b269ef69328cced936a77f7a50d0f2143d89b57974e44c7b5d23ddafd23a7",
+    "adapterRegistryDigest": "sha256:86fac6fbe2473e8d1361b98d525b4d3ec422febd753778cbe9eccb4bec3b55aa",
     "behaviorContractRegistry": {
-      "revision": "sha256:71ff042c59d8f15ca14800d8d16cb051d211ce841b384ea8ba6276200f2f2069",
-      "contentDigest": "sha256:d2f0e02306c27cc135a80175019e4c07c5ac46a7ac9cf028b14d6866b8b50873"
+      "revision": "sha256:17f5eb79b0454fc58996aee101a8791ee8828d2c8c67b35977982d9147e01d55",
+      "contentDigest": "sha256:751833ec24f9ed37aba9c287ac2f48bb68cfcd5b77edf99a2714743637f507ab"
     },
-    "projectionContractRegistryDigest": "sha256:05958d4234ab4e77c2ffe84a5d02f7397f97f75988aaf084e05800d7713ddd2c",
-    "routingStrategyRegistryDigest": "sha256:d6a976728cf921558449b9b69a191a8039b23fc6d1f6ce438ffd17c58c8a6d66",
+    "projectionContractRegistryDigest": "sha256:e568523f8482608e6bf25449d6b1137a0f0aa14584981a3a5efdade08b340a8e",
+    "routingStrategyRegistryDigest": "sha256:02fed6bfc71a2a25f0b66966e9948492a17bb69f564ad178fe28a5dedf47e1b7",
     "compilerContractVersion": "provider-configuration-compiler.v1",
     "schemaContractVersion": "provider-configuration-schema.v1"
   },
-  "contentDigest": "sha256:b4b11b31e3b40faed599e3624a869b74472f33d661649bbe8e2132c80f3a3abe",
+  "contentDigest": "sha256:1f0ad66661b08223ec472300a6e9427327da5b3624771eaaf17c39bd1c2ce0ec",
   "tenantId": "production",
   "behaviorContractDefinitions": [
     {
@@ -143,6 +143,18 @@
       "area": "conversation",
       "parameterRequirements": [],
       "requiredBehaviorContractIds": []
+    },
+    {
+      "behaviorContractId": "behavior.cohere.chat.custom-roundtrip.v1",
+      "capabilityId": "tools.custom-roundtrip",
+      "semanticOperationId": "chat.completions",
+      "phase": "cross-phase",
+      "area": "tools",
+      "parameterRequirements": [],
+      "requiredBehaviorContractIds": [
+        "behavior.chat.history.v1",
+        "behavior.cohere.chat.function-roundtrip.v1"
+      ]
     },
     {
       "behaviorContractId": "behavior.cohere.chat.function-roundtrip.v1",
@@ -339,6 +351,18 @@
       "area": "streaming",
       "parameterRequirements": [],
       "requiredBehaviorContractIds": []
+    },
+    {
+      "behaviorContractId": "behavior.openai.responses.translated.custom-roundtrip.v1",
+      "capabilityId": "tools.custom-roundtrip",
+      "semanticOperationId": "responses",
+      "phase": "cross-phase",
+      "area": "tools",
+      "parameterRequirements": [],
+      "requiredBehaviorContractIds": [
+        "behavior.responses.history.v1",
+        "behavior.openai.responses.function-roundtrip.v1"
+      ]
     },
     {
       "behaviorContractId": "behavior.responses.file-input.v1",
@@ -2039,7 +2063,7 @@
         "listed": true
       },
       "projectionContract": {
-        "projectionContractId": "gateway.openai-chat.custom.v5",
+        "projectionContractId": "gateway.openai-chat.v5",
         "projectionContractVersion": "5.0.0",
         "clientDialectId": "openai.chat-completions",
         "semanticOperationId": "chat.completions",
@@ -2055,21 +2079,9 @@
         "errorContractId": "openai.chat-completions.error.v1",
         "continuationDomainId": "openai.chat-completions.conversation",
         "continuationPolicyId": "canonical-history",
-        "trustedImplementationId": "projection.gateway.openai-chat.custom.v5",
+        "trustedImplementationId": "projection.gateway.openai-chat.v5",
         "trustedImplementationVersion": "5.0.0",
         "behaviorCeiling": [
-          {
-            "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.google.generate-content.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
           {
             "behaviorContractId": "behavior.chat.history.v1",
             "parameterBindings": []
@@ -2125,14 +2137,6 @@
             "parameterBindings": []
           },
           {
-            "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.xai.responses.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
             "behaviorContractId": "behavior.openai.responses.reasoning.v1",
             "parameterBindings": [
               {
@@ -2176,15 +2180,15 @@
             "parameterBindings": []
           },
           {
-            "behaviorContractId": "behavior.chat.file-input.v1",
-            "parameterBindings": []
-          },
-          {
             "behaviorContractId": "behavior.chat.audio-input.v1",
             "parameterBindings": []
           },
           {
             "behaviorContractId": "behavior.chat.video-input.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.chat.file-input.v1",
             "parameterBindings": []
           },
           {
@@ -2307,6 +2311,34 @@
             ]
           },
           {
+            "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.google.generate-content.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.xai.responses.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.openai.responses.translated.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.cohere.chat.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
             "behaviorContractId": "behavior.chat.reasoning-output-observation.v1",
             "parameterBindings": [
               {
@@ -2360,18 +2392,19 @@
           "allowedDegradationIds": [
             "translate-hosted-web-search",
             "translate-hosted-web-search-explicit",
-            "custom-tool-as-string-function",
             "approximate-reasoning-effort-manual-budget",
             "pin-reasoning-effort-none-with-tools",
             "substitute-expired-tool-signature",
             "drop-unbound-reasoning-effort",
             "forward-unhonoured-parallel-false",
-            "forward-unhonoured-json-object",
-            "pin-reasoning-effort-none-with-forced-tool-choice",
-            "approximate-thinking-budget-as-level",
             "drop-unsupported-seed",
             "hoist-non-leading-instruction",
-            "forward-unhonoured-stop-sequences"
+            "forward-unhonoured-stop-sequences",
+            "approximate-thinking-budget-as-level",
+            "custom-tool-as-string-function",
+            "custom-tool-as-string-function-explicit",
+            "forward-unhonoured-json-object",
+            "pin-reasoning-effort-none-with-forced-tool-choice"
           ],
           "reportCarriers": [
             {
@@ -2535,7 +2568,7 @@
         "listed": true
       },
       "projectionContract": {
-        "projectionContractId": "gateway.openai-chat.custom.v5",
+        "projectionContractId": "gateway.openai-chat.v5",
         "projectionContractVersion": "5.0.0",
         "clientDialectId": "openai.chat-completions",
         "semanticOperationId": "chat.completions",
@@ -2551,21 +2584,9 @@
         "errorContractId": "openai.chat-completions.error.v1",
         "continuationDomainId": "openai.chat-completions.conversation",
         "continuationPolicyId": "canonical-history",
-        "trustedImplementationId": "projection.gateway.openai-chat.custom.v5",
+        "trustedImplementationId": "projection.gateway.openai-chat.v5",
         "trustedImplementationVersion": "5.0.0",
         "behaviorCeiling": [
-          {
-            "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.google.generate-content.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
           {
             "behaviorContractId": "behavior.chat.history.v1",
             "parameterBindings": []
@@ -2621,14 +2642,6 @@
             "parameterBindings": []
           },
           {
-            "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.xai.responses.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
             "behaviorContractId": "behavior.openai.responses.reasoning.v1",
             "parameterBindings": [
               {
@@ -2672,15 +2685,15 @@
             "parameterBindings": []
           },
           {
-            "behaviorContractId": "behavior.chat.file-input.v1",
-            "parameterBindings": []
-          },
-          {
             "behaviorContractId": "behavior.chat.audio-input.v1",
             "parameterBindings": []
           },
           {
             "behaviorContractId": "behavior.chat.video-input.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.chat.file-input.v1",
             "parameterBindings": []
           },
           {
@@ -2803,6 +2816,34 @@
             ]
           },
           {
+            "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.google.generate-content.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.xai.responses.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.openai.responses.translated.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.cohere.chat.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
             "behaviorContractId": "behavior.chat.reasoning-output-observation.v1",
             "parameterBindings": [
               {
@@ -2856,18 +2897,19 @@
           "allowedDegradationIds": [
             "translate-hosted-web-search",
             "translate-hosted-web-search-explicit",
-            "custom-tool-as-string-function",
             "approximate-reasoning-effort-manual-budget",
             "pin-reasoning-effort-none-with-tools",
             "substitute-expired-tool-signature",
             "drop-unbound-reasoning-effort",
             "forward-unhonoured-parallel-false",
-            "forward-unhonoured-json-object",
-            "pin-reasoning-effort-none-with-forced-tool-choice",
-            "approximate-thinking-budget-as-level",
             "drop-unsupported-seed",
             "hoist-non-leading-instruction",
-            "forward-unhonoured-stop-sequences"
+            "forward-unhonoured-stop-sequences",
+            "approximate-thinking-budget-as-level",
+            "custom-tool-as-string-function",
+            "custom-tool-as-string-function-explicit",
+            "forward-unhonoured-json-object",
+            "pin-reasoning-effort-none-with-forced-tool-choice"
           ],
           "reportCarriers": [
             {
@@ -3031,7 +3073,7 @@
         "listed": true
       },
       "projectionContract": {
-        "projectionContractId": "gateway.openai-chat.custom.v5",
+        "projectionContractId": "gateway.openai-chat.v5",
         "projectionContractVersion": "5.0.0",
         "clientDialectId": "openai.chat-completions",
         "semanticOperationId": "chat.completions",
@@ -3047,21 +3089,9 @@
         "errorContractId": "openai.chat-completions.error.v1",
         "continuationDomainId": "openai.chat-completions.conversation",
         "continuationPolicyId": "canonical-history",
-        "trustedImplementationId": "projection.gateway.openai-chat.custom.v5",
+        "trustedImplementationId": "projection.gateway.openai-chat.v5",
         "trustedImplementationVersion": "5.0.0",
         "behaviorCeiling": [
-          {
-            "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.google.generate-content.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
           {
             "behaviorContractId": "behavior.chat.history.v1",
             "parameterBindings": []
@@ -3117,14 +3147,6 @@
             "parameterBindings": []
           },
           {
-            "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.xai.responses.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
             "behaviorContractId": "behavior.openai.responses.reasoning.v1",
             "parameterBindings": [
               {
@@ -3168,15 +3190,15 @@
             "parameterBindings": []
           },
           {
-            "behaviorContractId": "behavior.chat.file-input.v1",
-            "parameterBindings": []
-          },
-          {
             "behaviorContractId": "behavior.chat.audio-input.v1",
             "parameterBindings": []
           },
           {
             "behaviorContractId": "behavior.chat.video-input.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.chat.file-input.v1",
             "parameterBindings": []
           },
           {
@@ -3299,6 +3321,34 @@
             ]
           },
           {
+            "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.google.generate-content.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.xai.responses.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.openai.responses.translated.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
+            "behaviorContractId": "behavior.cohere.chat.custom-roundtrip.v1",
+            "parameterBindings": []
+          },
+          {
             "behaviorContractId": "behavior.chat.reasoning-output-observation.v1",
             "parameterBindings": [
               {
@@ -3352,18 +3402,19 @@
           "allowedDegradationIds": [
             "translate-hosted-web-search",
             "translate-hosted-web-search-explicit",
-            "custom-tool-as-string-function",
             "approximate-reasoning-effort-manual-budget",
             "pin-reasoning-effort-none-with-tools",
             "substitute-expired-tool-signature",
             "drop-unbound-reasoning-effort",
             "forward-unhonoured-parallel-false",
-            "forward-unhonoured-json-object",
-            "pin-reasoning-effort-none-with-forced-tool-choice",
-            "approximate-thinking-budget-as-level",
             "drop-unsupported-seed",
             "hoist-non-leading-instruction",
-            "forward-unhonoured-stop-sequences"
+            "forward-unhonoured-stop-sequences",
+            "approximate-thinking-budget-as-level",
+            "custom-tool-as-string-function",
+            "custom-tool-as-string-function-explicit",
+            "forward-unhonoured-json-object",
+            "pin-reasoning-effort-none-with-forced-tool-choice"
           ],
           "reportCarriers": [
             {
@@ -3522,7 +3573,7 @@
   ],
   "projectionContracts": [
     {
-      "projectionContractId": "gateway.openai-chat.custom.v5",
+      "projectionContractId": "gateway.openai-chat.v5",
       "projectionContractVersion": "5.0.0",
       "clientDialectId": "openai.chat-completions",
       "semanticOperationId": "chat.completions",
@@ -3538,21 +3589,9 @@
       "errorContractId": "openai.chat-completions.error.v1",
       "continuationDomainId": "openai.chat-completions.conversation",
       "continuationPolicyId": "canonical-history",
-      "trustedImplementationId": "projection.gateway.openai-chat.custom.v5",
+      "trustedImplementationId": "projection.gateway.openai-chat.v5",
       "trustedImplementationVersion": "5.0.0",
       "behaviorCeiling": [
-        {
-          "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
-          "parameterBindings": []
-        },
-        {
-          "behaviorContractId": "behavior.google.generate-content.custom-roundtrip.v1",
-          "parameterBindings": []
-        },
-        {
-          "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
-          "parameterBindings": []
-        },
         {
           "behaviorContractId": "behavior.chat.history.v1",
           "parameterBindings": []
@@ -3608,14 +3647,6 @@
           "parameterBindings": []
         },
         {
-          "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
-          "parameterBindings": []
-        },
-        {
-          "behaviorContractId": "behavior.xai.responses.custom-roundtrip.v1",
-          "parameterBindings": []
-        },
-        {
           "behaviorContractId": "behavior.openai.responses.reasoning.v1",
           "parameterBindings": [
             {
@@ -3659,15 +3690,15 @@
           "parameterBindings": []
         },
         {
-          "behaviorContractId": "behavior.chat.file-input.v1",
-          "parameterBindings": []
-        },
-        {
           "behaviorContractId": "behavior.chat.audio-input.v1",
           "parameterBindings": []
         },
         {
           "behaviorContractId": "behavior.chat.video-input.v1",
+          "parameterBindings": []
+        },
+        {
+          "behaviorContractId": "behavior.chat.file-input.v1",
           "parameterBindings": []
         },
         {
@@ -3790,6 +3821,34 @@
           ]
         },
         {
+          "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+          "parameterBindings": []
+        },
+        {
+          "behaviorContractId": "behavior.google.generate-content.custom-roundtrip.v1",
+          "parameterBindings": []
+        },
+        {
+          "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+          "parameterBindings": []
+        },
+        {
+          "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
+          "parameterBindings": []
+        },
+        {
+          "behaviorContractId": "behavior.xai.responses.custom-roundtrip.v1",
+          "parameterBindings": []
+        },
+        {
+          "behaviorContractId": "behavior.openai.responses.translated.custom-roundtrip.v1",
+          "parameterBindings": []
+        },
+        {
+          "behaviorContractId": "behavior.cohere.chat.custom-roundtrip.v1",
+          "parameterBindings": []
+        },
+        {
           "behaviorContractId": "behavior.chat.reasoning-output-observation.v1",
           "parameterBindings": [
             {
@@ -3843,18 +3902,19 @@
         "allowedDegradationIds": [
           "translate-hosted-web-search",
           "translate-hosted-web-search-explicit",
-          "custom-tool-as-string-function",
           "approximate-reasoning-effort-manual-budget",
           "pin-reasoning-effort-none-with-tools",
           "substitute-expired-tool-signature",
           "drop-unbound-reasoning-effort",
           "forward-unhonoured-parallel-false",
-          "forward-unhonoured-json-object",
-          "pin-reasoning-effort-none-with-forced-tool-choice",
-          "approximate-thinking-budget-as-level",
           "drop-unsupported-seed",
           "hoist-non-leading-instruction",
-          "forward-unhonoured-stop-sequences"
+          "forward-unhonoured-stop-sequences",
+          "approximate-thinking-budget-as-level",
+          "custom-tool-as-string-function",
+          "custom-tool-as-string-function-explicit",
+          "forward-unhonoured-json-object",
+          "pin-reasoning-effort-none-with-forced-tool-choice"
         ],
         "reportCarriers": [
           {

@@ -4317,6 +4317,21 @@
           {}
         ]
       ]
+    },
+    {
+      "witness": {
+        "dialect": "google.generate-content",
+        "model": "gemini-helium",
+        "provider": "google"
+      },
+      "atoms": [
+        [
+          "chat.completions",
+          "google.generate-content.create",
+          "basic-response",
+          {}
+        ]
+      ]
     }
   ]
 }

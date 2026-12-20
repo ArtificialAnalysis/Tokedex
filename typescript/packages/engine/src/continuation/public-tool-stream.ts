@@ -7,7 +7,7 @@ import {
   type OutputContentPart,
   type OutputItem,
 } from '@tokedex/core/ir';
-import type { PublicToolTurnRecord } from './public-tool-replay.js';
+import { clientToolPayload, isClientToolCall, type ClientToolCall, type PublicToolTurnRecord } from './public-tool-replay.js';
 import type { CompiledToolCustodyFinalized } from '../catalogue/compiled-tool-custody.js';
 
 export interface PublicToolReplayStreamInput {
@@ -74,20 +74,22 @@ function visibleCalls(turn: PublicToolTurnRecord['publicTurn']): ReadonlyMap<str
   return new Map(turn.toolCalls.map((call) => [call.nativeCallId, call]));
 }
 
-function mapFunctionItem(
-  item: Extract<OutputItem, { readonly type: 'function_call' }>,
-  committed: Extract<OutputItem, { readonly type: 'function_call' }>,
+function mapCallItem(
+  item: ClientToolCall<OutputItem>,
+  committed: ClientToolCall<OutputItem>,
   calls: ReadonlyMap<string, PublicToolTurnRecord['publicTurn']['toolCalls'][number]>,
   complete = false,
 ): OutputItem {
   const call = calls.get(item.callId);
+  const payload = clientToolPayload(item);
   if (
-    call === undefined || committed.callId !== item.callId || committed.name !== item.name
-    || committed.arguments !== call.nativeArguments || !call.nativeArguments.startsWith(item.arguments)
-  ) return unsupported('stream function call does not match the committed public turn');
-  if (complete && item.arguments !== call.nativeArguments) {
-    return unsupported('completed stream function arguments differ from committed response');
+    call === undefined || committed.type !== item.type || committed.callId !== item.callId || committed.name !== item.name
+    || clientToolPayload(committed) !== call.nativeArguments || !call.nativeArguments.startsWith(payload)
+  ) return unsupported('stream tool call does not match the committed public turn');
+  if (complete && payload !== call.nativeArguments) {
+    return unsupported('completed stream tool call differs from committed response');
   }
+  if (item.type === 'custom_tool_call') return { ...item, callId: call.publicCallId };
   if (item.providerState !== undefined && (
     item.providerState.length !== 1 || !thoughtState(item.providerState[0])
     || !sameState(item.providerState, committed.providerState)
@@ -102,6 +104,10 @@ function mapFunctionItem(
   return { ...visible, callId: call.publicCallId, arguments: complete ? call.arguments : item.arguments };
 }
 
+function callTypeOf(eventType: string): ClientToolCall['type'] {
+  return eventType.startsWith('response.custom_tool_call') ? 'custom_tool_call' : 'function_call';
+}
+
 function mapItem(
   item: OutputItem,
   response: CanonicalResponse,
@@ -109,9 +115,9 @@ function mapItem(
   complete = false,
 ): OutputItem {
   const committed = finalItem(response, item.id);
-  if (item.type === 'function_call') {
-    if (committed.type !== 'function_call') return unsupported('stream function call type differs from committed response');
-    return mapFunctionItem(item, committed, calls, complete);
+  if (isClientToolCall(item)) {
+    if (!isClientToolCall(committed)) return unsupported('stream tool call type differs from committed response');
+    return mapCallItem(item, committed, calls, complete);
   }
   if ((item.type === 'message' || item.type === 'reasoning') && Array.isArray(item.content)) {
     if ((committed.type !== item.type) || !Array.isArray(committed.content)) {
@@ -148,13 +154,16 @@ function assertPublicTurnMatches(
   publicOutput: readonly unknown[],
   turn: PublicToolTurnRecord['publicTurn'],
 ): void {
-  const calls = terminalResponse.output.filter((item): item is Extract<OutputItem, { readonly type: 'function_call' }> => item.type === 'function_call');
+  const calls = terminalResponse.output.filter(isClientToolCall<OutputItem>);
   if (calls.length !== turn.toolCalls.length || publicOutput.length === 0) {
     unsupported('committed public tool turn does not match the terminal response');
   }
   for (const call of calls) {
     const visible = turn.toolCalls.find((candidate) => candidate.nativeCallId === call.callId);
-    if (visible === undefined || visible.name !== call.name || visible.nativeArguments !== call.arguments) {
+    if (
+      visible === undefined || visible.name !== call.name || visible.nativeArguments !== clientToolPayload(call)
+      || (visible.custom === true) !== (call.type === 'custom_tool_call')
+    ) {
       unsupported('committed public tool turn does not match the terminal response');
     }
   }
@@ -187,12 +196,12 @@ export function projectPublicToolReplayStream(
       }
       return undefined;
     }
-    if (event.type === 'response.function_call_arguments.delta') {
+    if (event.type === 'response.function_call_arguments.delta' || event.type === 'response.custom_tool_call_input.delta') {
       if (completedArgumentItems.has(event.itemId)) {
         return unsupported('stream function argument delta follows completion');
       }
       const committed = finalItem(terminalResponse, event.itemId);
-      if (committed.type !== 'function_call') return unsupported('stream function arguments refer to an invalid item');
+      if (committed.type !== callTypeOf(event.type)) return unsupported('stream function arguments refer to an invalid item');
       const call = calls.get(committed.callId);
       if (call === undefined || call.arguments !== call.nativeArguments) {
         return unsupported('stream function argument bytes have no public carrier');
@@ -205,12 +214,12 @@ export function projectPublicToolReplayStream(
       emittedArguments.set(event.itemId, next);
       return packet;
     }
-    if (event.type === 'response.function_call_arguments.done') {
+    if (event.type === 'response.function_call_arguments.done' || event.type === 'response.custom_tool_call_input.done') {
       const committed = finalItem(terminalResponse, event.itemId);
-      if (committed.type !== 'function_call') return unsupported('stream function arguments refer to an invalid item');
+      if (committed.type !== callTypeOf(event.type)) return unsupported('stream function arguments refer to an invalid item');
       const call = calls.get(committed.callId);
       if (
-        call === undefined || event.name !== call.name || event.value !== call.nativeArguments
+        call === undefined || (event.type === 'response.function_call_arguments.done' && event.name !== call.name) || event.value !== call.nativeArguments
         || (emittedArguments.has(event.itemId) && emittedArguments.get(event.itemId) !== call.nativeArguments)
       ) {
         return unsupported('stream function arguments differ from committed response');
@@ -219,9 +228,9 @@ export function projectPublicToolReplayStream(
       return { ...packet, event: { ...event, value: call.arguments } } as ModelStreamEvent;
     }
     if (event.type === 'response.output_item.added' || event.type === 'response.output_item.done') {
-      if (event.type === 'response.output_item.done' && event.item.type === 'function_call') {
+      if (event.type === 'response.output_item.done' && isClientToolCall(event.item)) {
         const emitted = emittedArguments.get(event.item.id);
-        if (emitted !== undefined && emitted !== event.item.arguments) {
+        if (emitted !== undefined && emitted !== clientToolPayload(event.item)) {
           return unsupported('stream function argument delta differs from completed item');
         }
       }
@@ -240,7 +249,7 @@ export function projectPublicToolReplayStream(
       if (event.type === 'response.completed' || event.type === 'response.incomplete') {
         for (const [itemId, emitted] of emittedArguments) {
           const committed = finalItem(terminalResponse, itemId);
-          if (committed.type !== 'function_call' || emitted !== committed.arguments) {
+          if (!isClientToolCall(committed) || emitted !== clientToolPayload(committed)) {
             return unsupported('stream function argument delta differs from terminal response');
           }
         }

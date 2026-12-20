@@ -85,8 +85,14 @@ import { hostedToolsEveryCall, type MeterPlan, type StreamCutPolicy } from './po
  */
 export const DEFAULT_UNREPORTED_OUTPUT_TOKENS = 128_000;
 
-/** Pricing policy: a statistical margin over AA's median answer speed, with accepted tail risk. */
-export const STREAM_CUT_SPEED_MARGIN = 3;
+/**
+ * Pricing policy, with accepted tail risk: the multiple of the model's AA output speed
+ * (`outputTokensPerSecond`) charged for a cut stream's unseen output. It was 3 over AA's median
+ * answer speed (long prompts, one query at a time). AA's Perf v3 headline speed runs about a
+ * fifth lower, and at 4 a deployment's own AA-measured host outruns the charged rate on no more
+ * deployments than it did then.
+ */
+export const STREAM_CUT_SPEED_MARGIN = 4;
 
 /** Replay states that carry reasoning the provider produced but did not stream as text. */
 const HIDDEN_REASONING_STATES: ReadonlySet<string> = new Set([
@@ -498,7 +504,7 @@ export function createRequestMeter(options: MeterOptions): RequestMeter {
       ? dispatchedAt : Math.max(dispatchedAt, (current.lastOutputAt ?? dispatchedAt) - policy.relayLagBoundMs);
     const elapsed = Math.max(0, cutAt - unseenFrom);
     const seconds = (elapsed + policy.stopBoundMs) / 1000;
-    const unseen = Math.ceil(policy.medianAnswerOutputTokensPerSecond * seconds * STREAM_CUT_SPEED_MARGIN);
+    const unseen = Math.ceil(policy.outputTokensPerSecond * seconds * STREAM_CUT_SPEED_MARGIN);
     // Never above what `estimate` charges, and never below what was relayed.
     return estimateWith(current, Math.min(Math.max(current.streamedBytes, allowedOutput(current)), current.streamedBytes + unseen));
   }

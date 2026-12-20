@@ -422,12 +422,10 @@ test("compiled targets use only their own pins and exact refusal rules", async (
         .sort(),
       [
         ...implicitChoice.map((cell) => cell.id),
-        ...(targetKind === "gateway-compiled"
-          ? [
-              "agent-tool-turn::copilot-cli::chat-completions::google/gemma-4-26b-a4b-it::best_effort",
-              "agent-tool-turn::copilot-cli::chat-completions::z-ai/glm-5.2::best_effort",
-            ]
-          : []),
+        // Their members send custom tools to a Responses API as a function
+        // of one string, which cannot carry apply_patch's grammar.
+        "agent-tool-turn::copilot-cli::chat-completions::amazon/ergo-1.0::best_effort",
+        "agent-tool-turn::copilot-cli::chat-completions::upstage/solar-mini-4.5::best_effort",
         "agent-native-compaction::copilot-cli::responses::x-ai/grok-4.7::strict",
         "agent-tool-turn::copilot-cli::responses::x-ai/grok-4.7::strict",
       ].sort(),

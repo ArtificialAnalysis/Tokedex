@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "named-custom-choice/the-member-that-does-not",
+  "source": "a named custom tool choice sent as a function reaches only a member that honours a named function > the member that does not",
+  "authority": "differential-named-custom-choice",
+  "credentials": {
+    "DEEPINFRA_API_KEY": "obvious-named-choice-fixture",
+    "AWS_BEDROCK_SECRET_ACCESS_KEY": "obvious-named-choice-fixture",
+    "AWS_BEDROCK_ACCESS_KEY_ID": "AKIDPARITYFIXTURE",
+    "AWS_BEDROCK_REGION": "us-east-1"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "chat.completions.create",
+      "body": {
+        "model": "qwen/qwen3-235b-a22b-2507",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call lookup."
+          }
+        ],
+        "tools": [
+          {
+            "type": "custom",
+            "custom": {
+              "name": "lookup"
+            }
+          }
+        ],
+        "tool_choice": {
+          "type": "custom",
+          "custom": {
+            "name": "lookup"
+          }
+        }
+      },
+      "headers": {
+        "x-tokedex-provider": "amazon-bedrock",
+        "x-tokedex-fidelity-policy": "best_effort"
+      },
+      "fidelity": "best_effort",
+      "providers": [
+        "amazon-bedrock"
+      ]
+    }
+  ],
+  "upstream": [],
+  "expect": {
+    "accepted": false,
+    "dispatches": 0
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

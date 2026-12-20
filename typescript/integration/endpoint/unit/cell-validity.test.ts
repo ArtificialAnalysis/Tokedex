@@ -315,7 +315,7 @@ test("member keys ignore measured speed, routing strategy, retry classes and a d
   assert.ok(basic.length > 0 && before.length > basic.length);
   const member = runtime.compiled.deployments[0]!;
   const group = runtime.compiled.deploymentGroups[0]!;
-  member.medianAnswerOutputTokensPerSecond = 987;
+  member.outputTokensPerSecond = 987;
   group.routingStrategy = {
     ...group.routingStrategy,
     maximumNativeAttempts: 6,

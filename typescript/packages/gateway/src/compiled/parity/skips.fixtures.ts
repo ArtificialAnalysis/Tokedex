@@ -13,4 +13,17 @@ export interface SkipRule {
   readonly cases: readonly string[];
 }
 
-export const SKIPS: readonly SkipRule[] = [];
+const customToolCases = (...names: readonly string[]): readonly string[] => names.map((name) => `custom-provider-custom-tools/${name}-best-effort`);
+
+export const SKIPS: readonly SkipRule[] = (['python', 'rust'] as const).flatMap((language) => [
+  {
+    language, ledger: 'custom-tool-cache-marker',
+    reason: 'TypeScript puts the automatic Messages cache marker on the last function tool; this SDK also caches a custom tool sent as one',
+    cases: customToolCases('chat-to-anthropic-messages', 'responses-to-anthropic-messages'),
+  },
+  {
+    language, ledger: 'gemini-custom-call-id',
+    reason: "TypeScript gives a Gemini custom call an id of its own on Chat Completions; this SDK returns Gemini's id",
+    cases: customToolCases('chat-to-google-generate-content'),
+  },
+]);

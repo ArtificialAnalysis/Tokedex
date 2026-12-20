@@ -24,6 +24,7 @@ import { CursorExpiredError, decodeCursor, encodeCursor } from './cursor.js';
 import { earliestSequence, getControlEvent, latestSequence, listControlEvents, type ControlEventQueryFilters } from './queries.js';
 
 export interface ControlEventsStreamOptions {
+  readonly shutdown?: AbortSignal;
   // Poll cadence for the SSE follow loop (ms). The journal has no event bus, so
   // the follower polls for sequences past the last one it sent.
   readonly pollMs?: number;
@@ -145,11 +146,17 @@ async function streamEvents(
   }
 
   let timer: ReturnType<typeof setInterval> | undefined;
+  let finish: () => void;
   let lastFrameAt = now().getTime();
   let authorizedAt = now().getTime();
 
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
+      finish = () => {
+        if (timer === undefined) return;
+        stop();
+        controller.close();
+      };
       const push = (frame: string): void => {
         controller.enqueue(encoder.encode(frame));
         lastFrameAt = now().getTime();
@@ -161,48 +168,40 @@ async function streamEvents(
         try {
           // Disconnect a slow subscriber rather than buffering unboundedly.
           if (controller.desiredSize !== null && controller.desiredSize < -maxBufferedFrames) {
-            stop();
-            controller.close();
-            return;
+            return finish();
           }
           // End the stream once its caller may no longer read it; a check
           // that cannot be answered ends it too.
           if (stillAuthorized !== undefined && now().getTime() - authorizedAt >= revalidateMs) {
             authorizedAt = now().getTime();
             if (!(await stillAuthorized().catch(() => false))) {
-              stop();
-              controller.close();
-              return;
+              return finish();
             }
           }
+          if (timer === undefined) return;
           let sent = false;
           for (const entry of await journal.readSince(afterSeq, maxFramesPerPoll)) {
-            if (timer === undefined && !first) return;
+            if (timer === undefined) return;
             const id = encodeCursor({ journalId: journal.journalId, sequence: entry.sequence }, STREAM_FILTER_HASH);
             push(`id: ${id}\ndata: ${JSON.stringify(entry.record)}\n\n`);
             afterSeq = entry.sequence;
             sent = true;
           }
-          if (!sent && now().getTime() - lastFrameAt >= heartbeatMs) push(`: heartbeat\n\n`);
+          if (timer !== undefined && !sent && now().getTime() - lastFrameAt >= heartbeatMs) push(`: heartbeat\n\n`);
         } catch {
           // A backend read failure ends the stream; the client reconnects with
           // its Last-Event-ID and resumes from the journal.
-          stop();
-          try {
-            controller.close();
-          } catch {
-            // already closed
-          }
+          finish();
         } finally {
           pumping = false;
         }
       };
-      let first = true;
-      void pump().then(() => {
-        first = false;
-      }); // immediate backfill
       timer = setInterval(() => void pump(), pollMs);
       timer.unref?.();
+      // Shutdown can race the asynchronous cursor lookup above.
+      if (options.shutdown?.aborted) return finish();
+      options.shutdown?.addEventListener('abort', finish, { once: true });
+      void pump(); // immediate backfill
     },
     cancel() {
       stop();
@@ -210,6 +209,7 @@ async function streamEvents(
   });
 
   function stop(): void {
+    options.shutdown?.removeEventListener('abort', finish);
     if (timer !== undefined) clearInterval(timer);
     timer = undefined;
   }

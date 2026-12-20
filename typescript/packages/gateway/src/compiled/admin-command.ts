@@ -3,7 +3,7 @@ import { GatewayError } from '@tokedex/engine';
 import { createBackendsFromEnv, DATABASE_MIGRATE_ENV, envMigrateMode, type Backends, type BackendsOptions } from '../runtime/backends.js';
 import { nextStoreState, type CatalogueRecovery, type StoreState } from '../config/store-state.js';
 import { acknowledgeCatalogueReport } from './catalogue-report.js';
-import { CATALOGUE_ACKNOWLEDGE_ENV, CATALOGUE_CHECKED_FOR_APPROVAL, CATALOGUE_STOPPED_FOR_APPROVAL, CatalogueOutOfSync, type CatalogueReplacement } from '../config/split-store.js';
+import { CATALOGUE_ACKNOWLEDGE_ENV, CATALOGUE_CHECKED_FOR_APPROVAL, CATALOGUE_REVIEW_UNAVAILABLE, CATALOGUE_STOPPED_FOR_APPROVAL, CatalogueOutOfSync, type CatalogueReplacement } from '../config/split-store.js';
 import { readCatalogueKeyScopes } from '../config/catalogue-key-scopes.js';
 import { createControlCoordinatorFromEnv, type CoordinatorActor, type MutationCoordinator } from '../control-plane/mutation-coordinator.js';
 import { commitOfflineMutation } from '../control-plane/offline-audit.js';
@@ -93,6 +93,7 @@ export interface CatalogueStartupCheck {
   /** Startup would change what is stored: a migration or a new catalogue. */
   readonly changes: boolean;
   readonly reviewDigest?: string;
+  readonly impact?: { readonly added: number; readonly changed: number; readonly removed: number; readonly conflicts: number } | null;
   /** What a person reads, as the command prints it without --json: the stop message for needs-approval or refused, and what changes for an adoption. */
   readonly message: string;
 }
@@ -116,7 +117,7 @@ async function checkCatalogueStartup(store: Backends['configStore'], keyScopes: 
     case 'empty': return { outcome: 'first-start', changes: false, message: 'Nothing is stored yet; startup creates the store with this image\'s catalogue.' };
     case 'serve': return decision.recordsSummary === true
       ? { outcome: 'unchanged', changes: true, message: 'The stored catalogue is this image\'s. Startup adds what its router plan serves to the catalogue document, keeping the current one as a backup; releases before that summary was added cannot read the result.' }
-      : { outcome: 'unchanged', changes: false, message: 'The stored catalogue is this image\'s; startup changes nothing.' };
+      : { outcome: 'unchanged', changes: false, impact: { added: 0, changed: 0, removed: 0, conflicts: 0 }, message: 'The stored catalogue is this image\'s; startup changes nothing.' };
     case 'rebuild': return { outcome: 'adopts', changes: true, message: decision.created
       ? 'The catalogue document is missing; startup writes this image\'s catalogue beside the saved settings.'
       : 'Startup rebuilds the stored catalogue, which this gateway cannot read, from this image\'s catalogue, keeping the unreadable one as a backup.' };
@@ -125,14 +126,19 @@ async function checkCatalogueStartup(store: Backends['configStore'], keyScopes: 
         : ` ${CATALOGUE_ACKNOWLEDGE_ENV} is ${decision.staleAcknowledgment}, which approves another review; it approves nothing here.`;
       // What changes, as a stop message lists it: an upgrade that needs no person is still described before it happens.
       const changes = ['', 'What changes:', ...decision.changes.map((line) => `  - ${line}`)].join('\n');
-      return { outcome: decision.acknowledged ? 'acknowledged' : 'adopts', changes: true, reviewDigest: decision.reviewDigest,
+      return { outcome: decision.acknowledged ? 'acknowledged' : 'adopts', changes: true, reviewDigest: decision.reviewDigest, impact: decision.impact,
         message: decision.acknowledged ? `Startup adopts this image's catalogue: ${CATALOGUE_ACKNOWLEDGE_ENV} approves review ${decision.reviewDigest}.\n${changes}`
           : `Startup adopts this image's catalogue: its review finds nothing that needs a person.${stale}\n${changes}` };
     }
     case 'refuse': {
       const { refusal } = decision;
+      if (refusal.recovery === 'approval-required' && !refusal.pending) {
+        return { outcome: 'refused', changes: false,
+          message: `${CATALOGUE_REVIEW_UNAVAILABLE} The installation is unchanged. Keep the current release and check the saved settings before retrying.` };
+      }
       return refusal.pending === undefined ? { outcome: 'refused', changes: false, message: refusal.message }
         : { outcome: 'needs-approval', changes: false, reviewDigest: refusal.pending.reviewDigest,
+          impact: refusal.pending.impact.counts && { ...refusal.pending.impact.counts, conflicts: refusal.pending.impact.conflicts.length },
           message: refusal.message.replace(CATALOGUE_STOPPED_FOR_APPROVAL, CATALOGUE_CHECKED_FOR_APPROVAL) };
     }
   }
