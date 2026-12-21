@@ -131,7 +131,7 @@ fn engine_with(
         .find(|group| {
             group["enabled"] == true
                 && group["clientDialectId"] == "openai.responses"
-                && group["operation"]["providerDialectId"] == "openai.chat-completions"
+                && group["operations"][0]["providerDialectId"] == "openai.chat-completions"
                 && group["deploymentIds"].as_array().unwrap().len() == 1
                 && catalogue
                     .deployment(group["deploymentIds"][0].as_str().unwrap())

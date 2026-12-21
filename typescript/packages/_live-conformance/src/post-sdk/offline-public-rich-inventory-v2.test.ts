@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { validateCompiledAuthority as validateCompiledProviderConfiguration } from '@tokedex/provider-runtime-assets/compiled-authority';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -11,11 +12,11 @@ test('offline public rich inventory derives every admitted Group and rejects mis
   const cells = createPostSdkOfflinePublicRichInventoryV2(compiled);
   const capabilityOf = new Map(compiled.behaviorContractDefinitions.map((definition) => [definition.behaviorContractId, definition.capabilityId]));
   const binds = (group: (typeof compiled.deploymentGroups)[number], capability: string) =>
-    group.operation.effectiveBehaviorBindings.some((binding) => capabilityOf.get(binding.behaviorContractId) === capability);
+    singleWireOperation(group).effectiveBehaviorBindings.some((binding) => capabilityOf.get(binding.behaviorContractId) === capability);
   const toolGroups = compiled.deploymentGroups.filter((group) => group.enabled && group.discovery.listed
-    && ['anthropic.messages', 'openai.chat-completions', 'openai.responses'].includes(group.operation.clientDialectId)
+    && ['anthropic.messages', 'openai.chat-completions', 'openai.responses'].includes(group.clientDialectId)
     // A provider dialect the suite has no fixtures for is skipped and named elsewhere.
-    && ['anthropic.messages', 'google.generate-content', 'openai.chat-completions', 'openai.responses'].includes(group.operation.providerDialectId)
+    && ['anthropic.messages', 'google.generate-content', 'openai.chat-completions', 'openai.responses'].includes(singleWireOperation(group).providerDialectId)
     && binds(group, 'tools.function-roundtrip'));
   assert.ok(toolGroups.length > 0);
   // One cell per distinct endpoint of a Group: deployments of one endpoint
@@ -37,7 +38,7 @@ test('offline public rich inventory derives every admitted Group and rejects mis
   const expectedRoutes = new Set(toolGroups.flatMap((group) => endpointMembers(group).map((deploymentId) => {
     const deployment = compiled.deployments.find((candidate) => candidate.deploymentId === deploymentId);
     assert.ok(deployment, `missing selected compiled deployment for ${group.groupId}`);
-    const operation = deployment.operations.find((candidate) => candidate.operationId === group.operation.operationId);
+    const operation = deployment.operations.find((candidate) => candidate.operationId === singleWireOperation(group).operationId);
     assert.ok(operation, `missing selected compiled operation for ${group.groupId}`);
     return [deployment.deploymentId, operation.operationId, group.canonicalModelId, deployment.upstreamModelId, operation.providerDialectId].join('\u0000');
   })));
@@ -46,7 +47,7 @@ test('offline public rich inventory derives every admitted Group and rejects mis
   // A Group that pins effort none for tools states it, whatever else its effort domain admits.
   const domainOf = new Map(compiled.parameterDomainDefinitions.map((definition) => [definition.parameterDomainId, definition.domain]));
   const effortNone = (group: (typeof toolGroups)[number]) => {
-    const efforts = group.operation.effectiveBehaviorBindings
+    const efforts = singleWireOperation(group).effectiveBehaviorBindings
       .filter((binding) => capabilityOf.get(binding.behaviorContractId) === 'reasoning.control')
       .flatMap((binding) => binding.parameterBindings.filter((parameter) => parameter.parameterId === 'reasoning.effort')
         .map((parameter) => ({ behaviorContractId: binding.behaviorContractId, domain: domainOf.get(parameter.parameterDomainId) })));
@@ -54,24 +55,24 @@ test('offline public rich inventory derives every admitted Group and rejects mis
       ? efforts.map(({ behaviorContractId }) => ({ behaviorContractId, parameterId: 'reasoning.effort', value: 'none' }))
       : undefined;
   };
-  const pinsTools = new Set(toolGroups.filter((group) => group.operation.fidelityAdmission.degradationDecisions
+  const pinsTools = new Set(toolGroups.filter((group) => singleWireOperation(group).fidelityAdmission.degradationDecisions
     .some((decision) => decision.degradationId === TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID)).map((group) => group.groupId));
   // The shipped catalogue need not carry the pin, so one Chat tool Group is given it.
-  const pinnable = toolGroups.find((group) => group.operation.clientDialectId === 'openai.chat-completions' && !pinsTools.has(group.groupId) && effortNone(group) !== undefined);
+  const pinnable = toolGroups.find((group) => group.clientDialectId === 'openai.chat-completions' && !pinsTools.has(group.groupId) && effortNone(group) !== undefined);
   assert.ok(pinnable);
-  const pin = { degradationId: TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID } as unknown as (typeof pinnable.operation.fidelityAdmission.degradationDecisions)[number];
-  const pinned = createPostSdkOfflinePublicRichInventoryV2({ ...compiled, deploymentGroups: compiled.deploymentGroups.map((group) => group === pinnable ? { ...group, operation: { ...group.operation, fidelityAdmission: { ...group.operation.fidelityAdmission, degradationDecisions: [...group.operation.fidelityAdmission.degradationDecisions, pin] } } } : group) })
+  const pin = { degradationId: TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID } as unknown as (typeof pinnable.operations[number]['fidelityAdmission']['degradationDecisions'])[number];
+  const pinned = createPostSdkOfflinePublicRichInventoryV2({ ...compiled, deploymentGroups: compiled.deploymentGroups.map((group) => group === pinnable ? { ...group, operations: [{ ...singleWireOperation(group), fidelityAdmission: { ...singleWireOperation(group).fidelityAdmission, degradationDecisions: [...singleWireOperation(group).fidelityAdmission.degradationDecisions, pin] } }] } : group) })
     .filter((cell) => cell.groupId === pinnable.groupId);
   assert.ok(pinned.length > 0);
   for (const cell of pinned) assert.deepEqual(cell.parameterValues, effortNone(pinnable));
   const first = compiled.deploymentGroups.find((group) => group.groupId === cells[0]!.groupId)!;
-  const hostile = { ...compiled, deploymentGroups: compiled.deploymentGroups.map((group) => group.groupId === first.groupId ? { ...group, operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== 'behavior.chat.history.v1' && binding.behaviorContractId !== 'behavior.responses.history.v1') } } : group) };
+  const hostile = { ...compiled, deploymentGroups: compiled.deploymentGroups.map((group) => group.groupId === first.groupId ? { ...group, operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== 'behavior.chat.history.v1' && binding.behaviorContractId !== 'behavior.responses.history.v1') }] } : group) };
   assert.throws(() => createPostSdkOfflinePublicRichInventoryV2(hostile), /history admission/);
   // A Group that admits neither function tools nor history has no transcript, and is skipped rather than refused.
-  const noTools = { ...compiled, deploymentGroups: compiled.deploymentGroups.map((group) => group.groupId === first.groupId ? { ...group, operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding) => !['conversation.history', 'tools.function-roundtrip'].includes(capabilityOf.get(binding.behaviorContractId) ?? '')) } } : group) };
+  const noTools = { ...compiled, deploymentGroups: compiled.deploymentGroups.map((group) => group.groupId === first.groupId ? { ...group, operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => !['conversation.history', 'tools.function-roundtrip'].includes(capabilityOf.get(binding.behaviorContractId) ?? '')) }] } : group) };
   assert.ok(!createPostSdkOfflinePublicRichInventoryV2(noTools).some((cell) => cell.groupId === first.groupId));
   const google = compiled.deploymentGroups.find((group) => group.groupId === cells.find((cell) => cell.providerDialectId === 'google.generate-content')!.groupId)!;
-  const missingSignedState = { ...compiled, deploymentGroups: compiled.deploymentGroups.map((group) => group === google ? { ...group, operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== 'behavior.google.generate-content.opaque-signed-tool-continuation.v1') } } : group) };
+  const missingSignedState = { ...compiled, deploymentGroups: compiled.deploymentGroups.map((group) => group === google ? { ...group, operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== 'behavior.google.generate-content.opaque-signed-tool-continuation.v1') }] } : group) };
   assert.throws(() => createPostSdkOfflinePublicRichInventoryV2(missingSignedState), /Google signed-tool replay contract/);
   for (const cell of cells) assert.deepEqual(cell.parameterValues, cell.providerDialectId === 'google.generate-content'
     ? [{ behaviorContractId: 'behavior.google.generate-content.opaque-signed-tool-continuation.v1', parameterId: 'continuation.signed-state-kind', value: 'thought-signature' }]

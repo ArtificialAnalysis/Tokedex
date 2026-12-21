@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { openAiCompatibleHost } from "@tokedex/openai-compatible";
@@ -86,11 +87,10 @@ function fixture(dialect = "openai.chat-completions") {
   ];
   delete group.addressable;
   group.discovery.listed = true;
-  group.operation = {
-    ...group.operation,
-    ...deployment.operations[0]!,
-    clientDialectId: dialect,
-  };
+  const { continuationPolicyId, ...native } = deployment.operations[0]!;
+  group.operations = [{ ...singleWireOperation(group), ...native }];
+  group.clientDialectId = dialect;
+  group.continuationPolicyId = continuationPolicyId;
   group.routing.fallbackRules = [];
   return runtime;
 }
@@ -160,7 +160,7 @@ function addResponsesGroup(runtime: ReturnType<typeof fixture>) {
   group.groupId = "synthetic-responses";
   group.publicModelId = STATE_ROUTE;
   group.clientDialectId = "openai.responses";
-  group.operation.clientDialectId = "openai.responses";
+  group.clientDialectId = "openai.responses";
   runtime.compiled.deploymentGroups.push(group);
   return group;
 }
@@ -193,7 +193,7 @@ test("unknown public client dialect throws even without an assigned native witne
         ? addResponsesGroup(runtime)
         : runtime.compiled.deploymentGroups[0]!;
     group.clientDialectId = "synthetic.unknown";
-    group.operation.clientDialectId = "synthetic.unknown";
+    group.clientDialectId = "synthetic.unknown";
     if (variant === "no-member") group.deploymentIds = [];
     assert.throws(
       () =>
@@ -242,7 +242,7 @@ test("public one-shot floor covers unselected models and cross-only Groups witho
   );
   for (const entry of runtime.compiled.deploymentGroups) {
     entry.clientDialectId = "openai.responses";
-    entry.operation.clientDialectId = "openai.responses";
+    entry.clientDialectId = "openai.responses";
   }
   assert.deepEqual(proposeCoverData(runtime).assignments, []);
   const policy = recordingCoverPolicy(runtime, { assignments: [] }, []);
@@ -281,11 +281,11 @@ test("public floor excludes hidden disabled missing-member and mismatched-operat
       runtime.compiled.deployments[0]!.enabled = false;
     if (variant === "missing-member") group.deploymentIds = ["missing"];
     if (variant === "other-operation")
-      group.operation.operationId = "synthetic.other";
+      singleWireOperation(group).operationId = "synthetic.other";
     if (variant === "other-native")
-      group.operation.nativeOperationId = "synthetic.other";
+      singleWireOperation(group).nativeOperationId = "synthetic.other";
     if (variant === "other-wire")
-      group.operation.providerDialectId = "openai.responses";
+      singleWireOperation(group).providerDialectId = "openai.responses";
     assert.deepEqual(
       recordingCoverPolicy(runtime, { assignments: [] }, []).required,
       [],
@@ -317,11 +317,11 @@ test("client reach stays within public enabled exact deployment and native opera
     if (variant === "empty-public") group.publicModelId = "";
     if (variant === "missing-deployment") group.deploymentIds = ["missing"];
     if (variant === "other-wire")
-      group.operation.providerDialectId = "openai.responses";
+      singleWireOperation(group).providerDialectId = "openai.responses";
     if (variant === "other-operation")
-      group.operation.operationId = "synthetic.other";
+      singleWireOperation(group).operationId = "synthetic.other";
     if (variant === "other-native-operation")
-      group.operation.nativeOperationId = "synthetic.other";
+      singleWireOperation(group).nativeOperationId = "synthetic.other";
     if (
       [
         "disabled-deployment",

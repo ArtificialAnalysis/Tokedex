@@ -290,10 +290,7 @@ impl CompiledEngine {
                 "provider endpoint is unavailable",
             )
         })?;
-        let operation = deployment["operations"]
-            .as_array()
-            .and_then(|ops| ops.first())
-            .ok_or_else(|| config("deployment has no operation"))?;
+        let operation = crate::catalogue::deployment_operation(deployment)?;
         let dialect = operation["providerDialectId"]
             .as_str()
             .ok_or_else(|| config("deployment lacks native dialect"))?;
@@ -638,7 +635,7 @@ impl CompiledEngine {
                         stream,
                         policy.messages_thinking_origin,
                         policy.messages_wire.as_ref(),
-                        crate::stop_emulation::emulates_member(&target.deployment, &target.group),
+                        target.emulates_stops(),
                     )
                 })
                 .transpose()?
@@ -924,10 +921,7 @@ impl CompiledEngine {
                 {
                     return Err(RouterError::Configuration { subkind: ConfigurationErrorSubkind::InvalidConfig, message: "admitFidelity may accept the fidelity decision or raise its policy to strict, but returned a different decision".into(), source: None }.fidelity_admission_veto().into());
                 }
-                let modes = target
-                    .group
-                    .pointer("/operation/fidelityAdmission/requestModes")
-                    .and_then(Value::as_array);
+                let modes = target.slice()?["fidelityAdmission"]["requestModes"].as_array();
                 if modes.is_some_and(|modes| !modes.contains(&json!(returned.policy)))
                     || returned.policy == tokedex_core::ir::FidelityPolicy::Strict
                         && !returned.degradations.is_empty()

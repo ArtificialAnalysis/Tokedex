@@ -62,7 +62,9 @@ class ProviderNotServedError(Exception):
         self.requested: tuple[str, ...] = tuple(requested)
         """The providers the call named."""
         self.providers: tuple[str, ...] = tuple(providers)
-        """The providers that can serve this call: pin one of them, or drop the pin."""
+        """The providers that can serve this call as sent, each with a key here: pin one of
+        them, or drop the pin. Empty when none can; the message then says what the providers
+        that have keys refuse."""
 
 
 @dataclass(frozen=True)
@@ -266,9 +268,17 @@ def call_provider_pin(
 
 
 def not_served(
-    requested: Sequence[str], providers: Iterable[str], reason: NotServedReason
+    requested: Sequence[str],
+    providers: Iterable[str],
+    reason: NotServedReason,
+    refusal: Exception | None = None,
 ) -> ProviderNotServedError:
-    """The refusal, worded as every host words it."""
+    """The refusal, worded as every host words it.
+
+    ``providers`` are the ones the caller could pin instead. When there are none,
+    ``refusal`` is why the providers that do have keys here refuse the request as sent,
+    so the caller changes that setting rather than trying another provider.
+    """
     alternatives = sorted(set(providers))
     named = ", ".join(requested)
     plural = len(requested) > 1
@@ -288,4 +298,6 @@ def not_served(
         )
     else:
         message = f"None of the requested providers ({named}) can serve this request. {can}"
+    if refusal is not None and not alternatives:
+        message += f" The providers configured here refuse it as sent: {refusal}"
     return ProviderNotServedError(message, requested, alternatives)

@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -136,7 +137,8 @@ test("Codex search verifies the translated answer and the charge for distinct gr
     (row) =>
       row.enabled &&
       row.clientDialectId === "openai.responses" &&
-      row.operation.providerDialectId === "google.generate-content" &&
+      singleWireOperation(row).providerDialectId ===
+        "google.generate-content" &&
       row.deploymentIds.length === 1 &&
       Number(rates.get(row.deploymentIds[0])?.input) > 0 &&
       support.cachedTargets.has(row.deploymentIds[0]) &&

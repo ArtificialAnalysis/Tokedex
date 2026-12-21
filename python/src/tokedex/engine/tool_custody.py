@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from tokedex.catalogue import canonical_json
+from tokedex.catalogue import canonical_json, single_wire_operation
 from tokedex.codecs import gemini
 from tokedex.codecs.canonical import CHAT, MESSAGES, items, refuse
 from tokedex.core.ir import (
@@ -38,13 +38,13 @@ def has_handles(rows: list[Json]) -> bool:
 
 
 def supports(group: Json) -> bool:
-    operation = group["operation"]
+    operation = single_wire_operation(group)
     bindings = {entry["behaviorContractId"] for entry in operation["effectiveBehaviorBindings"]}
     return (
         group["clientDialectId"] in {CHAT, MESSAGES}
         and operation.get("replayContractId") == "google.generate-content.replay.v1"
         and operation.get("responseContractId") == "google.generate-content.response.v1"
-        and operation["continuationPolicyId"] == "canonical-history"
+        and group["continuationPolicyId"] == "canonical-history"
         and {
             "behavior.google.generate-content.function-roundtrip.v1",
             "behavior.google.generate-content.opaque-signed-tool-continuation.v1",

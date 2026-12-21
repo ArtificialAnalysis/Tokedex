@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../../provider-configuration/dist/group-operations.js';
 import assert from 'node:assert/strict';
 import { createInMemoryContinuationLeaseStore } from '../../core/dist/ir/index.js';
 import { CompiledGroupEngine, CompiledGroupError } from '../../engine/dist/catalogue/compiled-groups.js';
@@ -31,7 +32,7 @@ export function* mixedSearchMembers(shard, workers) {
     if (client !== dialect) continue;
     const members = group.deploymentIds.map(id => {
       const deployment = deployments.get(id);
-      const operation = deployment.operations.find(candidate => candidate.operationId === group.operation.operationId);
+      const operation = deployment.operations.find(candidate => candidate.operationId === singleWireOperation(group).operationId);
       assert.ok(operation, id);
       const mode = searchMode(operation);
       return { router, group, deployment, operation, mode,

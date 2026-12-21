@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import type { JsonValue } from "@tokedex/provider-configuration";
 import type { CatalogueRuntime } from "@tokedex/provider-configuration/catalogue-file";
 import { canonicalJson } from "@tokedex/provider-configuration";
@@ -127,7 +128,7 @@ interface ListedGroupFacts {
   readonly addressable?: false | undefined;
   readonly discovery?: { readonly listed?: boolean };
   readonly publicModelId: string;
-  readonly operation: { readonly providerDialectId: string };
+  readonly operations: readonly { readonly providerDialectId: string }[];
 }
 
 function listedPublicGroup(group: ListedGroupFacts) {
@@ -158,12 +159,13 @@ export function uncoveredGroups(
     .filter(
       (group) =>
         listedPublicGroup(group) &&
-        typeof COMPILED_NATIVE_WIRES[group.operation.providerDialectId] !==
-          "string",
+        typeof COMPILED_NATIVE_WIRES[
+          singleWireOperation(group).providerDialectId
+        ] !== "string",
     )
     .map((group) => ({
       groupId: group.groupId,
-      providerDialectId: group.operation.providerDialectId,
+      providerDialectId: singleWireOperation(group).providerDialectId,
       reason: "unserved-provider-wire" as const,
     }));
 }
@@ -173,13 +175,14 @@ function publicExposures(runtime: CatalogueRuntime) {
     if (!listedPublicGroup(group)) return [];
     // Named by uncoveredGroups.
     if (
-      typeof COMPILED_NATIVE_WIRES[group.operation.providerDialectId] !==
-      "string"
+      typeof COMPILED_NATIVE_WIRES[
+        singleWireOperation(group).providerDialectId
+      ] !== "string"
     )
       return [];
     // Validate even Groups that have no native cover assignment or member.
     nativeWire(group.clientDialectId);
-    nativeWire(group.operation.providerDialectId);
+    nativeWire(singleWireOperation(group).providerDialectId);
     return runtime.compiled.deployments
       .filter(
         (deployment) =>
@@ -190,9 +193,11 @@ function publicExposures(runtime: CatalogueRuntime) {
           deployment.operations.some(
             (operation) =>
               operation.providerDialectId ===
-                group.operation.providerDialectId &&
-              operation.operationId === group.operation.operationId &&
-              operation.nativeOperationId === group.operation.nativeOperationId,
+                singleWireOperation(group).providerDialectId &&
+              operation.operationId ===
+                singleWireOperation(group).operationId &&
+              operation.nativeOperationId ===
+                singleWireOperation(group).nativeOperationId,
           ),
       )
       .map((deployment) => ({
@@ -275,10 +280,10 @@ function exposureServes(
   },
 ) {
   return (
-    group.operation.clientDialectId === group.clientDialectId &&
-    group.operation.providerDialectId === witness.dialect &&
-    group.operation.operationId === atom.operation &&
-    group.operation.nativeOperationId === atom.nativeOperation &&
+    group.clientDialectId === group.clientDialectId &&
+    singleWireOperation(group).providerDialectId === witness.dialect &&
+    singleWireOperation(group).operationId === atom.operation &&
+    singleWireOperation(group).nativeOperationId === atom.nativeOperation &&
     deployment.providerId === witness.provider &&
     deployment.upstreamModelId === witness.model &&
     (atom.capabilityId === null ||
@@ -459,9 +464,10 @@ function partitionAssignments(
       exposures.some(
         ({ group, deployment }) =>
           group.clientDialectId === witness.dialect &&
-          group.operation.providerDialectId === witness.dialect &&
-          group.operation.operationId === atom.operation &&
-          group.operation.nativeOperationId === atom.nativeOperation &&
+          singleWireOperation(group).providerDialectId === witness.dialect &&
+          singleWireOperation(group).operationId === atom.operation &&
+          singleWireOperation(group).nativeOperationId ===
+            atom.nativeOperation &&
           deployment.providerId === witness.provider &&
           deployment.upstreamModelId === witness.model,
       );
@@ -515,7 +521,7 @@ export function addBasicCaptureBindings(
       ({ group, deployment }) =>
         group.groupId === binding.groupId &&
         deployment.deploymentId === binding.deploymentId &&
-        group.clientDialectId === group.operation.providerDialectId,
+        group.clientDialectId === singleWireOperation(group).providerDialectId,
     );
     if (!exposure)
       throw new Error(
@@ -534,8 +540,8 @@ export function addBasicCaptureBindings(
       .map((id) => initial.obligations[id]!)
       .find(
         (atom) =>
-          atom.operation === group.operation.operationId &&
-          atom.nativeOperation === group.operation.nativeOperationId,
+          atom.operation === singleWireOperation(group).operationId &&
+          atom.nativeOperation === singleWireOperation(group).nativeOperationId,
       );
     if (!obligation)
       throw new Error("basic capture binding has no reviewed basic obligation");
@@ -601,7 +607,7 @@ export function recordingCoverPolicy(
   for (const { group, deployment } of exposures) {
     const coordinate = coordinateId({
       provider: deployment.providerId,
-      wire: nativeWire(group.operation.providerDialectId),
+      wire: nativeWire(singleWireOperation(group).providerDialectId),
       key: "one-shot",
       model: deployment.upstreamModelId,
     });

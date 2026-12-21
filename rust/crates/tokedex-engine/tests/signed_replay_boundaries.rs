@@ -100,7 +100,7 @@ async fn public_instruction_state_admission() {
                     group["enabled"] == true
                         && group["addressable"] != false
                         && group["clientDialectId"] == "openai.responses"
-                        && group["operation"]["providerDialectId"] == dialect
+                        && group["operations"][0]["providerDialectId"] == dialect
                         && group["deploymentIds"].as_array().unwrap().len() == 1
                         // Every case continues a tool call, so the route must
                         // admit the round trip: only the state under test refuses.
@@ -113,7 +113,7 @@ async fn public_instruction_state_admission() {
                                     .any(|entry| entry == capability)
                             },
                         )
-                        && group["operation"]["fidelityAdmission"]["degradationDecisions"]
+                        && group["operations"][0]["fidelityAdmission"]["degradationDecisions"]
                             .as_array()
                             .unwrap()
                             .iter()
@@ -243,7 +243,7 @@ async fn public_instruction_state_admission() {
 }
 
 fn anthropic_replay_group(group: &serde_json::Value) -> bool {
-    group["operation"]["continuationDomainId"] == "anthropic.messages.conversation"
+    group["operations"][0]["continuationDomainId"] == "anthropic.messages.conversation"
         && group["capabilities"]
             .as_array()
             .unwrap()
@@ -252,7 +252,7 @@ fn anthropic_replay_group(group: &serde_json::Value) -> bool {
 
 fn strict_responses_group(catalogue: &Catalogue, group: &serde_json::Value) -> bool {
     // The signed-call refusal needs a strict-only Group reachable with the fixture key alone.
-    group["operation"]["fidelityAdmission"]["requestModes"] == json!(["strict"])
+    group["operations"][0]["fidelityAdmission"]["requestModes"] == json!(["strict"])
         && group["deploymentIds"][0]
             .as_str()
             .and_then(|id| catalogue.deployment(id))
@@ -302,7 +302,7 @@ async fn public_signed_replay_boundaries() {
                     group["enabled"] == true
                         && group["addressable"] != false
                         && group["clientDialectId"] == "openai.responses"
-                        && group["operation"]["providerDialectId"] == dialect
+                        && group["operations"][0]["providerDialectId"] == dialect
                         // The Messages examples replay Anthropic-owned signed and redacted state.
                         && (dialect != "anthropic.messages" || anthropic_replay_group(group))
                         && group["deploymentIds"].as_array().unwrap().len() == 1
@@ -330,14 +330,14 @@ async fn public_signed_replay_boundaries() {
                         // are about.
                         && (!case.starts_with("xai-")
                             || dialect != "openai.responses"
-                            || (group["operation"]["continuationDomainId"]
+                            || (group["operations"][0]["continuationDomainId"]
                                 == "xai.responses.conversation"
                                 && group["capabilities"]
                                     .as_array()
                                     .unwrap()
                                     .contains(&json!("continuation.provider-state"))))
                         && (dialect != "openai.chat-completions"
-                            || group["operation"]["fidelityAdmission"]["degradationDecisions"]
+                            || group["operations"][0]["fidelityAdmission"]["degradationDecisions"]
                                 .as_array()
                                 .unwrap()
                                 .iter()

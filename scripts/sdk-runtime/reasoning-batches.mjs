@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
 import assert from 'node:assert/strict';
 import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import { createConsumer } from './engine-consumer.mjs';
@@ -9,7 +10,7 @@ import { assertReasoningPayloadSafety, reasoningObservation } from './reasoning-
 /** Independent canonical calls share only an engine composition, never captures or diagnostics. */
 export async function reasoningBatch(target, cells, environment = process.env) {
   const spec = target.coreProvider;
-  const fixture = nativeFixture({ dialect: spec?.dialect ?? target.group.operation.providerDialectId, upstreamModelId: spec?.model ?? target.deployment.wireModelId ?? target.deployment.upstreamModelId }, false);
+  const fixture = nativeFixture({ dialect: spec?.dialect ?? singleWireOperation(target.group).providerDialectId, upstreamModelId: spec?.model ?? target.deployment.wireModelId ?? target.deployment.upstreamModelId }, false);
   const configuration = spec === undefined
     ? { authority: target.authority, credentials: { [target.deployment.credentialResolverRef.reference]: 'obvious-fixture-key' }, observeFidelity: true }
     : { coreProvider: spec, credentials: { [spec.credential]: 'obvious-fixture-key' }, observeFidelity: true };

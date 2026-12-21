@@ -310,7 +310,7 @@ def required_tool_capabilities(
 
 
 def pin_tools_effort(
-    request: Json, deployment: Json, group: Json, with_tools: bool
+    request: Json, deployment: Json, wire: Json, with_tools: bool
 ) -> FidelityDegradation | None:
     identifier = "pin-reasoning-effort-none-with-tools"
     reasoning: Json = request.get("reasoning") or Json()
@@ -328,7 +328,7 @@ def pin_tools_effort(
     decision = next(
         (
             rule
-            for rule in group["operation"]["fidelityAdmission"].get("degradationDecisions", [])
+            for rule in wire["fidelityAdmission"].get("degradationDecisions", [])
             if rule["degradationId"] == identifier
             and rule["action"] == "approximate"
             and rule["when"]["canonicalPath"] == "$.reasoning.effort"
@@ -369,7 +369,7 @@ def forced_tool_choice(request: Json) -> bool:
 
 
 def pin_forced_choice_effort(
-    request: Json, deployment: Json, group: Json, policy: str
+    request: Json, deployment: Json, wire: Json, policy: str
 ) -> FidelityDegradation | None:
     """State effort none for a forced tool choice on a member that refuses one while it reasons.
 
@@ -389,7 +389,7 @@ def pin_forced_choice_effort(
     decision = next(
         (
             rule
-            for rule in group["operation"]["fidelityAdmission"].get("degradationDecisions", [])
+            for rule in wire["fidelityAdmission"].get("degradationDecisions", [])
             if rule["degradationId"] == FORCED_CHOICE_PIN and rule["action"] == "approximate"
         ),
         None,
@@ -440,7 +440,7 @@ def seed_decision(decision: Json) -> bool:
 
 
 def omit_unsupported_seed(
-    request: Json, deployment: Json, group: Json, policy: str
+    request: Json, deployment: Json, wire: Json, policy: str
 ) -> FidelityDegradation | None:
     """Leave out a seed on a member whose native operation has no field for it.
 
@@ -455,7 +455,7 @@ def omit_unsupported_seed(
     decision = next(
         (
             rule
-            for rule in group["operation"]["fidelityAdmission"].get("degradationDecisions", [])
+            for rule in wire["fidelityAdmission"].get("degradationDecisions", [])
             if seed_decision(rule)
         ),
         None,

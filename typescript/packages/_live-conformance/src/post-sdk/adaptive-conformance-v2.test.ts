@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { getCompiledProviderConfiguration } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
@@ -13,7 +14,7 @@ test('adaptive planning requires the selected compiled behavior and actual param
   for (const unsupported of [
     { ...input, groupId: 'not-declared-group' },
     { ...input, parameterValues: input.parameterValues.map(value => ({ ...value, value: 'not-declared-value' })) },
-    { ...input, compiled: { ...compiled, deploymentGroups: compiled.deploymentGroups.map(group => group.groupId === input.groupId ? { ...group, operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter(binding => binding.behaviorContractId !== 'behavior.anthropic.messages.adaptive-reasoning.v1') } } : group) } },
+    { ...input, compiled: { ...compiled, deploymentGroups: compiled.deploymentGroups.map(group => group.groupId === input.groupId ? { ...group, operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter(binding => binding.behaviorContractId !== 'behavior.anthropic.messages.adaptive-reasoning.v1') }] } : group) } },
   ]) {
     assert.deepEqual(planAdaptiveConformanceSupportV2(unsupported), { status: 'unsupported', reason: 'not-declared-by-compiled-group' });
     assert.throws(() => createPostSdkCurrentConfigManifestV2({ ...unsupported, reviewId: 'synthetic-review', implementationClosureDigest: `sha256:${'1'.repeat(64)}`, caseId: scenario.id, minCalls: scenario.minCalls, maxCalls: scenario.maxCalls }));

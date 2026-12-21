@@ -198,7 +198,7 @@ async fn embedded_gemini_resolves_exact_namespaced_models_and_preserves_native_w
                     group["enabled"] == true
                         && group["addressable"] != false
                         && group["clientDialectId"] == "google.generate-content"
-                        && group["operation"]["providerDialectId"] == "google.generate-content"
+                        && group["operations"][0]["providerDialectId"] == "google.generate-content"
                         && group["deploymentIds"].as_array().unwrap().len() == 1
                 })
                 .unwrap();
@@ -593,7 +593,7 @@ fn gemini_search_router(bytes: String) -> (Router, Arc<Fixture>, Value) {
         .unwrap()
         .iter()
         .find(|group| {
-            let operation = &group["operation"];
+            let operation = &group["operations"][0];
             let rules = &operation["fidelityAdmission"]["degradationDecisions"];
             group["enabled"] == true
                 && group["addressable"] != false

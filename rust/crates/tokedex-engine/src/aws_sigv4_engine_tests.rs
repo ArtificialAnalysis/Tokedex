@@ -113,7 +113,7 @@ fn engine_on(
         .find(|group| {
             group["enabled"] == true
                 && group["clientDialectId"] == dialect
-                && group["operation"]["providerDialectId"] == dialect
+                && group["operations"][0]["providerDialectId"] == dialect
                 && group["deploymentIds"].as_array().unwrap().len() == 1
                 && catalogue
                     .deployment(group["deploymentIds"][0].as_str().unwrap())

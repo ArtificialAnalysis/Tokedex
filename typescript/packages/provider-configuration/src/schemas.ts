@@ -1001,15 +1001,17 @@ export const CompiledDeploymentSchema = z.strictObject({
   } catch { context.addIssue({ code: 'custom', message: 'Invalid reviewed endpoint template or references' }); }
 });
 
+const { continuationPolicyId: _continuationPolicyId, ...compiledSliceWireFields } = compiledOperationWireFields;
+
+/**
+ * One wire slice of a Group: the native operation shared by all members
+ * in Group order, and the behavior, fidelity and approvals derived from them.
+ */
 export const CompiledGroupOperationSchema = z.strictObject({
   operationId: RegistryIdSchema,
-  clientDialectId: RegistryIdSchema,
   providerDialectId: RegistryIdSchema,
   nativeOperationId: RegistryIdSchema,
-  defaultReasoningEffort: ReasoningEffortSchema.optional(),
-  alwaysSendDefaultReasoningEffort: z.literal(true).optional(),
-  defaultReasoningSummary: ReasoningSummarySchema.optional(),
-  ...compiledOperationWireFields,
+  ...compiledSliceWireFields,
 });
 
 export const CompiledDeploymentGroupSchema = z.strictObject({
@@ -1036,7 +1038,11 @@ export const CompiledDeploymentGroupSchema = z.strictObject({
   canonicalModelId: OpaqueIdSchema,
   capabilities: z.array(RegistryIdSchema),
   totalNativeAttemptCeiling: z.number().int().positive().max(16),
-  operation: CompiledGroupOperationSchema,
+  continuationPolicyId: RegistryIdSchema,
+  defaultReasoningEffort: ReasoningEffortSchema.optional(),
+  alwaysSendDefaultReasoningEffort: z.literal(true).optional(),
+  defaultReasoningSummary: ReasoningSummarySchema.optional(),
+  operations: z.array(CompiledGroupOperationSchema).min(1),
 });
 
 export const CompiledModelGroupSchema = z.strictObject({
@@ -1139,6 +1145,7 @@ export type CompiledDeployment = z.infer<typeof CompiledDeploymentSchema>;
 export type CompiledOperationContract = z.infer<typeof CompiledOperationContractSchema>;
 export type CompiledDegradationDecision = z.infer<typeof CompiledDegradationDecisionSchema>;
 export type CompiledDeploymentGroup = z.infer<typeof CompiledDeploymentGroupSchema>;
+export type CompiledGroupOperation = z.infer<typeof CompiledGroupOperationSchema>;
 export type CompiledProviderConfiguration = z.infer<typeof CompiledProviderConfigurationSchema>;
 
 export type UpstreamCapabilityDeclaration = z.infer<typeof UpstreamCapabilityDeclarationSchema>;

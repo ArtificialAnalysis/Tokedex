@@ -639,6 +639,7 @@ describe('the dashboard client against the control routes', () => {
     assert.equal(response.status, 200, errorMessage(response.body));
     const preview = dashboard.parseModelGroupPreview(response.body);
     assert.ok(preview.members.length > 0);
+    assert.deepEqual(preview.strategyTree, { strategy: { pipeline: [] }, facts: {} });
     assert.deepEqual([audited.length, persisted.length], [0, 0]);
     assert.equal((await call('POST', '/compiled/model-groups/preview', { modelGroupId: 'missing-router' })).status, 404);
   });

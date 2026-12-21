@@ -12,7 +12,7 @@ import httpx2
 import pytest
 from tests.engine.support import ManagedEngine, grant_degradation, omit_installed_router_rows
 
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.core.ir import CanonicalResponse, FidelityError, FidelityPolicy
 from tokedex.engine.errors import GatewayError
 from tokedex.engine.runtime import CallOptions
@@ -61,8 +61,9 @@ def authority(monkeypatch: pytest.MonkeyPatch) -> Json:
     for group in compiled["deploymentGroups"]:
         group["clientDialectId"] = "openai.responses"
         group["projectionContract"] = copy.deepcopy(native_group["projectionContract"])
-        group["operation"] = copy.deepcopy(native_group["operation"])
-        group["operation"]["fidelityAdmission"] = {
+        group["continuationPolicyId"] = native_group["continuationPolicyId"]
+        group["operations"] = copy.deepcopy(native_group["operations"])
+        single_wire_operation(group)["fidelityAdmission"] = {
             "defaultMode": "strict",
             "requestModes": ["strict", "best_effort"],
             "degradationDecisions": [],
@@ -83,9 +84,9 @@ def _without_capability(authority: Json, group: Json, capability: str) -> None:
         if item["capabilityId"] == capability
     }
     group["capabilities"] = [value for value in group["capabilities"] if value != capability]
-    group["operation"]["effectiveBehaviorBindings"] = [
+    single_wire_operation(group)["effectiveBehaviorBindings"] = [
         value
-        for value in group["operation"]["effectiveBehaviorBindings"]
+        for value in single_wire_operation(group)["effectiveBehaviorBindings"]
         if value["behaviorContractId"] not in behavior_ids
     ]
 

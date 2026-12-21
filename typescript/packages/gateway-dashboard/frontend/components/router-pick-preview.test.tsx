@@ -4,6 +4,7 @@ import { test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CompiledModelGroupInventory, ModelGroupPreview } from '../../src/client.js';
 import { RouterPickPreview } from './router-pick-preview.js';
+import { RankingTable } from './router-ranking.js';
 import { parseModelGroupPreview } from '../../src/client.js';
 import { routerChoice } from './optima-review.js';
 
@@ -137,4 +138,84 @@ test('only the authoritative strategy metric is shown; ambiguous strategies show
   const custom = render({ ...preview, selection: 'custom' });
   assert.match(custom, /Selected by strategy/);
   assert.doesNotMatch(custom, /rt-preview-metric|Smartest|Cheapest|Fastest/);
+});
+
+test('the benchmark table ranks by the saved positions and names the shared effort only once', () => {
+  const tree = { strategy: { pipeline: [{ filter: { intelligence: { '>=': 45 } } }, { sort: [{ 'cost-per-task': 'asc' }] }] } };
+  const members = [
+    { model: 'two', outcome: 'ranked', position: 2, metrics: { 'cost-per-task': 0.02 } },
+    { model: 'one', outcome: 'ranked', position: 1, metrics: { 'cost-per-task': 0.02 } },
+  ] as const;
+  const html = renderToStaticMarkup(<RankingTable label="Saved ranking" tree={tree} members={members}
+    preview={{ ...result, members: [member('two'), member('one')] }} />);
+  assert.match(html, /Lowest cost per task/);
+  assert.match(html, /Intelligence Index of at least 45/);
+  assert.equal(html.match(/High effort/g)?.length, 1);
+  assert.match(html, /Maker one.*rt-number">50<.*rt-number">\$0.02<.*Ranked 1.*Maker two.*Ranked 2/);
+  const fallback = renderToStaticMarkup(<RankingTable label="Saved ranking" tree={tree} members={members} preview={null} />);
+  assert.match(fallback, /Why.*\$0.02 per task/);
+  assert.doesNotMatch(fallback, /High effort/);
+});
+
+test('a time ranking identifies exclusions without borrowing a missing benchmark or simplifying extra rules', () => {
+  const filter = { filter: { intelligence: { '>': 35 } } };
+  const sort = { sort: [{ 'time-per-task': 'asc' }] };
+  const model = member('one');
+  const preview = { ...result, members: [{ ...model, rankingVariants: model.rankingVariants.map((v) => ({
+    ...v, intelligenceIndex: { estimated: true, value: 80 }, timePerTask: { seconds: 17.3 },
+  })) }] };
+  const members = [{ model: 'one', outcome: 'excluded', reason: 'missing-fact', detail: 'estimated-index' }] as const;
+  const html = renderToStaticMarkup(<RankingTable label="Saved ranking" tree={{ strategy: { pipeline: [filter, sort] } }} members={members} preview={preview} />);
+  assert.match(html, /Intelligence Index above 35/);
+  assert.match(html, /Maker one.*rt-number">—<.*17.3 s.*Excluded.*Only an estimated Intelligence Index/);
+  const complex = { strategy: { pipeline: [filter, { filter: { price: { '<': 4 } } }, sort] } };
+  const full = renderToStaticMarkup(<RankingTable label="Saved ranking" tree={complex} members={members} preview={preview} />);
+  assert.match(full, /Shortest estimated time.*Intelligence Index above 35 and a price below \$4.00 per 1M tokens/);
+  assert.match(full, /Index.*Price \/ 1M tokens.*Est. time.*Maker one.*Only an estimated Intelligence Index/);
+  assert.doesNotMatch(full, /<th>Why/);
+});
+
+test('saved rankings use the served API order and metrics even when the preview picks a different model', () => {
+  const strategyTree = { strategy: { pipeline: [{ filter: { 'cost-per-task': { '<=': 1 } } }, { sort: [{ intelligence: 'desc' }] }] } };
+  const preview = parseModelGroupPreview({ ...result, strategyTree, members: [member('one'), member('two')] });
+  const html = renderToStaticMarkup(<RouterPickPreview result={preview} inventory={inventory} saved />);
+  assert.match(html, /Highest Intelligence Index.*Require a cost of at most \$1 per task/);
+  assert.match(html, /Cost \/ task.*Index.*Maker one.*rt-number">\$0.02<.*rt-number">80<.*Ranked 1/);
+  assert.doesNotMatch(html.slice(html.indexOf('<table')), /Maker two|>50<|Est. time/);
+  const unserved = [{ ...inventory[0]!, clientDialects: [] }];
+  assert.doesNotMatch(renderToStaticMarkup(<RouterPickPreview result={preview} inventory={unserved} saved />), /<table/);
+});
+
+test('ordered and single-metric rankings show only the fields read by the strategy', () => {
+  for (const [pipeline, title, column] of [
+    [[], 'Listed order', ''],
+    [[{ sort: [{ intelligence: 'desc' }] }], 'Highest Intelligence Index', 'Index'],
+    [[{ sort: [{ 'cost-per-task': 'asc' }] }], 'Lowest cost per task', 'Cost / task'],
+    [[{ sort: [{ 'time-per-task': 'asc' }] }], 'Shortest estimated time per task', 'Est. time / task'],
+    [[{ sort: [{ price: 'asc' }] }], 'Lowest price', 'Price / 1M tokens'],
+  ] as const) {
+    const html = render({ ...result, strategyTree: { strategy: { pipeline } } });
+    assert.ok(html.includes(`<h4>${title}</h4>`));
+    assert.deepEqual([...html.matchAll(/<th class="rt-number">([^<]+)</g)].map((match) => match[1]), column ? [column] : []);
+    if (!column || column.startsWith('Price')) assert.doesNotMatch(html, /High effort/);
+  }
+});
+
+test('combined filters and sort keys retain the price blend, provider limit and all tie-breaks', () => {
+  const strategyTree = { strategy: { pipeline: [
+    { filter: { and: [{ price: { '<': 4 } }, { provider: { in: ['fixture-provider'] } }, { intelligence: { '>': 30 } }] } },
+    { sort: [{ intelligence: 'asc' }, { 'time-per-task': 'desc' }, { 'cost-per-task': 'asc' }] },
+  ] }, facts: { price: { priceBlend: { inputWeight: 3, outputWeight: 1 } } } };
+  const html = render(parseModelGroupPreview({ ...result, strategyTree, members: [{ ...member('one'), rankingPrice: 1.25 }],
+    explanation: { members: [{ model: 'one', outcome: 'ranked', position: 1, metrics: { intelligence: 44, 'time-per-task': 12, 'cost-per-task': 0.004 } }] } }));
+  assert.match(html, /Lowest Intelligence Index.*fixture-provider.*Intelligence Index above 30/);
+  assert.match(html, /Break ties by estimated time per task, highest first, then by cost per task, lowest first.*3:1/);
+  assert.match(html, /Price \/ 1M tokens.*Index.*Est. time.*Cost \/ task.*\$1.25.*>44<.*12 s.*\$0.0040/);
+  assert.equal(html.match(/>Index<\/th>/g)?.length, 1);
+});
+
+test('unknown rules retain the explanation instead of showing a partial ranking rule', () => {
+  const html = render({ ...result, strategyTree: { strategy: { pipeline: [{ filter: { unknown: {} } }, { sort: [{ intelligence: 'desc' }] }] } } });
+  assert.match(html, /<th>Why.*Maker one.*Intelligence Index 50/);
+  assert.doesNotMatch(html, /Highest Intelligence Index/);
 });

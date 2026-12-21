@@ -1,4 +1,5 @@
 //! Provider-managed Messages admission, selected-attempt observation and owned history custody.
+use crate::catalogue::single_wire_operation;
 use crate::{
     config::CallOptions,
     engine::CompiledEngine,
@@ -34,9 +35,7 @@ const MAX_BYTES: usize = 8 * crate::continuation::MAX_RESPONSE_CONTINUATION_RECO
 /// when every model in it ends just its answer at one; a default or credited
 /// fallback serves a model the request does not name, which no reviewed fact covers.
 fn refuse_fallback_stop(kind: Kind, member: &Target) -> Result<(), EngineError> {
-    if kind != Kind::Named
-        || crate::stop_emulation::emulates_member(&member.deployment, &member.group)
-    {
+    if kind != Kind::Named || member.emulates_stops() {
         return Err(refusal(
             "$.stop",
             "stop sequences with provider-managed fallback",
@@ -150,14 +149,16 @@ impl CompiledEngine {
         identity
     }
     pub(super) fn supports_messages_capability(&self, target: &Target, capability: &str) -> bool {
-        supports_capability(&self.inner.catalogue, target, capability)
+        target.slice().is_ok_and(|slice| {
+            supports_capability(&self.inner.catalogue, target, slice, capability)
+        })
     }
     pub(super) fn fallback_passed_over(
         &self,
         target: &Target,
         snapshot: &MessagesRequestSnapshot,
     ) -> Result<Option<(String, &'static str)>, EngineError> {
-        fallback_passed_over(&self.inner.catalogue, target, snapshot)
+        fallback_passed_over(&self.inner.catalogue, target, target.slice()?, snapshot)
     }
     pub(super) async fn messages_policy(
         &self,
@@ -168,9 +169,10 @@ impl CompiledEngine {
         let Some(snapshot) = &options.messages_request else {
             return Ok(None);
         };
+        let slice = target.slice()?;
         let native = target.custom.is_none()
             && target.group["clientDialectId"] == "anthropic.messages"
-            && target.group["operation"]["providerDialectId"] == "anthropic.messages";
+            && slice["providerDialectId"] == "anthropic.messages";
         if snapshot.has_message_effort()
             && (!native
                 || !self.supports_messages_capability(target, "reasoning.per-message-effort"))
@@ -181,7 +183,7 @@ impl CompiledEngine {
             ));
         }
         let Some(intent) = snapshot.fallback_intent() else {
-            if target.group["operation"]["providerDialectId"] != "anthropic.messages" {
+            if slice["providerDialectId"] != "anthropic.messages" {
                 snapshot.assert_cross_dialect_controls()?;
             }
             return Ok(None);
@@ -264,8 +266,8 @@ impl CompiledEngine {
         }
         let mut targets = Vec::new();
         if let MessagesFallbackIntent::Named(entries) = intent {
-            let allowed = native_fallback_targets(&self.inner.catalogue, target)?;
-            let own = member_fallback_targets(&self.inner.catalogue, target)?;
+            let allowed = native_fallback_targets(&self.inner.catalogue, target, slice)?;
+            let own = member_fallback_targets(&self.inner.catalogue, target, slice)?;
             let mut seen = BTreeSet::from([target.deployment["upstreamModelId"]
                 .as_str()
                 .unwrap_or("")
@@ -286,11 +288,11 @@ impl CompiledEngine {
                             && group["addressable"] != false
                             && group["tenantId"] == target.group["tenantId"]
                             && group["clientDialectId"] == "anthropic.messages"
-                            && ["nativeOperationId", "requestContractId", "replayContractId"]
-                                .iter()
-                                .all(|key| {
-                                    group["operation"][*key] == target.group["operation"][*key]
-                                })
+                            && single_wire_operation(group).is_ok_and(|other| {
+                                ["nativeOperationId", "requestContractId", "replayContractId"]
+                                    .iter()
+                                    .all(|key| other[*key] == slice[*key])
+                            })
                     })
                 {
                     for id in group["deploymentIds"]
@@ -1045,14 +1047,19 @@ fn bounded_lease(lease: &ProviderContinuationLease) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn supports_capability(catalogue: &Catalogue, target: &Target, capability: &str) -> bool {
+fn supports_capability(
+    catalogue: &Catalogue,
+    target: &Target,
+    slice: &Value,
+    capability: &str,
+) -> bool {
     let registry = &catalogue.registries()["behaviorContract"];
     let operation = target.deployment["operations"]
         .as_array()
         .into_iter()
         .flatten()
-        .find(|operation| operation["operationId"] == target.group["operation"]["operationId"]);
-    target.group["operation"]["effectiveBehaviorBindings"]
+        .find(|operation| operation["operationId"] == slice["operationId"]);
+    slice["effectiveBehaviorBindings"]
         .as_array()
         .into_iter()
         .flatten()
@@ -1147,7 +1154,7 @@ fn fallback_target_values(
 }
 fn member_fallback_operation<'a>(
     catalogue: &'a Catalogue,
-    target: &Target,
+    slice: &Value,
     id: &str,
 ) -> Result<&'a Value, EngineError> {
     let deployment = catalogue
@@ -1157,7 +1164,7 @@ fn member_fallback_operation<'a>(
         .as_array()
         .into_iter()
         .flatten()
-        .find(|operation| operation["operationId"] == target.group["operation"]["operationId"])
+        .find(|operation| operation["operationId"] == slice["operationId"])
         .ok_or_else(|| config("missing fallback group operation"))
 }
 /// A Group offers the named targets its selection admits that some member
@@ -1165,11 +1172,9 @@ fn member_fallback_operation<'a>(
 fn native_fallback_targets(
     catalogue: &Catalogue,
     target: &Target,
+    slice: &Value,
 ) -> Result<BTreeSet<String>, EngineError> {
-    let allowed = fallback_target_values(
-        catalogue,
-        &target.group["operation"]["effectiveBehaviorBindings"],
-    )?;
+    let allowed = fallback_target_values(catalogue, &slice["effectiveBehaviorBindings"])?;
     let mut offered = BTreeSet::new();
     for id in target.group["deploymentIds"]
         .as_array()
@@ -1177,7 +1182,7 @@ fn native_fallback_targets(
         .flatten()
         .filter_map(Value::as_str)
     {
-        let operation = member_fallback_operation(catalogue, target, id)?;
+        let operation = member_fallback_operation(catalogue, slice, id)?;
         offered.extend(fallback_target_values(
             catalogue,
             &operation["effectiveBehaviorBindings"],
@@ -1189,12 +1194,13 @@ fn native_fallback_targets(
 fn member_fallback_targets(
     catalogue: &Catalogue,
     target: &Target,
+    slice: &Value,
 ) -> Result<BTreeSet<String>, EngineError> {
     let operation = target.deployment["operations"]
         .as_array()
         .into_iter()
         .flatten()
-        .find(|operation| operation["operationId"] == target.group["operation"]["operationId"])
+        .find(|operation| operation["operationId"] == slice["operationId"])
         .ok_or_else(|| config("missing fallback group operation"))?;
     fallback_target_values(catalogue, &operation["effectiveBehaviorBindings"])
 }
@@ -1205,18 +1211,19 @@ fn member_fallback_targets(
 fn fallback_passed_over(
     catalogue: &Catalogue,
     target: &Target,
+    slice: &Value,
     snapshot: &MessagesRequestSnapshot,
 ) -> Result<Option<(String, &'static str)>, EngineError> {
     if target.custom.is_some()
         || target.group["clientDialectId"] != "anthropic.messages"
-        || target.group["operation"]["providerDialectId"] != "anthropic.messages"
+        || slice["providerDialectId"] != "anthropic.messages"
     {
         return Ok(None);
     }
     match snapshot.fallback_intent() {
         Some(MessagesFallbackIntent::Named(entries)) => {
-            let allowed = native_fallback_targets(catalogue, target)?;
-            let own = member_fallback_targets(catalogue, target)?;
+            let allowed = native_fallback_targets(catalogue, target, slice)?;
+            let own = member_fallback_targets(catalogue, target, slice)?;
             for (index, entry) in entries.iter().enumerate() {
                 let candidates: Vec<_> = catalogue.compiled()["deployments"]
                     .as_array()
@@ -1251,7 +1258,7 @@ fn fallback_passed_over(
         Some(MessagesFallbackIntent::Default) => {
             let capability = "routing.provider-managed-fallback.default";
             let registry = &catalogue.registries()["behaviorContract"];
-            let group_offers = target.group["operation"]["effectiveBehaviorBindings"]
+            let group_offers = slice["effectiveBehaviorBindings"]
                 .as_array()
                 .into_iter()
                 .flatten()
@@ -1266,12 +1273,14 @@ fn fallback_passed_over(
                         })
                 });
             Ok(
-                (group_offers && !supports_capability(catalogue, target, capability)).then(|| {
-                    (
-                        "$.fallbacks".to_owned(),
-                        "provider-managed default policy is not reviewed",
-                    )
-                }),
+                (group_offers && !supports_capability(catalogue, target, slice, capability)).then(
+                    || {
+                        (
+                            "$.fallbacks".to_owned(),
+                            "provider-managed default policy is not reviewed",
+                        )
+                    },
+                ),
             )
         }
         _ => Ok(None),
@@ -1298,9 +1307,9 @@ mod member_fallback_tests {
             .find(|group| {
                 group["enabled"] == true
                     && group["clientDialectId"] == "anthropic.messages"
-                    && group["operation"]["providerDialectId"] == "anthropic.messages"
+                    && group["operations"][0]["providerDialectId"] == "anthropic.messages"
                     && group["deploymentIds"].as_array().unwrap().len() == 1
-                    && named(&group["operation"])
+                    && named(&group["operations"][0])
             })
             .unwrap()
             .clone();
@@ -1315,7 +1324,8 @@ mod member_fallback_tests {
             fallback_path: Vec::new(),
             ranked_effort: Default::default(),
         };
-        let offered = member_fallback_targets(catalogue, &target).unwrap();
+        let offered =
+            member_fallback_targets(catalogue, &target, &target.group["operations"][0]).unwrap();
         let fallback = catalogue.compiled()["deployments"]
             .as_array()
             .unwrap()
@@ -1403,14 +1413,26 @@ mod member_fallback_tests {
         }
         let snapshot = naming(&fallback);
         assert_eq!(
-            fallback_passed_over(catalogue, &member(&group, other), &snapshot).unwrap(),
+            fallback_passed_over(
+                catalogue,
+                &member(&group, other),
+                &group["operations"][0],
+                &snapshot
+            )
+            .unwrap(),
             Some((
                 "$.fallbacks[0].model".to_owned(),
                 "fallback target is not in the reviewed model domain"
             ))
         );
         assert_eq!(
-            fallback_passed_over(catalogue, &member(&group, primary), &snapshot).unwrap(),
+            fallback_passed_over(
+                catalogue,
+                &member(&group, primary),
+                &group["operations"][0],
+                &snapshot
+            )
+            .unwrap(),
             None
         );
     }
@@ -1425,13 +1447,24 @@ mod member_fallback_tests {
         other["providerApiId"] = json!("fixture-other-api");
         let snapshot = naming(&fallback);
         assert!(
-            fallback_passed_over(catalogue, &member(&group, other), &snapshot)
-                .unwrap()
-                .is_some()
+            fallback_passed_over(
+                catalogue,
+                &member(&group, other),
+                &group["operations"][0],
+                &snapshot
+            )
+            .unwrap()
+            .is_some()
         );
         // Without it, the request still reaches the member it names locally.
         assert_eq!(
-            fallback_passed_over(catalogue, &member(&group, primary), &snapshot).unwrap(),
+            fallback_passed_over(
+                catalogue,
+                &member(&group, primary),
+                &group["operations"][0],
+                &snapshot
+            )
+            .unwrap(),
             None
         );
     }

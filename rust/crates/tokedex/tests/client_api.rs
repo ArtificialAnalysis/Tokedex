@@ -314,7 +314,7 @@ async fn successful_deserialization_cannot_outlive_the_public_operation_deadline
             group["enabled"] == true
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.responses"
-                && group["operation"]["providerDialectId"] == "openai.chat-completions"
+                && group["operations"][0]["providerDialectId"] == "openai.chat-completions"
                 && group["capabilities"]
                     .as_array()
                     .unwrap()

@@ -180,7 +180,9 @@ export function recordedOrderAuthority(authority, groupId, deploymentIds) {
   assert.ok(group !== undefined, `no Group ${groupId}`);
   assert.deepEqual([...deploymentIds].sort(), [...group.deploymentIds].sort(), 'a recorded order lists the Group\'s own members');
   const { revision: _revision, contentDigest: _digest, ...fields } = authority;
-  const reordered = { ...fields, deploymentGroups: authority.deploymentGroups.map((candidate) => candidate === group ? { ...group, deploymentIds: [...deploymentIds] } : candidate) };
+  const reordered = { ...fields, deploymentGroups: authority.deploymentGroups.map((candidate) => candidate === group
+    ? { ...group, deploymentIds: [...deploymentIds] }
+    : candidate) };
   return retainAuthorityClosure(sealArtifact('compiled-provider-configuration.v1', reordered), [groupId]);
 }
 
@@ -377,7 +379,7 @@ export async function qualificationAuthority({ allResponsesControls = false, cat
         try {
           assertWireApprovals([{
             ...responseGroup,
-            operation: responseFidelity,
+            operations: [responseFidelity],
           }], [deployment]);
         } catch (error) {
           if (!(error instanceof Error) || !error.message.startsWith(`Deployment Group ${responseGroup.groupId} serves ${deployment.deploymentId}, whose wire lacks `)) throw error;

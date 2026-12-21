@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -23,7 +24,7 @@ const serviceAccount = JSON.stringify({
 });
 const token = { json: { access_token: 'fixture-token', expires_in: 3600, token_type: 'Bearer' } };
 function pinnedTarget(deployment, group) {
-  const operation = deployment.operations.find(({ operationId }) => operationId === group.operation.operationId);
+  const operation = deployment.operations.find(({ operationId }) => operationId === singleWireOperation(group).operationId);
   const tokenEndpoint = operation.authProfile?.tokenEndpoint;
   const cell = { ...deployment, dialect: operation.providerDialectId, tokenEndpoint, upstreamModelId: deployment.wireModelId ?? deployment.upstreamModelId };
   // Retain the real Group, but give only the pinned deployment credentials.
@@ -49,12 +50,14 @@ assert.ok(studio.length, 'Google AI Studio deployment with a reviewed custom too
 // Select a stateless host so the second request must carry the call and result
 // even with store enabled. chat-custom-tool.test.mjs covers Chat callers.
 function directTarget(providerDialect, contract) {
-  const group = compiled.deploymentGroups.find(({ enabled, discovery, clientDialectId, deploymentIds, operation }) =>
-    enabled && discovery.listed && clientDialectId === 'openai.responses' && deploymentIds.length === 1
-    && operation.providerDialectId === providerDialect
-    && operation.continuationPolicyId === 'canonical-history'
-    && !operation.requiresExplicitToolChoice
-    && operation.effectiveBehaviorBindings.some(({ behaviorContractId }) => behaviorContractId === contract));
+  const group = compiled.deploymentGroups.find((candidate) => {
+    const operation = singleWireOperation(candidate);
+    return candidate.enabled && candidate.discovery.listed && candidate.clientDialectId === 'openai.responses'
+      && candidate.deploymentIds.length === 1 && operation.providerDialectId === providerDialect
+      && candidate.continuationPolicyId === 'canonical-history'
+      && !operation.requiresExplicitToolChoice
+      && operation.effectiveBehaviorBindings.some(({ behaviorContractId }) => behaviorContractId === contract);
+  });
   assert.ok(group, `listed Responses Group with ${contract}`);
   const deployment = compiled.deployments.find(({ deploymentId, enabled }) => enabled && deploymentId === group.deploymentIds[0]);
   assert.ok(deployment, `enabled deployment for ${group.groupId}`);

@@ -1,5 +1,6 @@
 //! Candidate selection, fallback traversal, and file/continuation affinity.
 use crate::admission::requested_input_capabilities;
+use crate::catalogue::{member_slice, single_wire_operation};
 use crate::config::{CallOptions, CustomModel, CustomProtocol};
 use crate::engine::CompiledEngine;
 use crate::error::{EngineError, GatewayErrorKind, config, gateway};
@@ -27,9 +28,26 @@ pub(super) struct Target {
 }
 
 impl Target {
+    pub(super) fn emulates_stops(&self) -> bool {
+        self.slice()
+            .is_ok_and(|slice| crate::stop_emulation::emulates_member(&self.deployment, slice))
+    }
+
+    /// Runtime-built custom Groups name no members, so their one slice serves.
+    pub(super) fn slice(&self) -> Result<&Value, EngineError> {
+        if self.custom.is_some() {
+            return single_wire_operation(&self.group);
+        }
+        member_slice(
+            &self.group,
+            self.deployment["deploymentId"].as_str().unwrap_or_default(),
+        )
+    }
+
     pub(super) fn replay_ttl(&self, storage_ttl: u64) -> u64 {
-        self.group["operation"]["replayRetentionMs"]
-            .as_u64()
+        self.slice()
+            .ok()
+            .and_then(|slice| slice["replayRetentionMs"].as_u64())
             .map_or(storage_ttl, |reviewed| reviewed.min(storage_ttl))
     }
 
@@ -486,10 +504,13 @@ impl CompiledEngine {
                 }});
                 deployment["limits"]["maxOutputTokens"] = json!(max_output_tokens);
             }
-            let mut group = json!({"groupId":format!("custom:{model}"),"publicModelId":model,"clientDialectId":dialect,"operation":{"fidelityAdmission":{"defaultMode":"strict"}},"totalNativeAttemptCeiling":1,"routing":{"maxTotalNativeAttempts":1,"withinGroupRetryableFailureClasses":[]}});
-            if *custom.native_protocol() != CustomProtocol::ChatCompletions {
-                group["operation"]["fidelityAdmission"]["requestModes"] = json!(["strict"]);
-            }
+            // Chat callers choose the fidelity mode; other protocols are strict-only.
+            let fidelity = if *custom.native_protocol() == CustomProtocol::ChatCompletions {
+                json!({"defaultMode":"strict"})
+            } else {
+                json!({"defaultMode":"strict","requestModes":["strict"]})
+            };
+            let group = json!({"groupId":format!("custom:{model}"),"publicModelId":model,"clientDialectId":dialect,"operations":[{"fidelityAdmission":fidelity}],"totalNativeAttemptCeiling":1,"routing":{"maxTotalNativeAttempts":1,"withinGroupRetryableFailureClasses":[]}});
             return Ok(vec![Target {
                 deployment,
                 group,
@@ -778,13 +799,12 @@ impl CompiledEngine {
                 }) else {
                     continue;
                 };
+                let slice = member_slice(&group, id)?;
                 let Some(operation) = deployment["operations"]
                     .as_array()
                     .into_iter()
                     .flatten()
-                    .find(|operation| {
-                        operation["operationId"] == group["operation"]["operationId"]
-                    })
+                    .find(|operation| operation["operationId"] == slice["operationId"])
                 else {
                     continue;
                 };
@@ -851,7 +871,7 @@ impl CompiledEngine {
     ) -> Result<(), EngineError> {
         for capability in requested_input_capabilities(
             request,
-            group["operation"]["providerDialectId"]
+            single_wire_operation(group)?["providerDialectId"]
                 .as_str()
                 .unwrap_or(""),
         ) {
@@ -1822,10 +1842,10 @@ fn provider_hosted_target(
     let mut group_operation = operation.clone();
     let fields = group_operation.as_object_mut().expect("compiled operation");
     fields.remove("reviewedDegradationApprovals");
+    let continuation_policy = fields.remove("continuationPolicyId");
     if !group_approvals.is_null() {
         fields.insert("reviewedDegradationApprovals".into(), group_approvals);
     }
-    fields.insert("clientDialectId".into(), json!(client));
     fields.insert("effectiveBehaviorBindings".into(), json!(group_bindings));
     fields.insert("fidelityAdmission".into(), group_admission);
     let mut deployment = json!({
@@ -1890,7 +1910,8 @@ fn provider_hosted_target(
         "clientDialectId": client,
         "capabilities": capabilities,
         "projectionContract": projection,
-        "operation": group_operation,
+        "continuationPolicyId": continuation_policy,
+        "operations": [group_operation],
         "totalNativeAttemptCeiling": 1,
         "routing": {"maxTotalNativeAttempts": 1, "withinGroupRetryableFailureClasses": []}
     });

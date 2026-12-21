@@ -44,7 +44,7 @@ async fn wire_model_drives_codec_transport_and_unsigned_replay() {
                 group["enabled"] == true
                     && group["addressable"] != false
                     && group["clientDialectId"] == "openai.responses"
-                    && group["operation"]["providerDialectId"] == dialect
+                    && group["operations"][0]["providerDialectId"] == dialect
                     && group["deploymentIds"].as_array().unwrap().len() == 1
             })
             .unwrap()
@@ -139,7 +139,7 @@ fn google_wire_authority() -> (Value, Value) {
             group["enabled"] == true
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.responses"
-                && group["operation"]["providerDialectId"] == "google.generate-content"
+                && group["operations"][0]["providerDialectId"] == "google.generate-content"
                 && group["deploymentIds"].as_array().unwrap().len() == 1
                 && catalogue
                     .deployment(group["deploymentIds"][0].as_str().unwrap())
@@ -197,7 +197,7 @@ async fn wire_model_keeps_google_effort_catalogue_identity() {
             let sent = requests.last().unwrap();
             assert_eq!(sent.model, "fixture-wire-model");
             assert!(sent.url.contains("/models/fixture-wire-model:"));
-            let level = if group["operation"]["requestContractId"]
+            let level = if group["operations"][0]["requestContractId"]
                 == "google.generate-content.request.v2"
             {
                 effort.to_owned()
@@ -305,7 +305,7 @@ async fn compiled_chat_cache_header_scopes_the_key_to_the_wire_model_and_owner()
             if group["enabled"] != true
                 || group["addressable"] == false
                 || group["clientDialectId"] != "openai.responses"
-                || group["operation"]["providerDialectId"] != "openai.chat-completions"
+                || group["operations"][0]["providerDialectId"] != "openai.chat-completions"
                 || group["deploymentIds"].as_array()?.len() != 1
             {
                 return None;

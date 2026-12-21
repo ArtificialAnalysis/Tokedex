@@ -1,9 +1,10 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { canonicalJson, canonicalJsonOfMembers, contentDigestOfCanonicalJson, indexModelMetadata, type JsonValue, type CompiledOperationContract } from '@tokedex/provider-configuration';
 import type { CatalogueRuntime } from '@tokedex/provider-configuration/catalogue-file';
 import { consumedPriceFields, memberIntelligenceInputs, memberTaskMetricInputs } from '@tokedex/provider-configuration/strategy';
 import { capabilityObligations, intentForDialect, intents, parameterCellRequest, toolControlScenarios, type CellFidelity, type Intent } from './capability-obligations.ts';
 import { memberProofGroup } from '../../integration/endpoint/targets/member-proof-authority.ts';
-import { cellAuthority } from './cell-authority.ts';
+import { cellAuthority, composedGroup } from './cell-authority.ts';
 export { domainValues, intents, type Intent } from './capability-obligations.ts';
 
 type ObjectValue = { [key: string]: JsonValue };
@@ -270,8 +271,8 @@ function buildInventory(runtime: CatalogueRuntime, definitions: Readonly<Record<
     };
     for (const group of c.deploymentGroups) {
       if (!group.enabled) continue;
-      const target: Target = { scope: 'group', id: group.groupId, publicId: group.publicModelId, operation: group.operation.operationId, dialect: group.clientDialectId };
-      obligations.enumerate(target, group.operation, (kind, parameters) => remember(target, kind, parameters), () => {});
+      const target: Target = { scope: 'group', id: group.groupId, publicId: group.publicModelId, operation: singleWireOperation(group).operationId, dialect: group.clientDialectId };
+      obligations.enumerate(target, singleWireOperation(group), (kind, parameters) => remember(target, kind, parameters), () => {});
     }
     for (const group of c.modelGroups ?? []) {
       if (!group.enabled) continue;
@@ -285,7 +286,7 @@ function buildInventory(runtime: CatalogueRuntime, definitions: Readonly<Record<
   function groupClosure(id: string, visiting = new Set<string>()): { value: JsonValue; resolved: boolean } {
     const group = c.deploymentGroups.find((entry) => entry.groupId === id && entry.enabled);
     if (!group || visiting.has(id)) { gap(id, 'Fallback group missing, disabled or cyclic'); return { value: json({ id, unresolved: true }), resolved: false }; }
-    const { discovery: _discovery, ...authority } = group;
+    const { discovery: _discovery, ...authority } = composedGroup(group);
     const members = [...group.deploymentIds].sort(compareId).map((id) => ({ id, closure: deployments.get(id) ?? null }));
     const fallbacks = group.routing.fallbackRules.flatMap((rule) => rule.fallbackGroupIds).map((ref) => groupClosure(ref, new Set([...visiting, id])));
     const resolved = members.every((member) => deploymentResolved.get(member.id)) && fallbacks.every((entry) => entry.resolved);
@@ -297,9 +298,9 @@ function buildInventory(runtime: CatalogueRuntime, definitions: Readonly<Record<
     if (!group.enabled) continue;
     const closure = groupClosure(group.groupId);
     groups.set(group.groupId, closure);
-    const target: Target = { scope: 'group', id: group.groupId, publicId: group.publicModelId, operation: group.operation.operationId, dialect: group.clientDialectId };
-    behaviors(target, group.operation, closure.value, false, closure.resolved);
-    for (const capability of group.capabilities) if (!group.operation.effectiveBehaviorBindings.some((binding) => contracts.get(binding.behaviorContractId)?.capabilityId === capability)) gap({ target, capability }, 'Advertised capability lacks effective behavior mapping');
+    const target: Target = { scope: 'group', id: group.groupId, publicId: group.publicModelId, operation: singleWireOperation(group).operationId, dialect: group.clientDialectId };
+    behaviors(target, singleWireOperation(group), closure.value, false, closure.resolved);
+    for (const capability of group.capabilities) if (!singleWireOperation(group).effectiveBehaviorBindings.some((binding) => contracts.get(binding.behaviorContractId)?.capabilityId === capability)) gap({ target, capability }, 'Advertised capability lacks effective behavior mapping');
   }
   for (const group of c.modelGroups ?? []) {
     if (!group.enabled) continue;

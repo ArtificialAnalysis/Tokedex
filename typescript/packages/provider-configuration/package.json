@@ -85,6 +85,10 @@
       "types": "./dist/vertex-hosts.d.ts",
       "import": "./dist/vertex-hosts.js"
     },
+    "./group-operations": {
+      "types": "./dist/group-operations.d.ts",
+      "import": "./dist/group-operations.js"
+    },
     "./messages-hosts": {
       "types": "./dist/messages-hosts.d.ts",
       "import": "./dist/messages-hosts.js"

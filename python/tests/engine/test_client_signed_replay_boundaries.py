@@ -10,7 +10,7 @@ import httpx2
 import pytest
 from tests.engine.support import ManagedEngine
 
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.core.ir import CanonicalResponseRequest, FidelityError
 from tokedex.engine import GatewayError
 from tokedex.engine.runtime import CallOptions
@@ -96,12 +96,13 @@ async def test_public_signed_replay_boundary(
         if group["enabled"]
         and group.get("addressable", True)
         and group["clientDialectId"] == "openai.responses"
-        and group["operation"]["providerDialectId"] == dialect
+        and single_wire_operation(group)["providerDialectId"] == dialect
         # These Messages examples use Anthropic-owned signed and redacted state.
         and (
             dialect != "anthropic.messages"
             or (
-                group["operation"]["continuationDomainId"] == "anthropic.messages.conversation"
+                single_wire_operation(group)["continuationDomainId"]
+                == "anthropic.messages.conversation"
                 and "reasoning.redacted-state" in group["capabilities"]
             )
         )
@@ -118,11 +119,11 @@ async def test_public_signed_replay_boundary(
         # Responses Groups differ in whether they may omit a foreign signature.
         and (
             case != "signed-call-responses"
-            or group["operation"]["fidelityAdmission"]["requestModes"] == ["strict"]
+            or single_wire_operation(group)["fidelityAdmission"]["requestModes"] == ["strict"]
         )
         and (
             case != "signed-call-responses-drop"
-            or "best_effort" in group["operation"]["fidelityAdmission"]["requestModes"]
+            or "best_effort" in single_wire_operation(group)["fidelityAdmission"]["requestModes"]
         )
         and (
             not case.startswith("xai-")
@@ -135,7 +136,7 @@ async def test_public_signed_replay_boundary(
             # binds it: a model whose probe proved less serves the same domain
             # and admits nothing.
             or (
-                group["operation"]["continuationDomainId"] == "xai.responses.conversation"
+                single_wire_operation(group)["continuationDomainId"] == "xai.responses.conversation"
                 and "continuation.provider-state" in group["capabilities"]
             )
         )
@@ -143,7 +144,9 @@ async def test_public_signed_replay_boundary(
             (dialect != "openai.chat-completions" and case != "signed-call-responses-drop")
             or any(
                 rule["degradationId"] == "drop-foreign-reasoning-replay"
-                for rule in group["operation"]["fidelityAdmission"]["degradationDecisions"]
+                for rule in single_wire_operation(group)["fidelityAdmission"][
+                    "degradationDecisions"
+                ]
             )
         )
     )
@@ -658,7 +661,8 @@ async def test_public_messages_groups_span_instructions_and_input(
         if group["enabled"]
         and group.get("addressable", True)
         and group["clientDialectId"] == "openai.responses"
-        and group["operation"]["continuationDomainId"] == "anthropic.messages.conversation"
+        and single_wire_operation(group)["continuationDomainId"]
+        == "anthropic.messages.conversation"
         and "reasoning.redacted-state" in group["capabilities"]
         and len(group["deploymentIds"]) == 1
         and "conversation.history" in group["capabilities"]

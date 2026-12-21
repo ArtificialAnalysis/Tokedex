@@ -273,10 +273,11 @@ export interface ResponseStreamOptions extends CandidateExecutionHooks {
   }) => boolean;
   /**
    * Classifies a provider's stream `error` event that arrives before anything
-   * is committed, from the error the provider's dialect decoded. Without it,
-   * or when it returns nothing, the failure is a server error.
+   * is committed, from the error the provider's dialect decoded and the route
+   * that attempted the call. Without it, or when it returns nothing, the
+   * failure is a server error.
    */
-  readonly classifyStreamFailure?: (error: ResponseError) => Pick<ProviderErrorData, 'subkind' | 'statusCode' | 'providerType'> | undefined;
+  readonly classifyStreamFailure?: (error: ResponseError, route: Route) => Pick<ProviderErrorData, 'subkind' | 'statusCode' | 'providerType'> | undefined;
 }
 
 /** Neutral route identity disclosed by canonical SDK execution. */
@@ -2006,7 +2007,7 @@ export async function* streamResponse(
               model: routedRequest.model,
               message: error.message,
               providerCode: error.code,
-              ...options.classifyStreamFailure?.(error),
+              ...options.classifyStreamFailure?.(error, route),
             });
           }
           // A successfully persisted lease is irreversible even when the

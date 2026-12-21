@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -50,7 +51,7 @@ function runtime() {
           enabled: true,
           groupId: "synthetic-group",
           discovery: { listed: true },
-          operation: { ...operation, clientDialectId: shape.dialect },
+          operations: [operation],
           routing: { fallbackRules: [] },
           publicModelId: "synthetic/public",
           clientDialectId: shape.dialect,
@@ -664,12 +665,14 @@ test("computed protected named cell adds an exact tuple without requiring denied
           clientDialectId: "openai.chat-completions",
           deploymentIds: ["synthetic"],
           capabilities: ["conversation.history"],
-          operation: {
-            operationId,
-            providerDialectId: "openai.chat-completions",
-            fidelityAdmission: { requestModes: ["strict"] },
-            effectiveBehaviorBindings: [history],
-          },
+          operations: [
+            {
+              operationId,
+              providerDialectId: "openai.chat-completions",
+              fidelityAdmission: { requestModes: ["strict"] },
+              effectiveBehaviorBindings: [history],
+            },
+          ],
         },
       ],
     },
@@ -689,10 +692,12 @@ test("computed protected named cell adds an exact tuple without requiring denied
     groupId: "unrelated-tools",
     publicModelId: "unrelated-route",
     capabilities: ["tools.function-roundtrip"],
-    operation: {
-      ...scope.authority!.deploymentGroups[0]!.operation,
-      effectiveBehaviorBindings: [history, toolsBinding, requiredChoice],
-    },
+    operations: [
+      {
+        ...singleWireOperation(scope.authority!.deploymentGroups[0]!),
+        effectiveBehaviorBindings: [history, toolsBinding, requiredChoice],
+      },
+    ],
   });
   for (const enabled of [false, true]) {
     scope.authority!.deploymentGroups[1]!.enabled = enabled;
@@ -789,7 +794,7 @@ test("computed protected named cell adds an exact tuple without requiring denied
   ];
   const complete = [history, toolsBinding, requiredChoice];
   for (const missing of [history, requiredChoice]) {
-    own.operation.effectiveBehaviorBindings = complete.filter(
+    singleWireOperation(own).effectiveBehaviorBindings = complete.filter(
       (binding) => binding !== missing,
     );
     assert.deepEqual(
@@ -798,7 +803,7 @@ test("computed protected named cell adds an exact tuple without requiring denied
       `a required tool request cannot borrow ${missing.behaviorContractId}`,
     );
   }
-  own.operation.effectiveBehaviorBindings = complete;
+  singleWireOperation(own).effectiveBehaviorBindings = complete;
   const required = await protectedRecordingRetentions(async () => scope);
   assert.deepEqual(required.map((entry) => entry.key).sort(), [
     "agent-post-tool",
@@ -857,20 +862,24 @@ test("computed protected named cell adds an exact tuple without requiring denied
     groupId: tools.groupId,
   });
   own.capabilities = ["conversation.history"];
-  own.operation.effectiveBehaviorBindings = [history];
-  tools.operation = {
-    ...tools.operation,
-    fidelityAdmission: { requestModes: [] },
-  };
+  singleWireOperation(own).effectiveBehaviorBindings = [history];
+  tools.operations = [
+    {
+      ...singleWireOperation(tools),
+      fidelityAdmission: { requestModes: [] },
+    },
+  ];
   assert.deepEqual(
     (await protectedRecordingRetentions(async () => scope)).map(coordinateId),
     [coordinateId(coordinate)],
   );
-  tools.operation = {
-    ...tools.operation,
-    providerDialectId: "openai.responses",
-    fidelityAdmission: { requestModes: ["strict"] },
-  };
+  tools.operations = [
+    {
+      ...singleWireOperation(tools),
+      providerDialectId: "openai.responses",
+      fidelityAdmission: { requestModes: ["strict"] },
+    },
+  ];
   const separateWires = await protectedRecordingRetentions(async () => scope);
   assert.ok(
     separateWires
@@ -1001,10 +1010,10 @@ test("Copilot-only agent keys are covered only where the Group admits Copilot's 
     );
     const group = source.compiled.deploymentGroups[0]!;
     group.capabilities = kinds.map(([, capabilityId]) => capabilityId!);
-    group.operation.effectiveBehaviorBindings = structuredClone(
+    singleWireOperation(group).effectiveBehaviorBindings = structuredClone(
       member.operations[0]!.effectiveBehaviorBindings,
     );
-    Object.assign(group.operation, {
+    Object.assign(singleWireOperation(group), {
       fidelityAdmission: {
         requestModes: ["strict", "best_effort"],
         degradationDecisions: [],
@@ -1056,7 +1065,7 @@ test("Copilot-only agent keys are covered only where the Group admits Copilot's 
   // This synthetic control varies effort admission, not historical output.
   // Do not leave a max-effort observation witness on a none-only domain.
   for (const operation of [
-    group.operation,
+    singleWireOperation(group),
     ...effort.compiled.deployments
       .filter((deployment) =>
         group.deploymentIds.includes(deployment.deploymentId),
@@ -1070,8 +1079,8 @@ test("Copilot-only agent keys are covered only where the Group admits Copilot's 
           CHAT_REASONING_OUTPUT.behaviorContractId,
       );
   }
-  const domainId = group.operation.effectiveBehaviorBindings
-    .flatMap((binding) => binding.parameterBindings)
+  const domainId = singleWireOperation(group)
+    .effectiveBehaviorBindings.flatMap((binding) => binding.parameterBindings)
     .find(
       (parameter) => parameter.parameterId === "reasoning.effort",
     )!.parameterDomainId;
@@ -1086,7 +1095,7 @@ test("Copilot-only agent keys are covered only where the Group admits Copilot's 
   // The tools pin, approximated at the effort path, admits Copilot's effort
   // whatever else the domain admits: the engine pins it before the domain.
   const effortDecisions = (
-    group.operation.fidelityAdmission as {
+    singleWireOperation(group).fidelityAdmission as {
       degradationDecisions: object[];
     }
   ).degradationDecisions;
@@ -1105,7 +1114,7 @@ test("Copilot-only agent keys are covered only where the Group admits Copilot's 
   const customGroup = custom.compiled.deploymentGroups.find(
     (entry) => entry.groupId === groupId,
   )!;
-  const admission = customGroup.operation.fidelityAdmission as {
+  const admission = singleWireOperation(customGroup).fidelityAdmission as {
     requestModes: string[];
     degradationDecisions: { degradationId: string }[];
   };

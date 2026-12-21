@@ -14,6 +14,7 @@ from tokedex.catalogue import (
     load_runtime,
     read_runtime,
 )
+from tokedex.engine.runtime import CompiledEngine
 
 Json = dict[str, Any]
 
@@ -84,6 +85,94 @@ def test_runtime_metadata_is_optional_and_hydration_does_not_mutate_the_caller()
     assert "closure" in raw["compiled"]
     runtime["compiled"]["callerMutation"] = True
     assert raw == original
+
+
+def test_a_deployment_with_two_operations_is_refused() -> None:
+    raw = _packaged_json("runtime.v1.json")
+    operations = raw["compiled"]["deployments"][0]["operations"]
+    operations.append({**copy.deepcopy(operations[0]), "operationId": "responses"})
+
+    with pytest.raises(ValueError, match="has 2 operations; it serves exactly one"):
+        read_runtime(raw)
+
+
+def test_a_groups_one_wire_slice_serves_exactly_its_members_in_its_routing_order() -> None:
+    raw = _packaged_json("runtime.v1.json")
+    groups = raw["compiled"]["deploymentGroups"]
+    assert groups
+    hydrated = read_runtime(raw)["compiled"]["deploymentGroups"]
+    for group, served in zip(groups, hydrated, strict=True):
+        assert len(group["operations"]) == 1
+        assert "deploymentIds" not in group["operations"][0]
+        assert served["deploymentIds"] == group["deploymentIds"]
+        assert len(set(served["deploymentIds"])) == len(served["deploymentIds"]) > 0
+
+
+@pytest.mark.parametrize("fault", ["omits", "repeats", "names an outsider", "reverses", "empty"])
+def test_a_slice_that_does_not_serve_each_member_once_is_refused(fault: str) -> None:
+    raw = _packaged_json("runtime.v1.json")
+    compiled = raw["compiled"]
+    group = next(group for group in compiled["deploymentGroups"] if len(group["deploymentIds"]) > 1)
+    members: list[str] = group["deploymentIds"]
+    outsider = next(
+        deployment["deploymentId"]
+        for deployment in compiled["deployments"]
+        if deployment["deploymentId"] not in members
+    )
+    group["operations"][0]["deploymentIds"] = {
+        "omits": members[1:],
+        "repeats": [*members[:-1], members[0]],
+        "names an outsider": [*members[:-1], outsider],
+        "reverses": members[::-1],
+        "empty": [],
+    }[fault]
+    with pytest.raises(ValueError, match="wire slice without deploymentIds"):
+        read_runtime(raw)
+
+
+@pytest.mark.parametrize("fault", ["empty", "duplicate", "distinct"])
+def test_hydrated_deployment_requires_one_operation(fault: str) -> None:
+    compiled = load_runtime()["compiled"]
+    operations = compiled["deployments"][0]["operations"]
+    if fault == "empty":
+        operations.clear()
+    else:
+        second = copy.deepcopy(operations[0])
+        if fault == "distinct":
+            second["operationId"] += ".other"
+        operations.append(second)
+    _reseal(compiled)
+    with pytest.raises(
+        ValueError, match=f"has {len(operations)} operations; it serves exactly one"
+    ):
+        CompiledEngine(authority=compiled)
+
+
+@pytest.mark.parametrize("hydrated", [False, True])
+@pytest.mark.parametrize("fault", ["empty", "duplicate", "unknown", "zero", "two", "reversed"])
+def test_group_members_and_slice_count_are_checked(hydrated: bool, fault: str) -> None:
+    raw = _packaged_json("runtime.v1.json")
+    compiled = (read_runtime(raw) if hydrated else raw)["compiled"]
+    group = next(group for group in compiled["deploymentGroups"] if len(group["deploymentIds"]) > 1)
+    ids = group["deploymentIds"]
+    message = "authority repeats or omits a Group member"
+    if fault == "zero":
+        group["operations"] = []
+        message = "has 0 wire slices; it is served from exactly one"
+    elif fault == "two":
+        group["operations"].insert(0, {"deploymentIds": []})
+        message = "has 2 wire slices; it is served from exactly one"
+    elif fault == "reversed":
+        group["operations"][0]["deploymentIds"] = ids[::-1]
+        message = "wire slice without deploymentIds"
+    else:
+        group["deploymentIds"] = {"empty": [], "duplicate": [*ids, ids[0]], "unknown": ["?"]}[fault]
+    with pytest.raises(ValueError, match=message):
+        if hydrated:
+            _reseal(compiled)
+            CompiledEngine(authority=compiled)
+        else:
+            read_runtime(raw)
 
 
 def test_runtime_rejects_resealed_metadata_from_another_projection() -> None:

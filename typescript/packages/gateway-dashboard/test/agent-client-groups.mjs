@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../../provider-configuration/dist/group-operations.js';
 // Enumerate before launching any client. A failed run cannot remove its cell from the inventory.
 import assert from 'node:assert/strict';
 import { CompiledGroupEngine } from '../../engine/dist/catalogue/compiled-groups.js';
@@ -18,7 +19,7 @@ const singleApi = (id, dialect, profile) => ({
 function refusesCachedSearch(agent, dialect, group) {
   return agent === 'codex' && dialect === CLIENT_DIALECTS.responses
     && !group.capabilities.some(capability => capability === 'tools.web-search' || capability === 'tools.cached-web-search')
-    && !group.operation.fidelityAdmission.degradationDecisions.some(decision =>
+    && !singleWireOperation(group).fidelityAdmission.degradationDecisions.some(decision =>
       decision.degradationId === 'translate-cached-web-search' && decision.action === 'approximate'
       && decision.clientDialectId === dialect && decision.when.semanticFeatureId === 'operational.hosted-tool-access');
 }

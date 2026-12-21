@@ -4,6 +4,7 @@ export * from './compiler.js';
 export * from './model-metadata.js';
 export * from './address-routes.js';
 export * from './group-references.js';
+export * from './group-operations.js';
 export * from './schemas.js';
 export * from './auth-profiles.js';
 export * from './secret-safety.js';

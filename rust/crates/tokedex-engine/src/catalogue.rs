@@ -5,6 +5,55 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use tokedex_catalogue::Catalogue;
 
+/// The Group's one wire slice. Every compiled Group is served from exactly one
+/// until members on different native wires are, so a Group with more is
+/// refused here rather than read as its first slice.
+pub(crate) fn single_wire_operation(group: &Value) -> Result<&Value, EngineError> {
+    match group["operations"].as_array().map(Vec::as_slice) {
+        Some([operation]) if operation.is_object() && operation.get("deploymentIds").is_none() => {
+            Ok(operation)
+        }
+        Some([_]) => Err(config("expected a wire slice without deploymentIds")),
+        slices => Err(config(&format!(
+            "Deployment Group {} has {} wire slices; it is served from exactly one",
+            group["groupId"].as_str().unwrap_or_default(),
+            slices.map_or(0, <[Value]>::len),
+        ))),
+    }
+}
+
+/// The wire slice that serves one of the Group's members. Code that runs once
+/// a member is chosen reads its slice here, so serving members on several
+/// wires changes this lookup rather than its callers.
+pub(crate) fn member_slice<'a>(
+    group: &'a Value,
+    deployment_id: &str,
+) -> Result<&'a Value, EngineError> {
+    let member = group["deploymentIds"]
+        .as_array()
+        .is_some_and(|members| members.iter().any(|id| id == deployment_id));
+    if !member {
+        return Err(config(&format!(
+            "Deployment {deployment_id} is not a member of Deployment Group {}",
+            group["groupId"].as_str().unwrap_or_default(),
+        )));
+    }
+    single_wire_operation(group)
+}
+
+/// A deployment's one operation. The compiler refuses a deployment with more.
+pub(crate) fn deployment_operation(deployment: &Value) -> Result<&Value, EngineError> {
+    match deployment["operations"].as_array().map(Vec::as_slice) {
+        Some([operation]) if operation.is_object() => Ok(operation),
+        Some([_]) => Err(config("expected a deployment operation")),
+        operations => Err(config(&format!(
+            "Deployment {} has {} operations; it serves exactly one",
+            deployment["deploymentId"].as_str().unwrap_or_default(),
+            operations.map_or(0, <[Value]>::len),
+        ))),
+    }
+}
+
 fn installed_definition_rows<'a>(
     compiled: &'a Value,
     installed: &Value,
@@ -106,6 +155,13 @@ fn validate_compiled_definition_closure(
         Ok(())
     };
     for deployment in compiled["deployments"].as_array().into_iter().flatten() {
+        let operations = deployment["operations"].as_array().map_or(0, Vec::len);
+        if operations != 1 {
+            return Err(config(&format!(
+                "Deployment {} has {operations} operations; it serves exactly one",
+                deployment["deploymentId"].as_str().unwrap_or_default(),
+            )));
+        }
         for operation in deployment["operations"].as_array().into_iter().flatten() {
             validate_bindings(&operation["effectiveBehaviorBindings"])?;
         }
@@ -115,7 +171,11 @@ fn validate_compiled_definition_closure(
         .into_iter()
         .flatten()
     {
-        validate_bindings(&group["operation"]["effectiveBehaviorBindings"])?;
+        let slice = single_wire_operation(group)?;
+        if slice.get("deploymentIds").is_some() {
+            return Err(config("expected a wire slice without deploymentIds"));
+        }
+        validate_bindings(&slice["effectiveBehaviorBindings"])?;
         validate_bindings(&group["projectionContract"]["behaviorCeiling"])?;
     }
     for projection in compiled["projectionContracts"]
@@ -164,7 +224,7 @@ pub(crate) fn validate_operation_tuple(
     catalogue: &Catalogue,
 ) -> Result<(), EngineError> {
     let fail = || config("operation tuple is not derived from its members");
-    let operation = &group["operation"];
+    let operation = single_wire_operation(group)?;
     let projection = &group["projectionContract"];
     let members = group["deploymentIds"]
         .as_array()
@@ -184,7 +244,7 @@ pub(crate) fn validate_operation_tuple(
         .collect::<Result<Vec<_>, _>>()?;
     let first = members.first().ok_or_else(fail)?;
     if !signed_state_lane(
-        operation["clientDialectId"].as_str(),
+        group["clientDialectId"].as_str(),
         first["providerDialectId"].as_str(),
         &group["capabilities"],
     ) {
@@ -201,7 +261,7 @@ pub(crate) fn validate_operation_tuple(
         && !projection["targetOperationIds"]
             .as_array()
             .is_some_and(|ids| ids.contains(&operation["operationId"])))
-        || operation["clientDialectId"] != projection["clientDialectId"]
+        || group["clientDialectId"] != projection["clientDialectId"]
         || [
             "providerDialectId",
             "nativeOperationId",
@@ -212,7 +272,6 @@ pub(crate) fn validate_operation_tuple(
             "replayRetentionMs",
             "errorContractId",
             "continuationDomainId",
-            "continuationPolicyId",
         ]
         .iter()
         .filter(|key| !(mixes_domains && **key == "continuationDomainId"))
@@ -221,6 +280,9 @@ pub(crate) fn validate_operation_tuple(
                 .iter()
                 .any(|member| operation.get(key) != member.get(key))
         })
+        || members
+            .iter()
+            .any(|member| group.get("continuationPolicyId") != member.get("continuationPolicyId"))
     {
         return Err(fail());
     }
@@ -233,7 +295,7 @@ pub(crate) fn validate_operation_tuple(
     {
         return Err(fail());
     }
-    if let Some(summary) = operation.get("defaultReasoningSummary") {
+    if let Some(summary) = group.get("defaultReasoningSummary") {
         let summary = summary
             .as_str()
             .filter(|summary| ["auto", "concise", "detailed"].contains(summary))
@@ -1045,6 +1107,54 @@ pub(super) fn validate_catalogue_with_bundled(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_member_reads_its_slice_and_a_deployment_its_one_operation() {
+        let slice = json!({"operationId":"chat"});
+        let group = json!({"groupId":"g","deploymentIds":["a","b"],"operations":[slice]});
+        assert_eq!(member_slice(&group, "b").unwrap(), &slice);
+        let deployment = |operations: Value| json!({"deploymentId":"a","operations":operations});
+        assert_eq!(
+            deployment_operation(&deployment(json!([slice]))).unwrap(),
+            &slice
+        );
+        let message = |result: Result<&Value, EngineError>| result.unwrap_err().to_string();
+        let slices = |operations: Value| json!({"groupId":"g","operations":operations});
+        for (refused, expected) in [
+            (
+                message(member_slice(&group, "c")),
+                "Deployment c is not a member of Deployment Group g",
+            ),
+            (
+                message(single_wire_operation(&slices(json!([slice, slice])))),
+                "Deployment Group g has 2 wire slices; it is served from exactly one",
+            ),
+            (
+                message(single_wire_operation(&slices(json!([null])))),
+                "expected a wire slice without deploymentIds",
+            ),
+            (
+                message(single_wire_operation(&slices(
+                    json!([{"deploymentIds":["a"]}]),
+                ))),
+                "expected a wire slice without deploymentIds",
+            ),
+            (
+                message(deployment_operation(&deployment(json!([])))),
+                "Deployment a has 0 operations; it serves exactly one",
+            ),
+            (
+                message(deployment_operation(&deployment(json!([slice, slice])))),
+                "Deployment a has 2 operations; it serves exactly one",
+            ),
+            (
+                message(deployment_operation(&deployment(json!([null])))),
+                "expected a deployment operation",
+            ),
+        ] {
+            assert_eq!(refused, expected);
+        }
+    }
 
     #[test]
     fn compiled_fallback_and_model_budgets_are_bounded_by_reachable_group_capacity() {

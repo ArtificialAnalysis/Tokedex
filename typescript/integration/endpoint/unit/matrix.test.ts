@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { VERTEX_CHAT_HOST } from "@tokedex/provider-configuration/vertex-hosts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -184,24 +185,25 @@ function copilotRuleFixture(
         ...(entry.custom ? ["tools.custom-roundtrip"] : []),
         ...(entry.efforts ? ["reasoning.control"] : []),
       ],
-      operation: {
-        operationId: "chat.completions",
-        providerDialectId: "openai.chat-completions",
-        clientDialectId: "openai.chat-completions",
-        effectiveBehaviorBindings: bindings(entry),
-        fidelityAdmission: {
-          requestModes: ["strict", "best_effort"],
-          degradationDecisions: entry.losses.map((degradationId) => ({
-            degradationId,
-            action: "approximate",
-            when: {
-              canonicalPath: degradationId.includes("effort")
-                ? "$.reasoning.effort"
-                : "$.tools",
-            },
-          })),
+      operations: [
+        {
+          operationId: "chat.completions",
+          providerDialectId: "openai.chat-completions",
+          effectiveBehaviorBindings: bindings(entry),
+          fidelityAdmission: {
+            requestModes: ["strict", "best_effort"],
+            degradationDecisions: entry.losses.map((degradationId) => ({
+              degradationId,
+              action: "approximate",
+              when: {
+                canonicalPath: degradationId.includes("effort")
+                  ? "$.reasoning.effort"
+                  : "$.tools",
+              },
+            })),
+          },
         },
-      },
+      ],
     })),
   };
   const routes = [...cases, ...mixed];
@@ -576,16 +578,17 @@ test("matrix effort rules pair distinct reasoning contracts without imposing a s
         clientDialectId: "openai.responses",
         capabilities: ["tools.function-roundtrip", "reasoning.control"],
         deploymentIds: ["none", "medium"],
-        operation: {
-          operationId: "fixture.operation",
-          providerDialectId: "fixture.native",
-          clientDialectId: "openai.responses",
-          effectiveBehaviorBindings: [
-            tools,
-            binding("none"),
-            binding("medium"),
-          ],
-        },
+        operations: [
+          {
+            operationId: "fixture.operation",
+            providerDialectId: "fixture.native",
+            effectiveBehaviorBindings: [
+              tools,
+              binding("none"),
+              binding("medium"),
+            ],
+          },
+        ],
       },
     ],
     deployments: ["none", "medium"].map((id) => ({
@@ -714,12 +717,15 @@ test("matrix construction accepts a shared public ID across heterogeneous host m
       (binding) => binding.behaviorContractId === control.behaviorContractId,
     )!;
   group.capabilities.push(control.capabilityId);
-  group.operation.effectiveBehaviorBindings.push(structuredClone(binding));
+  singleWireOperation(group).effectiveBehaviorBindings.push(
+    structuredClone(binding),
+  );
   for (const deployment of catalogue.compiled.deployments.filter((deployment) =>
     group.deploymentIds.includes(deployment.deploymentId),
   )) {
     const operation = deployment.operations.find(
-      (operation) => operation.operationId === group.operation.operationId,
+      (operation) =>
+        operation.operationId === singleWireOperation(group).operationId,
     )!;
     if (
       !operation.effectiveBehaviorBindings.some(

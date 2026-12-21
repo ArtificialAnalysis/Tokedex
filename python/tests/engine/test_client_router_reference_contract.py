@@ -9,7 +9,7 @@ import httpx2
 import pytest
 from tests.engine.support import ManagedEngine
 
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.catalogue.resolved_routers import load_installed_resolved_router_rows
 from tokedex.codecs.input_sources import inline_data_urls
 from tokedex.core.errors import ProviderError, ProviderErrorData, upstream_error_body
@@ -194,8 +194,8 @@ def _native_responses_model() -> str:
         if group["enabled"]
         and group.get("addressable") is not False
         and group["clientDialectId"] == "openai.responses"
-        and group["operation"]["providerDialectId"] == "openai.responses"
-        and group["operation"]["continuationPolicyId"] == "preserve-provider-state"
+        and single_wire_operation(group)["providerDialectId"] == "openai.responses"
+        and group["continuationPolicyId"] == "preserve-provider-state"
     )
 
 

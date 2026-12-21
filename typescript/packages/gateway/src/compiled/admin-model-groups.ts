@@ -28,6 +28,7 @@ import {
   type StrategyTreeEvaluation,
   type StrategyTreeMember,
 } from '@tokedex/provider-configuration';
+import { memberPriceValue } from '@tokedex/provider-configuration/strategy';
 import { providerAllowed, evaluateModelGroupSelection } from '@tokedex/engine';
 import { OPERATOR_PROVIDER_ID } from '@tokedex/custom-models';
 import { getInstalledModelGroupStrategies, getInstalledRuntime } from '@tokedex/provider-runtime-assets/installed-runtime';
@@ -150,6 +151,8 @@ export function checkOperatorModelGroup(
 
 /** A router's members as the installed catalogue knows them, and how its strategy ranks them on the installed facts. */
 export interface ModelGroupPreview {
+  /** The checked rules, including thresholds and tie-breaks that the pick label omits. */
+  readonly strategyTree: Pick<StrategyTree, 'strategy' | 'facts'>;
   /** Only a single, recognized sort earns a metric-specific presentation label. */
   readonly selection: 'ordered' | 'custom' | 'price' | 'intelligence' | 'cost-per-task' | 'time-per-task';
   /** Why the gateway could not attach a callable address to this draft. */
@@ -162,6 +165,8 @@ export interface ModelGroupPreview {
     readonly releaseSlug?: string | undefined;
     /** Currently addressable identities; filled by the publication projection, never from reviewed names. */
     readonly publicModelIds: Readonly<Record<string, string>>;
+    /** Blended USD per million tokens, also available when price is only a filter. */
+    readonly rankingPrice?: number;
     readonly rankingVariants: readonly RankingVariant[];
     readonly rankingVariantId?: string;
     readonly sourceGroupIds: Readonly<Record<string, string>>;
@@ -195,16 +200,22 @@ export function previewOperatorModelGroup(context: OperatorModelGroupContext, au
           : sort !== undefined && 'time-per-task' in sort && sort['time-per-task'] === 'asc' ? 'time-per-task' : 'custom';
   return {
     selection,
-    members: members.map((member) => ({ modelId: member.modelId, releaseSlug: releaseSlug(member.modelId),
-      displayName: context.displayName(member.modelId), rankingVariants: context.rankingVariants(member.modelId),
-      publicModelIds: {},
-      ...(member.rankingVariantId === undefined ? {} : { rankingVariantId: member.rankingVariantId }),
-      sourceGroupIds: Object.fromEntries(member.deploymentGroups.map((entry) => [entry.clientDialectId, entry.groupId])),
-      providerAllowed: explained.has(member.modelId),
-      permittedProviders: [...new Set(context.endpointIds(member, [...(authored.providers === undefined ? [] : [authored.providers]),
-        ...strategyTreeProviderSelections(tree), ...(member.providers === undefined ? [] : [member.providers])])
-        .flatMap((id) => context.providerOfEndpoint(id) ?? []))],
-    })),
+    strategyTree: { strategy: tree.strategy, facts: tree.facts },
+    members: members.map((member) => {
+      const endpoints = context.endpointIds(member, [...(authored.providers === undefined ? [] : [authored.providers]),
+        ...strategyTreeProviderSelections(tree), ...(member.providers === undefined ? [] : [member.providers])]);
+      const price = tree.facts.price && memberPriceValue(tree.facts.price.priceBlend, endpoints, context.metadata);
+      return {
+        modelId: member.modelId, releaseSlug: releaseSlug(member.modelId),
+        displayName: context.displayName(member.modelId), rankingVariants: context.rankingVariants(member.modelId),
+        publicModelIds: {},
+        ...(price && 'value' in price ? { rankingPrice: price.value } : {}),
+        ...(member.rankingVariantId === undefined ? {} : { rankingVariantId: member.rankingVariantId }),
+        sourceGroupIds: Object.fromEntries(member.deploymentGroups.map((entry) => [entry.clientDialectId, entry.groupId])),
+        providerAllowed: explained.has(member.modelId),
+        permittedProviders: [...new Set(endpoints.flatMap((id) => context.providerOfEndpoint(id) ?? []))],
+      };
+    }),
     customMembers: custom.map((member) => ({ ...member, modelId: customMemberModelId(member.customModel) })),
     explanation: ranking.explanation,
   };

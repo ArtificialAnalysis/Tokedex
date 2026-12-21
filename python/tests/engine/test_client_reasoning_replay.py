@@ -10,7 +10,12 @@ import httpx2
 import pytest
 from tests.engine.support import ManagedEngine
 
-from tokedex.catalogue import content_digest, load_provider_facts, load_runtime
+from tokedex.catalogue import (
+    content_digest,
+    load_provider_facts,
+    load_runtime,
+    single_wire_operation,
+)
 from tokedex.core.ir import CanonicalResponseRequest, FidelityDecision, FidelityError
 from tokedex.engine import GatewayError
 from tokedex.engine.runtime import CallOptions
@@ -156,7 +161,7 @@ async def test_compiled_no_host_chat_plain_replay_requires_reviewed_execution(
             if group["enabled"]
             and group.get("addressable") is not False
             and group["clientDialectId"] == "openai.responses"
-            and group["operation"]["providerDialectId"] == "openai.chat-completions"
+            and single_wire_operation(group)["providerDialectId"] == "openai.chat-completions"
             and len(group["deploymentIds"]) == 1
             and "conversation.history" in group["capabilities"]
             and deployments[group["deploymentIds"][0]]["trustedImplementationId"] in reviewed_ids
@@ -250,11 +255,11 @@ async def test_compiled_chat_replay_custody_and_text(
         for group in authority["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "openai.responses"
-        and group["operation"]["providerDialectId"] == "openai.chat-completions"
+        and single_wire_operation(group)["providerDialectId"] == "openai.chat-completions"
         and len(group["deploymentIds"]) == 1
         and any(
             rule["degradationId"] == "drop-foreign-reasoning-replay"
-            for rule in group["operation"]["fidelityAdmission"]["degradationDecisions"]
+            for rule in single_wire_operation(group)["fidelityAdmission"]["degradationDecisions"]
         )
     )
     group["publicModelId"] = "fixture-replay"
@@ -382,7 +387,7 @@ async def test_native_responses_signed_state_admission_precedes_fidelity_observa
         for group in authority["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "openai.responses"
-        and group["operation"]["providerDialectId"] == "openai.responses"
+        and single_wire_operation(group)["providerDialectId"] == "openai.responses"
         and len(group["deploymentIds"]) == 1
         # The fixture credential fills no endpoint slot (a region, a resource),
         # so the sole member must be one that needs none.
@@ -390,7 +395,7 @@ async def test_native_responses_signed_state_admission_precedes_fidelity_observa
         and "reasoning.signed-state" not in group["capabilities"]
         and not any(
             rule["degradationId"] == "drop-foreign-reasoning-replay"
-            for rule in group["operation"]["fidelityAdmission"]["degradationDecisions"]
+            for rule in single_wire_operation(group)["fidelityAdmission"]["degradationDecisions"]
         )
     )
     sent: list[httpx2.Request] = []
@@ -448,8 +453,8 @@ async def test_native_xai_reference_identity_precedes_public_state_kind(
         for group in load_runtime()["compiled"]["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "openai.responses"
-        and group["operation"]["providerDialectId"] == "openai.responses"
-        and group["operation"]["continuationDomainId"] == "xai.responses.conversation"
+        and single_wire_operation(group)["providerDialectId"] == "openai.responses"
+        and single_wire_operation(group)["continuationDomainId"] == "xai.responses.conversation"
         and len(group["deploymentIds"]) == 1
         and "conversation.history" in group["capabilities"]
     )
@@ -535,15 +540,17 @@ async def test_compiled_replay_diagnostics_follow_projection_fields_and_analysis
         for group in load_runtime()["compiled"]["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "openai.responses"
-        and group["operation"]["providerDialectId"] == dialect
+        and single_wire_operation(group)["providerDialectId"] == dialect
         and len(group["deploymentIds"]) == 1
         and (
-            group["operation"]["continuationDomainId"] == "xai.responses.conversation"
+            single_wire_operation(group)["continuationDomainId"] == "xai.responses.conversation"
             if metadata
             else dialect != "openai.chat-completions"
             or any(
                 rule["degradationId"] == "drop-foreign-reasoning-replay"
-                for rule in group["operation"]["fidelityAdmission"]["degradationDecisions"]
+                for rule in single_wire_operation(group)["fidelityAdmission"][
+                    "degradationDecisions"
+                ]
             )
         )
     )
@@ -714,14 +721,14 @@ async def test_native_responses_accumulates_independent_reference_issues(
         for group in load_runtime()["compiled"]["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "openai.responses"
-        and group["operation"]["providerDialectId"] == "openai.responses"
+        and single_wire_operation(group)["providerDialectId"] == "openai.responses"
         and len(group["deploymentIds"]) == 1
         # The fixture credential fills no endpoint slot (a region, a resource),
         # so the sole member must be one that needs none.
         and not _deployment(group["deploymentIds"][0]).get("slotResolverRefs")
         and not any(
             rule["degradationId"] == "drop-foreign-reasoning-replay"
-            for rule in group["operation"]["fidelityAdmission"]["degradationDecisions"]
+            for rule in single_wire_operation(group)["fidelityAdmission"]["degradationDecisions"]
         )
     )
     references = [

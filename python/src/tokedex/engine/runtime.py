@@ -36,10 +36,14 @@ from tokedex.catalogue import (
     assert_seal,
     canonical_json,
     content_digest,
+    deployment_operation,
+    group_member_ids,
     load_provider_facts,
     load_runtime,
+    member_slice,
     read_runtime,
     runtime_assets,
+    single_wire_operation,
 )
 from tokedex.catalogue.resolved_routers import load_installed_resolved_router_rows
 from tokedex.codecs import bedrock_converse as converse_codec
@@ -278,7 +282,7 @@ def _pre_commit_stream_error(
         "message": detail.get("message", "provider response failed"),
         **({"provider_code": detail["code"]} if "code" in detail else {}),
     }
-    if group["operation"]["providerDialectId"] == MESSAGES:
+    if member_slice(group, deployment["deploymentId"])["providerDialectId"] == MESSAGES:
         fields.update(anthropic_stream_failure(detail.get("code")) or {})
     return materialize_router_error(ProviderErrorData(**fields))
 
@@ -477,6 +481,7 @@ _CONTROL_REPORT_CODES = {
     "output.json-object": "provider.degradation.output.json_object_unhonoured",
     "output.json-schema": "provider.degradation.output.json_schema_unhonoured",
 }
+_CONTROL_REFUSAL_CODES = frozenset(_CONTROL_REPORT_CODES.values())
 _SIGNED_REPLAY_CAPABILITIES = frozenset(
     {
         "reasoning.signed-state",
@@ -500,6 +505,58 @@ def _holds_classified_controls(operation: Json) -> bool:
             for binding in operation.get("effectiveBehaviorBindings", [])
         )
     )
+
+
+def _refused_controls(error: FidelityError) -> list[str]:
+    """The paths of the classified controls a member refused, when the refusal is theirs alone.
+
+    Admission refuses those controls before the rest of the request, so a refusal naming only
+    them has not yet judged the rest.
+    """
+    if (
+        error.phase != "request"
+        or not error.issues
+        or any(issue.code not in _CONTROL_REFUSAL_CODES for issue in error.issues)
+    ):
+        return []
+    return list(dict.fromkeys(issue.path for issue in error.issues))
+
+
+def _without_controls(request: Json, paths: Sequence[str]) -> Json:
+    """The request without the classified controls at ``paths``, for admission to judge the rest."""
+    rest: Json = {**request}
+    if "$.parallelToolCalls" in paths:
+        rest.pop("parallelToolCalls", None)
+    if "$.toolChoice" in paths:
+        rest.pop("toolChoice", None)
+    text = rest.get("text")
+    if "$.text.format.type" in paths and is_object(text):
+        rest["text"] = {key: value for key, value in text.items() if key != "format"}
+    return rest
+
+
+def _admission_refusal(error: Exception) -> bool:
+    """Whether admission refused the request as sent, rather than failing for another reason."""
+    return isinstance(error, FidelityError) or (
+        isinstance(error, GatewayError) and error.kind in {"BadRequest", "UnsupportedRequest"}
+    )
+
+
+def _also_refused(error: FidelityError, rest: Exception, paths: Sequence[str]) -> FidelityError:
+    """One refusal naming every setting: the refused controls, then what the rest of the
+    request met once they were left out, apart from what leaving them out changed."""
+    issues = [
+        *error.issues,
+        *(
+            [issue for issue in rest.issues if issue.path not in paths]
+            if isinstance(rest, FidelityError)
+            else []
+        ),
+    ]
+    combined = FidelityError(issues, "request")
+    if not isinstance(rest, FidelityError):
+        combined.args = (f"{combined}; {rest}",)
+    return combined
 
 
 def _control_shortfalls(
@@ -796,7 +853,10 @@ def _provider_hosted_admission(shared: list[Json]) -> Json:
 
 def _group_default_mode(group: Json) -> FidelityPolicy:
     """The mode a Group request takes when the caller names none: its root Group's default."""
-    return group.get("_rootDefaultMode") or group["operation"]["fidelityAdmission"]["defaultMode"]
+    return (
+        group.get("_rootDefaultMode")
+        or single_wire_operation(group)["fidelityAdmission"]["defaultMode"]
+    )
 
 
 def _route_fidelity(
@@ -845,7 +905,7 @@ def _scoped_group(group: Json, deployment: Json) -> Json:
     own = _member_admission(
         operation, group["projectionContract"]["fidelityCeiling"], defaulted=False
     )
-    return {**group, "operation": {**group["operation"], "fidelityAdmission": own}}
+    return {**group, "operations": [{**single_wire_operation(group), "fidelityAdmission": own}]}
 
 
 def _refuse_undefaulted(losses: list[Any], group: Json, deployment: Json) -> None:
@@ -1249,7 +1309,7 @@ class CompiledEngine:
         for group in self.authority["deploymentGroups"]:
             # Converse signs its reasoning, and a Group that replays signed state is
             # reviewed on Responses alone. One that admits none may serve Chat and Messages.
-            if group["operation"].get("providerDialectId") == CONVERSE and group[
+            if single_wire_operation(group).get("providerDialectId") == CONVERSE and group[
                 "clientDialectId"
             ] not in (
                 (RESPONSES,)
@@ -1410,9 +1470,8 @@ class CompiledEngine:
             for field, maximum in deployment["limits"].items():
                 if field not in reviewed["limits"] or maximum > reviewed["limits"][field]:
                     raise ValueError("authority widens reviewed provider limits")
-            for operation in deployment["operations"]:
-                if operation not in reviewed["operations"]:
-                    raise ValueError("authority changes a reviewed provider operation")
+            if deployment_operation(deployment) not in reviewed["operations"]:
+                raise ValueError("authority changes a reviewed provider operation")
         behaviors = {
             entry["behaviorContractId"]: entry["capabilityId"]
             for entry in installed["behaviorContractDefinitions"]
@@ -1431,11 +1490,7 @@ class CompiledEngine:
                 raise ValueError("authority changes an installed routing strategy")
             routing = group["routing"]
             maximum = group["totalNativeAttemptCeiling"]
-            member_ids = group["deploymentIds"]
-            if len(set(member_ids)) != len(member_ids) or any(
-                identifier not in selected_deployments for identifier in member_ids
-            ):
-                raise ValueError("authority repeats or omits a Group member")
+            member_ids = group_member_ids(group, selected_deployments)
             if (
                 type(maximum) is not int
                 or maximum < 1
@@ -1448,7 +1503,7 @@ class CompiledEngine:
                 or maximum > group["routingStrategy"]["maximumNativeAttempts"]
             ):
                 raise ValueError("Group native-attempt ceiling exceeds its members or strategy")
-            operation = group["operation"]
+            operation = single_wire_operation(group)
             if projection["clientDialectId"] != group["clientDialectId"]:
                 raise ValueError("authority changes a projection's protocol binding")
             bindings = operation["effectiveBehaviorBindings"]
@@ -1460,7 +1515,7 @@ class CompiledEngine:
             if any(binding["behaviorContractId"] not in ceiling for binding in bindings):
                 raise ValueError("authority exceeds an installed projection behavior ceiling")
             members: list[Json] = []
-            for deployment_id in group["deploymentIds"]:
+            for deployment_id in member_ids:
                 member = selected_deployments[deployment_id]
                 native = next(
                     (
@@ -1476,9 +1531,10 @@ class CompiledEngine:
                 # A Group on a dialect whose hosts refuse each other's signed state may span
                 # continuation domains: the engine retries that refusal on another member.
                 mixed = mixes_continuation_domains(operation["providerDialectId"])
+                if group.get("continuationPolicyId") != native.get("continuationPolicyId"):
+                    raise ValueError("operation tuple is not derived from its members")
                 for field in (
                     *(() if mixed else ("continuationDomainId",)),
-                    "continuationPolicyId",
                     "errorContractId",
                     "nativeOperationId",
                     "providerDialectId",
@@ -1503,14 +1559,13 @@ class CompiledEngine:
                     projection["semanticOperationId"],
                     *projection.get("targetOperationIds", []),
                 ]
-                or operation.get("clientDialectId") != projection["clientDialectId"]
                 or operation["fidelityAdmission"] != fidelity
                 or operation.get("reviewedDegradationApprovals") != approvals
             ):
                 raise ValueError("operation tuple is not derived from its members")
             available = {
                 binding["behaviorContractId"]
-                for deployment_id in group["deploymentIds"]
+                for deployment_id in member_ids
                 for native in reviewed_deployments[deployment_id]["operations"]
                 if native["operationId"] == operation["operationId"]
                 for binding in native["effectiveBehaviorBindings"]
@@ -1519,7 +1574,7 @@ class CompiledEngine:
                 raise ValueError("authority selects an unreviewed provider behavior binding")
             reviewed_losses = [
                 decision
-                for deployment_id in group["deploymentIds"]
+                for deployment_id in member_ids
                 for native in reviewed_deployments[deployment_id]["operations"]
                 if native["operationId"] == operation["operationId"]
                 for decision in [
@@ -1749,7 +1804,7 @@ class CompiledEngine:
             deployment["native"] = {"messagesWire": self._custom_messages_wire(reasoning)}
         if model.protocol != CHAT:
             # Keep the existing Chat caller-policy contract; new protocols are strict-only.
-            deployment["operations"][0]["fidelityAdmission"]["requestModes"] = ["strict"]
+            deployment_operation(deployment)["fidelityAdmission"]["requestModes"] = ["strict"]
         group: Json = {
             "groupId": identifier,
             "publicModelId": model.model,
@@ -1762,7 +1817,8 @@ class CompiledEngine:
                 "tools.function-roundtrip",
             ],
             "discovery": {"listed": model.listed},
-            "operation": deployment["operations"][0],
+            "continuationPolicyId": deployment_operation(deployment)["continuationPolicyId"],
+            "operations": [deployment_operation(deployment)],
             "routing": {"maxTotalNativeAttempts": 1, "withinGroupRetryableFailureClasses": []},
             "totalNativeAttemptCeiling": 1,
         }
@@ -2233,9 +2289,8 @@ class CompiledEngine:
                 **{
                     key: value
                     for key, value in operation.items()
-                    if key != "reviewedDegradationApprovals"
+                    if key not in {"reviewedDegradationApprovals", "continuationPolicyId"}
                 },
-                "clientDialectId": dialect,
                 "effectiveBehaviorBindings": [
                     *input_bindings,
                     *reasoning[dialect],
@@ -2263,7 +2318,8 @@ class CompiledEngine:
                         *(inputs[value] for value in declared_inputs),
                     ],
                     "discovery": {"listed": listed},
-                    "operation": group_operation,
+                    "continuationPolicyId": operation["continuationPolicyId"],
+                    "operations": [group_operation],
                     "projectionContract": projection,
                     "routing": {
                         "maxTotalNativeAttempts": 1,
@@ -2540,7 +2596,7 @@ class CompiledEngine:
         region = None
         if isinstance(identity, AwsWorkloadIdentityProfile):
             region = aws_sigv4.bedrock_region(
-                origin, self._auth_profile(deployment["operations"][0])
+                origin, self._auth_profile(deployment_operation(deployment))
             )
         principal = None if identity is None else self.credential(identity.reference)
         if identity is not None and workload_identity_use(principal_set(principal)).principal:
@@ -2590,7 +2646,7 @@ class CompiledEngine:
             raise GatewayError("NotFound", "Invalid Gemini model path")
         groups, _ = self._plan(model, (GOOGLE,))
         return any(
-            group.get("operation", {}).get("requestContractId")
+            single_wire_operation(group).get("requestContractId")
             == "google.generate-content.request.v2"
             for group in groups
         )
@@ -2711,7 +2767,7 @@ class CompiledEngine:
                     (
                         entry
                         for entry in deployment["operations"]
-                        if entry["operationId"] == group["operation"]["operationId"]
+                        if entry["operationId"] == single_wire_operation(group)["operationId"]
                     ),
                     None,
                 )
@@ -2722,12 +2778,12 @@ class CompiledEngine:
                 if accepts_disabled_thinking(
                     deployment
                 ) and "reasoning.control" in self._member_capabilities(
-                    group, {**deployment, "operation": operation}
+                    single_wire_operation(group), {**deployment, "operation": operation}
                 ):
                     efforts["none"] = None
                 # The efforts the Group's operation admits that this deployment's also does.
                 admitted = self._effort_values(
-                    group["operation"].get("effectiveBehaviorBindings", [])
+                    single_wire_operation(group).get("effectiveBehaviorBindings", [])
                 )
                 own = self._effort_values(operation.get("effectiveBehaviorBindings", []))
                 for effort in admitted:
@@ -2756,7 +2812,7 @@ class CompiledEngine:
             for identifier in group["deploymentIds"]
             for member in (self._deployments[identifier],)
             for operation in member["operations"]
-            if operation["operationId"] == group["operation"]["operationId"]
+            if operation["operationId"] == single_wire_operation(group)["operationId"]
         ]
 
     def model_addresses(self) -> list[tuple[str, str, list[Json], int | None]]:
@@ -2877,7 +2933,14 @@ class CompiledEngine:
         pin: tuple[str, ...] | None = None,
         order: tuple[str, ...] | None = None,
         request: Json | None = None,
+        fidelity: FidelityPolicy | None = None,
+        preserved: bool = False,
     ) -> tuple[list[Json], Json | None]:
+        """The Groups a call to ``model`` walks, refusing a pin that leaves nothing to serve it.
+
+        With ``request``, a pin refusal recommends only providers that admit it as sent,
+        under ``fidelity`` and ``preserved`` as the walk admits it.
+        """
         model_group = self._model_group(model)
         if request is not None and model in self._custom and model_group is None:
             refuse_hosted_search(request)
@@ -2913,7 +2976,9 @@ class CompiledEngine:
                     matching = [
                         self._capability_group(group, request, None, pinned) for group in matching
                     ]
-                self._assert_pin_servable(matching, None, pin, pinned)
+                self._assert_pin_servable(
+                    matching, None, pin, pinned, request, fidelity=fidelity, preserved=preserved
+                )
                 return [
                     self._confined_group(group, frozenset(pin), order) for group in matching
                 ], None
@@ -2929,7 +2994,15 @@ class CompiledEngine:
                 if binding:
                     candidates = [self._groups[item["groupId"]] for item in binding["candidates"]]
                     if pin is not None:
-                        self._assert_pin_servable(candidates, model_group, pin, pinned)
+                        self._assert_pin_servable(
+                            candidates,
+                            model_group,
+                            pin,
+                            pinned,
+                            request,
+                            fidelity=fidelity,
+                            preserved=preserved,
+                        )
                     return self._model_group_candidates(
                         candidates, model_group, pinned=pinned, pin=pin, order=order
                     ), model_group
@@ -2958,8 +3031,7 @@ class CompiledEngine:
         if providers is not None:
             routed["_permittedProviders"] = providers
             members = [key for key in members if self._deployments[key]["providerId"] in providers]
-        routed["deploymentIds"] = members
-        return routed
+        return {**routed, "deploymentIds": members}
 
     def _assert_order_known(self, order: tuple[str, ...]) -> None:
         """Refuse a caller order naming an id no catalogue deployment is on, before the pin."""
@@ -3038,13 +3110,19 @@ class CompiledEngine:
         model_group: Json | None,
         pin: tuple[str, ...],
         pinned: str | None,
+        request: Json | None = None,
+        *,
+        fidelity: FidelityPolicy | None = None,
+        preserved: bool = False,
     ) -> None:
         """Refuse, before routing, a pin that leaves nothing that can serve, naming what could.
 
         An unknown provider id is a malformed pin. A pin to providers that serve the
         target but that the router's own provider limits leave out is left to the walk,
         which refuses it as that limit. A follow-up whose stored state belongs to a
-        provider the pin leaves out names that provider.
+        provider the pin leaves out names that provider. With ``request``, the refusal
+        names only providers that admit it as sent; with none, it says what the providers
+        that have keys here refuse instead.
         """
         # A custom model on a server URL has no reviewed provider a pin could name;
         # a hosted singleton is served by its one provider.
@@ -3060,7 +3138,9 @@ class CompiledEngine:
                 )
             return
         self._assert_pin_known(pin)
-        members: list[tuple[Json, bool]] = []
+        # Each member with the Group the walk reaches it through, and whether the router's
+        # own provider limits allow its provider.
+        members: list[tuple[Json, Json, bool]] = []
         models = {member["modelId"]: member for member in (model_group or {}).get("models", [])}
         for root in roots:
             if not root["enabled"]:
@@ -3074,31 +3154,86 @@ class CompiledEngine:
                 for key in group["deploymentIds"]:
                     deployment = self._deployments[key]
                     members.append(
-                        (deployment, allowed is None or deployment["providerId"] in allowed)
+                        (deployment, group, allowed is None or deployment["providerId"] in allowed)
                     )
         if pinned is not None:
             served = self._deployments.get(pinned)
             if (
                 served is not None
                 and served["providerId"] not in pin
-                and any(deployment is served for deployment, _ in members)
+                and any(deployment is served for deployment, _, _ in members)
             ):
                 raise not_served(pin, [served["providerId"]], "continuation")
         ready = [
-            deployment
-            for deployment, allowed in members
+            (deployment, group)
+            for deployment, group, allowed in members
             if allowed and self.deployment_ready(deployment)
         ]
-        if any(deployment["providerId"] in pin for deployment in ready):
+        if any(deployment["providerId"] in pin for deployment, _ in ready):
             return
-        named = [allowed for deployment, allowed in members if deployment["providerId"] in pin]
+        named = [allowed for deployment, _, allowed in members if deployment["providerId"] in pin]
         if named and not any(named):
             return
-        raise not_served(
-            pin,
-            [deployment["providerId"] for deployment in ready],
-            "not-ready" if named else "not-serving",
+        # Recommend only a provider that would serve the request as sent; with none, say
+        # what the providers that have keys here refuse instead.
+        # Only a root Group's members count: the walk reaches a same-model fallback only
+        # through a ready root member, which a pin to the fallback's provider alone leaves none of.
+        root_ids = {root["groupId"] for root in roots}
+        in_root = [
+            (deployment, group) for deployment, group in ready if group["groupId"] in root_ids
+        ]
+        serving, refusal = (
+            ([deployment["providerId"] for deployment, _ in ready], None)
+            if request is None
+            else self._pin_alternatives(in_root, request, fidelity, preserved)
         )
+        raise not_served(pin, serving, "not-ready" if named else "not-serving", refusal)
+
+    def _pin_alternatives(
+        self,
+        ready: list[tuple[Json, Json]],
+        request: Json,
+        fidelity: FidelityPolicy | None,
+        preserved: bool,
+    ) -> tuple[list[str], Exception | None]:
+        """The providers of the members a call could dispatch to without its pin that admit
+        the request as the walk admits it, and, when none does, the first one's refusal:
+        what the caller must change for any provider configured here to serve it."""
+        serving: list[str] = []
+        refusal: Exception | None = None
+        for deployment, group in ready:
+            if deployment["providerId"] in serving:
+                continue
+            wire = single_wire_operation(group)
+            operation = next(
+                (
+                    row
+                    for row in deployment["operations"]
+                    if row["operationId"] == wire["operationId"]
+                ),
+                None,
+            )
+            if operation is None:
+                continue
+            policy, defaulted = _route_fidelity(group, request, fidelity)
+            try:
+                self._admit(
+                    request,
+                    {**deployment, "operation": operation},
+                    group,
+                    wire,
+                    policy,
+                    preserved=preserved,
+                    defaulted=defaulted,
+                )
+            except (FidelityError, GatewayError) as error:
+                # Any other failure is the walk's to report, not the pin's: the member is
+                # simply not one to recommend.
+                if refusal is None and _admission_refusal(error):
+                    refusal = error
+                continue
+            serving.append(deployment["providerId"])
+        return serving, refusal
 
     def _fallback_group(self, root: Json, path: _RouteKey) -> Json | None:
         group = self._confined_group(
@@ -3175,13 +3310,14 @@ class CompiledEngine:
         # Call-level overrides are already on the ranking request. Use the same
         # Group default and member permissions as dispatch when it has none.
         policy, defaulted = _route_fidelity(group, request, None)
+        wire = single_wire_operation(group)
         for key in group["deploymentIds"]:
             member = self._deployments[key]
             operation = next(
                 (
                     operation
                     for operation in member["operations"]
-                    if operation["operationId"] == group["operation"]["operationId"]
+                    if operation["operationId"] == wire["operationId"]
                 ),
                 None,
             )
@@ -3189,7 +3325,12 @@ class CompiledEngine:
                 continue
             try:
                 candidate, decision, _ = self._admit(
-                    request, {**member, "operation": operation}, group, policy, defaulted=defaulted
+                    request,
+                    {**member, "operation": operation},
+                    group,
+                    wire,
+                    policy,
+                    defaulted=defaulted,
                 )
                 admitted.append({**candidate, "fidelity": decision.policy})
             except Exception as error:
@@ -3322,10 +3463,9 @@ class CompiledEngine:
         }
         return caps | set(group.get("capabilities", []))
 
-    def _member_capabilities(self, group: Json, deployment: Json) -> set[str]:
+    def _member_capabilities(self, wire: Json, deployment: Json) -> set[str]:
         selected = {
-            binding["behaviorContractId"]
-            for binding in group["operation"].get("effectiveBehaviorBindings", [])
+            binding["behaviorContractId"] for binding in wire.get("effectiveBehaviorBindings", [])
         }
         return {
             self._behaviors[identifier]["capabilityId"]
@@ -3397,11 +3537,70 @@ class CompiledEngine:
         request: Json,
         deployment: Json,
         group: Json,
+        wire: Json,
         policy: FidelityPolicy,
         *,
         preserved: bool = False,
         defaulted: bool = False,
         betas: tuple[list[str], list[str]] = ([], []),
+    ) -> tuple[Json, FidelityDecision, bool]:
+        """One member's admission of a request: what it sends, and what that loses.
+
+        A refusal of classified controls the member cannot honour, such as
+        ``parallel_tool_calls: false``, does not stop at them: the rest of the request is
+        judged without them, and a further refusal joins the same error, so following one
+        refusal's advice never meets another.
+        """
+        try:
+            return self._admit_once(
+                request,
+                deployment,
+                group,
+                wire,
+                policy,
+                preserved=preserved,
+                defaulted=defaulted,
+                betas=betas,
+            )
+        except FidelityError as error:
+            paths = _refused_controls(error)
+            if not paths:
+                raise
+            rest: Exception | None = None
+            try:
+                self._admit_once(
+                    _without_controls(request, paths),
+                    deployment,
+                    group,
+                    wire,
+                    policy,
+                    preserved=preserved,
+                    defaulted=defaulted,
+                    betas=betas,
+                )
+            except Exception as other:  # noqa: BLE001 - any other failure leaves the refusal as it was
+                # A refusal only of what leaving the controls out changed (such as a member that
+                # needs an explicit tool choice once it is gone) is not one the request meets.
+                if _admission_refusal(other) and not (
+                    isinstance(other, FidelityError)
+                    and all(issue.path in paths for issue in other.issues)
+                ):
+                    rest = other
+            if rest is None:
+                raise
+            raise _also_refused(error, rest, paths) from None
+
+    def _admit_once(
+        self,
+        request: Json,
+        deployment: Json,
+        group: Json,
+        wire: Json,
+        policy: FidelityPolicy,
+        *,
+        preserved: bool,
+        defaulted: bool,
+        betas: tuple[list[str], list[str]],
     ) -> tuple[Json, FidelityDecision, bool]:
         request = copy.deepcopy(request)
         # The router keeps canonical history by default. The explicit Responses
@@ -3410,19 +3609,20 @@ class CompiledEngine:
             request.get("store") is True
             and group["clientDialectId"] == RESPONSES
             and (
-                group["operation"]["continuationPolicyId"] == "canonical-history"
+                group["continuationPolicyId"] == "canonical-history"
                 or self._model_group(request["model"]) is not None
             )
         ):
             request.pop("store")
         # The mode is the Group's; the degradations a member may serve are its own.
         own = _scoped_group(group, deployment)
-        group_default = group["operation"].get("defaultReasoningEffort")
+        own_wire = single_wire_operation(own)
+        group_default = group.get("defaultReasoningEffort")
         host_default = deployment["operation"].get("hostDefaultReasoningEffort")
         apply_default = (
             group_default is not None
             and (
-                group["operation"].get("alwaysSendDefaultReasoningEffort") is True
+                group.get("alwaysSendDefaultReasoningEffort") is True
                 or (host_default is not None and group_default != host_default)
             )
             and group.get("_rankedEffort") is None
@@ -3442,13 +3642,13 @@ class CompiledEngine:
                 hosted=bool(deployment.get("_providerHosted")),
             )
         # The policy is the root Group's; a member's own admission only vetoes losses.
-        modes = group["operation"]["fidelityAdmission"].get("requestModes")
+        modes = wire["fidelityAdmission"].get("requestModes")
         if policy == "best_effort" and modes is not None and "best_effort" not in modes:
             if "strict" in modes:
                 policy = "strict"
                 request["fidelity"] = policy
         # The Group's own projection, before any history item is dropped.
-        namespaces = flatten_tool_namespaces(request, group, policy)
+        namespaces = flatten_tool_namespaces(request, group, wire, policy)
         maximum = deployment["limits"].get("maxOutputTokens")
         requested = request.get("maxOutputTokens")
         if requested is not None and maximum is not None and requested > maximum:
@@ -3462,18 +3662,19 @@ class CompiledEngine:
                 "request",
             )
         caps = (
-            self._capabilities(group["operation"], group)
+            self._capabilities(wire, group)
             if deployment.get("_custom")
-            else self._member_capabilities(group, deployment)
+            else self._member_capabilities(wire, deployment)
         )
         request, losses = project_request(
             request,
             deployment,
             group,
+            wire,
             caps,
             policy,
             defaulted=defaulted,
-            member_admission=own["operation"]["fidelityAdmission"],
+            member_admission=own_wire["fidelityAdmission"],
             preserved=preserved,
             betas=betas,
         )
@@ -3534,16 +3735,28 @@ class CompiledEngine:
         except FidelityError as error:
             raise namespaces.caller_position(error, request.get("tools"))
         required.update(tool_capabilities)
-        effort_loss = pin_tools_effort(request, deployment, own, with_tools)
+        # Classified controls are judged before the reasoning rules, and refused on their own:
+        # `_admit` then judges the rest of the request without them.
+        control_issues: list[FidelityIssue] = []
+        control_losses: list[FidelityDegradation] = []
+        if _holds_classified_controls(deployment["operation"]):
+            control_issues, control_losses = self._classified_controls(
+                request, deployment, wire, own_wire, policy
+            )
+        if control_issues:
+            raise namespaces.caller_position(
+                FidelityError(control_issues, "request"), request.get("tools")
+            )
+        effort_loss = pin_tools_effort(request, deployment, own_wire, with_tools)
         if effort_loss is not None:
             admit_losses([effort_loss], policy)
             losses.append(effort_loss)
-        forced_loss = pin_forced_choice_effort(request, deployment, own, policy)
+        forced_loss = pin_forced_choice_effort(request, deployment, own_wire, policy)
         if forced_loss is not None:
             losses.append(forced_loss)
         if emulates_stop_sequences(deployment["operation"]):
             request.pop("stop", None)
-        seed_loss = omit_unsupported_seed(request, deployment, own, policy)
+        seed_loss = omit_unsupported_seed(request, deployment, own_wire, policy)
         if seed_loss is not None:
             losses.append(seed_loss)
         fmt = request.get("text", {}).get("format", {}) if request.get("text") else Json()
@@ -3564,6 +3777,7 @@ class CompiledEngine:
         reasoning_losses = prepare_reasoning(
             request,
             own,
+            own_wire,
             deployment,
             self._behaviors,
             self._domains,
@@ -3572,7 +3786,7 @@ class CompiledEngine:
             custom_model=bool(deployment.get("_custom")),
         )
         losses.extend(reasoning_losses)
-        chat_echo_omitted = prepare_chat_history(request, group)
+        chat_echo_omitted = prepare_chat_history(request, group, wire)
         if apply_default and (
             (request.get("reasoning") or Json()).get("effort") != group_default
             or any(loss.path == "$.reasoning.effort" for loss in losses)
@@ -3599,19 +3813,15 @@ class CompiledEngine:
                     code="reasoning-control-unsupported",
                 )
             )
-        if _holds_classified_controls(deployment["operation"]):
-            control_issues, control_losses = self._classified_controls(
-                request, deployment, group, own, policy
-            )
-            issues.extend(control_issues)
-            losses.extend(control_losses)
+        # A control best effort forwards unhonoured is reported after the reasoning losses.
+        losses.extend(control_losses)
         if issues:
             raise namespaces.caller_position(FidelityError(issues, "request"), request.get("tools"))
         if group["clientDialectId"] == RESPONSES:
             admit_namespaced_responses_tools(
                 request, same_native=deployment["operation"]["providerDialectId"] == RESPONSES
             )
-        namespaces.admit(policy, group, own)
+        namespaces.admit(policy, group, own_wire)
         losses[:0] = namespaces.degradations
         tools = {tool.get("name") for tool in request.get("tools") or list[Any]()}
         choice = request.get("toolChoice")
@@ -3640,11 +3850,11 @@ class CompiledEngine:
         return request, decision, chat_echo_omitted
 
     def _classified_controls(
-        self, request: Json, deployment: Json, group: Json, own: Json, policy: FidelityPolicy
+        self, request: Json, deployment: Json, wire: Json, own: Json, policy: FidelityPolicy
     ) -> tuple[list[FidelityIssue], list[FidelityDegradation]]:
         """Classified controls on a route that binds them: honoured exactly, forwarded unhonoured
         at best effort with the member's own reviewed decision, or refused."""
-        operation = group["operation"]
+        operation = wire
         ceiling: list[Json] = operation.get("effectiveBehaviorBindings", [])
         selected = {binding["behaviorContractId"] for binding in ceiling}
         member = [
@@ -3663,9 +3873,7 @@ class CompiledEngine:
             decision = next(
                 (
                     candidate
-                    for candidate in own["operation"]["fidelityAdmission"].get(
-                        "degradationDecisions", []
-                    )
+                    for candidate in own["fidelityAdmission"].get("degradationDecisions", [])
                     if candidate.get("operationId") == operation["operationId"]
                     and candidate["when"].get("semanticFeatureId") == feature
                     and candidate["when"].get("canonicalPath") == path
@@ -4069,7 +4277,7 @@ class CompiledEngine:
                 authority["nativeResponseId"] = response.provider_response_id
             else:
                 authority.update(
-                    continuationDomainId=root["operation"]["continuationDomainId"],
+                    continuationDomainId=single_wire_operation(root)["continuationDomainId"],
                     continuationPolicyId="canonical-history",
                 )
             wire = {
@@ -4129,6 +4337,7 @@ class CompiledEngine:
         admitted_any = too_large = False
         for group in groups:
             policy, defaulted = _route_fidelity(group, request, fidelity)
+            wire = single_wire_operation(group)
             ready_ids: list[str] = []
             for member in self._address_members([group]):
                 try:
@@ -4136,15 +4345,13 @@ class CompiledEngine:
                         request,
                         member,
                         group,
+                        wire,
                         policy,
                         preserved=native_preservation,
                         defaulted=defaulted,
                     )
                 except (FidelityError, GatewayError) as error:
-                    if isinstance(error, GatewayError) and error.kind not in {
-                        "BadRequest",
-                        "UnsupportedRequest",
-                    }:
+                    if not _admission_refusal(error):
                         raise
                     position = authored[group["canonicalModelId"]]
                     if refusal is None or position < refusal[0]:
@@ -4155,10 +4362,7 @@ class CompiledEngine:
                         ready_refusal = position, error
                     continue
                 admitted_any = True
-                if (
-                    large_stored_input
-                    and group["operation"]["continuationPolicyId"] == "canonical-history"
-                ):
+                if large_stored_input and group["continuationPolicyId"] == "canonical-history":
                     too_large = True
                     continue
                 key = member["deploymentId"]
@@ -4206,7 +4410,14 @@ class CompiledEngine:
         affinity = resume.deployment_id if resume else None
         initial_affinity = affinity
         groups, model_group = self._plan(
-            request["model"], dialects, pinned=affinity, pin=pin, order=order, request=request
+            request["model"],
+            dialects,
+            pinned=affinity,
+            pin=pin,
+            order=order,
+            request=request,
+            fidelity=fidelity,
+            preserved=native_preservation,
         )
         lookup = self._lease_lookup(request)
         # A call resuming a continuation lease is a follow-up even when its own items say not.
@@ -4255,7 +4466,14 @@ class CompiledEngine:
             request.update(materialized)
         if affinity != initial_affinity:
             groups, model_group = self._plan(
-                request["model"], dialects, pinned=affinity, pin=pin, order=order, request=request
+                request["model"],
+                dialects,
+                pinned=affinity,
+                pin=pin,
+                order=order,
+                request=request,
+                fidelity=fidelity,
+                preserved=native_preservation,
             )
         groups = [self._capability_group(group, request, model_group, affinity) for group in groups]
         file_carriers = bind_file_references(
@@ -4349,10 +4567,11 @@ class CompiledEngine:
                 if affinity is None and not native_preservation:
                     policy: FidelityPolicy
                     policy, defaulted = _route_fidelity(group, request, fidelity)
+                    wire = single_wire_operation(group)
 
                     def admits(member: Json) -> bool:
                         try:
-                            self._admit(request, member, group, policy, defaulted=defaulted)
+                            self._admit(request, member, group, wire, policy, defaulted=defaulted)
                             return True
                         except FidelityError:
                             return False
@@ -4435,7 +4654,7 @@ class CompiledEngine:
         beside Vertex). Each host refuses the other's signature, and such a Group retries
         that refusal on a member of another domain."""
         approved = self._groups.get(group["groupId"], group)
-        operation = approved["operation"]
+        operation = single_wire_operation(approved)
         if not mixes_continuation_domains(operation["providerDialectId"]):
             return False
         domains = {
@@ -4563,7 +4782,9 @@ class CompiledEngine:
                 rule["resultContract"]["reportCode"] == loss.code
                 and rule["when"]["canonicalPath"] in (loss.path, *(loss.related_paths or []))
                 and rule["action"] == loss.action
-                for rule in group["operation"]["fidelityAdmission"]["degradationDecisions"]
+                for rule in single_wire_operation(group)["fidelityAdmission"][
+                    "degradationDecisions"
+                ]
             ):
                 refuse(loss.path, loss.feature, loss.code)
 
@@ -4602,18 +4823,20 @@ class CompiledEngine:
         defaulted: bool = False,
         fixed_degradations: tuple[tuple[str, str, str], ...] | None = None,
     ) -> _PreparedAttempt:
+        wire = single_wire_operation(group)
         native_messages = admit_native_messages(
             value,
             deployment,
             # A custom model's capabilities are its Group's, as its admission reads them.
-            self._capabilities(group["operation"], group)
+            self._capabilities(wire, group)
             if deployment.get("_custom")
-            else self._member_capabilities(group, deployment),
+            else self._member_capabilities(wire, deployment),
         )
         admitted, decision, chat_echo_omitted = self._admit(
             request,
             deployment,
             group,
+            wire,
             policy,
             preserved=native_request_preservation(value) is not None,
             defaulted=defaulted,
@@ -4642,6 +4865,7 @@ class CompiledEngine:
             selected_losses = prepare_reasoning(
                 admitted,
                 group,
+                wire,
                 deployment,
                 self._behaviors,
                 self._domains,
@@ -4675,7 +4899,7 @@ class CompiledEngine:
             )
             decision = decision.model_copy(update={"issues": [*(decision.issues or []), issue]})
 
-        summary = group["operation"].get("defaultReasoningSummary")
+        summary = group.get("defaultReasoningSummary")
         reasoning: Json = admitted.get("reasoning") or Json()
         if (
             summary is not None
@@ -4875,13 +5099,16 @@ class CompiledEngine:
         # refused only when no member offers it.
         if kind == "default" and any(
             "routing.provider-managed-fallback.default" not in self._capabilities(operation, {})
-            for operation in (group["operation"], deployment["operation"])
+            for operation in (single_wire_operation(group), deployment["operation"])
         ):
             refuse(
                 "$.fallbacks", "provider-managed default policy is not reviewed for this dispatch"
             )
         offered = authority_targets(deployment["operation"], self._behaviors, self._domains)
-        allowed = authority_targets(group["operation"], self._behaviors, self._domains) & offered
+        allowed = (
+            authority_targets(single_wire_operation(group), self._behaviors, self._domains)
+            & offered
+        )
         targets: list[Json] = []
         seen = {deployment["upstreamModelId"]}
         named_targets: list[Json] = selected if is_array(selected) else []
@@ -4945,11 +5172,11 @@ class CompiledEngine:
                 refuse(path + ".model", "this member does not offer the native fallback target")
             candidates: dict[str, tuple[Json, Json]] = {}
             for candidate_group in self._groups.values():
-                operation = candidate_group["operation"]
+                operation = single_wire_operation(candidate_group)
                 if not candidate_group["enabled"] or candidate_group["clientDialectId"] != MESSAGES:
                     continue
                 if any(
-                    operation.get(key) != group["operation"].get(key)
+                    operation.get(key) != single_wire_operation(group).get(key)
                     for key in (
                         "nativeOperationId",
                         "requestContractId",
@@ -5043,10 +5270,16 @@ class CompiledEngine:
             if effective_body.pop("speed", "standard") != "standard":
                 refuse(path + ".speed", "effective fallback speed lacks installed capability")
             effective = messages_request(effective_body)
-            caps = self._member_capabilities(candidate_group, candidate)
+            candidate_wire = single_wire_operation(candidate_group)
+            caps = self._member_capabilities(candidate_wire, candidate)
             admit_native_messages(effective, candidate, caps)
             admitted, decision, _ = self._admit(
-                request_dict(effective), candidate, candidate_group, "strict", preserved=True
+                request_dict(effective),
+                candidate,
+                candidate_group,
+                candidate_wire,
+                "strict",
+                preserved=True,
             )
             if decision.degradations:
                 refuse(path, "native fallback target requires unmodified effective controls")
@@ -5103,6 +5336,8 @@ class CompiledEngine:
                 pin=options.providers,
                 order=self.provider_order_for(original["model"], options.provider_order),
                 request=original,
+                fidelity=options.fidelity,
+                preserved=native_request_preservation(value) is not None,
             )
             groups = [self._capability_group(root, original, model_group, None) for root in roots]
             if model_group is not None:
@@ -5127,7 +5362,7 @@ class CompiledEngine:
                         (
                             row
                             for row in member["operations"]
-                            if row["operationId"] == group["operation"]["operationId"]
+                            if row["operationId"] == single_wire_operation(group)["operationId"]
                         ),
                         None,
                     )
@@ -5404,7 +5639,7 @@ class CompiledEngine:
             if restored is not None:
                 refuse("$.input", "public tool custody is outside the selected route")
             return None, None, options
-        expires = self._now() + self._lease_ttl(group["operation"])
+        expires = self._now() + self._lease_ttl(single_wire_operation(group))
         ancestry: list[str] = []
         if restored is not None:
             expires = min(expires, restored.expires_at)
@@ -5564,10 +5799,7 @@ class CompiledEngine:
                 if attempts.pending_wait_ms is not None:
                     await self._retry_wait(attempts, deployment, group, token, options, deadline)
                 policy, defaulted = _route_fidelity(group, request, options.fidelity)
-                if (
-                    large_stored_input
-                    and group["operation"]["continuationPolicyId"] == "canonical-history"
-                ):
+                if large_stored_input and group["continuationPolicyId"] == "canonical-history":
                     refused_storage = True
                     continue
                 try:
@@ -6226,11 +6458,12 @@ class CompiledEngine:
             "input." + capability
             for part, _ in source_parts(request)
             if not (
-                group["operation"]["providerDialectId"] == CHAT and chat_inlined_text_file(part)
+                single_wire_operation(group)["providerDialectId"] == CHAT
+                and chat_inlined_text_file(part)
             )
             for capability in input_requirements(part)
         }
-        admitted = self._capabilities(group["operation"], group)
+        admitted = self._capabilities(single_wire_operation(group), group)
         for route in group.get("routing", {}).get("capabilityRoutes", []):
             target = self._groups[route.get("targetGroupId") or route["groupId"]]
             if target["enabled"] and (

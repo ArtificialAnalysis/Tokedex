@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import { isDeepStrictEqual } from "node:util";
 import { pathToFileURL } from "node:url";
 import { sealArtifact } from "@tokedex/provider-configuration";
@@ -86,14 +87,14 @@ export function memberProofGroup(
           group.discovery.listed === true &&
           group.publicModelId.length > 0 &&
           group.clientDialectId === clientDialect &&
-          group.operation.clientDialectId === clientDialect &&
-          group.operation.providerDialectId === dialect &&
+          singleWireOperation(group).providerDialectId === dialect &&
           group.deploymentIds.includes(deploymentId) &&
           deployment.operations.some(
             (operation) =>
-              operation.operationId === group.operation.operationId &&
+              operation.operationId ===
+                singleWireOperation(group).operationId &&
               operation.nativeOperationId ===
-                group.operation.nativeOperationId &&
+                singleWireOperation(group).nativeOperationId &&
               operation.providerDialectId === dialect,
           ),
       )
@@ -175,11 +176,11 @@ export function memberProofRoute(
   )!;
   const operation = member.operations.find(
     (entry) =>
-      entry.operationId === group.operation.operationId &&
-      entry.nativeOperationId === group.operation.nativeOperationId,
+      entry.operationId === singleWireOperation(group).operationId &&
+      entry.nativeOperationId === singleWireOperation(group).nativeOperationId,
   )!;
   const bindings = operation.effectiveBehaviorBindings.filter((binding) =>
-    group.operation.effectiveBehaviorBindings.some(
+    singleWireOperation(group).effectiveBehaviorBindings.some(
       (entry) => entry.behaviorContractId === binding.behaviorContractId,
     ),
   );
@@ -211,15 +212,17 @@ export function memberProofRoute(
   const { whenUnavailableGroupId: _alternate, ...routing } = group.routing;
   return {
     ...group,
-    operation: {
-      ...withoutApprovals(group.operation),
-      continuationDomainId: operation.continuationDomainId,
-      effectiveBehaviorBindings: bindings,
-      fidelityAdmission,
-      ...(reviewedDegradationApprovals === undefined
-        ? {}
-        : { reviewedDegradationApprovals }),
-    },
+    operations: [
+      {
+        ...withoutApprovals(singleWireOperation(group)),
+        continuationDomainId: operation.continuationDomainId,
+        effectiveBehaviorBindings: bindings,
+        fidelityAdmission,
+        ...(reviewedDegradationApprovals === undefined
+          ? {}
+          : { reviewedDegradationApprovals }),
+      },
+    ],
     capabilities,
     deploymentIds: [deploymentId],
     totalNativeAttemptCeiling: 1,

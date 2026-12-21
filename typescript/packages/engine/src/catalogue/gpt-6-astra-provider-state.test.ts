@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 
@@ -94,10 +95,10 @@ describe('GPT-6 Astra admits provider-state continuation on Responses', () => {
   it('the Group admits provider-state with the shared domain every member binds', () => {
     assert.equal(members().length, 2);
     assert.equal(new Set(members().map((deployment) => deployment.providerId)).size, 2);
-    assert.equal(providerStateDomain(group().operation.effectiveBehaviorBindings), SHARED_DOMAIN);
+    assert.equal(providerStateDomain(singleWireOperation(group()).effectiveBehaviorBindings), SHARED_DOMAIN);
     assert.ok(group().capabilities.includes('continuation.provider-state'));
     for (const deployment of members()) {
-      const operation = deployment.operations.find((entry) => entry.operationId === group().operation.operationId);
+      const operation = deployment.operations.find((entry) => entry.operationId === singleWireOperation(group()).operationId);
       assert.ok(operation, deployment.deploymentId);
       assert.equal(providerStateDomain(operation.effectiveBehaviorBindings), SHARED_DOMAIN, deployment.deploymentId);
     }

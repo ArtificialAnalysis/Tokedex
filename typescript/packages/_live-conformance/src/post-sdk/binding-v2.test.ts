@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { fixtureCapabilityAuthority, validateFixtureCompiled as validateCompiledProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -14,7 +15,7 @@ import { createPostSdkRunBindingV2 as createRunBinding, createPostSdkV2Authoriza
 import { createPostSdkCurrentConfigManifestV2 } from './manifest-v2.js';
 
 const compiled = validateCompiledProviderConfiguration(testArtifact('compiled.v1.json'));
-const singleChat = compiled.deploymentGroups.find((item) => item.operation.clientDialectId === 'openai.chat-completions'
+const singleChat = compiled.deploymentGroups.find((item) => item.clientDialectId === 'openai.chat-completions'
   && item.deploymentIds.length === 1 && item.totalNativeAttemptCeiling === 1);
 assert.ok(singleChat, 'the test catalogue needs a single-deployment Chat Group');
 const SINGLE = singleChat.groupId;
@@ -41,7 +42,7 @@ function edited(groupId: string, edit: { readonly ceiling?: number; readonly eac
 
 test('a single-deployment Group binds its deployment, with one attempt and one call', () => {
   const group = compiled.deploymentGroups.find((item) => item.groupId === SINGLE)!;
-  const history = group.operation.effectiveBehaviorBindings
+  const history = singleWireOperation(group).effectiveBehaviorBindings
     .map((binding) => binding.behaviorContractId)
     .filter((id) => id.endsWith('.history.v1'));
   const plan = planScenarios(createPostSdkCurrentConfigManifestV2({
@@ -119,7 +120,7 @@ test('a slotted host joining a sealed Group leaves its case bound to the same de
     implementationClosureDigest: contentDigest('post-sdk-joined-binding-test.v1', {}),
     caseId: `post-sdk.joined.${SINGLE}`,
     groupId: SINGLE,
-    behaviorContractIds: group.operation.effectiveBehaviorBindings.map((binding) => binding.behaviorContractId).filter((id) => id.endsWith('.history.v1')),
+    behaviorContractIds: singleWireOperation(group).effectiveBehaviorBindings.map((binding) => binding.behaviorContractId).filter((id) => id.endsWith('.history.v1')),
   });
   assert.ok(JSON.stringify(route).includes(original.deploymentId));
   assert.ok(!JSON.stringify(route).includes(slotted.deploymentId));

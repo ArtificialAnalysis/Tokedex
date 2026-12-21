@@ -73,7 +73,7 @@ fn nearest_thinking_level(levels: &[Value], budget: i128) -> Option<&str> {
 /// the nearest one. The request is rewritten in place; the loss is returned.
 fn budget_as_level(
     request: &mut Value,
-    group: &Value,
+    slice: &Value,
     operation: &Value,
 ) -> Result<Option<FidelityDegradation>, EngineError> {
     let Some(levels) = operation["thinkingBudgetLevels"].as_array() else {
@@ -90,12 +90,12 @@ fn budget_as_level(
     else {
         return Ok(None);
     };
-    let decision = group["operation"]["fidelityAdmission"]["degradationDecisions"]
+    let decision = slice["fidelityAdmission"]["degradationDecisions"]
         .as_array()
         .into_iter()
         .flatten()
         .find(|rule| rule["degradationId"] == BUDGET_AS_LEVEL && rule["action"] == "approximate");
-    let binds_budget = paired(group, operation).iter().any(|binding| {
+    let binds_budget = paired(slice, operation).iter().any(|binding| {
         binding["parameterBindings"]
             .as_array()
             .into_iter()
@@ -142,9 +142,9 @@ fn budget_as_level(
     }))
 }
 
-fn paired(group: &Value, operation: &Value) -> Vec<Value> {
+fn paired(slice: &Value, operation: &Value) -> Vec<Value> {
     let mut result = Vec::new();
-    let ceiling = group["operation"]["effectiveBehaviorBindings"].as_array();
+    let ceiling = slice["effectiveBehaviorBindings"].as_array();
     for binding in operation["effectiveBehaviorBindings"]
         .as_array()
         .into_iter()
@@ -253,16 +253,18 @@ fn has_chat_overrides(request: &Value, deployment: &Value) -> bool {
         })
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn prepare(
     catalogue: &Catalogue,
     request: &mut Value,
     group: &Value,
+    slice: &Value,
     (deployment, operation): (&Value, &Value),
     preserved: bool,
     pinned: bool,
     hosted: bool,
 ) -> Result<Vec<FidelityDegradation>, EngineError> {
-    let levelled = budget_as_level(request, group, operation)?;
+    let levelled = budget_as_level(request, slice, operation)?;
     let original = request.clone();
     let empty = serde_json::Map::new();
     let reasoning = original["reasoning"].as_object().unwrap_or(&empty);
@@ -273,10 +275,10 @@ pub(super) fn prepare(
     let domains = registry["parameterDomains"]
         .as_array()
         .ok_or_else(|| config("missing behavior domains"))?;
-    let mut bindings = paired(group, operation);
+    let mut bindings = paired(slice, operation);
     if hosted {
         let mut available = effort_domain(registry, &bindings);
-        if group["operation"]["clientDialectId"] == "anthropic.messages" {
+        if group["clientDialectId"] == "anthropic.messages" {
             // The Messages ingress expresses `none` with disabled thinking and
             // every other named level except `minimal` with output_config.effort.
             available.retain(|effort| *effort != "minimal");
@@ -298,7 +300,7 @@ pub(super) fn prepare(
             }
         }
     }
-    if group["operation"]["requestContractId"] == "google.generate-content.request.v2"
+    if slice["requestContractId"] == "google.generate-content.request.v2"
         && reasoning.contains_key("effort")
         && reasoning.contains_key("budgetTokens")
     {
@@ -325,7 +327,7 @@ pub(super) fn prepare(
             })
             .filter(|parameter| parameter["parameterId"] == "reasoning.effort")
             .collect::<Vec<_>>();
-        if group["operation"]["clientDialectId"] != group["operation"]["providerDialectId"]
+        if group["clientDialectId"] != slice["providerDialectId"]
             || selected.is_empty()
             || selected.iter().any(|parameter| {
                 domains
@@ -341,7 +343,7 @@ pub(super) fn prepare(
             .into());
         }
     }
-    let decisions = group["operation"]["fidelityAdmission"]["degradationDecisions"]
+    let decisions = slice["fidelityAdmission"]["degradationDecisions"]
         .as_array()
         .map(Vec::as_slice)
         .unwrap_or(&[]);
@@ -638,10 +640,10 @@ mod tests {
             "resultContract": {"kind": "reported-degradation", "reportCode": "provider.degradation.fixture.thinking_budget_as_level"},
             "clientDialectId": "fixture.chat", "reportCarrierId": "fidelity-report-header",
         });
-        let group = json!({"operation": {
+        let group = json!({"operations": [{
             "effectiveBehaviorBindings": [{"behaviorContractId": "behavior.fixture.reasoning.v1", "parameterBindings": [effort, budget]}],
             "fidelityAdmission": {"degradationDecisions": [approximation]},
-        }});
+        }]});
         let operation = json!({
             "effectiveBehaviorBindings": [{"behaviorContractId": "behavior.fixture.reasoning.v1", "parameterBindings": [effort]}],
             "thinkingBudgetLevels": [{"effort": "low", "budgetTokens": 1024}, {"effort": "high", "budgetTokens": 4096}],
@@ -653,7 +655,7 @@ mod tests {
     fn a_budget_on_a_levels_only_member_is_sent_as_the_nearest_level_at_best_effort() {
         let (group, operation) = authority();
         let mut request = json!({"fidelity": "best_effort", "reasoning": {"mode": "manual", "budgetTokens": 3000}});
-        let loss = budget_as_level(&mut request, &group, &operation)
+        let loss = budget_as_level(&mut request, &group["operations"][0], &operation)
             .unwrap()
             .expect("best effort approximates the budget");
         // 3000 is nearer 4096 than 1024.
@@ -680,7 +682,7 @@ mod tests {
         let mut strict =
             json!({"fidelity": "strict", "reasoning": {"mode": "manual", "budgetTokens": 3000}});
         assert!(
-            budget_as_level(&mut strict, &group, &operation)
+            budget_as_level(&mut strict, &group["operations"][0], &operation)
                 .unwrap()
                 .is_none()
         );

@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID } from '@tokedex/engine';
 import { openAiCompatibleHost } from '../../../providers/openai-compatible/src/hosts.js';
 import type { CompiledProviderConfiguration } from '@tokedex/provider-configuration';
@@ -56,8 +57,8 @@ export function createPostSdkOfflinePublicRichInventoryV2(
   const deployments = new Map(compiled.deployments.map((item) => [item.deploymentId, item]));
   const output: PostSdkOfflinePublicRichCellV2[] = [];
   for (const group of [...compiled.deploymentGroups].sort((a, b) => a.groupId < b.groupId ? -1 : a.groupId > b.groupId ? 1 : 0)) {
-    const operation = group.operation;
-    if (!group.enabled || !group.discovery.listed || !includes(POST_SDK_REVIEWED_CLIENT_DIALECTS_V2, operation.clientDialectId)) continue;
+    const operation = singleWireOperation(group);
+    if (!group.enabled || !group.discovery.listed || !includes(POST_SDK_REVIEWED_CLIENT_DIALECTS_V2, group.clientDialectId)) continue;
     // Named by postSdkSkippedGroupsV2.
     if (!includes(POST_SDK_SUPPORTED_PROVIDER_DIALECTS_V2, operation.providerDialectId)) continue;
     const members = postSdkEndpointMembersV2(group.deploymentIds, deployments).map((deploymentId) => {
@@ -85,7 +86,7 @@ export function createPostSdkOfflinePublicRichInventoryV2(
         .filter((parameter) => parameter.parameterId === 'reasoning.effort')
         .map((parameter) => ({ behaviorContractId: binding.behaviorContractId, domain: domainById.get(parameter.parameterDomainId) })));
     if (operation.fidelityAdmission.degradationDecisions.some((decision) => decision.degradationId === TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID)) {
-      if (operation.clientDialectId !== 'openai.chat-completions') throw new Error(`offline public rich inventory cannot state effort none for tools on ${operation.clientDialectId} for ${group.groupId}`);
+      if (group.clientDialectId !== 'openai.chat-completions') throw new Error(`offline public rich inventory cannot state effort none for tools on ${group.clientDialectId} for ${group.groupId}`);
       if (effortBindings.length === 0 || !effortBindings.every(({ domain }) => domain?.kind === 'enum' && domain.values.includes('none'))) throw new Error(`offline public rich inventory requires effort none admitted where tools pin it for ${group.groupId}`);
       for (const { behaviorContractId } of effortBindings) {
         if (!transcriptContracts.includes(behaviorContractId)) transcriptContracts.push(behaviorContractId);
@@ -111,7 +112,7 @@ export function createPostSdkOfflinePublicRichInventoryV2(
       const chatConventionIds = selected.effectiveBehaviorBindings.map((binding) => binding.behaviorContractId).filter((id) => includes(CHAT_TRANSCRIPT_CONVENTION_IDS, id));
       const leadingSystem = selected.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.chat.leading-system-message.v1');
       const chatInstructionRole = leadingSystem ? 'system' : openAiCompatibleHost(deployment.providerId)?.instructionsRole ?? 'developer';
-      output.push(Object.freeze({ id: `${postSdkMemberCellIdV2(group.groupId, deploymentId, members.map((member) => member.deploymentId), deployments)}.tool-history-replay`, groupId: group.groupId, deploymentId, operationId: operation.operationId, canonicalModelId: group.canonicalModelId, publicModelId: group.publicModelId, upstreamModelId: deployment.upstreamModelId, clientDialectId: operation.clientDialectId, providerDialectId: operation.providerDialectId, projectionContractId: group.projectionContract.projectionContractId, projectionContractVersion: group.projectionContract.projectionContractVersion, behaviorContractIds: Object.freeze([...transcriptContracts]), parameterValues: Object.freeze([...parameterValues]), chatConventionIds: Object.freeze(chatConventionIds), ...(chatConventionIds.includes('behavior.chat.tool-call-format-instruction.v1') ? { chatInstructionRole } : {}), ...(selected.requiresExplicitToolChoice ? { requiresExplicitToolChoice: true } : {}), nativeUrl: sealedUrl(false), nativeStreamUrl: sealedUrl(true) }));
+      output.push(Object.freeze({ id: `${postSdkMemberCellIdV2(group.groupId, deploymentId, members.map((member) => member.deploymentId), deployments)}.tool-history-replay`, groupId: group.groupId, deploymentId, operationId: operation.operationId, canonicalModelId: group.canonicalModelId, publicModelId: group.publicModelId, upstreamModelId: deployment.upstreamModelId, clientDialectId: group.clientDialectId, providerDialectId: operation.providerDialectId, projectionContractId: group.projectionContract.projectionContractId, projectionContractVersion: group.projectionContract.projectionContractVersion, behaviorContractIds: Object.freeze([...transcriptContracts]), parameterValues: Object.freeze([...parameterValues]), chatConventionIds: Object.freeze(chatConventionIds), ...(chatConventionIds.includes('behavior.chat.tool-call-format-instruction.v1') ? { chatInstructionRole } : {}), ...(selected.requiresExplicitToolChoice ? { requiresExplicitToolChoice: true } : {}), nativeUrl: sealedUrl(false), nativeStreamUrl: sealedUrl(true) }));
     }
   }
   return Object.freeze(output);

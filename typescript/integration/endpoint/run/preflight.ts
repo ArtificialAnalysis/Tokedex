@@ -289,9 +289,8 @@ function compiledDiscoveryRows(authority: CompiledAuthority) {
       return group.enabled === true && group.discovery?.listed === true;
     })
     .map((group) => {
-      const operation = group.operation;
       assert.ok(
-        operation !== undefined,
+        group.operations !== undefined,
         "reviewed compiled discovery group has no operation",
       );
       return {
@@ -307,11 +306,11 @@ function compiledDiscoveryRows(authority: CompiledAuthority) {
     )
     .flatMap((group) =>
       (group.clientDialects ?? []).map((dialect) => {
-        const operation = groups.find(
+        const operations = groups.find(
           (candidate) => candidate.groupId === dialect.candidates?.[0]?.groupId,
-        )?.operation;
+        )?.operations;
         assert.ok(
-          operation !== undefined,
+          operations !== undefined,
           `reviewed compiled ModelGroup ${String(group.publicModelId)} has no candidate group on ${String(dialect.clientDialectId)}`,
         );
         return {

@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 
@@ -38,7 +39,7 @@ const memberOperation = (deployment: Deployment, operationId: string) => deploym
 const bestEffortMember = (publicModelId: string) => {
   const group = responsesGroup(publicModelId);
   const deployment = catalogue().compiled.deployments.find((candidate) => group.deploymentIds.includes(candidate.deploymentId)
-    && memberOperation(candidate, group.operation.operationId).fidelityAdmission.defaultMode === 'best_effort');
+    && memberOperation(candidate, singleWireOperation(group).operationId).fidelityAdmission.defaultMode === 'best_effort');
   assert.ok(deployment, `no best-effort member in ${publicModelId}`);
   return { group, deployment };
 };
@@ -61,7 +62,7 @@ const admittedCatalogue = () => (admitted ??= admitWithReviewedValidator(catalog
 /** Only `ready` holds a credential, so the Group can serve through it alone. */
 async function send(publicModelId: string, ready: Deployment, fidelity: 'strict' | 'best_effort' | undefined, bodies: string[] = []) {
   const plan = admittedCatalogue();
-  const providerDialectId = memberOperation(ready, responsesGroup(publicModelId).operation.operationId).providerDialectId;
+  const providerDialectId = memberOperation(ready, singleWireOperation(responsesGroup(publicModelId)).operationId).providerDialectId;
   // Admission is immutable; every observation still owns fresh runtime ports.
   const engine = new CompiledGroupEngine(plan.input, plan.createComposition(), {
     health: createHealthTracker(),
@@ -83,10 +84,10 @@ describe('a Responses Group that binds no summary drops Codex\'s summary at best
   it('each listed Group binds no summary, defaults to best effort and carries the drop decision', () => {
     for (const publicModelId of GROUPS) {
       const group = responsesGroup(publicModelId);
-      assert.equal(group.operation.fidelityAdmission.defaultMode, 'best_effort', publicModelId);
-      assert.ok(group.operation.fidelityAdmission.degradationDecisions.some((decision) => decision.when.canonicalPath === SUMMARY_PATH && decision.action === 'omit'), publicModelId);
+      assert.equal(singleWireOperation(group).fidelityAdmission.defaultMode, 'best_effort', publicModelId);
+      assert.ok(singleWireOperation(group).fidelityAdmission.degradationDecisions.some((decision) => decision.when.canonicalPath === SUMMARY_PATH && decision.action === 'omit'), publicModelId);
       for (const deployment of catalogue().compiled.deployments.filter((candidate) => group.deploymentIds.includes(candidate.deploymentId))) {
-        const bindings = memberOperation(deployment, group.operation.operationId).effectiveBehaviorBindings;
+        const bindings = memberOperation(deployment, singleWireOperation(group).operationId).effectiveBehaviorBindings;
         assert.ok(!bindings.some((binding) => binding.parameterBindings.some((parameter) => parameter.parameterId === 'reasoning.summary')), deployment.deploymentId);
       }
     }

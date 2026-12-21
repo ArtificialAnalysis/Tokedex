@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-pin-to-a-keyed-member-that-refuses-a-forced-tool-choice-names-that-refusal-not-a-provider-without-a-key",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "xiaomi"
+        },
+        "body": {
+          "model": "fixture/forced-choice",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ],
+          "tool_choice": "required"
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.toolChoice",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.toolChoice",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "eed67a73c303bb7fe39e822ff89c81a3155655806de47fcc5f2d2b0ecbca4de6"
+}

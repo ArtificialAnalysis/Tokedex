@@ -67,12 +67,14 @@ OPERATION: Json = {
 }
 GROUP: Json = {
     "clientDialectId": "fixture.chat",
-    "operation": {
-        "effectiveBehaviorBindings": [
-            {"behaviorContractId": CONTRACT, "parameterBindings": [EFFORT, BUDGET]}
-        ],
-        "fidelityAdmission": {"degradationDecisions": [APPROXIMATION]},
-    },
+    "operations": [
+        {
+            "effectiveBehaviorBindings": [
+                {"behaviorContractId": CONTRACT, "parameterBindings": [EFFORT, BUDGET]}
+            ],
+            "fidelityAdmission": {"degradationDecisions": [APPROXIMATION]},
+        }
+    ],
 }
 
 
@@ -81,6 +83,7 @@ def _admit(policy: FidelityPolicy, *, defaulted: bool = False) -> tuple[Json, li
     losses = prepare_reasoning(
         request,
         copy.deepcopy(GROUP),
+        copy.deepcopy(GROUP["operations"][0]),
         {"operation": copy.deepcopy(OPERATION), "providerId": "fixture"},
         DEFINITIONS,
         DOMAINS,

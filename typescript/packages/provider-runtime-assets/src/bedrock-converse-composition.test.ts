@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration, compileFixtureProviderConfiguration as compileProviderConfiguration } from '../../provider-configuration/src/compiled-validation.fixtures.js';
 import { createUpstreamCapabilityAuthority, CatalogueArtifactSchema, projectUpstreamCapabilities } from '@tokedex/provider-configuration';
 import assert from 'node:assert/strict';
@@ -378,7 +379,7 @@ test('a Chat or Messages Group that admits no signed replay is served by Convers
   ]) {
     const fixture = compiled({ lane, replay: false });
     const [group] = validateCompiledProviderConfiguration(fixture.compile(), fixture.authority).deploymentGroups;
-    assert.deepEqual([group?.clientDialectId, group?.operation.providerDialectId], [lane.clientDialectId, 'bedrock.converse']);
+    assert.deepEqual([group?.clientDialectId, group === undefined ? undefined : singleWireOperation(group).providerDialectId], [lane.clientDialectId, 'bedrock.converse']);
   }
   const gemini = { clientDialectId: 'google.generate-content', projectionContractId: 'gateway.google-generate-content.v3', projectionContractVersion: '3.0.0' };
   assert.throws(() => compiled({ lane: gemini, replay: false }).compile(), /can't carry Bedrock signed reasoning state yet/u);
@@ -388,10 +389,9 @@ test('a stored compiled Group that pairs Converse with a Chat lane is refused on
   const fixture = compiled();
   const input = fixture.compile();
   const { revision: _revision, contentDigest: _digest, ...content } = structuredClone(input) as typeof input & { revision?: unknown };
-  const forged = content as unknown as { deploymentGroups: { clientDialectId: string; operation: { clientDialectId: string } }[] };
+  const forged = content as unknown as { deploymentGroups: { clientDialectId: string }[] };
   for (const group of forged.deploymentGroups) {
     group.clientDialectId = 'openai.chat-completions';
-    group.operation.clientDialectId = 'openai.chat-completions';
   }
   // Resealed, so only the lane rule can refuse it.
   const sealed = sealArtifact('compiled-provider-configuration.v1', forged as never);

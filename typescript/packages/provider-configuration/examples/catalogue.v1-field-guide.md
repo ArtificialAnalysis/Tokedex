@@ -556,63 +556,62 @@ generated: [`compiled.v1.json`](../../../catalogue/test/expected/compiled.v1.jso
 | `deploymentGroups[].routing.capabilityRoutes` | Where a request goes when it needs an input none of this Group's Deployments read: a Group without an address of its own that serves the same model on the same client dialect and projection, through a native API that reads it. Only an addressed Group whose callers carry their own history routes, and its target routes no further; absent means the Group refuses that input. In production, `aa/xai` on Chat Completions sends a request carrying a document to xAI's Responses API. |
 | `deploymentGroups[].routing.capabilityRoutes[].capabilityId` | The input that routes: `input.file` or `input.image`. A UTF-8 text file on a Chat Completions Group is sent as text, so it never routes. |
 | `deploymentGroups[].routing.capabilityRoutes[].groupId` | The Group that serves it. |
-| `deploymentGroups[].operation` | The single public operation the Group serves, resolved end to end. |
-| `deploymentGroups[].operation.operationId` | The canonical operation actually executed, which may differ from the client dialect’s default. |
-| `deploymentGroups[].operation.clientDialectId` | The client dialect callers reach it on. |
-| `deploymentGroups[].operation.defaultReasoningEffort` | The authored Group default, checked against the public and selected member's effort domains before synthesis and dispatch. |
-| `deploymentGroups[].operation.alwaysSendDefaultReasoningEffort` | Whether every member must receive the Group's explicit default when the caller omits reasoning controls. |
-| `deploymentGroups[].operation.defaultReasoningSummary` | The authored summary default, applied after member admission to each member whose reasoning-summary binding admits the value. |
-| `deploymentGroups[].operation.providerDialectId` | The provider wire protocol the call is made in. |
-| `deploymentGroups[].operation.nativeOperationId` | The exact provider operation invoked. |
-| `deploymentGroups[].operation.requestContractId` | The reviewed encoder for the outbound request. |
-| `deploymentGroups[].operation.responseContractId` | The reviewed decoder for the response. |
-| `deploymentGroups[].operation.streamContractId` | The reviewed decoder for the streamed response. |
-| `deploymentGroups[].operation.replayContractId` | The reviewed rule for replaying prior assistant turns back to the provider. |
-| `deploymentGroups[].operation.replayRetentionMs` | How long replayable state stays valid upstream on this route. |
-| `deploymentGroups[].operation.errorContractId` | The reviewed mapping from provider errors to ours. |
-| `deploymentGroups[].operation.continuationDomainId` | The conversation state space continuations are expressed in. |
-| `deploymentGroups[].operation.continuationPolicyId` | The reviewed rule that reconstructs that state on a continued turn. |
-| `deploymentGroups[].operation.effectiveBehaviorBindings` | What this client dialect actually supports, after the Deployment, the projection ceiling and Group selection have been intersected; a domain here is narrowed to the exact model served. |
-| `deploymentGroups[].operation.effectiveBehaviorBindings[].behaviorContractId` | Names the behavior definition this binding selects from the behavior registry. |
-| `deploymentGroups[].operation.effectiveBehaviorBindings[].parameterBindings` | Selects the reviewed domain for each parameter the behavior definition declares; empty when it declares none. |
-| `deploymentGroups[].operation.effectiveBehaviorBindings[].parameterBindings[].parameterDomainId` | The reviewed value domain that survived intersection for that parameter. |
-| `deploymentGroups[].operation.effectiveBehaviorBindings[].parameterBindings[].parameterId` | The behavior parameter being bound. |
-| `deploymentGroups[].operation.fidelityAdmission` | The fidelity policy this Group enforces at admission. |
-| `deploymentGroups[].operation.fidelityAdmission.defaultMode` | The posture used when the caller asks for none; strict whenever no reviewed approval survived narrowing. |
-| `deploymentGroups[].operation.fidelityAdmission.requestModes` | The postures a caller may ask for here; strict is always among them. |
-| `deploymentGroups[].operation.fidelityAdmission.degradationDecisions` | The admitted losses, reachable only in best-effort; empty means every unsupported field is a rejection. |
+| `deploymentGroups[].defaultReasoningEffort` | The authored Group default, checked against the public and selected member's effort domains before synthesis and dispatch. |
+| `deploymentGroups[].alwaysSendDefaultReasoningEffort` | Whether every member must receive the Group's explicit default when the caller omits reasoning controls. |
+| `deploymentGroups[].defaultReasoningSummary` | The authored summary default, applied after member admission to each member whose reasoning-summary binding admits the value. |
+| `deploymentGroups[].continuationPolicyId` | The reviewed rule that reconstructs conversation state on a continued turn, for every slice. |
+| `deploymentGroups[].operations` | The Group has one wire slice. It serves every member in `deploymentIds` order. |
+| `deploymentGroups[].operations[].operationId` | The canonical operation actually executed, which may differ from the client dialect’s default. |
+| `deploymentGroups[].operations[].providerDialectId` | The provider wire protocol the call is made in. |
+| `deploymentGroups[].operations[].nativeOperationId` | The exact provider operation invoked. |
+| `deploymentGroups[].operations[].requestContractId` | The reviewed encoder for the outbound request. |
+| `deploymentGroups[].operations[].responseContractId` | The reviewed decoder for the response. |
+| `deploymentGroups[].operations[].streamContractId` | The reviewed decoder for the streamed response. |
+| `deploymentGroups[].operations[].replayContractId` | The reviewed rule for replaying prior assistant turns back to the provider. |
+| `deploymentGroups[].operations[].replayRetentionMs` | How long replayable state stays valid upstream on this route. |
+| `deploymentGroups[].operations[].errorContractId` | The reviewed mapping from provider errors to ours. |
+| `deploymentGroups[].operations[].continuationDomainId` | The conversation state space continuations are expressed in. |
+| `deploymentGroups[].operations[].effectiveBehaviorBindings` | What this client dialect actually supports, after the Deployment, the projection ceiling and Group selection have been intersected; a domain here is narrowed to the exact model served. |
+| `deploymentGroups[].operations[].effectiveBehaviorBindings[].behaviorContractId` | Names the behavior definition this binding selects from the behavior registry. |
+| `deploymentGroups[].operations[].effectiveBehaviorBindings[].parameterBindings` | Selects the reviewed domain for each parameter the behavior definition declares; empty when it declares none. |
+| `deploymentGroups[].operations[].effectiveBehaviorBindings[].parameterBindings[].parameterDomainId` | The reviewed value domain that survived intersection for that parameter. |
+| `deploymentGroups[].operations[].effectiveBehaviorBindings[].parameterBindings[].parameterId` | The behavior parameter being bound. |
+| `deploymentGroups[].operations[].fidelityAdmission` | The fidelity policy this Group enforces at admission. |
+| `deploymentGroups[].operations[].fidelityAdmission.defaultMode` | The posture used when the caller asks for none; strict whenever no reviewed approval survived narrowing. |
+| `deploymentGroups[].operations[].fidelityAdmission.requestModes` | The postures a caller may ask for here; strict is always among them. |
+| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions` | The admitted losses, reachable only in best-effort; empty means every unsupported field is a rejection. |
 | `deploymentGroups[].projectionContract.targetOperationIds` | The closed extra canonical targets a Group on this projection may name; omission permits only the semantic operation. |
 | `deploymentGroups[].projectionContract.fidelityCeiling.reportCarriers[].contractVersion` | Pins the disclosure format the carrier speaks. |
 | `deploymentGroups[].projectionContract.fidelityCeiling.reportCarriers[].clientDialectId` | The client dialect this carrier belongs to. |
 | `deploymentGroups[].projectionContract.fidelityCeiling.reportCarriers[].reportCarrierId` | The exact carrier the report is written to. |
-| `deploymentGroups[].operation.fidelityAdmission.degradationDecisions[].degradationId` | The adapter-owned rule this decision instantiates. |
-| `deploymentGroups[].operation.fidelityAdmission.degradationDecisions[].operationId` | The semantic operation the decision applies to. |
-| `deploymentGroups[].operation.fidelityAdmission.degradationDecisions[].defaultEligible` | Optional literal `false`; excludes default derivation only, not approved `best_effort` execution or explicit requests. No fidelity header is required when another eligible decision preserves a `best_effort` default. |
-| `deploymentGroups[].operation.fidelityAdmission.degradationDecisions[].clientDialectId` | The client dialect whose convention is being answered. |
-| `deploymentGroups[].operation.fidelityAdmission.degradationDecisions[].reportCarrierId` | The carrier the disclosure is written to. |
-| `deploymentGroups[].operation.fidelityAdmission.degradationDecisions[].when` | The request condition that triggers the decision. |
-| `deploymentGroups[].operation.fidelityAdmission.degradationDecisions[].when.canonicalPath` | The canonical request field the convention arrives on. |
-| `deploymentGroups[].operation.fidelityAdmission.degradationDecisions[].when.semanticFeatureId` | The closed client-dialect convention the decision answers for. |
-| `deploymentGroups[].operation.fidelityAdmission.degradationDecisions[].action` | What happens to the field: dropped, replaced by the provider default, or carried forward in a changed shape. |
-| `deploymentGroups[].operation.fidelityAdmission.degradationDecisions[].semanticClass` | Whether the loss changes advice to the provider or changes how the request operates. |
-| `deploymentGroups[].operation.fidelityAdmission.degradationDecisions[].resultContract` | How the loss is disclosed to the caller. |
-| `deploymentGroups[].operation.fidelityAdmission.degradationDecisions[].resultContract.kind` | Commits the decision to reporting the loss rather than applying it silently. |
-| `deploymentGroups[].operation.fidelityAdmission.degradationDecisions[].resultContract.reportCode` | The stable code the caller reads back on the carrier. |
-| `deploymentGroups[].operation.reviewedDegradationApprovalRefs` | Ordered three-string tuples `[degradationId, clientDialectId, reportCarrierId]`; static-member and projection permissions remain independent checks. |
-| `deploymentGroups[].operation.reviewedDegradationApprovals` | `CompiledDegradationDecisionSchema[]` |
-| `deploymentGroups[].operation.reviewedDegradationApprovals[].degradationId` | `CompiledDegradationDecisionSchema.degradationId` |
-| `deploymentGroups[].operation.reviewedDegradationApprovals[].operationId` | `CompiledDegradationDecisionSchema.operationId` |
-| `deploymentGroups[].operation.reviewedDegradationApprovals[].defaultEligible` | Optional literal `false`; excludes default derivation only, not approved `best_effort` execution or explicit requests. No fidelity header is required when another eligible decision preserves a `best_effort` default. |
-| `deploymentGroups[].operation.reviewedDegradationApprovals[].clientDialectId` | `CompiledDegradationDecisionSchema.clientDialectId` |
-| `deploymentGroups[].operation.reviewedDegradationApprovals[].reportCarrierId` | `CompiledDegradationDecisionSchema.reportCarrierId` |
-| `deploymentGroups[].operation.reviewedDegradationApprovals[].when` | `CompiledDegradationDecisionSchema.when` |
-| `deploymentGroups[].operation.reviewedDegradationApprovals[].when.canonicalPath` | `CompiledDegradationDecisionSchema.when.canonicalPath` |
-| `deploymentGroups[].operation.reviewedDegradationApprovals[].when.semanticFeatureId` | `CompiledDegradationDecisionSchema.when.semanticFeatureId` |
-| `deploymentGroups[].operation.reviewedDegradationApprovals[].action` | `CompiledDegradationDecisionSchema.action` |
-| `deploymentGroups[].operation.reviewedDegradationApprovals[].semanticClass` | `CompiledDegradationDecisionSchema.semanticClass` |
-| `deploymentGroups[].operation.reviewedDegradationApprovals[].resultContract` | `CompiledDegradationDecisionSchema.resultContract` |
-| `deploymentGroups[].operation.reviewedDegradationApprovals[].resultContract.kind` | `CompiledDegradationDecisionSchema.resultContract.kind` |
-| `deploymentGroups[].operation.reviewedDegradationApprovals[].resultContract.reportCode` | `CompiledDegradationDecisionSchema.resultContract.reportCode` |
+| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].degradationId` | The adapter-owned rule this decision instantiates. |
+| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].operationId` | The semantic operation the decision applies to. |
+| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].defaultEligible` | Optional literal `false`; excludes default derivation only, not approved `best_effort` execution or explicit requests. No fidelity header is required when another eligible decision preserves a `best_effort` default. |
+| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].clientDialectId` | The client dialect whose convention is being answered. |
+| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].reportCarrierId` | The carrier the disclosure is written to. |
+| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].when` | The request condition that triggers the decision. |
+| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].when.canonicalPath` | The canonical request field the convention arrives on. |
+| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].when.semanticFeatureId` | The closed client-dialect convention the decision answers for. |
+| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].action` | What happens to the field: dropped, replaced by the provider default, or carried forward in a changed shape. |
+| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].semanticClass` | Whether the loss changes advice to the provider or changes how the request operates. |
+| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].resultContract` | How the loss is disclosed to the caller. |
+| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].resultContract.kind` | Commits the decision to reporting the loss rather than applying it silently. |
+| `deploymentGroups[].operations[].fidelityAdmission.degradationDecisions[].resultContract.reportCode` | The stable code the caller reads back on the carrier. |
+| `deploymentGroups[].operations[].reviewedDegradationApprovalRefs` | Ordered three-string tuples `[degradationId, clientDialectId, reportCarrierId]`; static-member and projection permissions remain independent checks. |
+| `deploymentGroups[].operations[].reviewedDegradationApprovals` | `CompiledDegradationDecisionSchema[]` |
+| `deploymentGroups[].operations[].reviewedDegradationApprovals[].degradationId` | `CompiledDegradationDecisionSchema.degradationId` |
+| `deploymentGroups[].operations[].reviewedDegradationApprovals[].operationId` | `CompiledDegradationDecisionSchema.operationId` |
+| `deploymentGroups[].operations[].reviewedDegradationApprovals[].defaultEligible` | Optional literal `false`; excludes default derivation only, not approved `best_effort` execution or explicit requests. No fidelity header is required when another eligible decision preserves a `best_effort` default. |
+| `deploymentGroups[].operations[].reviewedDegradationApprovals[].clientDialectId` | `CompiledDegradationDecisionSchema.clientDialectId` |
+| `deploymentGroups[].operations[].reviewedDegradationApprovals[].reportCarrierId` | `CompiledDegradationDecisionSchema.reportCarrierId` |
+| `deploymentGroups[].operations[].reviewedDegradationApprovals[].when` | `CompiledDegradationDecisionSchema.when` |
+| `deploymentGroups[].operations[].reviewedDegradationApprovals[].when.canonicalPath` | `CompiledDegradationDecisionSchema.when.canonicalPath` |
+| `deploymentGroups[].operations[].reviewedDegradationApprovals[].when.semanticFeatureId` | `CompiledDegradationDecisionSchema.when.semanticFeatureId` |
+| `deploymentGroups[].operations[].reviewedDegradationApprovals[].action` | `CompiledDegradationDecisionSchema.action` |
+| `deploymentGroups[].operations[].reviewedDegradationApprovals[].semanticClass` | `CompiledDegradationDecisionSchema.semanticClass` |
+| `deploymentGroups[].operations[].reviewedDegradationApprovals[].resultContract` | `CompiledDegradationDecisionSchema.resultContract` |
+| `deploymentGroups[].operations[].reviewedDegradationApprovals[].resultContract.kind` | `CompiledDegradationDecisionSchema.resultContract.kind` |
+| `deploymentGroups[].operations[].reviewedDegradationApprovals[].resultContract.reportCode` | `CompiledDegradationDecisionSchema.resultContract.reportCode` |
 | `projectionContracts` | Every installed public projection the plan references, inlined. |
 | `projectionContracts[].projectionContractId` | Identifies the installed projection. |
 | `projectionContracts[].projectionContractVersion` | Pins the exact reviewed version of that projection. |

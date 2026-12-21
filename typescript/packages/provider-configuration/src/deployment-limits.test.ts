@@ -1,3 +1,4 @@
+import { singleWireOperation } from './group-operations.js';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { EndpointSchema, DeploymentSchema, CompiledDeploymentSchema } from './schemas.js';
@@ -27,7 +28,7 @@ test('request-capability fallback relaxation retains fidelity, replay and delega
     const changed = structuredClone(compiled);
     const group = changed.deploymentGroups.find((entry) => entry.groupId === peer.groupId)!;
     const member = changed.deployments.find((entry) => entry.deploymentId === deployment.deploymentId)!;
-    for (const operation of [group.operation, ...member.operations]) {
+    for (const operation of [singleWireOperation(group), ...member.operations]) {
       if (mismatch === 'replay') operation.replayContractId += '.different';
       else if (mismatch === 'fidelity') operation.fidelityAdmission = { defaultMode: 'strict', requestModes: ['strict'], degradationDecisions: [] };
       else {

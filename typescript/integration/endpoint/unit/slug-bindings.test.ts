@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
@@ -63,12 +64,13 @@ test("shared Group member facts do not lend sibling tools or reasoning efforts",
         clientDialectId: "openai.chat-completions",
         deploymentIds: ["text", "tools"],
         capabilities: ["tools.function-roundtrip", "reasoning.control"],
-        operation: {
-          operationId: "chat.completions",
-          providerDialectId: "openai.chat-completions",
-          clientDialectId: "openai.chat-completions",
-          effectiveBehaviorBindings: [tools, publicEffort],
-        },
+        operations: [
+          {
+            operationId: "chat.completions",
+            providerDialectId: "openai.chat-completions",
+            effectiveBehaviorBindings: [tools, publicEffort],
+          },
+        ],
       },
     ],
     deployments: ["text", "tools"].map((id) => ({
@@ -305,10 +307,10 @@ test("each compiled route emits its own group's native wire per dialect", () => 
     const route = compiledRoute(AUTHORITY, group.publicModelId, protocol);
     assert.ok(route !== undefined, `${group.publicModelId} on ${protocol}`);
     assert.equal(route.groupId, group.groupId);
-    const wire = WIRE_OF[group.operation.providerDialectId];
+    const wire = WIRE_OF[singleWireOperation(group).providerDialectId];
     // A provider wire the double does not serve is named, with its reason, by the cover.
     if (wire === undefined && uncovered.has(group.groupId)) continue;
-    assert.ok(wire, group.operation.providerDialectId);
+    assert.ok(wire, singleWireOperation(group).providerDialectId);
     wires.add(wire);
     // Every provider records as itself, compatible hosts included.
     assert.deepEqual(
@@ -368,7 +370,7 @@ test("the curated native Groups route their declared members, strategy and ceili
           members: deployments.map((deployment) => [
             deployment.deploymentId,
             deployment.upstreamModelId,
-            WIRE_OF[group.operation.providerDialectId],
+            WIRE_OF[singleWireOperation(group).providerDialectId],
           ]),
         },
         `${slug} on ${protocol}`,
@@ -387,9 +389,12 @@ test("a sealed ModelGroup routes to every candidate's deployments on its own wir
             new Set(
               dialect.candidates.map(
                 ({ groupId }) =>
-                  AUTHORITY.deploymentGroups.find(
-                    (candidate) => candidate.groupId === groupId,
-                  )?.operation.providerDialectId,
+                  AUTHORITY.deploymentGroups
+                    .filter((candidate) => candidate.groupId === groupId)
+                    .map(
+                      (candidate) =>
+                        singleWireOperation(candidate).providerDialectId,
+                    )[0],
               ),
             ).size > 1,
         ),
@@ -439,7 +444,7 @@ test("a sealed ModelGroup routes to every candidate's deployments on its own wir
               (candidate) => candidate.deploymentId === deployment.deploymentId,
             ),
           ),
-          wire: WIRE_OF[member.operation.providerDialectId],
+          wire: WIRE_OF[singleWireOperation(member).providerDialectId],
         }));
       });
       const route = compiledRoute(
@@ -540,11 +545,9 @@ test("a record run binds a ModelGroup slug to one member's own Groups, and only 
       discovery: { listed: true },
       clientDialectId: dialect,
       deploymentIds: ["fixture-member"],
-      operation: {
-        operationId: "fixture.operation",
-        clientDialectId: dialect,
-        providerDialectId: dialect,
-      },
+      operations: [
+        { operationId: "fixture.operation", providerDialectId: dialect },
+      ],
     })),
   };
   const sealed = new Map([

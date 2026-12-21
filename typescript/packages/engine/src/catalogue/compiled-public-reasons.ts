@@ -1,4 +1,4 @@
-import type { FidelityError } from '@tokedex/core/ir';
+import { FidelityError } from '@tokedex/core/ir';
 import { GEMINI_GENERATION_CONTROL_REFUSED } from '@tokedex/codecs/google';
 import { TOOL_FAMILIES } from './tool-families.js';
 import { requestRepresentationRefusal } from '../dialects/fidelity.js';
@@ -6,7 +6,7 @@ import { refusedRequestFields } from '../errors.js';
 import { MAX_BUFFERED_STREAM_BYTES, MAX_RESPONSE_CONTINUATION_RECORD_BYTES } from '../continuation/response-store.js';
 import { MAX_LEASE_BYTES, MAX_LOOKUP_KEY_BYTES, MAX_LOOKUP_KEYS } from '../continuation/lease-bounds.js';
 import { NativeWitnessCapacityError } from './native-fallback-witness.js';
-import { cachedSearchOnlyMessage, CompiledFidelityRefusal, CompiledProviderConfinementError, unsupportedSearchMessage, type CompiledGroupError, type CompiledGroupPublicReason, type CompiledGroupPublicTool, type CompiledInputModalityRefusal } from './compiled-groups.js';
+import { alsoRefused, cachedSearchOnlyMessage, CompiledFidelityRefusal, CompiledGroupError, CompiledProviderConfinementError, unsupportedSearchMessage, type CompiledGroupPublicReason, type CompiledGroupPublicTool, type CompiledInputModalityRefusal } from './compiled-groups.js';
 
 function quotedList(values: readonly string[]): string {
   return values.map((value) => JSON.stringify(value)).join(' or ');
@@ -173,11 +173,13 @@ function refusedGenerationControlsMessage(error: FidelityError): string | undefi
  * names best effort instead (`parallel-tool-calls-false-requires-best-effort`).
  */
 const PARALLEL_FALSE_REFUSALS = new Set(['provider.degradation.tools.parallel_false_unhonoured', 'provider.degradation.google.parallel_tool_calls_serialized']);
-const PARALLEL_FALSE_REFUSAL = 'this model cannot guarantee parallel_tool_calls: false; omit it to have the request served';
+const PARALLEL_FALSE_REFUSAL = 'this model cannot guarantee parallel_tool_calls: false; omit it';
 
 /**
  * The public message of a request-phase fidelity refusal. A refusal of a
- * degradation best effort would take also says how to get it served.
+ * degradation best effort would take also says how to get it served. One
+ * that admission raised for more than one setting says what to change for
+ * each, so the caller can fix them together.
  */
 export function compiledRequestRefusalMessage(error: FidelityError): string {
   if (error instanceof CompiledProviderConfinementError) return `no provider permitted by ${error.source} can serve this model`;
@@ -185,12 +187,28 @@ export function compiledRequestRefusalMessage(error: FidelityError): string {
     return COMPILED_GROUP_PUBLIC_REASON_MESSAGES[error.publicReason]('');
   }
   const refusal = requestRepresentationRefusal(refusedRequestFields(error));
+  // A combined refusal's remedies come from the refusals it joins, each once.
+  const joined = alsoRefused(error);
+  const remedies = [...new Set((joined === undefined ? [requestRefusalRemedy(error)] : [requestRefusalRemedy(joined.first), alsoRefusedRemedy(joined.rest)])
+    .filter((remedy) => remedy !== undefined))];
+  return remedies.length === 0 ? refusal : `${refusal}; ${remedies.join('; ')}`;
+}
+
+/** What a request-phase fidelity refusal asks the caller to change, when it says. */
+function requestRefusalRemedy(error: FidelityError): string | undefined {
   const replay = TOOL_FAMILIES.find((family) => family.replayRefusal !== undefined && error.issues.some((issue) => issue.code === family.replayRefusal!.code))?.replayRefusal;
-  if (replay !== undefined) return `${refusal}; ${replay.message}`;
-  if (error instanceof NativeWitnessCapacityError) return `${refusal}; ${NATIVE_WITNESS_TOO_LARGE_REFUSAL}`;
-  if (error.issues.some((issue) => DOCUMENT_CITATIONS_OMITTED.test(issue.code ?? ''))) return `${refusal}; ${DOCUMENT_CITATIONS_REFUSAL}`;
+  if (replay !== undefined) return replay.message;
+  if (error instanceof NativeWitnessCapacityError) return NATIVE_WITNESS_TOO_LARGE_REFUSAL;
+  if (error.issues.some((issue) => DOCUMENT_CITATIONS_OMITTED.test(issue.code ?? ''))) return DOCUMENT_CITATIONS_REFUSAL;
   const controls = refusedGenerationControlsMessage(error);
-  if (controls !== undefined) return `${refusal}; ${controls}`;
-  if (!(error instanceof CompiledFidelityRefusal) && error.issues.some((issue) => PARALLEL_FALSE_REFUSALS.has(issue.code ?? ''))) return `${refusal}; ${PARALLEL_FALSE_REFUSAL}`;
-  return error instanceof CompiledFidelityRefusal ? `${refusal}; ${publicReasonMessage(error.publicReason, undefined, undefined)}` : refusal;
+  if (controls !== undefined) return controls;
+  if (!(error instanceof CompiledFidelityRefusal) && error.issues.some((issue) => PARALLEL_FALSE_REFUSALS.has(issue.code ?? ''))) return PARALLEL_FALSE_REFUSAL;
+  return error instanceof CompiledFidelityRefusal ? publicReasonMessage(error.publicReason, undefined, undefined) : undefined;
+}
+
+/** What the rest of a request met once a refused setting was left out asks the caller to change. */
+function alsoRefusedRemedy(error: unknown): string | undefined {
+  if (error instanceof FidelityError) return requestRefusalRemedy(error);
+  if (error instanceof CompiledGroupError) return compiledGroupPublicMessage(error);
+  return undefined;
 }

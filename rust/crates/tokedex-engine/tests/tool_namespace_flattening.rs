@@ -79,7 +79,7 @@ impl HttpTransport for Recorded {
 }
 
 fn namespace_decision(group: &Value) -> Option<&Value> {
-    group["operation"]["fidelityAdmission"]["degradationDecisions"]
+    group["operations"][0]["fidelityAdmission"]["degradationDecisions"]
         .as_array()?
         .iter()
         .find(|rule| {
@@ -115,10 +115,10 @@ fn engine() -> (CompiledEngine, Arc<Recorded>, String) {
         groups
             .iter()
             .position(|group| {
-                let modes = &group["operation"]["fidelityAdmission"]["requestModes"];
+                let modes = &group["operations"][0]["fidelityAdmission"]["requestModes"];
                 group["enabled"] == true
                     && group["clientDialectId"] == RESPONSES
-                    && group["operation"]["providerDialectId"] == provider_dialect
+                    && group["operations"][0]["providerDialectId"] == provider_dialect
                     && group["deploymentIds"].as_array().unwrap().len() == 1
                     && keyed(group)
                     && modes.as_array().unwrap().contains(&json!("strict"))

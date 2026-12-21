@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import type { CanonicalResponse, FidelityDecision, FidelityDegradation, ModelInvocationResult, ModelStreamEvent, OutputItem } from '@tokedex/core/ir';
 import type { CompiledDeploymentGroup } from '@tokedex/provider-configuration';
 import { withReasoningOrigin, type ReasoningOrigin } from '@tokedex/codecs/openai-chat';
@@ -5,7 +6,7 @@ import { withReasoningOrigin, type ReasoningOrigin } from '@tokedex/codecs/opena
 /** Output omissions selected by a sealed public projection for the actual native wire. */
 export function responseProjectionPolicy(root: CompiledDeploymentGroup, serving: CompiledDeploymentGroup) {
   return (root.projectionContract.responseOutputOmissions ?? [])
-    .filter((entry) => entry.providerDialectId === serving.operation.providerDialectId);
+    .filter((entry) => entry.providerDialectId === singleWireOperation(serving).providerDialectId);
 }
 
 type Policy = ReturnType<typeof responseProjectionPolicy>;

@@ -11,7 +11,7 @@ import httpx2
 import pytest
 from tests.engine.support import install_invented_providers, omit_installed_router_rows
 
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.codecs.canonical import MESSAGES
 from tokedex.codecs.public import messages_request
 from tokedex.core._internal.runner_shared import default_sleep
@@ -132,22 +132,22 @@ def provider_fallback(monkeypatch: pytest.MonkeyPatch) -> tuple[Json, Json]:
             (
                 operation
                 for operation in deployments[group["deploymentIds"][0]]["operations"]
-                if operation["operationId"] == group["operation"]["operationId"]
+                if operation["operationId"] == single_wire_operation(group)["operationId"]
             ),
             None,
         )
         if operation is None:
             return set()
-        return authority_targets(group["operation"], contracts, domains) & authority_targets(
-            operation, contracts, domains
-        )
+        return authority_targets(
+            single_wire_operation(group), contracts, domains
+        ) & authority_targets(operation, contracts, domains)
 
     group = next(
         group
         for group in compiled["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == MESSAGES
-        and group["operation"]["providerDialectId"] == MESSAGES
+        and single_wire_operation(group)["providerDialectId"] == MESSAGES
         and group.get("routingStrategy", {}).get("followUpRetry") is not None
         and len(group["deploymentIds"]) > 1
         and targets(group)

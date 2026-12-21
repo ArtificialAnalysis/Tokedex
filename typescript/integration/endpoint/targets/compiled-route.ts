@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import { PROVIDER_WIRES } from "@tokedex/llm-replay";
 import { EndpointIntegrationError } from "../errors.ts";
 import { COMPILED_NATIVE_WIRES } from "../mock/providers.ts";
@@ -36,17 +37,16 @@ export type CompiledAuthorityGroup = {
   clientDialectId: string;
   capabilities?: string[];
   deploymentIds: string[];
-  operation: {
+  operations: {
     operationId?: string;
     providerDialectId: string;
-    clientDialectId: string;
     fidelityAdmission?: {
       requestModes: string[];
       degradationDecisions?: ControlDegradation[];
     };
     reviewedDegradationApprovals?: ControlDegradation[];
     effectiveBehaviorBindings?: BehaviorBinding[];
-  };
+  }[];
   routingStrategy?: {
     routingStrategyId?: string;
   };
@@ -335,10 +335,10 @@ function groupDeployments(
   group: CompiledAuthorityGroup,
 ): CompiledRouteDeployment[] {
   const decisions =
-    group.operation.fidelityAdmission?.degradationDecisions ?? [];
+    singleWireOperation(group).fidelityAdmission?.degradationDecisions ?? [];
   const groupFacts = {
     groupId: group.groupId,
-    providerDialectId: group.operation.providerDialectId,
+    providerDialectId: singleWireOperation(group).providerDialectId,
     degradationIds: decisions.map((decision) => decision.degradationId),
     approximatedPaths: [
       ...new Set(
@@ -350,7 +350,8 @@ function groupDeployments(
         ),
       ),
     ],
-    fidelityRequestModes: group.operation.fidelityAdmission?.requestModes ?? [],
+    fidelityRequestModes:
+      singleWireOperation(group).fidelityAdmission?.requestModes ?? [],
   };
   return group.deploymentIds.flatMap((deploymentId) => {
     const deployment = authority.deployments.find(
@@ -362,14 +363,16 @@ function groupDeployments(
       );
     }
     const operation = deployment.operations?.find(
-      (candidate) => candidate.operationId === group.operation.operationId,
+      (candidate) =>
+        candidate.operationId === singleWireOperation(group).operationId,
     );
     if (operation === undefined) {
       throw new EndpointIntegrationError(
-        `compiled group ${group.groupId} deployment ${deploymentId} is missing operation ${group.operation.operationId}`,
+        `compiled group ${group.groupId} deployment ${deploymentId} is missing operation ${singleWireOperation(group).operationId}`,
       );
     }
-    const publicBindings = group.operation.effectiveBehaviorBindings ?? [];
+    const publicBindings =
+      singleWireOperation(group).effectiveBehaviorBindings ?? [];
     const memberBindings = operation.effectiveBehaviorBindings.filter(
       (binding) =>
         publicBindings.some(
@@ -509,7 +512,8 @@ export function admitsReasoningToolControls(
   const policy = admittedEntryFidelityPolicy(deployment, requested);
   if (policy === undefined) return false;
   const operation = deployment.operations?.find(
-    (operation) => operation.operationId === group.operation.operationId,
+    (operation) =>
+      operation.operationId === singleWireOperation(group).operationId,
   );
   if (operation === undefined) return false;
   const definitions = new Map(
@@ -530,7 +534,7 @@ export function admitsReasoningToolControls(
         control.requested({ toolChoice } as CanonicalResponseRequest),
     ),
   );
-  const ceiling = group.operation.effectiveBehaviorBindings ?? [];
+  const ceiling = singleWireOperation(group).effectiveBehaviorBindings ?? [];
   const results = evaluateMemberBehavior(
     [
       { capabilityId: "tools.function-roundtrip", parameters: [] },
@@ -556,7 +560,7 @@ export function admitsReasoningToolControls(
       "control.honoring": "EXACT",
       ...(effort === undefined ? {} : { "reasoning.effort": effort }),
     },
-    group.operation.operationId ?? "",
+    singleWireOperation(group).operationId ?? "",
   );
   return (
     results.length > 0 &&
@@ -569,10 +573,12 @@ export function admitsReasoningToolControls(
       );
       if (control === undefined) return false;
       return (
-        group.operation.fidelityAdmission?.degradationDecisions?.some(
+        singleWireOperation(
+          group,
+        ).fidelityAdmission?.degradationDecisions?.some(
           (decision) =>
             matchesControlDegradation(decision, control) &&
-            group.operation.reviewedDegradationApprovals?.some(
+            singleWireOperation(group).reviewedDegradationApprovals?.some(
               (retained) =>
                 JSON.stringify(retained) === JSON.stringify(decision),
             ) &&

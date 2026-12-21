@@ -305,7 +305,7 @@ async fn cancellation_drops_pending_admission_and_never_advances_to_another_cand
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.chat-completions"
                 // The recorded reply is a Chat Completions one.
-                && group["operation"]["providerDialectId"] == "openai.chat-completions"
+                && group["operations"][0]["providerDialectId"] == "openai.chat-completions"
                 && group["deploymentIds"]
                     .as_array()
                     .is_some_and(|ids| ids.len() > 1)
@@ -408,7 +408,7 @@ async fn a_group_without_history_admission_refuses_a_message_list_before_dispatc
             group["enabled"] == true
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.chat-completions"
-                && group["operation"]["providerDialectId"] == "openai.chat-completions"
+                && group["operations"][0]["providerDialectId"] == "openai.chat-completions"
                 && group["deploymentIds"].as_array().unwrap().len() == 1
         })
         .expect("a same-dialect Chat Group");

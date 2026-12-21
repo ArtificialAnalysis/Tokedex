@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { JsonValue } from "@tokedex/provider-configuration";
@@ -34,7 +35,7 @@ function fixture() {
   const source = runtime.compiled.deploymentGroups.find(
     (entry) =>
       entry.clientDialectId === dialect &&
-      entry.operation.providerDialectId === dialect &&
+      singleWireOperation(entry).providerDialectId === dialect &&
       entry.capabilities.includes("reasoning.control"),
   )!;
   assert.ok(source);
@@ -158,10 +159,10 @@ function fixture() {
   source.groupId = "proof-group";
   source.publicModelId = "a-proof";
   source.deploymentIds = [member.deploymentId];
-  source.operation = {
-    ...structuredClone(operation),
-    clientDialectId: dialect,
-  };
+  const { continuationPolicyId, ...slice } = structuredClone(operation);
+  source.clientDialectId = dialect;
+  source.continuationPolicyId = continuationPolicyId;
+  source.operations = [slice];
   source.capabilities = [
     "conversation.history",
     "reasoning.control",
@@ -281,8 +282,8 @@ test("projection binding presence, fidelity ceiling and member limit retain posi
     const before = captures(memberCells(runtime));
     const group = runtime.compiled.deploymentGroups[0]!;
     if (mutation === "binding")
-      group.operation.effectiveBehaviorBindings =
-        group.operation.effectiveBehaviorBindings.filter(
+      singleWireOperation(group).effectiveBehaviorBindings =
+        singleWireOperation(group).effectiveBehaviorBindings.filter(
           (entry) => entry.behaviorContractId !== reasoning,
         );
     if (mutation === "mode") {
@@ -407,8 +408,8 @@ test("member-projected admission ignores aggregate modes and domains but uses th
   const runtime = fixture();
   const before = keys(captures(memberCells(runtime)));
   const group = runtime.compiled.deploymentGroups[0]!;
-  group.operation.fidelityAdmission.requestModes = ["strict"];
-  group.operation.effectiveBehaviorBindings.find(
+  singleWireOperation(group).fidelityAdmission.requestModes = ["strict"];
+  singleWireOperation(group).effectiveBehaviorBindings.find(
     (entry) => entry.behaviorContractId === reasoning,
   )!.parameterBindings[0]!.parameterDomainId = "proof-effort-two";
   runtime.compiled.parameterDomainDefinitions.find(
@@ -416,7 +417,7 @@ test("member-projected admission ignores aggregate modes and domains but uses th
   )!.domain = { kind: "enum", values: ["low"] };
   assert.deepEqual(keys(captures(memberCells(runtime))), before);
   const proof = memberProofRoute(runtime, "proof-member-one", dialect);
-  assert.deepEqual(proof.operation.fidelityAdmission.requestModes, [
+  assert.deepEqual(singleWireOperation(proof).fidelityAdmission.requestModes, [
     "strict",
     "best_effort",
   ]);
@@ -529,8 +530,9 @@ test("optional same-capability bindings outside the proof Group are not exercise
           parameters: [["reasoning.effort", "low"]],
         },
       ],
-      memberProofRoute(runtime, "proof-member-one", dialect).operation
-        .effectiveBehaviorBindings,
+      singleWireOperation(
+        memberProofRoute(runtime, "proof-member-one", dialect),
+      ).effectiveBehaviorBindings,
       operation.effectiveBehaviorBindings,
       contracts,
       domains,
@@ -545,7 +547,9 @@ test("optional same-capability bindings outside the proof Group are not exercise
   assert.ok(admit().every((entry) => entry.kind === "supported"));
   assert.equal(keyAt(runtime, basic), basic.key);
   assert.deepEqual(keys(effortCells()), keys(before));
-  group.operation.effectiveBehaviorBindings.push(structuredClone(optional));
+  singleWireOperation(group).effectiveBehaviorBindings.push(
+    structuredClone(optional),
+  );
   assert.ok(admit().some((entry) => entry.kind === "domain-mismatch"));
   assert.notEqual(keyAt(runtime, basic), basic.key);
   const exposed = effortCells();

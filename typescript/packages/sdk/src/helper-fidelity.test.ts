@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { FidelityError, type FidelityDecision, type FidelityPolicy } from '@tokedex/core/ir';
 import { CompiledGroupError } from '@tokedex/engine';
 import { sealArtifact, type CompiledProviderConfiguration } from '@tokedex/provider-configuration';
@@ -71,7 +72,7 @@ function fixtures(source?: CatalogueContents) {
   // structured output and function tools, either policy on request.
   const chatGroup = (accept: (group: Group, members: readonly Deployment[]) => boolean): Served | undefined => {
     for (const group of groups.values()) {
-      const admission = group.operation.fidelityAdmission;
+      const admission = singleWireOperation(group).fidelityAdmission;
       if (!group.enabled || group.clientDialectId !== CHAT || chatModelGroups.has(group.publicModelId)) continue;
       // An explicit authority may not serve the Router's own reserved addresses.
       if (source !== undefined && group.publicModelId.startsWith('aa/')) continue;
@@ -99,12 +100,12 @@ function fixtures(source?: CatalogueContents) {
   return {
     // Best-effort by default, with a reviewed loss a run can ask for: a reasoning
     // effort its one deployment has no binding for is dropped to the provider's default.
-    lossy: chatGroup((group, members) => members.length === 1 && group.operation.fidelityAdmission.defaultMode === 'best_effort'
-      && group.operation.fidelityAdmission.degradationDecisions.some((decision) => decision.degradationId === 'drop-unbound-reasoning-effort')),
+    lossy: chatGroup((group, members) => members.length === 1 && singleWireOperation(group).fidelityAdmission.defaultMode === 'best_effort'
+      && singleWireOperation(group).fidelityAdmission.degradationDecisions.some((decision) => decision.degradationId === 'drop-unbound-reasoning-effort')),
     // Best-effort by default, pinning its reasoning effort to none whenever the
     // request carries tools or tool history: a loss every helper can reach.
-    pinned: chatGroup((group, members) => members.length === 1 && group.operation.fidelityAdmission.defaultMode === 'best_effort'
-      && group.operation.fidelityAdmission.degradationDecisions.some((decision) => decision.degradationId === 'pin-reasoning-effort-none-with-tools')),
+    pinned: chatGroup((group, members) => members.length === 1 && singleWireOperation(group).fidelityAdmission.defaultMode === 'best_effort'
+      && singleWireOperation(group).fidelityAdmission.degradationDecisions.some((decision) => decision.degradationId === 'pin-reasoning-effort-none-with-tools')),
     // Several members another attempt could reach.
     members: chatGroup((_group, members) => members.length > 1),
     modelGroup: chatModelGroup(),

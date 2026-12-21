@@ -244,6 +244,7 @@ pub(super) fn additional_declarations(
 pub(super) fn translate_search(
     request: &mut Value,
     target: &Target,
+    slice: &Value,
     operation: &Value,
     decisions: &[Value],
 ) -> Result<Option<FidelityDegradation>, RouterError> {
@@ -365,7 +366,7 @@ pub(super) fn translate_search(
         )
     };
     let approved = decisions.iter().any(|rule| {
-        target.group["operation"]["fidelityAdmission"]["degradationDecisions"]
+        slice["fidelityAdmission"]["degradationDecisions"]
             .as_array()
             .is_some_and(|group| group.contains(rule))
             && rule["clientDialectId"] == client
@@ -734,23 +735,54 @@ mod tests {
             custom: None,
             fallback_path: vec![],
             ranked_effort: Default::default(),
-            group: json!({"clientDialectId":"openai.responses","operation":{"fidelityAdmission":{"degradationDecisions":[cached]}}}),
+            group: json!({"clientDialectId":"openai.responses","operations":[{"fidelityAdmission":{"degradationDecisions":[cached]}}]}),
         };
         let operation = json!({"operationId":"fixture","providerDialectId":"google.generate-content","requestContractId":"google.generate-content.request.v2"});
         let request = json!({"fidelity":"best_effort","tools":[{"type":"web_search","extensions":{"openai.responses":{"external_web_access":false}}}]});
         let members = std::slice::from_ref(&cached);
-        assert!(super::translate_search(&mut request.clone(), &target, &operation, &[]).is_err());
+        assert!(
+            super::translate_search(
+                &mut request.clone(),
+                &target,
+                &target.group["operations"][0],
+                &operation,
+                &[]
+            )
+            .is_err()
+        );
         let mut live = request.clone();
         live["tools"] = json!([{"type":"web_search"}]);
-        assert!(super::translate_search(&mut live, &target, &operation, members).is_err());
-        let mut projected = request.clone();
-        super::translate_search(&mut projected, &target, &operation, members)
-            .unwrap()
-            .unwrap();
-        assert_eq!(projected["tools"], live["tools"]);
-        target.group["operation"]["fidelityAdmission"]["degradationDecisions"] = json!([]);
         assert!(
-            super::translate_search(&mut request.clone(), &target, &operation, members).is_err()
+            super::translate_search(
+                &mut live,
+                &target,
+                &target.group["operations"][0],
+                &operation,
+                members
+            )
+            .is_err()
+        );
+        let mut projected = request.clone();
+        super::translate_search(
+            &mut projected,
+            &target,
+            &target.group["operations"][0],
+            &operation,
+            members,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(projected["tools"], live["tools"]);
+        target.group["operations"][0]["fidelityAdmission"]["degradationDecisions"] = json!([]);
+        assert!(
+            super::translate_search(
+                &mut request.clone(),
+                &target,
+                &target.group["operations"][0],
+                &operation,
+                members
+            )
+            .is_err()
         );
     }
 

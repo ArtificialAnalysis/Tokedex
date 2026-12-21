@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import { readCatalogue } from "../config/catalogue.ts";
 import {
   cellFixtureKeys,
@@ -218,8 +219,8 @@ export async function recordScopePreview(
             dialect: group.clientDialectId,
           },
           atom: [
-            group.operation.operationId,
-            group.operation.nativeOperationId,
+            singleWireOperation(group).operationId,
+            singleWireOperation(group).nativeOperationId,
             "basic-response",
             {},
           ],

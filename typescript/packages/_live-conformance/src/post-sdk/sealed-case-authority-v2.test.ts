@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { fixtureCapabilityAuthority } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import assert from 'node:assert/strict';
@@ -16,9 +17,9 @@ const REFUSAL = 'test refusal';
 
 function fixture() {
   const compiled = validateCompiledProviderConfiguration(testArtifact('compiled.v1.json'));
-  const group = compiled.deploymentGroups.find((item) => item.operation.clientDialectId === 'openai.chat-completions'
+  const group = compiled.deploymentGroups.find((item) => item.clientDialectId === 'openai.chat-completions'
     && item.deploymentIds.length === 1 && item.totalNativeAttemptCeiling === 1
-    && item.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.chat.history.v1'));
+    && singleWireOperation(item).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.chat.history.v1'));
   assert.ok(group, 'the test catalogue needs a single-deployment Chat Group with Chat history');
   const groupId = group.groupId;
   const manifest = createPostSdkCurrentConfigManifestV2({ compiled, reviewId: 'review.post-sdk.sealed-authority.test', implementationClosureDigest: contentDigest('test', { closure: 'sealed-authority' }), caseId: 'post-sdk.current-config.openai-chat.v2', groupId, behaviorContractIds: ['behavior.chat.history.v1'] });
@@ -72,7 +73,7 @@ test('any mismatch between the port binding, the sealed case and the compiled co
 
 test('a valid Group that does not list the case Deployment is refused', () => {
   const f = fixture();
-  const group = f.compiled.deploymentGroups.find((item) => !item.deploymentIds.includes(f.caseBinding.deploymentId) && item.operation.operationId === f.caseBinding.operationId);
+  const group = f.compiled.deploymentGroups.find((item) => !item.deploymentIds.includes(f.caseBinding.deploymentId) && singleWireOperation(item).operationId === f.caseBinding.operationId);
   assert.ok(group);
   const groupAuthorityDigest = contentDigest('live-conformance-v2-selected-group.v1', group as never);
   const caseBinding = { ...f.caseBinding, groupId: group.groupId, groupAuthorityDigest };
@@ -91,7 +92,9 @@ test('an undeclared second operation on the same Deployment cannot stand in for 
   const compiled = CompiledProviderConfigurationSchema.parse(sealArtifact('compiled-provider-configuration.v1', body));
   const caseBinding = { ...withRoute(f.caseBinding, { operationId: alternate.operationId, providerDialectId: alternate.providerDialectId, authProfileId: alternate.authProfileId }), operationId: alternate.operationId };
   const binding = { ...f.portBinding, compiledConfigurationDigest: compiled.contentDigest, compiledConfigurationRevision: compiled.revision };
-  assert.throws(() => resolveSealedCaseAuthorityV2({ compiled, caseBinding, binding }, REFUSAL), /does not own operation/);
+  assert.throws(() => resolveSealedCaseAuthorityV2({ compiled, caseBinding, binding }, REFUSAL), {
+    message: `Deployment ${deployment.deploymentId} has 2 operations; it serves exactly one`,
+  });
 });
 
 function createPostSdkRunBindingV2(input: Parameters<typeof createRunBinding>[0]) { return createRunBinding(input, fixtureCapabilityAuthority(input.compiled)); }

@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { } from '@tokedex/core';
 import type { CanonicalResponseRequest } from '@tokedex/core/ir';
 import { FidelityError, createInvocationSecretRegistry, type FidelityDecision, type FidelityPolicy } from '@tokedex/core/ir';
@@ -160,7 +161,7 @@ function lossyResponsesModel(): { readonly model: string; readonly credential: s
   const deployments = new Map(COMPILED_PROVIDER_CONFIGURATION.deployments.map((deployment) => [deployment.deploymentId, deployment]));
   const modelGroups = new Set(COMPILED_PROVIDER_CONFIGURATION.modelGroups?.flatMap((modelGroup) => modelGroup.clientDialects.map((dialect) => `${dialect.clientDialectId} ${modelGroup.publicModelId}`)) ?? []);
   for (const group of COMPILED_PROVIDER_CONFIGURATION.deploymentGroups) {
-    const admission = group.operation.fidelityAdmission;
+    const admission = singleWireOperation(group).fidelityAdmission;
     const deployment = group.deploymentIds.length === 1 ? deployments.get(group.deploymentIds[0]!) : undefined;
     if (
       group.enabled && group.clientDialectId === 'openai.responses' && !modelGroups.has(`${group.clientDialectId} ${group.publicModelId}`)

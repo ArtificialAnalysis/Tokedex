@@ -86,7 +86,7 @@ async fn inline_auth_profiles_override_static_profiles_in_buffered_and_streamed_
             .find(|group| {
                 group["enabled"] == true
                     && group["clientDialectId"] == "anthropic.messages"
-                    && group["operation"]["providerDialectId"] == "anthropic.messages"
+                    && group["operations"][0]["providerDialectId"] == "anthropic.messages"
                     && group["deploymentIds"].as_array().unwrap().len() == 1
                     && catalogue
                         .deployment(group["deploymentIds"][0].as_str().unwrap())
@@ -211,7 +211,7 @@ async fn a_static_profile_never_sends_a_json_credential() {
                 .find(|group| {
                     group["enabled"] == true
                         && group["clientDialectId"] == "anthropic.messages"
-                        && group["operation"]["providerDialectId"] == "anthropic.messages"
+                        && group["operations"][0]["providerDialectId"] == "anthropic.messages"
                         && group["deploymentIds"].as_array().unwrap().len() == 1
                         && catalogue
                             .deployment(group["deploymentIds"][0].as_str().unwrap())

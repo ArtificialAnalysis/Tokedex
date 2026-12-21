@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { parsePublicToolCallId } from '@tokedex/engine';
 import type { CompiledDeploymentGroup, CompiledProviderConfiguration } from '@tokedex/provider-configuration';
@@ -21,9 +22,10 @@ export type PublicRichCustodyHandleV2 = (id: string) => boolean;
  * custody rule: only the sealed cross-native Chat/Messages Google operation with the
  * function-roundtrip and opaque-signed-tool-continuation behavior bindings.
  */
-export function documentedPublicToolCustodyV2(operation: CompiledDeploymentGroup['operation']): boolean {
+export function documentedPublicToolCustodyV2(group: CompiledDeploymentGroup): boolean {
+  const operation = singleWireOperation(group);
   const behaviors = new Set(operation.effectiveBehaviorBindings.map((binding) => binding.behaviorContractId));
-  return (operation.clientDialectId === 'openai.chat-completions' || operation.clientDialectId === 'anthropic.messages')
+  return (group.clientDialectId === 'openai.chat-completions' || group.clientDialectId === 'anthropic.messages')
     && operation.providerDialectId === 'google.generate-content'
     && behaviors.has('behavior.google.generate-content.function-roundtrip.v1')
     && behaviors.has('behavior.google.generate-content.opaque-signed-tool-continuation.v1');
@@ -38,7 +40,7 @@ export function documentedPublicToolCustodyV2(operation: CompiledDeploymentGroup
 export function keyedPublicToolCustodyV2(compiled: CompiledProviderConfiguration, groupId: string): PublicRichCustodyHandleV2 | undefined {
   const group = compiled.deploymentGroups.find((item) => item.groupId === groupId);
   if (group === undefined) throw new Error(`no sealed Group ${groupId}`);
-  return documentedPublicToolCustodyV2(group.operation) ? (id) => parsePublicToolCallId(id) !== undefined : undefined;
+  return documentedPublicToolCustodyV2(group) ? (id) => parsePublicToolCallId(id) !== undefined : undefined;
 }
 
 /** A custody gateway must name each call by its own handle; any other gateway must return the provider's id. */

@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { declareFixtureUpstreams } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { testStaticAuthentication } from './compiled-authentication.fixtures.js';
 import assert from 'node:assert/strict';
@@ -297,7 +298,7 @@ it('refuses a model relabel that would widen named fallback membership while ret
   const honest = read();
   const adaptive = deployment(honest, ADAPTIVE_OWNER);
   const fallback = honest.deploymentGroups.find((group) => group.clientDialectId === 'anthropic.messages'
-    && group.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.anthropic.messages.named-fallback.v1'))!;
+    && singleWireOperation(group).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.anthropic.messages.named-fallback.v1'))!;
   assert.ok(fallback);
   let credentials = 0, transports = 0;
   const engine = new CompiledGroupEngine(honest, {

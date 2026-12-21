@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createServer } from "node:http";
@@ -125,7 +126,7 @@ test("a reasoning tool turn avoids forcing the call only when every member would
   for (const member of authority.deployments) {
     assert.equal(reasoningToolChoice(route()), "required");
     const op = member.operations!.find(
-      (o) => o.operationId === group.operation.operationId,
+      (o) => o.operationId === singleWireOperation(group).operationId,
     )!;
     op.fidelityAdmission = {
       degradationDecisions: [
@@ -295,10 +296,11 @@ function observedToolAuthority() {
       (binding) => binding.behaviorContractId === control.behaviorContractId,
     )!;
   for (const operation of [
-    group.operation,
+    singleWireOperation(group),
     ...authority.deployments.map((deployment) =>
       deployment.operations!.find(
-        (operation) => operation.operationId === group.operation.operationId,
+        (operation) =>
+          operation.operationId === singleWireOperation(group).operationId,
       )!,
     ),
   ]) {
@@ -330,9 +332,10 @@ function observedToolAuthority() {
       },
     ),
   };
-  group.operation.effectiveBehaviorBindings!.push(binding);
+  singleWireOperation(group).effectiveBehaviorBindings!.push(binding);
   authority.deployments[0]!.operations!.find(
-    (operation) => operation.operationId === group.operation.operationId,
+    (operation) =>
+      operation.operationId === singleWireOperation(group).operationId,
   )!.effectiveBehaviorBindings.push(binding);
   return { authority, group, binding };
 }
@@ -347,8 +350,10 @@ test("asymmetric public/member observations preserve unknown and refuse unadmitt
       effort: "high",
     });
   const unknown = structuredClone(authority);
-  unknown.deploymentGroups[0]!.operation.effectiveBehaviorBindings =
-    unknown.deploymentGroups[0]!.operation.effectiveBehaviorBindings!.filter(
+  singleWireOperation(unknown.deploymentGroups[0]!).effectiveBehaviorBindings =
+    singleWireOperation(
+      unknown.deploymentGroups[0]!,
+    ).effectiveBehaviorBindings!.filter(
       (entry) =>
         entry.behaviorContractId !== CHAT_REASONING_OUTPUT.behaviorContractId,
     );
@@ -362,10 +367,11 @@ test("asymmetric public/member observations preserve unknown and refuse unadmitt
   );
   // Public and every selectable member must independently admit the witness.
   for (const target of [
-    group.operation,
+    singleWireOperation(group),
     ...authority.deployments.map((deployment) =>
       deployment.operations!.find(
-        (operation) => operation.operationId === group.operation.operationId,
+        (operation) =>
+          operation.operationId === singleWireOperation(group).operationId,
       )!,
     ),
   ]) {
@@ -429,7 +435,8 @@ test("asymmetric public/member observations preserve unknown and refuse unadmitt
       parameter.parameterId === "observation.tool-call.omitted.output",
   );
   authority.deployments[1]!.operations!.find(
-    (operation) => operation.operationId === group.operation.operationId,
+    (operation) =>
+      operation.operationId === singleWireOperation(group).operationId,
   )!.effectiveBehaviorBindings.push(binding);
   const cells = buildReasoningToolCells(authority, [group.publicModelId]);
   assert.equal(cells.length, 2);
@@ -740,7 +747,9 @@ async function assertSelectedToolContinuation(
       (entry) => entry.behaviorContractId === requiredId,
     ),
   );
-  group.operation.effectiveBehaviorBindings.push(structuredClone(required));
+  singleWireOperation(group).effectiveBehaviorBindings.push(
+    structuredClone(required),
+  );
   group.capabilities.push("tools.required-choice");
   group.capabilities.sort();
   // The unknown host ranks first for a fresh none request, but cannot serve required.
@@ -1102,12 +1111,13 @@ test("reasoning tool eligibility pairs each member's native replay convention an
     .find(
       (binding) => binding.behaviorContractId === control.behaviorContractId,
     )!;
-  authority.deploymentGroups[0]!.operation.effectiveBehaviorBindings!.push(
-    structuredClone(binding),
-  );
+  singleWireOperation(
+    authority.deploymentGroups[0]!,
+  ).effectiveBehaviorBindings!.push(structuredClone(binding));
   for (const deployment of authority.deployments) {
     const operation = deployment.operations!.find(
-      (operation) => operation.operationId === shared.operation.operationId,
+      (operation) =>
+        operation.operationId === singleWireOperation(shared).operationId,
     )!;
     if (
       !operation.effectiveBehaviorBindings.some(
@@ -1160,10 +1170,10 @@ test("reasoning tool eligibility pairs each member's native replay convention an
     );
     const operation =
       from === "public"
-        ? candidate.deploymentGroups[0]!.operation
+        ? singleWireOperation(candidate.deploymentGroups[0]!)
         : candidate.deployments[from === "first" ? 0 : 1]!.operations!.find(
             (operation) =>
-              operation.operationId === shared.operation.operationId,
+              operation.operationId === singleWireOperation(shared).operationId,
           )!;
     operation.effectiveBehaviorBindings =
       operation.effectiveBehaviorBindings!.filter(
@@ -1189,7 +1199,7 @@ test("reasoning tool eligibility pairs each member's native replay convention an
       candidate.deploymentGroups[0]!.clientDialectId = "openai.responses";
     },
     (candidate) => {
-      candidate.deploymentGroups[0]!.operation.providerDialectId =
+      singleWireOperation(candidate.deploymentGroups[0]!).providerDialectId =
         "openai.responses";
     },
     (candidate) => {
@@ -1291,7 +1301,10 @@ test("reasoning tool eligibility pairs each member's native replay convention an
   );
   const loss = structuredClone(authority);
   const group = loss.deploymentGroups[0]!;
-  group.operation.fidelityAdmission!.requestModes = ["strict", "best_effort"];
+  singleWireOperation(group).fidelityAdmission!.requestModes = [
+    "strict",
+    "best_effort",
+  ];
   const domain = structuredClone(
     loss.parameterDomainDefinitions!.find(
       (domain) =>
@@ -1303,10 +1316,11 @@ test("reasoning tool eligibility pairs each member's native replay convention an
   domain.domain = { kind: "enum", values: ["LOSS_REQUIRED"] };
   loss.parameterDomainDefinitions!.push(domain);
   const operations = [
-    group.operation,
+    singleWireOperation(group),
     ...loss.deployments.map((deployment) =>
       deployment.operations!.find(
-        (operation) => operation.operationId === group.operation.operationId,
+        (operation) =>
+          operation.operationId === singleWireOperation(group).operationId,
       )!,
     ),
   ];
@@ -1328,7 +1342,9 @@ test("reasoning tool eligibility pairs each member's native replay convention an
       reportCode: "provider.degradation.tools.required_choice_unhonoured",
     },
   };
-  group.operation.fidelityAdmission!.degradationDecisions = [decision];
+  singleWireOperation(group).fidelityAdmission!.degradationDecisions = [
+    decision,
+  ];
   assert.deepEqual(buildReasoningToolCells(loss, ["synthetic/replay"]), []);
   for (const operation of operations)
     operation.reviewedDegradationApprovals = [structuredClone(decision)];
@@ -1359,9 +1375,12 @@ test("reasoning tool eligibility pairs each member's native replay convention an
   assert.deepEqual(buildReasoningToolCells(loss, ["synthetic/replay"]), []);
   for (const operation of members)
     operation.reviewedDegradationApprovals = [structuredClone(decision)];
-  group.operation.fidelityAdmission!.requestModes = ["strict"];
+  singleWireOperation(group).fidelityAdmission!.requestModes = ["strict"];
   assert.deepEqual(buildReasoningToolCells(loss, ["synthetic/replay"]), []);
-  group.operation.fidelityAdmission!.requestModes = ["strict", "best_effort"];
+  singleWireOperation(group).fidelityAdmission!.requestModes = [
+    "strict",
+    "best_effort",
+  ];
   decision.action = "omit";
   assert.deepEqual(buildReasoningToolCells(loss, ["synthetic/replay"]), []);
 });

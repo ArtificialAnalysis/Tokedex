@@ -7,6 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Literal, TypeVar
 
+from tokedex.catalogue import single_wire_operation
 from tokedex.core.ir import FidelityError, FidelityIssue
 from tokedex.engine.errors import GatewayError
 from tokedex.engine.reasoning_admission import accepts_disabled_thinking
@@ -250,14 +251,14 @@ def accepted_efforts(
         ]
         return sets[0].intersection(*sets[1:]) if sets else set()
 
-    ceiling = values(group["operation"])
+    ceiling = values(single_wire_operation(group))
     supported: set[str] = set()
     for key in ids if ids is not None else group["deploymentIds"]:
         operation = next(
             (
                 operation
                 for operation in deployments[key]["operations"]
-                if operation["operationId"] == group["operation"]["operationId"]
+                if operation["operationId"] == single_wire_operation(group)["operationId"]
             ),
             Json(),
         )
@@ -366,7 +367,7 @@ def rank(
         if (
             native_default is not None
             and requested.kind not in {"effort", "disabled"}
-            and group["operation"]["providerDialectId"] == "anthropic.messages"
+            and single_wire_operation(group)["providerDialectId"] == "anthropic.messages"
         ):
             return Basis("default", native_default)
         return (
@@ -433,7 +434,8 @@ def rank(
                 for group in off:
                     if (
                         native_default
-                        and group["operation"]["providerDialectId"] == "anthropic.messages"
+                        and single_wire_operation(group)["providerDialectId"]
+                        == "anthropic.messages"
                     ):
                         continue
                     ids: list[str] = []

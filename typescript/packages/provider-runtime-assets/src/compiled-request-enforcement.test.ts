@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createEngine } from '@tokedex/engine';
@@ -149,12 +150,12 @@ for (const lane of instructionLanes) test(`compiled raw carrier enforcement: ${l
   const imageContracts = new Set(['behavior.chat.image-input.v1', 'behavior.responses.image-input.v1']);
   for (const deployment of fixture.deployments) for (const operation of deployment.operations) operation.effectiveBehaviorBindings = operation.effectiveBehaviorBindings.filter((binding) => !imageContracts.has(binding.behaviorContractId));
   for (const group of fixture.deploymentGroups) {
-    group.operation.effectiveBehaviorBindings = group.operation.effectiveBehaviorBindings.filter((binding) => !imageContracts.has(binding.behaviorContractId));
+    singleWireOperation(group).effectiveBehaviorBindings = singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => !imageContracts.has(binding.behaviorContractId));
     group.capabilities = group.capabilities.filter((capability) => capability !== 'input.image');
   }
   const { revision: _revision, contentDigest: _digest, ...body } = fixture;
   const sealed = validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', body));
-  const requestModes: readonly string[] = sealed.deploymentGroups.find((group) => group.groupId === view.group.groupId)!.operation.fidelityAdmission.requestModes;
+  const requestModes: readonly string[] = singleWireOperation(sealed.deploymentGroups.find((group) => group.groupId === view.group.groupId)!).fidelityAdmission.requestModes;
   const alternative: JsonValue = lane.provider === 'google'
     ? { parts: [{ fileData: { mimeType: 'image/png', fileUri: 'https://offline.invalid/image.png' } }] }
     : lane.provider === 'anthropic' ? [{ type: 'image', source: { type: 'url', url: 'https://offline.invalid/image.png' } }]

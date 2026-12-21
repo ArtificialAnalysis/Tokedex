@@ -78,7 +78,8 @@ const REPLIES: Readonly<Record<Protocol, (model: unknown) => unknown>> = {
     usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 2, totalTokenCount: 5 } }),
 };
 
-function gateway(provider: string, protocol: Protocol = 'openai.chat-completions', secondary?: { readonly provider: string; readonly protocol: Protocol }, pool = false, messagesLimit?: number) {
+function gateway(provider: string, protocol: Protocol = 'openai.chat-completions', secondary?: { readonly provider: string; readonly protocol: Protocol }, pool = false, messagesLimit?: number,
+  ready: (providerId: string) => boolean = () => true) {
   const sent: { readonly url: string; readonly body: Record<string, unknown>; readonly authorization: string | null; readonly headers: Headers }[] = [];
   const unavailable = new Set<string>();
   const reviewedFetch = (async (request: RequestInfo | URL, init?: RequestInit) => {
@@ -102,7 +103,7 @@ function gateway(provider: string, protocol: Protocol = 'openai.chat-completions
   };
   const providerKeys: CompiledAuthenticationResolver = {
     resolve: ({ deployment }) => authorize(deployment.providerId, 'provider-key'),
-    isReady: () => true,
+    isReady: ({ deployment }) => ready(deployment.providerId),
     ...(pool ? { candidates: ({ deployment }) => ({
       strategy: 'fill-first' as const, pooled: deployment.providerId === provider,
       candidates: (deployment.providerId === provider ? ['primary-key', 'backup-key'] : ['provider-key']).map((key) => ({
@@ -237,6 +238,39 @@ test('a pin on a provider-hosted custom model is served when it names the provid
     const refused = await app.request(chat('master', { 'x-tokedex-provider': elsewhere }));
     assert.equal(refused.status, 422, await refused.clone().text());
     assert.equal(sent.length, 1);
+  } finally {
+    await operator.close();
+  }
+});
+
+test('a pinned token count recommends a Messages provider that counts without an output limit, which only execution needs', async () => {
+  const deployments = getInstalledRuntime().compiled.deployments;
+  const primary = chatHost();
+  // The backup answers on Messages and declares no output maximum, so only execution needs a limit on the request.
+  const backup = [...new Set(deployments.map((deployment) => deployment.providerId))].sort()
+    .find((providerId) => {
+      if (providerId === primary || !providerHostedProtocols(deployments, providerId).includes('anthropic.messages')) return false;
+      const template = providerHostedTemplate(deployments, providerId, 'anthropic.messages').deployment;
+      return template.slots === undefined && template.nativeTransport === undefined;
+    });
+  assert.ok(backup !== undefined);
+  // The pinned provider hosts the model but has no key here.
+  const { app, operator, sent, unrestricted: token } = gateway(primary, 'openai.chat-completions', { provider: backup, protocol: 'anthropic.messages' }, false, undefined,
+    (providerId) => providerId !== primary);
+  try {
+    const countRequest = messages(token, { max_tokens: undefined }, { 'x-tokedex-provider': primary });
+    const counted = await app.request('/v1/messages/count_tokens', { method: 'POST', headers: countRequest.headers, body: await countRequest.text() });
+    assert.equal(counted.status, 422, await counted.clone().text());
+    const countRefusal = await counted.text();
+    assert.ok(countRefusal.includes(`Providers that can serve it here: ${backup}.`), countRefusal);
+    assert.doesNotMatch(countRefusal, /output limit/u);
+    // Execution does need the limit, so the same pin on a create recommends nothing and says why.
+    const created = await app.request(messages(token, { max_tokens: undefined }, { 'x-tokedex-provider': primary }));
+    assert.equal(created.status, 422, await created.clone().text());
+    const createRefusal = await created.text();
+    assert.ok(createRefusal.includes('Providers that can serve it here: none.'), createRefusal);
+    assert.match(createRefusal, /output limit/u);
+    assert.equal(sent.length, 0);
   } finally {
     await operator.close();
   }

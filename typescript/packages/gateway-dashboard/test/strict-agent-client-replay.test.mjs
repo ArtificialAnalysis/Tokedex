@@ -35,7 +35,7 @@ function replayInventory(agent, profiles, { capabilities = [], projections = [] 
   const groups = Object.keys(profiles).map(api => ({
     router: { modelGroupId: 'router' }, dialect: CLIENT_DIALECTS[api], levels: [],
     group: { groupId: api, publicModelId: 'fixture/only', deploymentIds: ['only'], capabilities,
-      operation: { providerDialectId: CLIENT_DIALECTS[api], fidelityAdmission: { degradationDecisions: projections } } },
+      operations: [{ providerDialectId: CLIENT_DIALECTS[api], fidelityAdmission: { degradationDecisions: projections } }] },
   }));
   const clientProfiles = Object.fromEntries(groups.map(({ group, dialect }) => [dialect, {
     providerDialectIds: [dialect], reasoningEfforts: profiles[group.groupId], reasoningModes: [],
@@ -64,7 +64,7 @@ test('a Group controls replay offers only the efforts every member admits at the
   const profile = { providerDialectIds: [dialect], reasoningModes: [], fidelityModes: ['best_effort'], toolNamespaceModes: ['best_effort'],
     supportsScopedChatCaching: true, functionTools: true };
   const group = { groupId: 'chat', publicModelId: 'fixture/only', deploymentIds: ['only', 'other'], capabilities: [],
-    operation: { providerDialectId: dialect, fidelityAdmission: { degradationDecisions: [] } } };
+    operations: [{ providerDialectId: dialect, fidelityAdmission: { degradationDecisions: [] } }] };
   const row = { id: 'fixture/router', kind: 'model-group', clientDialects: [dialect], clientProfiles: { [dialect]: { ...profile, reasoningEfforts: ['max'] } } };
   // One member admits medium and both admit high; the router ranks both.
   const declared = new Map([['chat', { ...profile, reasoningEfforts: ['medium', 'high'], sharedReasoningEfforts: ['high'] }]]);
@@ -80,7 +80,7 @@ test('a Group controls replay narrows the efforts the members not fixed at max s
   const profile = { providerDialectIds: [dialect], reasoningModes: [], fidelityModes: ['best_effort'], toolNamespaceModes: ['best_effort'],
     functionTools: true };
   const group = { groupId: 'messages', publicModelId: 'fixture/only', deploymentIds: ['only', 'fixed'], capabilities: [],
-    operation: { providerDialectId: dialect, fidelityAdmission: { degradationDecisions: [] } } };
+    operations: [{ providerDialectId: dialect, fidelityAdmission: { degradationDecisions: [] } }] };
   const row = { id: 'fixture/router', kind: 'model-group', clientDialects: [dialect], clientProfiles: { [dialect]: { ...profile, reasoningEfforts: ['minimal'] } } };
   // A member fixed at max narrows the shared efforts to max; the router ranks only low and max.
   const declared = new Map([['messages', { ...profile, reasoningEfforts: ['low', 'high', 'max'], sharedReasoningEfforts: ['max'], setupReasoningEfforts: ['low', 'high', 'max'] }]]);

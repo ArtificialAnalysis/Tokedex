@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import type { CompiledOperationContract, JsonValue } from '@tokedex/provider-configuration';
 import type { CatalogueRuntime } from '@tokedex/provider-configuration/catalogue-file';
 import { compiledGroupDefaultEffortRequest, compiledRequestBehaviorBindings, compiledRequestDecisionRelevant } from '@tokedex/engine';
@@ -40,8 +41,10 @@ const DEPLOYMENT_KEYING = {
 } as const satisfies Record<keyof Deployment, Keying>;
 const GROUP_KEYING = {
   addressable: 'keyed', canonicalModelId: 'keyed', capabilities: 'keyed', clientDialectId: 'keyed', deploymentIds: 'keyed', enabled: 'keyed',
-  groupId: 'keyed', operation: 'keyed', projectionContract: 'keyed', publicModelId: 'keyed', routing: 'keyed', totalNativeAttemptCeiling: 'keyed',
+  groupId: 'keyed', projectionContract: 'keyed', publicModelId: 'keyed', routing: 'keyed', totalNativeAttemptCeiling: 'keyed',
   discovery: 'unkeyed',
+  // Keyed as the one operation they compose, below.
+  operations: 'unkeyed', continuationPolicyId: 'unkeyed', defaultReasoningEffort: 'unkeyed', alwaysSendDefaultReasoningEffort: 'unkeyed', defaultReasoningSummary: 'unkeyed',
   // Retries and fallback act only after a failed attempt, and the proof route
   // pins one member, with one attempt on a first turn.
   routingStrategy: 'unkeyed',
@@ -83,7 +86,7 @@ function cellRequest(operation: Operation, kind: string, parameters: Parameters,
   }
 }
 
-function selection(obligations: Obligations, operation: Operation, kind: string, parameters: Parameters, fidelity?: CellFidelity, projection?: Group['operation']) {
+function selection(obligations: Obligations, operation: Operation, kind: string, parameters: Parameters, fidelity?: CellFidelity, projection?: Group) {
   let ids = obligations.cellBindings(operation, kind);
   if (!ids) throw new Error('No maintained dependency selection');
   // Decode the writer's actual native body, including the distinction between
@@ -95,7 +98,8 @@ function selection(obligations: Obligations, operation: Operation, kind: string,
     ids = new Set(compiledRequestBehaviorBindings(request, operation, obligations.contracts).map((entry) => entry.behaviorContractId));
     for (const id of ids) obligations.contracts.get(id)?.requiredBehaviorContractIds.forEach((id) => ids!.add(id));
   }
-  const relevant = (decision: Operation['fidelityAdmission']['degradationDecisions'][number]) => !request || compiledRequestDecisionRelevant(request, decision, operation, projection);
+  const projected = projection ? singleWireOperation(projection) : undefined;
+  const relevant = (decision: Operation['fidelityAdmission']['degradationDecisions'][number]) => !request || compiledRequestDecisionRelevant(request, decision, operation, projected);
   const approvals = (operation.reviewedDegradationApprovals ?? []).filter(relevant);
   return {
     bindings: (entries: Operation['effectiveBehaviorBindings']) => entries.filter((entry) => ids.has(entry.behaviorContractId)),
@@ -140,11 +144,31 @@ function scopedAdapter(adapter: Adapter, operation: Operation, scope: Selection)
   };
 }
 
+/**
+ * A Group keyed as the one operation its slice and Group-level fields compose,
+ * so a key moves with what the Group serves, not with how it is stored. Its
+ * members are keyed once, on the Group.
+ */
+export function composedGroup(group: Group) {
+  const { operations: _slices, continuationPolicyId, defaultReasoningEffort, alwaysSendDefaultReasoningEffort, defaultReasoningSummary, ...rest } = group;
+  const wire = singleWireOperation(group);
+  return {
+    ...rest,
+    operation: {
+      ...wire, clientDialectId: group.clientDialectId, continuationPolicyId,
+      ...(defaultReasoningEffort === undefined ? {} : { defaultReasoningEffort }),
+      ...(alwaysSendDefaultReasoningEffort === undefined ? {} : { alwaysSendDefaultReasoningEffort }),
+      ...(defaultReasoningSummary === undefined ? {} : { defaultReasoningSummary }),
+    },
+  };
+}
+
 function scopedGroup(proof: Group, scope: Selection, fidelity: Mode) {
+  const { operation } = composedGroup(proof);
   return {
     ...keyed(proof, GROUP_KEYING), routing: keyed(proof.routing, ROUTING_KEYING),
     capabilities: proof.capabilities.filter((id) => scope.capabilities.has(id)),
-    operation: scopedOperation(proof.operation, scope, fidelity),
+    operation: scopedOperation(operation, scope, fidelity),
     projectionContract: {
       ...proof.projectionContract, behaviorCeiling: scope.bindings(proof.projectionContract.behaviorCeiling),
       fidelityCeiling: {
@@ -174,13 +198,14 @@ function captureAuthority(runtime: CatalogueRuntime, obligations: Obligations, t
   const proof = original ? memberProofRoute(runtime, target.id, target.dialect, original.groupId) : undefined;
   // Admission intersects exact binding identities with the proof Group, but
   // implicit effort pinning still reads the member's own fidelity decisions.
-  const selectedOperation = { ...operation, effectiveBehaviorBindings: proof?.operation.effectiveBehaviorBindings ?? operation.effectiveBehaviorBindings };
-  const scope = selection(obligations, selectedOperation, kind, parameters, fidelity, proof?.operation);
+  const proofOperation = proof ? singleWireOperation(proof) : undefined;
+  const selectedOperation = { ...operation, effectiveBehaviorBindings: proofOperation?.effectiveBehaviorBindings ?? operation.effectiveBehaviorBindings };
+  const scope = selection(obligations, selectedOperation, kind, parameters, fidelity, proof);
   // Basic requests omit the header, so they are served under the default mode,
   // not a mode they did not request. With no degradation relevant to the
   // request, every mode serves it alike and the mode stays out of the key.
-  const decisions = [operation, proof?.operation].flatMap((entry) => entry ? [...entry.fidelityAdmission.degradationDecisions, ...entry.reviewedDegradationApprovals ?? []] : []);
-  const mode = fidelity ?? (decisions.some(scope.relevant) ? { fidelity: (proof?.operation ?? operation).fidelityAdmission.defaultMode } : null);
+  const decisions = [operation, proofOperation].flatMap((entry) => entry ? [...entry.fidelityAdmission.degradationDecisions, ...entry.reviewedDegradationApprovals ?? []] : []);
+  const mode = fidelity ?? (decisions.some(scope.relevant) ? { fidelity: (proofOperation ?? operation).fidelityAdmission.defaultMode } : null);
   return {
     member: memberAuthority(runtime, target, scope, mode),
     proofRoute: proof ? scopedGroup(proof, scope, mode) : null,

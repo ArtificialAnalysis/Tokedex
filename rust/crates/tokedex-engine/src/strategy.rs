@@ -1,4 +1,5 @@
 //! Evaluation of the sealed strategy tree against independently sealed metadata.
+use crate::catalogue::single_wire_operation;
 use crate::error::{EngineError, GatewayError, GatewayErrorKind, config};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -427,6 +428,9 @@ fn accepted_efforts(
     group: &Value,
     ready: Option<&dyn Fn(&Value) -> bool>,
 ) -> Vec<String> {
+    let Ok(slice) = single_wire_operation(group) else {
+        return Vec::new();
+    };
     let ids = group["deploymentIds"]
         .as_array()
         .map(Vec::as_slice)
@@ -442,13 +446,13 @@ fn accepted_efforts(
             .cloned()
             .collect();
         if !selected.is_empty() {
-            return deployment_efforts(catalogue, group, &selected);
+            return deployment_efforts(catalogue, slice, &selected);
         }
     }
-    deployment_efforts(catalogue, group, ids)
+    deployment_efforts(catalogue, slice, ids)
 }
 
-fn deployment_efforts(catalogue: &Catalogue, group: &Value, ids: &[Value]) -> Vec<String> {
+fn deployment_efforts(catalogue: &Catalogue, slice: &Value, ids: &[Value]) -> Vec<String> {
     let registry = &catalogue.registries()["behaviorContract"];
     let values = |operation: &Value| {
         let bindings = operation["effectiveBehaviorBindings"]
@@ -456,7 +460,7 @@ fn deployment_efforts(catalogue: &Catalogue, group: &Value, ids: &[Value]) -> Ve
             .map_or(&[][..], Vec::as_slice);
         crate::reasoning_admission::effort_domain(registry, bindings)
     };
-    let mut ceiling = values(&group["operation"]);
+    let mut ceiling = values(slice);
     let mut supported = BTreeSet::new();
     for id in ids.iter().filter_map(Value::as_str) {
         let member = catalogue
@@ -465,7 +469,7 @@ fn deployment_efforts(catalogue: &Catalogue, group: &Value, ids: &[Value]) -> Ve
             .and_then(|operations| {
                 operations
                     .iter()
-                    .find(|operation| operation["operationId"] == group["operation"]["operationId"])
+                    .find(|operation| operation["operationId"] == slice["operationId"])
             })
             .map(values)
             .unwrap_or_default();
@@ -705,9 +709,10 @@ fn only_ready_off(
         &|_| Basis::Disabled,
     )?;
     off.retain_mut(|entry| {
-        if native_default.is_some()
-            && entry.group["operation"]["providerDialectId"] == "anthropic.messages"
-        {
+        let Ok(slice) = single_wire_operation(&entry.group) else {
+            return false;
+        };
+        if native_default.is_some() && slice["providerDialectId"] == "anthropic.messages" {
             return false;
         }
         let ids: Vec<_> = entry.group["deploymentIds"]
@@ -716,7 +721,7 @@ fn only_ready_off(
             .flatten()
             .filter(|id| {
                 ready_id(id)
-                    && deployment_efforts(catalogue, &entry.group, std::slice::from_ref(*id))
+                    && deployment_efforts(catalogue, slice, std::slice::from_ref(*id))
                         .iter()
                         .any(|effort| effort == "none")
             })
@@ -792,7 +797,8 @@ pub(super) fn rank(
     let basis_of = |group: &Value| {
         if let Some(effort) = native_default
             && !matches!(requested_basis, Basis::Effort(_) | Basis::Disabled)
-            && group["operation"]["providerDialectId"] == "anthropic.messages"
+            && single_wire_operation(group)
+                .is_ok_and(|slice| slice["providerDialectId"] == "anthropic.messages")
         {
             return Basis::NativeDefault(effort.into());
         }
@@ -1451,9 +1457,13 @@ mod tests {
                 let accepting = ids
                     .iter()
                     .filter(|id| {
-                        deployment_efforts(catalogue, group, std::slice::from_ref(*id))
-                            .iter()
-                            .any(|effort| effort == "none")
+                        deployment_efforts(
+                            catalogue,
+                            &group["operations"][0],
+                            std::slice::from_ref(*id),
+                        )
+                        .iter()
+                        .any(|effort| effort == "none")
                     })
                     .count();
                 accepting > 0 && accepting < ids.len()
@@ -1654,7 +1664,11 @@ mod tests {
                     .unwrap()
                     .iter()
                     .filter_map(move |id| {
-                        let accepted = deployment_efforts(bundled, group, std::slice::from_ref(id));
+                        let accepted = deployment_efforts(
+                            bundled,
+                            &group["operations"][0],
+                            std::slice::from_ref(id),
+                        );
                         efforts
                             .iter()
                             .all(|effort| accepted.iter().any(|value| value == effort))

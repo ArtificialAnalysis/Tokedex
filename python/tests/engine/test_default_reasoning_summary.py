@@ -20,7 +20,7 @@ from tests.engine.support import (
     on_responses,
 )
 
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 
 Json = dict[str, Any]
 SUMMARY = "behavior.openai.responses.reasoning-summary.v1"
@@ -62,9 +62,9 @@ def install(monkeypatch: pytest.MonkeyPatch) -> None:
     for model in (ADMITTING, SILENT):
         group = next(row for row in document["deploymentGroups"] if row["groupId"] == model)
         member = next(row for row in document["deployments"] if row["deploymentId"] == model)
-        group["operation"] = on_responses(group["operation"])
-        group["operation"]["defaultReasoningSummary"] = "detailed"
-        group["operation"]["effectiveBehaviorBindings"].append(
+        group["operations"] = [on_responses(single_wire_operation(group))]
+        group["defaultReasoningSummary"] = "detailed"
+        single_wire_operation(group)["effectiveBehaviorBindings"].append(
             summary_binding("domain.fixture.summary.ceiling.v1")
         )
         operation = on_responses(member["operations"][0])

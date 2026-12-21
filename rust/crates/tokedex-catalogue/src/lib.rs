@@ -322,7 +322,15 @@ impl Catalogue {
             if !groups.insert(string(group, "groupId")?) {
                 return Err(fail("duplicate group id"));
             }
-            for id in list(group, "deploymentIds")? {
+            let members = list(group, "deploymentIds")?;
+            if members.is_empty() {
+                return Err(fail("group without members"));
+            }
+            let mut seen = BTreeSet::new();
+            for id in members {
+                if !seen.insert(id.as_str()) {
+                    return Err(fail("duplicate group member"));
+                }
                 if !id.as_str().is_some_and(|id| ids.contains(id)) {
                     return Err(fail("group references missing deployment"));
                 }
@@ -520,19 +528,22 @@ fn hydrate_operation(
     Ok(hydrated)
 }
 
-/// A Group's decisions and approvals are the union of its members', so each
-/// reference resolves against the members that declare it. Where they differ
-/// only in default eligibility, the eligible one is the Group's, as the
-/// compiler merges them.
+/// A wire slice's decisions and approvals are the union of its members', so
+/// each reference resolves against the members that declare it. Where they
+/// differ only in default eligibility, the eligible one is the slice's, as
+/// the compiler merges them.
 fn hydrate_group_operation(
     operation: &Value,
-    group: &Value,
-    first: &Value,
+    member_ids: &[Value],
     deployments: &[Value],
     registries: &Value,
 ) -> Result<Value, CatalogueError> {
     let operation_id = string(operation, "operationId")?;
-    let members: Vec<&Value> = list(group, "deploymentIds")?
+    let first = member_ids
+        .first()
+        .and_then(|id| deployments.iter().find(|d| d["deploymentId"] == *id))
+        .ok_or_else(|| fail("unknown wire slice member"))?;
+    let members: Vec<&Value> = member_ids
         .iter()
         .filter_map(|id| deployments.iter().find(|d| d["deploymentId"] == *id))
         .filter_map(|deployment| {
@@ -719,21 +730,19 @@ pub fn hydrate_compiled(encoded: &Value, registries: &Value) -> Result<Value, Ca
         .iter()
         .map(|group| {
             let mut hydrated = group.clone();
-            let deployment_id = list(group, "deploymentIds")?
-                .first()
-                .and_then(Value::as_str)
-                .ok_or_else(|| fail("empty group"))?;
-            let deployment = deployments
-                .iter()
-                .find(|d| d["deploymentId"] == deployment_id)
-                .ok_or_else(|| fail("unknown group member"))?;
-            hydrated["operation"] = hydrate_group_operation(
-                &group["operation"],
-                group,
-                deployment,
+            let slices = list(group, "operations")?;
+            let [slice] = slices.as_slice() else {
+                return Err(fail("group must have exactly one wire slice"));
+            };
+            if slice.get("deploymentIds").is_some() {
+                return Err(fail("expected a wire slice without deploymentIds"));
+            }
+            hydrated["operations"] = Value::Array(vec![hydrate_group_operation(
+                slice,
+                list(group, "deploymentIds")?,
                 &deployments,
                 registries,
-            )?;
+            )?]);
             for (reference_key, output, registry, rows, id_key, version_key) in [
                 (
                     "projectionContractRef",

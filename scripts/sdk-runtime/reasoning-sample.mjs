@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { sealArtifact } from '../../typescript/packages/provider-configuration/dist/index.js';
@@ -78,8 +79,8 @@ export async function reasoningSample() {
   const installed = structuredClone(getCompiledProviderConfiguration());
   const responses = installed.deploymentGroups.find(group => group.enabled && group.addressable !== false
     && group.deploymentIds.length === 1
-    && group.operation.continuationDomainId === 'openai.responses.conversation' && group.clientDialectId === 'openai.responses'
-    && group.operation.fidelityAdmission.degradationDecisions.some(rule => rule.degradationId === 'drop-foreign-reasoning-replay'));
+    && singleWireOperation(group).continuationDomainId === 'openai.responses.conversation' && group.clientDialectId === 'openai.responses'
+    && singleWireOperation(group).fidelityAdmission.degradationDecisions.some(rule => rule.degradationId === 'drop-foreign-reasoning-replay'));
   assert.ok(responses, 'installed drop-declaring Responses continuation domain');
   responses.publicModelId = 'fixture-foreign-responses';
   const deployment = installed.deployments.find(row => row.deploymentId === responses.deploymentIds[0]);
@@ -124,11 +125,11 @@ export async function reasoningSample() {
     reasoningReplay.push({ domain, state, item, carrier });
   }
   for (const target of [chat, google, targets.find(target => target.dialect === 'xai.responses'), responsesTarget]) {
-    assert.ok(target.group.operation.fidelityAdmission.degradationDecisions.some(rule => rule.degradationId === 'drop-foreign-reasoning-replay'));
+    assert.ok(singleWireOperation(target.group).fidelityAdmission.degradationDecisions.some(rule => rule.degradationId === 'drop-foreign-reasoning-replay'));
     for (const { domain, state, item, carrier } of reasoningReplay) {
-      if (domain === target.group.operation.continuationDomainId) continue;
+      if (domain === singleWireOperation(target.group).continuationDomainId) continue;
       for (const policy of ['strict', 'best_effort']) cells.push({
-        id: `foreign-domain/${target.dialect}/${state.type}/${policy}`, block: 'foreign-domain', profile: target.group.operation.continuationDomainId,
+        id: `foreign-domain/${target.dialect}/${state.type}/${policy}`, block: 'foreign-domain', profile: singleWireOperation(target.group).continuationDomainId,
         replayKind: state.type, carrier, target: target.dialect, policy, operation: 'responses.create', forbidden: ['SIG-FOREIGN-DOMAIN', 'U0lHLUZPUkVJR04tRE9NQUlO'],
         input: { model: target.model, input: [
           { type: 'message', role: 'user', content: 'Continue.' },
@@ -175,8 +176,8 @@ export async function reasoningSample() {
         if (contract.requiredBehaviorContractIds.some(id => removed.has(id))) removed.add(contract.behaviorContractId);
       }
     } while (previous !== removed.size);
-    group.operation.effectiveBehaviorBindings = group.operation.effectiveBehaviorBindings.filter(binding => !removed.has(binding.behaviorContractId));
-    const retained = new Set(group.operation.effectiveBehaviorBindings.map(binding => binding.behaviorContractId));
+    singleWireOperation(group).effectiveBehaviorBindings = singleWireOperation(group).effectiveBehaviorBindings.filter(binding => !removed.has(binding.behaviorContractId));
+    const retained = new Set(singleWireOperation(group).effectiveBehaviorBindings.map(binding => binding.behaviorContractId));
     const capabilities = new Set(target.authority.behaviorContractDefinitions.filter(row => retained.has(row.behaviorContractId)).map(row => row.capabilityId));
     group.capabilities = group.capabilities.filter(value => capabilities.has(value));
     const { contentDigest: _digest, ...body } = target.authority;

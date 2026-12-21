@@ -873,6 +873,33 @@ describe('canonical failover predicate', () => {
     );
   });
 
+  it("classifies a pre-commit stream error by the wire of the member that attempted it", async () => {
+    // The same rate_limit_error code is a documented rate limit only on Messages.
+    const wires: Record<string, string> = { 'chat-member': 'openai.chat-completions', 'messages-member': 'anthropic.messages' };
+    const failing = (name: string) => streaming(name, [{ responseIndex: 0, inputIndex: 0, candidateIndex: 0, event: { type: 'error' as const, sequenceNumber: 0, responseId: response('m').id, error: { code: 'rate_limit_error', message: 'provider response failed' } } }]);
+    const seen: string[] = [];
+    const classifyStreamFailure = (error: { readonly code: string }, route: { readonly deploymentId?: string }) => {
+      seen.push(route.deploymentId!);
+      return wires[route.deploymentId!] === 'anthropic.messages' && error.code === 'rate_limit_error' ? { subkind: 'RateLimit' as const, statusCode: 429, providerType: error.code } : undefined;
+    };
+    await assert.rejects(
+      (async () => {
+        for await (const _event of streamResponse(createRouter({ routes: [
+          { provider: failing('a'), model: 'ma', deploymentId: 'chat-member' },
+          { provider: failing('b'), model: 'mb', deploymentId: 'messages-member' },
+        ] }), REQUEST, { classifyStreamFailure })) {
+          assert.fail('unexpected public output');
+        }
+      })(),
+      (error: unknown) => {
+        assert.ok(error instanceof AllRoutesFailedError);
+        assert.deepEqual(error.data.attempts.map((attempt) => attempt.error.kind === 'Provider' ? [attempt.error.provider, attempt.error.subkind] : [attempt.error.kind]), [['a', 'ServerError'], ['b', 'RateLimit']]);
+        return true;
+      },
+    );
+    assert.deepEqual(seen, ['chat-member', 'messages-member']);
+  });
+
   it('makes a successful continuation lease terminal before a projection callback can throw', async () => {
     let puts = 0;
     let secondCalls = 0;

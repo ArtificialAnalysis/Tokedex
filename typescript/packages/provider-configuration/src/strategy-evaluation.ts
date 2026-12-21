@@ -87,7 +87,10 @@ export interface StrategyTreeMember {
   readonly rankingVariantId?: string | undefined;
 }
 /** A fact a member lacks reads as that fact's gap, as for a member with no facts. */
-export type StrategyTreeMemberFacts = Readonly<Partial<Record<StrategyFact, MemberRankingFact>>>;
+export type StrategyTreeMemberFacts = Readonly<Partial<Record<StrategyFact, MemberRankingFact>>> & {
+  /** The measured variant selected dynamically for this ranking, if any. */
+  readonly rankingVariantId?: string;
+};
 export interface StrategyTreeFactSources {
   readonly price?: TrustedModelMetadata;
   /** Each metric-bound fact reads the metadata that publishes the declared metric. */
@@ -141,9 +144,10 @@ type StrategyLeaf = Exclude<StrategyPredicate, { readonly and: readonly Strategy
 export type StrategyTreeExclusion =
   | { readonly modelId: string; readonly rule: string; readonly reason: 'missing-fact'; readonly fact: StrategyFact; readonly detail: StrategyTreeMemberExclusionReason }
   | { readonly modelId: string; readonly rule: string; readonly reason: 'filter'; readonly test: StrategyLeaf; readonly actual: number };
-export type StrategyTreeMemberExplanation =
+export type StrategyTreeMemberExplanation = { readonly rankingVariantId?: string } & (
   | ExplanationExclusion
-  | { readonly model: string; readonly outcome: 'ranked'; readonly position: number; readonly metrics: StrategyTreeSelectionKeys };
+  | { readonly model: string; readonly outcome: 'ranked'; readonly position: number; readonly metrics: StrategyTreeSelectionKeys }
+);
 type ExplanationExclusion<Exclusion extends StrategyTreeExclusion = StrategyTreeExclusion> = Exclusion extends StrategyTreeExclusion
   ? Omit<Exclusion, 'modelId'> & { readonly model: string; readonly outcome: 'excluded' } : never;
 export interface StrategyTreeEvaluation<Member extends StrategyTreeMember> {
@@ -287,6 +291,10 @@ export function evaluateStrategyTree<Member extends StrategyTreeMember>(
   return Object.freeze({
     ranked: Object.freeze(ranked),
     excluded: freezeOwned(excluded),
-    explanation: freezeOwned({ ...(facts.strategy === undefined ? {} : { strategy: { ...facts.strategy } }), members: members.map((member) => explanations.get(member.modelId)!) }),
+    explanation: freezeOwned({ ...(facts.strategy === undefined ? {} : { strategy: { ...facts.strategy } }), members: members.map(({ modelId }) => {
+      const entry = explanations.get(modelId)!;
+      const variant = facts.members.get(modelId)?.rankingVariantId;
+      return variant === undefined ? entry : { ...entry, rankingVariantId: variant };
+    }) }),
   });
 }

@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import {
@@ -29,21 +30,20 @@ const group = {
     groupId: 'group-a',
     clientDialectId: 'openai.chat-completions',
     publicModelId: 'gemini-3.5-flash',
-    operation: {
+    continuationPolicyId: 'canonical-history',
+    operations: [{
       operationId: 'chat.completions',
-      clientDialectId: 'openai.chat-completions',
       providerDialectId: 'google.generate-content',
       nativeOperationId: 'google.generateContent',
       replayContractId: 'google.generate-content.replay.v1',
       responseContractId: 'google.generate-content.response.v1',
       continuationDomainId: 'google.generate-content.conversation',
-      continuationPolicyId: 'canonical-history',
       effectiveBehaviorBindings: [
         { behaviorContractId: 'behavior.google.generate-content.function-roundtrip.v1', parameterBindings: [] },
         { behaviorContractId: 'behavior.google.generate-content.opaque-signed-tool-continuation.v1', parameterBindings: [] },
       ],
       fidelityAdmission: { degradationDecisions: [] },
-    },
+    }],
   },
 } as unknown as CompiledPublicGroup;
 
@@ -51,8 +51,8 @@ const signatureGroup = {
   ...group,
   group: {
     ...group.group,
-    operation: {
-      ...group.group.operation,
+    operations: [{
+      ...singleWireOperation(group.group),
       fidelityAdmission: {
         degradationDecisions: [{
           degradationId: 'substitute-expired-tool-signature',
@@ -63,7 +63,7 @@ const signatureGroup = {
           resultContract: { kind: 'reported-degradation', reportCode: 'provider.degradation.google.thought_signature_substituted' },
         }],
       },
-    },
+    }],
   },
 } as unknown as CompiledPublicGroup;
 
@@ -86,11 +86,10 @@ const messagesGroup = {
   group: {
     ...group.group,
     clientDialectId: 'anthropic.messages',
-    operation: {
-      ...group.group.operation,
-      clientDialectId: 'anthropic.messages',
+    operations: [{
+      ...singleWireOperation(group.group),
       operationId: 'messages.create',
-    },
+    }],
   },
 } as CompiledPublicGroup;
 
@@ -165,7 +164,7 @@ function options(
   input: CanonicalResponseRequest = request,
   selectedGroup: CompiledPublicGroup = group,
 ) {
-  const operation = selectedGroup.group.operation;
+  const operation = singleWireOperation(selectedGroup.group);
   return {
     group: selectedGroup,
     request: input,
@@ -175,7 +174,7 @@ function options(
     continuationNamespace: [
       'compiled', selectedGroup.configurationRevision, selectedGroup.tenantId,
       selectedGroup.group.clientDialectId,
-      selectedGroup.group.groupId, operation.continuationDomainId, operation.continuationPolicyId,
+      selectedGroup.group.groupId, operation.continuationDomainId, selectedGroup.group.continuationPolicyId,
     ].join('\u0000'),
     now: () => now,
     leaseTtlMs: 500,
@@ -602,7 +601,7 @@ test('compiled tool custody rejects unadmitted contract tuples before reserving 
     ...group,
     group: {
       ...group.group,
-      operation: { ...group.group.operation, providerDialectId: 'openai.chat-completions' },
+      operations: [{ ...singleWireOperation(group.group), providerDialectId: 'openai.chat-completions' }],
     },
   } as CompiledPublicGroup;
   assert.equal(supportsCompiledToolCustody(unadmitted), false);

@@ -62,11 +62,11 @@ fn cell() -> (Value, String, String) {
             g["enabled"] == true
                 && g["addressable"] != false
                 && g["clientDialectId"] == "openai.chat-completions"
-                && g["operation"]["providerDialectId"] == "openai.chat-completions"
-                && g["operation"]["fidelityAdmission"]["requestModes"]
+                && g["operations"][0]["providerDialectId"] == "openai.chat-completions"
+                && g["operations"][0]["fidelityAdmission"]["requestModes"]
                     .as_array()
                     .is_some_and(|modes| modes.contains(&json!("best_effort")))
-                && drops_effort(&g["operation"])
+                && drops_effort(&g["operations"][0])
         })
         .unwrap();
     let deployment = g["deploymentIds"]

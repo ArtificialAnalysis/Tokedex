@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { ANTHROPIC_FILES_API_BETA } from '@tokedex/codecs/anthropic';
 import { FidelityError } from '@tokedex/core/ir';
 import assert from 'node:assert/strict';
@@ -35,7 +36,7 @@ function servedModel(clientDialectId: string, providerId: string, providerDialec
     const served = group.deploymentIds.map((id) => deployments.get(id));
     if (served.length > 0 && served.every((deployment) => deployment !== undefined && deployment.providerId === providerId
       && deployment.credentialResolverRef.kind === 'environment' && Object.keys(deployment.slotResolverRefs ?? {}).length === 0
-      && deployment.operations.some((operation) => operation.operationId === group.operation.operationId && operation.providerDialectId === providerDialectId))) {
+      && deployment.operations.some((operation) => operation.operationId === singleWireOperation(group).operationId && operation.providerDialectId === providerDialectId))) {
       return { model: group.publicModelId, credentials: [...new Set(served.map((deployment) => deployment!.credentialResolverRef.reference))] };
     }
   }
@@ -55,7 +56,7 @@ function servedThrough(clientDialectId: string, providerDialectId: string, capab
       || group.routing.fallbackRules.length > 0 || group.routing.capabilityRoutes !== undefined) continue;
     for (const deployment of group.deploymentIds.map((id) => deployments.get(id))) {
       if (deployment === undefined || deployment.credentialResolverRef.kind !== 'environment' || Object.keys(deployment.slotResolverRefs ?? {}).length > 0) continue;
-      const operation = deployment.operations.find((candidate) => candidate.operationId === group.operation.operationId && candidate.providerDialectId === providerDialectId);
+      const operation = deployment.operations.find((candidate) => candidate.operationId === singleWireOperation(group).operationId && candidate.providerDialectId === providerDialectId);
       const reads = new Set(operation?.effectiveBehaviorBindings.map((binding) => capabilityOf.get(binding.behaviorContractId)));
       if (operation !== undefined && capabilities.every((capability) => reads.has(capability))) {
         return { model: group.publicModelId, credentials: [deployment.credentialResolverRef.reference], providerId: deployment.providerId };

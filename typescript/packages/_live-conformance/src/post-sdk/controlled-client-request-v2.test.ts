@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { fixtureCapabilityAuthority } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import assert from 'node:assert/strict';
@@ -21,9 +22,9 @@ function deferred() {
 
 function fixture(maxCalls: number) {
   const compiled = validateCompiledProviderConfiguration(testArtifact('compiled.v1.json'));
-  const group = compiled.deploymentGroups.find((item) => item.operation.clientDialectId === 'openai.responses'
+  const group = compiled.deploymentGroups.find((item) => item.clientDialectId === 'openai.responses'
     && item.deploymentIds.length === 1 && item.totalNativeAttemptCeiling === 1
-    && item.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.responses.history.v1'));
+    && singleWireOperation(item).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.responses.history.v1'));
   assert.ok(group, 'the test catalogue needs a single-deployment Responses Group with Responses history');
   const groupId = group.groupId;
   const manifest = createPostSdkCurrentConfigManifestV2({ compiled, reviewId: 'review.client-lifetime.test',

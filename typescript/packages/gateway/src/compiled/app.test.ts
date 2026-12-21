@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { declareFixtureUpstreams, fixtureCapabilityAuthority } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration, compileFixtureProviderConfiguration as compileProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import assert from 'node:assert/strict';
@@ -5197,13 +5198,13 @@ test('a shipped Messages Group whose default effort differs from its host defaul
   const hostDefault = (deploymentId: string, operationId: string) => deployments.get(deploymentId)?.operations
     .find((operation) => operation.operationId === operationId)?.hostDefaultReasoningEffort;
   const groups = original.deploymentGroups.filter((candidate) => servesCalls(candidate)
-    && candidate.clientDialectId === 'anthropic.messages' && candidate.operation.providerDialectId === 'anthropic.messages'
-    && candidate.operation.defaultReasoningEffort !== undefined)
+    && candidate.clientDialectId === 'anthropic.messages' && singleWireOperation(candidate).providerDialectId === 'anthropic.messages'
+    && candidate.defaultReasoningEffort !== undefined)
     // Other hosts may share the default or not state one, so each call is pinned to a host that differs.
     // No tenant setting is configured here, so a host that needs one can't serve.
     .flatMap((candidate) => candidate.deploymentIds.flatMap((id) => {
-      const host = hostDefault(id, candidate.operation.operationId);
-      return host !== undefined && host !== candidate.operation.defaultReasoningEffort && deployments.get(id)!.slotResolverRefs === undefined
+      const host = hostDefault(id, singleWireOperation(candidate).operationId);
+      return host !== undefined && host !== candidate.defaultReasoningEffort && deployments.get(id)!.slotResolverRefs === undefined
         ? [{ ...candidate, provider: deployments.get(id)!.providerId }] : [];
     }));
   if (groups.length === 0) throw new Error('the shipped catalogue has no same-protocol Messages Group whose default effort differs from a host\'s default');
@@ -5222,21 +5223,21 @@ test('a shipped Messages Group whose default effort differs from its host defaul
   for (const group of groups) {
     for (const policy of [undefined, 'strict', 'best_effort']) {
       const plain = await send(group, {}, policy);
-      assert.deepEqual(plain.body.output_config, { effort: group.operation.defaultReasoningEffort }, plain.label);
+      assert.deepEqual(plain.body.output_config, { effort: group.defaultReasoningEffort }, plain.label);
       assert.deepEqual(plain.degradations, [], plain.label);
       const format = { type: 'json_schema', schema: { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'], additionalProperties: false } };
       const formatted = await send(group, { output_config: { format } }, policy);
-      assert.deepEqual(formatted.body.output_config, { format, effort: group.operation.defaultReasoningEffort }, formatted.label);
+      assert.deepEqual(formatted.body.output_config, { format, effort: group.defaultReasoningEffort }, formatted.label);
       assert.deepEqual(formatted.degradations, [], formatted.label);
       const stated = await send(group, { output_config: { format, effort: 'low' } }, policy);
       assert.deepEqual(stated.body.output_config, { format, effort: 'low' }, stated.label);
       // An empty output_config names no effort either.
       const empty = await send(group, { output_config: {} }, policy);
-      assert.deepEqual(empty.body.output_config, { effort: group.operation.defaultReasoningEffort }, empty.label);
+      assert.deepEqual(empty.body.output_config, { effort: group.defaultReasoningEffort }, empty.label);
       // Native token counting is admitted as its create request is.
       for (const controls of [{}, { output_config: { format } }]) {
         const counted = await send(group, controls, policy, '/v1/messages/count_tokens');
-        assert.deepEqual(counted.body.output_config, { ...controls.output_config, effort: group.operation.defaultReasoningEffort }, counted.label);
+        assert.deepEqual(counted.body.output_config, { ...controls.output_config, effort: group.defaultReasoningEffort }, counted.label);
       }
     }
     for (const controls of [{ thinking: { type: 'enabled', budget_tokens: 1024 } }, { thinking: { type: 'adaptive' } }]) {
@@ -5328,7 +5329,7 @@ test('a shipped Messages host Group that binds redacted reasoning hands it to a 
   const group = original.deploymentGroups.find((candidate) => {
     const member = candidate.deploymentIds.length === 1 ? deployments.get(candidate.deploymentIds[0]!) : undefined;
     return servesCalls(candidate) && candidate.clientDialectId === 'openai.responses' && member !== undefined && hosts.has(member.providerApiId)
-      && candidate.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.anthropic.messages.redacted-reasoning-state.v1');
+      && singleWireOperation(candidate).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.anthropic.messages.redacted-reasoning-state.v1');
   });
   if (group === undefined) throw new Error('the shipped catalogue serves no Responses Group on a Messages host that binds redacted reasoning state');
   const member = deployments.get(group.deploymentIds[0]!)!;
@@ -5362,7 +5363,7 @@ test('a shipped Chat Group over Messages drops redacted thinking with a report u
   // Every shipped Chat projection contract lists the omission, so any Chat Group over Messages shows it,
   // except on a host that needs a tenant setting, which isn't configured here.
   const group = original.deploymentGroups.find((candidate) => servesCalls(candidate) && candidate.clientDialectId === 'openai.chat-completions'
-    && candidate.operation.providerDialectId === 'anthropic.messages' && candidate.deploymentIds.length === 1
+    && singleWireOperation(candidate).providerDialectId === 'anthropic.messages' && candidate.deploymentIds.length === 1
     && deployments.get(candidate.deploymentIds[0]!)?.slotResolverRefs === undefined);
   if (group === undefined) throw new Error('the shipped catalogue serves no single-member Chat Group over Messages');
   const model = deployments.get(group.deploymentIds[0]!)!.upstreamModelId;
@@ -7937,9 +7938,9 @@ test('Chat Groups that bind no reasoning contract still refuse reasoning_effort 
   const compiledArtifact = validateCompiledProviderConfiguration(compiledDocument());
   const capabilities = new Map(compiledArtifact.behaviorContractDefinitions.map((definition) => [definition.behaviorContractId, definition.capabilityId]));
   const unbound = compiledArtifact.deploymentGroups.filter((group) => servesOwnId(group, 'openai.chat-completions')
-    && !group.operation.effectiveBehaviorBindings.some((binding) => capabilities.get(binding.behaviorContractId)?.startsWith('reasoning.') === true));
+    && !singleWireOperation(group).effectiveBehaviorBindings.some((binding) => capabilities.get(binding.behaviorContractId)?.startsWith('reasoning.') === true));
   assert.ok(unbound.length > 0, 'the catalogue serves no Chat Group without a reasoning contract');
-  const drops = (group: (typeof unbound)[number]) => group.operation.fidelityAdmission.degradationDecisions
+  const drops = (group: (typeof unbound)[number]) => singleWireOperation(group).fidelityAdmission.degradationDecisions
     .some((decision) => decision.degradationId === 'drop-unbound-reasoning-effort');
   assert.ok(unbound.some(drops), 'the catalogue serves no Chat Group that drops an unbound effort');
   for (const group of unbound) {
@@ -8408,14 +8409,14 @@ test('public Responses custom tools are refused under strict before credentials 
       assert.equal(refused.headers.get('x-tokedex-fidelity-v1'), null);
       assert.equal(refused.headers.get('x-tokedex-fidelity-policy'), null);
       assert.deepEqual([provider.credentialFactoryAcquisitions(), provider.secretReads(), provider.calls.length], [0, 0, 0]);
-      const code = group.operation.fidelityAdmission.degradationDecisions.find((decision) => decision.degradationId === 'custom-tool-as-string-function')!.resultContract.reportCode;
+      const code = singleWireOperation(group).fidelityAdmission.degradationDecisions.find((decision) => decision.degradationId === 'custom-tool-as-string-function')!.resultContract.reportCode;
       const checkDisclosure = (response: Response) => {
         assert.equal(response.headers.get('x-tokedex-fidelity-policy'), 'best_effort');
         const report = JSON.parse(response.headers.get('x-tokedex-fidelity-v1') ?? '{}') as { degradations: { code: string }[] };
         assert.deepEqual(report.degradations.map((entry) => entry.code), [code]);
       };
       // A request naming no policy is served at the Group's best-effort default.
-      assert.equal(group.operation.fidelityAdmission.defaultMode, 'best_effort', group.groupId);
+      assert.equal(singleWireOperation(group).fidelityAdmission.defaultMode, 'best_effort', group.groupId);
       const first = await post();
       assert.equal(first.status, 200, await first.clone().text());
       checkDisclosure(first);
@@ -8439,7 +8440,7 @@ test('public Responses custom tools are refused under strict before credentials 
 test('public Chat custom projection identity includes refusing candidates without granting them custom acceptance', () => {
   const binding = compiledOpenAiChatBinding();
   const groups = productionGatewayTestAuthority().input.deploymentGroups.filter((group) => group.clientDialectId === binding.clientDialectId);
-  const roundTrips = groups.filter((group) => group.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId.includes('custom-roundtrip')));
+  const roundTrips = groups.filter((group) => singleWireOperation(group).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId.includes('custom-roundtrip')));
   assert.ok(roundTrips.length > 0 && roundTrips.length < groups.length);
   for (const group of groups) {
     assert.equal(group.projectionContract.projectionContractId, binding.projectionContractId);
@@ -8533,7 +8534,7 @@ test('Fireworks Chat Groups with the custom approximation refuse Copilot apply_p
   const fireworks = new Set(shipped.input.deployments.filter((deployment) => deployment.providerId === 'fireworks').map((deployment) => deployment.deploymentId));
   const groups = shipped.input.deploymentGroups.filter((group) => group.clientDialectId === 'openai.chat-completions'
     && group.deploymentIds.every((id) => fireworks.has(id))
-    && group.operation.fidelityAdmission.degradationDecisions.some((decision) => decision.degradationId === 'custom-tool-as-string-function'));
+    && singleWireOperation(group).fidelityAdmission.degradationDecisions.some((decision) => decision.degradationId === 'custom-tool-as-string-function'));
   const toolGroups = shipped.input.deploymentGroups.filter((group) => group.clientDialectId === 'openai.chat-completions'
     && group.deploymentIds.every((id) => fireworks.has(id)) && group.capabilities.includes('tools.function-roundtrip'));
   assert.deepEqual(groups.map((group) => group.groupId), toolGroups.map((group) => group.groupId), 'every Fireworks Chat Group with function tools serves custom tools');
@@ -9564,7 +9565,7 @@ function responsesToolContracts(): ReadonlyArray<readonly [string, ToolContracts
     if (contract === undefined) throw new Error(`no tool contract for ${group.publicModelId} on ${providerApiId}`);
     reached.add(providerApiId);
     return [group.publicModelId, contract(
-      group.operation.effectiveBehaviorBindings.some((binding) => customRoundtrip.has(binding.behaviorContractId)),
+      singleWireOperation(group).effectiveBehaviorBindings.some((binding) => customRoundtrip.has(binding.behaviorContractId)),
     )] as const;
   });
   // An arm no Group reaches can never fail, so it must not stay.
@@ -10311,8 +10312,8 @@ test('a stored Responses turn too large to keep is refused before dispatch, and 
   // Over the 1.5 MB record bound once base64, though well under the body cap.
   const file = { type: 'input_file', filename: 'scan.pdf', file_data: `data:application/pdf;base64,${'A'.repeat(1_600_000)}` };
   const groups = selectGroups(testCatalogue(), traits.onClientDialect('openai.responses'), traits.fileInput);
-  const canonical = groups.filter((view) => view.group.operation.continuationPolicyId === 'canonical-history');
-  const native = groups.filter((view) => view.group.operation.continuationPolicyId === 'preserve-provider-state');
+  const canonical = groups.filter((view) => view.group.continuationPolicyId === 'canonical-history');
+  const native = groups.filter((view) => view.group.continuationPolicyId === 'preserve-provider-state');
   assert.ok(canonical.length > 1 && native.length > 0);
   for (const stream of [false, true]) {
     for (const { group } of [...canonical, native[0]!]) {
@@ -10322,7 +10323,7 @@ test('a stored Responses turn too large to keep is refused before dispatch, and 
           method: 'POST', headers: masterHeaders,
           body: JSON.stringify({ model: group.publicModelId, stream, ...storage, input: [{ role: 'user', content: [file] }] }),
         });
-        const refused = group.operation.continuationPolicyId === 'canonical-history' && storage.store !== false;
+        const refused = group.continuationPolicyId === 'canonical-history' && storage.store !== false;
         const label = `${group.groupId}/${stream}/${JSON.stringify(storage)}: ${(await result.clone().text()).slice(0, 300)}`;
         assert.equal(result.status, refused ? 413 : 200, label);
         assert.equal(provider.calls.length, refused ? 0 : 1, label);
@@ -10480,8 +10481,8 @@ test('a Codex Responses turn on Gemini replays a historical tool signature the l
 test('only the cross-dialect Gemini Groups admit a substituted tool signature', () => {
   const compiledArtifact = validateCompiledProviderConfiguration(compiledDocument());
   const decisions = (groupId: string) => compiledArtifact.deploymentGroups
-    .find((group) => group.groupId === groupId)
-    ?.operation.fidelityAdmission.degradationDecisions
+    .filter((group) => group.groupId === groupId)
+    .flatMap((group) => singleWireOperation(group).fidelityAdmission.degradationDecisions)
     .map((decision) => decision.resultContract.reportCode).sort();
   const substituted = 'provider.degradation.google.thought_signature_substituted';
   assert.ok(decisions(directGroup(GOOGLE, 'openai.responses'))?.includes(substituted));
@@ -10521,7 +10522,7 @@ function anthropicChatGroups(contents: ReturnType<typeof testCatalogue>) {
     })).map((group) => group.groupId).sort();
   const compiledArtifact = validateCompiledProviderConfiguration(structuredClone(contents.compiled));
   const served = compiledArtifact.deploymentGroups.filter((group) => (
-    group.clientDialectId === 'openai.chat-completions' && group.operation.providerDialectId === 'anthropic.messages'
+    group.clientDialectId === 'openai.chat-completions' && singleWireOperation(group).providerDialectId === 'anthropic.messages'
   ));
   const capabilities = new Map(compiledArtifact.behaviorContractDefinitions.map((definition) => [definition.behaviorContractId, definition.capabilityId]));
   return { expected, served, capabilities };
@@ -10532,7 +10533,7 @@ function anthropicChatGroups(contents: ReturnType<typeof testCatalogue>) {
 function assertNoAnthropicChatReplayState({ served, capabilities }: ReturnType<typeof anthropicChatGroups>): void {
   const replayState = new Set(['reasoning.signed-state', 'reasoning.redacted-state', 'continuation.signed-tool-state', 'continuation.provider-state']);
   for (const group of served) {
-    for (const binding of group.operation.effectiveBehaviorBindings) {
+    for (const binding of singleWireOperation(group).effectiveBehaviorBindings) {
       assert.equal(replayState.has(capabilities.get(binding.behaviorContractId) ?? ''), false, `${group.groupId} binds ${binding.behaviorContractId}`);
     }
   }
@@ -12131,7 +12132,7 @@ for (const policy of ['strict', 'best_effort'] as const) for (const stream of [f
 
   test(`plain Chat same-dialect reasoning echo remains replayable (${policy}, stream=${stream})`, async () => {
     const { group } = selectGroups(testCatalogue(), traits.onClientDialect('openai.chat-completions'), traits.onProviderApi('xai-chat-completions'))[0]!;
-    assert.equal(group.operation.providerDialectId, group.clientDialectId);
+    assert.equal(singleWireOperation(group).providerDialectId, group.clientDialectId);
     const provider = providerHarness();
     const assistant = { role: 'assistant', content: 'The answer is one.', reasoning_content: 'Check the result.' };
     const response = await createCompiledGatewayApp(deps(provider)).app.request('/v1/chat/completions', {
@@ -13403,7 +13404,7 @@ test('an xAI model serves a Chat client\'s PDF on xAI Responses through its file
   assert.equal(buffered.calls[0]?.body.model, memberUpstream('fixture/fixture-xai-chat', 'openai.responses'));
   assert.ok(sendsFile(buffered.calls[0]?.body));
   assert.deepEqual(buffered.calls[0]?.body['reasoning'], { effort: 'high' });
-  const defaultMode = (groupId: string) => routed.deploymentGroups.find((group) => group.groupId === groupId)?.operation.fidelityAdmission.defaultMode;
+  const defaultMode = (groupId: string) => routed.deploymentGroups.filter((group) => group.groupId === groupId).map((group) => singleWireOperation(group).fidelityAdmission.defaultMode)[0];
   assert.deepEqual([defaultMode(XAI_CHAT_GROUP), defaultMode(XAI_FILE_GROUP)], ['strict', 'best_effort']);
   assert.equal(response.headers.get('x-tokedex-fidelity-policy'), 'best_effort');
   assert.match(response.headers.get('x-tokedex-deployment') ?? '', /^xai-responses--fixture-xai-chat--/u);
@@ -13762,10 +13763,10 @@ function xaiArtifactWithoutToolDecisions(removed: readonly string[]) {
     }),
     deploymentGroups: body.deploymentGroups.map((group) => !group.deploymentIds.some((id) => narrowed.has(id)) ? group : {
       ...group,
-      operation: {
-        ...group.operation,
-        fidelityAdmission: { ...group.operation.fidelityAdmission, degradationDecisions: kept(group.operation.fidelityAdmission.degradationDecisions) },
-      },
+      operations: [{
+        ...singleWireOperation(group),
+        fidelityAdmission: { ...singleWireOperation(group).fidelityAdmission, degradationDecisions: kept(singleWireOperation(group).fidelityAdmission.degradationDecisions) },
+      }],
     }),
   }));
 }
@@ -13987,7 +13988,7 @@ test('DeepSeek native Chat serves logprobs under strict and forwards them to the
 function foreignSignedCallRequest(policy: 'strict' | 'best_effort') {
   const group = validateCompiledProviderConfiguration(compiledDocument()).deploymentGroups.find((candidate) => candidate.enabled
     && candidate.addressable !== false && candidate.clientDialectId === 'openai.responses'
-    && candidate.operation.providerDialectId === 'openai.chat-completions'
+    && singleWireOperation(candidate).providerDialectId === 'openai.chat-completions'
     && !candidate.capabilities.includes('continuation.signed-tool-state'));
   assert.ok(group);
   return {

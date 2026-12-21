@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createEngine } from "@tokedex/engine";
@@ -38,7 +39,9 @@ function fixture(effortPermission = true) {
     traits.binds("behavior.openai.chat-completions.function-roundtrip.v1"),
   );
   assert.ok(
-    !selected.group.operation.fidelityAdmission.degradationDecisions.some(
+    !singleWireOperation(
+      selected.group,
+    ).fidelityAdmission.degradationDecisions.some(
       (entry) =>
         entry.clientDialectId === "openai.chat-completions" &&
         entry.degradationId === "drop-unbound-reasoning-effort",
@@ -161,8 +164,10 @@ function fixture(effortPermission = true) {
     (entry) => entry.groupId === group.groupId,
   )!;
   assert.deepEqual(
-    compiledGroup.operation.fidelityAdmission.degradationDecisions
-      .filter((entry) => entry.clientDialectId === "openai.chat-completions")
+    singleWireOperation(compiledGroup)
+      .fidelityAdmission.degradationDecisions.filter(
+        (entry) => entry.clientDialectId === "openai.chat-completions",
+      )
       .map((entry) => entry.degradationId),
     effortPermission ? ["drop-unbound-reasoning-effort"] : [],
   );

@@ -12,6 +12,7 @@ import {
 } from './canonical-json.js';
 import { addressedGroupRoutes } from './address-routes.js';
 import { referencedGroupIds } from './group-references.js';
+import { singleWireOperation } from './group-operations.js';
 import { projectModelGroupDialects } from './model-group-projection.js';
 export { modelGroupAttemptBudgetMaximum } from './model-group-projection.js';
 import { admitsDefaultReasoningSummary, exactChatControlFeatures, isParameterDomainSubset as domainSubset, isParameterDomainCovered } from './behavior-coverage.js';
@@ -702,6 +703,46 @@ function assertSignedReplayReviewed(label: string, members: readonly CompiledDep
   }
 }
 
+/** The membership and wire facts shared by current plans and recorded authorities. */
+export function compiledGroupMembers(
+  group: Pick<CompiledDeploymentGroup, 'groupId' | 'deploymentIds' | 'canonicalModelId' | 'operations' | 'continuationPolicyId'>,
+  deploymentsById: ReadonlyMap<string, CompiledDeployment>,
+) {
+  indexUnique(group.deploymentIds, (id) => id, `member in compiled Deployment Group ${group.groupId}`);
+  const members = group.deploymentIds.map((id) => {
+    const deployment = deploymentsById.get(id);
+    if (deployment === undefined) throw new Error(`Compiled Deployment Group ${group.groupId} references unknown deployment ${id}`);
+    if (!deployment.enabled) throw new Error(`Compiled Deployment Group ${group.groupId} references disabled deployment ${id}`);
+    return deployment;
+  });
+  const [firstMember, ...remainingMembers] = members;
+  if (firstMember === undefined) throw new Error(`Compiled Deployment Group ${group.groupId} has no members`);
+  if (group.canonicalModelId !== firstMember.modelId || remainingMembers.some((member) => member.modelId !== firstMember.modelId)) {
+    throw new Error(`Compiled Deployment Group ${group.groupId} has inconsistent canonical model identity`);
+  }
+  const stored = singleWireOperation(group);
+  const { operations: selected, first: firstOperation } = groupMemberOperations(
+    group.groupId, members, stored.operationId, `Compiled Deployment Group ${group.groupId}`,
+  );
+  if (
+    stored.providerDialectId !== firstOperation.providerDialectId
+    || stored.nativeOperationId !== firstOperation.nativeOperationId
+    || stored.requestContractId !== firstOperation.requestContractId
+    || stored.responseContractId !== firstOperation.responseContractId
+    || stored.streamContractId !== firstOperation.streamContractId
+    || stored.replayContractId !== firstOperation.replayContractId
+    || stored.replayRetentionMs !== firstOperation.replayRetentionMs
+    || stored.errorContractId !== firstOperation.errorContractId
+    || stored.continuationDomainId !== firstOperation.continuationDomainId
+    || group.continuationPolicyId !== firstOperation.continuationPolicyId
+  ) throw new Error(`Compiled Deployment Group ${group.groupId} operation tuple is not derived from its members`);
+  return { members, stored, selected, firstOperation };
+}
+
+export function assertOneOperation(deploymentId: string, count: number): void {
+  if (count !== 1) throw new Error(`Deployment ${deploymentId} has ${count} operations; it serves exactly one`);
+}
+
 function groupMemberOperations(groupId: string, members: readonly CompiledDeployment[], operationId: string, label: string) {
   const operations = members.map((member) => {
     const operation = member.operations.find((candidate) => candidate.operationId === operationId);
@@ -782,6 +823,20 @@ function fallbackOperationCompatible(
     }),
   });
   return exactJson(execution(left), execution(right));
+}
+
+// A fallback Group continues on the same wire, policy and defaults; its
+// members may differ.
+function fallbackGroupCompatible(left: CompiledDeploymentGroup, right: CompiledDeploymentGroup, registry: BehaviorRegistryIndex): boolean {
+  // A fallback Group serves other members on the same wire.
+  const execution = (group: CompiledDeploymentGroup) => {
+    const wire = singleWireOperation(group);
+    return { ...wire, continuationPolicyId: group.continuationPolicyId };
+  };
+  return left.defaultReasoningEffort === right.defaultReasoningEffort
+    && left.alwaysSendDefaultReasoningEffort === right.alwaysSendDefaultReasoningEffort
+    && left.defaultReasoningSummary === right.defaultReasoningSummary
+    && fallbackOperationCompatible(execution(left), execution(right), registry);
 }
 
 // A Deployment serving several dialects narrows to each projection's ceiling
@@ -989,16 +1044,16 @@ function compileDeploymentGroups(
       canonicalModelId: firstMember.modelId,
       capabilities,
       totalNativeAttemptCeiling,
-      operation: {
+      continuationPolicyId: firstOperation.continuationPolicyId,
+      ...(group.defaultReasoningEffort === undefined ? {} : { defaultReasoningEffort: group.defaultReasoningEffort }),
+      ...(group.alwaysSendDefaultReasoningEffort ? { alwaysSendDefaultReasoningEffort: true as const } : {}),
+      ...(group.defaultReasoningSummary === undefined ? {} : { defaultReasoningSummary: group.defaultReasoningSummary }),
+      operations: [{
         operationId: firstOperation.operationId,
-        ...(group.defaultReasoningEffort === undefined ? {} : { defaultReasoningEffort: group.defaultReasoningEffort }),
-        ...(group.alwaysSendDefaultReasoningEffort ? { alwaysSendDefaultReasoningEffort: true as const } : {}),
-        ...(group.defaultReasoningSummary === undefined ? {} : { defaultReasoningSummary: group.defaultReasoningSummary }),
-      clientDialectId: projection.clientDialectId,
-      // The selected operation remains the independent provider target; the
-      // projection wire tuple is retained separately on projectionContract.
-      providerDialectId: firstOperation.providerDialectId,
-      nativeOperationId: firstOperation.nativeOperationId,
+        // The selected operation remains the independent provider target; the
+        // projection wire tuple is retained separately on projectionContract.
+        providerDialectId: firstOperation.providerDialectId,
+        nativeOperationId: firstOperation.nativeOperationId,
         requestContractId: firstOperation.requestContractId,
         responseContractId: firstOperation.responseContractId,
         streamContractId: firstOperation.streamContractId,
@@ -1006,11 +1061,10 @@ function compileDeploymentGroups(
         ...(firstOperation.replayRetentionMs === undefined ? {} : { replayRetentionMs: firstOperation.replayRetentionMs }),
         errorContractId: firstOperation.errorContractId,
         continuationDomainId: firstOperation.continuationDomainId,
-        continuationPolicyId: firstOperation.continuationPolicyId,
         effectiveBehaviorBindings,
         fidelityAdmission,
         ...approvals,
-      },
+      }],
     };
   });
   const byId = indexUnique(compiled, (group) => group.groupId, 'compiled Deployment Group');
@@ -1025,11 +1079,11 @@ function compileDeploymentGroups(
       if (target === undefined) throw new Error(`Public exposure Group ${group.groupId} references unknown fallback ${targetId}`);
       if (!target.enabled) throw new Error(`Public exposure Group ${group.groupId} references disabled fallback ${targetId}`);
       if (
-        target.operation.clientDialectId !== group.operation.clientDialectId
+        target.clientDialectId !== group.clientDialectId
         || target.canonicalModelId !== group.canonicalModelId
         || !exactJson(target.projectionContract, group.projectionContract)
         || !exactJson(target.routingStrategy, group.routingStrategy)
-        || !fallbackOperationCompatible(target.operation, group.operation, behaviorRegistry)
+        || !fallbackGroupCompatible(target, group, behaviorRegistry)
       ) throw new Error(`Public exposure Group ${group.groupId} has a cross-protocol or continuation-incompatible fallback`);
     }
   }
@@ -1204,7 +1258,7 @@ function assertAddressRoutes(groups: readonly CompiledDeploymentGroup[], byId: R
       if (addressable(target) || addressedGroupRoutes(target.routing).length > 0) {
         throw new Error(`${label} ${group.groupId} routes ${reason} to Group ${groupId}, which must be reached only through the route`);
       }
-      if (reason === 'unavailable provider' && target.operation.continuationPolicyId !== group.operation.continuationPolicyId) {
+      if (reason === 'unavailable provider' && target.continuationPolicyId !== group.continuationPolicyId) {
         throw new Error(`${label} ${group.groupId} routes to Group ${groupId} with a different continuation policy`);
       }
       if (reason !== 'unavailable provider' && (group.capabilities.includes(reason) || !target.capabilities.includes(reason))) {
@@ -1425,6 +1479,7 @@ function compileProviderConfigurationInFull(input: {
 
   const deployments = tenant.deployments.map((deployment) => {
     indexUnique(deployment.operationIds, (value) => value, `operation in deployment ${deployment.deploymentId}`);
+    assertOneOperation(deployment.deploymentId, deployment.operationIds.length);
     indexUnique(
       deployment.continuationPolicies,
       (entry) => entry.operationId,
@@ -1637,7 +1692,7 @@ function compileProviderConfigurationInFull(input: {
     }
   }
   for (const group of deploymentGroups) {
-    for (const binding of group.operation.effectiveBehaviorBindings) {
+    for (const binding of group.operations.flatMap((operation) => operation.effectiveBehaviorBindings)) {
       referencedBehaviorContractIds.add(binding.behaviorContractId);
       for (const parameter of binding.parameterBindings) referencedParameterDomainIds.add(parameter.parameterDomainId);
     }
@@ -1718,6 +1773,12 @@ function validateCompiledProviderConfigurationInFull(input: unknown, authority: 
     throw new Error('compiled behavior registry digest does not match capability authority; install a package that declares it');
   }
   for (const deployment of compiled.deployments) {
+    indexUnique(
+      deployment.operations,
+      (operation) => operation.operationId,
+      `compiled operation in ${deployment.deploymentId}`,
+    );
+    assertOneOperation(deployment.deploymentId, deployment.operations.length);
     assertEndpointNative(deployment.native, deployment.adapterManifestRef.adapterId, `Compiled Deployment ${deployment.deploymentId}`);
     assertUpstreamCapabilities(deployment, authority);
   }
@@ -1745,11 +1806,6 @@ function validateCompiledProviderConfigurationInFull(input: unknown, authority: 
   assertCompiledTenantSlots(compiled.deployments);
   for (const deployment of compiled.deployments) {
     assertEndpointNative(deployment.native, deployment.adapterManifestRef.adapterId, `Compiled Deployment ${deployment.deploymentId}`);
-    indexUnique(
-      deployment.operations,
-      (operation) => operation.operationId,
-      `compiled operation in ${deployment.deploymentId}`,
-    );
     for (const operation of deployment.operations) {
       assertReplayRetentionContract(operation, `Compiled ${deployment.deploymentId} operation ${operation.operationId}`);
       const admission = operation.fidelityAdmission;
@@ -1842,35 +1898,20 @@ function validateCompiledProviderConfigurationInFull(input: unknown, authority: 
   indexUnique(compiled.deploymentGroups.filter(addressable), (group) => `${group.publicModelId}\0${group.clientDialectId}`, 'compiled public exposure address');
   const groupsById = indexUnique(compiled.deploymentGroups, (group) => group.groupId, 'compiled Deployment Group');
   for (const group of compiled.deploymentGroups) {
-    indexUnique(group.deploymentIds, (id) => id, `member in compiled Deployment Group ${group.groupId}`);
     indexUnique(group.routing.withinGroupRetryableFailureClasses, (failureClass) => failureClass, `compiled within-group retry class ${group.groupId}`);
     indexUnique(group.routing.fallbackRules, (rule) => rule.failureClassId, `compiled fallback failure class ${group.groupId}`);
     for (const rule of group.routing.fallbackRules) {
       indexUnique(rule.fallbackGroupIds, (id) => id, `fallback in compiled Deployment Group ${group.groupId}`);
     }
-    const members = group.deploymentIds.map((id) => {
-      const deployment = deploymentsById.get(id);
-      if (deployment === undefined) throw new Error(`Compiled Deployment Group ${group.groupId} references unknown deployment ${id}`);
-      if (!deployment.enabled) throw new Error(`Compiled Deployment Group ${group.groupId} references disabled deployment ${id}`);
-      return deployment;
-    });
-    const [firstMember, ...remainingMembers] = members;
-    if (firstMember === undefined) throw new Error(`Compiled Deployment Group ${group.groupId} has no members`);
-    if (group.canonicalModelId !== firstMember.modelId || remainingMembers.some((member) => member.modelId !== firstMember.modelId)) {
-      throw new Error(`Compiled Deployment Group ${group.groupId} has inconsistent canonical model identity`);
-    }
+    const { members, stored, selected, firstOperation } = compiledGroupMembers(group, deploymentsById);
     if (!group.enabled && group.discovery.listed) {
       throw new Error(`Disabled compiled Deployment Group ${group.groupId} cannot be discoverable`);
     }
     if (!addressable(group) && group.discovery.listed) {
       throw new Error(`Compiled Deployment Group ${group.groupId} without an address cannot be discoverable`);
     }
-    const { operations: selected, first: firstOperation } = groupMemberOperations(
-      group.groupId, members, group.operation.operationId, `Compiled Deployment Group ${group.groupId}`,
-    );
-    const stored = group.operation;
     assertLaneCarriesSignedState(`Compiled Deployment Group ${group.groupId}`, group.clientDialectId, firstOperation.providerDialectId, group.capabilities);
-    assertLaneCarriesSignedState(`Compiled Deployment Group ${group.groupId}`, stored.clientDialectId, stored.providerDialectId, group.capabilities);
+    assertLaneCarriesSignedState(`Compiled Deployment Group ${group.groupId}`, group.clientDialectId, stored.providerDialectId, group.capabilities);
     const projection = compiledProjections.get(projectionContractKey(group.projectionContract));
     if (projection === undefined || !exactJson(projection, group.projectionContract) || group.clientDialectId !== projection.clientDialectId) {
       throw new Error(`Compiled Deployment Group ${group.groupId} references an unsealed projection contract`);
@@ -1903,17 +1944,6 @@ function validateCompiledProviderConfigurationInFull(input: unknown, authority: 
     );
     if (
       (stored.operationId !== projection.semanticOperationId && !projection.targetOperationIds?.includes(stored.operationId))
-      || stored.clientDialectId !== projection.clientDialectId
-      || stored.providerDialectId !== firstOperation.providerDialectId
-      || stored.nativeOperationId !== firstOperation.nativeOperationId
-      || stored.requestContractId !== firstOperation.requestContractId
-      || stored.responseContractId !== firstOperation.responseContractId
-      || stored.streamContractId !== firstOperation.streamContractId
-      || stored.replayContractId !== firstOperation.replayContractId
-      || stored.replayRetentionMs !== firstOperation.replayRetentionMs
-      || stored.errorContractId !== firstOperation.errorContractId
-      || stored.continuationDomainId !== firstOperation.continuationDomainId
-      || stored.continuationPolicyId !== firstOperation.continuationPolicyId
       || (options.groupFidelity !== 'stored' && (
         !exactJson(stored.fidelityAdmission, deriveGroupOperationFidelity(selected, projection, exactControlFeatures(stored.effectiveBehaviorBindings, behaviorRegistry)).fidelityAdmission)
         || !exactJson(stored.reviewedDegradationApprovals ?? null, deriveGroupOperationFidelity(selected, projection, exactControlFeatures(stored.effectiveBehaviorBindings, behaviorRegistry)).reviewedDegradationApprovals ?? null)))
@@ -1922,10 +1952,10 @@ function validateCompiledProviderConfigurationInFull(input: unknown, authority: 
     if (!exactJson(shared.bindings, stored.effectiveBehaviorBindings)) throw new Error('Compiled Group selects unavailable provider-managed fallback');
     assertGroupBehaviorCoverage(stored.effectiveBehaviorBindings, selected.map((operation) => operation.effectiveBehaviorBindings),
       stored.operationId, behaviorRegistry, `Compiled Deployment Group ${group.groupId}`);
-    if (stored.alwaysSendDefaultReasoningEffort && stored.defaultReasoningEffort === undefined) {
+    if (group.alwaysSendDefaultReasoningEffort && group.defaultReasoningEffort === undefined) {
       throw new Error(`Compiled Deployment Group ${group.groupId} requires a default reasoning effort to send`);
     }
-    assertDefaultSummaryAdmitted(`Compiled Deployment Group ${group.groupId}`, stored.defaultReasoningSummary, selected, behaviorRegistry);
+    assertDefaultSummaryAdmitted(`Compiled Deployment Group ${group.groupId}`, group.defaultReasoningSummary, selected, behaviorRegistry);
     const projectionIntersection = narrowBehaviorBindings(
       stored.effectiveBehaviorBindings,
       targetProjectionCeiling,
@@ -1985,7 +2015,7 @@ function validateCompiledProviderConfigurationInFull(input: unknown, authority: 
         fallback.canonicalModelId !== group.canonicalModelId
         || !exactJson(fallback.projectionContract, group.projectionContract)
         || !exactJson(fallback.routingStrategy, group.routingStrategy)
-        || !fallbackOperationCompatible(fallback.operation, group.operation, behaviorRegistry)
+        || !fallbackGroupCompatible(fallback, group, behaviorRegistry)
       ) throw new Error(`Compiled Deployment Group ${group.groupId} has a cross-protocol or continuation-incompatible fallback`);
     }
   }

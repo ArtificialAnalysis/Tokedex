@@ -338,12 +338,13 @@ emit({type:"result", is_error:false});
           clientDialectId: dialect,
           deploymentIds: [`synthetic-${index}`],
           capabilities: ["tools.function-roundtrip"],
-          operation: {
-            operationId: "chat.completions",
-            providerDialectId: dialect,
-            clientDialectId: dialect,
-            effectiveBehaviorBindings: [toolsBinding],
-          },
+          operations: [
+            {
+              operationId: "chat.completions",
+              providerDialectId: dialect,
+              effectiveBehaviorBindings: [toolsBinding],
+            },
+          ],
         }),
       ),
       deployments: [

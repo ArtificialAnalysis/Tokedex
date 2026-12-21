@@ -1,3 +1,4 @@
+import { deploymentOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -114,11 +115,12 @@ export async function createGatewayArtifactBinding(
     (group) => group.groupId === groupId,
   );
   // The member the run reaches; the manifest refuses a Group with more than one.
-  const operation = (
+  const reached = (
     reviewed === undefined
       ? []
       : postSdkReachableDeploymentsV2(compiled, reviewed)
-  )[0]?.operations[0];
+  )[0];
+  const operation = reached === undefined ? undefined : deploymentOperation(reached);
   if (operation === undefined)
     throw new Error(
       `${input.artifact} cell is not an admitted compiled operation`,

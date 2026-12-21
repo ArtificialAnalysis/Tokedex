@@ -5,6 +5,17 @@ This changelog tracks notable changes to the Tokedex Rust SDK. It follows
 
 ## [Unreleased]
 
+- `ProviderNotServed` recommends only providers that have a key here and
+  admit the request as sent, so pinning one never meets that provider's own
+  refusal. When none does, `providers` is empty, the message says
+  "Providers that can serve it here: none." and adds what the providers with
+  keys refuse.
+
+- A member that refuses `parallel_tool_calls: false`, a forced tool choice or
+  a JSON response format now also names whatever else in the request it
+  refuses, in the same `FidelityError`, so removing one setting never meets
+  a second refusal.
+
 - Set `AWS_BEDROCK_WORKLOAD_IDENTITY` and bind a projected token source to
   sign Bedrock requests with a temporary regional STS session. The role
   takes precedence over the static key pair, session token and API key.

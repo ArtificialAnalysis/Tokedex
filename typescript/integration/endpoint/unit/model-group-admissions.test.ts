@@ -56,11 +56,9 @@ const CANDIDATE_AUTHORITY: CompiledAuthorityDocument = {
     publicModelId: index === 0 ? DIRECT : groupId,
     clientDialectId: DIALECT,
     deploymentIds: [groupId],
-    operation: {
-      operationId: "chat.completions",
-      clientDialectId: DIALECT,
-      providerDialectId: DIALECT,
-    },
+    operations: [
+      { operationId: "chat.completions", providerDialectId: DIALECT },
+    ],
   })),
   modelGroups: [
     {

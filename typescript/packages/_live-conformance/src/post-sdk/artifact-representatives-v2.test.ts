@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { getCompiledProviderConfiguration } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
@@ -19,7 +20,7 @@ function executable(compiled: typeof COMPILED_PROVIDER_CONFIGURATION, cell: { gr
   if (new Set(reachable.map((member) => member.endpointId)).size !== 1) return false;
   const member = reachable.find((entry) => entry.deploymentId === cell.deploymentId);
   if (member === undefined) return false;
-  const bound = new Set(member.operations.find((entry) => entry.operationId === group.operation.operationId)
+  const bound = new Set(member.operations.find((entry) => entry.operationId === singleWireOperation(group).operationId)
     ?.effectiveBehaviorBindings.map((binding) => binding.behaviorContractId) ?? []);
   return (cell.behaviorContractIds ?? []).every((id) => bound.has(id));
 }

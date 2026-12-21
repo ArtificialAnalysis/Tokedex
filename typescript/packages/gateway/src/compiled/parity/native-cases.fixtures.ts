@@ -2,6 +2,7 @@
 // evaluates these against the installed catalogue and writes each entry to
 // conformance/parity/cases as language-neutral JSON.
 /* eslint-disable @typescript-eslint/no-explicit-any -- cases are built and edited as plain JSON */
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { nativeFixture, nativeRequest as request, nativeResources, nativeToolFixture } from './upstream.fixtures.js';
 import type { NativeData } from './authority.fixtures.js';
 
@@ -299,7 +300,7 @@ export function nativeScalarCases({ cells, authority }: NativeData): any[] {
   });
   const budget = cells.find((cell: any) => cell.clientDialect === 'openai.responses' && authority.deploymentGroups.some((group: any) =>
     group.publicModelId === cell.model && group.clientDialectId === cell.clientDialect
-    && group.operation.effectiveBehaviorBindings.some((binding: any) => binding.parameterBindings.some((parameter: any) => parameter.parameterId === 'reasoning.thinking-budget-tokens'))));
+    && singleWireOperation<any>(group).effectiveBehaviorBindings.some((binding: any) => binding.parameterBindings.some((parameter: any) => parameter.parameterId === 'reasoning.thinking-budget-tokens'))));
   if (!budget) throw new Error('native scalar fixtures require a reviewed manual thinking budget');
   return [...chat, ...other, { name: 'Responses manual thinking budget reaches its admitted provider', cell: budget,
     operation: 'native.responses.create', input: { ...request(budget, false), max_output_tokens: 4096, reasoning: { mode: 'manual', budget_tokens: 2048 } },

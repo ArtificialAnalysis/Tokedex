@@ -349,7 +349,7 @@ pub fn author_file_route(
         .find(|group| {
             group["enabled"] == true
                 && group["clientDialectId"] == "openai.chat-completions"
-                && group["operation"]["providerDialectId"] == "openai.responses"
+                && group["operations"][0]["providerDialectId"] == "openai.responses"
                 && admits(group, "input.file")
                 && admits(group, "streaming.lifecycle")
                 && fits(group)
@@ -367,7 +367,7 @@ pub fn author_file_route(
             group["enabled"] == true
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.chat-completions"
-                && group["operation"]["providerDialectId"] == "openai.chat-completions"
+                && group["operations"][0]["providerDialectId"] == "openai.chat-completions"
                 && group["projectionContract"] == projection
                 && admits(group, "streaming.lifecycle")
                 && admits(group, "input.image")
@@ -504,14 +504,17 @@ pub fn rederive(catalogue: &tokedex_catalogue::Catalogue, authority: &mut serde_
                     .as_array()
                     .unwrap()
                     .iter()
-                    .find(|o| o["operationId"] == group["operation"]["operationId"])
+                    .find(|o| o["operationId"] == group["operations"][0]["operationId"])
                     .unwrap()
             })
             .collect();
-        let exact = exact_features(catalogue, &group["operation"]["effectiveBehaviorBindings"]);
+        let exact = exact_features(
+            catalogue,
+            &group["operations"][0]["effectiveBehaviorBindings"],
+        );
         let (admission, approvals) = group_fidelity(&members, &group["projectionContract"], &exact);
-        group["operation"]["fidelityAdmission"] = admission;
-        let operation = group["operation"].as_object_mut().unwrap();
+        group["operations"][0]["fidelityAdmission"] = admission;
+        let operation = group["operations"][0].as_object_mut().unwrap();
         if approvals.is_null() {
             operation.remove("reviewedDegradationApprovals");
         } else {

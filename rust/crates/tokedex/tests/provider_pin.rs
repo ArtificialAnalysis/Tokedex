@@ -568,7 +568,7 @@ async fn embedded_batch_pin_is_refused_as_any_other_calls_is() {
         .filter(|g| {
             g["enabled"] == true
                 && g["clientDialectId"] == "anthropic.messages"
-                && g["operation"]["providerDialectId"] == "openai.chat-completions"
+                && g["operations"][0]["providerDialectId"] == "openai.chat-completions"
         })
         .find_map(|g| {
             let members: Vec<_> = g["deploymentIds"]

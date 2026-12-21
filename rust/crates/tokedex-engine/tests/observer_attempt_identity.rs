@@ -98,7 +98,7 @@ fn fixture(budget: usize) -> Fixture {
         if member["deploymentIds"].as_array()?.len() != 1
             || !member["routing"]["fallbackRules"].as_array()?.is_empty()
             || !matches!(
-                member["operation"]["providerDialectId"].as_str(),
+                member["operations"][0]["providerDialectId"].as_str(),
                 Some("openai.chat-completions" | "openai.responses" | "anthropic.messages")
             )
         {

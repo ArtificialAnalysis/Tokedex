@@ -11,7 +11,7 @@ import httpx2
 import pytest
 from tests.engine.support import ManagedEngine, grant_degradation, omit_installed_router_rows
 
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.catalogue.resolved_routers import Json
 from tokedex.core.ir import FidelityDecision, FidelityError
 from tokedex.engine.runtime import (
@@ -176,7 +176,7 @@ def grant_group(authority: Json, rules: list[Json], default: str = "strict") -> 
     )
     for rule in rules:
         grant_degradation(authority, group, rule)
-    group["operation"]["fidelityAdmission"]["defaultMode"] = default
+    single_wire_operation(group)["fidelityAdmission"]["defaultMode"] = default
 
 
 async def served(
@@ -274,7 +274,7 @@ async def test_a_fallback_group_serves_a_defaulted_request_in_the_root_groups_mo
     root["totalNativeAttemptCeiling"] = 2
     # The fallback Group, and its member, would default to best effort on their own.
     grant_degradation(two_member_group, fallback, metadata_rule("dropped"))
-    fallback["operation"]["fidelityAdmission"]["defaultMode"] = "best_effort"
+    single_wire_operation(fallback)["fidelityAdmission"]["defaultMode"] = "best_effort"
     for row in two_member_group["deployments"]:
         if row["deploymentId"] == "fixture-beta":
             row["operations"][0]["fidelityAdmission"]["defaultMode"] = "best_effort"
@@ -445,7 +445,7 @@ async def test_an_exact_chat_control_binding_excludes_a_member_that_honours_it_l
     contracts = {row["behaviorContractId"]: row for row in document["behaviorContractDefinitions"]}
     domains = {row["parameterDomainId"]: row for row in document["parameterDomainDefinitions"]}
     exact = _exact_control_features(
-        group["operation"]["effectiveBehaviorBindings"], contracts, domains
+        single_wire_operation(group)["effectiveBehaviorBindings"], contracts, domains
     )
     assert "operational.parallel-tool-calls-false" in exact
     members = [

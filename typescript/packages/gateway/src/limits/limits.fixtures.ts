@@ -4,6 +4,7 @@
 // ledger and the gateway. Upstream calls are answered in process; a test swaps
 // the answer (a failure, a stream that holds) through `upstream`.
 
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import type { Hono } from 'hono';
 import { randomUUID } from 'node:crypto';
 import { createInMemoryAccessStore, createInMemorySpendStore, type SpendSettlement, type SpendStore } from '@tokedex/ports';
@@ -199,8 +200,8 @@ export function namedFallbackModels(installed: InstalledCompiledGatewayAuthority
 } {
   const compiled = installed.authority.input as CompiledProviderConfiguration;
   for (const group of compiled.deploymentGroups.filter((candidate) => servesOwnId(candidate, 'anthropic.messages')).sort((left, right) => left.publicModelId.localeCompare(right.publicModelId))) {
-    const binding = group.operation.effectiveBehaviorBindings.find((entry) => entry.behaviorContractId === NAMED_FALLBACK);
-    const defaults = group.operation.effectiveBehaviorBindings.some((entry) => entry.behaviorContractId === DEFAULT_FALLBACK);
+    const binding = singleWireOperation(group).effectiveBehaviorBindings.find((entry) => entry.behaviorContractId === NAMED_FALLBACK);
+    const defaults = singleWireOperation(group).effectiveBehaviorBindings.some((entry) => entry.behaviorContractId === DEFAULT_FALLBACK);
     const primary = binding === undefined || !defaults ? undefined : pricedGroup(installed, group, 'anthropic.messages');
     if (binding === undefined || primary === undefined || !(Number(primary.prices.input) > 0 || Number(primary.prices.output) > 0)) continue;
     const domain = compiled.parameterDomainDefinitions.find((definition) => definition.parameterDomainId === binding.parameterBindings[0]?.parameterDomainId)?.domain;
@@ -236,8 +237,8 @@ export function widenedFallbackTargets(): {
   const base = defaultTestAuthority();
   const { primary } = namedFallbackModels(base);
   const domainId = (base.authority.input as CompiledProviderConfiguration).deploymentGroups
-    .find((group) => group.publicModelId === primary.model && servesOwnId(group, 'anthropic.messages'))
-    ?.operation.effectiveBehaviorBindings.find((entry) => entry.behaviorContractId === NAMED_FALLBACK)?.parameterBindings[0]?.parameterDomainId;
+    .filter((group) => group.publicModelId === primary.model && servesOwnId(group, 'anthropic.messages'))
+    .flatMap((group) => singleWireOperation(group).effectiveBehaviorBindings).find((entry) => entry.behaviorContractId === NAMED_FALLBACK)?.parameterBindings[0]?.parameterDomainId;
   const { revision: _revision, contentDigest: _digest, ...registry } = BehaviorContractRegistrySnapshotSchema.parse(structuredClone(base.authoring.behaviorContractRegistry));
   const own = registry.parameterDomains.find((entry) => entry.parameterDomainId === domainId);
   const ceilings = registry.parameterDomains.filter((entry) => entry.parameterId === own?.parameterId && entry.bindingScope.kind === 'ceiling-only');

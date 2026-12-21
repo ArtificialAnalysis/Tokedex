@@ -23,7 +23,7 @@ import httpx2
 import pytest
 from tests.engine.support import ManagedEngine, omit_installed_router_rows
 
-from tokedex.catalogue import content_digest, load_runtime
+from tokedex.catalogue import content_digest, load_runtime, single_wire_operation
 from tokedex.core.errors import NetworkError, ProviderError, RouterError
 from tokedex.core.ir import FidelityError
 from tokedex.engine.errors import GatewayError
@@ -103,7 +103,7 @@ def _converse_runtime(
             deployment.pop(key, None)
         else:
             deployment[key] = value
-    for operation in [*deployment["operations"], group["operation"]]:
+    for operation in [*deployment["operations"], single_wire_operation(group)]:
         operation.update(CONVERSE_OPERATION)
         operation["authProfileId"] = host.PROFILE_ID
         operation.pop("authProfile", None)
@@ -120,7 +120,7 @@ def _converse_runtime(
                     "semanticOperationId": "chat.completions",
                 }
             )
-            for operation in [*deployment["operations"], group["operation"]]:
+            for operation in [*deployment["operations"], single_wire_operation(group)]:
                 operation["effectiveBehaviorBindings"].append(
                     {"behaviorContractId": identifier, "parameterBindings": []}
                 )

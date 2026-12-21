@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 import { chmod, copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -24,7 +25,7 @@ const slugs = catalogue.deploymentGroups
   .filter(
     (group) =>
       group.clientDialectId === "openai.responses" &&
-      group.operation.providerDialectId === group.clientDialectId &&
+      singleWireOperation(group).providerDialectId === group.clientDialectId &&
       group.enabled &&
       group.addressable !== false &&
       group.discovery.listed &&

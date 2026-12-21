@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "forced-choice-effort/strict-create-on-the-member-names-every-setting-it-refuses",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-fidelity-policy": "strict",
+          "x-tokedex-provider": "deepseek"
+        },
+        "body": {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Call lookup."
+            }
+          ],
+          "max_completion_tokens": 64,
+          "reasoning_effort": "high",
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ],
+          "tool_choice": "required",
+          "parallel_tool_calls": false
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "unsupported",
+            "message": "request cannot be represented by this deployment without losing required state: $.parallelToolCalls, $.reasoning.effort; this model cannot guarantee parallel_tool_calls: false; omit it; a required or named tool_choice on this model needs reasoning effort ($.reasoning.effort) \"none\"; send \"none\", send x-tokedex-fidelity-policy: best_effort to have it sent for you, or send tool_choice \"auto\"",
+            "type": "invalid_request_error"
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "unsupported",
+      "message": "request cannot be represented by this deployment without losing required state: $.parallelToolCalls, $.reasoning.effort; this model cannot guarantee parallel_tool_calls: false; omit it; a required or named tool_choice on this model needs reasoning effort ($.reasoning.effort) \"none\"; send \"none\", send x-tokedex-fidelity-policy: best_effort to have it sent for you, or send tool_choice \"auto\"",
+      "type": "invalid_request_error"
+    }
+  },
+  "caseDigest": "6ebae7df10985637dfeca766fb6d48cc3a766963b61fead3c6a7d39b77bb3363"
+}

@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
@@ -29,7 +30,7 @@ function proofSetup() {
     expected.compiled.deployments
       .find((entry) => entry.deploymentId === deploymentId)!
       .operations.find(
-        (entry) => entry.operationId === group.operation.operationId,
+        (entry) => entry.operationId === singleWireOperation(group).operationId,
       )!;
   const projectionOf = (group: Group) =>
     expected.registries.projectionContract.contracts.find(
@@ -49,9 +50,11 @@ function proofSetup() {
     );
     const compiled = (authority as { input: CatalogueRuntime["compiled"] })
       .input;
-    return compiled.deploymentGroups.find(
-      (entry) => entry.groupId === group.groupId,
-    )!.operation;
+    return singleWireOperation(
+      compiled.deploymentGroups.find(
+        (entry) => entry.groupId === group.groupId,
+      )!,
+    );
   };
   return { expected, listed, memberOperation, projectionOf, projected };
 }
@@ -120,18 +123,19 @@ test("a member whose continuation domain differs from its Group's projects with 
     .find((entry) => entry.deploymentId === deploymentId)!
     .operations.find(
       (entry) =>
-        entry.operationId === group.operation.operationId &&
-        entry.nativeOperationId === group.operation.nativeOperationId,
+        entry.operationId === singleWireOperation(group).operationId &&
+        entry.nativeOperationId ===
+          singleWireOperation(group).nativeOperationId,
     )!;
   // As a second host's member does in a Group whose first member is another host.
   operation.continuationDomainId = "vertex.generate-content.conversation";
   assert.notEqual(
-    group.operation.continuationDomainId,
+    singleWireOperation(group).continuationDomainId,
     operation.continuationDomainId,
   );
   const proof = memberProofRoute(runtime, deploymentId, dialect, group.groupId);
   assert.equal(
-    proof.operation.continuationDomainId,
+    singleWireOperation(proof).continuationDomainId,
     operation.continuationDomainId,
   );
 });
@@ -145,7 +149,7 @@ test("a pinned member cannot use another Group when its provider is unavailable"
       memberProofGroup(
         runtime.compiled,
         candidate.deploymentIds[0]!,
-        candidate.operation.providerDialectId,
+        singleWireOperation(candidate).providerDialectId,
         candidate.groupId,
       ) !== undefined,
   );
@@ -159,7 +163,7 @@ test("a pinned member cannot use another Group when its provider is unavailable"
   const proof = memberProofRoute(
     runtime,
     member,
-    group.operation.providerDialectId,
+    singleWireOperation(group).providerDialectId,
     group.groupId,
   );
   assert.deepEqual(proof.deploymentIds, [member]);
@@ -186,12 +190,12 @@ test("a one-member Group projects with its own stored fidelity, as before", () =
     const operation = projected(group, group.deploymentIds[0]!);
     assert.deepEqual(
       operation.fidelityAdmission,
-      group.operation.fidelityAdmission,
+      singleWireOperation(group).fidelityAdmission,
       group.groupId,
     );
     assert.deepEqual(
       operation.reviewedDegradationApprovals,
-      group.operation.reviewedDegradationApprovals,
+      singleWireOperation(group).reviewedDegradationApprovals,
       group.groupId,
     );
   }
@@ -216,12 +220,13 @@ test("a member on a provider dialect no client speaks is proved through its one 
     enabled: true,
     discovery: { listed: true },
     deploymentIds: [member.deploymentId],
-    operation: {
-      operationId: "chat.completions",
-      nativeOperationId: "bedrock.converse.create",
-      clientDialectId,
-      providerDialectId: "bedrock.converse",
-    },
+    operations: [
+      {
+        operationId: "chat.completions",
+        nativeOperationId: "bedrock.converse.create",
+        providerDialectId: "bedrock.converse",
+      },
+    ],
   });
   const compiled = (clientDialects: string[]) =>
     ({

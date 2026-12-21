@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { CatalogueRuntime } from "@tokedex/provider-configuration/catalogue-file";
@@ -49,8 +50,8 @@ export function bindCapture(
     !group.publicModelId ||
     !deployment.enabled ||
     group.clientDialectId !== witness.dialect ||
-    group.operation.clientDialectId !== witness.dialect ||
-    group.operation.providerDialectId !== witness.dialect ||
+    group.clientDialectId !== witness.dialect ||
+    singleWireOperation(group).providerDialectId !== witness.dialect ||
     deployment.providerId !== witness.provider ||
     deployment.upstreamModelId !== witness.model ||
     !group.deploymentIds.includes(deployment.deploymentId) ||
@@ -58,13 +59,14 @@ export function bindCapture(
     // No retry: at most one attempt per member.
     group.routing.maxTotalNativeAttempts > group.deploymentIds.length ||
     group.totalNativeAttemptCeiling > group.deploymentIds.length ||
-    selection.atom[0] !== group.operation.operationId ||
-    selection.atom[1] !== group.operation.nativeOperationId ||
+    selection.atom[0] !== singleWireOperation(group).operationId ||
+    selection.atom[1] !== singleWireOperation(group).nativeOperationId ||
     selection.atom[2] !== "basic-response" ||
     !deployment.operations.some(
       (operation) =>
-        operation.operationId === group.operation.operationId &&
-        operation.nativeOperationId === group.operation.nativeOperationId &&
+        operation.operationId === singleWireOperation(group).operationId &&
+        operation.nativeOperationId ===
+          singleWireOperation(group).nativeOperationId &&
         operation.providerDialectId === witness.dialect,
     )
   )

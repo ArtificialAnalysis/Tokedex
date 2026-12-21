@@ -1,14 +1,17 @@
+/** @jsxRuntime automatic @jsxImportSource react */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as client from '../../src/client.js';
-import { Drawer, Empty } from './common.js';
+import { Drawer, Empty, ErrorMessage } from './common.js';
 import { optimaRouter } from './optima-router.js';
 import { DocumentationLink } from './documentation-link.js';
 import { useGateway } from './gateway.js';
 import { ModelGroupServing } from './model-group-serving.js';
+import { useLoaded } from './user-management/use-loaded.js';
+import { RankingTable, StrategyIcon } from './router-ranking.js';
 import { RouterPickPreview, SavedRouterPickPreview } from './router-pick-preview.js';
 import {
   autoAttempts, defaultFailureClasses, describeStrategyTree, excludedMemberWarnings, failureClassText, fallbackSummary,
-  initialRankingVariant, parseAttempts, rankedMemberRow, rankingVariantLabel, requestFlow, routerChoices,
+  initialRankingVariant, parseAttempts, rankingVariantLabel, requestFlow, routerChoices,
   routerFormats, routerIdProblem, routerInternalId, routerMember, routerSaveProblem, routerWarnings,
   routerStrategyCards, routerStrategyKey, routerStrategyKind, routerStrategyLabel, routerStrategyText, strategyTreeNeeds,
   pickableCustomStrategies, reservedInternalIds, strategyFailureClasses, strategyTreeNeedsVariant,
@@ -48,25 +51,6 @@ function ProviderSelection({ label, providers, choices, onChange }: {
     </div>}
     <span className="field-hint">Combines with router, member, key and workspace limits; no setting widens another.</span>
   </fieldset>;
-}
-
-const ICONS: Readonly<Record<RouterStrategyKind, string>> = {
-  ordered: 'M9 6h11 M9 12h11 M9 18h11 M4 6h.01 M4 12h.01 M4 18h.01',
-  cost: 'M12 2v20 M17 6.5C17 4.6 14.8 3 12 3S7 4.6 7 6.5 9.2 10 12 10s5 1.6 5 3.5S14.8 17 12 17s-5-1.6-5-3.5',
-  quality: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
-  'cost-per-task': 'M6 2h12v20l-3-2-3 2-3-2-3 2z M9 7h6 M9 11h6 M9 15h4',
-  'time-per-task': 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v5l3 2',
-  custom: 'M14 2H6v20h14V8z M14 2v6h6 M9 13h6 M9 17h4',
-};
-
-function StrategyIcon({ kind }: { kind: RouterStrategyKind | null }) {
-  return (
-    <span className="rt-icon" aria-hidden="true">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-        <path d={ICONS[kind ?? 'custom']} />
-      </svg>
-    </span>
-  );
 }
 
 function FormatTags({ formats }: { formats: readonly string[] }) {
@@ -269,16 +253,29 @@ function StrategyCard({ kind, title, titleMono, chip, description, needs, users,
   );
 }
 
+type StrategyDefinition = client.OperatorStrategiesView['definitions'][number];
+type RankedGroup = StrategyDefinition['modelGroups'][number];
+
+/** Look up labels and measured variants only for the expanded router. Its saved explanation owns the order. */
+function SavedRanking({ group, tree, label }: { group: RankedGroup; tree: unknown; label: string }) {
+  const preview = useLoaded(client.previewCompiledModelGroupRequest({ modelGroupId: group.id }), client.parseModelGroupPreview);
+  if (!preview.value && !preview.error) return <p role="status">Loading model details…</p>;
+  return <>
+    <ErrorMessage error={preview.error} retry={preview.reload} />
+    <RankingTable label={label} tree={tree} members={group.explanation?.members ?? []} preview={preview.value} />
+  </>;
+}
+
 /** How a custom strategy ranked the models of the routers that use it, one router at a time. */
-function HowItRanked({ definition, nameOf }: {
-  definition: client.OperatorStrategiesView['definitions'][number];
+function HowItRanked({ definition, nameOf, bodies }: {
+  definition: StrategyDefinition;
+  bodies: client.CompiledAddressesView['modelGroupBodies'];
   nameOf: (modelGroupId: string) => string;
 }) {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState('');
   const groups = definition.modelGroups;
   const group = groups.find((entry) => entry.id === chosen) ?? groups[0];
-  const rows = group?.explanation?.members.map(rankedMemberRow) ?? [];
   return (
     <div className="rt-rank">
       <button type="button" className="link-button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide how it ranked' : 'See how it ranked'}</button>
@@ -296,21 +293,9 @@ function HowItRanked({ definition, nameOf }: {
           {groups.length === 1 && group !== undefined && <p className="notice">For <strong>{nameOf(group.id)}</strong>, the one router that uses it:</p>}
           {group !== undefined && !group.available && <p className="rt-warn rt-err">It can’t serve now{group.problem === undefined ? '.' : `: ${group.problem}`}</p>}
           {group?.available && group.problem !== undefined && <p className="rt-warn">{group.problem}</p>}
-          {rows.length > 0 && (
-            <div className="tbl-scroll">
-              <table className="tbl rt-rank-tbl" aria-label={`How ${definition.id} ranked the models in ${nameOf(group!.id)}`}>
-                <thead><tr><th>Model</th><th>Result</th><th>Why</th></tr></thead>
-                <tbody>
-                  {rows.map((entry) => (
-                    <tr key={entry.model}>
-                      <td><span className="mono">{entry.model}</span></td>
-                      <td><span className={`chip ${entry.ranked ? entry.result === 'Ranked 1' ? 'chip-ok' : 'chip-accent' : 'chip-neutral'}`}>{entry.result}</span></td>
-                      <td>{entry.why}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          {group?.explanation && group.explanation.members.length > 0 && (
+            <SavedRanking key={JSON.stringify([group.id, definition.digest, bodies[group.id]])}
+              group={group} tree={definition.tree} label={`How ${definition.id} ranked the models in ${nameOf(group.id)}`} />
           )}
         </div>
       )}
@@ -368,7 +353,7 @@ export function RoutingStrategiesSection({ view, inventory, capabilities }: {
                   : describeStrategyTree(definition.tree) ?? 'This dashboard can’t put this definition into words. See the definition below.'}
                 needs={strategyTreeNeeds(definition.tree)} users={definition.modelGroups.map((group) => nameOf(group.id))}>
                 {definition.errors.map((error) => <p key={`${error.path}\0${error.code}`} className="rt-warn rt-err">{error.message} <span className="mono">({error.code} at {error.path})</span></p>)}
-                {definition.errors.length === 0 && <HowItRanked definition={definition} nameOf={nameOf} />}
+                {definition.errors.length === 0 && <HowItRanked definition={definition} nameOf={nameOf} bodies={view.modelGroupBodies} />}
                 {definition.tree !== undefined && (
                   <details className="rt-definition">
                     <summary>Definition</summary>

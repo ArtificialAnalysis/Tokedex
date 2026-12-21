@@ -365,14 +365,14 @@ it('lists a pooled model and router only to workspaces with a ready deployment',
 it('preserves engine selection and refuses ambiguous receipts with the configured pool resolver', async () => {
   const installed = defaultTestAuthority();
   const input = installed.authority.input as CompiledProviderConfiguration;
-  const group = input.deploymentGroups.find((candidate) => candidate.operation.clientDialectId === 'openai.chat-completions'
+  const group = input.deploymentGroups.find((candidate) => candidate.clientDialectId === 'openai.chat-completions'
     && candidate.deploymentIds.length === 1 && input.deployments.some((deployment) => candidate.deploymentIds.includes(deployment.deploymentId)
       && deployment.operations.every((operation) => operation.providerDialectId === 'openai.chat-completions')
       && Object.keys(deployment.slots ?? {}).length === 0))!;
   assert.ok(group);
   const deployment = input.deployments.find((candidate) => group.deploymentIds.includes(candidate.deploymentId))!;
   const slot = deployment.credentialResolverRef.reference;
-  const address = { tenantId: input.tenantId, clientDialectId: group.operation.clientDialectId, publicModelId: group.publicModelId };
+  const address = { tenantId: input.tenantId, clientDialectId: group.clientDialectId, publicModelId: group.publicModelId };
   for (const strategy of ['single', 'fill-first', 'rotate', 'disabled-second'] as const) {
     const sent: string[] = [];
     const providerKeyPools = narrowProviderKeyPools({ slots: [{ slot, strategy: strategy === 'rotate' ? 'rotate' : 'fill-first',

@@ -26,7 +26,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from tests.engine.support import ManagedEngine, omit_installed_router_rows
 
 from tokedex import AsyncRouter, Served
-from tokedex.catalogue import content_digest, load_runtime
+from tokedex.catalogue import content_digest, load_runtime, single_wire_operation
 from tokedex.conformance.vectors import vectors_root
 from tokedex.core.errors import ProviderError, RouterError
 from tokedex.core.ir import FidelityError
@@ -251,7 +251,7 @@ def _beside_gemini_api(monkeypatch: pytest.MonkeyPatch, vertex_attempts: int = 1
         operation["continuationDomainId"] = VERTEX_GEMINI_DOMAIN
     compiled["deployments"].append(vertex)
     group["deploymentIds"] = [vertex["deploymentId"], direct["deploymentId"]]
-    group["operation"]["continuationDomainId"] = VERTEX_GEMINI_DOMAIN
+    single_wire_operation(group)["continuationDomainId"] = VERTEX_GEMINI_DOMAIN
     group["routingStrategy"] = next(
         strategy
         for strategy in runtime["registries"]["routingStrategy"]["strategies"]
@@ -712,10 +712,10 @@ def test_a_vertex_continuation_domain_drops_another_familys_signed_reasoning(
         for entry in load_runtime()["compiled"]["deploymentGroups"]
         if any(
             rule["degradationId"] == "drop-foreign-reasoning-replay"
-            for rule in entry["operation"]["fidelityAdmission"]["degradationDecisions"]
+            for rule in single_wire_operation(entry)["fidelityAdmission"]["degradationDecisions"]
         )
     )
-    group["operation"]["continuationDomainId"] = domain
+    single_wire_operation(group)["continuationDomainId"] = domain
     item: Json = {
         "type": "reasoning",
         "id": "rs_fixture",
@@ -732,6 +732,7 @@ def test_a_vertex_continuation_domain_drops_another_familys_signed_reasoning(
         request,
         {"operation": {"providerDialectId": dialect}},
         group,
+        single_wire_operation(group),
         set(),
         "best_effort",
         defaulted=False,

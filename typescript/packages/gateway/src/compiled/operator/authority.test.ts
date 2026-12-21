@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { compileCatalogueAdapterBindings } from '../../../../engine/src/catalogue/compiled-bindings.js';
 import { createOperatorAdapterRegistry } from './composition.js';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration } from '../../../../provider-configuration/src/compiled-validation.fixtures.js';
@@ -46,8 +47,8 @@ test('operator models compile into their own strict, single-deployment Chat grou
       { id: binding.projectionContractId, version: binding.projectionContractVersion },
       'operator groups bind exactly the gateway Chat contract',
     );
-    assert.deepEqual(group.operation.fidelityAdmission.requestModes, ['strict']);
-    assert.deepEqual(group.operation.fidelityAdmission.degradationDecisions, []);
+    assert.deepEqual(singleWireOperation(group).fidelityAdmission.requestModes, ['strict']);
+    assert.deepEqual(singleWireOperation(group).fidelityAdmission.degradationDecisions, []);
     assert.equal(group.totalNativeAttemptCeiling, 1);
     assert.equal(group.deploymentIds.length, 1);
   }
@@ -60,7 +61,7 @@ test('operator models compile into their own strict, single-deployment Chat grou
   assert.deepEqual(new Set(compiled.deployments.map((deployment) => deployment.credentialResolverRef.reference)), new Set(['AA_OPERATOR_KEY_VLLM', OPERATOR_NO_CREDENTIAL]));
   assert.doesNotMatch(JSON.stringify(compiled), /vllm:8000|llama\.example\.com/u);
   for (const group of compiled.deploymentGroups) {
-    assert.deepEqual(group.operation.effectiveBehaviorBindings.map((binding) => binding.behaviorContractId).sort(), [
+    assert.deepEqual(singleWireOperation(group).effectiveBehaviorBindings.map((binding) => binding.behaviorContractId).sort(), [
       'behavior.chat.history.v1', 'behavior.openai.chat-completions.function-roundtrip.v1', 'behavior.openai.chat-completions.reasoning.v1', 'behavior.openai.chat-completions.streaming.v1',
     ], 'the native Chat effort contract is the only reasoning control');
   }

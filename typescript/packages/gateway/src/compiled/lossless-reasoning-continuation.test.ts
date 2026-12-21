@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
@@ -141,10 +142,10 @@ const upstreamOf = (group: Group) => {
     ? `${deployments[0]!.providerId}/${deployments[0]!.upstreamModelId}` : undefined;
 };
 const groups = (client: string, served: string) => input.deploymentGroups.filter((group) => group.enabled
-  && group.clientDialectId === client && group.operation.providerDialectId === served && upstreamOf(group) !== undefined);
+  && group.clientDialectId === client && singleWireOperation(group).providerDialectId === served && upstreamOf(group) !== undefined);
 const providerOf = (group: Group) => deploymentOf(group.deploymentIds[0]!).providerId;
 const binds = (group: Group, capabilityId: string) => group.capabilities.includes(capabilityId);
-const dropsForeign = (group: Group) => group.operation.fidelityAdmission.degradationDecisions.some((decision) => decision.when.semanticFeatureId === 'operational.foreign-reasoning-replay');
+const dropsForeign = (group: Group) => singleWireOperation(group).fidelityAdmission.degradationDecisions.some((decision) => decision.when.semanticFeatureId === 'operational.foreign-reasoning-replay');
 
 const chatResponses = groups('openai.chat-completions', 'openai.responses').find((group) => binds(group, 'continuation.provider-state'))!;
 const messagesResponses = groups('anthropic.messages', 'openai.responses').find((group) => upstreamOf(group) === upstreamOf(chatResponses) && binds(group, 'continuation.provider-state'))!;
@@ -152,7 +153,7 @@ const messagesOtherModel = groups('anthropic.messages', 'openai.responses').find
   && upstreamOf(group) !== upstreamOf(messagesResponses))!;
 const messagesDropping = groups('anthropic.messages', 'openai.responses').find((group) => providerOf(group) !== providerOf(messagesResponses) && dropsForeign(group))!;
 const chatAnthropic = groups('openai.chat-completions', 'anthropic.messages')
-  .filter((group) => group.operation.fidelityAdmission.requestModes.includes('strict') && group.projectionContract.requestInputOmissions !== undefined && binds(group, 'reasoning.signed-state'));
+  .filter((group) => singleWireOperation(group).fidelityAdmission.requestModes.includes('strict') && group.projectionContract.requestInputOmissions !== undefined && binds(group, 'reasoning.signed-state'));
 const [chatClaude, chatOtherClaude] = [chatAnthropic[0]!, chatAnthropic.find((group) => upstreamOf(group) !== upstreamOf(chatAnthropic[0]!))!];
 const messagesClaude = groups('anthropic.messages', 'anthropic.messages').find((group) => upstreamOf(group) === upstreamOf(chatClaude))!;
 for (const group of [chatResponses, messagesResponses, messagesOtherModel, messagesDropping, chatClaude, chatOtherClaude, messagesClaude]) assert.ok(group);
@@ -282,7 +283,7 @@ for (const stream of [false, true]) test(`Chat on a Responses Group carries encr
     assert.deepEqual(report(first.response, first.wire, stream).degradations, [], 'nothing is lost, so nothing is disclosed');
     const assistant = chatAssistant(first.wire, stream);
     const deployment = deploymentOf(chatResponses.deploymentIds[0]!);
-    const tokedex = { provider: deployment.providerId, continuation_domain: chatResponses.operation.continuationDomainId, model: deployment.upstreamModelId };
+    const tokedex = { provider: deployment.providerId, continuation_domain: singleWireOperation(chatResponses).continuationDomainId, model: deployment.upstreamModelId };
     assert.deepEqual(assistant['reasoning_details'], [
       { type: 'reasoning.summary', id: 'rs_invented', format: 'openai-responses-v1', summary: 'Invented plan.', index: 0, tokedex },
       { type: 'reasoning.encrypted', id: 'rs_invented', format: 'openai-responses-v1', data: CIPHERTEXT, index: 1, tokedex },
@@ -348,7 +349,7 @@ test('Messages refuses or drops carried encrypted reasoning for another model or
     const dropped = await host.post(messagesDropping, { messages: [user, assistant, next] }, 'best_effort');
     assert.equal(dropped.response.status, 200, dropped.wire);
     assert.deepEqual(report(dropped.response, dropped.wire, false).degradations.map((entry) => entry.code),
-      [messagesDropping.operation.fidelityAdmission.degradationDecisions.find((decision) => decision.when.semanticFeatureId === 'operational.foreign-reasoning-replay')!.resultContract.reportCode]);
+      [singleWireOperation(messagesDropping).fidelityAdmission.degradationDecisions.find((decision) => decision.when.semanticFeatureId === 'operational.foreign-reasoning-replay')!.resultContract.reportCode]);
     assert.doesNotMatch(JSON.stringify(host.calls.at(-1)!.body), /invented-ciphertext/u);
   } finally { await host.close(); }
 });
@@ -419,9 +420,9 @@ for (const stream of [false, true]) test(`a widened Group whose members serve di
 
 test('a router envelope never reaches an Anthropic-wire target on a continuation domain without a replay table entry', async () => {
   const group = input.deploymentGroups.find((entry) => entry.groupId === UNLISTED_GROUP_ID)!;
-  assert.equal(group.operation.providerDialectId, 'anthropic.messages');
-  assert.equal(group.operation.continuationDomainId, UNLISTED_DOMAIN_ID);
-  const envelope = `tokedex.openai-reasoning.v1:${JSON.stringify({ ...{ provider: providerOf(messagesResponses), continuationDomain: messagesResponses.operation.continuationDomainId, model: deploymentOf(messagesResponses.deploymentIds[0]!).upstreamModelId }, itemId: 'rs_invented', encryptedContent: CIPHERTEXT })}`;
+  assert.equal(singleWireOperation(group).providerDialectId, 'anthropic.messages');
+  assert.equal(singleWireOperation(group).continuationDomainId, UNLISTED_DOMAIN_ID);
+  const envelope = `tokedex.openai-reasoning.v1:${JSON.stringify({ ...{ provider: providerOf(messagesResponses), continuationDomain: singleWireOperation(messagesResponses).continuationDomainId, model: deploymentOf(messagesResponses.deploymentIds[0]!).upstreamModelId }, itemId: 'rs_invented', encryptedContent: CIPHERTEXT })}`;
   const lookalike = 'tokedex.openai-reasoning.v1:{"model":"looks-routed"}';
   const turn = (signature: string) => ({ messages: [user, { role: 'assistant', content: [{ type: 'thinking', thinking: 'Invented thought.', signature }, { type: 'text', text: 'Invented answer.' }] }, next] });
   const host = gateway();

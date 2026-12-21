@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -50,7 +51,7 @@ test('current runtime admission rejects the historical Google retention omission
   const current = validateCompiledProviderConfiguration(testArtifact('compiled.v1.json'));
   const google = current.deployments.find((entry) => entry.providerApiId === 'google-generate-content')!;
   delete google.operations[0]!.replayRetentionMs;
-  for (const group of current.deploymentGroups) if (group.deploymentIds.includes(google.deploymentId)) delete group.operation.replayRetentionMs;
+  for (const group of current.deploymentGroups) if (group.deploymentIds.includes(google.deploymentId)) delete singleWireOperation(group).replayRetentionMs;
   const { revision: _revision, contentDigest: _contentDigest, ...body } = current;
   assert.throws(() => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', body)),
     /must retain google\.generate-content\.replay\.v1 for 86400000ms/u);

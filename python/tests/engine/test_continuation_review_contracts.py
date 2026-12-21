@@ -13,7 +13,7 @@ import pytest
 from tests.engine.support import ManagedEngine, omit_installed_router_rows
 
 import tokedex.sdk as sdk
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.core.errors import NetworkError
 from tokedex.core.ir import CanonicalResponse, CanonicalStreamEvent, output_text
 from tokedex.core.provider import CancelToken
@@ -225,8 +225,8 @@ async def test_incomplete_stored_turn_can_resume(native_responses: bool, streami
                 for group in compiled["deploymentGroups"]
                 if group["enabled"]
                 and group["clientDialectId"] == "openai.responses"
-                and group["operation"]["providerDialectId"] == "openai.responses"
-                and group["operation"]["continuationPolicyId"] == "preserve-provider-state"
+                and single_wire_operation(group)["providerDialectId"] == "openai.responses"
+                and group["continuationPolicyId"] == "preserve-provider-state"
             )
             model: str = selected["publicModelId"]
 
@@ -638,7 +638,7 @@ async def test_compiled_google_signed_tool_turn_expires_at_earlier_deadline(
     group = next(
         row for row in groups if row["enabled"] and row["clientDialectId"] == CHAT and supports(row)
     )
-    retention_ms = group["operation"]["replayRetentionMs"]
+    retention_ms = single_wire_operation(group)["replayRetentionMs"]
     ttl_ms = int(retention_ms * ttl_factor)
     clock = [1000.0]
     store = InMemoryResponseContinuationStore(now=lambda: clock[0])

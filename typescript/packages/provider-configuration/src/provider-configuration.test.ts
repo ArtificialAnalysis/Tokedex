@@ -1,3 +1,4 @@
+import { singleWireOperation } from './group-operations.js';
 import { compileFixtureProviderConfiguration as compileProviderConfiguration, validateFixtureCompiled as validateCompiledProviderConfiguration } from './compiled-validation.fixtures.js';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -231,7 +232,7 @@ for (const reverse of [false, true]) for (const variant of ['subset', 'different
     }
     if (reverse) group.deploymentIds.reverse();
     const compiled = compileFallbackFixture(input);
-    const selected = compiled.deploymentGroups[0]!.operation;
+    const selected = singleWireOperation(compiled.deploymentGroups[0]!);
     const operations = members.map((member) => compiled.deployments.find((entry) => entry.deploymentId === member.deploymentId)!.operations[0]!);
     // The Group admits the union of what its members admit for its dialect,
     // and defaults to best effort when some member does with a decision that
@@ -278,11 +279,11 @@ for (const reverse of [false, true]) for (const variant of ['subset', 'different
     assert.doesNotThrow(() => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', reordered)));
     const opposite = structuredClone(input);
     opposite.tenantConfiguration.deploymentGroups[0]!.deploymentIds.reverse();
-    assert.deepEqual(compileFallbackFixture(opposite).deploymentGroups[0]!.operation, selected);
+    assert.deepEqual(singleWireOperation(compileFallbackFixture(opposite).deploymentGroups[0]!), selected);
     const forged = structuredClone(compiled);
     // A stored admission narrower than its members' union, or with the other
     // default, is not derived from them.
-    forged.deploymentGroups[0]!.operation.fidelityAdmission = variant === 'different-defaults'
+    singleWireOperation(forged.deploymentGroups[0]!).fidelityAdmission = variant === 'different-defaults'
       ? { ...selected.fidelityAdmission, defaultMode: 'strict' }
       : { ...selected.fidelityAdmission, degradationDecisions: selected.fidelityAdmission.degradationDecisions.slice(1) };
     const { revision: _revision, contentDigest: _digest, ...body } = forged;
@@ -316,13 +317,13 @@ test('permission-only declarations reject invalid values and forged stored defau
     assert.throws(() => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', forged)), /does not match installed rule and report carrier/u);
     if (permissionOnly) {
       const { revision: _groupRevision, contentDigest: _groupDigest, ...forgedDefault } = structuredClone(compiled);
-      const group = forgedDefault.deploymentGroups.find((entry) => entry.operation.fidelityAdmission.requestModes.includes('best_effort'))!;
-      assert.equal(group.operation.fidelityAdmission.defaultMode, 'strict');
-      group.operation.fidelityAdmission.defaultMode = 'best_effort';
+      const group = forgedDefault.deploymentGroups.find((entry) => singleWireOperation(entry).fidelityAdmission.requestModes.includes('best_effort'))!;
+      assert.equal(singleWireOperation(group).fidelityAdmission.defaultMode, 'strict');
+      singleWireOperation(group).fidelityAdmission.defaultMode = 'best_effort';
       assert.throws(() => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', forgedDefault)), /not derived from its members/u);
       const { revision: _markerRevision, contentDigest: _markerDigest, ...forgedMarker } = structuredClone(compiled);
       const changedGroup = forgedMarker.deploymentGroups.find((entry) => entry.groupId === group.groupId)!;
-      for (const entry of [...changedGroup.operation.fidelityAdmission.degradationDecisions, ...changedGroup.operation.reviewedDegradationApprovals!]) {
+      for (const entry of [...singleWireOperation(changedGroup).fidelityAdmission.degradationDecisions, ...singleWireOperation(changedGroup).reviewedDegradationApprovals!]) {
         delete entry.defaultEligible;
       }
       assert.throws(() => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', forgedMarker)), /not derived from its members/u);
@@ -376,6 +377,63 @@ test('canonical JSON Unicode validation preserves UTF-16 reference behavior and 
   }
 });
 
+
+test('a compiled Group is served from exactly one wire slice', () => {
+  const compiled = compileFallbackFixture(testFallbackFixture());
+  assert.ok(compiled.deploymentGroups.length > 0);
+  assert.ok(compiled.deploymentGroups.every((group) => group.operations.length === 1));
+  const { revision: _revision, contentDigest: _digest, ...body } = compiled;
+  const group = body.deploymentGroups.find((entry) => entry.deploymentIds.length > 1);
+  assert.ok(group);
+  const slice = singleWireOperation(group);
+  const twoSlices = { ...group, operations: [slice, { ...slice }] };
+  assert.throws(
+    () => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', {
+      ...body, deploymentGroups: body.deploymentGroups.map((entry) => entry === group ? twoSlices : entry),
+    })),
+    /has 2 wire slices; it is served from exactly one/u,
+  );
+});
+
+test('a deployment serves exactly one operation', () => {
+  const fixture = testFallbackFixture();
+  const [deployment] = fixture.tenantConfiguration.deployments as unknown as { operationIds: string[] }[];
+  const second = structuredClone(fixture);
+  (second.tenantConfiguration.deployments[0] as unknown as { operationIds: string[] }).operationIds = [...deployment!.operationIds, 'responses'];
+  assert.throws(() => compileFallbackFixture(second), /has 2 operations; it serves exactly one/u);
+  const { revision: _revision, contentDigest: _digest, ...body } = compileFallbackFixture(fixture);
+  const [first, ...rest] = body.deployments;
+  const twoOperations = { ...first!, operations: [...first!.operations, { ...first!.operations[0]!, operationId: 'responses' }] };
+  assert.throws(
+    () => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', { ...body, deployments: [twoOperations, ...rest] })),
+    /has 2 operations; it serves exactly one/u,
+  );
+});
+
+test('a Group\'s one wire slice serves exactly its members, in its routing order', () => {
+  const fixture = testFallbackFixture();
+  const authored = fixture.tenantConfiguration.deploymentGroups.find((entry) => entry.deploymentIds.length > 1)!;
+  const order = [...authored.deploymentIds].reverse();
+  authored.deploymentIds = [...order];
+  const { revision: _revision, contentDigest: _digest, ...body } = compileFallbackFixture(fixture);
+  const group = body.deploymentGroups.find((entry) => entry.groupId === authored.groupId)!;
+  assert.deepEqual(group.deploymentIds, order);
+  const slice = singleWireOperation(group);
+  assert.equal(Object.hasOwn(slice, 'deploymentIds'), false);
+  const validate = (changed: typeof group) => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', {
+    ...body, deploymentGroups: body.deploymentGroups.map((entry) => entry === group ? changed : entry),
+  }));
+  assert.doesNotThrow(() => validate(group));
+  assert.throws(() => validate({ ...group, deploymentIds: [] }), /deploymentIds/u);
+  assert.throws(() => validate({ ...group, deploymentIds: [...order, order[0]!] }), /Duplicate member in compiled Deployment Group/u);
+  assert.throws(() => validate({ ...group, deploymentIds: [...order, 'unknown-member'] }), /references unknown deployment unknown-member/u);
+  const unrelated = body.deployments.find((entry) => entry.modelId !== group.canonicalModelId)!;
+  assert.throws(() => validate({ ...group, deploymentIds: [...order, unrelated.deploymentId] }), /inconsistent canonical model identity/u);
+  for (const deploymentIds of [[], order.slice(1), [...order].reverse(), [...order, order[0]!], [...order, unrelated.deploymentId]]) {
+    const stale = { ...slice, deploymentIds };
+    assert.throws(() => validate({ ...group, operations: [stale] }), /deploymentIds/u);
+  }
+});
 
 test('standalone compiled validation rejects duplicate graph and incoherent fidelity authority', () => {
   const compiled = compileProviderConfiguration({
@@ -442,9 +500,9 @@ test('standalone compiled validation rejects duplicate graph and incoherent fide
           requestModes: ['strict', 'best_effort'] as const,
         },
       })),
-    })), compiled.deploymentGroups.map((group) => ({ ...group, operation: { ...group.operation,
-      fidelityAdmission: { ...group.operation.fidelityAdmission, defaultMode: 'strict' as const },
-    } })))),
+    })), compiled.deploymentGroups.map((group) => ({ ...group, operations: [{ ...singleWireOperation(group),
+      fidelityAdmission: { ...singleWireOperation(group).fidelityAdmission, defaultMode: 'strict' as const },
+    }] })))),
   );
   assert.throws(
     () => validateCompiledProviderConfiguration(reseal(compiled.deployments.map((deployment) => ({
@@ -560,10 +618,10 @@ test('explicit reviewed alternate projection targets preserve public identity an
   const crossGroupId = selectGroup(testCatalogue(), traits.onClientDialect('openai.responses'), traits.onProviderApi('anthropic-messages')).group.groupId;
   const cross = compiled.deploymentGroups.find((group) => group.groupId === crossGroupId);
   assert.ok(cross);
-  assert.equal(cross.operation.clientDialectId, 'openai.responses');
-  assert.equal(cross.operation.operationId, 'chat.completions');
-  assert.equal(cross.operation.providerDialectId, 'anthropic.messages');
-  assert.equal(cross.operation.nativeOperationId, 'anthropic.messages.create');
+  assert.equal(cross.clientDialectId, 'openai.responses');
+  assert.equal(singleWireOperation(cross).operationId, 'chat.completions');
+  assert.equal(singleWireOperation(cross).providerDialectId, 'anthropic.messages');
+  assert.equal(singleWireOperation(cross).nativeOperationId, 'anthropic.messages.create');
   const { revision: _revision, contentDigest: _contentDigest, ...body } = structuredClone(compiled);
   const reseal = (change: (value: typeof body) => typeof body) => sealArtifact('compiled-provider-configuration.v1', change(body));
   const replaceProjection = (value: typeof body, change: (projection: (typeof compiled.projectionContracts)[number]) => (typeof compiled.projectionContracts)[number]) => {
@@ -593,12 +651,12 @@ test('explicit reviewed alternate projection targets preserve public identity an
       deploymentGroups: value.deploymentGroups.map((group) => group.groupId === cross.groupId
         ? {
             ...group,
-            operation: {
-              ...group.operation,
-              effectiveBehaviorBindings: [...group.operation.effectiveBehaviorBindings, {
+            operations: [{
+              ...singleWireOperation(group),
+              effectiveBehaviorBindings: [...singleWireOperation(group).effectiveBehaviorBindings, {
                 behaviorContractId: 'behavior.responses.history.v1', parameterBindings: [],
               }],
-            },
+            }],
           }
         : group,
       ),
@@ -609,11 +667,11 @@ test('explicit reviewed alternate projection targets preserve public identity an
     () => validateCompiledProviderConfiguration(reseal((value) => ({
       ...value,
       deploymentGroups: value.deploymentGroups.map((group) => group.groupId === cross.groupId
-        ? { ...group, operation: { ...group.operation, clientDialectId: 'forged.public.protocol' } }
+        ? { ...group, operations: [{ ...singleWireOperation(group), clientDialectId: 'forged.public.protocol' }] }
         : group,
       ),
     }))),
-    /operation tuple is not derived/i,
+    /unrecognized_keys[\s\S]*clientDialectId/,
   );
   const projectionRegistry = testArtifact('projection-contract-registry.v1.json') as ProjectionContractRegistrySnapshot;
   assert.throws(
@@ -857,12 +915,12 @@ test('a Group\'s default reasoning summary compiles only when a member\'s Respon
     return compileFallbackFixture(input);
   };
   const compiled = compileWith({ 'openai-chat-fixture-openai-responses-only': 'auto' });
-  assert.equal(compiled.deploymentGroups.find((group) => group.groupId === 'openai-chat-fixture-openai-responses-only')?.operation.defaultReasoningSummary, 'auto');
+  assert.equal(compiled.deploymentGroups.find((group) => group.groupId === 'openai-chat-fixture-openai-responses-only')?.defaultReasoningSummary, 'auto');
   // The xAI Chat fixture's member binds no summary; the namespace fixture's summary domain lacks concise.
   assert.throws(() => compileWith({ 'xai-fixture-xai-chat-responses': 'auto' }), /Group xai-fixture-xai-chat-responses default reasoning summary auto is admitted by no member/);
   assert.throws(() => compileWith({ 'openai-fixture-openai-responses-namespace-responses': 'concise' }), /default reasoning summary concise is admitted by no member/);
   const { revision: _revision, contentDigest: _digest, ...body } = structuredClone(compiled);
-  body.deploymentGroups.find((group) => group.groupId === 'xai-fixture-xai-chat-responses')!.operation.defaultReasoningSummary = 'auto';
+  body.deploymentGroups.find((group) => group.groupId === 'xai-fixture-xai-chat-responses')!.defaultReasoningSummary = 'auto';
   assert.throws(() => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', body)),
     /Compiled Deployment Group xai-fixture-xai-chat-responses default reasoning summary auto is admitted by no member/);
 });
@@ -942,7 +1000,7 @@ test('Deployment Groups are explicit, derived, and reject unsafe membership or f
   );
   assert.deepEqual(compiled.deploymentGroups.map((group) => ({
     groupId: group.groupId,
-    clientDialectId: group.operation.clientDialectId,
+    clientDialectId: group.clientDialectId,
     capabilities: group.capabilities,
     totalNativeAttemptCeiling: group.totalNativeAttemptCeiling,
   })), [{
@@ -962,12 +1020,12 @@ test('Deployment Groups are explicit, derived, and reject unsafe membership or f
     deploymentGroups: compiled.deploymentGroups.map((group) => ({
       ...group,
       capabilities: [...group.capabilities, 'hostile.widening'],
-      operation: {
-        ...group.operation,
-        effectiveBehaviorBindings: [...group.operation.effectiveBehaviorBindings, {
+      operations: [{
+        ...singleWireOperation(group),
+        effectiveBehaviorBindings: [...singleWireOperation(group).effectiveBehaviorBindings, {
           behaviorContractId: 'behavior.hostile.widening.v1', parameterBindings: [],
         }],
-      },
+      }],
     })),
   });
   assert.throws(() => validateCompiledProviderConfiguration(hostileResealedGroup), /behavior.*widen|exceeds behavior ceiling/i);
@@ -975,7 +1033,7 @@ test('Deployment Groups are explicit, derived, and reject unsafe membership or f
     ...compiledBody,
     deploymentGroups: compiled.deploymentGroups.map((group) => ({
       ...group,
-      operation: { ...group.operation, nativeOperationId: 'anthropic.messages.create' },
+      operations: [{ ...singleWireOperation(group), nativeOperationId: 'anthropic.messages.create' }],
     })),
   });
   assert.throws(
@@ -1119,7 +1177,7 @@ test('Deployment Groups are explicit, derived, and reject unsafe membership or f
     }),
   });
   assert.equal(synthetic.deploymentGroups[0]?.publicModelId, 'synthetic-one-explicit-alias');
-  assert.equal(synthetic.deploymentGroups[0]?.operation.clientDialectId, 'synthetic.chat');
+  assert.equal(synthetic.deploymentGroups[0]?.clientDialectId, 'synthetic.chat');
 });
 
 test('strict schemas and final scan reject credential values and SDK options', () => {
@@ -1650,7 +1708,7 @@ describe('provider-managed fallback catalogue relations', () => {
     assert.throws(() => compileFallbackFixture(input), /Public exposure Group.*projection.*incompatible or wider parameter domain/);
     input.tenantConfiguration.deploymentGroups.find((group) => group.groupId === FALLBACK_GROUP_ID)!.behaviorSelections.find((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID)!.parameterBindings[0]!.parameterDomainId = narrowId;
     const forged = compileFallbackFixture(input);
-    forged.deploymentGroups.find((group) => group.groupId === FALLBACK_GROUP_ID)!.operation.effectiveBehaviorBindings.find((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID)!.parameterBindings[0]!.parameterDomainId = FALLBACK_CEILING_DOMAIN;
+    singleWireOperation(forged.deploymentGroups.find((group) => group.groupId === FALLBACK_GROUP_ID)!).effectiveBehaviorBindings.find((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID)!.parameterBindings[0]!.parameterDomainId = FALLBACK_CEILING_DOMAIN;
     if (!forged.parameterDomainDefinitions.some((domain) => domain.parameterDomainId === FALLBACK_CEILING_DOMAIN)) forged.parameterDomainDefinitions.push(input.behaviorContractRegistry.parameterDomains.find((domain) => domain.parameterDomainId === FALLBACK_CEILING_DOMAIN)!);
     const { revision: _revision, contentDigest: _digest, ...body } = forged;
     assert.throws(() => validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', body)), /projection.*incompatible or wider parameter domain/);
@@ -1661,14 +1719,14 @@ describe('provider-managed fallback catalogue relations', () => {
     const input = twoMemberFallbackFixture(['fixture/fixture-anthropic-fallback-target'], ['fixture/fixture-anthropic-adaptive'], 'best_effort');
     // Members with disjoint targets leave the Group their union, not nothing.
     const disjoint = compileFallbackFixture(input).deploymentGroups.find((candidate) => candidate.groupId === FALLBACK_GROUP_ID)!;
-    assert.equal(disjoint.operation.fidelityAdmission.defaultMode, 'best_effort');
-    assert.ok(disjoint.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID));
-    assert.ok(disjoint.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === FALLBACK_DEFAULT_ID));
+    assert.equal(singleWireOperation(disjoint).fidelityAdmission.defaultMode, 'best_effort');
+    assert.ok(singleWireOperation(disjoint).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID));
+    assert.ok(singleWireOperation(disjoint).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === FALLBACK_DEFAULT_ID));
     // One member without the default fallback leaves it to the other.
     const peer = input.tenantConfiguration.deployments.at(-1)!;
     for (const selection of peer.behaviorSelections) selection.bindings = selection.bindings.filter((binding) => binding.behaviorContractId !== FALLBACK_DEFAULT_ID);
     const oneDefault = compileFallbackFixture(input).deploymentGroups.find((candidate) => candidate.groupId === FALLBACK_GROUP_ID)!;
-    assert.ok(oneDefault.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === FALLBACK_DEFAULT_ID));
+    assert.ok(singleWireOperation(oneDefault).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === FALLBACK_DEFAULT_ID));
   });
 });
 
@@ -1823,9 +1881,9 @@ describe('reviewed degradation authority', () => {
     const compiled = compileFallbackFixture(input);
     const primary = compiled.deploymentGroups.find((entry) => entry.groupId === group.groupId)!;
     const target = compiled.deploymentGroups.find((entry) => entry.groupId === fallback.groupId)!;
-    assert.ok(primary.operation.reviewedDegradationApprovals?.length);
-    assert.equal(target.operation.reviewedDegradationApprovals, undefined);
-    assert.deepEqual(primary.operation.fidelityAdmission, target.operation.fidelityAdmission);
+    assert.ok(singleWireOperation(primary).reviewedDegradationApprovals?.length);
+    assert.equal(singleWireOperation(target).reviewedDegradationApprovals, undefined);
+    assert.deepEqual(singleWireOperation(primary).fidelityAdmission, singleWireOperation(target).fidelityAdmission);
     assert.doesNotThrow(() => validateCompiledProviderConfiguration(compiled));
     const policy = input.tenantConfiguration.fidelityPolicies.find((entry) => entry.policyId === member.fidelityPolicyId)!;
     if (policy.mode !== 'best_effort') throw new Error('missing best effort fixture');
@@ -1895,23 +1953,23 @@ describe('reviewed degradation authority', () => {
     group.deploymentIds = [member.deploymentId, sibling.deploymentId];
     group.routing.maxTotalNativeAttempts = 1;
     const compiled = compileFallbackFixture(input);
-    const retained = compiled.deploymentGroups.find((candidate) => candidate.groupId === group.groupId)!.operation.reviewedDegradationApprovals!;
+    const retained = singleWireOperation(compiled.deploymentGroups.find((candidate) => candidate.groupId === group.groupId)!).reviewedDegradationApprovals!;
     assert.ok(retained.length > 0);
     assert.ok(retained.every((decision) => decision.clientDialectId === group.clientDialectId));
-    assert.deepEqual(compiled.deploymentGroups.find((candidate) => candidate.groupId === group.groupId)!.operation.fidelityAdmission.degradationDecisions, retained);
+    assert.deepEqual(singleWireOperation(compiled.deploymentGroups.find((candidate) => candidate.groupId === group.groupId)!).fidelityAdmission.degradationDecisions, retained);
     input.tenantConfiguration.fidelityPolicies.push({ policyId: 'no-reviewed-loss', policyVersion: 'fidelity-admission-policy.v1', mode: 'strict' });
     sibling.fidelityPolicyId = 'no-reviewed-loss';
     // A strict sibling no longer narrows the Group: it keeps its best-effort
     // member's permissions, and the engine skips the sibling for a request
     // that needs them.
     const widened = compileFallbackFixture(input).deploymentGroups.find((candidate) => candidate.groupId === group.groupId)!;
-    assert.deepEqual(widened.operation.fidelityAdmission.degradationDecisions, retained);
-    assert.deepEqual(widened.operation.reviewedDegradationApprovals, retained);
+    assert.deepEqual(singleWireOperation(widened).fidelityAdmission.degradationDecisions, retained);
+    assert.deepEqual(singleWireOperation(widened).reviewedDegradationApprovals, retained);
     const forged = structuredClone(compiled);
     for (const deployment of forged.deployments) for (const operation of deployment.operations) {
       operation.fidelityAdmission = { defaultMode: 'strict', requestModes: ['strict'], degradationDecisions: [] };
     }
-    forged.deploymentGroups[0]!.operation.fidelityAdmission = { defaultMode: 'strict', requestModes: ['strict'], degradationDecisions: [] };
+    singleWireOperation(forged.deploymentGroups[0]!).fidelityAdmission = { defaultMode: 'strict', requestModes: ['strict'], degradationDecisions: [] };
     // The Group's stored approvals must still come from some member.
     for (const deployment of forged.deployments) delete deployment.operations[0]!.reviewedDegradationApprovals;
     assert.throws(() => validateCompiledProviderConfiguration(seal('compiled-provider-configuration.v1', forged)), /not derived from its members/);

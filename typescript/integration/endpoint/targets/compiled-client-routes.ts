@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import { createHash } from "node:crypto";
 
 import { replayUnready } from "./compiled-route.ts";
@@ -95,12 +96,11 @@ export type DeploymentGroup = {
   discovery?: { listed?: boolean };
   clientDialectId: string;
   publicModelId: string;
-  operation: {
-    clientDialectId: string;
+  operations: {
     providerDialectId: string;
     nativeOperationId: string;
     operationId: string;
-  };
+  }[];
   deploymentIds: string[];
 };
 export type Deployment = {
@@ -159,9 +159,8 @@ function bindCompiledClientRoute({
     group.discovery?.listed !== true ||
     group.clientDialectId !== route.clientDialectId ||
     group.publicModelId !== route.publicModelId ||
-    group.operation.clientDialectId !== route.clientDialectId ||
-    group.operation.providerDialectId !== route.providerDialectId ||
-    group.operation.nativeOperationId !== route.nativeOperationId ||
+    singleWireOperation(group).providerDialectId !== route.providerDialectId ||
+    singleWireOperation(group).nativeOperationId !== route.nativeOperationId ||
     recorded.length !== 1
   ) {
     throw new Error(
@@ -172,7 +171,8 @@ function bindCompiledClientRoute({
     (candidate) => candidate.deploymentId === recorded[0],
   );
   const operation = deployment?.operations.find(
-    (candidate) => candidate.operationId === group.operation.operationId,
+    (candidate) =>
+      candidate.operationId === singleWireOperation(group).operationId,
   );
   if (
     deployment?.enabled !== true ||

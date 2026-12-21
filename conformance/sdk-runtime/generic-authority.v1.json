@@ -1,22 +1,22 @@
 {
   "schemaVersion": "compiled-provider-configuration.v1",
-  "revision": "sha256:af6495e790396ce873644e23901d76b3ffc165f59349f4ebeb9c5533dbf1d80b",
+  "revision": "sha256:c0b59f0ba69c29613174670c5536a9eed8d57916c305543f838d0fd2212d6c8c",
   "revisionInputs": {
     "reviewedSourceDigest": "sha256:7bce7d5b0e76b4ac4270fc075869b0d408f85d99dec2211b397d558ce6eaaa83",
     "selectorDigest": "sha256:a02ac0fd522794b39652c5a5033c4517e5340588c8ffaf346714d0ae3f97dc4b",
     "catalogueDigest": "sha256:2eb1cf914ca1c0a5811464cfd8740b5ba29f55aaeb02883ea4c64197ca76e912",
     "tenantConfigurationDigest": "sha256:384b269ef69328cced936a77f7a50d0f2143d89b57974e44c7b5d23ddafd23a7",
-    "adapterRegistryDigest": "sha256:86fac6fbe2473e8d1361b98d525b4d3ec422febd753778cbe9eccb4bec3b55aa",
+    "adapterRegistryDigest": "sha256:68657ecf1d0fb2eedffade881873aa7007a45537d46dd2af1ad706519af04e28",
     "behaviorContractRegistry": {
-      "revision": "sha256:17f5eb79b0454fc58996aee101a8791ee8828d2c8c67b35977982d9147e01d55",
-      "contentDigest": "sha256:751833ec24f9ed37aba9c287ac2f48bb68cfcd5b77edf99a2714743637f507ab"
+      "revision": "sha256:44733b22097d48e0a6e43df061507cbec3223a9f5827b0d4a93113ebbfef8c61",
+      "contentDigest": "sha256:429bada1eeb218d2537c515fed2cf52cb53e89d7c0efc716d5e9a373efc70c74"
     },
-    "projectionContractRegistryDigest": "sha256:e568523f8482608e6bf25449d6b1137a0f0aa14584981a3a5efdade08b340a8e",
-    "routingStrategyRegistryDigest": "sha256:02fed6bfc71a2a25f0b66966e9948492a17bb69f564ad178fe28a5dedf47e1b7",
+    "projectionContractRegistryDigest": "sha256:5d663eba0bc0dab15cde5325e930dfa3ca2c8dfbb2fafe5c340dcc3bf67b18ff",
+    "routingStrategyRegistryDigest": "sha256:86aa6908c9184650f31e3e0093eb5723c23ccb7746ea0478a5e198d3a5a546fe",
     "compilerContractVersion": "provider-configuration-compiler.v1",
     "schemaContractVersion": "provider-configuration-schema.v1"
   },
-  "contentDigest": "sha256:1f0ad66661b08223ec472300a6e9427327da5b3624771eaaf17c39bd1c2ce0ec",
+  "contentDigest": "sha256:f9efe575d4cf7a4b0b780b71571da7069d95031c111d25d97fdd480ee265675d",
   "tenantId": "production",
   "behaviorContractDefinitions": [
     {
@@ -2467,97 +2467,98 @@
         "tools.required-choice"
       ],
       "totalNativeAttemptCeiling": 1,
-      "operation": {
-        "operationId": "chat.completions",
-        "clientDialectId": "openai.chat-completions",
-        "providerDialectId": "openai.chat-completions",
-        "nativeOperationId": "openai.chat-completions.create",
-        "requestContractId": "openai.chat-completions.request.v1",
-        "responseContractId": "openai.chat-completions.response.v1",
-        "streamContractId": "openai.chat-completions.stream.v1",
-        "replayContractId": "openai.chat-completions.replay.v1",
-        "errorContractId": "openai.chat-completions.error.v1",
-        "continuationDomainId": "openai.chat-completions.conversation",
-        "continuationPolicyId": "canonical-history",
-        "effectiveBehaviorBindings": [
-          {
-            "behaviorContractId": "behavior.chat.file-input.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.chat.history.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.chat.image-input.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "chat.output.json-object",
-            "parameterBindings": [
-              {
-                "parameterId": "control.honoring",
-                "parameterDomainId": "domain.control.honoring.exact.v1"
-              }
-            ]
-          },
-          {
-            "behaviorContractId": "chat.output.json-schema",
-            "parameterBindings": [
-              {
-                "parameterId": "control.honoring",
-                "parameterDomainId": "domain.control.honoring.exact.v1"
-              }
-            ]
-          },
-          {
-            "behaviorContractId": "chat.tools.named-function-choice",
-            "parameterBindings": [
-              {
-                "parameterId": "control.honoring",
-                "parameterDomainId": "domain.control.honoring.exact.v1"
-              }
-            ]
-          },
-          {
-            "behaviorContractId": "chat.tools.parallel-calls-disabled",
-            "parameterBindings": [
-              {
-                "parameterId": "control.honoring",
-                "parameterDomainId": "domain.control.honoring.exact.v1"
-              }
-            ]
-          },
-          {
-            "behaviorContractId": "chat.tools.required-choice",
-            "parameterBindings": [
-              {
-                "parameterId": "control.honoring",
-                "parameterDomainId": "domain.control.honoring.exact.v1"
-              }
-            ]
-          }
-        ],
-        "fidelityAdmission": {
-          "defaultMode": "strict",
-          "requestModes": [
-            "strict"
+      "continuationPolicyId": "canonical-history",
+      "operations": [
+        {
+          "operationId": "chat.completions",
+          "providerDialectId": "openai.chat-completions",
+          "nativeOperationId": "openai.chat-completions.create",
+          "requestContractId": "openai.chat-completions.request.v1",
+          "responseContractId": "openai.chat-completions.response.v1",
+          "streamContractId": "openai.chat-completions.stream.v1",
+          "replayContractId": "openai.chat-completions.replay.v1",
+          "errorContractId": "openai.chat-completions.error.v1",
+          "continuationDomainId": "openai.chat-completions.conversation",
+          "effectiveBehaviorBindings": [
+            {
+              "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "chat.output.json-object",
+              "parameterBindings": [
+                {
+                  "parameterId": "control.honoring",
+                  "parameterDomainId": "domain.control.honoring.exact.v1"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "chat.output.json-schema",
+              "parameterBindings": [
+                {
+                  "parameterId": "control.honoring",
+                  "parameterDomainId": "domain.control.honoring.exact.v1"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "chat.tools.named-function-choice",
+              "parameterBindings": [
+                {
+                  "parameterId": "control.honoring",
+                  "parameterDomainId": "domain.control.honoring.exact.v1"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "chat.tools.parallel-calls-disabled",
+              "parameterBindings": [
+                {
+                  "parameterId": "control.honoring",
+                  "parameterDomainId": "domain.control.honoring.exact.v1"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "chat.tools.required-choice",
+              "parameterBindings": [
+                {
+                  "parameterId": "control.honoring",
+                  "parameterDomainId": "domain.control.honoring.exact.v1"
+                }
+              ]
+            }
           ],
-          "degradationDecisions": []
+          "fidelityAdmission": {
+            "defaultMode": "strict",
+            "requestModes": [
+              "strict"
+            ],
+            "degradationDecisions": []
+          }
         }
-      }
+      ]
     },
     {
       "groupId": "fixture-beta",
@@ -2972,97 +2973,98 @@
         "tools.required-choice"
       ],
       "totalNativeAttemptCeiling": 1,
-      "operation": {
-        "operationId": "chat.completions",
-        "clientDialectId": "openai.chat-completions",
-        "providerDialectId": "openai.chat-completions",
-        "nativeOperationId": "openai.chat-completions.create",
-        "requestContractId": "openai.chat-completions.request.v1",
-        "responseContractId": "openai.chat-completions.response.v1",
-        "streamContractId": "openai.chat-completions.stream.v1",
-        "replayContractId": "openai.chat-completions.replay.v1",
-        "errorContractId": "openai.chat-completions.error.v1",
-        "continuationDomainId": "openai.chat-completions.conversation",
-        "continuationPolicyId": "canonical-history",
-        "effectiveBehaviorBindings": [
-          {
-            "behaviorContractId": "behavior.chat.file-input.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.chat.history.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.chat.image-input.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "chat.output.json-object",
-            "parameterBindings": [
-              {
-                "parameterId": "control.honoring",
-                "parameterDomainId": "domain.control.honoring.exact.v1"
-              }
-            ]
-          },
-          {
-            "behaviorContractId": "chat.output.json-schema",
-            "parameterBindings": [
-              {
-                "parameterId": "control.honoring",
-                "parameterDomainId": "domain.control.honoring.exact.v1"
-              }
-            ]
-          },
-          {
-            "behaviorContractId": "chat.tools.named-function-choice",
-            "parameterBindings": [
-              {
-                "parameterId": "control.honoring",
-                "parameterDomainId": "domain.control.honoring.exact.v1"
-              }
-            ]
-          },
-          {
-            "behaviorContractId": "chat.tools.parallel-calls-disabled",
-            "parameterBindings": [
-              {
-                "parameterId": "control.honoring",
-                "parameterDomainId": "domain.control.honoring.exact.v1"
-              }
-            ]
-          },
-          {
-            "behaviorContractId": "chat.tools.required-choice",
-            "parameterBindings": [
-              {
-                "parameterId": "control.honoring",
-                "parameterDomainId": "domain.control.honoring.exact.v1"
-              }
-            ]
-          }
-        ],
-        "fidelityAdmission": {
-          "defaultMode": "strict",
-          "requestModes": [
-            "strict"
+      "continuationPolicyId": "canonical-history",
+      "operations": [
+        {
+          "operationId": "chat.completions",
+          "providerDialectId": "openai.chat-completions",
+          "nativeOperationId": "openai.chat-completions.create",
+          "requestContractId": "openai.chat-completions.request.v1",
+          "responseContractId": "openai.chat-completions.response.v1",
+          "streamContractId": "openai.chat-completions.stream.v1",
+          "replayContractId": "openai.chat-completions.replay.v1",
+          "errorContractId": "openai.chat-completions.error.v1",
+          "continuationDomainId": "openai.chat-completions.conversation",
+          "effectiveBehaviorBindings": [
+            {
+              "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "chat.output.json-object",
+              "parameterBindings": [
+                {
+                  "parameterId": "control.honoring",
+                  "parameterDomainId": "domain.control.honoring.exact.v1"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "chat.output.json-schema",
+              "parameterBindings": [
+                {
+                  "parameterId": "control.honoring",
+                  "parameterDomainId": "domain.control.honoring.exact.v1"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "chat.tools.named-function-choice",
+              "parameterBindings": [
+                {
+                  "parameterId": "control.honoring",
+                  "parameterDomainId": "domain.control.honoring.exact.v1"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "chat.tools.parallel-calls-disabled",
+              "parameterBindings": [
+                {
+                  "parameterId": "control.honoring",
+                  "parameterDomainId": "domain.control.honoring.exact.v1"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "chat.tools.required-choice",
+              "parameterBindings": [
+                {
+                  "parameterId": "control.honoring",
+                  "parameterDomainId": "domain.control.honoring.exact.v1"
+                }
+              ]
+            }
           ],
-          "degradationDecisions": []
+          "fidelityAdmission": {
+            "defaultMode": "strict",
+            "requestModes": [
+              "strict"
+            ],
+            "degradationDecisions": []
+          }
         }
-      }
+      ]
     },
     {
       "groupId": "fixture-fallback",
@@ -3478,97 +3480,98 @@
         "tools.required-choice"
       ],
       "totalNativeAttemptCeiling": 2,
-      "operation": {
-        "operationId": "chat.completions",
-        "clientDialectId": "openai.chat-completions",
-        "providerDialectId": "openai.chat-completions",
-        "nativeOperationId": "openai.chat-completions.create",
-        "requestContractId": "openai.chat-completions.request.v1",
-        "responseContractId": "openai.chat-completions.response.v1",
-        "streamContractId": "openai.chat-completions.stream.v1",
-        "replayContractId": "openai.chat-completions.replay.v1",
-        "errorContractId": "openai.chat-completions.error.v1",
-        "continuationDomainId": "openai.chat-completions.conversation",
-        "continuationPolicyId": "canonical-history",
-        "effectiveBehaviorBindings": [
-          {
-            "behaviorContractId": "behavior.chat.file-input.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.chat.history.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.chat.image-input.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
-            "parameterBindings": []
-          },
-          {
-            "behaviorContractId": "chat.output.json-object",
-            "parameterBindings": [
-              {
-                "parameterId": "control.honoring",
-                "parameterDomainId": "domain.control.honoring.exact.v1"
-              }
-            ]
-          },
-          {
-            "behaviorContractId": "chat.output.json-schema",
-            "parameterBindings": [
-              {
-                "parameterId": "control.honoring",
-                "parameterDomainId": "domain.control.honoring.exact.v1"
-              }
-            ]
-          },
-          {
-            "behaviorContractId": "chat.tools.named-function-choice",
-            "parameterBindings": [
-              {
-                "parameterId": "control.honoring",
-                "parameterDomainId": "domain.control.honoring.exact.v1"
-              }
-            ]
-          },
-          {
-            "behaviorContractId": "chat.tools.parallel-calls-disabled",
-            "parameterBindings": [
-              {
-                "parameterId": "control.honoring",
-                "parameterDomainId": "domain.control.honoring.exact.v1"
-              }
-            ]
-          },
-          {
-            "behaviorContractId": "chat.tools.required-choice",
-            "parameterBindings": [
-              {
-                "parameterId": "control.honoring",
-                "parameterDomainId": "domain.control.honoring.exact.v1"
-              }
-            ]
-          }
-        ],
-        "fidelityAdmission": {
-          "defaultMode": "strict",
-          "requestModes": [
-            "strict"
+      "continuationPolicyId": "canonical-history",
+      "operations": [
+        {
+          "operationId": "chat.completions",
+          "providerDialectId": "openai.chat-completions",
+          "nativeOperationId": "openai.chat-completions.create",
+          "requestContractId": "openai.chat-completions.request.v1",
+          "responseContractId": "openai.chat-completions.response.v1",
+          "streamContractId": "openai.chat-completions.stream.v1",
+          "replayContractId": "openai.chat-completions.replay.v1",
+          "errorContractId": "openai.chat-completions.error.v1",
+          "continuationDomainId": "openai.chat-completions.conversation",
+          "effectiveBehaviorBindings": [
+            {
+              "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.custom-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.openai.chat-completions.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "chat.output.json-object",
+              "parameterBindings": [
+                {
+                  "parameterId": "control.honoring",
+                  "parameterDomainId": "domain.control.honoring.exact.v1"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "chat.output.json-schema",
+              "parameterBindings": [
+                {
+                  "parameterId": "control.honoring",
+                  "parameterDomainId": "domain.control.honoring.exact.v1"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "chat.tools.named-function-choice",
+              "parameterBindings": [
+                {
+                  "parameterId": "control.honoring",
+                  "parameterDomainId": "domain.control.honoring.exact.v1"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "chat.tools.parallel-calls-disabled",
+              "parameterBindings": [
+                {
+                  "parameterId": "control.honoring",
+                  "parameterDomainId": "domain.control.honoring.exact.v1"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "chat.tools.required-choice",
+              "parameterBindings": [
+                {
+                  "parameterId": "control.honoring",
+                  "parameterDomainId": "domain.control.honoring.exact.v1"
+                }
+              ]
+            }
           ],
-          "degradationDecisions": []
+          "fidelityAdmission": {
+            "defaultMode": "strict",
+            "requestModes": [
+              "strict"
+            ],
+            "degradationDecisions": []
+          }
         }
-      }
+      ]
     }
   ],
   "projectionContracts": [

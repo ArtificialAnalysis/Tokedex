@@ -522,7 +522,7 @@ async fn compiled_output_ceiling_is_admitted_before_dispatch() {
                 && group["deploymentIds"].as_array().unwrap().len() == 1
                 && native["providerId"] != "anthropic"
                 // The replay double answers in OpenAI's shapes only.
-                && group["operation"]["providerDialectId"]
+                && group["operations"][0]["providerDialectId"]
                     .as_str()
                     .is_some_and(|dialect| dialect.starts_with("openai."))
                 && native["limits"]["maxOutputTokens"].as_u64().is_some()
@@ -825,7 +825,7 @@ async fn shared_fallback_charges_only_dispatched_attempts_within_the_request_lim
         .find(|g| {
             g["enabled"] == true
                 && g["clientDialectId"] == "openai.responses"
-                && g["operation"]["providerDialectId"] == "openai.chat-completions"
+                && g["operations"][0]["providerDialectId"] == "openai.chat-completions"
                 && g["deploymentIds"].as_array().is_some_and(|ids| {
                     ids.len() >= 3
                         && ids.iter().take(3).all(|id| {

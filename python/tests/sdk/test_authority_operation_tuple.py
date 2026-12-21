@@ -5,7 +5,7 @@ from typing import Any
 import httpx2
 import pytest
 
-from tokedex.catalogue import content_digest, load_runtime
+from tokedex.catalogue import content_digest, load_runtime, single_wire_operation
 from tokedex.engine.runtime import _group_operation_fidelity  # pyright: ignore[reportPrivateUsage]
 from tokedex.sdk import AsyncRouter
 
@@ -18,9 +18,9 @@ async def test_resealed_operation_tuple_is_rejected(field: str) -> None:
     group = next(
         group
         for group in authority["deploymentGroups"]
-        if group["operation"]["fidelityAdmission"]["degradationDecisions"]
+        if single_wire_operation(group)["fidelityAdmission"]["degradationDecisions"]
     )
-    operation = group["operation"]
+    operation = single_wire_operation(group)
     if field == "replayRetentionMs":
         operation[field] = operation.get(field, 0) + 1
     elif field == "fidelityAdmission":
@@ -56,7 +56,7 @@ async def test_resealed_later_member_operation_tuple_is_rejected() -> None:
         operation = next(
             row
             for row in first["operations"]
-            if row["operationId"] == group["operation"]["operationId"]
+            if row["operationId"] == single_wire_operation(group)["operationId"]
         )
         ceiling = group["projectionContract"]["fidelityCeiling"]
 
@@ -128,16 +128,16 @@ async def test_resealed_later_member_operation_tuple_is_rejected() -> None:
         # incompatible execution tuple can refuse the forged Group.
         fidelity, approvals = _group_operation_fidelity(
             [
-                {**row, **operation_of(row, group["operation"]["operationId"])}
+                {**row, **operation_of(row, single_wire_operation(group)["operationId"])}
                 for row in (deployments[group["deploymentIds"][0]], peer)
             ],
             group["projectionContract"],
         )
-        group["operation"]["fidelityAdmission"] = fidelity
+        single_wire_operation(group)["fidelityAdmission"] = fidelity
         if approvals is None:
-            group["operation"].pop("reviewedDegradationApprovals", None)
+            single_wire_operation(group).pop("reviewedDegradationApprovals", None)
         else:
-            group["operation"]["reviewedDegradationApprovals"] = approvals
+            single_wire_operation(group)["reviewedDegradationApprovals"] = approvals
         authority.pop("contentDigest")
         authority["contentDigest"] = content_digest(
             "compiled-provider-configuration.v1/content", authority

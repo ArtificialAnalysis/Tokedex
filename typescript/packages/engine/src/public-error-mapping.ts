@@ -59,6 +59,17 @@ export function publicErrorFor(error: unknown, options: PublicErrorOptions = {})
   return { ...decision, message: `${decision.message}; an earlier model, ${walked.model}, failed first: ${earlier.message}` };
 }
 
+/**
+ * A pin refusal's public message, the same embedded and from a gateway. When
+ * no provider configured here serves the request as sent, it says what the
+ * providers that have keys refuse, so the caller changes that setting rather
+ * than trying another provider.
+ */
+export function providerNotServedPublicMessage(error: CompiledProviderNotServedError): string {
+  if (error.refusal === undefined) return error.message;
+  return `${error.message} The providers configured here refuse it as sent: ${failureDecision(error.refusal, {}).message}`;
+}
+
 function failureDecision(error: unknown, options: PublicErrorOptions): PublicErrorDecision {
   if (error instanceof PublicError) return publicDecision(error.code, error.message);
   if (error instanceof RequestBoundsError) return publicDecision('invalid_request', error.message);
@@ -78,7 +89,7 @@ function failureDecision(error: unknown, options: PublicErrorOptions): PublicErr
   if (error instanceof CompiledProviderExcludedError) return publicDecision('permission_denied', 'API key is not authorized for this model: its providers are turned off in the key\'s workspace');
   // Before FidelityError: a request's own provider pin is a provider limit the caller can change.
   if (error instanceof CompiledProviderNotServedError) {
-    return { ...publicDecision('provider_not_served', error.message), param: PROVIDER_PIN_HEADER, providers: error.providers };
+    return { ...publicDecision('provider_not_served', providerNotServedPublicMessage(error)), param: PROVIDER_PIN_HEADER, providers: error.providers };
   }
   if (error instanceof ProviderPinError) return { ...publicDecision('invalid_request', error.message), param: error.param };
   if (error instanceof FidelityError) {

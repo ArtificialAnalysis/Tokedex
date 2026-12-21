@@ -106,11 +106,13 @@ function inventedAuthority(
       ...(group.ceiling === undefined
         ? {}
         : { totalNativeAttemptCeiling: group.ceiling }),
-      operation: {
-        operationId: "chat",
-        providerDialectId: "openai.chat-completions",
-        effectiveBehaviorBindings: [],
-      },
+      operations: [
+        {
+          operationId: "chat",
+          providerDialectId: "openai.chat-completions",
+          effectiveBehaviorBindings: [],
+        },
+      ],
     })),
   } as unknown as CompiledAuthorityDocument;
 }
@@ -572,12 +574,13 @@ test("each gateway variant's fault budget is its own retry policy or its compile
         discovery: { listed: true },
         enabled: true,
         groupId: "haiku-messages",
-        operation: {
-          operationId: "chat.completions",
-          providerDialectId: "anthropic.messages",
-          clientDialectId: "anthropic.messages",
-          effectiveBehaviorBindings: [],
-        },
+        operations: [
+          {
+            operationId: "chat.completions",
+            providerDialectId: "anthropic.messages",
+            effectiveBehaviorBindings: [],
+          },
+        ],
         publicModelId: "fixture-haiku-model-dated",
         clientDialectId: "anthropic.messages",
         totalNativeAttemptCeiling: 4,

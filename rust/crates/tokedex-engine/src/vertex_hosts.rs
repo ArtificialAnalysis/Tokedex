@@ -117,7 +117,9 @@ pub(crate) fn mixes_continuation_domains(provider_dialect: &str) -> bool {
 /// Group retries that refusal on another member. Every compiled member counts,
 /// not only those a request's routing kept.
 pub(crate) fn members_span_continuation_domains(catalogue: &Catalogue, group: &Value) -> bool {
-    let operation = &group["operation"];
+    let Ok(operation) = crate::catalogue::single_wire_operation(group) else {
+        return false;
+    };
     if !operation["providerDialectId"]
         .as_str()
         .is_some_and(mixes_continuation_domains)

@@ -305,7 +305,8 @@ A required or named `tool_choice` goes only to a provider whose reviewed facts s
 
 - A provider without that fact is skipped before any call, including on fallback. If no provider remains, the Router refuses the request and names `$.toolChoice`.
 - A custom Chat Completions model has no such fact, so the Router refuses a required or named choice for it.
-- `parallel_tool_calls: false` follows the same rule, except that a provider known to accept it without always honouring it serves it under `best_effort`. The Router sends it unchanged and reports `provider.degradation.tools.parallel_false_unhonoured`.
+- `parallel_tool_calls: false` follows the same rule, with one exception. A provider known to accept it without always honouring it serves it under `best_effort`, but only on models reviewed for that loss. The Router then sends it unchanged and reports `provider.degradation.tools.parallel_false_unhonoured`. On other models `best_effort` does not help, and the Router refuses the request naming `$.parallelToolCalls`. The message says to send `best_effort` only where that would serve the request; otherwise leave `parallel_tool_calls` out.
+- When a request has several settings a provider refuses, the refusal names each of them, so changing what it names does not lead to a second refusal.
 
 To check a model, send the choice under `strict`. If the request succeeds, the provider honours it.
 

@@ -87,7 +87,7 @@ fn exact_fixture() -> (Value, String) {
             .as_array()
             .unwrap()
             .iter()
-            .find(|o| o["operationId"] == group["operation"]["operationId"])
+            .find(|o| o["operationId"] == group["operations"][0]["operationId"])
             .unwrap()
             .clone()
     };
@@ -108,7 +108,7 @@ fn exact_fixture() -> (Value, String) {
                 || group["clientDialectId"] != "openai.chat-completions"
                 || !common::exact_features(
                     catalogue,
-                    &group["operation"]["effectiveBehaviorBindings"],
+                    &group["operations"][0]["effectiveBehaviorBindings"],
                 )
                 .contains(PARALLEL)
             {
@@ -194,17 +194,17 @@ async fn an_exact_chat_control_binding_keeps_its_promise_over_a_lossy_member() {
             .any(|rule| rule["when"]["semanticFeatureId"] == PARALLEL)
     };
     assert!(!carries(
-        &group["operation"]["fidelityAdmission"]["degradationDecisions"]
+        &group["operations"][0]["fidelityAdmission"]["degradationDecisions"]
     ));
     assert!(!carries(
-        &group["operation"]["reviewedDegradationApprovals"]
+        &group["operations"][0]["reviewedDegradationApprovals"]
     ));
     let catalogue = Catalogue::bundled().unwrap();
     let member = catalogue.deployment(&lossy).unwrap()["operations"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|o| o["operationId"] == group["operation"]["operationId"])
+        .find(|o| o["operationId"] == group["operations"][0]["operationId"])
         .unwrap()
         .clone();
     let loss: Vec<_> = member["fidelityAdmission"]["degradationDecisions"]
@@ -223,7 +223,7 @@ async fn an_exact_chat_control_binding_keeps_its_promise_over_a_lossy_member() {
             .iter_mut()
             .find(|g| g["groupId"] == group["groupId"])
             .unwrap();
-        let decisions = row["operation"]["fidelityAdmission"]["degradationDecisions"]
+        let decisions = row["operations"][0]["fidelityAdmission"]["degradationDecisions"]
             .as_array_mut()
             .unwrap();
         decisions.extend(loss);

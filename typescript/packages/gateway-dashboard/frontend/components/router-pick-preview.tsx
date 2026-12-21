@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import * as client from '../../src/client.js';
 import { useGateway } from './gateway.js';
 import { apiFormatLabel } from './models-inventory.js';
+import { RankingTable } from './router-ranking.js';
 import { Drawer } from './common.js';
 import { OptimaAction, routerChoice } from './optima-review.js';
 import { CopyButton } from './user-management/copy-button.js';
@@ -51,7 +52,8 @@ export function RouterPickPreview({ result, enabled = true, inventory = [], save
   const projections = (formats.length === 0 ? [''] : formats).map((clientDialectId) => {
     const served = inventory.flatMap((row) => row.clientDialects).find((row) => row.clientDialectId === clientDialectId);
     const availableFormat = !saved || (served !== undefined && served.gatewayStatus !== 'unsupported_by_gateway' && served.gatewayStatus !== 'disabled');
-    const explanation = new Map((saved ? served?.strategyExplanation?.members ?? [] : result.explanation.members).map((entry) => [entry.model, entry]));
+    const ranking = saved ? served?.strategyExplanation : result.explanation;
+    const explanation = new Map((ranking?.members ?? []).map((entry) => [entry.model, entry]));
     const readiness = saved ? served?.readiness : result.readiness?.find((entry) => entry.clientDialectId === clientDialectId);
     const rows = result.members.map((member) => {
       const rank = explanation.get(member.modelId);
@@ -69,7 +71,7 @@ export function RouterPickPreview({ result, enabled = true, inventory = [], save
     const headline = result.addressProblem !== undefined ? 'Router can’t connect'
       : !enabled ? 'Router disabled'
       : selected?.member.displayName ?? (!availableFormat ? 'API not served' : readiness === undefined ? 'Readiness unavailable' : 'No model is ready');
-    return { clientDialectId, rows, selected, alternatives, headline };
+    return { clientDialectId, rows, selected, alternatives, headline, ranking };
   });
   const current = projections.find((projection) => projection.clientDialectId === format) ?? projections[0]!;
   const differing = projections.some((projection) => projection.headline !== projections[0]!.headline
@@ -77,11 +79,19 @@ export function RouterPickPreview({ result, enabled = true, inventory = [], save
   // When APIs share a pick, disclose only alternatives ready on every API.
   const alternatives = differing ? current.alternatives : current.alternatives.filter((row) => projections.every((projection) =>
     projection.rows.some((other) => other.member.modelId === row.member.modelId && other.available)));
+  const showApis = differing || (saved && result.strategyTree !== undefined);
   const apiChoices = formats.length > 1 && <div className="rt-preview-apis" role="group" aria-label="Preview API">
     {formats.map((id) => <button type="button" key={id} className="btn btn-ghost" aria-pressed={id === format} onClick={() => setFormat(id)}>{apiFormatLabel(id)}</button>)}
   </div>;
+  // A saved pick describes the selected API. Only use the overall dry run when no API is connected.
+  const ranking = saved && inventory.length === 0 ? result.explanation : current.ranking;
+  const panel = result.strategyTree !== undefined && ranking && ranking.members.length > 0 && (
+    <div className="rt-rank-body">
+      <RankingTable label="Strategy ranking" tree={result.strategyTree} members={ranking.members} preview={result} />
+    </div>
+  );
   return <section className="rt-preview" aria-label="Router pick preview">
-    {differing && apiChoices}
+    {showApis && apiChoices}
     <div className="rt-preview-answer" role="status">
       <h4 className={`rt-preview-headline${current.selected === undefined ? '' : ' rt-preview-picked'}`}>{current.headline}</h4>
       {result.addressProblem !== undefined && <p className="rt-preview-note">{result.addressProblem}</p>}
@@ -92,7 +102,7 @@ export function RouterPickPreview({ result, enabled = true, inventory = [], save
       choices={[current.selected, ...alternatives].map(({ member }) => routerChoice(member))} />}
     <details className="rt-preview-details">
       <summary>{current.rows.length} {current.rows.length === 1 ? 'model' : 'models'}</summary>
-      {!differing && apiChoices}
+      {!showApis && apiChoices}
       <ul className="rt-preview-members" aria-label="Router members">
         {current.rows.map(({ member, rank, status, available }) => {
           const metric = memberMetric(result.selection, rank);
@@ -109,6 +119,7 @@ export function RouterPickPreview({ result, enabled = true, inventory = [], save
       </ul>
     </details>
     {result.addressProblem === undefined && <p className="rt-preview-note">Can change per request.</p>}
+    {saved ? panel : panel && <details><summary>See how it ranked</summary>{panel}</details>}
   </section>;
 }
 
@@ -128,7 +139,7 @@ export function SavedRouterPickPreview({ modelGroupId, groups, enabled, inventor
     return () => controller.abort();
   }, [open, modelGroupId, groups, request]);
   return <div><button type="button" className="link-button" aria-expanded={open} onClick={() => setOpen(!open)}>Show pick preview</button>
-    {open && <Drawer title="Router pick preview" subtitle={inventory[0]?.publicModelId ?? modelGroupId} wide onClose={() => setOpen(false)}>
+    {open && <Drawer title="Router pick preview" subtitle={inventory[0]?.publicModelId ?? modelGroupId} className="rt-preview-drawer" onClose={() => setOpen(false)}>
       {result === undefined ? <p role="status">{error || 'Loading pick preview…'}</p> : <RouterPickPreview result={result} enabled={enabled} inventory={inventory} saved />}
     </Drawer>}</div>;
 }

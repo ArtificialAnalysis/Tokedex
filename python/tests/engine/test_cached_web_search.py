@@ -55,7 +55,8 @@ def test_search_history_alone_cannot_cross_an_unsupported_dialect(policy: Fideli
         project_request(
             request,
             {"operation": operation},
-            {"clientDialectId": RESPONSES, "operation": operation},
+            {"clientDialectId": RESPONSES, "operations": [operation]},
+            operation,
             {FULL},
             policy,
             defaulted=False,
@@ -192,10 +193,10 @@ def test_native_search_keeps_cached_access_on_the_wire_and_in_history() -> None:
         "fidelityAdmission": {},
     }
     deployment = {"operation": operation, "upstreamModelId": "fixture"}
-    group = {"operation": operation, "clientDialectId": RESPONSES}
+    group = {"operations": [operation], "clientDialectId": RESPONSES}
     for capability in (CACHED, FULL):
         request, losses = project_request(
-            canonical, deployment, group, {capability}, "strict", defaulted=False
+            canonical, deployment, group, operation, {capability}, "strict", defaulted=False
         )
         assert not losses
         assert _required(request, capability) == {capability, "tools.function-roundtrip"}
@@ -261,10 +262,12 @@ def test_cache_only_member_cannot_project_live_or_preview_search(
         "fidelityAdmission": {},
     }
     deployment = {"operation": operation, "upstreamModelId": "fixture"}
-    group = {"operation": operation, "clientDialectId": RESPONSES}
+    group = {"operations": [operation], "clientDialectId": RESPONSES}
     with pytest.raises(FidelityError):
-        project_request(request, deployment, group, {CACHED}, policy, defaulted=False)
-    projected, losses = project_request(request, deployment, group, {FULL}, policy, defaulted=False)
+        project_request(request, deployment, group, operation, {CACHED}, policy, defaulted=False)
+    projected, losses = project_request(
+        request, deployment, group, operation, {FULL}, policy, defaulted=False
+    )
     assert projected["tools"] == request["tools"]
     assert not losses
 
@@ -283,14 +286,16 @@ def test_declared_search_survives_with_its_choice_or_fails_before_dispatch(
         "fidelityAdmission": {},
     }
     deployment = {"operation": operation, "upstreamModelId": "fixture"}
-    group = {"operation": operation, "clientDialectId": RESPONSES}
+    group = {"operations": [operation], "clientDialectId": RESPONSES}
     for caps in [set[str](), {CACHED}, {FULL}, {FULL, "tools.hosted-tool-choice"}]:
         if not caps or (choice == "none" and "tools.hosted-tool-choice" not in caps):
             with pytest.raises(FidelityError, match="Choose a compatible model"):
-                project_request(request, deployment, group, caps, policy, defaulted=False)
+                project_request(
+                    request, deployment, group, operation, caps, policy, defaulted=False
+                )
         else:
             projected, losses = project_request(
-                request, deployment, group, caps, policy, defaulted=False
+                request, deployment, group, operation, caps, policy, defaulted=False
             )
             assert not losses
             wire = encode_request(projected, deployment, load_provider_facts())

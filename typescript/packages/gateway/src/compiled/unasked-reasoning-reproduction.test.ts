@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
@@ -108,7 +109,7 @@ for (const variant of variants) for (const dialect of ['chat', 'messages'] as co
       const report = (stream ? terminal ?? null : JSON.parse(result.headers.get('x-tokedex-fidelity-v1') ?? 'null')) as { policy: string; fidelity: string; degradations: { code: string }[] } | null;
       if (variant.name.startsWith('encrypted-')) {
         const selected = input.deploymentGroups.find((group) => group.publicModelId === model && group.clientDialectId === (dialect === 'chat' ? 'openai.chat-completions' : 'anthropic.messages'))!;
-        const effective = selected.operation.fidelityAdmission.requestModes.includes(policy as 'strict' | 'best_effort') ? policy : 'strict';
+        const effective = singleWireOperation(selected).fidelityAdmission.requestModes.includes(policy as 'strict' | 'best_effort') ? policy : 'strict';
         assert.equal(report?.policy, effective);
         assert.equal(report?.fidelity, 'lossy_transform');
         assert.deepEqual(report?.degradations.map((entry) => entry.code), ['provider.degradation.response.encrypted_reasoning_omitted']);
@@ -211,7 +212,7 @@ for (const dialect of ['chat', 'messages'] as const) for (const timing of ['earl
 
 for (const dialect of ['chat', 'messages'] as const) test(`explicit ${dialect} effort preserves the selected fixture admission and outbound controls`, async () => {
   const selected = input.deploymentGroups.find((group) => group.publicModelId === model && group.clientDialectId === (dialect === 'chat' ? 'openai.chat-completions' : 'anthropic.messages'))!;
-  const acceptsEffort = selected.operation.effectiveBehaviorBindings.some((binding) => binding.parameterBindings.some((parameter) => parameter.parameterId === 'reasoning.effort'));
+  const acceptsEffort = singleWireOperation(selected).effectiveBehaviorBindings.some((binding) => binding.parameterBindings.some((parameter) => parameter.parameterId === 'reasoning.effort'));
   assert.equal(acceptsEffort, dialect === 'messages', 'the independent fixture admits Messages effort, not Chat effort');
   let outbound: Record<string, unknown> | undefined;
   const { app, runtime } = mockedGateway(async (_url, init) => {
@@ -232,7 +233,7 @@ for (const dialect of ['chat', 'messages'] as const) test(`explicit ${dialect} e
       assert.match(wire, /reasoning effort.*not supported/);
       assert.equal(outbound, undefined);
       // A Group that approves dropping the unbound effort serves it at its best-effort default, without the effort, and reports the loss.
-      const admission = selected.operation.fidelityAdmission;
+      const admission = singleWireOperation(selected).fidelityAdmission;
       if (admission.defaultMode !== 'best_effort' || !admission.degradationDecisions.some((decision) => decision.degradationId === 'drop-unbound-reasoning-effort')) return;
       const dropped = await post({});
       assert.equal(dropped.status, 200, await dropped.text());

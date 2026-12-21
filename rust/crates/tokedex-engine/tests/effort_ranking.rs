@@ -91,10 +91,10 @@ fn unnarrowed_witness() -> (Value, String, String, String, String) {
                 .as_array()?
                 .iter()
                 .find(|group| group["groupId"] == candidate["groupId"])?;
-            if group["operation"]["providerDialectId"] != "openai.responses" {
+            if group["operations"][0]["providerDialectId"] != "openai.responses" {
                 return None;
             }
-            let domain = group["operation"]["effectiveBehaviorBindings"]
+            let domain = group["operations"][0]["effectiveBehaviorBindings"]
                 .as_array()?
                 .iter()
                 .flat_map(|binding| {
@@ -165,7 +165,7 @@ fn unnarrowed_witness() -> (Value, String, String, String, String) {
         model,
         best["effort"].as_str().unwrap().into(),
         lower["effort"].as_str().unwrap().into(),
-        group["operation"]["requestContractId"]
+        group["operations"][0]["requestContractId"]
             .as_str()
             .unwrap()
             .into(),
@@ -439,7 +439,7 @@ async fn discovery_includes_a_model_group_callable_on_another_ready_dialect() {
                     .iter()
                     .find(|group| {
                         group["groupId"] == candidate["groupId"]
-                            && group["operation"]["providerDialectId"] == provider
+                            && group["operations"][0]["providerDialectId"] == provider
                     })?;
                 let deployment =
                     catalogue.deployment(group["deploymentIds"][0].as_str().unwrap())?;

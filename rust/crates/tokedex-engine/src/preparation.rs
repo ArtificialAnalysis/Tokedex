@@ -511,6 +511,22 @@ impl CompiledEngine {
             targets,
             options.providers.as_deref(),
             previous.is_some() || !leases.is_empty(),
+            // The walk's own local admission, below.
+            |target| {
+                if target.fallback_path.is_empty()
+                    && let Some(snapshot) = &options.messages_request
+                    && let Some((path, reason)) = self.fallback_passed_over(target, snapshot)?
+                {
+                    return Err(unsupported(&path, reason).into());
+                }
+                self.prepare_member_request(
+                    &request,
+                    target,
+                    native_preservation.is_some(),
+                    options.messages_request.is_some(),
+                )
+                .map(|_| ())
+            },
         )?;
         // Local admission and unavailable credentials do not consume native attempts.
         // The first refusal, by authored order then by target order, from a
@@ -560,8 +576,9 @@ impl CompiledEngine {
                 Ok((_, decision)) => {
                     if input_too_large
                         && stores_response(&request, chat, &target)
-                        && target.deployment["operations"][0]["continuationPolicyId"]
-                            == "canonical-history"
+                        && crate::catalogue::deployment_operation(&target.deployment).is_ok_and(
+                            |operation| operation["continuationPolicyId"] == "canonical-history",
+                        )
                     {
                         storage_refusal |= root;
                         continue;

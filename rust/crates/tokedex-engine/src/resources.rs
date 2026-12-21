@@ -1,4 +1,5 @@
 //! Catalogue discovery and Batch target selection share the reviewed provider bindings.
+use crate::catalogue::{member_slice, single_wire_operation};
 use crate::{CompiledEngine, EngineError, GatewayErrorKind, error::gateway};
 use futures::StreamExt;
 use reqwest::Url;
@@ -226,17 +227,19 @@ impl CompiledEngine {
         } else {
             self.root_groups(model, false, Some("google.generate-content"))?
         };
-        match groups.as_slice() {
-            [group, others @ ..]
-                if group["operation"]["nativeOperationId"] == "google.generate-content.create"
+        let slices = groups
+            .iter()
+            .map(single_wire_operation)
+            .collect::<Result<Vec<_>, _>>()?;
+        match slices.as_slice() {
+            [slice, others @ ..]
+                if slice["nativeOperationId"] == "google.generate-content.create"
                     && others.iter().all(|other| {
-                        other["operation"]["nativeOperationId"]
-                            == group["operation"]["nativeOperationId"]
-                            && other["operation"]["requestContractId"]
-                                == group["operation"]["requestContractId"]
+                        other["nativeOperationId"] == slice["nativeOperationId"]
+                            && other["requestContractId"] == slice["requestContractId"]
                     }) =>
             {
-                group["operation"]["requestContractId"]
+                slice["requestContractId"]
                     .as_str()
                     .map(str::to_owned)
                     .ok_or_else(|| {
@@ -329,10 +332,11 @@ impl CompiledEngine {
                 .flatten()
                 .filter_map(move |id| {
                     let d = self.catalogue().deployment(id.as_str()?)?;
+                    let slice = member_slice(g, id.as_str()?).ok()?;
                     let op = d["operations"]
                         .as_array()?
                         .iter()
-                        .find(|o| o["operationId"] == g["operation"]["operationId"])?;
+                        .find(|o| o["operationId"] == slice["operationId"])?;
                     Some((d, op, operation_name(op["nativeOperationId"].as_str()?)?))
                 })
         })
@@ -426,6 +430,8 @@ impl CompiledEngine {
                 continue;
             }
             let provider_id = d["providerId"].as_str().unwrap_or("");
+            // A pin refusal recommends only a deployment that could take the
+            // job here: `batch_reason` passed it over without a ready key.
             capable.push(provider_id.to_owned());
             if providers.is_some_and(|pin| !pin.iter().any(|p| p == provider_id)) {
                 pinned_out = true;
@@ -706,7 +712,13 @@ impl CompiledEngine {
             let mut efforts: Vec<String> = Vec::new();
             let mut batch = false;
             for (deployment, group) in &served {
-                let operation_id = &group["operation"]["operationId"];
+                let Ok(slice) = member_slice(
+                    group,
+                    deployment["deploymentId"].as_str().unwrap_or_default(),
+                ) else {
+                    continue;
+                };
+                let operation_id = &slice["operationId"];
                 let Some(operation) = deployment["operations"]
                     .as_array()
                     .into_iter()
@@ -716,7 +728,7 @@ impl CompiledEngine {
                     continue;
                 };
                 let own = self.effort_values(&operation["effectiveBehaviorBindings"]);
-                let admitted = self.effort_values(&group["operation"]["effectiveBehaviorBindings"]);
+                let admitted = self.effort_values(&slice["effectiveBehaviorBindings"]);
                 if !own.is_empty()
                     && !admitted.is_empty()
                     && crate::reasoning_admission::accepts_disabled_thinking(deployment)

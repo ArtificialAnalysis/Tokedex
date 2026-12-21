@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from tests.engine.support import GENERIC_AUTHORITY, ManagedEngine, omit_installed_router_rows
 
 from tokedex import AsyncRouter, run_tools, stream_tools
-from tokedex.catalogue import content_digest, load_runtime
+from tokedex.catalogue import content_digest, load_runtime, single_wire_operation
 from tokedex.core import ChatRequest, tool
 from tokedex.core.ir import (
     CanonicalResponseRequest,
@@ -79,13 +79,13 @@ def _pinned_authority() -> Json:
     for group in authority["deploymentGroups"]:
         if "fixture-alpha" not in group["deploymentIds"]:
             continue
-        group["operation"]["fidelityAdmission"] = {
+        single_wire_operation(group)["fidelityAdmission"] = {
             "defaultMode": "best_effort",
             "requestModes": ["strict", "best_effort"],
             "degradationDecisions": [copy.deepcopy(rule)],
         }
         if group["groupId"] == "fixture-alpha":
-            group["operation"]["effectiveBehaviorBindings"].append(copy.deepcopy(effort))
+            single_wire_operation(group)["effectiveBehaviorBindings"].append(copy.deepcopy(effort))
             group["capabilities"] = sorted({*group["capabilities"], "reasoning.control"})
     return authority
 
@@ -192,7 +192,7 @@ async def test_reviewed_tools_effort_pin_precedes_domain_admission(
         }
         efforts = [
             domains[parameter["parameterDomainId"]]
-            for binding in group["operation"]["effectiveBehaviorBindings"]
+            for binding in single_wire_operation(group)["effectiveBehaviorBindings"]
             for parameter in binding["parameterBindings"]
             if parameter["parameterId"] == "reasoning.effort"
         ]
@@ -225,7 +225,10 @@ async def test_reviewed_tools_effort_pin_precedes_domain_admission(
                 ]
                 assert caught.value.phase == "request"
             else:
-                assert group["operation"]["fidelityAdmission"]["defaultMode"] == "best_effort"
+                assert (
+                    single_wire_operation(group)["fidelityAdmission"]["defaultMode"]
+                    == "best_effort"
+                )
                 decision = await _invoke(router, request, policy, stream)
                 assert decision.policy == "best_effort" and decision.fidelity == "lossy_transform"
                 assert len(decision.degradations) == 1
@@ -341,7 +344,7 @@ async def test_the_effort_domain_cannot_substitute_for_member_claim_and_group_ap
             for item in runtime["compiled"]["deploymentGroups"]
             if item["groupId"] == group["groupId"]
         )
-        target["operation"]["fidelityAdmission"]["degradationDecisions"] = []
+        single_wire_operation(target)["fidelityAdmission"]["degradationDecisions"] = []
         # A Group approves what its members claim within its projection's ceiling, so the
         # approval is withheld at the ceiling.
         ceiling = target["projectionContract"]["fidelityCeiling"]

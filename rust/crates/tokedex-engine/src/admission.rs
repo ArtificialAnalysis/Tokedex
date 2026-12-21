@@ -1,4 +1,5 @@
 //! Reviewed capability, fidelity, and reasoning admission.
+use crate::catalogue::{deployment_operation, single_wire_operation};
 use crate::config::CustomProtocol;
 use crate::continuation::native_replay_state_types;
 use crate::engine::CompiledEngine;
@@ -22,13 +23,18 @@ use tokedex_core::ir::{
 /// compiled admission narrowed to the projection's fidelity ceiling. A caller
 /// who named no mode gets best effort only from a member that defaults to it,
 /// and only through its default-eligible decisions.
-fn member_decisions(target: &Target, operation: &Value, defaulted: bool) -> Vec<Value> {
+fn member_decisions(
+    target: &Target,
+    slice: &Value,
+    operation: &Value,
+    defaulted: bool,
+) -> Vec<Value> {
     let rows = |value: &Value| value.as_array().cloned().unwrap_or_default();
     let ceiling = &target.group["projectionContract"]["fidelityCeiling"];
     // A provider-hosted model's Group narrows like a catalogue Group's; a model on a
     // server URL has no projection and takes no loss.
     if crate::routing::custom_server(target) || ceiling.is_null() {
-        return rows(&target.group["operation"]["fidelityAdmission"]["degradationDecisions"]);
+        return rows(&slice["fidelityAdmission"]["degradationDecisions"]);
     }
     let admission = &operation["fidelityAdmission"];
     let modes: Vec<_> = rows(&admission["requestModes"])
@@ -194,6 +200,32 @@ fn requests_control(
     }
 }
 
+/// The request without the classified controls `refused` names, so admission
+/// can judge the rest of it.
+fn without_refused_controls(request: &Value, refused: &[FidelityIssue]) -> Value {
+    let mut rest = request.clone();
+    let Some(fields) = rest.as_object_mut() else {
+        return rest;
+    };
+    for issue in refused {
+        match issue.path.as_str() {
+            "$.parallelToolCalls" => {
+                fields.remove("parallelToolCalls");
+            }
+            "$.toolChoice" => {
+                fields.remove("toolChoice");
+            }
+            "$.text.format.type" => {
+                if let Some(text) = fields.get_mut("text").and_then(Value::as_object_mut) {
+                    text.remove("format");
+                }
+            }
+            _ => {}
+        }
+    }
+    rest
+}
+
 /// The degradations a decision reports, as a set: a Group request's retry or
 /// fallback goes only to a member that would report the same.
 pub(super) fn degradation_set(decision: &FidelityDecision) -> BTreeSet<(String, String, String)> {
@@ -301,14 +333,15 @@ impl CompiledEngine {
         // for the request, whichever fallback Group serves it.
         let defaulted = effective.get("fidelity").is_none();
         if defaulted {
-            effective["fidelity"] = self
-                .root_group(target)
-                .pointer("/operation/fidelityAdmission/defaultMode")
-                .cloned()
-                .unwrap_or(json!("strict"));
+            effective["fidelity"] =
+                single_wire_operation(self.root_group(target))?["fidelityAdmission"]
+                    .get("defaultMode")
+                    .cloned()
+                    .unwrap_or(json!("strict"));
         }
+        let slice = target.slice()?;
         if effective["fidelity"] == "best_effort"
-            && target.group["operation"]["fidelityAdmission"]["requestModes"]
+            && slice["fidelityAdmission"]["requestModes"]
                 .as_array()
                 .is_some_and(|modes| {
                     !modes.contains(&json!("best_effort")) && modes.contains(&json!("strict"))
@@ -320,12 +353,12 @@ impl CompiledEngine {
             .as_array()
             .into_iter()
             .flatten()
-            .find(|operation| operation["operationId"] == target.group["operation"]["operationId"])
+            .find(|operation| operation["operationId"] == slice["operationId"])
             .ok_or_else(|| config("compiled member has no selected operation"))?;
-        let group_default = target.group["operation"]["defaultReasoningEffort"]
+        let group_default = target.group["defaultReasoningEffort"]
             .as_str()
             .filter(|effort| {
-                (target.group["operation"]["alwaysSendDefaultReasoningEffort"] == true
+                (target.group["alwaysSendDefaultReasoningEffort"] == true
                     || operation["hostDefaultReasoningEffort"]
                         .as_str()
                         .is_some_and(|host| host != *effort))
@@ -367,12 +400,12 @@ impl CompiledEngine {
         } else {
             crate::catalogue::exact_chat_controls(
                 &self.inner.catalogue,
-                &target.group["operation"]["effectiveBehaviorBindings"],
+                &slice["effectiveBehaviorBindings"],
             )
         };
         // A member's own decisions, not the Group's union, say what it serves,
         // and none for a control the Group promises exactly.
-        let mut own = member_decisions(target, operation, defaulted);
+        let mut own = member_decisions(target, slice, operation, defaulted);
         own.retain(|decision| {
             !exact
                 .iter()
@@ -380,13 +413,14 @@ impl CompiledEngine {
         });
         let decisions = own.as_slice();
         let search_loss =
-            tool_admission::translate_search(&mut effective, target, operation, decisions)?;
-        let mut served_group = target.group.clone();
-        served_group["operation"]["fidelityAdmission"]["degradationDecisions"] = json!(own);
+            tool_admission::translate_search(&mut effective, target, slice, operation, decisions)?;
+        let mut served_slice = slice.clone();
+        served_slice["fidelityAdmission"]["degradationDecisions"] = json!(own);
         // Before any history item is dropped, so a replayed declaration keeps its caller path.
         let namespaces = crate::tool_namespace::flatten(
             &mut effective,
             &target.group,
+            slice,
             &self.inner.catalogue.facts()["toolFamilies"],
         )?;
         if preserved && (search_loss.is_some() || !namespaces.degradations.is_empty()) {
@@ -399,11 +433,10 @@ impl CompiledEngine {
         let mut replay_loss = None;
         // The projection omits foreign signed reasoning for the Group; a member
         // that does not admit that omission itself refuses it as the loss.
-        let group_decisions =
-            target.group["operation"]["fidelityAdmission"]["degradationDecisions"]
-                .as_array()
-                .map(Vec::as_slice)
-                .unwrap_or(&[]);
+        let group_decisions = slice["fidelityAdmission"]["degradationDecisions"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
         let mut replay_admitted = true;
         // Strict, or a best effort the caller did not ask for under a
         // permission-only drop, keeps the state, so admission names the
@@ -417,7 +450,7 @@ impl CompiledEngine {
                 && !(defaulted && rule["defaultEligible"] == false)
         }) {
             replay_admitted = decisions.contains(decision);
-            let domain = target.group["operation"]["continuationDomainId"]
+            let domain = slice["continuationDomainId"]
                 .as_str()
                 .ok_or_else(|| config("compiled Group lacks its continuation domain"))?;
             let own = native_replay_state_types(domain);
@@ -474,6 +507,7 @@ impl CompiledEngine {
         let signature_loss = drop_foreign_tool_call_signatures(
             &mut effective,
             &target.group,
+            slice,
             group_decisions,
             best_effort,
             defaulted,
@@ -558,13 +592,17 @@ impl CompiledEngine {
         } else {
             None
         };
-        let control_losses = self.classified_controls(
-            &effective,
-            target,
-            operation,
-            decisions,
-            custom_loss.is_some(),
-        )?;
+        let control_losses = self
+            .classified_controls(
+                &effective,
+                target,
+                operation,
+                decisions,
+                custom_loss.is_some(),
+            )
+            .map_err(|refusal| {
+                self.with_rest_refused(refusal, request, target, preserved, native_messages)
+            })?;
         let mut loss = None;
         // A none-only effort domain is not a claim about tools: only the selected
         // member's reviewed rule may change this target-local request.
@@ -780,7 +818,8 @@ impl CompiledEngine {
             reasoning_admission::prepare(
                 &self.inner.catalogue,
                 &mut effective,
-                &served_group,
+                &target.group,
+                &served_slice,
                 (&target.deployment, operation),
                 preserved,
                 requires_none || forced_requires_none,
@@ -829,7 +868,8 @@ impl CompiledEngine {
             let selected_losses = reasoning_admission::prepare(
                 &self.inner.catalogue,
                 &mut effective,
-                &served_group,
+                &target.group,
+                &served_slice,
                 (&target.deployment, operation),
                 preserved,
                 requires_none || forced_requires_none,
@@ -847,7 +887,7 @@ impl CompiledEngine {
                 .into());
             }
         }
-        prepare_chat_history(&mut effective, &target.group)?;
+        prepare_chat_history(&mut effective, &target.group, slice)?;
         let choice = &effective["toolChoice"];
         if operation["requiresExplicitToolChoice"] == true
             && effective["tools"]
@@ -874,8 +914,14 @@ impl CompiledEngine {
             )
             .into());
         }
-        self.admit(&effective, target, native_messages, search_loss.is_some())
-            .map_err(|error| namespaces.caller_position(error))?;
+        self.admit(
+            &effective,
+            target,
+            slice,
+            native_messages,
+            search_loss.is_some(),
+        )
+        .map_err(|error| namespaces.caller_position(error))?;
         // Gemini's native codec owns the custom carrier and its signed-turn
         // replay. Other approved members reuse their normal function codecs.
         let dialect = operation["providerDialectId"].as_str().unwrap_or("");
@@ -888,8 +934,14 @@ impl CompiledEngine {
                 && (matches!(dialect, "openai.chat-completions" | "anthropic.messages")
                     || operation["continuationDomainId"] == "xai.responses.conversation");
             tool_admission::string_functions(&mut effective, dialect, describes_format)?;
-            self.admit(&effective, target, native_messages, search_loss.is_some())
-                .map_err(|error| namespaces.caller_position(error))?;
+            self.admit(
+                &effective,
+                target,
+                slice,
+                native_messages,
+                search_loss.is_some(),
+            )
+            .map_err(|error| namespaces.caller_position(error))?;
         }
         if (effective["fidelity"] != "best_effort" || !replay_admitted)
             && let Some(loss) = &replay_loss
@@ -910,7 +962,7 @@ impl CompiledEngine {
                 .into(),
             );
         }
-        let mut fidelity = self.fidelity(&effective, target, native_messages)?;
+        let mut fidelity = self.fidelity(&effective, target, slice, native_messages)?;
         if let Some(refusal) = namespaces.refusal(best_effort, decisions, &target.group) {
             return Err(refusal);
         }
@@ -1018,7 +1070,7 @@ impl CompiledEngine {
                 });
         }
         // Outside the Group's ceiling: admission judged the request without it.
-        if let Some(summary) = target.group["operation"]["defaultReasoningSummary"].as_str()
+        if let Some(summary) = target.group["defaultReasoningSummary"].as_str()
             && !preserved
             && effective["reasoning"].get("summary").is_none()
             && crate::catalogue::admits_default_summary(
@@ -1051,7 +1103,7 @@ impl CompiledEngine {
         if !crate::catalogue::holds_classified_controls(operation) {
             return Ok(Vec::new());
         }
-        let group = &target.group["operation"];
+        let group = target.slice()?;
         let rows = |value: &'_ Value| value.as_array().cloned().unwrap_or_default();
         let ceiling = rows(&group["effectiveBehaviorBindings"]);
         let member: Vec<Value> = rows(&operation["effectiveBehaviorBindings"])
@@ -1133,10 +1185,60 @@ impl CompiledEngine {
         Ok(losses)
     }
 
+    /// A refusal of classified controls the member cannot honour, joined by
+    /// the refusal the rest of the request meets without them, so a caller
+    /// hears every setting to change in one answer and following it never
+    /// meets another. Only another fidelity refusal adds to it; any other
+    /// outcome leaves it as it was.
+    fn with_rest_refused(
+        &self,
+        refusal: EngineError,
+        request: &Value,
+        target: &Target,
+        preserved: bool,
+        native_messages: bool,
+    ) -> EngineError {
+        let EngineError::Router(error) = &refusal else {
+            return refusal;
+        };
+        let RouterError::FidelityError(refused) = error.as_ref() else {
+            return refusal;
+        };
+        let rest = without_refused_controls(request, &refused.issues);
+        let Err(EngineError::Router(next)) =
+            self.prepare_member_request(&rest, target, preserved, native_messages)
+        else {
+            return refusal;
+        };
+        let RouterError::FidelityError(next) = *next else {
+            return refusal;
+        };
+        // A refusal only of what leaving the controls out changed (such as a
+        // member that needs an explicit tool choice once it is gone) is not
+        // one the request as sent meets.
+        let refused_paths: BTreeSet<&str> = refused
+            .issues
+            .iter()
+            .map(|issue| issue.path.as_str())
+            .collect();
+        let rest: Vec<_> = next
+            .issues
+            .into_iter()
+            .filter(|issue| !refused_paths.contains(issue.path.as_str()))
+            .collect();
+        if rest.is_empty() {
+            return refusal;
+        }
+        let mut combined = refused.clone();
+        combined.issues.extend(rest);
+        RouterError::FidelityError(combined).into()
+    }
+
     fn admit(
         &self,
         request: &Value,
         target: &Target,
+        slice: &Value,
         native_messages: bool,
         translated_search: bool,
     ) -> Result<(), EngineError> {
@@ -1151,10 +1253,7 @@ impl CompiledEngine {
             )
             .into());
         }
-        let operation = target.deployment["operations"]
-            .as_array()
-            .and_then(|ops| ops.first())
-            .ok_or_else(|| config("missing operation"))?;
+        let operation = deployment_operation(&target.deployment)?;
         let bindings = operation["effectiveBehaviorBindings"].as_array();
         let native_responses = target.group["clientDialectId"] == "openai.responses"
             && operation["providerDialectId"] == "openai.responses";
@@ -1259,7 +1358,7 @@ impl CompiledEngine {
                         .any(|definition| {
                             definition["behaviorContractId"] == binding["behaviorContractId"]
                                 && definition["capabilityId"] == capability
-                                && target.group["operation"]["effectiveBehaviorBindings"]
+                                && slice["effectiveBehaviorBindings"]
                                     .as_array()
                                     .into_iter()
                                     .flatten()
@@ -1514,6 +1613,7 @@ impl CompiledEngine {
         &self,
         request: &Value,
         target: &Target,
+        slice: &Value,
         native_messages: bool,
     ) -> Result<tokedex_core::ir::FidelityDecision, EngineError> {
         let mut request = request.clone();
@@ -1523,15 +1623,13 @@ impl CompiledEngine {
             .unwrap_or(&target.deployment["upstreamModelId"])
             .clone();
         if request.get("fidelity").is_none() {
-            request["fidelity"] = target
-                .group
-                .pointer("/operation/fidelityAdmission/defaultMode")
+            request["fidelity"] = slice["fidelityAdmission"]
+                .get("defaultMode")
                 .cloned()
                 .unwrap_or(json!("strict"));
         }
-        if target.deployment["operations"][0]["providerDialectId"]
-            == tokedex_codecs::bedrock_converse::BEDROCK_CONVERSE
-        {
+        let operation = deployment_operation(&target.deployment)?;
+        if operation["providerDialectId"] == tokedex_codecs::bedrock_converse::BEDROCK_CONVERSE {
             let wire = crate::bedrock_converse::wire(&target.deployment).map_err(config)?;
             let policy = CanonicalResponseRequest::from_value(request.clone())?
                 .fidelity
@@ -1549,7 +1647,7 @@ impl CompiledEngine {
             target.deployment["providerId"]
                 .as_str()
                 .unwrap_or("openai-compatible"),
-            target.deployment["operations"][0]["providerDialectId"]
+            operation["providerDialectId"]
                 .as_str()
                 .unwrap_or("openai.chat-completions"),
             &profile_request,
@@ -1562,24 +1660,20 @@ impl CompiledEngine {
             &tokedex_codecs::file_reference::anthropic_betas(&request),
         );
         let request = CanonicalResponseRequest::from_value(request)?;
-        let cache = tokedex_codecs::canonical::compiled_responses_cache(
-            &self.inner.catalogue,
-            &target.deployment["operations"][0],
-        )?;
+        let cache =
+            tokedex_codecs::canonical::compiled_responses_cache(&self.inner.catalogue, operation)?;
         let mut report = tokedex_codecs::canonical::analyze_native_request_with_policy(
             target.deployment["providerId"]
                 .as_str()
                 .unwrap_or("openai-compatible"),
-            target.deployment["operations"][0]["providerDialectId"]
+            operation["providerDialectId"]
                 .as_str()
                 .unwrap_or("openai.chat-completions"),
             &request,
             cache.as_ref(),
             target.deployment.pointer("/native/messagesWire"),
             Some(tokedex_codecs::canonical::AnalysisContract {
-                request_id: target.deployment["operations"][0]["requestContractId"]
-                    .as_str()
-                    .unwrap_or(""),
+                request_id: operation["requestContractId"].as_str().unwrap_or(""),
                 origin: if target.deployment["trustedImplementationId"] == "minimax.messages" {
                     MessagesThinkingOrigin::MiniMax
                 } else {
@@ -1588,7 +1682,7 @@ impl CompiledEngine {
                 reviewed_chat: reviewed_chat_implementation(&target.deployment),
                 preserves_messages: native_messages,
                 leading_system_message: tokedex_codecs::canonical::binds_contract(
-                    &target.deployment["operations"][0],
+                    operation,
                     tokedex_codecs::canonical::LEADING_SYSTEM_MESSAGE,
                 ),
             }),
@@ -1613,10 +1707,13 @@ fn request_history_refusal(issue: FidelityIssue) -> EngineError {
     RouterError::FidelityError(tokedex_core::errors::mark_candidate_local_refusal(refusal)).into()
 }
 
-fn prepare_chat_history(request: &mut Value, group: &Value) -> Result<(), EngineError> {
-    let operation = &group["operation"];
+fn prepare_chat_history(
+    request: &mut Value,
+    group: &Value,
+    slice: &Value,
+) -> Result<(), EngineError> {
     if group["clientDialectId"] != "openai.chat-completions"
-        || operation["providerDialectId"] == "openai.chat-completions"
+        || slice["providerDialectId"] == "openai.chat-completions"
     {
         return Ok(());
     }
@@ -1629,7 +1726,7 @@ fn prepare_chat_history(request: &mut Value, group: &Value) -> Result<(), Engine
     };
     let omit = crate::response_projection::reviews_echo_omission(group);
     let replayable = ingress["replayable"] == true;
-    let replay = crate::response_projection::replays_reasoning_echo(group, replayable);
+    let replay = crate::response_projection::replays_reasoning_echo(group, slice, replayable);
     if ingress["unrepresentableAssistantFields"] == true
         || ingress["unsignedReasoningEcho"] == true && !(if replay { replayable } else { omit })
     {
@@ -1733,6 +1830,7 @@ pub(super) fn requested_input_capabilities(
 fn drop_foreign_tool_call_signatures(
     request: &mut Value,
     group: &Value,
+    slice: &Value,
     decisions: &[Value],
     best_effort: bool,
     defaulted: bool,
@@ -1745,9 +1843,7 @@ fn drop_foreign_tool_call_signatures(
     }) else {
         return Ok(None);
     };
-    let domain = group["operation"]["continuationDomainId"]
-        .as_str()
-        .unwrap_or_default();
+    let domain = slice["continuationDomainId"].as_str().unwrap_or_default();
     let Some(own) = native_replay_state_types(domain) else {
         return Ok(None);
     };
@@ -1979,11 +2075,10 @@ mod tests {
             "resultContract":{"kind":"reported-degradation","reportCode":"fixture.custom"}
         });
         target.group["clientDialectId"] = json!("openai.responses");
-        target.group["operation"]["clientDialectId"] = json!("openai.responses");
         target.group["projectionContract"]["fidelityCeiling"]["reportCarriers"][0]["clientDialectId"] =
             json!("openai.responses");
         let admission = json!({"defaultMode":"strict","requestModes":["strict","best_effort"],"degradationDecisions":[rule]});
-        target.group["operation"]["fidelityAdmission"] = admission.clone();
+        target.group["operations"][0]["fidelityAdmission"] = admission.clone();
         target.deployment["operations"][0]["fidelityAdmission"] = admission;
         let request = json!({"model":"invented","input":"Edit.","fidelity":"best_effort",
             "tools":[{"type":"custom","name":"patch"}]});
@@ -2044,7 +2139,7 @@ mod tests {
         // The Group binds only what its one member does, so nothing stricter
         // than the member's own loss holds it to the choice.
         for operation in [
-            &mut target.group["operation"],
+            &mut target.group["operations"][0],
             &mut target.deployment["operations"][0],
         ] {
             for binding in operation["effectiveBehaviorBindings"]
@@ -2070,10 +2165,56 @@ mod tests {
     }
 
     #[test]
+    fn leaving_a_refused_tool_choice_out_adds_no_refusal_the_request_does_not_meet() {
+        // A member that needs an explicit tool choice would refuse the request
+        // without one, but the request as sent carries one: its refusal names
+        // the choice once, as unhonoured.
+        let engine = CompiledEngine::new(Default::default()).unwrap();
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../conformance/sdk-runtime/generic-authority.v1.json"
+        ))
+        .unwrap();
+        let mut target = Target {
+            deployment: fixture["deployments"][0].clone(),
+            group: fixture["deploymentGroups"][0].clone(),
+            custom: None,
+            fallback_path: vec![],
+            ranked_effort: Default::default(),
+        };
+        target.deployment["operations"][0]["requiresExplicitToolChoice"] = json!(true);
+        target.deployment["operations"][0]["effectiveBehaviorBindings"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|binding| binding["behaviorContractId"] != "chat.tools.required-choice");
+        let request = json!({"model":"invented","input":"Look it up.","fidelity":"strict",
+            "tools":[{"type":"function","name":"lookup","parameters":{"type":"object"}}],
+            "toolChoice":"required"});
+        let error = engine
+            .prepare_member_request(&request, &target, false, false)
+            .expect_err("the member cannot honour a required choice");
+        let EngineError::Router(error) = error else {
+            panic!("expected a fidelity refusal, got {error:?}");
+        };
+        let RouterError::FidelityError(error) = error.as_ref() else {
+            panic!("expected a fidelity refusal, got {error:?}");
+        };
+        let paths: Vec<_> = error
+            .issues
+            .iter()
+            .map(|issue| issue.path.as_str())
+            .collect();
+        assert_eq!(paths, ["$.toolChoice"]);
+        assert!(
+            !format!("{error:?}").contains("explicit tool choice"),
+            "{error:?}"
+        );
+    }
+
+    #[test]
     fn unsigned_chat_echo_requires_projection_permission_or_a_replay_domain() {
         let mut group = json!({
             "clientDialectId":"openai.chat-completions",
-            "operation":{"providerDialectId":"anthropic.messages","continuationDomainId":"anthropic.messages.conversation"},
+            "operations":[{"providerDialectId":"anthropic.messages","continuationDomainId":"anthropic.messages.conversation"}],
             "projectionContract":{"responseOutputOmissions":[{"kind":"anthropic-thinking-signature","providerDialectId":"anthropic.messages"}]}
         });
         let history = json!({
@@ -2082,16 +2223,28 @@ mod tests {
                      {"type":"message","role":"assistant","content":"Yes."}]
         });
         // An output permission by itself cannot authorize dropping the caller's input.
-        assert!(prepare_chat_history(&mut history.clone(), &group).is_err());
+        assert!(
+            prepare_chat_history(
+                &mut history.clone(),
+                &group,
+                single_wire_operation(&group).unwrap()
+            )
+            .is_err()
+        );
         group["projectionContract"]["requestInputOmissions"] =
             json!(["chat.unsigned-reasoning-echo"]);
         let mut omitted = history.clone();
-        prepare_chat_history(&mut omitted, &group).unwrap();
+        prepare_chat_history(&mut omitted, &group, single_wire_operation(&group).unwrap()).unwrap();
         assert_eq!(omitted["input"], json!([history["input"][1]]));
-        group["operation"]["continuationDomainId"] = json!("xai.responses.conversation");
-        group["operation"]["providerDialectId"] = json!("openai.responses");
+        group["operations"][0]["continuationDomainId"] = json!("xai.responses.conversation");
+        group["operations"][0]["providerDialectId"] = json!("openai.responses");
         let mut replayed = history.clone();
-        prepare_chat_history(&mut replayed, &group).unwrap();
+        prepare_chat_history(
+            &mut replayed,
+            &group,
+            single_wire_operation(&group).unwrap(),
+        )
+        .unwrap();
         assert_eq!(replayed["input"][0], json!({"type":"reasoning"}));
         let mut unverified = history;
         unverified["extensions"]["tokedex.chat-public"]["replayable"] = json!(false);
@@ -2099,16 +2252,47 @@ mod tests {
             .as_object_mut()
             .unwrap()
             .remove("requestInputOmissions");
-        assert!(prepare_chat_history(&mut unverified, &group).is_err());
+        assert!(
+            prepare_chat_history(
+                &mut unverified,
+                &group,
+                single_wire_operation(&group).unwrap()
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn the_attempting_member_s_slice_decides_whether_an_unsigned_echo_is_omitted() {
+        let group = json!({
+            "clientDialectId":"openai.chat-completions",
+            "operations":[
+                {"providerDialectId":"openai.chat-completions"},
+                {"providerDialectId":"openai.responses","continuationDomainId":"xai.responses.conversation"}
+            ],
+            "projectionContract":{"requestInputOmissions":["chat.unsigned-reasoning-echo"]}
+        });
+        let history = json!({"extensions":{"tokedex.chat-public":{"unsignedReasoningEcho":true}}});
+        assert!(!crate::response_projection::omits_reasoning_echo(
+            &group,
+            &group["operations"][0],
+            &history
+        ));
+        assert!(crate::response_projection::omits_reasoning_echo(
+            &group,
+            &group["operations"][1],
+            &history
+        ));
     }
 
     #[test]
     fn an_unreplayable_echo_on_the_xai_domain_is_omitted_only_where_the_projection_reviews_it() {
         let mut group = json!({
             "clientDialectId":"openai.chat-completions",
-            "operation":{"providerDialectId":"openai.responses","continuationDomainId":"xai.responses.conversation"},
+            "operations":[{"providerDialectId":"openai.responses","continuationDomainId":"xai.responses.conversation"}],
             "projectionContract":{"requestInputOmissions":["chat.unsigned-reasoning-echo"]}
         });
+        let slice = single_wire_operation(&group).unwrap().clone();
         let answer = json!({"type":"message","role":"assistant","content":"Yes."});
         let history = json!({
             "fidelity":"strict",
@@ -2116,25 +2300,39 @@ mod tests {
             "input":[{"type":"reasoning","extensions":{"tokedex.chat-public":{"reasoningContentEcho":true}}},answer]
         });
         let mut omitted = history.clone();
-        prepare_chat_history(&mut omitted, &group).expect("strict serves the reviewed omission");
+        prepare_chat_history(&mut omitted, &group, single_wire_operation(&group).unwrap())
+            .expect("strict serves the reviewed omission");
         assert_eq!(omitted["input"], json!([answer]));
         assert!(crate::response_projection::omits_reasoning_echo(
-            &group, &history
+            &group, &slice, &history
         ));
 
         let mut replayable = history.clone();
         replayable["extensions"]["tokedex.chat-public"]["replayable"] = json!(true);
         assert!(!crate::response_projection::omits_reasoning_echo(
             &group,
+            &slice,
             &replayable
         ));
-        prepare_chat_history(&mut replayable, &group).unwrap();
+        prepare_chat_history(
+            &mut replayable,
+            &group,
+            single_wire_operation(&group).unwrap(),
+        )
+        .unwrap();
         assert_eq!(replayable["input"], json!([{"type":"reasoning"}, answer]));
 
         group["projectionContract"] = json!({});
         assert!(!crate::response_projection::omits_reasoning_echo(
-            &group, &history
+            &group, &slice, &history
         ));
-        assert!(prepare_chat_history(&mut history.clone(), &group).is_err());
+        assert!(
+            prepare_chat_history(
+                &mut history.clone(),
+                &group,
+                single_wire_operation(&group).unwrap()
+            )
+            .is_err()
+        );
     }
 }

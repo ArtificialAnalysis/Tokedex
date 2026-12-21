@@ -1,3 +1,4 @@
+import { deploymentOperation } from '@tokedex/provider-configuration/group-operations';
 import { planAdaptiveConformanceSupportV2 } from './adaptive-conformance-v2.js';
 import { selectPostSdkGroupDeploymentV2 } from './binding-v2.js';
 import { contentDigest, type CompiledDeployment, type CompiledProviderConfiguration } from '@tokedex/provider-configuration';
@@ -8,9 +9,8 @@ import type { RouteContractIdentity, ScenarioManifest, ScenarioParameterValue } 
 import { externalGatewayExecutorClosureDigestFromRecordsV2, externalGatewayExecutorRevisionV2, nativeRequestPredicateFromCompiledV2, type ExternalGatewayImplementationSourceRecordV2 } from './external-gateway-contract-v2.js';
 
 function route(deployment: CompiledDeployment): RouteContractIdentity {
-  const operation = deployment.operations[0];
-  if (operation === undefined || deployment.operations.length !== 1) throw new Error('post-SDK manifest requires one compiled operation per deployment');
-  return routeContractIdentity(deployment, operation);
+  if (deployment.operations.length !== 1) throw new Error('post-SDK manifest requires one compiled operation per deployment');
+  return routeContractIdentity(deployment, deploymentOperation(deployment));
 }
 
 /**
@@ -47,7 +47,7 @@ export function createPostSdkCurrentConfigManifestV2(input: {
     throw new Error('post-SDK manifest requires a positive ordered call range');
   }
   const { group, deployment } = selectPostSdkGroupDeploymentV2(input.compiled, input.groupId);
-  const operation = deployment.operations[0]!;
+  const operation = deploymentOperation(deployment);
   if (planAdaptiveConformanceSupportV2({ compiled: input.compiled, groupId: input.groupId, behaviorContractIds: input.behaviorContractIds, parameterValues: input.parameterValues ?? [] }).status === 'unsupported') throw new Error('unsupported adaptive conformance: not declared by compiled Group; seal a new actual plan before execution');
   const effective = new Set(operation.effectiveBehaviorBindings.map((item) => item.behaviorContractId));
   if (input.behaviorContractIds.length === 0 || input.behaviorContractIds.some((item) => !effective.has(item))) throw new Error('post-SDK manifest behavior is outside the selected compiled operation');

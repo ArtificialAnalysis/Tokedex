@@ -1,3 +1,4 @@
+import { deploymentOperation } from "@tokedex/provider-configuration/group-operations";
 import type { CompiledProviderConfiguration } from "@tokedex/provider-configuration";
 import {
   canonicalJson,
@@ -127,7 +128,7 @@ export function createPostSdkCombinedScenarioManifestV2(input: {
         group === undefined
           ? undefined
           : postSdkReachableDeploymentsV2(input.compiled, group)[0];
-      const operation = deployment?.operations[0];
+      const operation = deployment === undefined ? undefined : deploymentOperation(deployment);
       if (
         group === undefined ||
         deployment === undefined ||

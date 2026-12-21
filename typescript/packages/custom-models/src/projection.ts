@@ -2,6 +2,7 @@
 // native implementations rather than registering anything new, so the Worker's
 // trust boundary (provider-runtime-assets) gains no operator code.
 
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { CompiledGroupError, type TrustedProjectionImplementation, type TrustedProjectionRegistry } from '@tokedex/engine';
 import type { ProjectionContractRegistrySnapshot } from '@tokedex/provider-configuration';
 import { createTrustedGatewayProjectionRegistry } from '@tokedex/provider-runtime-assets/trusted-composition';
@@ -44,17 +45,17 @@ export function createOperatorProjectionRegistry(
       // own check above, so the structural check is reused under that name.
       base.assertProjection({ tenantId: REVIEWED_TENANT_ID, group, projection });
       if (hostedGroupIds.has(group.groupId)) {
-        if (projection.nativeProtocolId !== projection.clientDialectId || !group.operation.fidelityAdmission.requestModes.includes('strict')) {
+        if (projection.nativeProtocolId !== projection.clientDialectId || !singleWireOperation(group).fidelityAdmission.requestModes.includes('strict')) {
           throw new CompiledGroupError('provider-hosted Groups admit strict and project their own client API');
         }
         return;
       }
       if (
         projection.nativeProtocolId !== projection.clientDialectId
-        || group.operation.providerDialectId !== group.operation.clientDialectId
-        || group.operation.fidelityAdmission.requestModes.length !== 1
-        || group.operation.fidelityAdmission.requestModes[0] !== 'strict'
-        || group.operation.fidelityAdmission.degradationDecisions.length !== 0
+        || singleWireOperation(group).providerDialectId !== group.clientDialectId
+        || singleWireOperation(group).fidelityAdmission.requestModes.length !== 1
+        || singleWireOperation(group).fidelityAdmission.requestModes[0] !== 'strict'
+        || singleWireOperation(group).fidelityAdmission.degradationDecisions.length !== 0
       ) throw new CompiledGroupError('operator Groups are strict, same-dialect and without degradations');
     },
     prepareCanonicalRequest: (input) => {
