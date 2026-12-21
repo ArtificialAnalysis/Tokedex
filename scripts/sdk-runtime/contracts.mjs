@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { nativeFixture, responseText, streamText } from './fixtures.mjs';
@@ -418,7 +419,7 @@ function scenarios({ authority, cells, credentials }) {
   } }));
 
   // A custom server is the same server however its URL is written.
-  const parseCell = cells.find((candidate) => candidate.dialect === 'openai.responses' && authority.deploymentGroups.some((group) => group.enabled && group.publicModelId === candidate.responsesAlias && ['strict', 'best_effort'].every((mode) => group.operation.fidelityAdmission.requestModes.includes(mode))));
+  const parseCell = cells.find((candidate) => candidate.dialect === 'openai.responses' && authority.deploymentGroups.some((group) => group.enabled && group.publicModelId === candidate.responsesAlias && ['strict', 'best_effort'].every((mode) => singleWireOperation(group).fidelityAdmission.requestModes.includes(mode))));
   assert.ok(parseCell, 'the installed catalogue supplies a Responses group for typed parsing');
   const chatCell = cells.find((candidate) => candidate.dialect === 'openai.chat-completions');
   for (const [form, baseUrl, dispatched] of [
@@ -655,12 +656,12 @@ function scenarios({ authority, cells, credentials }) {
   // Each case requests and calls with either policy, so only a Group admitting both can serve it,
   // and the default modes covered are those such Groups carry (a strict-only Group defaults to strict
   // and refuses best effort: there is no precedence to prove on it).
-  const admitsBoth = (group) => ['strict', 'best_effort'].every((policy) => group.operation.fidelityAdmission.requestModes.includes(policy));
+  const admitsBoth = (group) => ['strict', 'best_effort'].every((policy) => singleWireOperation(group).fidelityAdmission.requestModes.includes(policy));
   const chatGroups = cells.filter((cell) => cell.dialect === 'openai.chat-completions')
     .map((cell) => authority.deploymentGroups.find((group) => group.publicModelId === cell.alias && group.clientDialectId === cell.dialect))
     .filter((group) => group?.enabled && admitsBoth(group));
-  for (const defaultMode of new Set(chatGroups.map((group) => group.operation.fidelityAdmission.defaultMode))) {
-    const { cell, group } = target(authority, cells, (group) => group.operation.fidelityAdmission.defaultMode === defaultMode && admitsBoth(group));
+  for (const defaultMode of new Set(chatGroups.map((group) => singleWireOperation(group).fidelityAdmission.defaultMode))) {
+    const { cell, group } = target(authority, cells, (group) => singleWireOperation(group).fidelityAdmission.defaultMode === defaultMode && admitsBoth(group));
     const scope = singletonScope(authority, cell);
     for (const operation of ['responses.create', 'responses.stream']) {
       for (const requested of [undefined, 'strict', 'best_effort']) for (const called of [undefined, 'strict', 'best_effort']) {
@@ -690,10 +691,10 @@ function scenarios({ authority, cells, credentials }) {
   }
 
   const { cell } = target(authority, cells, (group) => {
-    const schema = group.operation.effectiveBehaviorBindings.find((binding) => authority.behaviorContractDefinitions.some((definition) => definition.behaviorContractId === binding.behaviorContractId && definition.capabilityId === 'output.json-schema'));
+    const schema = singleWireOperation(group).effectiveBehaviorBindings.find((binding) => authority.behaviorContractDefinitions.some((definition) => definition.behaviorContractId === binding.behaviorContractId && definition.capabilityId === 'output.json-schema'));
     return group.capabilities.includes('tools.function-roundtrip')
-      && ['strict', 'best_effort'].every((policy) => group.operation.fidelityAdmission.requestModes.includes(policy))
-      && !group.operation.fidelityAdmission.degradationDecisions.some((rule) => rule.degradationId === 'pin-reasoning-effort-none-with-tools')
+      && ['strict', 'best_effort'].every((policy) => singleWireOperation(group).fidelityAdmission.requestModes.includes(policy))
+      && !singleWireOperation(group).fidelityAdmission.degradationDecisions.some((rule) => rule.degradationId === 'pin-reasoning-effort-none-with-tools')
       && schema?.parameterBindings.some((binding) => authority.parameterDomainDefinitions.some((domain) => domain.parameterDomainId === binding.parameterDomainId && domain.parameterId === 'control.honoring' && domain.domain.values?.includes('EXACT')));
   });
   for (const operation of ['native.responses.parse', 'tools.run', 'tools.stream']) {
@@ -783,9 +784,9 @@ function scenarios({ authority, cells, credentials }) {
 
   // An installed best-effort Chat Group over Responses, on one slot-free member, that drops a seed its wire cannot carry.
   const seeded = authority.deploymentGroups.find((group) => group.enabled && group.clientDialectId === 'openai.chat-completions'
-    && group.operation.providerDialectId === 'openai.responses' && group.deploymentIds.length === 1
-    && group.operation.fidelityAdmission.defaultMode === 'best_effort'
-    && group.operation.fidelityAdmission.degradationDecisions.some((rule) => rule.degradationId === 'drop-unsupported-seed')
+    && singleWireOperation(group).providerDialectId === 'openai.responses' && group.deploymentIds.length === 1
+    && singleWireOperation(group).fidelityAdmission.defaultMode === 'best_effort'
+    && singleWireOperation(group).fidelityAdmission.degradationDecisions.some((rule) => rule.degradationId === 'drop-unsupported-seed')
     && cells.some((cell) => cell.deploymentId === group.deploymentIds[0] && cell.dialect === 'openai.responses' && cell.slots === undefined));
   assert.ok(seeded, 'installed authority lacks a best-effort Chat Group over Responses that drops a seed');
   const seedCell = cells.find((cell) => cell.deploymentId === seeded.deploymentIds[0] && cell.dialect === 'openai.responses');
@@ -1117,7 +1118,7 @@ function scenarios({ authority, cells, credentials }) {
     const wire = deployment?.native?.messagesWire;
     assert.ok(wire, 'an installed Messages operation needs its admitted native wire record');
     const group = authority.deploymentGroups.find((candidate) => candidate.publicModelId === cell.alias);
-    const refs = group.operation.effectiveBehaviorBindings.flatMap((binding) => binding.parameterBindings);
+    const refs = singleWireOperation(group).effectiveBehaviorBindings.flatMap((binding) => binding.parameterBindings);
     const effortRefs = refs.filter((ref) => ref.parameterId === 'reasoning.effort');
     const modeRefs = refs.filter((ref) => ref.parameterId === 'reasoning.mode');
     if (effortRefs.length === 0 || modeRefs.length === 0) continue;
@@ -1133,9 +1134,9 @@ function scenarios({ authority, cells, credentials }) {
     const ladder = Object.values(facts.anthropic.manualEffortBudgetTokens);
     const budget = adaptive || effortOnly ? undefined : Math.max(...ladder.filter((value) => value <= Math.min(facts.anthropic.manualEffortBudgetTokens[effort], maximum - 1)));
     assert.ok(adaptive || effortOnly || Number.isFinite(budget), 'manual reasoning needs an admitted budget below the output maximum');
-    const approximation = group.operation.fidelityAdmission.degradationDecisions.find((rule) => rule.action === 'approximate' && rule.when.canonicalPath === '$.reasoning.effort');
+    const approximation = singleWireOperation(group).fidelityAdmission.degradationDecisions.find((rule) => rule.action === 'approximate' && rule.when.canonicalPath === '$.reasoning.effort');
     const policy = approximation === undefined ? 'strict' : 'best_effort';
-    assert.ok(group.operation.fidelityAdmission.requestModes.includes(policy), 'the reasoning proof must use a declared request mode');
+    assert.ok(singleWireOperation(group).fidelityAdmission.requestModes.includes(policy), 'the reasoning proof must use a declared request mode');
     const scope = singletonScope(authority, cell);
     // A host that serves the model only buffered binds no streaming contract: its stream is
     // refused before dispatch, and its buffered call carries the reasoning proof.
@@ -1211,11 +1212,11 @@ function scenarios({ authority, cells, credentials }) {
   for (const [field, parameterId, candidates] of reasoningControls) {
     const bound = cells.map((cell) => {
       const group = authority.deploymentGroups.find((group) => group.publicModelId === cell.alias);
-      const bindings = group.operation.effectiveBehaviorBindings.filter((binding) => binding.parameterBindings.some((ref) => ref.parameterId === parameterId));
+      const bindings = singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => binding.parameterBindings.some((ref) => ref.parameterId === parameterId));
       return { cell, group, bindings, refs: bindings.flatMap((binding) => binding.parameterBindings.filter((ref) => ref.parameterId === parameterId)) };
     }).filter((selection) => selection.refs.length > 0);
     assert.ok(bound.length > 0, `installed reasoning control ${parameterId} requires a public proof`);
-    const selected = bound.find(({ group }) => !group.operation.fidelityAdmission.degradationDecisions.some((rule) => rule.action === 'approximate' && rule.when.canonicalPath === `$.reasoning.${field}`)) ?? bound[0];
+    const selected = bound.find(({ group }) => !singleWireOperation(group).fidelityAdmission.degradationDecisions.some((rule) => rule.action === 'approximate' && rule.when.canonicalPath === `$.reasoning.${field}`)) ?? bound[0];
     const domain = domains.get(selected.refs[0].parameterDomainId);
     const value = domain.kind === 'enum' ? domain.values[0] : domain.minimum;
     const rejected = candidates.find((candidate) => !selected.refs.every((ref) => inDomain(candidate, domains.get(ref.parameterDomainId))));
@@ -1229,10 +1230,10 @@ function scenarios({ authority, cells, credentials }) {
       },
     });
     const unbound = cells.map((cell) => ({ cell, group: authority.deploymentGroups.find((group) => group.publicModelId === cell.alias) }))
-      .find(({ cell, group }) => cell.dialect === 'openai.responses' && !group.operation.effectiveBehaviorBindings.some((binding) => binding.parameterBindings.some((ref) => ref.parameterId === parameterId)));
+      .find(({ cell, group }) => cell.dialect === 'openai.responses' && !singleWireOperation(group).effectiveBehaviorBindings.some((binding) => binding.parameterBindings.some((ref) => ref.parameterId === parameterId)));
     if (unbound === undefined) continue;
     for (const fidelity of ['strict', 'best_effort']) {
-      const drop = unbound.group.operation.fidelityAdmission.degradationDecisions.find((rule) => rule.when.canonicalPath === `$.reasoning.${field}` && rule.action !== 'approximate');
+      const drop = singleWireOperation(unbound.group).fidelityAdmission.degradationDecisions.find((rule) => rule.when.canonicalPath === `$.reasoning.${field}` && rule.action !== 'approximate');
       const admitted = fidelity === 'best_effort' && drop !== undefined;
       cases.push({
         name: `reasoning-parameters/${field}/unbound/${fidelity}`, contract: 'reasoning.reviewed-parameter-domain', dialect: unbound.cell.dialect,
@@ -1246,10 +1247,10 @@ function scenarios({ authority, cells, credentials }) {
     }
     const dropped = cells.filter((cell) => cell.dialect === 'openai.chat-completions' || cell.dialect === 'openai.responses')
       .map((cell) => ({ cell, group: authority.deploymentGroups.find((group) => group.publicModelId === cell.alias) }))
-      .find(({ group }) => !group.operation.effectiveBehaviorBindings.some((binding) => binding.parameterBindings.some((ref) => ref.parameterId === parameterId))
-        && group.operation.fidelityAdmission.degradationDecisions.some((rule) => rule.when.canonicalPath === `$.reasoning.${field}` && rule.action !== 'approximate'));
+      .find(({ group }) => !singleWireOperation(group).effectiveBehaviorBindings.some((binding) => binding.parameterBindings.some((ref) => ref.parameterId === parameterId))
+        && singleWireOperation(group).fidelityAdmission.degradationDecisions.some((rule) => rule.when.canonicalPath === `$.reasoning.${field}` && rule.action !== 'approximate'));
     if (dropped !== undefined) {
-      const rule = dropped.group.operation.fidelityAdmission.degradationDecisions.find((rule) => rule.when.canonicalPath === `$.reasoning.${field}` && rule.action !== 'approximate');
+      const rule = singleWireOperation(dropped.group).fidelityAdmission.degradationDecisions.find((rule) => rule.when.canonicalPath === `$.reasoning.${field}` && rule.action !== 'approximate');
       cases.push({
         name: `reasoning-parameters/${field}/approved-drop`, contract: 'reasoning.reviewed-parameter-domain', dialect: dropped.cell.dialect,
         command: { authority, credentials, operation: 'responses.create', fidelity: 'best_effort', input: { model: dropped.cell.alias, input: 'Reply ready.', store: false, reasoning: { [field]: candidates[0] } }, fixtures: [nativeFixture(dropped.cell, false)] },

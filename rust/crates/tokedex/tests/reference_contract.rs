@@ -384,8 +384,8 @@ async fn chat_landing_on_the_responses_dialect_stores_its_turn() {
             group["enabled"] == true
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.responses"
-                && group["operation"]["providerDialectId"] == "openai.responses"
-                && group["operation"]["continuationPolicyId"] == "preserve-provider-state"
+                && group["operations"][0]["providerDialectId"] == "openai.responses"
+                && group["continuationPolicyId"] == "preserve-provider-state"
         })
         .and_then(|group| group["publicModelId"].as_str())
         .expect("the catalogue serves a Responses model that keeps provider state");

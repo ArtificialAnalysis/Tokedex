@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createInMemoryContinuationLeaseStore } from "@tokedex/core/ir";
@@ -108,12 +109,13 @@ test("a host joining a thinking-state model's Groups moves its cells to the next
   const groups = (model: string, deploymentIds: readonly string[]) =>
     ["openai.chat-completions", "openai.responses", "anthropic.messages"].map(
       (clientDialectId) => ({
+        groupId: `${model}-${clientDialectId}`,
         publicModelId: model,
         clientDialectId,
         enabled: true,
         discovery: { listed: true },
         deploymentIds,
-        operation: { providerDialectId: "anthropic.messages" },
+        operations: [{ providerDialectId: "anthropic.messages" }],
         capabilities: ["reasoning.control", "reasoning.signed-state"],
       }),
     );
@@ -799,11 +801,13 @@ test("Chat continuation effort follows the reachable Groups' tools pin", async (
   // No shipped Chat Group pins effort none for tools: OpenAI's run over its
   // Responses members. Pin gpt-6-luna's here, as its native Chat Group did.
   const authority = structuredClone(shipped);
-  const admission = authority.deploymentGroups.find(
-    (group) =>
-      group.publicModelId === "openai/gpt-6-luna" &&
-      group.clientDialectId === "openai.chat-completions",
-  )!.operation.fidelityAdmission!;
+  const admission = singleWireOperation(
+    authority.deploymentGroups.find(
+      (group) =>
+        group.publicModelId === "openai/gpt-6-luna" &&
+        group.clientDialectId === "openai.chat-completions",
+    )!,
+  ).fidelityAdmission!;
   admission.degradationDecisions = [
     ...admission.degradationDecisions!,
     {
@@ -821,13 +825,14 @@ test("Chat continuation effort follows the reachable Groups' tools pin", async (
     discovery?: { listed?: boolean };
   }) => group.enabled && group.discovery?.listed === true;
   const pinsTools = (group: {
-    operation: {
+    groupId: string;
+    operations: readonly {
       fidelityAdmission?: {
         degradationDecisions?: readonly { degradationId: string }[];
       };
-    };
+    }[];
   }) =>
-    group.operation.fidelityAdmission?.degradationDecisions?.some(
+    singleWireOperation(group).fidelityAdmission?.degradationDecisions?.some(
       (decision) =>
         decision.degradationId === TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
     ) === true;
@@ -928,7 +933,7 @@ test("Chat continuation effort follows the reachable Groups' tools pin", async (
       entry.publicModelId === pinnedRoot &&
       entry.clientDialectId === "openai.chat-completions",
   )!;
-  const binding = group.operation
+  const binding = singleWireOperation(group)
     .effectiveBehaviorBindings!.flatMap((entry) => entry.parameterBindings)
     .find((entry) => entry.parameterId === "reasoning.effort")!;
   const domain = modified.parameterDomainDefinitions!.find(
@@ -938,7 +943,7 @@ test("Chat continuation effort follows the reachable Groups' tools pin", async (
   assert.equal(continuationChatEffort(modified, pinnedRoot), "none");
   domain.domain.values = ["none", "low", "high"];
   assert.equal(continuationChatEffort(modified, pinnedRoot), "none");
-  const modifiedAdmission = group.operation.fidelityAdmission!;
+  const modifiedAdmission = singleWireOperation(group).fidelityAdmission!;
   modifiedAdmission.degradationDecisions =
     modifiedAdmission.degradationDecisions!.filter(
       (decision) =>

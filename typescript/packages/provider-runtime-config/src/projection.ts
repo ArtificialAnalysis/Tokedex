@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { SlotReference } from '@tokedex/provider-configuration/tenant-slots';
 import {
+  deploymentOperation,
   validateCompiledProviderConfiguration,
   type CompiledDeployment,
   type UpstreamCapabilityAuthority,
@@ -50,15 +51,10 @@ function collect<Item>(items: Map<string, Item>, id: string, item: Item, kind: s
 }
 
 function projectProviderAPI(deployment: CompiledDeployment, providerId: DirectProviderId): ProviderAPI {
-  const [first, ...rest] = deployment.operations;
-  if (first === undefined) {
-    throw new DirectProviderAPIsConfigError('compiled Deployment has no operations');
+  if (deployment.operations.length !== 1) {
+    throw new DirectProviderAPIsConfigError(`Deployment ${deployment.deploymentId} has ${deployment.operations.length} operations; it serves exactly one`);
   }
-  if (rest.some((operation) => (
-    operation.providerDialectId !== first.providerDialectId || operation.authProfileId !== first.authProfileId
-  ))) {
-    throw new DirectProviderAPIsConfigError('compiled Deployment operations disagree about the ProviderAPI protocol or auth');
-  }
+  const first = deploymentOperation(deployment);
   const protocol = first.providerDialectId;
   if (!isProviderAPIProtocol(protocol)) {
     throw new DirectProviderAPIsConfigError(`compiled Deployment uses an unreviewed provider dialect "${protocol}"`);

@@ -2,6 +2,7 @@
 // credential ports. The host supplies the transport, so the gateway keeps its
 // guarded egress and an in-process host uses its own fetch.
 
+import { deploymentOperation } from '@tokedex/provider-configuration/group-operations';
 import type { ProviderClient } from '@tokedex/core';
 import { staticRequestAuthorizer } from '@tokedex/core/provider-utils';
 import { createCompiledRequestGuard } from '@tokedex/codecs/internal/compiled-request-guard';
@@ -185,9 +186,9 @@ function providerHostedImplementations<M extends OperatorModel>(authority: Opera
           || deployment.modelPathSegments !== undefined
           || deployment.upstreamModelId !== entry.model.declaration.upstreamModelId
           || deployment.operations.length !== 1
-          || deployment.operations[0]?.nativeOperationId !== entry.template?.operation.nativeOperationId
-          || deployment.operations[0]?.authProfileId !== entry.template?.operation.authProfileId
-          || !same(deployment.operations[0]?.authProfile, entry.template?.operation.authProfile)
+          || deploymentOperation(deployment).nativeOperationId !== entry.template?.operation.nativeOperationId
+          || deploymentOperation(deployment).authProfileId !== entry.template?.operation.authProfileId
+          || !same(deploymentOperation(deployment).authProfile, entry.template?.operation.authProfile)
           || deployment.credentialResolverRef.kind !== 'environment'
           || deployment.credentialResolverRef.reference !== entry.credentialName
         ) throw new CompiledBindingError('compiled identity is outside this provider-hosted binding');
@@ -230,7 +231,7 @@ export function operatorCredentialPorts<M extends OperatorModel>(authority: Oper
           .filter(([name]) => name.toLowerCase() !== 'authorization' && name.toLowerCase() !== 'x-api-key'));
         if ('provider' in credential || 'pool' in credential) {
           if (provider === undefined) throw new CompiledBindingError('provider credential ownership is not installed');
-          return provider.resolve({ tenantId, deployment }, deployment.operations[0]!);
+          return provider.resolve({ tenantId, deployment }, deploymentOperation(deployment));
         }
         return staticRequestAuthorizer(protocol === 'anthropic.messages' ? { type: 'api-key', header: 'x-api-key' } : { type: 'bearer', header: 'authorization' }, resolver.resolve(credential));
       },

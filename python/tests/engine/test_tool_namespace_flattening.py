@@ -20,7 +20,7 @@ import httpx2
 import pytest
 from tests.engine.support import ManagedEngine, omit_installed_router_rows
 
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.codecs.public import responses_request
 from tokedex.core.ir import FidelityDecision, FidelityError, FidelityPolicy
 from tokedex.engine.errors import GatewayError
@@ -46,17 +46,17 @@ def test_search_rules_preserve_native_namespaces_and_search() -> None:
     decision = {
         "when": {"canonicalPath": "$.tools", "semanticFeatureId": "operational.hosted-tool-access"},
     }
-    group = {
-        "clientDialectId": RESPONSES,
-        "operation": {
-            "providerDialectId": RESPONSES,
-            "fidelityAdmission": {"degradationDecisions": [decision]},
-        },
+    wire: dict[str, Any] = {
+        "providerDialectId": RESPONSES,
+        "fidelityAdmission": {"degradationDecisions": [decision]},
     }
+    group: dict[str, Any] = {"clientDialectId": RESPONSES, "operations": [wire]}
     namespace = {"type": "namespace", "config": {"name": "helpers", "tools": [_function("read")]}}
     cached = {"type": "web_search", "extensions": {RESPONSES: {"external_web_access": False}}}
     request = {"tools": copy.deepcopy([namespace, cached])}
-    assert not flatten_tool_namespaces(request, group, "best_effort").degradations
+    assert not flatten_tool_namespaces(
+        request, group, group["operations"][0], "best_effort"
+    ).degradations
     assert request["tools"] == [namespace, cached]
 
 
@@ -64,7 +64,7 @@ def _decision(group: Json) -> Json | None:
     return next(
         (
             rule
-            for rule in group["operation"]["fidelityAdmission"]["degradationDecisions"]
+            for rule in single_wire_operation(group)["fidelityAdmission"]["degradationDecisions"]
             if rule["when"].get("semanticFeatureId") == FEATURE
             and rule["when"].get("canonicalPath") == "$.tools"
         ),
@@ -74,12 +74,12 @@ def _decision(group: Json) -> Json | None:
 
 def _without_review(authority: Json, group: Json) -> None:
     """Withdraw the namespace review from a Group and from each of its members."""
-    operation_id = group["operation"]["operationId"]
+    operation_id = single_wire_operation(group)["operationId"]
     members = [
         row for row in authority["deployments"] if row["deploymentId"] in group["deploymentIds"]
     ]
     for admission in [
-        group["operation"]["fidelityAdmission"],
+        single_wire_operation(group)["fidelityAdmission"],
         *(
             operation["fidelityAdmission"]
             for member in members
@@ -114,10 +114,10 @@ def _authority() -> tuple[Json, str]:
             for group in authority["deploymentGroups"]
             if group["enabled"]
             and group["clientDialectId"] == RESPONSES
-            and group["operation"]["providerDialectId"] == dialect
+            and single_wire_operation(group)["providerDialectId"] == dialect
             and len(group["deploymentIds"]) == 1
             and group["deploymentIds"][0] in keyed
-            and "strict" in group["operation"]["fidelityAdmission"]["requestModes"]
+            and "strict" in single_wire_operation(group)["fidelityAdmission"]["requestModes"]
             and (_decision(group) is not None) == reviewed
             and capability in group["capabilities"]
         ]
@@ -555,10 +555,10 @@ async def test_a_member_admits_flattening_only_under_its_own_review(
     crossed = next(
         group for group in authority["deploymentGroups"] if group["publicModelId"] == CROSSED
     )
-    reviewed = list(crossed["operation"]["fidelityAdmission"]["degradationDecisions"])
+    reviewed = list(single_wire_operation(crossed)["fidelityAdmission"]["degradationDecisions"])
     _without_review(authority, crossed)
     # The Group keeps its review; only its member withdraws its own.
-    crossed["operation"]["fidelityAdmission"]["degradationDecisions"] = reviewed
+    single_wire_operation(crossed)["fidelityAdmission"]["degradationDecisions"] = reviewed
     sent: list[Json] = []
     tools = [_namespace("workspace", [_function("lookup")])]
     async with _engine(authority, sent, monkeypatch) as engine:

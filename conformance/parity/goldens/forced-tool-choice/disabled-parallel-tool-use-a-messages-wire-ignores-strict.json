@@ -53,7 +53,7 @@
           "error": {
             "code": "unsupported",
             "type": "invalid_request_error",
-            "message": "request cannot be represented by this deployment without losing required state: $.parallelToolCalls; this model cannot guarantee parallel_tool_calls: false; omit it to have the request served"
+            "message": "request cannot be represented by this deployment without losing required state: $.parallelToolCalls; this model cannot guarantee parallel_tool_calls: false; omit it"
           }
         }
       }
@@ -66,7 +66,7 @@
     "error": {
       "code": "unsupported",
       "type": "invalid_request_error",
-      "message": "request cannot be represented by this deployment without losing required state: $.parallelToolCalls; this model cannot guarantee parallel_tool_calls: false; omit it to have the request served"
+      "message": "request cannot be represented by this deployment without losing required state: $.parallelToolCalls; this model cannot guarantee parallel_tool_calls: false; omit it"
     }
   },
   "caseDigest": "590d2adb11966c4c412ffe7209678648573715284bc5a4bbfb37949ae35fc400"

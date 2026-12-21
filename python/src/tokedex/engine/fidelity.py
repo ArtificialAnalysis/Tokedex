@@ -206,6 +206,7 @@ def project_request(
     request: Json,
     deployment: Json,
     group: Json,
+    wire: Json,
     capabilities: set[str],
     policy: FidelityPolicy,
     *,
@@ -217,7 +218,7 @@ def project_request(
     request = copy.deepcopy(request)
     dialect = deployment["operation"]["providerDialectId"]
     cross = dialect != group["clientDialectId"]
-    group_admission = group["operation"]["fidelityAdmission"]
+    group_admission = wire["fidelityAdmission"]
     admission = group_admission if member_admission is None else member_admission
     rules = {rule["degradationId"]: rule for rule in admission.get("degradationDecisions", [])}
     search_rule = (
@@ -545,7 +546,7 @@ def project_request(
                     if item["type"] == "reasoning"
                     else []
                 )
-                domain = group["operation"]["continuationDomainId"]
+                domain = wire["continuationDomainId"]
                 own = NATIVE_REPLAY_STATE_TYPES.get(domain)
                 replay = (
                     chat_reasoning_replay(item, encrypted_reasoning_requested(request))
@@ -568,14 +569,14 @@ def project_request(
             projected.append(item)
         request["input"] = projected
     _drop_foreign_tool_call_signatures(
-        request, group, foreign_drop, drops_foreign, preserved, declare
+        request, group, wire, foreign_drop, drops_foreign, preserved, declare
     )
     if custom_names:
         request["_customToolNames"] = custom_names
     reasoning: Json = request.get("reasoning") or Json()
     bound = {
         parameter["parameterId"]
-        for binding in group["operation"].get("effectiveBehaviorBindings", [])
+        for binding in wire.get("effectiveBehaviorBindings", [])
         for parameter in binding["parameterBindings"]
     }
     controls = {
@@ -663,6 +664,7 @@ def _first_state_type(item: Json) -> object:
 def _drop_foreign_tool_call_signatures(
     request: Json,
     group: Json,
+    wire: Json,
     foreign_drop: Json | None,
     drops_foreign: bool,
     preserved: bool,
@@ -674,7 +676,7 @@ def _drop_foreign_tool_call_signatures(
     best effort under a permission-only drop) refuses naming the capability, rather than
     leaving its codec to refuse the path. A preserved native Messages body keeps its bytes.
     """
-    own = NATIVE_REPLAY_STATE_TYPES.get(group["operation"]["continuationDomainId"])
+    own = NATIVE_REPLAY_STATE_TYPES.get(wire["continuationDomainId"])
     if foreign_drop is None or own is None or "google.thought_signature" in own or preserved:
         return
     signed = [
@@ -707,10 +709,9 @@ def _drop_foreign_tool_call_signatures(
     )
 
 
-def prepare_chat_history(request: Json, group: Json) -> bool:
+def prepare_chat_history(request: Json, group: Json, wire: Json) -> bool:
     """Apply the selected Chat projection and report whether it omitted an unsigned echo."""
-    operation = group["operation"]
-    if group["clientDialectId"] != CHAT or operation["providerDialectId"] == CHAT:
+    if group["clientDialectId"] != CHAT or wire["providerDialectId"] == CHAT:
         return False
     ingress = request.get("extensions", {}).pop("tokedex.chat-public", {})
     if not ingress:
@@ -720,7 +721,7 @@ def prepare_chat_history(request: Json, group: Json) -> bool:
         "requestInputOmissions", []
     )
     # Only a reasoning_content echo can be replayed; any other echo falls back to the omission.
-    replay = operation["continuationDomainId"] == "xai.responses.conversation" and (
+    replay = wire["continuationDomainId"] == "xai.responses.conversation" and (
         ingress.get("replayable") is True or not omit
     )
     if ingress.get("unrepresentableAssistantFields") or (

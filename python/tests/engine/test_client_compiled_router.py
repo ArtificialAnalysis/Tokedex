@@ -9,7 +9,7 @@ import httpx2
 import pytest
 from tests.engine.support import ManagedEngine
 
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.core.errors import ProviderError
 from tokedex.core.ir import FidelityError, output_text
 from tokedex.core.types import ChatRequest
@@ -273,7 +273,7 @@ async def test_catalogue_native_routes_use_configured_auth_and_limits() -> None:
             for entry in runtime["compiled"]["deploymentGroups"]
             if entry["enabled"]
             and len(entry["deploymentIds"]) == 1
-            and entry["operation"]["providerDialectId"] == dialect
+            and single_wire_operation(entry)["providerDialectId"] == dialect
             and entry["clientDialectId"] == dialect
             # This case supplies one credential and nothing else, by
             # construction. A host whose reviewed origin carries an endpoint

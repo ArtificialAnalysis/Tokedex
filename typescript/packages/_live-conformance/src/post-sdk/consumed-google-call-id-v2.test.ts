@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -12,8 +13,8 @@ import { testArtifact } from '../../../provider-configuration/src/catalogue-file
 
 const scenario = POST_SDK_RICH_SCENARIOS_V2.find(item => item.id === 'google-signed-function-continuation-reasoning')!;
 const compiled = validateCompiledProviderConfiguration(testArtifact('compiled.v1.json'));
-const googleGroup = compiled.deploymentGroups.find(group => group.operation.clientDialectId === 'google.generate-content'
-  && scenario.behaviorContractIds.filter(id => id.startsWith('behavior.google.')).every(id => group.operation.effectiveBehaviorBindings.some(binding => binding.behaviorContractId === id)));
+const googleGroup = compiled.deploymentGroups.find(group => group.clientDialectId === 'google.generate-content'
+  && scenario.behaviorContractIds.filter(id => id.startsWith('behavior.google.')).every(id => singleWireOperation(group).effectiveBehaviorBindings.some(binding => binding.behaviorContractId === id)));
 assert.ok(googleGroup, 'the test catalogue needs a native Google Group binding the scenario\'s Google contracts');
 const deployment = compiled.deployments.find(item => item.deploymentId === googleGroup.deploymentIds[0])!;
 const model = deployment.upstreamModelId;

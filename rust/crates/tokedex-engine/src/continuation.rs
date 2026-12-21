@@ -1,4 +1,5 @@
 //! Bounded continuation storage, reservations, and committed turn state.
+use crate::catalogue::{deployment_operation, single_wire_operation};
 use crate::config::{Clock, CustomModel};
 use crate::engine::CompiledEngine;
 use crate::error::{EngineError, GatewayErrorKind, config, gateway};
@@ -646,9 +647,7 @@ impl CompiledEngine {
         )
     }
     pub(super) fn continuation_target(&self, target: &Target) -> ProviderContinuationTarget {
-        let operation = target.deployment["operations"]
-            .as_array()
-            .and_then(|operations| operations.first());
+        let operation = deployment_operation(&target.deployment).ok();
         ProviderContinuationTarget {
             origin_deployment_id: target.deployment["deploymentId"]
                 .as_str()
@@ -752,7 +751,7 @@ impl CompiledEngine {
         if !stores_response(&prepared.request, prepared.chat, target) {
             return Ok(());
         }
-        let policy = target.deployment["operations"][0]["continuationPolicyId"]
+        let policy = deployment_operation(&target.deployment)?["continuationPolicyId"]
             .as_str()
             .unwrap_or("canonical-history");
         if policy == "preserve-provider-state"
@@ -798,12 +797,14 @@ impl CompiledEngine {
                     .model_group(&prepared.public_model)
                     .and_then(|group| group["modelGroupId"].as_str())
                     .map(str::to_owned),
-                continuation_domain_id: self.inner.catalogue.compiled()["deploymentGroups"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .find(|g| g["groupId"] == target.candidate_id())
-                    .unwrap_or(&target.group)["operation"]["continuationDomainId"]
+                continuation_domain_id: single_wire_operation(
+                    self.inner.catalogue.compiled()["deploymentGroups"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .find(|g| g["groupId"] == target.candidate_id())
+                        .unwrap_or(&target.group),
+                )?["continuationDomainId"]
                     .as_str()
                     .unwrap_or_default()
                     .into(),

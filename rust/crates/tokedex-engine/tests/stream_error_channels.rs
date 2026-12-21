@@ -193,7 +193,7 @@ async fn compiled_messages_error_events_before_output_are_the_providers_classifi
             group["enabled"] == true
                 && group["addressable"] != false
                 && group["clientDialectId"] == "anthropic.messages"
-                && group["operation"]["providerDialectId"] == "anthropic.messages"
+                && group["operations"][0]["providerDialectId"] == "anthropic.messages"
                 // One member: a Group's facts are derived from all of them.
                 && group["deploymentIds"].as_array().unwrap().len() == 1
                 // Only the credential is configured here, so the host must not need a tenant setting.

@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
 import assert from 'node:assert/strict';
 import { getCompiledProviderConfiguration } from '../../typescript/packages/provider-runtime-assets/dist/compiled-runtime-authority.js';
 import { sealArtifact } from '../../typescript/packages/provider-configuration/dist/index.js';
@@ -21,8 +22,8 @@ export function reasoningSupplement() {
   // catalogue order onto an xAI model whose probe proved only streaming and
   // history, and the controls below ask it for a capability it does not have.
   const selected = installed.deploymentGroups.find(group => group.enabled && group.addressable !== false
-    && group.clientDialectId === 'openai.responses' && group.operation.providerDialectId === 'openai.responses'
-    && group.operation.continuationDomainId === 'xai.responses.conversation' && group.deploymentIds.length === 1
+    && group.clientDialectId === 'openai.responses' && singleWireOperation(group).providerDialectId === 'openai.responses'
+    && singleWireOperation(group).continuationDomainId === 'xai.responses.conversation' && group.deploymentIds.length === 1
     && group.capabilities.includes('conversation.history') && group.capabilities.includes('continuation.provider-state'));
   assert.ok(selected, 'installed native xAI Responses continuation authority');
   const group = structuredClone(selected);

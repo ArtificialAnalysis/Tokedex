@@ -308,7 +308,7 @@ async def test_embedded_batch_pin_is_refused_as_any_other_calls_is() -> None:
             if key in deployments
         }
         if (
-            group["operation"]["providerDialectId"] == "openai.chat-completions"
+            group["operations"][0]["providerDialectId"] == "openai.chat-completions"
             and members.get("deepinfra", {}).get("nativeBatch", {}).get("status") == "supported"
             and no_batch in members
             and members[no_batch].get("nativeBatch", {}).get("status") != "supported"

@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { DocumentInputError, type ChatRequest, } from '@tokedex/core';
 import type { CanonicalResponseRequest } from '@tokedex/core/ir';
 import { FidelityError, createInvocationSecretRegistry, type InputContentPart } from '@tokedex/core/ir';
@@ -94,7 +95,7 @@ const chatAsk = (model: string, content: ChatRequest['messages'][number]['conten
 const responsesAsk = (model: string, ...content: InputContentPart[]): CanonicalResponseRequest => ({ model, input: [{ type: 'message', role: 'user', content: [...content, { type: 'input_text', text: 'describe it' }] }] });
 
 describe('EngineClient image data URLs', () => {
-  const chat = servedOn('openai.chat-completions', 'google.generate-content', (group) => binds(group.operation.effectiveBehaviorBindings, 'behavior.chat.image-input.v1'));
+  const chat = servedOn('openai.chat-completions', 'google.generate-content', (group) => binds(singleWireOperation(group).effectiveBehaviorBindings, 'behavior.chat.image-input.v1'));
   const responses = chat === undefined ? undefined : served((group, deployment) => group.publicModelId === chat.group.publicModelId && group.clientDialectId === 'openai.responses' && dispatches(deployment, 'google.generate-content'));
   const skip = chat === undefined || responses === undefined ? 'no Google-dispatched model with image input on both Chat and Responses' : false;
   const partsSent = (sent: Record<string, unknown>) => (sent['contents'] as { parts: Record<string, unknown>[] }[]).flatMap((content) => content.parts);
@@ -127,10 +128,10 @@ describe('EngineClient PDF in an image-only carrier', () => {
   const imageAndFile = (bindings: readonly { readonly behaviorContractId: string }[]) => binds(bindings, 'behavior.chat.image-input.v1') && binds(bindings, 'behavior.chat.file-input.v1');
   // The member that reads both may share its Group with hosts that do not, so only its key is supplied.
   const chat = servedThrough((group, deployment) => group.clientDialectId === 'openai.chat-completions' && dispatches(deployment, 'openai.chat-completions')
-    && imageAndFile(group.operation.effectiveBehaviorBindings) && imageAndFile(deployment.operations.find((operation) => operation.operationId === group.operation.operationId)?.effectiveBehaviorBindings ?? []));
+    && imageAndFile(singleWireOperation(group).effectiveBehaviorBindings) && imageAndFile(deployment.operations.find((operation) => operation.operationId === singleWireOperation(group).operationId)?.effectiveBehaviorBindings ?? []));
   const responses = served((group, deployment) => group.clientDialectId === 'openai.responses' && dispatches(deployment, 'openai.responses') && deployment.providerId === 'openai'
-    && binds(group.operation.effectiveBehaviorBindings, 'behavior.canonical.responses.image-input.v1') && binds(group.operation.effectiveBehaviorBindings, 'behavior.canonical.responses.file-input.v1'));
-  const gemini = servedOn('openai.chat-completions', 'google.generate-content', (group) => binds(group.operation.effectiveBehaviorBindings, 'behavior.chat.image-input.v1') && binds(group.operation.effectiveBehaviorBindings, 'behavior.chat.file-input.v1'));
+    && binds(singleWireOperation(group).effectiveBehaviorBindings, 'behavior.canonical.responses.image-input.v1') && binds(singleWireOperation(group).effectiveBehaviorBindings, 'behavior.canonical.responses.file-input.v1'));
+  const gemini = servedOn('openai.chat-completions', 'google.generate-content', (group) => binds(singleWireOperation(group).effectiveBehaviorBindings, 'behavior.chat.image-input.v1') && binds(singleWireOperation(group).effectiveBehaviorBindings, 'behavior.chat.file-input.v1'));
   const documentInImage = (error: unknown) => error instanceof FidelityError && error.issues.some((issue) => issue.code === 'provider.document_input.in_image_url');
 
   it.skipIf(chat === undefined ? 'no native Chat member with image and file input' : false)('refuses a PDF in a Chat image part before dispatch, and sends it in a file part', async () => {
@@ -218,7 +219,7 @@ describe('EngineClient inline-only image readers', () => {
 
 describe('EngineClient audio and video on reviewed Chat hosts', () => {
   const shapes = new Map<string, { readonly audio?: string; readonly video?: string } | undefined>(OPENAI_COMPATIBLE_HOSTS.map((host: OpenAiCompatibleHost) => [host.providerId, host.mediaInput]));
-  const reads = (contractId: string) => servedOn('openai.chat-completions', 'openai.chat-completions', (group, deployment) => binds(group.operation.effectiveBehaviorBindings, contractId)
+  const reads = (contractId: string) => servedOn('openai.chat-completions', 'openai.chat-completions', (group, deployment) => binds(singleWireOperation(group).effectiveBehaviorBindings, contractId)
     && deployment.operations.every((operation) => binds(operation.effectiveBehaviorBindings, contractId)));
   const audio = reads('behavior.chat.audio-input.v1');
   const video = reads('behavior.chat.video-input.v1');
@@ -247,7 +248,7 @@ describe('EngineClient audio and video on reviewed Chat hosts', () => {
 
   it('refuses audio before dispatch to a Chat host deployment not reviewed to read it', async () => {
     const unreviewed = reads('behavior.chat.history.v1') === undefined ? undefined : servedOn('openai.chat-completions', 'openai.chat-completions', (group, deployment) => deployment.providerId !== 'openai'
-      && !binds(group.operation.effectiveBehaviorBindings, 'behavior.chat.audio-input.v1'));
+      && !binds(singleWireOperation(group).effectiveBehaviorBindings, 'behavior.chat.audio-input.v1'));
     if (unreviewed === undefined) return;
     const server = upstream(chatCompletion);
     const router = createEngineClient({ fetch: server.fetch, credentials: unreviewed.credentials });
@@ -295,7 +296,7 @@ describe('EngineClient audio and video file parts on reviewed Chat hosts', () =>
   function memberOn(providerId: string, contractId: string, reads: boolean) {
     for (const group of C.deploymentGroups) {
       if (!group.enabled || group.clientDialectId !== 'openai.responses' || modelGroupAddresses.has(`${group.clientDialectId} ${group.publicModelId}`)
-        || !binds(group.operation.effectiveBehaviorBindings, 'behavior.chat.audio-input.v1')) continue;
+        || !binds(singleWireOperation(group).effectiveBehaviorBindings, 'behavior.chat.audio-input.v1')) continue;
       const member = group.deploymentIds.map((id) => deployments.get(id)!).find((deployment) => deployment.providerId === providerId
         && deployment.credentialResolverRef.kind === 'environment' && Object.keys(deployment.slotResolverRefs ?? {}).length === 0
         && deployment.operations.every((operation) => operation.providerDialectId === 'openai.chat-completions' && binds(operation.effectiveBehaviorBindings, contractId) === reads));
@@ -355,10 +356,10 @@ describe('EngineClient audio and video file parts on reviewed Chat hosts', () =>
 describe('EngineClient Google thinking levels through Chat', () => {
   const domains = new Map(C.parameterDomainDefinitions.map((definition) => [definition.parameterDomainId, definition.domain]));
   // A Google model's Chat Group bound to its own reviewed thinking levels.
-  const chat = servedOn('openai.chat-completions', 'google.generate-content', (group) => group.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.google.generate-content.reasoning.v2'
+  const chat = servedOn('openai.chat-completions', 'google.generate-content', (group) => singleWireOperation(group).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.google.generate-content.reasoning.v2'
     && binding.parameterBindings.some((parameter) => parameter.parameterId === 'reasoning.effort' && parameter.parameterDomainId !== 'domain.google.thinking-level.v2')));
   const levels = (): readonly string[] => {
-    const binding = chat!.group.operation.effectiveBehaviorBindings.find((candidate) => candidate.behaviorContractId === 'behavior.google.generate-content.reasoning.v2')!;
+    const binding = singleWireOperation(chat!.group).effectiveBehaviorBindings.find((candidate) => candidate.behaviorContractId === 'behavior.google.generate-content.reasoning.v2')!;
     const domain = domains.get(binding.parameterBindings.find((parameter) => parameter.parameterId === 'reasoning.effort')!.parameterDomainId);
     assert.ok(domain?.kind === 'enum');
     return domain.values as readonly string[];

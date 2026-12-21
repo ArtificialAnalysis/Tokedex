@@ -1,6 +1,7 @@
 // Every coding agent on every host of every model: the pairs the live sweep
 // (coding-agents.integration.test.ts) runs. It loads nothing built, so a
 // planner can list them from the committed catalogue alone.
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import type { HeadlessAgentClient } from "./dimensions.ts";
 
 type Client = "claude-cli" | "codex-cli" | "copilot-cli" | HeadlessAgentClient;
@@ -117,7 +118,7 @@ export type PairCatalogue = {
       enabled: boolean;
       deploymentIds: readonly string[];
       capabilities: readonly string[];
-      operation: { operationId: string; providerDialectId: string };
+      operations: { operationId: string; providerDialectId: string }[];
     }[];
   };
 };
@@ -293,22 +294,21 @@ export function codingAgentPairs(
   const byId = new Map(deployments.map((entry) => [entry.deploymentId, entry]));
   // A catalogue that binds no streaming at all (an invented one) says nothing
   // about it, so only one that binds some leaves its buffered hosts unused.
-  const statesStreaming = deploymentGroups.some(
-    ({ deploymentIds, operation }) =>
-      deploymentIds.some((id) => streams(byId.get(id)!, operation.operationId)),
+  const statesStreaming = deploymentGroups.some((group) =>
+    group.deploymentIds.some((id) =>
+      streams(byId.get(id)!, singleWireOperation(group).operationId),
+    ),
   );
   const eligible = deploymentGroups.flatMap((group) => {
     if (!group.enabled || !group.capabilities.includes(FUNCTION_TOOLS))
       return [];
+    const { operationId } = singleWireOperation(group);
     const serving = group.deploymentIds
       .map((id) => byId.get(id)!)
-      .filter((deployment) =>
-        runsAgents(deployment, group.operation.operationId),
-      );
+      .filter((deployment) => runsAgents(deployment, operationId));
     const streaming = new Set(
       serving.filter(
-        (deployment) =>
-          !statesStreaming || streams(deployment, group.operation.operationId),
+        (deployment) => !statesStreaming || streams(deployment, operationId),
       ),
     );
     return serving.length === 0 ? [] : [{ ...group, serving, streaming }];

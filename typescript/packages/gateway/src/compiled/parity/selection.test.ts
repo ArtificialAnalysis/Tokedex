@@ -43,7 +43,7 @@ describe('servedOnEveryDialect', () => {
 describe('takesResponsesReasoning', () => {
   const REASONING = 'behavior.openai.responses.reasoning.v1';
   const operationId = 'synthetic.operation.responses';
-  const responsesGroup = { operation: { operationId } };
+  const responsesGroup = { groupId: 'synthetic.responses', operations: [{ operationId }] };
   const member = (bindings: readonly string[], onOperation = operationId) => ({
     deploymentId: `synthetic--${bindings.join('-') || 'none'}`,
     enabled: true,
@@ -126,7 +126,7 @@ describe('pickSpanningResponsesGroup', () => {
     operations: [{ operationId, providerDialectId: responses, continuationDomainId, effectiveBehaviorBindings: bindings.map((behaviorContractId) => ({ behaviorContractId })) }],
   });
   const responsesGroup = (groupId: string, deploymentIds: readonly string[]) => ({
-    groupId, enabled: true, clientDialectId: responses, operation: { operationId, providerDialectId: responses }, deploymentIds,
+    groupId, enabled: true, clientDialectId: responses, operations: [{ operationId, providerDialectId: responses }], deploymentIds,
   });
   const quiet = host('synthetic--quiet', 'domain-a', ['behavior.openai.responses.text.v1']);
   const loudA = host('synthetic--loud-a', 'domain-a', [REASONING, CONTINUATION]);

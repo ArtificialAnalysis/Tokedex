@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import { createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { isDeepStrictEqual } from "node:util";
@@ -837,8 +838,8 @@ export function validateRecordScopeApproval(
       !group ||
       (!indexRecord &&
         !boundedAgentCell(context.scope, scoped) &&
-        group.operation.clientDialectId !==
-          group.operation.providerDialectId) ||
+        group.clientDialectId !==
+          singleWireOperation(group).providerDialectId) ||
       group.routing.fallbackRules.length ||
       group.routing.maxTotalNativeAttempts !== 1
     )

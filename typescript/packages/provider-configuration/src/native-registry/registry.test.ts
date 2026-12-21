@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../group-operations.js';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { assertEndpointNative, assertWireApprovals } from '../endpoint-native.js';
@@ -32,11 +33,11 @@ test('registered approximations require approved degradation only in their clien
     const deployment = structuredClone(original);
     Object.assign((deployment.native as MessagesNativeBlock).messagesWire, { [capability]: capability === 'budgetWithEffort' ? 'refused' : 'absent' });
     const candidate = structuredClone(group); candidate.clientDialectId = clientDialectId; candidate.deploymentIds = [deployment.deploymentId];
-    candidate.operation.fidelityAdmission.degradationDecisions = [];
+    singleWireOperation(candidate).fidelityAdmission.degradationDecisions = [];
     const run = () => assertWireApprovals([candidate], [deployment]);
     if ((dialects as readonly string[]).includes(clientDialectId)) assert.throws(run, new RegExp('without approving ' + degradationId));
     else assert.doesNotThrow(run);
-    candidate.operation.fidelityAdmission.degradationDecisions.push(decisionFor(degradationId, clientDialectId));
+    singleWireOperation(candidate).fidelityAdmission.degradationDecisions.push(decisionFor(degradationId, clientDialectId));
     assert.doesNotThrow(run);
   }
 });

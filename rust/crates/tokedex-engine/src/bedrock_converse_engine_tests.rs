@@ -112,8 +112,8 @@ fn engine_with_credentials(
                 && group["clientDialectId"] == "openai.responses"
                 // A cross-dialect Responses Group that already admits signed
                 // and redacted reasoning on canonical history, as Converse's does.
-                && group["operation"]["providerDialectId"] != "openai.responses"
-                && group["operation"]["continuationPolicyId"] == "canonical-history"
+                && group["operations"][0]["providerDialectId"] != "openai.responses"
+                && group["continuationPolicyId"] == "canonical-history"
                 && ["reasoning.signed-state", "reasoning.redacted-state"]
                     .iter()
                     .all(|capability| group["capabilities"].as_array().unwrap().contains(&json!(capability)))
@@ -124,8 +124,8 @@ fn engine_with_credentials(
         })
         .unwrap();
     group["publicModelId"] = json!("fixture-converse");
-    group["operation"]["providerDialectId"] = json!("bedrock.converse");
-    group["operation"]["continuationDomainId"] = json!("bedrock.converse.conversation");
+    group["operations"][0]["providerDialectId"] = json!("bedrock.converse");
+    group["operations"][0]["continuationDomainId"] = json!("bedrock.converse.conversation");
     let id = group["deploymentIds"][0].clone();
     let deployment = compiled["deployments"]
         .as_array_mut()

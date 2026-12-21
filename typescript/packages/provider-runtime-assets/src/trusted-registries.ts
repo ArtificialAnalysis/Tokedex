@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { publicStreamRecord } from '@tokedex/codecs/internal/public-wire';
 import { createUpstreamCapabilityAuthority } from '@tokedex/provider-configuration';
 import { compileReviewedModelGroupStrategy } from '@tokedex/provider-configuration/compiler';
@@ -116,7 +117,7 @@ function projectionImplementation(contract: ProjectionContract): TrustedProjecti
     // codec has parsed the whole public body and bounded headers before it
     // drops the native envelope; Group membership remains the only target
     // selection authority.
-    prepareCanonicalRequest: ({ group, request }) => {
+    prepareCanonicalRequest: ({ group, operation, request }) => {
       const { ['tokedex.chat-public']: _chatIngress, ...extensions } = request.extensions ?? {};
       const withoutChatIngress = _chatIngress === undefined ? request : (() => {
         const { extensions: _ignored, ...withoutExtensions } = request;
@@ -130,28 +131,28 @@ function projectionImplementation(contract: ProjectionContract): TrustedProjecti
       // reconstructing or discarding source state here. The strict custom
       // subset must run before the generic same-native no-op return.
       if (contract.trustedImplementationId === 'projection.gateway.openai-responses.v2') {
-        const sameNative = group.operation.providerDialectId === group.projectionContract.clientDialectId;
-        const customToolApproximated = group.operation.fidelityAdmission.degradationDecisions
+        const sameNative = operation.providerDialectId === group.projectionContract.clientDialectId;
+        const customToolApproximated = operation.fidelityAdmission.degradationDecisions
           .some((decision) => decision.when.semanticFeatureId === 'operational.custom-tool');
-        assertCompiledOpenAiResponsesCustomTools(withoutChatIngress, sameNative || customToolApproximated, group.operation.providerDialectId === 'openai.responses');
+        assertCompiledOpenAiResponsesCustomTools(withoutChatIngress, sameNative || customToolApproximated, operation.providerDialectId === 'openai.responses');
         assertCompiledOpenAiResponsesNamespacedCustomTools(withoutChatIngress, sameNative);
         return withoutChatIngress;
       }
       const hostedMessages = expected.clientDialectId === 'anthropic.messages' && request.fidelity === 'best_effort'
         && (request.tools?.some((tool) => tool.type === 'web_search')
           || (Array.isArray(request.input) && request.input.some((item) => item.type === 'web_search_call')));
-      if (!hostedMessages && group.operation.providerDialectId === group.projectionContract.clientDialectId) return withoutChatIngress;
+      if (!hostedMessages && operation.providerDialectId === group.projectionContract.clientDialectId) return withoutChatIngress;
       if (contract.trustedImplementationId === 'projection.gateway.anthropic-messages.v4') {
         return canonicalizeCompiledAnthropicRequest(request, {
-          nativeSearch: hostedMessages && group.operation.providerDialectId === 'anthropic.messages',
-          policy: request.fidelity ?? group.operation.fidelityAdmission.defaultMode,
-          degradationDecisions: group.operation.fidelityAdmission.degradationDecisions,
+          nativeSearch: hostedMessages && operation.providerDialectId === 'anthropic.messages',
+          policy: request.fidelity ?? operation.fidelityAdmission.defaultMode,
+          degradationDecisions: operation.fidelityAdmission.degradationDecisions,
         });
       }
       if (expected.clientDialectId === 'openai.chat-completions') {
         const omit = contract.requestInputOmissions?.includes('chat.unsigned-reasoning-echo') === true;
         // Only a reasoning_content echo can be replayed; any other echo falls back to the reviewed omission.
-        const replay = UNSIGNED_REASONING_REPLAY_DOMAINS.has(group.operation.continuationDomainId)
+        const replay = UNSIGNED_REASONING_REPLAY_DOMAINS.has(operation.continuationDomainId)
           && (_chatIngress?.['replayable'] === true || !omit);
         const prepared = canonicalizeCompiledOpenAiChatRequest(request, {
           reasoningEcho: replay ? 'replay' : omit ? 'omit' : 'refuse',
@@ -172,8 +173,8 @@ function projectionImplementation(contract: ProjectionContract): TrustedProjecti
       }
       throw new CompiledGroupError('compiled projection has no reviewed cross-dialect canonicalization');
     },
-    admitFidelity: ({ group, decision }) => {
-      if (!group.operation.fidelityAdmission.requestModes.includes(decision.policy)) {
+    admitFidelity: ({ operation, decision }) => {
+      if (!operation.fidelityAdmission.requestModes.includes(decision.policy)) {
         throw new CompiledGroupError('gateway projection received a fidelity policy outside its compiled admission');
       }
       if (decision.policy === 'strict' && decision.degradations.length !== 0) {
@@ -201,7 +202,7 @@ function projectionImplementation(contract: ProjectionContract): TrustedProjecti
         };
         return Object.freeze({
           project: (event: ModelStreamEvent) => Object.freeze(encodeCanonicalResponsesEvent(event, ingress, {
-            encryptedReasoningRequested: encryptedReasoningRequested === true, providerDialectId: group.operation.providerDialectId,
+            encryptedReasoningRequested: encryptedReasoningRequested === true, providerDialectId: singleWireOperation(group).providerDialectId,
           }).map((wire) => {
             const record = wire as Record<string, unknown>;
             const response = record.response;

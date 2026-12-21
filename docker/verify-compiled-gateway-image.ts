@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../typescript/packages/provider-configuration/src/group-operations.js';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -55,7 +56,7 @@ export function selectSmokeCases(configuration: CompiledProviderConfiguration) {
       deployment.credentialResolverRef.kind === 'environment' && deployment.credentialResolverRef.reference === credential);
     const eligible = (route: SmokeRoute) => configuration.deploymentGroups.find((candidate) =>
       candidate.enabled && candidate.discovery.listed && candidate.clientDialectId === protocol &&
-      candidate.operation.providerDialectId === route.providerDialectId && candidate.capabilities.includes(capability) &&
+      singleWireOperation(candidate).providerDialectId === route.providerDialectId && candidate.capabilities.includes(capability) &&
       candidate.deploymentIds.length === 1 && answerable(candidate.deploymentIds[0], route.providerApiId));
     const found = routes.flatMap((route) => {
       const group = eligible(route);

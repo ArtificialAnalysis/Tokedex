@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from tokedex.catalogue import canonical_json
+from tokedex.catalogue import canonical_json, single_wire_operation
 from tokedex.codecs.input_sources import carries_file_references, file_references
 from tokedex.core.ir import FidelityError, FidelityIssue
 
@@ -30,7 +30,7 @@ def bind_file_references(
                 (
                     op
                     for op in deployment["operations"]
-                    if op["operationId"] == group["operation"]["operationId"]
+                    if op["operationId"] == single_wire_operation(group)["operationId"]
                 ),
                 None,
             )

@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
 import assert from 'node:assert/strict';
 import { getCompiledProviderConfiguration } from '../../typescript/packages/provider-runtime-assets/dist/compiled-runtime-authority.js';
 import { sealArtifact } from '../../typescript/packages/provider-configuration/dist/index.js';
@@ -10,7 +11,7 @@ import { permutations } from './reasoning-ordering.mjs';
 export function reasoningSignedControls() {
   const primary = reasoningSupplement();
   const installed = getCompiledProviderConfiguration();
-  const drop = group => group.operation.fidelityAdmission.degradationDecisions.some(rule => rule.degradationId === 'drop-foreign-reasoning-replay');
+  const drop = group => singleWireOperation(group).fidelityAdmission.degradationDecisions.some(rule => rule.degradationId === 'drop-foreign-reasoning-replay');
   function target(dialect, predicate) {
     const selected = installed.deploymentGroups.find(group => group.enabled && group.addressable !== false && group.clientDialectId === 'openai.responses' && group.deploymentIds.length === 1 && predicate(group));
     assert.ok(selected, dialect);
@@ -23,8 +24,8 @@ export function reasoningSignedControls() {
   }
   const targets = [...primary.targets,
     // Every Chat adapter declares the drop as permission only: strict refuses, best effort drops.
-    target('openai-chat', group => group.operation.providerDialectId === 'openai.chat-completions' && group.capabilities.includes('tools.function-roundtrip') && drop(group)),
-    target('google.generate-content', group => group.operation.providerDialectId === 'google.generate-content' && drop(group)),
+    target('openai-chat', group => singleWireOperation(group).providerDialectId === 'openai.chat-completions' && group.capabilities.includes('tools.function-roundtrip') && drop(group)),
+    target('google.generate-content', group => singleWireOperation(group).providerDialectId === 'google.generate-content' && drop(group)),
   ];
   const messages = targets.find(target => target.dialect === 'anthropic.messages');
   const google = targets.find(target => target.dialect === 'google.generate-content');

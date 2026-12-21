@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
@@ -167,7 +168,7 @@ test('MiniMax M3 projects public Messages to Chat without signed-state replay', 
   assert.deepEqual(group.deploymentIds, chatGroup.deploymentIds);
   assert.ok(members.some((member) => member.providerApiId === 'minimax-chat-completions'));
   assert.ok(members.every((member) => member.operations.every((operation) => operation.providerDialectId === 'openai.chat-completions')));
-  assert.equal(group.operation.operationId, 'chat.completions');
+  assert.equal(singleWireOperation(group).operationId, 'chat.completions');
   assert.ok(group.capabilities.includes('tools.function-roundtrip'));
   assert.ok(!group.capabilities.includes('reasoning.signed-state'));
   assert.ok(!group.capabilities.includes('continuation.signed-tool-state'));

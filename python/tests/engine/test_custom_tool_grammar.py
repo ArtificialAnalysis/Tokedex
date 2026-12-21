@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from tokedex.catalogue import single_wire_operation
 from tokedex.core.ir import FidelityError, FidelityPolicy
 from tokedex.engine.fidelity import project_request
 
@@ -38,7 +39,7 @@ def _member(dialect: str, domain: str) -> tuple[Json, Json]:
         "continuationDomainId": domain,
         "fidelityAdmission": admission,
     }
-    group: Json = {"groupId": "fixture", "clientDialectId": CHAT, "operation": operation}
+    group: Json = {"groupId": "fixture", "clientDialectId": CHAT, "operations": [operation]}
     return {"operation": operation, "upstreamModelId": "fixture"}, group
 
 
@@ -50,6 +51,7 @@ def _project(dialect: str, domain: str, fmt: Json | None, policy: FidelityPolicy
         request,
         deployment,
         group,
+        single_wire_operation(group),
         {"tools.custom-roundtrip", "tools.function-roundtrip"},
         policy,
         defaulted=False,

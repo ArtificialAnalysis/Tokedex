@@ -662,7 +662,7 @@ test("the selectable compiled client target serves only reviewed native models t
         group.discovery?.listed === true &&
         group.addressable !== false &&
         !group.publicModelId.startsWith("aa/") &&
-        group.operation.clientDialectId === "openai.responses" &&
+        group.clientDialectId === "openai.responses" &&
         !COMPILED_CLIENT_MODELS.includes(group.publicModelId),
     )?.publicModelId;
     assert.ok(

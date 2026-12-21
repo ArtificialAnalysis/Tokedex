@@ -142,6 +142,65 @@ def _index(values: list[Json], field: str, version: str | None = None) -> dict[s
     return result
 
 
+def single_wire_operation(group: Json) -> Json:
+    """The Group's one wire slice.
+
+    Every compiled Group is served from exactly one until members on different native
+    wires are, so a Group with more is refused here rather than read as its first slice.
+    """
+    operations = group.get("operations")
+    count = len(operations) if is_array(operations) else 0
+    if not is_array(operations) or count != 1:
+        raise ValueError(
+            f"Deployment Group {group['groupId']} has {count} wire slices; "
+            "it is served from exactly one"
+        )
+    (operation,) = operations
+    if not is_object(operation) or "deploymentIds" in operation:
+        raise ValueError("expected a wire slice without deploymentIds")
+    return operation
+
+
+def member_slice(group: Json, deployment_id: str) -> Json:
+    """The wire slice that serves one of the Group's members.
+
+    Code that runs once a member is chosen reads its slice here, so serving members
+    on several wires changes this lookup rather than its callers.
+    """
+    members = group.get("deploymentIds")
+    if not is_array(members) or deployment_id not in members:
+        raise ValueError(
+            f"Deployment {deployment_id} is not a member of Deployment Group {group['groupId']}"
+        )
+    return single_wire_operation(group)
+
+
+def deployment_operation(deployment: Json) -> Json:
+    """A deployment's one operation. The compiler refuses a deployment with more."""
+    operations = deployment.get("operations")
+    count = len(operations) if is_array(operations) else 0
+    if not is_array(operations) or count != 1:
+        raise ValueError(
+            f"Deployment {deployment['deploymentId']} has {count} operations; it serves exactly one"
+        )
+    (operation,) = operations
+    if not is_object(operation):
+        raise ValueError("expected a deployment operation")
+    return operation
+
+
+def group_member_ids(group: Json, deployments: dict[str, Json]) -> list[str]:
+    members = group.get("deploymentIds")
+    if (
+        not is_array(members)
+        or not members
+        or any(not isinstance(key, str) or key not in deployments for key in members)
+        or len(set(members)) != len(members)
+    ):
+        raise ValueError("authority repeats or omits a Group member")
+    return members
+
+
 def _active_decisions(operation: Json) -> list[Json]:
     return operation["fidelityAdmission"]["degradationDecisions"]
 
@@ -247,9 +306,8 @@ def hydrate_compiled(section: Json, registries: Json) -> Json:
         return operation
 
     for deployment in source["deployments"]:
-        deployment["operations"] = [
-            approvals(operation, deployment) for operation in deployment["operations"]
-        ]
+        operation = deployment_operation(deployment)
+        deployment["operations"] = [approvals(operation, deployment)]
     deployments = _index(source["deployments"], "deploymentId")
     for group in source["deploymentGroups"]:
         group["projectionContract"] = lookup(
@@ -258,11 +316,9 @@ def hydrate_compiled(section: Json, registries: Json) -> Json:
         group["routingStrategy"] = lookup(
             routing, group.pop("routingStrategyRef"), "routingStrategy"
         )
-        group["operation"] = approvals(
-            group["operation"],
-            deployments[group["deploymentIds"][0]],
-            [deployments[member] for member in group["deploymentIds"]],
-        )
+        operation = single_wire_operation(group)
+        members = [deployments[key] for key in group_member_ids(group, deployments)]
+        group["operations"] = [approvals(operation, members[0], members)]
     for group in source.get("modelGroups", []):
         if "modelGroupStrategyRef" in group:
             group["modelGroupStrategy"] = strategy(group.pop("modelGroupStrategyRef"))

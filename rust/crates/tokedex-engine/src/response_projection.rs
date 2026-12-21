@@ -26,20 +26,21 @@ pub(super) fn reviews_echo_omission(group: &Value) -> bool {
 }
 
 /// The xAI domain replays a replayable echo, and any echo its projection cannot omit.
-pub(super) fn replays_reasoning_echo(group: &Value, replayable: bool) -> bool {
-    group["operation"]["continuationDomainId"] == "xai.responses.conversation"
+pub(super) fn replays_reasoning_echo(group: &Value, slice: &Value, replayable: bool) -> bool {
+    slice["continuationDomainId"] == "xai.responses.conversation"
         && (replayable || !reviews_echo_omission(group))
 }
 
-pub(super) fn omits_reasoning_echo(group: &Value, request: &Value) -> bool {
+pub(super) fn omits_reasoning_echo(group: &Value, slice: &Value, request: &Value) -> bool {
     let ingress = request.pointer("/extensions/tokedex.chat-public");
     group["clientDialectId"] == "openai.chat-completions"
-        && group["operation"]["providerDialectId"] != "openai.chat-completions"
+        && slice["providerDialectId"] != "openai.chat-completions"
         && ingress.and_then(|ingress| ingress.get("unsignedReasoningEcho"))
             == Some(&Value::Bool(true))
         && reviews_echo_omission(group)
         && !replays_reasoning_echo(
             group,
+            slice,
             ingress.and_then(|ingress| ingress.get("replayable")) == Some(&Value::Bool(true)),
         )
 }
@@ -74,8 +75,9 @@ impl ResponseProjection {
                     .is_some_and(|rules| {
                         rules.iter().any(|rule| {
                             rule["kind"] == kind
-                                && rule["providerDialectId"]
-                                    == target.group["operation"]["providerDialectId"]
+                                && target.slice().is_ok_and(|slice| {
+                                    rule["providerDialectId"] == slice["providerDialectId"]
+                                })
                         })
                     })
         };
@@ -87,7 +89,11 @@ impl ResponseProjection {
                 && applies("anthropic-redacted-thinking"),
             losses: Vec::new(),
         };
-        if native_public && omits_reasoning_echo(&target.group, request) {
+        if native_public
+            && target
+                .slice()
+                .is_ok_and(|slice| omits_reasoning_echo(&target.group, slice, request))
+        {
             view.record(ECHO, "$.messages", "unsigned assistant reasoning echo", "chat.unsigned-reasoning-echo", None,
                 "The Chat history carries plain reasoning text without the state needed to replay it on this target; the assistant answer is retained and its unsigned reasoning echo is omitted.");
         }

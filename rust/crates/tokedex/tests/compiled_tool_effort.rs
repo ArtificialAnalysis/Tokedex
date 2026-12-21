@@ -52,7 +52,7 @@ fn seed_cell() -> Cell {
         .unwrap()
         .iter()
         .find_map(|group| {
-            let admission = &group["operation"]["fidelityAdmission"];
+            let admission = &group["operations"][0]["fidelityAdmission"];
             let decision = admission["degradationDecisions"]
                 .as_array()?
                 .iter()
@@ -61,7 +61,7 @@ fn seed_cell() -> Cell {
             (group["enabled"] == true
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.chat-completions"
-                && group["operation"]["providerDialectId"] == "openai.responses"
+                && group["operations"][0]["providerDialectId"] == "openai.responses"
                 && admission["defaultMode"] == "best_effort"
                 && group["deploymentIds"].as_array()?.len() == 1
                 && deployment["slots"].is_null())

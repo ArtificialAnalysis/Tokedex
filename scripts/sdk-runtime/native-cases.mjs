@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
 import assert from 'node:assert/strict';
 import { nativeFixture } from './fixtures.mjs';
 
@@ -294,7 +295,7 @@ export function nativeScalarCases({ cells, authority }) {
   });
   const budget = cells.find((cell) => cell.clientDialect === 'openai.responses' && authority.deploymentGroups.some((group) =>
     group.publicModelId === cell.model && group.clientDialectId === cell.clientDialect
-    && group.operation.effectiveBehaviorBindings.some((binding) => binding.parameterBindings.some((parameter) => parameter.parameterId === 'reasoning.thinking-budget-tokens'))));
+    && singleWireOperation(group).effectiveBehaviorBindings.some((binding) => binding.parameterBindings.some((parameter) => parameter.parameterId === 'reasoning.thinking-budget-tokens'))));
   if (!budget) throw new Error('native scalar fixtures require a reviewed manual thinking budget');
   return [...chat, ...other, { name: 'Responses manual thinking budget reaches its admitted provider', cell: budget,
     operation: 'native.responses.create', input: { ...request(budget, false), max_output_tokens: 4096, reasoning: { mode: 'manual', budget_tokens: 2048 } },

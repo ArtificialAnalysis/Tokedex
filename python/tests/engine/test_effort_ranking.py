@@ -14,7 +14,7 @@ import httpx2
 import pytest
 from tests.engine.support import ManagedEngine, grant_degradation, omit_installed_router_rows
 
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.core._ir_preservation import issue_native_request_preservation_marker
 from tokedex.core.ir import CanonicalResponseRequest, FidelityDecision, FidelityError, FidelityIssue
 from tokedex.engine import CompiledEngine, GatewayError
@@ -146,7 +146,10 @@ def test_ranking_uses_the_efforts_of_selected_members_within_the_group_ceiling()
             ("second", ["low", "max"]),
         )
     }
-    group: Json = {"operation": operation("ceiling"), "deploymentIds": ["first", "second"]}
+    group: Json = {
+        "operations": [operation("ceiling")],
+        "deploymentIds": ["first", "second"],
+    }
     deployments: Json = {key: {"operations": [operation(key)]} for key in ("first", "second")}
     assert accepted_efforts(group, deployments, domains) == {"low", "high", "max"}
     assert accepted_efforts(group, deployments, domains, ["first"]) == {"low", "high"}
@@ -172,7 +175,7 @@ def ranked_runtime(monkeypatch: pytest.MonkeyPatch) -> Json:
         and any(
             binding["parameterId"] == "reasoning.effort"
             and {"low", "high"} <= set(domains[binding["parameterDomainId"]].get("values", []))
-            for behavior in group["operation"]["effectiveBehaviorBindings"]
+            for behavior in single_wire_operation(group)["effectiveBehaviorBindings"]
             for binding in behavior["parameterBindings"]
         )
         and any(
@@ -197,7 +200,7 @@ def ranked_runtime(monkeypatch: pytest.MonkeyPatch) -> Json:
             canonicalModelId=name,
             deploymentIds=[deployment["deploymentId"]],
         )
-        group["operation"]["fidelityAdmission"]["defaultMode"] = "strict"
+        single_wire_operation(group)["fidelityAdmission"]["defaultMode"] = "strict"
         deployments.append(deployment)
         groups.append(group)
     compiled["deployments"] = deployments
@@ -244,7 +247,7 @@ def test_discovery_keeps_supported_batch_operations_without_credentials(
         deployment.pop("wireModelId", None)
     unready = compiled["deployments"][1]
     unready["credentialResolverRef"]["reference"] = "MISSING_FIXTURE_KEY"
-    operation_id = compiled["deploymentGroups"][1]["operation"]["operationId"]
+    operation_id = single_wire_operation(compiled["deploymentGroups"][1])["operationId"]
     operation = next(op for op in unready["operations"] if op["operationId"] == operation_id)
     operation["nativeOperationId"] = "openai.chat-completions.create"
     unready["nativeBatchTransport"]["operations"] = [
@@ -499,7 +502,7 @@ async def test_per_dialect_ranking_respects_default_eligibility_when_dropping_ef
                 "resultContract": {"reportCode": "provider.degradation.fixture.effort-dropped"},
             },
         )
-        group["operation"]["fidelityAdmission"]["defaultMode"] = "best_effort"
+        single_wire_operation(group)["fidelityAdmission"]["defaultMode"] = "best_effort"
         for operation in deployment["operations"]:
             operation["fidelityAdmission"]["defaultMode"] = "best_effort"
 
@@ -912,7 +915,9 @@ async def test_member_provider_limit_applies_to_fallback_and_its_continuation(
     other_group, other = next(
         (group, deployment)
         for group in installed["deploymentGroups"]
-        if group["clientDialectId"] == group["operation"]["providerDialectId"] == "openai.responses"
+        if group["clientDialectId"]
+        == single_wire_operation(group)["providerDialectId"]
+        == "openai.responses"
         for key in group["deploymentIds"]
         if (deployment := installed_deployments[key])["providerId"] != first["providerId"]
         and deployment["enabled"]
@@ -927,7 +932,7 @@ async def test_member_provider_limit_applies_to_fallback_and_its_continuation(
     )
     second["modelId"] = first["modelId"]
     fallback["canonicalModelId"] = primary["canonicalModelId"]
-    fallback["operation"] = other_group["operation"]
+    fallback["operations"] = [single_wire_operation(other_group)]
     fallback["capabilities"] = other_group["capabilities"]
     permitted = (
         [first["providerId"], second["providerId"]] if allow_fallback else [first["providerId"]]
@@ -951,6 +956,7 @@ async def test_member_provider_limit_applies_to_fallback_and_its_continuation(
         "publicModelId": "next",
         "canonicalModelId": "next",
         "deploymentIds": ["next"],
+        "operations": [single_wire_operation(primary)],
         "routing": copy.deepcopy(primary["routing"]),
     }
     source["deployments"].append(next_deployment)

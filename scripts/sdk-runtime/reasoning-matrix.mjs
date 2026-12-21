@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
 import assert from 'node:assert/strict';
 import { getCompiledProviderConfiguration } from '../../typescript/packages/provider-runtime-assets/dist/compiled-runtime-authority.js';
 import { sealArtifact } from '../../typescript/packages/provider-configuration/dist/index.js';
@@ -96,17 +97,17 @@ export function reasoningInventory() {
     const addressable = group => group.deploymentIds.every(id => Object.keys(
       installed.deployments.find(deployment => deployment.deploymentId === id)?.slotResolverRefs ?? {}).length === 0);
     const selected = installed.deploymentGroups.find(group => group.enabled && group.addressable !== false
-      && group.clientDialectId === 'openai.responses' && group.operation.providerDialectId === dialect
+      && group.clientDialectId === 'openai.responses' && singleWireOperation(group).providerDialectId === dialect
       && group.deploymentIds.length === 1 && group.capabilities.includes('conversation.history') && addressable(group)
       // The native Responses boundary needs a route that refuses foreign state
       // even at best effort. The sample selects a separate route for omission.
-      && (dialect !== 'openai.responses' || (group.operation.continuationDomainId === 'openai.responses.conversation'
-        && !group.operation.fidelityAdmission.requestModes.includes('best_effort')))
+      && (dialect !== 'openai.responses' || (singleWireOperation(group).continuationDomainId === 'openai.responses.conversation'
+        && !singleWireOperation(group).fidelityAdmission.requestModes.includes('best_effort')))
       // The Messages cases use Anthropic-owned signed and redacted thinking blocks.
-      && (dialect !== 'anthropic.messages' || (group.operation.continuationDomainId === 'anthropic.messages.conversation'
+      && (dialect !== 'anthropic.messages' || (singleWireOperation(group).continuationDomainId === 'anthropic.messages.conversation'
         && group.capabilities.includes('reasoning.redacted-state') && group.capabilities.includes('reasoning.signed-state')))
       // The Chat cells replay tool calls, so that route must also admit the function round trip.
-      && (dialect !== 'openai.chat-completions' || (group.operation.fidelityAdmission.degradationDecisions.some(rule => rule.degradationId === 'drop-foreign-reasoning-replay')
+      && (dialect !== 'openai.chat-completions' || (singleWireOperation(group).fidelityAdmission.degradationDecisions.some(rule => rule.degradationId === 'drop-foreign-reasoning-replay')
         && group.capabilities.includes('tools.function-roundtrip'))));
     assert.ok(selected, `installed ${dialect} target`);
     let authority = structuredClone(installed);

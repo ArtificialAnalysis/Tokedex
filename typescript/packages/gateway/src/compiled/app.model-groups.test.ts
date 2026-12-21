@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration, compileFixtureProviderConfiguration as compileProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import assert from 'node:assert/strict';
 import { testStaticAuthentication } from '../../../engine/src/catalogue/compiled-authentication.fixtures.js';
@@ -99,14 +100,14 @@ function modelGroupPlan(specs: readonly Spec[], edit: (tenant: TenantBody) => Te
   // Endpoint/deployment dependencies the compact authoring helper retains.
   for (const id of groupIds) {
     const source = groups.get(id)!;
-    const targets = new Set(fallbackTargetModelIds(source.operation.effectiveBehaviorBindings, registry));
+    const targets = new Set(fallbackTargetModelIds(singleWireOperation(source).effectiveBehaviorBindings, registry));
     const members = source.deploymentIds.map((deploymentId) => deployments.get(deploymentId)!);
     for (const candidate of reviewed.deploymentGroups) {
       if (candidate.enabled && targets.has(candidate.canonicalModelId)
         && candidate.clientDialectId === source.clientDialectId
-        && candidate.operation.nativeOperationId === source.operation.nativeOperationId
-        && candidate.operation.requestContractId === source.operation.requestContractId
-        && candidate.operation.replayContractId === source.operation.replayContractId
+        && singleWireOperation(candidate).nativeOperationId === singleWireOperation(source).nativeOperationId
+        && singleWireOperation(candidate).requestContractId === singleWireOperation(source).requestContractId
+        && singleWireOperation(candidate).replayContractId === singleWireOperation(source).replayContractId
         && candidate.deploymentIds.some((deploymentId) => {
           const target = deployments.get(deploymentId)!;
           return members.some((member) => target.providerApiId === member.providerApiId && target.providerTenantId === member.providerTenantId);
@@ -222,15 +223,16 @@ function deps(
 const chat = (model: string, extra: Record<string, unknown> = {}) => ({ method: 'POST', headers: MASTER, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Hi' }], ...extra }) });
 
 test('the role models keep the fidelity and continuation traits these tests rely on', () => {
-  const operation = (modelId: string, clientDialectId: string) => testCatalogue().compiled.deploymentGroups
-    .find((candidate) => candidate.groupId === directGroup(modelId, clientDialectId))!.operation;
+  const directCompiledGroup = (modelId: string, clientDialectId: string) => testCatalogue().compiled.deploymentGroups
+    .find((candidate) => candidate.groupId === directGroup(modelId, clientDialectId))!;
+  const operation = (modelId: string, clientDialectId: string) => singleWireOperation(directCompiledGroup(modelId, clientDialectId));
   const modes = (modelId: string, clientDialectId: string) => operation(modelId, clientDialectId).fidelityAdmission.requestModes;
   for (const dialect of ['openai.chat-completions', 'openai.responses']) assert.deepEqual(modes(OPENAI_STRICT, dialect), ['strict'], dialect);
   for (const dialect of ['openai.chat-completions', 'anthropic.messages']) assert.deepEqual(modes(ANTHROPIC, dialect), ['strict'], dialect);
   for (const dialect of DIALECTS) assert.ok(modes(ANTHROPIC_LENIENT, dialect).includes('best_effort'), dialect);
   assert.ok(modes(OPENAI, 'openai.chat-completions').includes('best_effort'));
-  for (const model of [OPENAI, OPENAI_STRICT]) assert.equal(operation(model, 'openai.responses').continuationPolicyId, 'preserve-provider-state', model);
-  assert.equal(operation(ANTHROPIC, 'openai.responses').continuationPolicyId, 'canonical-history');
+  for (const model of [OPENAI, OPENAI_STRICT]) assert.equal(directCompiledGroup(model, 'openai.responses').continuationPolicyId, 'preserve-provider-state', model);
+  assert.equal(directCompiledGroup(ANTHROPIC, 'openai.responses').continuationPolicyId, 'canonical-history');
 });
 
 

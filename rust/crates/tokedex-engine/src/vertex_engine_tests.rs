@@ -248,7 +248,7 @@ fn engine_reading(
         .find(|group| {
             group["enabled"] == true
                 && group["clientDialectId"] == family.dialect()
-                && group["operation"]["providerDialectId"] == family.dialect()
+                && group["operations"][0]["providerDialectId"] == family.dialect()
                 && group["deploymentIds"].as_array().unwrap().len() == 1
                 && catalogue
                     .deployment(group["deploymentIds"][0].as_str().unwrap())
@@ -928,7 +928,7 @@ fn alongside_direct(family: Family) -> impl Fn(&mut Value, &str) {
                 continue;
             }
             // Every Group the Vertex member serves takes its domain from it.
-            group["operation"]["continuationDomainId"] = json!(domain);
+            group["operations"][0]["continuationDomainId"] = json!(domain);
             if group["publicModelId"] == MODEL {
                 group["deploymentIds"] = json!([id, direct_id]);
                 group["routingStrategy"] = ordered.clone();

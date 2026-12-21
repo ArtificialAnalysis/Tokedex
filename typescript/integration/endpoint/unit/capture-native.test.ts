@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "vitest";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -65,7 +66,7 @@ function synthetic(dialect: string) {
   const source = compiled.deploymentGroups.find(
     (entry) =>
       entry.clientDialectId === dialect &&
-      entry.operation.providerDialectId === dialect,
+      singleWireOperation(entry).providerDialectId === dialect,
   )!;
   const group = {
     ...structuredClone(source),
@@ -106,8 +107,8 @@ function synthetic(dialect: string) {
       dialect,
     },
     atom: [
-      group.operation.operationId,
-      group.operation.nativeOperationId,
+      singleWireOperation(group).operationId,
+      singleWireOperation(group).nativeOperationId,
       "basic-response",
       {},
     ],
@@ -178,7 +179,8 @@ test("multi-member capture correlates natural engine selection with the actual r
   const sourceGroup = original.compiled.deploymentGroups.find(
     (group) =>
       group.clientDialectId === selection.witness.dialect &&
-      group.operation.providerDialectId === selection.witness.dialect,
+      singleWireOperation(group).providerDialectId ===
+        selection.witness.dialect,
   )!;
   const sourceMember = original.compiled.deployments.find(
     (member) => member.deploymentId === sourceGroup.deploymentIds[0],
@@ -199,7 +201,8 @@ test("multi-member capture correlates natural engine selection with the actual r
       member.providerId !== first.providerId &&
       member.operations.some(
         (op) =>
-          op.nativeOperationId === group.operation.nativeOperationId &&
+          op.nativeOperationId ===
+            singleWireOperation(group).nativeOperationId &&
           op.providerDialectId === group.clientDialectId,
       ),
   )!;
@@ -367,7 +370,7 @@ test("capture refuses disabled, private, cross-native, mismatched, fallback and 
         typeof synthetic
       >["compiled"]["deploymentGroups"][number],
     ) => {
-      group.operation.providerDialectId = "google.generate-content";
+      singleWireOperation(group).providerDialectId = "google.generate-content";
     },
     (
       group: ReturnType<

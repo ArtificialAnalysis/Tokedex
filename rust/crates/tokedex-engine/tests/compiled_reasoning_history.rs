@@ -103,9 +103,9 @@ async fn native_responses_accumulates_independent_reference_issues() {
         .find(|group| {
             group["enabled"] == true
                 && group["clientDialectId"] == "openai.responses"
-                && group["operation"]["providerDialectId"] == "openai.responses"
+                && group["operations"][0]["providerDialectId"] == "openai.responses"
                 && group["deploymentIds"].as_array().unwrap().len() == 1
-                && !group["operation"]["fidelityAdmission"]["degradationDecisions"]
+                && !group["operations"][0]["fidelityAdmission"]["degradationDecisions"]
                     .as_array()
                     .unwrap()
                     .iter()
@@ -207,8 +207,8 @@ async fn native_xai_reference_identity_precedes_public_state_kind() {
         .find(|group| {
             group["enabled"] == true
                 && group["clientDialectId"] == "openai.responses"
-                && group["operation"]["providerDialectId"] == "openai.responses"
-                && group["operation"]["continuationDomainId"] == "xai.responses.conversation"
+                && group["operations"][0]["providerDialectId"] == "openai.responses"
+                && group["operations"][0]["continuationDomainId"] == "xai.responses.conversation"
                 && group["deploymentIds"].as_array().unwrap().len() == 1
                 && group["capabilities"]
                     .as_array()
@@ -289,9 +289,9 @@ async fn chat_first_mismatch_and_bom_envelope_custody_precede_dispatch() {
         .find(|group| {
             group["enabled"] == true
                 && group["clientDialectId"] == "openai.responses"
-                && group["operation"]["providerDialectId"] == "openai.chat-completions"
+                && group["operations"][0]["providerDialectId"] == "openai.chat-completions"
                 && group["deploymentIds"].as_array().unwrap().len() == 1
-                && group["operation"]["fidelityAdmission"]["degradationDecisions"]
+                && group["operations"][0]["fidelityAdmission"]["degradationDecisions"]
                     .as_array()
                     .unwrap()
                     .iter()
@@ -397,13 +397,13 @@ async fn native_responses_signed_state_admission_precedes_fidelity_observation()
         .find(|group| {
             group["enabled"] == true
                 && group["clientDialectId"] == "openai.responses"
-                && group["operation"]["providerDialectId"] == "openai.responses"
+                && group["operations"][0]["providerDialectId"] == "openai.responses"
                 && group["deploymentIds"].as_array().unwrap().len() == 1
                 && !group["capabilities"]
                     .as_array()
                     .unwrap()
                     .contains(&json!("reasoning.signed-state"))
-                && !group["operation"]["fidelityAdmission"]["degradationDecisions"]
+                && !group["operations"][0]["fidelityAdmission"]["degradationDecisions"]
                     .as_array()
                     .unwrap()
                     .iter()
@@ -473,9 +473,9 @@ async fn compiled_chat_reasoning_history_matches_declared_omission_and_public_di
             group["enabled"] == true
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.responses"
-                && group["operation"]["providerDialectId"] == "openai.chat-completions"
+                && group["operations"][0]["providerDialectId"] == "openai.chat-completions"
                 && group["deploymentIds"].as_array().unwrap().len() == 1
-                && group["operation"]["fidelityAdmission"]["degradationDecisions"]
+                && group["operations"][0]["fidelityAdmission"]["degradationDecisions"]
                     .as_array()
                     .unwrap()
                     .iter()
@@ -487,7 +487,7 @@ async fn compiled_chat_reasoning_history_matches_declared_omission_and_public_di
                     })
         })
         .expect("installed Responses-to-Chat foreign replay omission");
-    let rule = group["operation"]["fidelityAdmission"]["degradationDecisions"]
+    let rule = group["operations"][0]["fidelityAdmission"]["degradationDecisions"]
         .as_array()
         .unwrap()
         .iter()
@@ -735,13 +735,13 @@ async fn compiled_replay_diagnostics_preserve_projection_and_analysis_phase_orde
                 .find(|group| {
                     group["enabled"] == true
                         && group["clientDialectId"] == "openai.responses"
-                        && group["operation"]["providerDialectId"] == dialect
+                        && group["operations"][0]["providerDialectId"] == dialect
                         && group["deploymentIds"].as_array().unwrap().len() == 1
                         && (!metadata
-                            || group["operation"]["continuationDomainId"]
+                            || group["operations"][0]["continuationDomainId"]
                                 == "xai.responses.conversation")
                         && (dialect != "openai.chat-completions"
-                            || group["operation"]["fidelityAdmission"]["degradationDecisions"]
+                            || group["operations"][0]["fidelityAdmission"]["degradationDecisions"]
                                 .as_array()
                                 .unwrap()
                                 .iter()

@@ -391,7 +391,7 @@ async fn pdf_preparation_uses_the_isolated_document_transport_before_inference()
             group["enabled"] == true
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.responses"
-                && group["operation"]["providerDialectId"] == "openai.chat-completions"
+                && group["operations"][0]["providerDialectId"] == "openai.chat-completions"
                 && group["capabilities"]
                     .as_array()
                     .unwrap()

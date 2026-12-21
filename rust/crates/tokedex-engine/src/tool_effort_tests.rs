@@ -85,11 +85,11 @@ fn pinned_authority() -> Value {
         {
             continue;
         }
-        group["operation"]["fidelityAdmission"] = json!({"defaultMode":"best_effort",
+        group["operations"][0]["fidelityAdmission"] = json!({"defaultMode":"best_effort",
             "requestModes":["strict","best_effort"],"degradationDecisions":[rule]});
-        group["operation"]["reviewedDegradationApprovals"] = json!([rule]);
+        group["operations"][0]["reviewedDegradationApprovals"] = json!([rule]);
         if group["groupId"] == MEMBER {
-            group["operation"]["effectiveBehaviorBindings"]
+            group["operations"][0]["effectiveBehaviorBindings"]
                 .as_array_mut()
                 .unwrap()
                 .push(effort.clone());
@@ -152,7 +152,7 @@ fn cells() -> Vec<Cell> {
             .as_array()
             .unwrap()
             .iter()
-            .find(|operation| operation["operationId"] == group["operation"]["operationId"])
+            .find(|operation| operation["operationId"] == group["operations"][0]["operationId"])
             .is_some_and(|operation| {
                 operation["fidelityAdmission"]["degradationDecisions"]
                     .as_array()
@@ -180,7 +180,7 @@ fn cells() -> Vec<Cell> {
         }
         for deployment in members {
             let operation = &deployment["operations"][0];
-            let decision = group["operation"]["fidelityAdmission"]["degradationDecisions"]
+            let decision = group["operations"][0]["fidelityAdmission"]["degradationDecisions"]
                 .as_array()
                 .unwrap()
                 .iter()
@@ -196,7 +196,7 @@ fn cells() -> Vec<Cell> {
                     .contains(&decision)
             );
             let domains = compiled["parameterDomainDefinitions"].as_array().unwrap();
-            let efforts: Vec<&Value> = group["operation"]["effectiveBehaviorBindings"]
+            let efforts: Vec<&Value> = group["operations"][0]["effectiveBehaviorBindings"]
                 .as_array()
                 .unwrap()
                 .iter()
@@ -226,7 +226,7 @@ fn cells() -> Vec<Cell> {
                     .as_str()
                     .unwrap()
                     .into(),
-                default_policy: group["operation"]["fidelityAdmission"]["defaultMode"]
+                default_policy: group["operations"][0]["fidelityAdmission"]["defaultMode"]
                     .as_str()
                     .unwrap()
                     .into(),
@@ -521,9 +521,9 @@ fn a_resealed_group_cannot_remove_derived_tool_reasoning_approval() {
             .clone();
         for field in ["degradationDecisions", "reviewedDegradationApprovals"] {
             let rules = if field == "degradationDecisions" {
-                &mut group["operation"]["fidelityAdmission"][field]
+                &mut group["operations"][0]["fidelityAdmission"][field]
             } else {
-                &mut group["operation"][field]
+                &mut group["operations"][0][field]
             };
             if let Some(rules) = rules.as_array_mut() {
                 rules.retain(|rule| rule["degradationId"] != PIN);

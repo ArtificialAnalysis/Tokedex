@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { readFile, readdir, rename, writeFile } from "node:fs/promises";
@@ -119,7 +120,8 @@ export function validateCaptureApproval(
       !group.deploymentIds.includes(call.deploymentId) ||
       call.provider !== deployment.providerId ||
       call.model !== deployment.upstreamModelId ||
-      call.wire !== COMPILED_NATIVE_WIRES[group.operation.providerDialectId]
+      call.wire !==
+        COMPILED_NATIVE_WIRES[singleWireOperation(group).providerDialectId]
     )
       throw new Error(
         "capture approval calls must be distinct maintained floor bindings with compiled provider/wire/model authority",

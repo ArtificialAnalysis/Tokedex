@@ -34,6 +34,7 @@ const NO_VARIANT: MemberRankingFact = Object.freeze({ gap: 'no-ranking-variant' 
  * measured at the effort it serves.
  */
 interface MeasuredSlot {
+  readonly rankingVariantId?: string;
   readonly fact: MemberRankingFact;
   readonly tasks: Readonly<Partial<Record<StrategyTaskMetricFact, MemberRankingFact>>>;
 }
@@ -64,8 +65,9 @@ export interface EffortAwareScores {
 function slotFact(modelId: string, metadata: TrustedModelMetadata | undefined, tasks: TaskSources, variantIds: readonly string[]): MeasuredSlot | undefined {
   if (variantIds.length === 0) return undefined;
   if (variantIds.length > 1) return { fact: NO_VARIANT, tasks: Object.fromEntries(Object.keys(tasks).map((fact) => [fact, NO_VARIANT])) };
-  const member = { modelId, rankingVariantId: variantIds[0] };
+  const member = { modelId, rankingVariantId: variantIds[0]! };
   return {
+    rankingVariantId: member.rankingVariantId,
     fact: memberIntelligenceValue(member, metadata),
     tasks: Object.fromEntries((Object.entries(tasks) as [StrategyTaskMetricFact, TrustedModelMetadata][]).map(([fact, source]) => [fact, memberTaskMetricValue(fact, member, source)])),
   };
@@ -188,7 +190,10 @@ export function rankEffortTable<Member extends StrategyTreeMember>(
   basisOf: (modelId: string) => EffortBasis,
   strategy?: StrategyTreeEvaluationFacts['strategy'],
 ): EffortRanking<Member> {
-  const at = (facts: StrategyTreeMemberFacts, slot: MeasuredSlot): StrategyTreeMemberFacts => ({ ...facts, ...(tree.facts.intelligence === undefined ? {} : { intelligence: slot.fact }), ...slot.tasks });
+  const at = (facts: StrategyTreeMemberFacts, slot: MeasuredSlot): StrategyTreeMemberFacts => ({
+    ...facts, ...(slot.rankingVariantId === undefined ? {} : { rankingVariantId: slot.rankingVariantId }),
+    ...(tree.facts.intelligence === undefined ? {} : { intelligence: slot.fact }), ...slot.tasks,
+  });
   const first = (facts: StrategyTreeMemberFacts) => (slots: readonly MeasuredSlot[]) => {
     const ranked = evaluateStrategyTree(tree, slots.map((_, index) => ({ modelId: String(index) })), { members: new Map(slots.map((slot, index) => [String(index), at(facts, slot)])) }).ranked[0];
     return ranked === undefined ? undefined : Number(ranked.modelId);

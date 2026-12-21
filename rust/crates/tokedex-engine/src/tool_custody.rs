@@ -1,4 +1,5 @@
 //! Owned public tool handles over a reviewed signed native continuation contract.
+use crate::catalogue::single_wire_operation;
 use crate::continuation::{
     MAX_RESPONSE_CONTINUATION_RECORD_BYTES, StoredResponse, validate_stored_response_size,
 };
@@ -77,13 +78,15 @@ pub(super) fn requires(request: &Value) -> bool {
             })
 }
 pub(super) fn supports(group: &Value) -> bool {
-    let operation = &group["operation"];
+    let Ok(operation) = single_wire_operation(group) else {
+        return false;
+    };
     matches!(
         group["clientDialectId"].as_str(),
         Some("openai.chat-completions" | "anthropic.messages")
     ) && operation["replayContractId"] == "google.generate-content.replay.v1"
         && operation["responseContractId"] == "google.generate-content.response.v1"
-        && operation["continuationPolicyId"] == "canonical-history"
+        && group["continuationPolicyId"] == "canonical-history"
         && [
             "behavior.google.generate-content.function-roundtrip.v1",
             "behavior.google.generate-content.opaque-signed-tool-continuation.v1",

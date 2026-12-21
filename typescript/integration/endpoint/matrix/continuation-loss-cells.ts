@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import { FIDELITIES, PROTOCOLS } from "./dimensions.ts";
 import type { MatrixCell } from "./cells.ts";
 import { routerSlugsWith } from "./router-coverage.ts";
@@ -9,13 +10,14 @@ export const CONTINUATION_LOSS_CLIENT = "http";
 /** What `continuationLossStateModels` reads of a compiled authority. */
 export type ContinuationLossStateAuthority = {
   readonly deploymentGroups: readonly {
+    readonly groupId: string;
     readonly publicModelId: string;
     readonly clientDialectId: string;
     readonly enabled: boolean;
     readonly discovery: { readonly listed: boolean };
     readonly addressable?: boolean;
     readonly deploymentIds: readonly string[];
-    readonly operation: { readonly providerDialectId: string };
+    readonly operations: readonly { readonly providerDialectId: string }[];
     readonly capabilities: readonly string[];
   }[];
   readonly deployments: readonly {
@@ -81,7 +83,8 @@ export function continuationLossStateModels(
     );
     return (
       [chat!, responses!, messages!].every(
-        (group) => group.operation.providerDialectId === "anthropic.messages",
+        (group) =>
+          singleWireOperation(group).providerDialectId === "anthropic.messages",
       ) &&
       messages!.capabilities.includes("reasoning.signed-state") &&
       members.every((id) => anthropic.has(id)) &&

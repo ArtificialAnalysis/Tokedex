@@ -1839,6 +1839,7 @@ function parseModelGroupReadiness(value: unknown, fail: () => never): ModelGroup
 
 /** What the gateway says a router's draft would do, before it is saved. */
 export interface ModelGroupPreview {
+  readonly strategyTree?: unknown;
   readonly selection: 'ordered' | 'custom' | 'price' | 'intelligence' | 'cost-per-task' | 'time-per-task';
   /** Why the gateway could not attach a callable address to this draft. */
   readonly addressProblem?: string;
@@ -1847,7 +1848,7 @@ export interface ModelGroupPreview {
   readonly members: ReadonlyArray<{ readonly modelId: string; readonly displayName: string; readonly rankingVariants: ReadonlyArray<RankingVariant>;
     readonly releaseSlug?: string;
     readonly publicModelIds: Readonly<Record<string, string>>;
-    readonly rankingVariantId?: string; readonly sourceGroupIds: Readonly<Record<string, string>>;
+    readonly rankingPrice?: number; readonly rankingVariantId?: string; readonly sourceGroupIds: Readonly<Record<string, string>>;
     readonly providerAllowed: boolean; readonly permittedProviders: readonly string[] }>;
   /** Custom model members, which `members` leaves out; each ranks in `explanation` as its `modelId`. */
   readonly customMembers?: ReadonlyArray<CustomMemberStatus & { readonly modelId: string }>;
@@ -1867,6 +1868,7 @@ export function parseModelGroupPreview(json: unknown): ModelGroupPreview {
   if (json.addressProblem !== undefined && typeof json.addressProblem !== 'string') return fail();
   return {
     selection: json.selection as ModelGroupPreview['selection'],
+    ...(json.strategyTree === undefined ? {} : { strategyTree: json.strategyTree }),
     ...(json.addressProblem === undefined ? {} : { addressProblem: json.addressProblem }),
     ...(json.readiness === undefined ? {} : { readiness: Array.isArray(json.readiness) ? json.readiness.map((row: unknown) => {
       if (!isObject(row) || typeof row.clientDialectId !== 'string') return fail();
@@ -1885,6 +1887,7 @@ export function parseModelGroupPreview(json: unknown): ModelGroupPreview {
         publicModelIds: member.publicModelIds as Record<string, string>,
         providerAllowed: member.providerAllowed,
         permittedProviders: strings(member.permittedProviders),
+        ...(member.rankingPrice === undefined ? {} : { rankingPrice: typeof member.rankingPrice === 'number' && Number.isFinite(member.rankingPrice) ? member.rankingPrice : fail() }),
         sourceGroupIds: member.sourceGroupIds as Record<string, string>,
         ...(member.rankingVariantId === undefined ? {} : { rankingVariantId: member.rankingVariantId as string }),
         rankingVariants: member.rankingVariants.map((variant: unknown): RankingVariant => {
@@ -2017,6 +2020,7 @@ export interface CompiledCapabilities {
 
 /** One member of a strategy's ranking: its position when kept, or why it is left out. */
 export interface ExplainedStrategyMember {
+  readonly rankingVariantId?: string;
   readonly model: string;
   readonly outcome: 'ranked' | 'excluded';
   readonly position?: number;
@@ -2054,6 +2058,7 @@ function parseExplainedMember(member: unknown, fail: () => never): ExplainedStra
   const number = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : fail();
   if (!isObject(member) || (member.outcome !== 'ranked' && member.outcome !== 'excluded')) return fail();
   return { model: text(member.model), outcome: member.outcome,
+    ...(member.rankingVariantId === undefined ? {} : { rankingVariantId: text(member.rankingVariantId) }),
     ...(member.position === undefined ? {} : { position: number(member.position) }),
     ...(member.rule === undefined ? {} : { rule: text(member.rule) }),
     ...(member.reason === undefined ? {} : { reason: text(member.reason) }),

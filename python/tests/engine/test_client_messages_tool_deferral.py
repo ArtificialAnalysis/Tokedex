@@ -9,7 +9,7 @@ import httpx2
 import pytest
 from tests.engine.support import ManagedEngine
 
-from tokedex.catalogue import content_digest, load_runtime
+from tokedex.catalogue import content_digest, load_runtime, single_wire_operation
 from tokedex.codecs.public import messages_request
 from tokedex.core.ir import FidelityDecision, FidelityError
 from tokedex.engine.runtime import CallOptions
@@ -83,17 +83,17 @@ async def test_messages_defer_loading_reaches_anthropic_and_drops_elsewhere() ->
     native = next(
         group
         for group in messages_groups
-        if group["operation"]["providerDialectId"] == MESSAGES
+        if single_wire_operation(group)["providerDialectId"] == MESSAGES
         and deployments[group["deploymentIds"][0]]["providerId"] == "anthropic"
     )
     crossed = next(
         group
         for group in messages_groups
-        if group["operation"]["providerDialectId"] == "openai.responses"
+        if single_wire_operation(group)["providerDialectId"] == "openai.responses"
         and deployments[group["deploymentIds"][0]]["providerId"] == "openai"
         and any(
             rule["degradationId"] == "drop-anthropic-tool-deferral"
-            for rule in group["operation"]["fidelityAdmission"]["degradationDecisions"]
+            for rule in single_wire_operation(group)["fidelityAdmission"]["degradationDecisions"]
         )
     )
     native["publicModelId"], crossed["publicModelId"] = "fixture-native", "fixture-crossed"

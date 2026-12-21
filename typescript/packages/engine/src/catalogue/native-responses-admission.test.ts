@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { testStaticAuthentication } from './compiled-authentication.fixtures.js';
@@ -42,7 +43,7 @@ const authority = testCatalogue();
 const nativeResponses = traits.onProviderApi('openai-responses');
 const has = (view: GroupView, capabilityId: string) => view.group.capabilities.includes(capabilityId);
 const domainValues = (view: GroupView, parameterId: string): readonly string[] => {
-  const binding = view.group.operation.effectiveBehaviorBindings.flatMap((entry) => entry.parameterBindings).find((entry) => entry.parameterId === parameterId);
+  const binding = singleWireOperation(view.group).effectiveBehaviorBindings.flatMap((entry) => entry.parameterBindings).find((entry) => entry.parameterId === parameterId);
   const domain = authority.compiled.parameterDomainDefinitions.find((entry) => entry.parameterDomainId === binding?.parameterDomainId)?.domain;
   return domain?.kind === 'enum' ? domain.values.map(String) : [];
 };
@@ -473,7 +474,7 @@ describe('native Responses admission', () => {
     const catalogue = cachedSearchCatalogue('unbound-group');
     const group = catalogue.compiled.deploymentGroups.find((entry) => entry.publicModelId === FULL && entry.clientDialectId === 'openai.responses')!;
     const member = catalogue.compiled.deployments.find((entry) => group.deploymentIds.includes(entry.deploymentId))!;
-    const operation = member.operations.find((entry) => entry.operationId === group.operation.operationId)!;
+    const operation = member.operations.find((entry) => entry.operationId === singleWireOperation(group).operationId)!;
     const definitions = new Map(catalogue.compiled.behaviorContractDefinitions.map((definition) => [definition.behaviorContractId, definition]));
     const bindings = compiledRequestBehaviorBindings({
       model: FULL, input: 'hello', tools: [{ type: 'web_search', extensions: { 'openai.responses': { external_web_access: false } } }],

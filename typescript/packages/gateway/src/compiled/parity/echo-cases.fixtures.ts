@@ -6,6 +6,7 @@
 // no channel for; the degradations they imply are checked on the gateway's
 // answer, which every SDK must then reproduce.
 /* eslint-disable @typescript-eslint/no-explicit-any -- authorities and cases are plain JSON */
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 
 import { sealArtifact } from '@tokedex/provider-configuration';
@@ -58,7 +59,7 @@ function target(name: string, select: (group: any, deployments: Map<string, any>
   const alias = { ...group, groupId: 'fixture-echo', publicModelId: 'fixture/echo', discovery: { listed: true } };
   const { revision: _revision, contentDigest: _digest, ...base } = installed;
   const authority = retainAuthorityClosure(sealArtifact('compiled-provider-configuration.v1', { ...base, deploymentGroups: [...base.deploymentGroups, alias] }), [alias.groupId]);
-  const cell = { dialect: group.operation.providerDialectId, upstreamModelId: deployments.get(group.deploymentIds[0]).upstreamModelId };
+  const cell = { dialect: singleWireOperation<any>(group).providerDialectId, upstreamModelId: deployments.get(group.deploymentIds[0]).upstreamModelId };
   const omitted = cell.dialect === 'anthropic.messages';
   const cases: any[] = [];
   for (const fidelity of omitted ? ['strict', 'best_effort'] : ['strict']) for (const streamed of omitted ? [false, true] : [false]) {
@@ -104,15 +105,15 @@ function redactedThinking(): ReturnType<DifferentialFamily['build']> {
   const installed = installedCatalogue().compiled;
   const deployments = new Map<string, any>(installed.deployments.map((row: any) => [row.deploymentId, row]));
   const selected = installed.deploymentGroups.find((group: any) => group.enabled && group.clientDialectId === CHAT
-    && group.operation.providerDialectId === 'anthropic.messages'
+    && singleWireOperation<any>(group).providerDialectId === 'anthropic.messages'
     && group.projectionContract.responseOutputOmissions?.some((rule: any) => rule.kind === 'anthropic-redacted-thinking')
-    && group.operation.fidelityAdmission.requestModes.includes('best_effort'));
+    && singleWireOperation<any>(group).fidelityAdmission.requestModes.includes('best_effort'));
   assert.ok(selected, 'a Chat Group over Messages that may omit redacted thinking');
   const { addressable: _addressable, ...group } = servingAlone(installed, selected, selected.deploymentIds[0]);
   const alias = { ...group, groupId: 'fixture-redacted', publicModelId: 'fixture/redacted', discovery: { listed: true } };
   const { revision: _revision, contentDigest: _digest, ...base } = installed;
   const authority = retainAuthorityClosure(sealArtifact('compiled-provider-configuration.v1', { ...base, deploymentGroups: [...base.deploymentGroups, alias] }), [alias.groupId]);
-  const cell = { dialect: group.operation.providerDialectId, upstreamModelId: deployments.get(group.deploymentIds[0]).upstreamModelId };
+  const cell = { dialect: singleWireOperation<any>(group).providerDialectId, upstreamModelId: deployments.get(group.deploymentIds[0]).upstreamModelId };
   const cases: any[] = [];
   for (const fidelity of ['strict', 'best_effort']) for (const streamed of [false, true]) {
     const fixture = nativeFixture(cell, streamed);
@@ -141,13 +142,13 @@ function redactedThinking(): ReturnType<DifferentialFamily['build']> {
 
 export const ECHO_FAMILIES: readonly DifferentialFamily[] = [
   { family: 'echo-responses-replay', modes: ['embedded', 'gateway-client'], test: TEST,
-    build: () => target('Responses replay', (group) => group.operation.continuationDomainId === 'xai.responses.conversation') },
+    build: () => target('Responses replay', (group) => singleWireOperation<any>(group).continuationDomainId === 'xai.responses.conversation') },
   { family: 'echo-messages-omission', modes: ['embedded', 'gateway-client'], test: TEST,
-    build: () => target('Messages omission', (group) => group.operation.providerDialectId === 'anthropic.messages'
+    build: () => target('Messages omission', (group) => singleWireOperation<any>(group).providerDialectId === 'anthropic.messages'
       && group.projectionContract.requestInputOmissions?.includes('chat.unsigned-reasoning-echo')
-      && group.operation.fidelityAdmission.requestModes.includes('best_effort')) },
+      && singleWireOperation<any>(group).fidelityAdmission.requestModes.includes('best_effort')) },
   { family: 'echo-native-chat', modes: ['embedded', 'gateway-client'], test: TEST,
-    build: () => target('native Chat replay', (group, deployments) => group.operation.providerDialectId === CHAT
+    build: () => target('native Chat replay', (group, deployments) => singleWireOperation<any>(group).providerDialectId === CHAT
       && deployments.get(group.deploymentIds[0]).trustedImplementationId.endsWith('.openai-compatible')) },
   { family: 'redacted-thinking-omission', modes: ['embedded', 'gateway-client'],
     test: 'all SDK paths drop redacted thinking from a Chat answer under best effort and refuse it under strict', build: redactedThinking },

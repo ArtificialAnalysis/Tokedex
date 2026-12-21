@@ -17,7 +17,7 @@ import httpx2
 import pytest
 from tests.engine.support import GENERIC_AUTHORITY, ManagedEngine, omit_installed_router_rows
 
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.core.ir import FidelityDecision, FidelityError
 from tokedex.engine.runtime import CallOptions
 
@@ -59,7 +59,7 @@ def install(monkeypatch: pytest.MonkeyPatch, group_id: str, lossy: str) -> None:
     # The Group binds the choices to the union of its members' domains, as a compiled
     # Group does, so nothing stricter than its members holds them to exact honouring.
     group = next(row for row in document["deploymentGroups"] if row["groupId"] == group_id)
-    for binding in group["operation"]["effectiveBehaviorBindings"]:
+    for binding in single_wire_operation(group)["effectiveBehaviorBindings"]:
         if binding["behaviorContractId"] in CHOICES:
             binding["parameterBindings"][0]["parameterDomainId"] = (
                 LOSS_DOMAIN if group["deploymentIds"] == [lossy] else CEILING_DOMAIN

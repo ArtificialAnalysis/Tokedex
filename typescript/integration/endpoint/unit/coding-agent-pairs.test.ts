@@ -39,7 +39,9 @@ function group(
     capabilities: tools
       ? ["tools.function-roundtrip"]
       : ["streaming.lifecycle"],
-    operation: { operationId: "chat.completions", providerDialectId: speaks },
+    operations: [
+      { operationId: "chat.completions", providerDialectId: speaks },
+    ],
   };
 }
 

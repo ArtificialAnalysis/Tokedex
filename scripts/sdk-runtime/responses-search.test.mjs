@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { afterAll, test } from 'vitest';
@@ -9,11 +10,14 @@ import { SURFACES } from './live-cell.mjs';
 import { closeConsumers, consume } from './parity.mjs';
 
 const { compiled } = validateCatalogueFile(JSON.parse(await readFile(cataloguePath, 'utf8')));
-const group = compiled.deploymentGroups.find(({ enabled, discovery, clientDialectId, deploymentIds, operation }) =>
-  enabled && discovery.listed && clientDialectId === 'openai.responses' && deploymentIds.length === 1
-  && operation.providerDialectId === 'google.generate-content' && !operation.authProfile?.tokenEndpoint
-  && ['translate-cached-web-search', 'translate-hosted-web-search'].every((id) =>
-    operation.fidelityAdmission.degradationDecisions.some(({ degradationId }) => degradationId === id)));
+const group = compiled.deploymentGroups.find((candidate) => {
+  const operation = singleWireOperation(candidate);
+  return candidate.enabled && candidate.discovery.listed && candidate.clientDialectId === 'openai.responses'
+    && candidate.deploymentIds.length === 1
+    && operation.providerDialectId === 'google.generate-content' && !operation.authProfile?.tokenEndpoint
+    && ['translate-cached-web-search', 'translate-hosted-web-search'].every((id) =>
+      operation.fidelityAdmission.degradationDecisions.some(({ degradationId }) => degradationId === id));
+});
 assert.ok(group, 'a listed Responses model with both Google Search translations');
 const deployment = compiled.deployments.find(({ deploymentId }) => deploymentId === group.deploymentIds[0]);
 const authority = retainAuthorityClosure(compiled, [group.groupId]);
@@ -22,7 +26,7 @@ const uri = 'https://example.org/rfc';
 const answer = 'HTTP Semantics';
 const query = 'RFC 9110';
 const search = { toolType: 'GOOGLE_SEARCH_WEB', id: 'search' };
-const { json } = nativeFixture({ ...deployment, dialect: group.operation.providerDialectId }, false, answer);
+const { json } = nativeFixture({ ...deployment, dialect: singleWireOperation(group).providerDialectId }, false, answer);
 const candidate = json.candidates[0];
 candidate.content.parts.unshift(
   { toolCall: { ...search, args: { queries: [query] } } },

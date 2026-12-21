@@ -11,7 +11,7 @@ import httpx2
 import pytest
 from tests.engine.support import ManagedEngine, omit_installed_router_rows
 
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.core.ir import FidelityError, output_text
 from tokedex.core.provider import FidelityAdmissionVeto
 from tokedex.core.types import ChatRequest
@@ -274,9 +274,9 @@ async def test_capability_routes_classify_every_source_and_keep_admitted_input(
         row["behaviorContractId"]: row["capabilityId"]
         for row in authority["behaviorContractDefinitions"]
     }
-    source["operation"]["effectiveBehaviorBindings"] = [
+    single_wire_operation(source)["effectiveBehaviorBindings"] = [
         binding
-        for binding in source["operation"]["effectiveBehaviorBindings"]
+        for binding in single_wire_operation(source)["effectiveBehaviorBindings"]
         if contracts[binding["behaviorContractId"]] != "input.file"
     ]
     source["routing"]["fallbackRules"] = []
@@ -434,9 +434,9 @@ async def test_a_capability_route_keeps_the_requests_provider_pin(authority: Jso
         row["behaviorContractId"]: row["capabilityId"]
         for row in authority["behaviorContractDefinitions"]
     }
-    source["operation"]["effectiveBehaviorBindings"] = [
+    single_wire_operation(source)["effectiveBehaviorBindings"] = [
         binding
-        for binding in source["operation"]["effectiveBehaviorBindings"]
+        for binding in single_wire_operation(source)["effectiveBehaviorBindings"]
         if contracts[binding["behaviorContractId"]] != "input.image"
     ]
     source["routing"]["fallbackRules"] = []

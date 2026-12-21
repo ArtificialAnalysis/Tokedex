@@ -16,7 +16,7 @@ import pytest
 from pydantic import SecretStr
 
 from tokedex import AsyncRouter, AsyncRouterOptions, ProviderNotServedError, Router, run_tools
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.engine import native_batch
 from tokedex.engine.batch_key import load_batch_secret
 from tokedex.sdk.batch import BatchCallOptions, BatchClientError, BatchFileResult, BatchItem
@@ -64,7 +64,7 @@ def _address(provider_id: str, operation: str) -> tuple[str, Json]:
                 and d["providerId"] == provider_id
                 and d.get("nativeBatch", {}).get("status") == "supported"
                 and any(
-                    o["operationId"] == group["operation"]["operationId"]
+                    o["operationId"] == single_wire_operation(group)["operationId"]
                     and o["providerDialectId"] == operation
                     for o in d["operations"]
                 )

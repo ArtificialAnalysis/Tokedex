@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import { existsSync } from "node:fs";
 import { readFile, writeFile, stat } from "node:fs/promises";
 import { format } from "prettier";
@@ -139,7 +140,8 @@ export async function shippedRecordingRetentions() {
   for (const { router, group } of rankedToolGroups()) {
     if (group.deploymentIds.length !== 1) continue;
     const member = deployments.get(group.deploymentIds[0]!)!;
-    const wire = COMPILED_NATIVE_WIRES[group.operation.providerDialectId];
+    const wire =
+      COMPILED_NATIVE_WIRES[singleWireOperation(group).providerDialectId];
     if (!wire) throw new Error(`No native replay wire for ${group.groupId}`);
     for (const key of ["agent-tool", "agent-post-tool"]) {
       const coordinate = {

@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
@@ -17,7 +18,7 @@ const registries = testCatalogueRegistries(authority);
 const bindings = compileCatalogueAdapterBindings(testArtifact('compiled.v1.json') as never, registries.adapters, { validate: validateCompiledProviderConfiguration }, registries.behaviors);
 // The primary serves the named-fallback Group; the target is the first model its fallback-target domain names, on the same account.
 const fallbackGroup = selectGroup(authority, traits.namedFallback);
-const targetDomainId = fallbackGroup.group.operation.effectiveBehaviorBindings.find((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID)!.parameterBindings[0]!.parameterDomainId;
+const targetDomainId = singleWireOperation(fallbackGroup.group).effectiveBehaviorBindings.find((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID)!.parameterBindings[0]!.parameterDomainId;
 const targetDomain = authority.compiled.parameterDomainDefinitions.find((definition) => definition.parameterDomainId === targetDomainId)!.domain;
 assert.ok(targetDomain.kind === 'enum');
 const primary = bindings.find((binding) => binding.deployment.deploymentId === fallbackGroup.deployments[0]!.deploymentId)!;

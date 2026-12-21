@@ -6,6 +6,7 @@
 // scripts/sdk-runtime/authority.mjs; the other languages replay these cases
 // from conformance/parity and never derive them from the catalogue.
 /* eslint-disable @typescript-eslint/no-explicit-any -- registries and compiled facts are read as plain data */
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
@@ -147,7 +148,7 @@ function buildQualificationAuthority(): Qualification {
         // The installed projection can be narrower than the deployment's
         // reviewed approvals. A control must not expand it.
         try {
-          assertWireApprovals([{ ...responseGroup, operation: deriveGroupOperationFidelity([operation], responseProjection) }] as never, [deployment]);
+          assertWireApprovals([{ ...responseGroup, operations: [deriveGroupOperationFidelity([operation], responseProjection)] }] as never, [deployment]);
         } catch (error) {
           if (!(error instanceof Error) || !error.message.startsWith(`Deployment Group ${responseGroup.groupId} serves ${deployment.deploymentId}, whose wire lacks `)) throw error;
           referenceUnavailable = 'unapproved-responses-projection';
@@ -211,7 +212,7 @@ export function catalogueDeliveryAccepted(closure: Pick<Authority, 'behaviorCont
   const capabilities = new Map<string, string>((closure.behaviorContractDefinitions as any[]).map((row: any) => [row.behaviorContractId, row.capabilityId]));
   const group: any = (closure.deploymentGroups as any[]).find((row: any) => row.publicModelId === model);
   assert.ok(group, `no Group ${model}`);
-  const admits = (capabilityId: string): boolean => group.operation.effectiveBehaviorBindings
+  const admits = (capabilityId: string): boolean => singleWireOperation<any>(group).effectiveBehaviorBindings
     .some((binding: any) => capabilities.get(binding.behaviorContractId) === capabilityId);
   if (streamed && !admits('streaming.lifecycle')) return false;
   return client === 'openai.responses' || client === 'google.generate-content' || admits('conversation.history');

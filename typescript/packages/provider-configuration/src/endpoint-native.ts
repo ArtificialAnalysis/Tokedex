@@ -1,5 +1,6 @@
 import type { AdapterManifest, CatalogueArtifact, CompiledDeploymentGroup, CompiledDeployment } from './schemas.js';
 import { nativeBlockRegistry } from './native-registry/registry.js';
+import { singleWireOperation } from './group-operations.js';
 
 export function assertEndpointNative(native: unknown, adapterId: string, label: string): void {
   if (native !== undefined && (native as { adapterId?: unknown } | null)?.adapterId !== adapterId) {
@@ -26,7 +27,7 @@ export function assertCatalogueNativeEndpoints(catalogue: CatalogueArtifact, man
 export function assertWireApprovals(groups: readonly CompiledDeploymentGroup[], deployments: readonly CompiledDeployment[]): void {
   const byId = new Map(deployments.map((deployment) => [deployment.deploymentId, deployment]));
   for (const group of groups) {
-    const approved = new Set(group.operation.fidelityAdmission.degradationDecisions.map((decision) => decision.degradationId));
+    const approved = new Set(singleWireOperation(group).fidelityAdmission.degradationDecisions.map((decision) => decision.degradationId));
     for (const deploymentId of group.deploymentIds) {
       const native = byId.get(deploymentId)?.native;
       if (native === undefined) continue;

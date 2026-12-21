@@ -65,7 +65,7 @@ fn no_host_engine(implementation: &str, replay: Arc<Replay>) -> (CompiledEngine,
             group["enabled"] == true
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.responses"
-                && group["operation"]["providerDialectId"] == "openai.chat-completions"
+                && group["operations"][0]["providerDialectId"] == "openai.chat-completions"
                 && group["deploymentIds"].as_array().unwrap().len() == 1
                 && group["capabilities"]
                     .as_array()

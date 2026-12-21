@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import type { CompiledProviderConfiguration } from '@tokedex/provider-configuration';
 import { postSdkReachableDeploymentsV2 } from './binding-v2.js';
 import { nativeRequestPredicateFromCompiledV2 } from './external-gateway-contract-v2.js';
@@ -27,7 +28,7 @@ function representatives<T extends ArtifactCell>(compiled: CompiledProviderConfi
   for (const cell of [...cells].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) {
     const group = groups.get(cell.groupId);
     const deployment = deployments.get(cell.deploymentId);
-    const operation = deployment?.operations.find((candidate) => candidate.operationId === group?.operation.operationId);
+    const operation = deployment?.operations.find((candidate) => group !== undefined && candidate.operationId === singleWireOperation(group).operationId);
     if (group === undefined || deployment === undefined || operation === undefined) throw new Error(`artifact representative ${cell.id} has no compiled operation`);
     const stream = 'stream' in cell && cell.stream;
     const wire = nativeRequestPredicateFromCompiledV2({ deployment, operation, stream });
@@ -59,7 +60,7 @@ function representatives<T extends ArtifactCell>(compiled: CompiledProviderConfi
     // That cell belongs to per-request host selection, like any other on a
     // Group of several hosts, so it is not executable here.
     const bound = new Set(reachable.find((member) => member.deploymentId === cell.deploymentId)
-      ?.operations.find((candidate) => candidate.operationId === group.operation.operationId)
+      ?.operations.find((candidate) => candidate.operationId === singleWireOperation(group).operationId)
       ?.effectiveBehaviorBindings.map((binding) => binding.behaviorContractId) ?? []);
     const served = !rich || !('behaviorContractIds' in cell) || cell.behaviorContractIds.every((id) => bound.has(id));
     const executable = hosts === 1 && served && reachable.some((member) => member.deploymentId === cell.deploymentId);

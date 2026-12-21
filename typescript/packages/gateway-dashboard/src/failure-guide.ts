@@ -163,7 +163,7 @@ export const REFUSAL_GUIDE: Readonly<Record<RefusalCode, FailureGuide & {
   },
   provider_not_served: {
     status: 422,
-    text: 'The request named the providers allowed to serve it in x-tokedex-provider (or an SDK\'s providers option), and none of them can: the provider does not serve this model, has no key on this gateway, or a follow-up turn belongs to a provider the request left out. The error lists the providers that can serve it. Pin one of those, add a key on Providers, or drop the pin.',
+    text: 'The request named the providers allowed to serve it in x-tokedex-provider (or an SDK\'s providers option), and none of them can: the provider does not serve this model, has no key on this gateway, or a follow-up turn belongs to a provider the request left out. The error lists only providers with a key here that can serve the request as sent: pin one of those, add a key on Providers, or drop the pin. When it lists none, its message says what the providers with keys refuse; change that setting.',
     fixes: ['models', 'providers'],
   },
   rate_limited: {

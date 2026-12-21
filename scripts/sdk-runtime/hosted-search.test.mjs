@@ -1,6 +1,7 @@
 // Enumerate the catalogue independently of each engine's eligibility filter.
 // An ordinary answer exercises acceptance only. Separate evidence tests below
 // require completed actions and citations, including on a streamed response.
+import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
 import { reviewedAnthropicMessagesWire } from '../../typescript/packages/codecs/dist/anthropic/messages-wire.js';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
@@ -39,7 +40,7 @@ for (const group of compiled.deploymentGroups) {
   for (const id of group.deploymentIds) {
     const deployment = deployments.get(id);
     if (!deployment) continue;
-    const op = deployment.operations.find(o => o.operationId === group.operation.operationId);
+    const op = deployment.operations.find(o => o.operationId === singleWireOperation(group).operationId);
     const dialect = op.providerDialectId;
     const grant = op.fidelityAdmission.degradationDecisions.find(d => d.clientDialectId === client
       && /^translate-hosted-web-search(?:-explicit)?$/u.test(d.degradationId));

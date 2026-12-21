@@ -4,6 +4,7 @@
 // suite (custom-tool-roundtrip.test.mjs) replays recorded answers through it;
 // without them it calls the provider.
 import assert from 'node:assert/strict';
+import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
 import { callTarget, retainAuthorityClosure } from './authority.mjs';
 import { openGateway } from './gateway-consumer.mjs';
 import { assertRetriedInPlace, followUpAttempts, outputLimit, replyOutcome } from './live-cell.mjs';
@@ -28,9 +29,10 @@ export function customToolCells(compiled, clientDialect) {
   const groups = compiled.deploymentGroups.filter((group) => group.enabled && group.clientDialectId === clientDialect)
     .sort((left, right) => Number(right.discovery.listed) - Number(left.discovery.listed));
   for (const group of groups) {
+    const slice = singleWireOperation(group);
     for (const deploymentId of group.deploymentIds) {
       const deployment = deployments.get(deploymentId);
-      const operation = deployment.operations.find(({ operationId }) => operationId === group.operation.operationId);
+      const operation = deployment.operations.find(({ operationId }) => operationId === slice.operationId);
       const contract = operation.effectiveBehaviorBindings.find(({ behaviorContractId }) => custom.has(behaviorContractId))?.behaviorContractId;
       const approved = operation.fidelityAdmission.degradationDecisions.some((decision) => decision.clientDialectId === clientDialect && decision.when.semanticFeatureId === 'operational.custom-tool');
       if (!deployment.enabled || cells.has(deploymentId) || contract === undefined || (contract !== NATIVE_CONTRACT && !approved)) continue;

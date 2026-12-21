@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { getCompiledProviderConfiguration } from '@tokedex/provider-runtime-assets/compiled-runtime-authority';
 import assert from 'node:assert/strict';
 import dns from 'node:dns';
@@ -11,7 +12,7 @@ test('native Chat attachment URLs use the public-address transport independently
     const deployment = candidate.deploymentIds.length === 1 ? deployments.get(candidate.deploymentIds[0]!) : undefined;
     return candidate.enabled && candidate.addressable !== false && candidate.clientDialectId === 'openai.chat-completions'
       && deployment?.enabled && deployment.credentialResolverRef.kind === 'environment' && Object.keys(deployment.slotResolverRefs ?? {}).length === 0
-      && deployment.operations.some((operation) => operation.operationId === candidate.operation.operationId
+      && deployment.operations.some((operation) => operation.operationId === singleWireOperation(candidate).operationId
         && operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === 'behavior.chat.inline-image-only.v1'));
   });
   assert.ok(group, 'addressable native Chat route with an inline-only image reader');

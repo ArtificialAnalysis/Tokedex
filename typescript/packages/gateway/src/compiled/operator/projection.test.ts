@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import {
@@ -35,9 +36,9 @@ test('the operator projection is the gateway Chat contract, asserted under the o
   assert.equal(registry.get('projection.gateway.anthropic-messages.v2', '2.0.0'), undefined, 'no other reviewed projection is reachable');
   assert.doesNotThrow(() => projection.assertProjection({ tenantId: 'operator', group, projection: group.projectionContract }));
   assert.throws(() => projection.assertProjection({ tenantId: 'production', group, projection: group.projectionContract }), /operator tenant only/u);
-  const bestEffort = { ...group, operation: { ...group.operation, fidelityAdmission: { ...group.operation.fidelityAdmission, requestModes: ['strict', 'best_effort'] } } } as typeof group;
+  const bestEffort = { ...group, operations: [{ ...singleWireOperation(group), fidelityAdmission: { ...singleWireOperation(group).fidelityAdmission, requestModes: ['strict', 'best_effort'] } }] } as typeof group;
   assert.throws(() => projection.assertProjection({ tenantId: 'operator', group: bestEffort, projection: group.projectionContract }), /strict, same-dialect/u);
-  const degraded = { ...group, operation: { ...group.operation, fidelityAdmission: { ...group.operation.fidelityAdmission, degradationDecisions: [{} as never] } } } as typeof group;
+  const degraded = { ...group, operations: [{ ...singleWireOperation(group), fidelityAdmission: { ...singleWireOperation(group).fidelityAdmission, degradationDecisions: [{} as never] } }] } as typeof group;
   assert.throws(() => projection.assertProjection({ tenantId: 'operator', group: degraded, projection: group.projectionContract }), /strict, same-dialect/u);
 });
 

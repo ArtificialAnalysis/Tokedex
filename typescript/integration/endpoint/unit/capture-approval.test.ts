@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createHash } from "node:crypto";
@@ -39,7 +40,7 @@ function callFor(binding: (typeof bindings)[number], index: number) {
   return {
     ...binding,
     provider: member.providerId,
-    wire: COMPILED_NATIVE_WIRES[group.operation.providerDialectId],
+    wire: COMPILED_NATIVE_WIRES[singleWireOperation(group).providerDialectId],
     model: member.upstreamModelId,
     planSha256: index.toString(16).padStart(64, "0"),
   };
@@ -53,8 +54,9 @@ function nonFloorCalls() {
       (group) =>
         group.enabled &&
         group.discovery.listed &&
-        group.operation.clientDialectId === group.operation.providerDialectId &&
-        COMPILED_NATIVE_WIRES[group.operation.providerDialectId] &&
+        group.clientDialectId ===
+          singleWireOperation(group).providerDialectId &&
+        COMPILED_NATIVE_WIRES[singleWireOperation(group).providerDialectId] &&
         !bindings.some((binding) => binding.groupId === group.groupId),
     )
     .map((group) =>

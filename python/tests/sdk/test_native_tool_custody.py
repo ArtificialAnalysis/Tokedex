@@ -12,7 +12,7 @@ import pytest
 from tests.engine.support import omit_installed_router_rows
 
 from tokedex import Router, RouterContinuationOptions
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.core.ir import FidelityError, create_in_memory_continuation_lease_store
 from tokedex.engine.errors import GatewayError
 from tokedex.engine.state import create_in_memory_response_continuation_store
@@ -472,7 +472,7 @@ def test_a_group_without_custody_reads_another_groups_tool_handle_as_a_plain_cal
         for group in compiled["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "anthropic.messages"
-        and group["operation"]["providerDialectId"] == "anthropic.messages"
+        and single_wire_operation(group)["providerDialectId"] == "anthropic.messages"
         and not supports(group)
     )
     deployment = next(

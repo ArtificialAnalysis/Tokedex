@@ -83,7 +83,7 @@ fn narrowed_batch_transport_changes_discovery_and_planning_without_rebinding_end
                 && g["addressable"] != false
                 && g["discovery"]["listed"] == true
                 && g["deploymentIds"].as_array().unwrap().len() == 1
-                && g["operation"]["nativeOperationId"] == "openai.chat-completions.create"
+                && g["operations"][0]["nativeOperationId"] == "openai.chat-completions.create"
                 && bundled
                     .deployment(g["deploymentIds"][0].as_str().unwrap())
                     .is_some_and(|d| {
@@ -236,7 +236,7 @@ fn is_standalone_chat_group(group: &Value) -> bool {
     group["enabled"] == true
         && group["addressable"] != false
         && group["clientDialectId"] == "openai.chat-completions"
-        && group["operation"]["providerDialectId"] == "openai.chat-completions"
+        && group["operations"][0]["providerDialectId"] == "openai.chat-completions"
         && group["deploymentIds"].as_array().unwrap().len() == 1
         && group["routing"]["fallbackRules"]
             .as_array()

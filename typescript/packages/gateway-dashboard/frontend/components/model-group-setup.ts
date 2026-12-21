@@ -494,68 +494,91 @@ function factReading(fact: string, value: number): string | undefined {
   return undefined;
 }
 
-function predicateWords(value: unknown): string | undefined {
+export type RankingField = RankingMetric | 'price';
+
+function isRankingField(field: string): field is RankingField {
+  return field === 'price' || RANKING_METRICS.some((metric) => metric === field);
+}
+
+function predicateWords(value: unknown, fields: Set<RankingField>): string | undefined {
   const node = record(value);
   if (node === undefined || Object.keys(node).length !== 1) return undefined;
   const [field, body] = Object.entries(node)[0]!;
   if (field === 'and') {
-    const parts = Array.isArray(body) ? body.map(predicateWords) : [];
+    const parts = Array.isArray(body) ? body.map((part) => predicateWords(part, fields)) : [];
     return parts.length > 0 && parts.every((part) => part !== undefined) ? parts.join(' and ') : undefined;
   }
+  if (field === 'provider') {
+    const providers = record(body)?.in;
+    if (!Array.isArray(providers) || !providers.every((id) => typeof id === 'string')) return undefined;
+    return providers.length === 0 ? 'no permitted providers' : `a provider in [${providers.join(', ')}]`;
+  }
+  if (!isRankingField(field)) return undefined;
+  fields.add(field);
   const test = comparison(body);
   if (test === undefined) return undefined;
   const [operator, threshold] = test;
   if (field === 'intelligence') return `an Intelligence Index ${COMPARISON_WORDS[operator]} ${threshold}`;
   if (field === 'price') return `a price ${COMPARISON_WORDS[operator]} ${perMillion(threshold)}`;
-  if (field === 'cost-per-task') return `a cost per task ${COMPARISON_WORDS[operator]} ${perTaskUsd(threshold)}`;
+  if (field === 'cost-per-task') return `a cost ${COMPARISON_WORDS[operator]} ${perTaskUsd(threshold)}`;
   if (field === 'time-per-task') return `an estimated time per task ${COMPARISON_WORDS[operator]} ${perTaskSeconds(threshold)}`;
   return undefined;
 }
 
-function sortWords(value: unknown): string | undefined {
-  const node = record(value);
-  if (node === undefined || Object.keys(node).length !== 1) return undefined;
-  const [field, direction] = Object.entries(node)[0]!;
-  const order = direction === 'asc' ? 'lowest first' : direction === 'desc' ? 'highest first' : undefined;
-  if (order === undefined) return undefined;
-  if (field === 'intelligence') return `Intelligence Index, ${order}`;
-  if (field === 'price') return `price, ${order}`;
-  if (field === 'cost-per-task') return `cost per task, ${order}`;
-  if (field === 'time-per-task') return `estimated time per task, ${order}`;
-  return undefined;
-}
+const SORT_LABEL: Record<RankingField, string> = {
+  intelligence: 'Intelligence Index', price: 'price', 'cost-per-task': 'cost per task', 'time-per-task': 'estimated time per task',
+};
 
-/**
- * A custom strategy in plain words, such as "Keeps models with a price
- * of at most $5.00 per 1M tokens, then ranks them by Intelligence Index,
- * highest first." Null when the definition uses something this dashboard
- * cannot put into words, so the caller shows the definition itself.
- */
-export function describeStrategyTree(tree: unknown): string | null {
+/** Keep the panel and the strategy description in sync, including every filter and tie-break. */
+export function strategyRanking(tree: unknown) {
   const pipeline = record(record(tree)?.strategy)?.pipeline;
-  if (!Array.isArray(pipeline) || pipeline.length === 0) return null;
+  if (!Array.isArray(pipeline)) return null;
+  const fields = new Set<RankingField>();
   const filters: string[] = [];
   const sorts: string[] = [];
+  let title = 'Listed order';
   for (const step of pipeline) {
     const node = record(step);
-    if (node?.filter !== undefined) {
-      const words = predicateWords(node.filter);
+    if (!node || Object.keys(node).length !== 1 || sorts.length > 0) return null;
+    if (node.filter !== undefined) {
+      const words = predicateWords(node.filter, fields);
       if (words === undefined) return null;
       filters.push(words);
-    } else if (Array.isArray(node?.sort)) {
-      const keys = node.sort.map(sortWords);
-      if (keys.length === 0 || keys.some((key) => key === undefined)) return null;
-      sorts.push(keys.join(', then by '));
+    } else if (Array.isArray(node.sort) && node.sort.length > 0) {
+      for (const key of node.sort) {
+        const entries = Object.entries(record(key) ?? {});
+        if (entries.length !== 1) return null;
+        const [field, direction] = entries[0]!;
+        if (!isRankingField(field) || (direction !== 'asc' && direction !== 'desc')) return null;
+        fields.add(field);
+        const ascending = direction === 'asc';
+        const order = field === 'time-per-task' ? (ascending ? 'Shortest' : 'Longest') : (ascending ? 'Lowest' : 'Highest');
+        if (sorts.length === 0) title = `${order} ${SORT_LABEL[field]}`;
+        sorts.push(`${SORT_LABEL[field]}, ${ascending ? 'lowest' : 'highest'} first`);
+      }
     } else return null;
   }
-  const keep = filters.length === 0 ? '' : `Keeps models with ${filters.join(', then those with ')}`;
-  const rank = sorts.length === 0 ? '' : `${keep === '' ? 'Ranks models' : 'then ranks them'} by ${sorts.join(', then by ')}`;
-  const sentence = [keep, rank].filter(Boolean).join(', ');
-  const blend = record(record(record(tree)?.facts)?.price)?.priceBlend;
-  const weights = record(blend);
+  const weights = record(record(record(record(tree)?.facts)?.price)?.priceBlend);
   const priceNote = typeof weights?.inputWeight === 'number' && typeof weights.outputWeight === 'number'
     ? ` Price blends input and output prices ${weights.inputWeight}:${weights.outputWeight}.` : '';
-  return `${sentence}.${priceNote}`;
+  const keep = filters.length === 0 ? '' : `Keeps models with ${filters.join(', then those with ')}`;
+  const rank = sorts.length === 0 ? '' : `${keep === '' ? 'Ranks models' : 'then ranks them'} by ${sorts.join(', then by ')}`;
+  const sentence = [keep, rank].filter(Boolean).join(', ') || 'Ranks models in the order listed';
+  const requirement = filters.length === 0 ? '' : `Require ${filters.join(' and ')}.`;
+  const ties = sorts.length < 2 ? '' : ` Break ties by ${sorts.slice(1).join(', then by ')}.`;
+  const singleFilter = filters.length === 1 && record(record(pipeline[0])?.filter)?.and === undefined;
+  return { title, singleFilter, fields: [...fields], description: `${sentence}.${priceNote}`, subtitle: (requirement + ties + priceNote).trim() };
+}
+
+export function describeStrategyTree(tree: unknown): string | null {
+  return strategyRanking(tree)?.description ?? null;
+}
+
+/** Prefer the values the gateway actually ranked or tested over the variant catalogue. */
+export function explainedValue(member: client.ExplainedStrategyMember, field: RankingField): number | undefined {
+  const value = member.outcome === 'ranked' ? record(member.metrics)?.[field]
+    : record(member.test)?.[field] !== undefined ? member.actual : undefined;
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
 /** What a custom strategy reads about each model. */

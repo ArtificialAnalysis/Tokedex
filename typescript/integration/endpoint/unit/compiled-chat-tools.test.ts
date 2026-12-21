@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID } from "@tokedex/engine";
@@ -54,7 +55,7 @@ function chatGroup(publicModelId: string) {
 // Mirrors the Engine predicate: the Group carries the reviewed degradation
 // that pins effort none for tools, whatever its effort domain admits.
 function refusesToolsWithoutStatedEffort(group: ReturnType<typeof chatGroup>) {
-  return group.operation.fidelityAdmission.degradationDecisions.some(
+  return singleWireOperation(group).fidelityAdmission.degradationDecisions.some(
     (decision) =>
       decision.degradationId === TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
   );

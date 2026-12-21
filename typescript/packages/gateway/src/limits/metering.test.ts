@@ -5,6 +5,7 @@
 // `count_tokens` but not `/v1/models`, and a span's cost comes from the same
 // pricing the ledger charges with.
 
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { strict as assert } from 'node:assert';
 import { once } from 'node:events';
 import { createServer, type ServerResponse } from 'node:http';
@@ -69,7 +70,7 @@ function streamCancellationAuthority(scope: 'verified' | 'speed-only' | 'other-o
   const { model } = limitsModel(base);
   const group = compiled.deploymentGroups.find((entry) => entry.publicModelId === model && entry.clientDialectId === 'google.generate-content')!;
   const deployment = compiled.deployments.find((entry) => entry.deploymentId === group.deploymentIds[0])!;
-  const operation = deployment.operations.find((entry) => entry.operationId === group.operation.operationId)!;
+  const operation = deployment.operations.find((entry) => entry.operationId === singleWireOperation(group).operationId)!;
   const catalogue = CatalogueArtifactSchema.parse(authoring.catalogue);
   const tenant = TenantConfigurationSchema.parse(authoring.tenantConfiguration);
   const endpoint = catalogue.endpoints.find((entry) => entry.endpointId === deployment.endpointId)!;

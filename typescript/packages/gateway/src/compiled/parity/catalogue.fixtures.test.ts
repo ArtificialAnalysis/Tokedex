@@ -19,7 +19,7 @@ it('expects a refusal for a streamed case on a deployment that binds no streamin
     { behaviorContractId: 'behavior.fixture.stream.v1', capabilityId: 'streaming.lifecycle' },
     { behaviorContractId: 'behavior.fixture.history.v1', capabilityId: 'conversation.history' },
   ];
-  const group = (publicModelId: string, ids: string[]) => ({ publicModelId, operation: { effectiveBehaviorBindings: ids.map((behaviorContractId) => ({ behaviorContractId })) } });
+  const group = (publicModelId: string, ids: string[]) => ({ groupId: publicModelId, publicModelId, operations: [{ effectiveBehaviorBindings: ids.map((behaviorContractId) => ({ behaviorContractId })) }] });
   const closure = { behaviorContractDefinitions: definitions, deploymentGroups: [
     group('fixture-both', ['behavior.fixture.stream.v1', 'behavior.fixture.history.v1']),
     group('fixture-buffered-only', ['behavior.fixture.history.v1']),

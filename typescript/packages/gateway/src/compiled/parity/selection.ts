@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 // The two predicates that pick a parity fixture's representative from the
 // installed catalogue. They live here, not inline in the fixture builders, so a
 // focused test can hold them against a synthetic catalogue: both exist to keep
@@ -37,7 +38,7 @@ export function takesProviderStateContinuation(group: any, deployment: any): boo
 }
 
 function bindsOnGroupOperation(group: any, deployment: any, behaviorContractId: string): boolean {
-  const operation = deployment.operations.find((candidate: any) => candidate.operationId === group.operation.operationId);
+  const operation = deployment.operations.find((candidate: any) => candidate.operationId === singleWireOperation<any>(group).operationId);
   return operation !== undefined && operation.effectiveBehaviorBindings
     .some((binding: any) => binding.behaviorContractId === behaviorContractId);
 }
@@ -82,9 +83,9 @@ export function pickSpanningResponsesGroup(compiled: any, responsesDialectId = '
   const deployments = new Map<string, any>(compiled.deployments.map((row: any) => [row.deploymentId, row]));
   const members = (group: any): any[] => group.deploymentIds.map((id: string) => deployments.get(id)).filter(Boolean);
   const domainOf = (group: any, deployment: any): string | undefined =>
-    deployment.operations.find((operation: any) => operation.operationId === group.operation.operationId)?.continuationDomainId;
+    deployment.operations.find((operation: any) => operation.operationId === singleWireOperation<any>(group).operationId)?.continuationDomainId;
   return compiled.deploymentGroups.find((group: any) => group.enabled
-    && group.clientDialectId === responsesDialectId && group.operation.providerDialectId === responsesDialectId
+    && group.clientDialectId === responsesDialectId && singleWireOperation<any>(group).providerDialectId === responsesDialectId
     && members(group).every((deployment: any) => deployment.enabled && takesResponsesReasoning(group, deployment)
       && takesProviderStateContinuation(group, deployment))
     && new Set(members(group).map((deployment: any) => domainOf(group, deployment))).size === members(group).length

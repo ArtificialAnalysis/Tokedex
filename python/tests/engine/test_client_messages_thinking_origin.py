@@ -10,7 +10,7 @@ import httpx2
 import pytest
 from tests.engine.support import ManagedEngine
 
-from tokedex.catalogue import content_digest, load_runtime
+from tokedex.catalogue import content_digest, load_runtime, single_wire_operation
 from tokedex.codecs.anthropic.thinking_origin import native_thinking_origin
 from tokedex.core.ir import CanonicalResponse, FidelityError
 from tokedex.core.types import ChatRequest
@@ -29,7 +29,7 @@ def _inventory() -> list[tuple[Json, Json]]:
     for group in compiled["deploymentGroups"]:
         if group["enabled"] and group["clientDialectId"] == "anthropic.messages":
             deployment = deployments[group["deploymentIds"][0]]
-            if group["operation"]["providerDialectId"] == "anthropic.messages":
+            if single_wire_operation(group)["providerDialectId"] == "anthropic.messages":
                 origins.setdefault(deployment["trustedImplementationId"], (group, deployment))
     return list(origins.values())
 
@@ -255,7 +255,9 @@ async def test_public_messages_signed_state_and_flat_signature_cannot_cross_prov
             foreign_rule = next(
                 (
                     rule
-                    for rule in group["operation"]["fidelityAdmission"]["degradationDecisions"]
+                    for rule in single_wire_operation(group)["fidelityAdmission"][
+                        "degradationDecisions"
+                    ]
                     if rule["degradationId"] == "drop-foreign-reasoning-replay"
                 ),
                 None,
@@ -696,7 +698,7 @@ async def test_public_google_replay_retains_reasoning_and_tool_signatures() -> N
         for group in authority["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "google.generate-content"
-        and group["operation"]["providerDialectId"] == "google.generate-content"
+        and single_wire_operation(group)["providerDialectId"] == "google.generate-content"
     )
     group["publicModelId"] = "fixture-google-replay"
     authority["contentDigest"] = content_digest(

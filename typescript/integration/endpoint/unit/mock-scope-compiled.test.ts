@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { cp, mkdtemp, rm } from "node:fs/promises";
@@ -178,7 +179,8 @@ describe("compiled targets resolve every scope; the coding-review target is refu
     const source = base.authority!.deploymentGroups.find(
       (group) =>
         group.clientDialectId === "openai.chat-completions" &&
-        group.operation.providerDialectId === "openai.chat-completions" &&
+        singleWireOperation(group).providerDialectId ===
+          "openai.chat-completions" &&
         group.capabilities?.includes("tools.function-roundtrip") === true,
     )!;
     const deployment = base.authority!.deployments.find((entry) =>
@@ -192,11 +194,13 @@ describe("compiled targets resolve every scope; the coding-review target is refu
       discovery: { listed: true },
       capabilities: kind === "tools" ? ["tools.function-roundtrip"] : [],
       deploymentIds: [`fixture-${kind}-deployment`],
-      operation: {
-        ...source.operation,
-        providerDialectId:
-          kind === "tools" ? "openai.responses" : "openai.chat-completions",
-      },
+      operations: [
+        {
+          ...singleWireOperation(source),
+          providerDialectId:
+            kind === "tools" ? "openai.responses" : "openai.chat-completions",
+        },
+      ],
     }));
     const authority = {
       ...structuredClone(base.authority!),

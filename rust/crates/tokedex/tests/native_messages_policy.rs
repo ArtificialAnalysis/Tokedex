@@ -38,7 +38,7 @@ fn serving_group(
                 .contains(&deployment["deploymentId"])
     };
     let bindings = |g: &&Value| {
-        g["operation"]["effectiveBehaviorBindings"]
+        g["operations"][0]["effectiveBehaviorBindings"]
             .as_array()
             .unwrap()
             .len()
@@ -170,7 +170,7 @@ fn authority() -> Authority {
                             .map(|dialect| {
                                 serving_group(groups, dialect, deployment, alone).filter(|group| {
                                     group["enabled"] == true
-                                        && group["operation"]["replayContractId"]
+                                        && group["operations"][0]["replayContractId"]
                                             == "google.generate-content.replay.v1"
                                 })
                             })
@@ -558,7 +558,7 @@ async fn google_signed_replay_expires_at_the_shorter_of_storage_and_operation_re
             group["publicModelId"] == "fixture-google"
                 && group["clientDialectId"] == "openai.chat-completions"
         })
-        .unwrap()["operation"]["replayRetentionMs"]
+        .unwrap()["operations"][0]["replayRetentionMs"]
         .as_u64()
         .unwrap();
     let now = std::time::SystemTime::now()

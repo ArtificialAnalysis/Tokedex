@@ -44,7 +44,7 @@ export type CompiledAuthorityGroup = {
   groupId?: unknown;
   enabled?: boolean;
   discovery?: { listed?: boolean };
-  operation?: { clientDialectId?: unknown };
+  operations?: unknown[];
   publicModelId?: unknown;
   clientDialectId?: unknown;
 };

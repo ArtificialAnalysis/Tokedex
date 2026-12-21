@@ -55,7 +55,7 @@ async fn context_domain_is_authoritative_for_buffered_and_streamed_requests() {
             {
                 return None;
             }
-            let binding = group["operation"]["effectiveBehaviorBindings"]
+            let binding = group["operations"][0]["effectiveBehaviorBindings"]
                 .as_array()?
                 .iter()
                 .flat_map(|binding| {

@@ -254,7 +254,8 @@ impl CompiledEngine {
                 deadline,
                 &options.context,
             );
-            let stops = crate::stop_emulation::emulates_member(&target.deployment, &target.group)
+            let stops = target
+                .emulates_stops()
                 .then(|| crate::stop_emulation::stop_sequences(&prepared.request))
                 .filter(|stops| !stops.is_empty());
             let result: Result<ModelInvocationResult, EngineError> = async {
@@ -663,7 +664,7 @@ impl CompiledEngine {
                         futures::StreamExt::boxed(tokedex_core::sse::frame_sse(response.body))
                     };
                 futures::pin_mut!(frames);
-                let mut stop = crate::stop_emulation::emulates_member(&target.deployment, &target.group)
+                let mut stop = target.emulates_stops()
                     .then(|| crate::stop_emulation::stop_sequences(&prepared.request))
                     .filter(|stops| !stops.is_empty())
                     .map(crate::stop_emulation::StoppedStream::new);
@@ -674,8 +675,9 @@ impl CompiledEngine {
                 let mut in_band_error = None;
                 let mut saw_done = false;
                 let mut native_handle_eligible = !(stores_response(&prepared.request, chat, target)
-                    && target.deployment["operations"][0]["continuationPolicyId"]
-                        == "preserve-provider-state");
+                    && crate::catalogue::deployment_operation(&target.deployment).is_ok_and(
+                        |operation| operation["continuationPolicyId"] == "preserve-provider-state",
+                    ));
                 'frames: loop {
                     let frame = tokio::select! {
                         _ = options.context.cancel.cancelled() => {

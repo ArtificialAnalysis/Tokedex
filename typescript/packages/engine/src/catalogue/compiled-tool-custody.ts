@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import {
   CanonicalInputSchema,
   continuationKeyId,
@@ -155,7 +156,7 @@ function unrestorableSignatureRefusal(
   input: readonly InputItem[],
 ): CompiledFidelityRefusal | undefined {
   if ((request.fidelity ?? 'strict') !== 'strict') return undefined;
-  const reviewed = group.group.operation.fidelityAdmission.degradationDecisions.some((decision) => (
+  const reviewed = singleWireOperation(group.group).fidelityAdmission.degradationDecisions.some((decision) => (
     decision.when.semanticFeatureId === REPLAYED_TOOL_SIGNATURE_FEATURE
   )) === true;
   if (!reviewed) return undefined;
@@ -189,7 +190,7 @@ export function compiledToolCustodyAuthority(
   group: CompiledPublicGroup,
   modelGroup?: CompiledToolCustodyOptions['modelGroup'],
 ): PublicToolReplayRootAuthority {
-  const operation = group.group.operation;
+  const operation = singleWireOperation(group.group);
   return Object.freeze({
     tenantId: group.tenantId,
     configurationRevision: group.configurationRevision,
@@ -200,7 +201,7 @@ export function compiledToolCustodyAuthority(
     semanticOperationId: operation.operationId,
     nativeOperationId: operation.nativeOperationId,
     continuationDomainId: operation.continuationDomainId,
-    continuationPolicyId: operation.continuationPolicyId,
+    continuationPolicyId: group.group.continuationPolicyId,
     ...(modelGroup === undefined ? {} : { modelGroupId: modelGroup.modelGroupId }),
   });
 }
@@ -212,13 +213,13 @@ export function compiledToolCustodyAuthority(
 export function supportsCompiledToolCustody(target: CompiledPublicGroup | CompiledPublicModelGroup): boolean {
   if (target instanceof CompiledPublicModelGroup) return compiledModelGroupCandidates(target).some(supportsCompiledToolCustody);
   const group = target;
-  const operation = group.group.operation;
-  if (!PUBLIC_TOOL_CUSTODY_DIALECTS.has(operation.clientDialectId)) return false;
-  if (operation.clientDialectId === operation.providerDialectId) return false;
+  const operation = singleWireOperation(group.group);
+  if (!PUBLIC_TOOL_CUSTODY_DIALECTS.has(group.group.clientDialectId)) return false;
+  if (group.group.clientDialectId === operation.providerDialectId) return false;
   if (
     operation.replayContractId !== PUBLIC_TOOL_CUSTODY_OPERATION.replayContractId
     || operation.responseContractId !== PUBLIC_TOOL_CUSTODY_OPERATION.responseContractId
-    || operation.continuationPolicyId !== PUBLIC_TOOL_CUSTODY_OPERATION.continuationPolicyId
+    || group.group.continuationPolicyId !== PUBLIC_TOOL_CUSTODY_OPERATION.continuationPolicyId
   ) return false;
   const selected = new Set(operation.effectiveBehaviorBindings.map((binding) => binding.behaviorContractId));
   return selected.has(PUBLIC_TOOL_CUSTODY_OPERATION.functionBehaviorId)

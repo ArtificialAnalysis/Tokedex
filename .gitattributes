@@ -35,6 +35,7 @@ docs-website/content/cli/reference/** linguist-generated=true
 docs-website/src/lib/cli-reference-nav.mjs linguist-generated=true
 
 # Recorded or frozen artifacts that are never edited
+docs/images/readme/*.png linguist-generated=true
 typescript/catalogue/fixtures/frozen/** linguist-generated=true
 typescript/integration/endpoint/RESULTS.md linguist-generated=true
 typescript/integration/endpoint/mock/fixtures/** linguist-generated=true

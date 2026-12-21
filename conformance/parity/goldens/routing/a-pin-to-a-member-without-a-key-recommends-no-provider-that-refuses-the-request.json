@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "parity-golden.v1",
+  "case": "routing/a-pin-to-a-member-without-a-key-recommends-no-provider-that-refuses-the-request",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "Bearer $api-key",
+          "x-tokedex-provider": "deepinfra"
+        },
+        "body": {
+          "model": "fixture/forced-choice",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ],
+          "tool_choice": "required"
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "error": {
+            "code": "provider_not_served",
+            "message": "deepinfra is not configured here: no ready provider key. Providers that can serve it here: none. The providers configured here refuse it as sent: request cannot be represented by this deployment without losing required state: $.toolChoice",
+            "type": "invalid_request_error",
+            "param": "x-tokedex-provider",
+            "providers": []
+          }
+        }
+      }
+    }
+  ],
+  "upstream": [],
+  "outcome": {
+    "accepted": false,
+    "status": 422,
+    "error": {
+      "code": "provider_not_served",
+      "message": "deepinfra is not configured here: no ready provider key. Providers that can serve it here: none. The providers configured here refuse it as sent: request cannot be represented by this deployment without losing required state: $.toolChoice",
+      "type": "invalid_request_error",
+      "param": "x-tokedex-provider",
+      "providers": []
+    }
+  },
+  "caseDigest": "ea983aaa10859c6b6a21c0449e149b09fdbc5854cc6c530b85d96f362f03d142"
+}

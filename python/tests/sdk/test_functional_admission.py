@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from tests.engine.support import ManagedEngine, omit_installed_router_rows
 
 from tokedex import stream_tools
+from tokedex.catalogue import single_wire_operation
 from tokedex.core.ir import FidelityDecision, FidelityError
 from tokedex.engine.runtime import CallOptions
 from tokedex.sdk import AsyncRouter, RouterCustomModel
@@ -43,7 +44,7 @@ async def test_strict_request_cannot_be_weakened_by_best_effort_call_options(str
         and value["clientDialectId"] == "openai.responses"
         and any(
             rule["degradationId"] == "custom-tool-as-string-function"
-            for rule in value["operation"]["fidelityAdmission"]["degradationDecisions"]
+            for rule in single_wire_operation(value)["fidelityAdmission"]["degradationDecisions"]
         )
     )
     members = {value["deploymentId"]: value for value in authority["deployments"]}

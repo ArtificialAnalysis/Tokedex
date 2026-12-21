@@ -185,14 +185,14 @@ fn flatten_item(item: &mut Value) {
 pub(super) fn flatten(
     request: &mut Value,
     group: &Value,
+    slice: &Value,
     families: &Value,
 ) -> Result<Flattening, EngineError> {
-    let operation = &group["operation"];
-    let decisions = operation["fidelityAdmission"]["degradationDecisions"]
+    let decisions = slice["fidelityAdmission"]["degradationDecisions"]
         .as_array()
         .map(Vec::as_slice)
         .unwrap_or(&[]);
-    let same_protocol = operation["providerDialectId"] == operation["clientDialectId"];
+    let same_protocol = slice["providerDialectId"] == group["clientDialectId"];
     if same_protocol
         && !decisions
             .iter()
@@ -355,17 +355,18 @@ mod tests {
             {"declarationTypes":["namespace"],"crossDialect":{"semanticFeatureId":FEATURE}},
             {"declarationTypes":["web_search"],"crossDialect":{"semanticFeatureId":search}}
         ]);
-        let group = json!({"operation":{
-            "providerDialectId":"openai.responses","clientDialectId":"openai.responses",
+        let group = json!({"clientDialectId":"openai.responses","operations":[{
+            "providerDialectId":"openai.responses",
             "fidelityAdmission":{"degradationDecisions":[{
                 "when":{"canonicalPath":TOOLS,"semanticFeatureId":search},
                 "action":"approximate","resultContract":{"reportCode":"fixture.search_translated"}
             }]}
-        }});
+        }]});
         let namespace = json!({"type":"namespace","config":{"name":"helpers","tools":[{"type":"function","name":"read"}]}});
         let mut request = json!({"tools":[namespace,{"type":"web_search","extensions":{"openai.responses":{"external_web_access":false}}}]});
         let original = request.clone();
-        let result = flatten(&mut request, &group, &families).unwrap();
+        let slice = &group["operations"][0];
+        let result = flatten(&mut request, &group, slice, &families).unwrap();
         assert_eq!(request, original);
         assert!(result.degradations.is_empty());
     }

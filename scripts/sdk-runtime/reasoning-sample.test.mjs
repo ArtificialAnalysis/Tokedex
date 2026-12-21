@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { CanonicalResponseRequestSchema, ProviderReplayStateSchema } from '../../typescript/packages/core/dist/ir/index.js';
@@ -28,7 +29,7 @@ test('bounded sample gates all instruction-state refusals, valid capability clos
       assert.deepEqual(foreign.filter(cell => cell.policy === policy).map(cell => cell.replayKind).sort(), kinds.filter(kind => !own.includes(kind)));
     }
     const target = inventory.targets.find(target => target.dialect === foreign[0].target);
-    assert.ok(target.group.operation.fidelityAdmission.degradationDecisions.some(rule => rule.degradationId === 'drop-foreign-reasoning-replay'));
+    assert.ok(singleWireOperation(target.group).fidelityAdmission.degradationDecisions.some(rule => rule.degradationId === 'drop-foreign-reasoning-replay'));
   }
   for (const cell of inventory.cells.filter(cell => cell.block === 'foreign-domain')) {
     const item = cell.input.input[1];
@@ -70,7 +71,7 @@ test('bounded sample gates all instruction-state refusals, valid capability clos
     assert.equal(cell.admission?.mode, target.coreProvider ? undefined : 'async-accept');
     if (cell.block !== 'capability') continue;
     const group = target.authority.deploymentGroups.find(group => group.groupId === target.group.groupId);
-    const bound = new Set(group.operation.effectiveBehaviorBindings.map(binding => binding.behaviorContractId));
+    const bound = new Set(singleWireOperation(group).effectiveBehaviorBindings.map(binding => binding.behaviorContractId));
     for (const definition of target.authority.behaviorContractDefinitions.filter(row => bound.has(row.behaviorContractId))) {
       for (const dependency of definition.requiredBehaviorContractIds) assert.ok(bound.has(dependency));
     }

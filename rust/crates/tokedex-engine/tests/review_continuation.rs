@@ -235,7 +235,7 @@ async fn public_responses_default_stores_the_provider_handle_for_buffered_and_st
             g["enabled"] == true
                 && g["addressable"] != false
                 && g["clientDialectId"] == "openai.responses"
-                && g["operation"]["continuationPolicyId"] == "preserve-provider-state"
+                && g["continuationPolicyId"] == "preserve-provider-state"
         })
         .expect("installed native Responses continuation group");
     let model = group["publicModelId"].as_str().unwrap();

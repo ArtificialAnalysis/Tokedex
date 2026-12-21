@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import { fixtureValue } from "./fixture-values.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
@@ -47,7 +48,7 @@ test("unreviewed client coordinates and drifted authority reject synchronously",
       g.clientDialectId = "anthropic.messages";
     },
     (g) => {
-      g.operation.nativeOperationId = "wrong";
+      singleWireOperation(g).nativeOperationId = "wrong";
     },
     (g) => {
       g.deploymentIds = ["missing"];

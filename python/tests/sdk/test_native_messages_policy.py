@@ -11,7 +11,7 @@ import pytest
 from tests.engine.support import omit_installed_router_rows
 
 from tokedex import Router
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.core.ir import FidelityError
 from tokedex.engine.native_fallback import authority_targets, same_account
 from tokedex.sdk.wire import Message, MessageParam
@@ -35,15 +35,15 @@ def native_authority(monkeypatch: pytest.MonkeyPatch) -> tuple[Json, Json, Json]
         for group in compiled["deploymentGroups"]
         if group["enabled"]
         and group["clientDialectId"] == "anthropic.messages"
-        and authority_targets(group["operation"], contracts, domains)
+        and authority_targets(single_wire_operation(group), contracts, domains)
         and any(
             contracts[binding["behaviorContractId"]]["capabilityId"]
             == "reasoning.per-message-effort"
-            for binding in group["operation"]["effectiveBehaviorBindings"]
+            for binding in single_wire_operation(group)["effectiveBehaviorBindings"]
         )
     )
     primary = deployments[source["deploymentIds"][0]]
-    allowed = authority_targets(source["operation"], contracts, domains)
+    allowed = authority_targets(single_wire_operation(source), contracts, domains)
     destination = next(
         group
         for group in compiled["deploymentGroups"]

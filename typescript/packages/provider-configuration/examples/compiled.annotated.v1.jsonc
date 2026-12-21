@@ -719,85 +719,84 @@
           "fallbackRules": []
         },
 
-        // The single public operation the Group serves, resolved end to end.
-        "operation": {
-          // The canonical operation actually executed, which may differ from the client dialect’s
-          // default.
-          "operationId": "chat.completions",
+        // The reviewed rule that reconstructs conversation state on a continued turn, for every slice.
+        "continuationPolicyId": "canonical-history",
 
-          // The client dialect callers reach it on.
-          "clientDialectId": "google.generate-content",
+        // The Group has one wire slice. It serves every member in deploymentIds order.
+        "operations": [
+          {
+            // The canonical operation actually executed, which may differ from the client dialect’s
+            // default.
+            "operationId": "chat.completions",
 
-          // The provider wire protocol the call is made in.
-          "providerDialectId": "google.generate-content",
+            // The provider wire protocol the call is made in.
+            "providerDialectId": "google.generate-content",
 
-          // The exact provider operation invoked.
-          "nativeOperationId": "google.generate-content.create",
+            // The exact provider operation invoked.
+            "nativeOperationId": "google.generate-content.create",
 
-          // The reviewed encoder for the outbound request.
-          "requestContractId": "google.generate-content.request.v2",
+            // The reviewed encoder for the outbound request.
+            "requestContractId": "google.generate-content.request.v2",
 
-          // The reviewed decoder for the response.
-          "responseContractId": "google.generate-content.response.v1",
+            // The reviewed decoder for the response.
+            "responseContractId": "google.generate-content.response.v1",
 
-          // The reviewed decoder for the streamed response.
-          "streamContractId": "google.generate-content.stream.v1",
+            // The reviewed decoder for the streamed response.
+            "streamContractId": "google.generate-content.stream.v1",
 
-          // The reviewed rule for replaying prior assistant turns back to the provider.
-          "replayContractId": "google.generate-content.replay.v1",
+            // The reviewed rule for replaying prior assistant turns back to the provider.
+            "replayContractId": "google.generate-content.replay.v1",
 
-          // How long replayable state stays valid upstream on this route.
-          "replayRetentionMs": 86400000,
+            // How long replayable state stays valid upstream on this route.
+            "replayRetentionMs": 86400000,
 
-          // The reviewed mapping from provider errors to ours.
-          "errorContractId": "google.generate-content.error.v1",
+            // The reviewed mapping from provider errors to ours.
+            "errorContractId": "google.generate-content.error.v1",
 
-          // The conversation state space continuations are expressed in.
-          "continuationDomainId": "google.generate-content.conversation",
+            // The conversation state space continuations are expressed in.
+            "continuationDomainId": "google.generate-content.conversation",
 
-          // The reviewed rule that reconstructs that state on a continued turn.
-          "continuationPolicyId": "canonical-history",
+            // What this client dialect actually supports, after the Deployment, the projection
+            // ceiling and Group selection have been intersected; a domain here is narrowed to the
+            // exact model served.
+            "effectiveBehaviorBindings": [
+              {
+                // Names the behavior definition this binding selects from the behavior registry.
+                "behaviorContractId": "behavior.chat.history.v1",
 
-          // What this client dialect actually supports, after the Deployment, the projection
-          // ceiling and Group selection have been intersected; a domain here is narrowed to the
-          // exact model served.
-          "effectiveBehaviorBindings": [
-            {
-              // Names the behavior definition this binding selects from the behavior registry.
-              "behaviorContractId": "behavior.chat.history.v1",
+                // Selects the reviewed domain for each parameter the behavior definition declares;
+                // empty when it declares none.
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.google.generate-content.include-thoughts.v2",
+                "parameterBindings": [
+                  {
+                    // The behavior parameter being bound.
+                    "parameterId": "reasoning.include-thoughts",
 
-              // Selects the reviewed domain for each parameter the behavior definition declares;
-              // empty when it declares none.
-              "parameterBindings": []
-            },
-            {
-              "behaviorContractId": "behavior.google.generate-content.include-thoughts.v2",
-              "parameterBindings": [
-                {
-                  // The behavior parameter being bound.
-                  "parameterId": "reasoning.include-thoughts",
+                    // The reviewed value domain that survived intersection for that parameter.
+                    "parameterDomainId": "domain.google.include-thoughts.v2"
+                  }
+                ]
+              }
+            ],
 
-                  // The reviewed value domain that survived intersection for that parameter.
-                  "parameterDomainId": "domain.google.include-thoughts.v2"
-                }
-              ]
+            // The fidelity policy this Group enforces at admission.
+            "fidelityAdmission": {
+              // The posture used when the caller asks for none; strict whenever no reviewed
+              // approval survived narrowing.
+              "defaultMode": "strict",
+
+              // The postures a caller may ask for here; strict is always among them.
+              "requestModes": ["strict"],
+
+              // The admitted losses, reachable only in best-effort; empty means every unsupported
+              // field is a rejection.
+              "degradationDecisions": []
             }
-          ],
-
-          // The fidelity policy this Group enforces at admission.
-          "fidelityAdmission": {
-            // The posture used when the caller asks for none; strict whenever no reviewed
-            // approval survived narrowing.
-            "defaultMode": "strict",
-
-            // The postures a caller may ask for here; strict is always among them.
-            "requestModes": ["strict"],
-
-            // The admitted losses, reachable only in best-effort; empty means every unsupported
-            // field is a rejection.
-            "degradationDecisions": []
           }
-        }
+        ]
       },
       {
         "groupId": "anthropic-fixture-google-thinking-budget-messages",
@@ -842,68 +841,50 @@
           "withinGroupRetryableFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error"],
           "fallbackRules": []
         },
-        "operation": {
-          "operationId": "chat.completions",
-          "clientDialectId": "anthropic.messages",
-          "providerDialectId": "google.generate-content",
-          "nativeOperationId": "google.generate-content.create",
-          "requestContractId": "google.generate-content.request.v2",
-          "responseContractId": "google.generate-content.response.v1",
-          "streamContractId": "google.generate-content.stream.v1",
-          "replayContractId": "google.generate-content.replay.v1",
-          "replayRetentionMs": 86400000,
-          "errorContractId": "google.generate-content.error.v1",
-          "continuationDomainId": "google.generate-content.conversation",
-          "continuationPolicyId": "canonical-history",
-          "effectiveBehaviorBindings": [
-            {
-              "behaviorContractId": "behavior.chat.history.v1",
-              "parameterBindings": []
-            },
-            {
-              "behaviorContractId": "behavior.google.generate-content.opaque-signed-tool-continuation.v1",
-              "parameterBindings": [
-                {
-                  "parameterId": "continuation.signed-state-kind",
-                  "parameterDomainId": "domain.google.signed-tool-state.v1"
-                }
-              ]
-            },
-            {
-              "behaviorContractId": "behavior.google.generate-content.reasoning.v2",
-              "parameterBindings": [
-                {
-                  "parameterId": "reasoning.effort",
-                  "parameterDomainId": "domain.google.fixture-google-thinking-budget.thinking-level.v2"
-                },
-                {
-                  "parameterId": "reasoning.thinking-budget-tokens",
-                  "parameterDomainId": "domain.google.thinking-budget.v1"
-                }
-              ]
-            }
-          ],
-          // ApprovalRefSchema[]
-          "reviewedDegradationApprovalRefs": [
-            ["default-adaptive-reasoning","anthropic.messages","fidelity-report-header"],
-            ["drop-anthropic-no-op-beta","anthropic.messages","fidelity-report-header"],
-            ["drop-anthropic-tool-deferral","anthropic.messages","fidelity-report-header"],
-            ["drop-cross-dialect-cache-control","anthropic.messages","fidelity-report-header"],
-            ["drop-document-citations","anthropic.messages","fidelity-report-header"],
-            ["drop-foreign-reasoning-replay","anthropic.messages","fidelity-report-header"],
-            ["drop-request-metadata","anthropic.messages","fidelity-report-header"],
-            ["drop-unbound-reasoning-budget","anthropic.messages","fidelity-report-header"],
-            ["drop-unbound-reasoning-display","anthropic.messages","fidelity-report-header"],
-            ["drop-unbound-reasoning-effort","anthropic.messages","fidelity-report-header"],
-            ["hoist-non-leading-instruction","anthropic.messages","fidelity-report-header"],
-            ["noop-context-management","anthropic.messages","fidelity-report-header"],
-            ["noop-omitted-reasoning-display","anthropic.messages","fidelity-report-header"],
-            ["substitute-expired-tool-signature","anthropic.messages","fidelity-report-header"]
-          ],
-          "fidelityAdmission": {
-            "defaultMode": "best_effort",
-            "requestModes": ["strict", "best_effort"],
-            "degradationDecisions": [
+        "continuationPolicyId": "canonical-history",
+
+        "operations": [
+          {
+            "operationId": "chat.completions",
+            "providerDialectId": "google.generate-content",
+            "nativeOperationId": "google.generate-content.create",
+            "requestContractId": "google.generate-content.request.v2",
+            "responseContractId": "google.generate-content.response.v1",
+            "streamContractId": "google.generate-content.stream.v1",
+            "replayContractId": "google.generate-content.replay.v1",
+            "replayRetentionMs": 86400000,
+            "errorContractId": "google.generate-content.error.v1",
+            "continuationDomainId": "google.generate-content.conversation",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.chat.history.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.google.generate-content.opaque-signed-tool-continuation.v1",
+                "parameterBindings": [
+                  {
+                    "parameterId": "continuation.signed-state-kind",
+                    "parameterDomainId": "domain.google.signed-tool-state.v1"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.google.generate-content.reasoning.v2",
+                "parameterBindings": [
+                  {
+                    "parameterId": "reasoning.effort",
+                    "parameterDomainId": "domain.google.fixture-google-thinking-budget.thinking-level.v2"
+                  },
+                  {
+                    "parameterId": "reasoning.thinking-budget-tokens",
+                    "parameterDomainId": "domain.google.thinking-budget.v1"
+                  }
+                ]
+              }
+            ],
+            // ApprovalRefSchema[]
+            "reviewedDegradationApprovalRefs": [
               ["default-adaptive-reasoning","anthropic.messages","fidelity-report-header"],
               ["drop-anthropic-no-op-beta","anthropic.messages","fidelity-report-header"],
               ["drop-anthropic-tool-deferral","anthropic.messages","fidelity-report-header"],
@@ -918,9 +899,29 @@
               ["noop-context-management","anthropic.messages","fidelity-report-header"],
               ["noop-omitted-reasoning-display","anthropic.messages","fidelity-report-header"],
               ["substitute-expired-tool-signature","anthropic.messages","fidelity-report-header"]
-            ]
+            ],
+            "fidelityAdmission": {
+              "defaultMode": "best_effort",
+              "requestModes": ["strict", "best_effort"],
+              "degradationDecisions": [
+                ["default-adaptive-reasoning","anthropic.messages","fidelity-report-header"],
+                ["drop-anthropic-no-op-beta","anthropic.messages","fidelity-report-header"],
+                ["drop-anthropic-tool-deferral","anthropic.messages","fidelity-report-header"],
+                ["drop-cross-dialect-cache-control","anthropic.messages","fidelity-report-header"],
+                ["drop-document-citations","anthropic.messages","fidelity-report-header"],
+                ["drop-foreign-reasoning-replay","anthropic.messages","fidelity-report-header"],
+                ["drop-request-metadata","anthropic.messages","fidelity-report-header"],
+                ["drop-unbound-reasoning-budget","anthropic.messages","fidelity-report-header"],
+                ["drop-unbound-reasoning-display","anthropic.messages","fidelity-report-header"],
+                ["drop-unbound-reasoning-effort","anthropic.messages","fidelity-report-header"],
+                ["hoist-non-leading-instruction","anthropic.messages","fidelity-report-header"],
+                ["noop-context-management","anthropic.messages","fidelity-report-header"],
+                ["noop-omitted-reasoning-display","anthropic.messages","fidelity-report-header"],
+                ["substitute-expired-tool-signature","anthropic.messages","fidelity-report-header"]
+              ]
+            }
           }
-        }
+        ]
       },
       {
         "groupId": "openai-fixture-openai-chat-none-tools-responses",
@@ -974,61 +975,63 @@
           "withinGroupRetryableFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error"],
           "fallbackRules": []
         },
-        "operation": {
-          "operationId": "responses",
-          "clientDialectId": "openai.responses",
-          "providerDialectId": "openai.responses",
-          "nativeOperationId": "openai.responses.create",
-          "requestContractId": "openai.responses.request.v1",
-          "responseContractId": "openai.responses.response.v1",
-          "streamContractId": "openai.responses.stream.v1",
-          "replayContractId": "openai.responses.replay.v1",
-          "errorContractId": "openai.responses.error.v1",
-          "continuationDomainId": "openai.responses.conversation",
-          "continuationPolicyId": "preserve-provider-state",
-          "effectiveBehaviorBindings": [
-            {
-              "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
-              "parameterBindings": []
-            },
-            {
-              "behaviorContractId": "behavior.openai.responses.explicit-cache-breakpoints.v1",
-              "parameterBindings": [
-                {
-                  "parameterId": "prompt-cache.breakpoint-count",
-                  "parameterDomainId": "domain.openai.responses.explicit-cache-breakpoint-count.v1"
-                },
-                {
-                  "parameterId": "prompt-cache.breakpoint-placement",
-                  "parameterDomainId": "domain.openai.responses.explicit-cache-breakpoint-placement.v1"
-                },
-                {
-                  "parameterId": "prompt-cache.mode",
-                  "parameterDomainId": "domain.openai.responses.explicit-cache-mode.v1"
-                },
-                {
-                  "parameterId": "prompt-cache.ttl",
-                  "parameterDomainId": "domain.openai.responses.explicit-cache-ttl.v1"
-                }
-              ]
-            }
-          ],
-          // ApprovalRefSchema[]
-          "reviewedDegradationApprovalRefs": [
-            ["drop-foreign-reasoning-replay","openai.responses","fidelity-report-header"],
-            ["drop-reasoning-summary","openai.responses","fidelity-report-header"],
-            ["drop-unbound-reasoning-effort","openai.responses","fidelity-report-header"]
-          ],
-          "fidelityAdmission": {
-            "defaultMode": "best_effort",
-            "requestModes": ["strict", "best_effort"],
-            "degradationDecisions": [
+        "continuationPolicyId": "preserve-provider-state",
+
+        "operations": [
+          {
+            "operationId": "responses",
+            "providerDialectId": "openai.responses",
+            "nativeOperationId": "openai.responses.create",
+            "requestContractId": "openai.responses.request.v1",
+            "responseContractId": "openai.responses.response.v1",
+            "streamContractId": "openai.responses.stream.v1",
+            "replayContractId": "openai.responses.replay.v1",
+            "errorContractId": "openai.responses.error.v1",
+            "continuationDomainId": "openai.responses.conversation",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.openai.responses.custom-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.openai.responses.explicit-cache-breakpoints.v1",
+                "parameterBindings": [
+                  {
+                    "parameterId": "prompt-cache.breakpoint-count",
+                    "parameterDomainId": "domain.openai.responses.explicit-cache-breakpoint-count.v1"
+                  },
+                  {
+                    "parameterId": "prompt-cache.breakpoint-placement",
+                    "parameterDomainId": "domain.openai.responses.explicit-cache-breakpoint-placement.v1"
+                  },
+                  {
+                    "parameterId": "prompt-cache.mode",
+                    "parameterDomainId": "domain.openai.responses.explicit-cache-mode.v1"
+                  },
+                  {
+                    "parameterId": "prompt-cache.ttl",
+                    "parameterDomainId": "domain.openai.responses.explicit-cache-ttl.v1"
+                  }
+                ]
+              }
+            ],
+            // ApprovalRefSchema[]
+            "reviewedDegradationApprovalRefs": [
               ["drop-foreign-reasoning-replay","openai.responses","fidelity-report-header"],
               ["drop-reasoning-summary","openai.responses","fidelity-report-header"],
               ["drop-unbound-reasoning-effort","openai.responses","fidelity-report-header"]
-            ]
+            ],
+            "fidelityAdmission": {
+              "defaultMode": "best_effort",
+              "requestModes": ["strict", "best_effort"],
+              "degradationDecisions": [
+                ["drop-foreign-reasoning-replay","openai.responses","fidelity-report-header"],
+                ["drop-reasoning-summary","openai.responses","fidelity-report-header"],
+                ["drop-unbound-reasoning-effort","openai.responses","fidelity-report-header"]
+              ]
+            }
           }
-        }
+        ]
       },
       {
         "groupId": "openai-chat-fixture-openai-responses-only",
@@ -1064,36 +1067,38 @@
           "withinGroupRetryableFailureClasses": ["provider-unavailable", "rate-limited", "timeout", "transport-error"],
           "fallbackRules": []
         },
-        "operation": {
-          "operationId": "responses",
-          "clientDialectId": "openai.chat-completions",
-          "providerDialectId": "openai.responses",
-          "nativeOperationId": "openai.responses.create",
-          "requestContractId": "openai.responses.request.v1",
-          "responseContractId": "openai.responses.response.v1",
-          "streamContractId": "openai.responses.stream.v1",
-          "replayContractId": "openai.responses.replay.v1",
-          "errorContractId": "openai.responses.error.v1",
-          "continuationDomainId": "openai.responses.conversation",
-          "continuationPolicyId": "preserve-provider-state",
-          "effectiveBehaviorBindings": [
-            {
-              "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
-              "parameterBindings": []
-            }
-          ],
-          // ApprovalRefSchema[]
-          "reviewedDegradationApprovalRefs": [
-            ["drop-unbound-reasoning-effort","openai.chat-completions","fidelity-report-header"]
-          ],
-          "fidelityAdmission": {
-            "defaultMode": "best_effort",
-            "requestModes": ["strict", "best_effort"],
-            "degradationDecisions": [
+        "continuationPolicyId": "preserve-provider-state",
+
+        "operations": [
+          {
+            "operationId": "responses",
+            "providerDialectId": "openai.responses",
+            "nativeOperationId": "openai.responses.create",
+            "requestContractId": "openai.responses.request.v1",
+            "responseContractId": "openai.responses.response.v1",
+            "streamContractId": "openai.responses.stream.v1",
+            "replayContractId": "openai.responses.replay.v1",
+            "errorContractId": "openai.responses.error.v1",
+            "continuationDomainId": "openai.responses.conversation",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.openai.responses.function-roundtrip.v1",
+                "parameterBindings": []
+              }
+            ],
+            // ApprovalRefSchema[]
+            "reviewedDegradationApprovalRefs": [
               ["drop-unbound-reasoning-effort","openai.chat-completions","fidelity-report-header"]
-            ]
+            ],
+            "fidelityAdmission": {
+              "defaultMode": "best_effort",
+              "requestModes": ["strict", "best_effort"],
+              "degradationDecisions": [
+                ["drop-unbound-reasoning-effort","openai.chat-completions","fidelity-report-header"]
+              ]
+            }
           }
-        }
+        ]
       }
     ],
 
@@ -1876,7 +1881,7 @@
 
     // Digest sealing every semantic field in this artifact; comments and formatting stay
     // deliberately outside it.
-    "contentDigest": "sha256:61b6a9364f2a4d6a23b31b83d1d978c2b919b8697015aebb974e8fc7a0a53b27"
+    "contentDigest": "sha256:5527e60a0b3e78d9d0f5bcc06321bb2e7fd3458d6ae73bf6aa1243ecbcfac15b"
   },
 
   // The five reviewed registries, each a sealed document stored verbatim. The compiled

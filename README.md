@@ -10,9 +10,30 @@ Tokedex is the open-source router and token management gateway from [Artificial 
 
 [Documentation](https://tokedex.artificialanalysis.ai) · [For coding agents](https://tokedex.artificialanalysis.ai/for-agents) · [Examples](./typescript/examples)
 
+<table>
+  <tr>
+    <th width="50%">Use GPT-6.3 Astra in Claude Code</th>
+    <th width="50%">Route on Artificial Analysis benchmarks</th>
+  </tr>
+  <tr>
+    <td><a href="./docs/images/readme/claude-code.png"><img width="440" src="./docs/images/readme/claude-code.png" alt="Claude Code showing a TypeScript retry example with GPT-6.3 Astra selected through Tokedex"></a></td>
+    <td><a href="./docs/images/readme/routing.png"><img width="440" src="./docs/images/readme/routing.png" alt="GPT-6.3 Astra ranks first by estimated time per task at 57.4 seconds, with an Intelligence Index of 43.2 against a minimum of 40."></a></td>
+  </tr>
+  <tr>
+    <th>Inspect every agent session</th>
+    <th>Track spend and set budgets</th>
+  </tr>
+  <tr>
+    <td><a href="./docs/images/readme/session.png"><img width="440" src="./docs/images/readme/session.png" alt="Claude Code session with 10 requests, 11 tool calls and 84% of input tokens read from the cache"></a></td>
+    <td><a href="./docs/images/readme/spend.png"><img width="440" src="./docs/images/readme/spend.png" alt="Daily spend across Claude Code, Codex, OpenCode and Cursor against a $1,500 monthly budget"></a></td>
+  </tr>
+</table>
+
+Demo data and simulated replies. Click any image to enlarge.
+
 ## Features
 
-- 🧩 **[One interface to use any model in any agent](https://tokedex.artificialanalysis.ai/gateway/coding-agents).** Use OpenAI Chat Completions, OpenAI Responses or Anthropic's Messages API with any model. Use your agent, whether a custom agent or Claude Code, with any model. You can now use GPT-6.2 Astra or Gemini 4 Neon in Claude Code.
+- 🧩 **[One interface to use any model in any agent](https://tokedex.artificialanalysis.ai/gateway/coding-agents).** Use OpenAI Chat Completions, OpenAI Responses or Anthropic's Messages API with any model. Use your agent, whether a custom agent or Claude Code, with any model. You can now use GPT-6.3 Astra or Gemini 4 Neon in Claude Code.
 - 📊 **[Routing on Artificial Analysis benchmarks](https://tokedex.artificialanalysis.ai/gateway/router#built-in-routers).** Use Artificial Analysis intelligence, speed and cost benchmarks to automatically pick the best model for your constraints, such as the cheapest model scoring 50+ on the Intelligence Index.
 - 🔭 **[Observability so you can measure and improve your agents](https://tokedex.artificialanalysis.ai/gateway/requests-and-sessions).** Track and inspect traces to debug and improve your agents, with no data sent to a third party.
 - 💰 **[Cost controls and team management](https://tokedex.artificialanalysis.ai/gateway/people-and-workspaces).** Set spend budgets and alerts, scope API keys, enable SSO and organize teams into workspaces.

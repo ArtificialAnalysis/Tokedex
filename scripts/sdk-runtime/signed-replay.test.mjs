@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
 // The TypeScript SDK keeps a signed tool turn only until the earlier of the
 // catalogue's replay retention and the store's TTL. It needs a mocked clock and
 // a store that reports what it commits, so it is a TypeScript test rather than a
@@ -19,13 +20,13 @@ test('signed tool replay custody expires at the earlier catalogue or store deadl
   const deployments = new Map(compiled.deployments.map((row) => [row.deploymentId, row]));
   const group = compiled.deploymentGroups.find((g) => g.enabled && g.addressable !== false && g.clientDialectId === 'openai.chat-completions'
     && g.deploymentIds.length === 1 && deployments.get(g.deploymentIds[0]).enabled && !Object.keys(deployments.get(g.deploymentIds[0]).slots ?? {}).length
-    && g.operation.providerDialectId === 'google.generate-content' && g.operation.replayRetentionMs > 0);
+    && singleWireOperation(g).providerDialectId === 'google.generate-content' && singleWireOperation(g).replayRetentionMs > 0);
   assert.ok(group, 'a Chat Group over Gemini with signed replay retention');
   const authority = retainAuthorityClosure(compiled, [group.groupId]);
   const now = Date.now();
   vi.spyOn(Date, 'now').mockImplementation(() => now);
   try {
-    for (const ttlMs of [group.operation.replayRetentionMs / 2, group.operation.replayRetentionMs * 2]) {
+    for (const ttlMs of [singleWireOperation(group).replayRetentionMs / 2, singleWireOperation(group).replayRetentionMs * 2]) {
       const store = createInMemoryResponseContinuationStore();
       const expirations = [];
       const toolStore = { getPublicToolTurn: (key) => store.getPublicToolTurn(key), reservePublicToolTurn: async (input) => {
@@ -43,7 +44,7 @@ test('signed tool replay custody expires at the earlier catalogue or store deadl
       });
       const reply = await router.chat.completions.create({ model: group.publicModelId, messages: [{ role: 'user', content: 'Hello' }], tools });
       assert.equal(reply.choices[0].message.tool_calls[0].function.name, 'beta');
-      assert.deepEqual(expirations, [now + Math.min(group.operation.replayRetentionMs, ttlMs)]);
+      assert.deepEqual(expirations, [now + Math.min(singleWireOperation(group).replayRetentionMs, ttlMs)]);
     }
   } finally {
     vi.restoreAllMocks();

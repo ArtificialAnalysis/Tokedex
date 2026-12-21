@@ -70,7 +70,7 @@ fn fixture_for(implementation: &str, dialect: &str) -> (Value, String) {
                     group["enabled"] == true
                         && group["addressable"] != false
                         && group["clientDialectId"] == dialect
-                        && group["operation"]["providerDialectId"] == dialect
+                        && group["operations"][0]["providerDialectId"] == dialect
                         && group["deploymentIds"].as_array().is_some_and(|ids| {
                             ids.len() == 1 && ids[0] == deployment["deploymentId"]
                         })

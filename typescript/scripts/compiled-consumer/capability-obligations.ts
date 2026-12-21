@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { canonicalJson, type JsonValue, type CompiledOperationContract, type ParameterDomainDefinition } from '@tokedex/provider-configuration';
 import type { CatalogueRuntime } from '@tokedex/provider-configuration/catalogue-file';
 import { inParameterDomain } from '@tokedex/provider-configuration/behavior-coverage';
@@ -244,7 +245,7 @@ export function capabilityObligations(runtime: CatalogueRuntime, definitions: Re
   }
   function proofGroup(target: ObligationTarget, operation: Operation, group: CatalogueRuntime['compiled']['deploymentGroups'][number] | undefined) {
     if (!group) return undefined;
-    if (target.dialect !== 'openai.chat-completions' || group.operation.operationId !== operation.operationId) return undefined;
+    if (target.dialect !== 'openai.chat-completions' || singleWireOperation(group).operationId !== operation.operationId) return undefined;
     const member = runtime.compiled.deployments.find((entry) => entry.operations.includes(operation));
     if (!member) return undefined;
     try { return memberProofRoute(runtime, member.deploymentId, target.dialect, group.groupId); }
@@ -281,16 +282,16 @@ export function capabilityObligations(runtime: CatalogueRuntime, definitions: Re
     const bindings = requested.filter((binding) => contracts.get(binding.behaviorContractId)?.capabilityId === capability);
     return bindings.length > 0 && bindings.every((binding) => {
       const find = (entries: Operation['effectiveBehaviorBindings']) => entries.find((entry) => entry.behaviorContractId === binding.behaviorContractId);
-      const ceiling = find(group.operation.effectiveBehaviorBindings);
-      const publicCeiling = find(publicGroup.operation.effectiveBehaviorBindings);
+      const ceiling = find(singleWireOperation(group).effectiveBehaviorBindings);
+      const publicCeiling = find(singleWireOperation(publicGroup).effectiveBehaviorBindings);
       if (!ceiling || !publicCeiling) return false;
       if (toolScenario && capability === 'tools.function-roundtrip') return true;
       return [binding, ceiling].every((entry) => bindingAdmitsParameters(entry, parameters)) && publicCeilingAdmits(publicCeiling, parameters);
     });
   }
   function toolFidelity(target: ObligationTarget, operation: Operation, group: CatalogueRuntime['compiled']['deploymentGroups'][number], scenario: typeof toolControlScenarios[number]): CellFidelity[] {
-    const decision = group.operation.fidelityAdmission.degradationDecisions.find((entry) => entry.operationId === operation.operationId && entry.clientDialectId === target.dialect && entry.when.semanticFeatureId === scenario.feature && entry.when.canonicalPath === scenario.path && entry.semanticClass === 'operational' && entry.action === 'forward_unhonoured' && entry.resultContract.kind === 'reported-degradation' && entry.resultContract.reportCode === scenario.code);
-    if (!decision || ![operation, group.operation].every((entry) => entry.reviewedDegradationApprovals?.some((approved) => canonical(approved) === canonical(decision))) || !group.projectionContract.fidelityCeiling.reportCarriers.some((entry) => entry.clientDialectId === target.dialect && entry.reportCarrierId === decision.reportCarrierId && entry.contractVersion === 'degradation-report.v1')) return [];
+    const decision = singleWireOperation(group).fidelityAdmission.degradationDecisions.find((entry) => entry.operationId === operation.operationId && entry.clientDialectId === target.dialect && entry.when.semanticFeatureId === scenario.feature && entry.when.canonicalPath === scenario.path && entry.semanticClass === 'operational' && entry.action === 'forward_unhonoured' && entry.resultContract.kind === 'reported-degradation' && entry.resultContract.reportCode === scenario.code);
+    if (!decision || ![operation, singleWireOperation(group)].every((entry) => entry.reviewedDegradationApprovals?.some((approved) => canonical(approved) === canonical(decision))) || !group.projectionContract.fidelityCeiling.reportCarriers.some((entry) => entry.clientDialectId === target.dialect && entry.reportCarrierId === decision.reportCarrierId && entry.contractVersion === 'degradation-report.v1')) return [];
     return [{ fidelity: 'best_effort', expectedLoss: decision.resultContract.reportCode }];
   }
   function executableFidelities(target: ObligationTarget, operation: Operation, original: CatalogueRuntime['compiled']['deploymentGroups'][number] | undefined, kind: string, parameters: ObjectValue): CellFidelity[] {
@@ -299,9 +300,9 @@ export function capabilityObligations(runtime: CatalogueRuntime, definitions: Re
     const group = proofGroup(target, operation, original);
     if (!group) return [];
     const required = scenario ? ['tools.function-roundtrip', scenario.capability] : ['reasoning.control'];
-    const requested = requestedBindings({ ...operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings }, kind, parameters);
+    const requested = requestedBindings({ ...operation, effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings }, kind, parameters);
     if (!required.every((capability) => capabilityAdmitted(requested, group, original!, capability, parameters, !!scenario))) return [];
-    const modes = group.operation.fidelityAdmission.requestModes.filter((mode) => operation.fidelityAdmission.requestModes.includes(mode));
+    const modes = singleWireOperation(group).fidelityAdmission.requestModes.filter((mode) => operation.fidelityAdmission.requestModes.includes(mode));
     if (effort) return modes.map((fidelity) => ({ fidelity }));
     if (!scenario || !modes.includes('best_effort') || canonical(parameters) !== canonical({ 'control.honoring': { state: 'explicit', value: 'LOSS_REQUIRED' } })) return [];
     return toolFidelity(target, operation, group, scenario);

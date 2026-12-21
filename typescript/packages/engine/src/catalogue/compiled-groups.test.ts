@@ -1,9 +1,11 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
+import type * as GroupOperations from '@tokedex/provider-configuration/group-operations';
 import { encodePublicStreamRecord } from '@tokedex/codecs/internal/public-wire';
 import { declareFixtureUpstreams, registerFixtureBehaviorAuthority, fixtureChatControlApplicability } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { fixtureCapabilityAuthority } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration, compileFixtureProviderConfiguration as compileFixture } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { TEST_CANDIDATE_HEADER, testCandidateAuthentication, testCandidateSecret, testStaticAuthentication, type TestCredentialLog, type TestCredentialPool } from './compiled-authentication.fixtures.js';
-import { describe, it } from 'vitest';
+import { describe, it, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createCompiledRequestGuard } from '@tokedex/codecs/internal/compiled-request-guard';
@@ -119,6 +121,17 @@ function catalogueReceipt(value: CompiledServingReceipt | undefined) {
   assert.ok(value && value.kind !== 'provider-managed');
   return value;
 }
+
+// Every Group the fixtures build is on one wire; a test names a member's own wire here.
+const sliceDialects = vi.hoisted(() => new Map<string, string>());
+vi.mock('@tokedex/provider-configuration/group-operations', async (importOriginal) => {
+  const actual = await importOriginal<typeof GroupOperations>();
+  return { ...actual, memberSlice: (group: Parameters<typeof actual.memberSlice>[0], deploymentId: string) => {
+    const slice = actual.memberSlice(group, deploymentId) as Record<string, unknown>;
+    const dialect = sliceDialects.get(deploymentId);
+    return dialect === undefined ? slice : { ...slice, providerDialectId: dialect };
+  } };
+});
 
 const ADDRESS = {
   tenantId: 'tenant-test', clientDialectId: 'test.chat', publicModelId: 'synthetic-fourth',
@@ -686,12 +699,12 @@ describe('provider exclusion', () => {
       },
     });
     const request = { ...REQUEST, model: address.publicModelId };
-    const run = async (stream: boolean, context: CompiledExecutionContext, input: CanonicalResponseRequest['input'] = request.input) => {
-      const turn = { ...request, input };
+    const run = async (stream: boolean, context: CompiledExecutionContext, input: CanonicalResponseRequest['input'] = request.input, fields: Partial<CanonicalResponseRequest> = {}) => {
+      const turn = { ...request, ...fields, input };
       if (stream) for await (const _packet of engine.streamProjected(address, turn, context)) { /* drain */ }
       else await engine.respond(address, turn, context);
     };
-    const count = (context: CompiledExecutionContext) => engine.countTokens(address, request, context);
+    const count = (context: CompiledExecutionContext, fields: Partial<CanonicalResponseRequest> = {}) => engine.countTokens(address, { ...request, ...fields }, context);
     const copy = `${first.deploymentId}${SECOND_ACCOUNT_SUFFIX}`;
     return { run, count, first, second, copy, probed, credentials, calls, failing, failures, factories: () => factories, engine, address };
   }
@@ -928,6 +941,48 @@ describe('provider exclusion', () => {
       assert.deepEqual([host.calls, host.probed, host.factories()], [[], [], factories]);
       await host.run(stream, { ...context, excludedProviders: [host.second.providerId] });
       assert.deepEqual(host.calls, [host.first.deploymentId], 'excluding another provider leaves the pin served');
+    });
+
+    it(`recommends in a pin refusal only a provider with a key that serves the request, so following it never loops (stream=${stream})`, async () => {
+      // Only one of the two hosts takes image input.
+      const image: CanonicalResponseRequest['input'] = [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'What is this?' }, { type: 'input_image', source: { type: 'url', url: 'https://example.invalid/pixel.png' } }] }];
+      let keyed = new Set<string>();
+      const host = crossHost({ ready: (deploymentId) => keyed.has(deploymentId) });
+      const admitting = host.engine.admittingDeploymentIds(host.address, { ...REQUEST, model: host.address.publicModelId, input: image });
+      assert.equal(admitting.length, 1, 'one host admits the request');
+      const [admits, refuses] = admitting[0] === host.first.deploymentId ? [host.first, host.second] : [host.second, host.first];
+      const pin = (provider: string) => ({ ...executionContext(), providerConfinement: [{ source: 'request', providers: [provider] }] });
+      const attempt = async (provider: string) => [
+        await host.run(stream, pin(provider), image).then(() => undefined, (error: unknown) => error),
+        await host.count(pin(provider), { input: image }).then(() => undefined, (error: unknown) => error),
+      ];
+      // Only the refusing host has a key: pinning it answers with its own refusal, not with the host
+      // that has no key.
+      keyed = new Set([refuses.deploymentId]);
+      for (const refused of await attempt(refuses.providerId)) {
+        assert.ok(!(refused instanceof CompiledProviderNotServedError), String(refused));
+        const decision = publicErrorFor(refused);
+        assert.deepEqual([decision.status, decision.code], [422, 'unsupported']);
+        assert.doesNotMatch(decision.message ?? '', new RegExp(admits.providerId, 'u'));
+      }
+      // Pinning the host without a key recommends nothing, and says what the keyed host refuses.
+      for (const refused of await attempt(admits.providerId)) {
+        assert.ok(refused instanceof CompiledProviderNotServedError && refused.reason === 'not-ready', String(refused));
+        assert.deepEqual(refused.providers, []);
+        const decision = publicErrorFor(refused);
+        assert.equal(decision.code, 'provider_not_served');
+        assert.match(decision.message ?? '', /Providers that can serve it here: none\. The providers configured here refuse it as sent: ./u);
+        assert.doesNotMatch(decision.message ?? '', new RegExp(`(?:here|sent): [^.]*${refuses.providerId}`, 'u'));
+      }
+      assert.deepEqual(host.calls, [], 'no refusal reaches a provider');
+      // With both keyed, a pin to the refusing host recommends the one that serves, which then does.
+      keyed = new Set([refuses.deploymentId, admits.deploymentId]);
+      for (const refused of await attempt(refuses.providerId)) {
+        assert.ok(refused instanceof CompiledProviderNotServedError && refused.reason === 'unservable', String(refused));
+        assert.deepEqual(refused.providers, [admits.providerId]);
+      }
+      await host.run(stream, pin(admits.providerId), image);
+      assert.deepEqual(host.calls, [admits.deploymentId]);
     });
 
     it(`refuses a request pinned to a provider an authority's limit leaves out as that authority does, not as unserved (stream=${stream})`, async () => {
@@ -1198,7 +1253,7 @@ describe('homogeneous classified Chat control admission', () => {
   });
   it('holds a Responses route that binds the classified controls to them as a Chat route is held', async () => {
     const lossy = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT'], true, { responses: true });
-    assert.equal(lossy.source.deploymentGroups[0]!.operation.operationId, 'responses');
+    assert.equal(singleWireOperation(lossy.source.deploymentGroups[0]!).operationId, 'responses');
     const lossyRequest = { ...REQUEST, ...requests[2] };
     await assert.rejects(() => lossy.engine.respond(lossy.address, { ...lossyRequest, fidelity: 'strict' }, executionContext()), FidelityError);
     assert.deepEqual(lossy.counts, { factories: 0, credentials: 0, calls: 0 });
@@ -1223,7 +1278,7 @@ describe('homogeneous classified Chat control admission', () => {
     const omitted = await unreviewed.engine.respond(unreviewed.address, request, executionContext()).then(() => undefined, (error: unknown) => error);
     assert.ok(omitted instanceof FidelityError && !(omitted instanceof CompiledFidelityRefusal));
     const message = publicErrorFor(omitted).message ?? '';
-    assert.match(message, /omit it to have the request served/);
+    assert.match(message, /parallel_tool_calls: false; omit it$/);
     assert.doesNotMatch(message, /best_effort/);
     assert.deepEqual([reviewed.counts.calls, unreviewed.counts.calls], [0, 0]);
   });
@@ -1531,7 +1586,7 @@ describe('homogeneous classified Chat control admission', () => {
     const loss = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT']);
     for (const boundary of ['deployment', 'group'] as const) {
       const source = structuredClone(loss.source);
-      const operation = boundary === 'deployment' ? source.deployments[0]!.operations[0]! : source.deploymentGroups[0]!.operation;
+      const operation = boundary === 'deployment' ? source.deployments[0]!.operations[0]! : singleWireOperation(source.deploymentGroups[0]!);
       operation.reviewedDegradationApprovals!.find((entry) => entry.action === 'forward_unhonoured')!.reportCarrierId = 'uninstalled-carrier';
       assert.throws(() => new CompiledGroupEngine(source, { ...loss.setup, validator: { validate: () => source } }, enginePorts()), CompiledGroupError);
     }
@@ -1565,8 +1620,8 @@ describe('homogeneous classified Chat control admission', () => {
     const strict = { defaultMode: 'strict' as const, requestModes: ['strict' as const], degradationDecisions: [] };
     source.deployments[1]!.operations[0]!.fidelityAdmission = strict;
     delete source.deployments[1]!.operations[0]!.reviewedDegradationApprovals;
-    source.deploymentGroups[0]!.operation.fidelityAdmission = strict;
-    delete source.deploymentGroups[0]!.operation.reviewedDegradationApprovals;
+    singleWireOperation(source.deploymentGroups[0]!).fidelityAdmission = strict;
+    delete singleWireOperation(source.deploymentGroups[0]!).reviewedDegradationApprovals;
     const sealed = seal('compiled-provider-configuration.v1', source);
     // The compiler would give this Group its best-effort member's union; a
     // Group stored narrower than that is not derived from its members, and
@@ -1591,8 +1646,8 @@ describe('homogeneous classified Chat control admission', () => {
       const sealed = seal('compiled-provider-configuration.v1', source);
       // The strict member no longer narrows the Group: it keeps the
       // best-effort member's decisions and default.
-      assert.deepEqual(sealed.deploymentGroups[0]!.operation.fidelityAdmission, probe.source.deploymentGroups[0]!.operation.fidelityAdmission);
-      assert.equal(sealed.deploymentGroups[0]!.operation.fidelityAdmission.defaultMode, 'best_effort');
+      assert.deepEqual(singleWireOperation(sealed.deploymentGroups[0]!).fidelityAdmission, singleWireOperation(probe.source.deploymentGroups[0]!).fidelityAdmission);
+      assert.equal(singleWireOperation(sealed.deploymentGroups[0]!).fidelityAdmission.defaultMode, 'best_effort');
       assert.doesNotThrow(() => validateCompiledProviderConfiguration(sealed));
       return { probe, engine: new CompiledGroupEngine(sealed, probe.setup, enginePorts()), lenient, strict };
     };
@@ -1622,7 +1677,7 @@ describe('homogeneous classified Chat control admission', () => {
     const group = probe.source.deploymentGroups[0]!;
     const lossyId = group.deploymentIds.find((id) => !id.startsWith('fixture-member-'))!;
     assert.equal(group.deploymentIds[0], lossyId, 'the lossy member comes first');
-    assert.ok(!group.operation.fidelityAdmission.degradationDecisions.some((decision) => decision.degradationId === 'fixture-loss-2'), 'the Group does not carry the loss');
+    assert.ok(!singleWireOperation(group).fidelityAdmission.degradationDecisions.some((decision) => decision.degradationId === 'fixture-loss-2'), 'the Group does not carry the loss');
     for (const fidelity of ['strict', 'best_effort'] as const) {
       const before = probe.attempted.length;
       const served = await probe.engine.respond(probe.address, { ...REQUEST, ...requests[2], fidelity }, executionContext());
@@ -1682,6 +1737,45 @@ describe('homogeneous classified Chat control admission', () => {
     assert.equal(probe.attempted.length, 2);
     assert.deepEqual(probe.source.deploymentGroups[0]!.deploymentIds, ['fixture-member-2', 'fixture-member-1', 'synthetic-one-test-deployment']);
     assert.deepEqual(probe.attempted, ['fixture-member-2', 'fixture-member-1']);
+  });
+  it('reports every setting a member refuses in one refusal, so following its advice for parallel_tool_calls: false meets no second refusal', async () => {
+    const strict = { fidelity: 'strict' as const };
+    const cases = [
+      // A refused control beside a reasoning effort the model does not take.
+      { states: ['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT'] as const, control: requests[2]!, path: '$.parallelToolCalls', rest: { reasoning: { effort: 'high' as const } }, also: /reasoning effort \(\$\.reasoning\.effort\) is not supported by this model; omit it/ },
+      // Another refused control beside a reasoning control the model does not take.
+      { states: ['EXACT', 'EXACT', 'EXACT', 'UNPROVEN', 'EXACT'] as const, control: requests[3]!, path: '$.text.format.type', rest: { reasoning: { summary: 'auto' as const } }, also: /\$\.reasoning\.summary is not supported by this model; omit it/ },
+    ];
+    for (const { states, control, path, rest, also } of cases) {
+      for (const approved of [false, true]) {
+        const probe = fixture(states, approved);
+        const request: CanonicalResponseRequest = { ...REQUEST, ...control, ...rest, ...strict };
+        const refusals = [
+          await probe.engine.respond(probe.address, request, executionContext()).then(() => undefined, (error: unknown) => error),
+          await (async () => { for await (const _packet of probe.engine.stream(probe.address, request, executionContext())) { /* drain */ } })().then(() => undefined, (error: unknown) => error),
+          await probe.engine.countTokens(probe.address, request, executionContext()).then(() => undefined, (error: unknown) => error),
+        ];
+        for (const refused of refusals) {
+          assert.ok(refused instanceof FidelityError && refused.issues.some((issue) => issue.path === path), `${path}: ${String(refused)}`);
+          const message = publicErrorFor(refused).message ?? '';
+          assert.ok(message.includes(path), message);
+          assert.match(message, also, 'the rest of the request\'s refusal is named too');
+          assert.equal(message.match(new RegExp(also.source, 'gu'))?.length, 1, `each remedy once: ${message}`);
+        }
+        // Each refusal alone names only its own setting.
+        const { reasoning: _reasoning, ...controlOnly } = request;
+        const alone = await probe.engine.respond(probe.address, controlOnly, executionContext()).then(() => undefined, (error: unknown) => error);
+        assert.doesNotMatch(publicErrorFor(alone).message ?? '', /reasoning/u);
+        const withoutControl = { ...REQUEST, ...rest, ...strict };
+        await assert.rejects(probe.engine.respond(probe.address, withoutControl, executionContext()), (error: unknown) => also.test(publicErrorFor(error).message ?? ''));
+        assert.equal(probe.counts.calls, 0, 'no refusal reaches a provider');
+      }
+    }
+    // A strict refusal best effort would serve keeps naming best effort beside the rest.
+    const reviewed = fixture(['EXACT', 'EXACT', 'LOSS_REQUIRED', 'EXACT', 'EXACT'], true);
+    const named = await reviewed.engine.respond(reviewed.address, { ...REQUEST, ...requests[2], reasoning: { effort: 'high' }, ...strict }, executionContext()).then(() => undefined, (error: unknown) => error);
+    assert.ok(named instanceof CompiledFidelityRefusal && named.publicReason === 'parallel-tool-calls-false-requires-best-effort');
+    assert.match(publicErrorFor(named).message ?? '', /x-tokedex-fidelity-policy: best_effort.*or omit it; reasoning effort/u);
   });
   it('answers with the keyed member\'s refusal, not an unavailable model, when only members without keys would admit the request', async () => {
     // The base deployment can honour disabled parallel tool use only with a
@@ -1825,7 +1919,8 @@ function withSecondAccountMember(source: CompiledProviderConfiguration, groupIds
     const original = source.deployments.find((deployment) => deployment.deploymentId === group.deploymentIds[0])!;
     const copy = copies.get(original.deploymentId) ?? { ...original, ...vary(original), deploymentId: `${original.deploymentId}${SECOND_ACCOUNT_SUFFIX}` };
     copies.set(original.deploymentId, copy);
-    return { ...group, routingStrategy: ordered, deploymentIds: [original.deploymentId, copy.deploymentId], totalNativeAttemptCeiling: 2,
+    const deploymentIds = [original.deploymentId, copy.deploymentId];
+    return { ...group, routingStrategy: ordered, deploymentIds, totalNativeAttemptCeiling: 2,
       routing: { ...group.routing, maxTotalNativeAttempts: 2 } };
   });
   return reseal(source, groups, [...source.deployments, ...copies.values()], source.projectionContracts, strategies);
@@ -1837,9 +1932,9 @@ function withFallbackCopy(source: CompiledProviderConfiguration, groupId: string
   const reviewedRoot = source.deploymentGroups.find((group) => group.groupId === groupId)!;
   // The one-member fallback serves everything the Group selects, so it copies a member that does; that member
   // leads the root, so the walk reaches the original before its copy.
-  const selected = reviewedRoot.operation.effectiveBehaviorBindings.map((binding) => binding.behaviorContractId);
+  const selected = singleWireOperation(reviewedRoot).effectiveBehaviorBindings.map((binding) => binding.behaviorContractId);
   const coversGroup = (deploymentId: string) => source.deployments.find((deployment) => deployment.deploymentId === deploymentId)!.operations
-    .some((operation) => operation.operationId === reviewedRoot.operation.operationId
+    .some((operation) => operation.operationId === singleWireOperation(reviewedRoot).operationId
       && selected.every((id) => operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === id)));
   const copied = reviewedRoot.deploymentIds.find(coversGroup) ?? reviewedRoot.deploymentIds[0]!;
   const deploymentIds = [copied, ...reviewedRoot.deploymentIds.filter((id) => id !== copied)];
@@ -2094,7 +2189,7 @@ describe('compiled member behavior admission', () => {
     return validateCompiledProviderConfiguration(sealArtifact('compiled-provider-configuration.v1', {
       ...body, deploymentGroups: body.deploymentGroups.map((group) => ({ ...group,
         capabilities: group.capabilities.filter((capability) => capability !== 'input.image'),
-        operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== 'behavior.chat.image-input.v1') },
+        operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== 'behavior.chat.image-input.v1') }],
       })),
     }));
   }
@@ -2355,7 +2450,7 @@ function withInputMembers(source: CompiledProviderConfiguration, capable: readon
     deploymentGroups: source.deploymentGroups.map((group) => ({ ...group,
       capabilities: [...group.capabilities, ...(group.deploymentIds.some((id) => capable.includes(id)) ? [capabilityId] : [])].sort(),
       projectionContract: { ...group.projectionContract, behaviorCeiling: [...group.projectionContract.behaviorCeiling, binding] },
-      operation: { ...group.operation, effectiveBehaviorBindings: [...group.operation.effectiveBehaviorBindings, ...(group.deploymentIds.some((id) => capable.includes(id)) ? [binding] : [])].sort((a, b) => a.behaviorContractId.localeCompare(b.behaviorContractId)) },
+      operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: [...singleWireOperation(group).effectiveBehaviorBindings, ...(group.deploymentIds.some((id) => capable.includes(id)) ? [binding] : [])].sort((a, b) => a.behaviorContractId.localeCompare(b.behaviorContractId)) }],
     })),
     projectionContracts: source.projectionContracts.map((projection) => ({ ...projection, behaviorCeiling: [...projection.behaviorCeiling, binding] })),
   }));
@@ -2411,8 +2506,8 @@ describe('compiled image input admission', () => {
     assert.doesNotThrow(() => new CompiledGroupEngine(original, options(original), enginePorts()));
     const forged = structuredClone(original);
     const group = forged.deploymentGroups[0]!;
-    group.operation.effectiveBehaviorBindings.push({ behaviorContractId: 'behavior.chat.image-input.v1', parameterBindings: [] });
-    group.operation.effectiveBehaviorBindings.sort((a, b) => a.behaviorContractId.localeCompare(b.behaviorContractId));
+    singleWireOperation(group).effectiveBehaviorBindings.push({ behaviorContractId: 'behavior.chat.image-input.v1', parameterBindings: [] });
+    singleWireOperation(group).effectiveBehaviorBindings.sort((a, b) => a.behaviorContractId.localeCompare(b.behaviorContractId));
     group.capabilities = [...group.capabilities, 'input.image'].sort();
     assert.throws(() => new CompiledGroupEngine(forged, {
       ...options(original), validator: { validate: (input) => input as CompiledProviderConfiguration },
@@ -2662,7 +2757,7 @@ describe('compiled image input admission', () => {
       const plan = reseal(base, [
         { ...root, deploymentIds: ['B'], totalNativeAttemptCeiling: 1, routing: { ...root.routing, maxTotalNativeAttempts: 1, maxRequestNativeAttempts: 3, fallbackRules: [{ failureClassId: 'timeout', fallbackGroupIds: [fallback.groupId, 'capable-sibling'] }] } },
         fallback,
-        { ...fallback, operation: root.operation, capabilities: root.capabilities, groupId: 'capable-sibling', publicModelId: 'capable-sibling', deploymentIds: ['D'] },
+        { ...fallback, operations: root.operations, capabilities: root.capabilities, groupId: 'capable-sibling', publicModelId: 'capable-sibling', deploymentIds: ['D'] },
       ], [...base.deployments, { ...base.deployments[1]!, deploymentId: 'D' }]);
       const calls: string[] = [];
       const factories: string[] = [];
@@ -3174,7 +3269,7 @@ describe('CompiledGroupEngine', () => {
       const contracts = removed.map((entry) => `behavior.openai.responses.${entry.slice('tools.'.length)}.v1`);
       const narrowed = reseal(source, source.deploymentGroups.map((group) => group.clientDialectId !== address.clientDialectId || group.publicModelId !== address.publicModelId ? group : {
         ...group, capabilities: group.capabilities.filter((entry) => !(removed as readonly string[]).includes(entry)),
-        operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding) => !contracts.includes(binding.behaviorContractId)) },
+        operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => !contracts.includes(binding.behaviorContractId)) }],
       }));
       const engine = new CompiledGroupEngine(narrowed, {
         adapters: REGISTRIES.adapters,
@@ -3225,7 +3320,7 @@ describe('CompiledGroupEngine', () => {
     ] as const) {
       const narrowed = reseal(source, source.deploymentGroups.map((group) => group.clientDialectId !== address.clientDialectId || group.publicModelId !== address.publicModelId ? group : {
         ...group, capabilities: group.capabilities.filter((entry) => entry !== capability),
-        operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== contractId) },
+        operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== contractId) }],
       }));
       let credentials = 0;
       let dispatches = 0;
@@ -3366,7 +3461,7 @@ describe('CompiledGroupEngine', () => {
       group.clientDialectId !== address.clientDialectId || group.publicModelId !== address.publicModelId ? group : {
         ...group,
         capabilities: group.capabilities.filter((capability) => capability !== 'tools.namespaced-custom-roundtrip'),
-        operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== namespacedContractId) },
+        operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== namespacedContractId) }],
       }
     )));
     const rejectWithoutNamespaced = new CompiledGroupEngine(withoutNamespaced, trusted, {
@@ -3393,7 +3488,7 @@ describe('CompiledGroupEngine', () => {
       group.clientDialectId !== address.clientDialectId || group.publicModelId !== address.publicModelId ? group : {
         ...group,
         capabilities: group.capabilities.filter((capability) => capability !== 'conversation.explicit-cache-breakpoints'),
-        operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== cacheContractId) },
+        operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== cacheContractId) }],
       }
     )));
     const rejectWithoutCache = new CompiledGroupEngine(withoutCache, trusted, {
@@ -3411,7 +3506,7 @@ describe('CompiledGroupEngine', () => {
       group.clientDialectId !== address.clientDialectId || group.publicModelId !== address.publicModelId ? group : {
         ...group,
         capabilities: group.capabilities.filter((capability) => capability !== 'tools.custom-roundtrip' && capability !== 'tools.namespaced-custom-roundtrip'),
-        operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== customContractId && binding.behaviorContractId !== namespacedContractId) },
+        operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== customContractId && binding.behaviorContractId !== namespacedContractId) }],
       }
     )));
     const rejectWithoutCustom = new CompiledGroupEngine(withoutCustom, trusted, {
@@ -3666,7 +3761,7 @@ describe('CompiledGroupEngine', () => {
       (source as CompiledProviderConfiguration).deploymentGroups.map((group) => group.publicModelId !== address.publicModelId ? group : {
         ...group,
         capabilities: group.capabilities.filter((capability) => capability !== 'continuation.signed-tool-state'),
-        operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== signedToolContractId) },
+        operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== signedToolContractId) }],
       }),
       (source as CompiledProviderConfiguration).deployments.map((deployment) => deployment.modelId !== address.publicModelId ? deployment : {
         ...deployment,
@@ -4452,7 +4547,7 @@ describe('CompiledGroupEngine', () => {
       const addressed = source.deploymentGroups.find((group) => group.clientDialectId === ADDRESS.clientDialectId && group.publicModelId === ADDRESS.publicModelId)!;
       assert.deepEqual(issued.publicModelGroup.split('\0'), [
         'compiled', source.revision, ADDRESS.tenantId, ADDRESS.clientDialectId, addressed.groupId,
-        addressed.operation.continuationDomainId, addressed.operation.continuationPolicyId,
+        singleWireOperation(addressed).continuationDomainId, addressed.continuationPolicyId,
       ]);
       let address: typeof ADDRESS | { readonly tenantId: string; readonly clientDialectId: string; readonly publicModelId: string } = ADDRESS;
       let ownerKey = executionContext().ownerKey;
@@ -4747,12 +4842,12 @@ describe('CompiledGroupEngine', () => {
       }],
       deploymentGroups: source.deploymentGroups.map((group) => ({
         ...group,
-        operation: {
-          ...group.operation,
-          effectiveBehaviorBindings: [...group.operation.effectiveBehaviorBindings, {
+        operations: [{
+          ...singleWireOperation(group),
+          effectiveBehaviorBindings: [...singleWireOperation(group).effectiveBehaviorBindings, {
             behaviorContractId: 'behavior.synthetic.unadmitted.v1', parameterBindings: [],
           }],
-        },
+        }],
       })),
     } as CompiledProviderConfiguration;
     assert.throws(() => CompiledGroupConfiguration.compile(unsupported, {
@@ -4800,12 +4895,12 @@ describe('CompiledGroupEngine', () => {
       }],
       deploymentGroups: source.deploymentGroups.map((group) => ({
         ...group,
-        operation: {
-          ...group.operation,
-          effectiveBehaviorBindings: [...group.operation.effectiveBehaviorBindings, {
+        operations: [{
+          ...singleWireOperation(group),
+          effectiveBehaviorBindings: [...singleWireOperation(group).effectiveBehaviorBindings, {
             behaviorContractId, parameterBindings: [{ parameterId, parameterDomainId }],
           }],
-        },
+        }],
       })),
     } as CompiledProviderConfiguration;
     assert.throws(() => CompiledGroupConfiguration.compile(unsupported, {
@@ -4832,10 +4927,10 @@ describe('CompiledGroupEngine', () => {
         domain: { kind: 'enum' as const, values: ['null'] },
       }],
       deploymentGroups: source.deploymentGroups.map((group) => ({
-        ...group, operation: { ...group.operation, effectiveBehaviorBindings: [...group.operation.effectiveBehaviorBindings, {
+        ...group, operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: [...singleWireOperation(group).effectiveBehaviorBindings, {
           behaviorContractId: CHAT_REASONING_OUTPUT.behaviorContractId,
           parameterBindings: [{ parameterId, parameterDomainId }],
-        }] },
+        }] }],
       })),
     } as CompiledProviderConfiguration;
     const compile = () => CompiledGroupConfiguration.compile(observed, {
@@ -4861,7 +4956,7 @@ describe('CompiledGroupEngine', () => {
       ...source,
       deploymentGroups: source.deploymentGroups.map((group) => ({
         ...group,
-        operation: { ...group.operation, effectiveBehaviorBindings: [] },
+        operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: [] }],
       })),
     } as CompiledProviderConfiguration;
     let factories = 0;
@@ -5495,6 +5590,32 @@ describe('CompiledGroupEngine', () => {
       }
     });
 
+    it("classifies a member's pre-commit stream error by that member's own wire", async () => {
+      // The same rate_limit_error code is a documented rate limit only on Messages.
+      sliceDialects.set('A', 'openai.chat-completions').set('B', 'anthropic.messages');
+      try {
+        const calls: string[] = [];
+        const engine = routedEngine(routedGroups(ORDERED), (id) => defineProvider({
+          name: 'synthetic-provider', capabilities: [] as const,
+          async chat(): Promise<ChatResponse> { throw new Error('unused'); },
+          async *streamEvents() {
+            calls.push(id);
+            yield { responseIndex: 0, inputIndex: 0, candidateIndex: 0, event: { type: 'error' as const, sequenceNumber: 0, responseId: `resp_${id}`, error: { code: 'rate_limit_error', message: 'provider response failed' } } };
+          },
+        }), createHealthTracker());
+        let failure: unknown;
+        try {
+          for await (const _event of engine.stream(ADDRESS, { ...REQUEST, stream: true }, executionContext())) assert.fail('unexpected public output');
+        } catch (error) { failure = error; }
+        const data = extractRouterErrorData(failure);
+        const last = data?.kind === 'AllRoutesFailed' ? data.attempts.at(-1)?.error : data;
+        assert.deepEqual(last?.kind === 'Provider' ? [last.subkind, last.statusCode] : last, ['RateLimit', 429]);
+        assert.deepEqual(calls, ['A', 'B']);
+      } finally {
+        sliceDialects.clear();
+      }
+    });
+
     it('answers with the credential fault when every member refuses the key', async () => {
       for (const stream of [false, true]) {
         const calls: string[] = [];
@@ -5713,7 +5834,7 @@ describe('compiled cross-dialect degradation admission', () => {
 
   it('compiles a reviewed client-dialect degradation into the Group admission', () => {
     const { source } = bestEffortCompiled();
-    const admission = source.deploymentGroups[0]!.operation.fidelityAdmission;
+    const admission = singleWireOperation(source.deploymentGroups[0]!).fidelityAdmission;
     assert.deepEqual([...admission.requestModes].sort(), ['best_effort', 'strict']);
     assert.equal(admission.defaultMode, 'best_effort');
     assert.deepEqual(admission.degradationDecisions.map((entry) => entry.degradationId), [DEGRADATION.degradationId]);
@@ -5734,7 +5855,7 @@ describe('compiled cross-dialect degradation admission', () => {
     const member = source.deployments[0]!;
     const group = source.deploymentGroups[0]!;
     member.operations[0]!.fidelityAdmission = { defaultMode: 'strict', requestModes: ['strict'], degradationDecisions: [] };
-    group.operation.fidelityAdmission = { defaultMode: 'strict', requestModes: ['strict'], degradationDecisions: [] };
+    singleWireOperation(group).fidelityAdmission = { defaultMode: 'strict', requestModes: ['strict'], degradationDecisions: [] };
     const sibling = { ...structuredClone(member), deploymentId: 'unapproved-static-sibling' };
     delete sibling.operations[0]!.reviewedDegradationApprovals;
     source.deployments.push(sibling);
@@ -5748,7 +5869,7 @@ describe('compiled cross-dialect degradation admission', () => {
     delete member.operations[0]!.reviewedDegradationApprovals;
     assert.throws(() => new CompiledGroupEngine(source, bypass, enginePorts()), /admits fidelity no member admits/);
     assert.equal(factories, 0);
-    delete group.operation.reviewedDegradationApprovals;
+    delete singleWireOperation(group).reviewedDegradationApprovals;
     assert.doesNotThrow(() => new CompiledGroupEngine(source, bypass, enginePorts()));
     assert.equal(factories, 0);
   });
@@ -5801,7 +5922,7 @@ describe('compiled cross-dialect degradation admission', () => {
 
   it('rejects promotion of only a strict-default Group even with a bypassed loader', () => {
     const { source, adapters } = bestEffortCompiled('strict');
-    source.deploymentGroups[0]!.operation.fidelityAdmission.defaultMode = 'best_effort';
+    singleWireOperation(source.deploymentGroups[0]!).fidelityAdmission.defaultMode = 'best_effort';
     const { contentDigest: _digest, revision: _revision, ...unsealed } = source;
     const forged = sealArtifact('compiled-provider-configuration.v1', unsealed);
     assert.throws(() => validateCompiledProviderConfiguration(forged));
@@ -5813,7 +5934,7 @@ describe('compiled cross-dialect degradation admission', () => {
     assert.equal(factories, 0);
 
     const narrowing = bestEffortCompiled();
-    narrowing.source.deploymentGroups[0]!.operation.fidelityAdmission.defaultMode = 'strict';
+    singleWireOperation(narrowing.source.deploymentGroups[0]!).fidelityAdmission.defaultMode = 'strict';
     const narrowingOptions = options(narrowing.source, () => { factories++; throw new Error('factory must not run'); }, narrowing.adapters);
     assert.doesNotThrow(() => new CompiledGroupEngine(narrowing.source, {
       ...narrowingOptions, validator: { validate: () => narrowing.source },
@@ -5841,7 +5962,7 @@ describe('compiled cross-dialect degradation admission', () => {
     deploymentAdmission.requestModes = ['strict'];
     assert.throws(() => new CompiledGroupEngine(source, { ...base, validator: { validate: () => source } }, enginePorts()), CompiledGroupError);
     deploymentAdmission.requestModes = ['strict', 'best_effort'];
-    source.deploymentGroups[0]!.operation.fidelityAdmission.requestModes = ['strict'];
+    singleWireOperation(source.deploymentGroups[0]!).fidelityAdmission.requestModes = ['strict'];
     assert.throws(() => new CompiledGroupEngine(source, { ...base, validator: { validate: () => source } }, enginePorts()), CompiledGroupError);
   });
 
@@ -5856,10 +5977,10 @@ describe('compiled cross-dialect degradation admission', () => {
       strictOnly.tenantId,
       {
         ...strictOnly.group,
-        operation: {
-          ...strictOnly.group.operation,
+        operations: [{
+          ...singleWireOperation(strictOnly.group),
           fidelityAdmission: { defaultMode: 'best_effort', requestModes: ['best_effort'], degradationDecisions: [] },
-        },
+        }],
       },
       strictOnly.deploymentIds,
     );
@@ -6568,7 +6689,7 @@ describe('compiled explicit native fallback admission', () => {
     const narrowed = reseal(source, source.deploymentGroups.map((group) => group.clientDialectId !== address.clientDialectId || group.publicModelId !== 'fixture/fixture-anthropic-fallback-target' ? group : {
       ...group,
       capabilities: group.capabilities.filter((entry) => entry !== capability),
-      operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((entry) => entry.behaviorContractId !== contractId) },
+      operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter((entry) => entry.behaviorContractId !== contractId) }],
     }));
     for (const stream of [false, true]) for (const fidelity of ['strict', 'best_effort'] as const) {
       for (const kind of ['direct', 'fallback', 'control'] as const) {
@@ -6635,14 +6756,14 @@ describe('compiled explicit native fallback admission', () => {
     const source = fallbackConfiguration(true);
     const targetAddress = { ...address, publicModelId: 'fixture/fixture-anthropic-fallback-target' };
     const target = source.deploymentGroups.find((group) => group.clientDialectId === address.clientDialectId && group.publicModelId === targetAddress.publicModelId)!;
-    const effort = target.operation.effectiveBehaviorBindings.flatMap((binding) => binding.parameterBindings)
+    const effort = singleWireOperation(target).effectiveBehaviorBindings.flatMap((binding) => binding.parameterBindings)
       .find((parameter) => parameter.parameterId === 'reasoning.effort')!;
     const narrow = { parameterDomainId: 'domain.fixture.native-output-effort.v1', parameterId: 'reasoning.effort',
       bindingScope: { kind: 'unscoped' as const }, domain: { kind: 'enum' as const, values: ['none', 'low'] } };
     const deploymentGroups = source.deploymentGroups.map((group) => group.groupId !== target.groupId ? group : { ...group,
-      operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.map((binding) => ({ ...binding,
+      operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.map((binding) => ({ ...binding,
         parameterBindings: binding.parameterBindings.map((parameter) => parameter.parameterId === 'reasoning.effort' ? { ...parameter, parameterDomainId: narrow.parameterDomainId } : parameter),
-      })) } });
+      })) }] });
     const { configuration: narrowed, behaviors } = declaredFixture({ ...source, deploymentGroups, parameterDomainDefinitions: [...source.parameterDomainDefinitions, narrow] }, (_catalogue, registry) => {
       const wide = registry.parameterDomains.find((domain) => domain.parameterDomainId === effort.parameterDomainId)!;
       wide.domain = { kind: 'enum', values: ['none', 'low', 'high'] };
@@ -7144,7 +7265,7 @@ describe('compiled explicit native fallback admission', () => {
     const source = fallbackConfiguration(true);
     const without = reseal(source, source.deploymentGroups.map((group) => ({ ...group,
       capabilities: group.capabilities.filter((capability) => capability !== 'routing.provider-managed-fallback.default'),
-      operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== FALLBACK_DEFAULT_ID) } })));
+      operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== FALLBACK_DEFAULT_ID) }] })));
     const revoked = harness(without);
     await assert.rejects(revoked.engine.respond(address, native(null), { ...context, requiredServingReceipt: receipt }), (error: unknown) => error instanceof CompiledGroupError && error.kind === 'NotFound');
     // Isolate current policy from the independent stale-authority stamp check.
@@ -7271,7 +7392,7 @@ describe('compiled explicit native fallback admission', () => {
     const source = fallbackConfiguration(true);
     const without = reseal(source, source.deploymentGroups.map((group) => ({ ...group,
       capabilities: group.capabilities.filter((capability) => !capability.startsWith('routing.provider-managed-fallback.')),
-      operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== FALLBACK_NAMED_ID && binding.behaviorContractId !== FALLBACK_DEFAULT_ID) } })));
+      operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== FALLBACK_NAMED_ID && binding.behaviorContractId !== FALLBACK_DEFAULT_ID) }] })));
     for (const fallback of ['default', [{ model: 'fixture-anthropic-fallback-target' }]]) for (const stream of [false, true]) {
       const f = harness(without);
       await assert.rejects(async () => {
@@ -8161,7 +8282,7 @@ describe('compiled explicit native fallback admission', () => {
       effectiveBehaviorBindings: operation.effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== FALLBACK_NAMED_ID) })) };
     const additional = { ...root, groupId: 'fixture-unqualified-group', publicModelId: 'fixture/unqualified', deploymentIds: [other.deploymentId], discovery: { listed: false },
       capabilities: root.capabilities.filter((capability) => capability !== 'routing.provider-managed-fallback.named'),
-      operation: { ...root.operation, effectiveBehaviorBindings: root.operation.effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== FALLBACK_NAMED_ID) } };
+      operations: [{ ...singleWireOperation(root), effectiveBehaviorBindings: singleWireOperation(root).effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== FALLBACK_NAMED_ID) }] };
     // A member without the named fallback may join: the Group keeps it, and
     // a request delegating it skips that member.
     assert.doesNotThrow(() => reseal(source, source.deploymentGroups.map((group) => group === root ? { ...group, deploymentIds: [...group.deploymentIds, other.deploymentId] } : group), [...source.deployments, other]));
@@ -8185,15 +8306,15 @@ describe('compiled explicit native fallback admission', () => {
     const source = candidateConfiguration([address.publicModelId, 'fixture/fixture-anthropic-manual-budget']);
     // A second test-owned eligible primary isolates local finalization from
     // provider failure routing; the catalogue does not grant this manual-budget edge.
-    const named = source.deploymentGroups.find((group) => group.groupId === FALLBACK_GROUP_ID)!.operation.effectiveBehaviorBindings.find((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID)!;
+    const named = singleWireOperation(source.deploymentGroups.find((group) => group.groupId === FALLBACK_GROUP_ID)!).effectiveBehaviorBindings.find((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID)!;
     const fixtures = source.deployments.filter((deployment) => deployment.modelId === fallbackModelId('fixture/fixture-anthropic-manual-budget')).map((reviewed) => ({ reviewed,
       deployment: { ...reviewed, operations: reviewed.operations.map((operation) => ({ ...operation,
         effectiveBehaviorBindings: [...operation.effectiveBehaviorBindings, named].sort((a, b) => a.behaviorContractId.localeCompare(b.behaviorContractId)) })) } }));
     const withSharedCapability = { ...source, modelGroups: source.modelGroups!.map((group) => ({ ...group,
       clientDialects: group.clientDialects.map((dialect) => ({ ...dialect, capabilities: [...dialect.capabilities, 'routing.provider-managed-fallback.named'].sort() })) })) };
     const fixtureGroups = source.deploymentGroups.map((group) => group.clientDialectId === address.clientDialectId && group.canonicalModelId === fallbackModelId('fixture/fixture-anthropic-manual-budget')
-      ? { ...group, capabilities: [...group.capabilities, 'routing.provider-managed-fallback.named'].sort(), operation: { ...group.operation,
-          effectiveBehaviorBindings: [...group.operation.effectiveBehaviorBindings, named].sort((a, b) => a.behaviorContractId.localeCompare(b.behaviorContractId)) } } : group);
+      ? { ...group, capabilities: [...group.capabilities, 'routing.provider-managed-fallback.named'].sort(), operations: [{ ...singleWireOperation(group),
+          effectiveBehaviorBindings: [...singleWireOperation(group).effectiveBehaviorBindings, named].sort((a, b) => a.behaviorContractId.localeCompare(b.behaviorContractId)) }] } : group);
     const fixtureDeployments = source.deployments.map((deployment) => fixtures.find((fixture) => fixture.reviewed === deployment)?.deployment ?? deployment);
     const { configuration } = declaredFixture({ ...withSharedCapability, deploymentGroups: fixtureGroups, deployments: fixtureDeployments }, (catalogue) => {
       const endpoint = catalogue.endpoints.find((entry) => entry.upstreamModelId === 'fixture-anthropic-manual-budget')!;
@@ -8696,7 +8817,7 @@ describe('provider-managed fallback Group authority', () => {
       group.deploymentIds.reverse();
       const compiled = compileFallbackFixture(input);
       const compiledGroup = compiled.deploymentGroups.find((candidate) => candidate.groupId === FALLBACK_GROUP_ID)!;
-      assert.ok(compiledGroup.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID), 'the Group keeps the named fallback');
+      assert.ok(singleWireOperation(compiledGroup).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID), 'the Group keeps the named fallback');
       const offering = compiled.deployments.find((deployment) => deployment.deploymentId === compiledGroup.deploymentIds.find((id) => id !== without.deploymentId))!;
       const seen: string[] = [];
       const stop = new Error('fixture provider reached');
@@ -8802,7 +8923,7 @@ describe('provider-managed fallback Group authority', () => {
     assert.ok(policy.mode === 'best_effort');
     policy.operationApprovals.find((entry) => entry.clientDialectId === group.clientDialectId)!.reportCarrierId = 'fixture-alternate-report';
     const compiled = compileFallbackFixture(input);
-    const approvals = compiled.deploymentGroups[0]!.operation.reviewedDegradationApprovals ?? [];
+    const approvals = singleWireOperation(compiled.deploymentGroups[0]!).reviewedDegradationApprovals ?? [];
     const carriers = (degradationId: string) => approvals.filter((decision) => decision.degradationId === degradationId).map((decision) => decision.reportCarrierId);
     assert.ok(approvals.some((decision) => carriers(decision.degradationId).length === 2), 'one degradation approved through two carriers');
     assert.doesNotThrow(() => validateCompiledProviderConfiguration(compiled));
@@ -9015,9 +9136,9 @@ describe('provider-managed fallback Group authority', () => {
       && [address.publicModelId, 'fixture/fixture-anthropic-fallback-target'].includes(group.publicModelId)).map((group) => group.groupId) });
     const targetGroup = source.deploymentGroups.find((group) => group.clientDialectId === address.clientDialectId && group.publicModelId === 'fixture/fixture-anthropic-fallback-target')!;
     const target = source.deployments.find((deployment) => deployment.deploymentId === targetGroup.deploymentIds[0])!;
-    const decision = { ...compiled.deploymentGroups.flatMap((group) => group.operation.fidelityAdmission.degradationDecisions)
+    const decision = { ...compiled.deploymentGroups.flatMap((group) => singleWireOperation(group).fidelityAdmission.degradationDecisions)
       .find((entry) => entry.when.canonicalPath === '$.reasoning.effort' && entry.action === 'provider_default')!, clientDialectId: address.clientDialectId };
-    const admission: CompiledProviderConfiguration['deploymentGroups'][number]['operation']['fidelityAdmission'] = { defaultMode: 'best_effort', requestModes: ['strict', 'best_effort'], degradationDecisions: [decision] };
+    const admission: CompiledProviderConfiguration['deploymentGroups'][number]['operations'][number]['fidelityAdmission'] = { defaultMode: 'best_effort', requestModes: ['strict', 'best_effort'], degradationDecisions: [decision] };
     const { clientDialectId: _dialect, reportCarrierId: _carrier, ...rule } = decision;
     for (const manifest of input.adapterRegistry.manifests) for (const operation of manifest.operations) {
       if (operation.operationId !== decision.operationId) continue;
@@ -9040,7 +9161,7 @@ describe('provider-managed fallback Group authority', () => {
       })),
       deploymentGroups: source.deploymentGroups.map((group) => ({ ...group,
         ...(group === targetGroup ? { deploymentIds: [...group.deploymentIds, peer.deploymentId] } : {}),
-        operation: { ...group.operation, reviewedDegradationApprovals: [decision], fidelityAdmission: group === targetGroup ? admission : { ...admission, degradationDecisions: [] } },
+        operations: [{ ...singleWireOperation(group), reviewedDegradationApprovals: [decision], fidelityAdmission: group === targetGroup ? admission : { ...admission, degradationDecisions: [] } }],
         projectionContract: { ...group.projectionContract, fidelityCeiling: { ...group.projectionContract.fidelityCeiling,
           allowedRequestModes: admission.requestModes, allowedDegradationIds: [...group.projectionContract.fidelityCeiling.allowedDegradationIds, decision.degradationId],
           reportCarriers: [...group.projectionContract.fidelityCeiling.reportCarriers, { clientDialectId: address.clientDialectId, reportCarrierId: decision.reportCarrierId, contractVersion: 'degradation-report.v1' as const }],
@@ -9103,7 +9224,7 @@ describe('provider-managed fallback Group authority', () => {
     for (const kind of ['altered', 'unregistered']) {
       const forged = structuredClone(original);
       const group = forged.deploymentGroups.find((candidate) => candidate.groupId === FALLBACK_GROUP_ID)!;
-      const parameter = group.operation.effectiveBehaviorBindings.find((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID)!.parameterBindings[0]!;
+      const parameter = singleWireOperation(group).effectiveBehaviorBindings.find((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID)!.parameterBindings[0]!;
       const domain = forged.parameterDomainDefinitions.find((candidate) => candidate.parameterDomainId === parameter.parameterDomainId)!;
       if (kind === 'altered') domain.domain = { kind: 'enum', values: ['fixture-forged-target'] };
       else { parameter.parameterDomainId = 'domain.fixture.forged-targets.v1'; forged.parameterDomainDefinitions.push({ ...domain, parameterDomainId: parameter.parameterDomainId }); }
@@ -9127,7 +9248,7 @@ describe('provider-managed fallback Group authority', () => {
     }
     for (const manifest of input.adapterRegistry.manifests) for (const operation of manifest.operations) addParameter(operation.behaviorCeiling);
     for (const deployment of forged.deployments) for (const operation of deployment.operations) addParameter(operation.effectiveBehaviorBindings);
-    for (const group of forged.deploymentGroups) addParameter(group.operation.effectiveBehaviorBindings);
+    for (const group of forged.deploymentGroups) addParameter(singleWireOperation(group).effectiveBehaviorBindings);
     for (const projection of forged.projectionContracts) addParameter(projection.behaviorCeiling);
     for (const declaration of input.behaviorContractRegistry.upstreamCapabilities) for (const route of declaration.routes) addParameter(route.behaviorBindings);
     input.behaviorContractRegistry.parameterDomains.find((domain) => domain.parameterDomainId === FALLBACK_CEILING_DOMAIN)!.bindingScope = { kind: 'unscoped' };
@@ -9141,7 +9262,7 @@ describe('provider-managed fallback Group authority', () => {
     const source = compileFallbackFixture(input);
     const forged = structuredClone(source);
     const group = forged.deploymentGroups.find((candidate) => candidate.groupId === FALLBACK_GROUP_ID)!;
-    assert.ok(group.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID));
+    assert.ok(singleWireOperation(group).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID));
     for (const deployment of forged.deployments) if (group.deploymentIds.includes(deployment.deploymentId)) {
       for (const operation of deployment.operations) operation.effectiveBehaviorBindings = operation.effectiveBehaviorBindings.filter((binding) => binding.behaviorContractId !== FALLBACK_NAMED_ID);
     }
@@ -9195,7 +9316,7 @@ describe('provider-managed fallback Group authority', () => {
     assert.deepEqual(honest.providerManagedFallback?.targetModelIds, ['fixture/fixture-anthropic-fallback-target', 'fixture/fixture-anthropic-adaptive'].map(fallbackModelId).sort());
     const forged = structuredClone(source);
     const peer = forged.deployments.find((candidate) => candidate.deploymentId === group.deploymentIds[1])!;
-    peer.operations.find((operation) => operation.operationId === group.operation.operationId)!.effectiveBehaviorBindings.find((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID)!.parameterBindings[0]!.parameterDomainId = FALLBACK_ENDPOINT_DOMAIN;
+    peer.operations.find((operation) => operation.operationId === singleWireOperation(group).operationId)!.effectiveBehaviorBindings.find((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID)!.parameterBindings[0]!.parameterDomainId = FALLBACK_ENDPOINT_DOMAIN;
     const { revision: _revision, contentDigest: _contentDigest, ...body } = forged;
     assert.throws(() => fixtureEngine(input, sealArtifact('compiled-provider-configuration.v1', body), false), /does not own.*domain/);
   });
@@ -9246,7 +9367,7 @@ describe('provider file references in a Group', () => {
     const group = source.deploymentGroups.find((candidate) => candidate.publicModelId.startsWith('aa/') && candidate.clientDialectId === clientDialectId && candidate.deploymentIds.length === 1
       && candidate.deploymentIds.every((id) => {
         const deployment = source.deployments.find((entry) => entry.deploymentId === id)!;
-        return served(deployment.providerId) && deployment.operations.some((operation) => operation.operationId === candidate.operation.operationId && operation.providerDialectId === providerDialectId);
+        return served(deployment.providerId) && deployment.operations.some((operation) => operation.operationId === singleWireOperation(candidate).operationId && operation.providerDialectId === providerDialectId);
       }))!;
     const deployment = source.deployments.find((entry) => entry.deploymentId === group.deploymentIds[0])!;
     return { groupId: group.groupId, owner: deployment.providerId, address: { tenantId: 'production', clientDialectId, publicModelId: group.publicModelId } as const };

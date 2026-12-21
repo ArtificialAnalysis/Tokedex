@@ -117,6 +117,7 @@ def accepts_disabled_thinking(deployment: Json) -> bool:
 def prepare_reasoning(
     request: Json,
     group: Json,
+    wire: Json,
     deployment: Json,
     definitions: Json,
     domains: Json,
@@ -148,7 +149,7 @@ def prepare_reasoning(
         refuse("budgetTokens", "simultaneous Google thinking level and token budget")
     ceiling = {
         binding["behaviorContractId"]: binding
-        for binding in group["operation"].get("effectiveBehaviorBindings", [])
+        for binding in wire.get("effectiveBehaviorBindings", [])
     }
     paired: list[Json] = []
     for binding in operation.get("effectiveBehaviorBindings", []):
@@ -204,7 +205,7 @@ def prepare_reasoning(
     if not reasoning:
         return []
     original = dict(reasoning)
-    decisions = group["operation"]["fidelityAdmission"].get("degradationDecisions", [])
+    decisions = wire["fidelityAdmission"].get("degradationDecisions", [])
     pinned = any(
         rule["degradationId"] in EFFORT_PINS
         for rule in operation["fidelityAdmission"].get("degradationDecisions", [])

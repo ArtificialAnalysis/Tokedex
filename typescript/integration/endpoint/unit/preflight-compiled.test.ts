@@ -55,12 +55,13 @@ test("compiled provider scopes union every enabled candidate across dialects and
     publicModelId: "aa/mixed",
     clientDialectId,
     deploymentIds,
-    operation: {
-      operationId: "chat.completions",
-      providerDialectId: clientDialectId,
-      clientDialectId: clientDialectId,
-      effectiveBehaviorBindings: [],
-    },
+    operations: [
+      {
+        operationId: "chat.completions",
+        providerDialectId: clientDialectId,
+        effectiveBehaviorBindings: [],
+      },
+    ],
   });
   const authority: CompiledAuthorityDocument = {
     deploymentGroups: [
@@ -650,12 +651,13 @@ test("an only-credential host whose members are ineligible on one dialect doesn'
     publicModelId: "fixture/model",
     clientDialectId,
     deploymentIds: [deploymentId],
-    operation: {
-      operationId,
-      clientDialectId,
-      providerDialectId: clientDialectId,
-      effectiveBehaviorBindings: [],
-    },
+    operations: [
+      {
+        operationId,
+        providerDialectId: clientDialectId,
+        effectiveBehaviorBindings: [],
+      },
+    ],
   });
   const authority = {
     deployments: [

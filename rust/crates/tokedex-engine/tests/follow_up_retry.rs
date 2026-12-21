@@ -115,7 +115,7 @@ impl ProviderFallback {
             .filter(|group| {
                 group["enabled"] == true
                     && group["clientDialectId"] == "anthropic.messages"
-                    && group["operation"]["providerDialectId"] == "anthropic.messages"
+                    && group["operations"][0]["providerDialectId"] == "anthropic.messages"
                     && !group["routingStrategy"]["followUpRetry"].is_null()
                     && group["deploymentIds"].as_array().unwrap().len() > 1
             })
@@ -126,7 +126,7 @@ impl ProviderFallback {
                     .unwrap()
                     .iter()
                     .filter(|operation| {
-                        operation["operationId"] == group["operation"]["operationId"]
+                        operation["operationId"] == group["operations"][0]["operationId"]
                     })
                     .flat_map(|operation| {
                         operation["effectiveBehaviorBindings"].as_array().unwrap()

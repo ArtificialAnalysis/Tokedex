@@ -14,6 +14,7 @@ use crate::error::{EngineError, GatewayError, GatewayErrorKind};
 use crate::routing::Target;
 use std::collections::BTreeSet;
 use std::sync::Arc;
+use tokedex_core::errors::RouterError;
 
 /// The request header that names the providers allowed to serve one request.
 pub const PROVIDER_PIN_HEADER: &str = "x-tokedex-provider";
@@ -51,7 +52,9 @@ pub struct ProviderNotServed {
     pub message: String,
     /// The providers the call named.
     pub requested: Vec<String>,
-    /// The providers that can serve this call: pin one of them, or drop the pin.
+    /// The providers that can serve this call as sent, each with a key here:
+    /// pin one of them, or drop the pin. Empty when none can; the message then
+    /// says what the providers that have keys refuse.
     pub providers: Vec<String>,
 }
 
@@ -229,16 +232,27 @@ fn refuse_unknown_ids<'a>(
     )))
 }
 
+/// What a pin refusal may recommend in place of the pin.
+struct PinAlternatives {
+    /// The providers that would serve the call as sent, each with a key here.
+    providers: Vec<String>,
+    /// When none would, the refusal a member with a key here answers the
+    /// call with: the setting to change.
+    refusal: Option<EngineError>,
+}
+
 /// Keep the members a pin allows, refusing when it leaves nothing ready to serve.
 ///
 /// `continuation` says a continuation already narrowed the members to the
-/// deployment it is bound to.
+/// deployment it is bound to. `alternatives` reads, from every member, what
+/// the refusal recommends.
 fn pinned_members<T>(
     members: Vec<T>,
     pin: &[String],
     continuation: bool,
     provider_of: impl Fn(&T) -> &str,
     ready: impl Fn(&T) -> bool,
+    alternatives: impl FnOnce(&[T]) -> PinAlternatives,
 ) -> Result<Vec<T>, EngineError> {
     let pinned = |member: &T| pin.iter().any(|id| id == provider_of(member));
     if continuation && !members.is_empty() && !members.iter().any(pinned) {
@@ -250,17 +264,18 @@ fn pinned_members<T>(
     }
     if !members.iter().any(|member| pinned(member) && ready(member)) {
         let named = members.iter().any(pinned);
-        return Err(not_served(
-            pin,
-            members
-                .iter()
-                .filter(|member| ready(member))
-                .map(|member| provider_of(member).to_owned()),
-            if named {
-                NotServedReason::NotReady
-            } else {
-                NotServedReason::NotServing
-            },
+        let PinAlternatives { providers, refusal } = alternatives(&members);
+        return Err(refused_as_sent(
+            not_served(
+                pin,
+                providers,
+                if named {
+                    NotServedReason::NotReady
+                } else {
+                    NotServedReason::NotServing
+                },
+            ),
+            refusal,
         ));
     }
     Ok(members
@@ -306,8 +321,22 @@ pub fn effective_provider_order(
         })
         .collect();
     let targets = order_targets(targets, order);
+    // Every member here is ready and admits the call.
     let targets = match pin {
-        Some(pin) => pin_members(targets, pin, continuation.is_some(), known, |_| true)?,
+        Some(pin) => pin_members(
+            targets,
+            pin,
+            continuation.is_some(),
+            known,
+            |_| true,
+            |targets| PinAlternatives {
+                providers: targets
+                    .iter()
+                    .map(|target| provider(target).to_owned())
+                    .collect(),
+                refusal: None,
+            },
+        )?,
         None => targets,
     };
     Ok(targets
@@ -384,6 +413,24 @@ pub(crate) fn not_served(
     })
 }
 
+/// A pin refusal that recommends no provider says what the providers with
+/// keys here refuse, so the caller changes that setting rather than trying
+/// another provider.
+fn refused_as_sent(error: EngineError, refusal: Option<EngineError>) -> EngineError {
+    match (error, refusal) {
+        (EngineError::ProviderNotServed(mut refused), Some(refusal))
+            if refused.providers.is_empty() =>
+        {
+            refused.message = format!(
+                "{} The providers configured here refuse it as sent: {refusal}",
+                refused.message
+            );
+            EngineError::ProviderNotServed(refused)
+        }
+        (error, _) => error,
+    }
+}
+
 fn provider(target: &Target) -> &str {
     target.deployment["providerId"].as_str().unwrap_or("")
 }
@@ -428,9 +475,10 @@ fn pin_members(
     continuation: bool,
     known: impl Fn(&str) -> bool,
     ready: impl Fn(&Target) -> bool,
+    alternatives: impl FnOnce(&[Target]) -> PinAlternatives,
 ) -> Result<Vec<Target>, EngineError> {
     refuse_unknown_ids(known, pin, PROVIDER_PIN_HEADER)?;
-    pinned_members(targets, pin, continuation, provider, ready)
+    pinned_members(targets, pin, continuation, provider, ready, alternatives)
 }
 
 impl CompiledEngine {
@@ -484,13 +532,16 @@ impl CompiledEngine {
     /// when it leaves nothing that can serve and naming the providers that could.
     ///
     /// `targets` are every target the request could reach, ready or not, after
-    /// any continuation narrowed them; `continuation` says one did.
+    /// any continuation narrowed them; `continuation` says one did. `admits` is
+    /// the member admission the walk applies to the request as sent: a refusal
+    /// recommends only a provider with a key here that admits it.
     pub(crate) fn pin_targets(
         &self,
         model: &str,
         targets: Vec<Target>,
         pin: Option<&[String]>,
         continuation: bool,
+        admits: impl Fn(&Target) -> Result<(), EngineError>,
     ) -> Result<Vec<Target>, EngineError> {
         let Some(pin) = pin else {
             return Ok(targets);
@@ -510,10 +561,11 @@ impl CompiledEngine {
                 if custom.members.len() > 1 {
                     self.refuse_unknown_providers(pin, PROVIDER_PIN_HEADER)?;
                 }
-                return Err(not_served(
-                    pin,
-                    targets.iter().map(|target| provider(target).to_owned()),
-                    NotServedReason::NotServing,
+                let PinAlternatives { providers, refusal } =
+                    self.pin_alternatives(model, &targets, &admits);
+                return Err(refused_as_sent(
+                    not_served(pin, providers, NotServedReason::NotServing),
+                    refusal,
                 ));
             }
         }
@@ -523,10 +575,76 @@ impl CompiledEngine {
             pin,
             continuation,
             |id| known.contains(id),
-            |target| {
-                crate::routing::custom_server(target) || self.credential_ready(&target.deployment)
-            },
+            |target| self.target_ready(target),
+            |targets| self.pin_alternatives(model, targets, &admits),
         )
+    }
+
+    fn target_ready(&self, target: &Target) -> bool {
+        crate::routing::custom_server(target) || self.credential_ready(&target.deployment)
+    }
+
+    /// What a pin refusal over `targets` may recommend: each provider that,
+    /// pinned alone, leaves the walk a ready member admitting the request.
+    /// With none, the refusal of the first ready member, by authored order
+    /// then target order as the walk reports refusals, names what to change.
+    fn pin_alternatives(
+        &self,
+        model: &str,
+        targets: &[Target],
+        admits: impl Fn(&Target) -> Result<(), EngineError>,
+    ) -> PinAlternatives {
+        let verdicts: Vec<_> = targets.iter().map(&admits).collect();
+        // The walk visits a fallback member only once a root member it
+        // reaches it from admitted the request, and a pin keeps only the
+        // pinned provider's roots.
+        let admitted_roots: BTreeSet<(&str, &str)> = targets
+            .iter()
+            .zip(&verdicts)
+            .filter(|(target, verdict)| target.fallback_path.is_empty() && verdict.is_ok())
+            .map(|(target, _)| (provider(target), target.candidate_id()))
+            .collect();
+        let providers: Vec<String> = targets
+            .iter()
+            .zip(&verdicts)
+            .filter(|(target, verdict)| {
+                verdict.is_ok()
+                    && self.target_ready(target)
+                    && (target.fallback_path.is_empty()
+                        || admitted_roots.contains(&(provider(target), target.candidate_id())))
+            })
+            .map(|(target, _)| provider(target).to_owned())
+            .collect();
+        if !providers.is_empty() {
+            return PinAlternatives {
+                providers,
+                refusal: None,
+            };
+        }
+        let authored = self
+            .model_group(model)
+            .and_then(|group| group["models"].as_array());
+        let rank = |target: &Target| {
+            authored
+                .and_then(|members| {
+                    members
+                        .iter()
+                        .position(|member| member["modelId"] == target.group["canonicalModelId"])
+                })
+                .unwrap_or(usize::MAX)
+        };
+        let refusal = targets
+            .iter()
+            .zip(verdicts)
+            .enumerate()
+            .filter(|(_, (target, verdict))| {
+                target.fallback_path.is_empty()
+                    && self.target_ready(target)
+                    && matches!(verdict, Err(EngineError::Router(error)) if matches!(error.as_ref(), RouterError::FidelityError(_)))
+            })
+            .min_by_key(|(index, (target, _))| (rank(target), *index))
+            .and_then(|(_, (_, verdict))| verdict.err());
+        PinAlternatives { providers, refusal }
     }
 }
 

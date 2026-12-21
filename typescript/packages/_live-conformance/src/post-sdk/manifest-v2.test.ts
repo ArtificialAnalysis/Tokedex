@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { validateCompiledAuthority as validateCompiledProviderConfiguration } from '@tokedex/provider-runtime-assets/compiled-authority';
 import assert from "node:assert/strict";
 import { test } from "vitest";
@@ -29,8 +30,8 @@ const compiled = validateCompiledProviderConfiguration(
 );
 // Any native OpenAI Responses Group that binds history on one sealed deployment.
 const native = compiled.deploymentGroups.flatMap((group) => {
-  if (!group.enabled || !group.discovery.listed || group.operation.clientDialectId !== "openai.responses") return [];
-  if (!group.operation.effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === "behavior.responses.history.v1")) return [];
+  if (!group.enabled || !group.discovery.listed || group.clientDialectId !== "openai.responses") return [];
+  if (!singleWireOperation(group).effectiveBehaviorBindings.some((binding) => binding.behaviorContractId === "behavior.responses.history.v1")) return [];
   try {
     const selected = selectPostSdkGroupDeploymentV2(compiled, group.groupId);
     const operation = selected.deployment.operations[0]!;

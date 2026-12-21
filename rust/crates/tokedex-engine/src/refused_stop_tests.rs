@@ -72,14 +72,14 @@ fn strict_member(
         .find_map(|(index, group)| {
             (group["enabled"] == true
                 && group["clientDialectId"] == "openai.chat-completions"
-                && group["operation"]["providerDialectId"] == "openai.chat-completions")
+                && group["operations"][0]["providerDialectId"] == "openai.chat-completions")
                 .then(|| (index, group["deploymentIds"][0].clone()))
                 .filter(|(_, member)| {
                     !reasoning || crate::stop_emulation::emulates(chat_operation(&compiled, member))
                 })
         })
         .expect("an installed Chat Group on Chat Completions");
-    let operation_id = authority["deploymentGroups"][index]["operation"]["operationId"].clone();
+    let operation_id = authority["deploymentGroups"][index]["operations"][0]["operationId"].clone();
     let operation = authority["deployments"]
         .as_array_mut()
         .unwrap()

@@ -5,10 +5,11 @@
 // reference to the attempt sequence the scenario states; the SDK drivers then
 // reproduce its upstream requests and outcome.
 /* eslint-disable @typescript-eslint/no-explicit-any -- authorities and cases are plain JSON */
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 
 import { OPENAI_COMPATIBLE_HOSTS } from '@tokedex/openai-compatible';
-import { compileProviderConfiguration, sealArtifact } from '@tokedex/provider-configuration';
+import { compileProviderConfiguration, sealArtifact, type CompiledGroupOperation } from '@tokedex/provider-configuration';
 
 import { fixtureCredentials, installedCatalogue, retainAuthorityClosure, type Authority } from './authority.fixtures.js';
 import { FIXTURE_PROVIDER_KEY } from './corpus.fixtures.js';
@@ -111,7 +112,7 @@ function routingCases(): RoutingCases {
     return { ...group, ...copy };
   }
   const cases: any[] = [];
-  const success = (g: any, i = 0, stream = false): any => nativeFixture({ dialect: g.operation.providerDialectId, upstreamModelId: hosts(g)[i].upstreamModelId }, stream);
+  const success = (g: any, i = 0, stream = false): any => nativeFixture({ dialect: singleWireOperation<any>(g).providerDialectId, upstreamModelId: hosts(g)[i].upstreamModelId }, stream);
   const respond = (model: string, fields: any = {}): any => ({ operation: 'responses.create', input: { model, input: 'Hello', store: false, ...fields } });
   const chatCall = (model: string, fields: any = {}): any => ({ operation: 'chat.completions.create', input: { model, messages: [{ role: 'user', content: 'Hello' }], ...fields } });
   const scenario = (name: string, call: any, accepted: boolean, expected: readonly any[], check?: (run: ReferenceRun) => void, more: any = {}): void => {
@@ -159,7 +160,7 @@ function routingCases(): RoutingCases {
     { role: 'tool', tool_call_id: '$nativeCallId', content: 'fixture answer' }] });
   scenario("a tool handle from another model's Group is refused before dispatch", {
     steps: [issued, { ...carried, ...pinTo(custodian) }],
-    fixtures: [nativeToolFixture({ dialect: alternateOf(chatOther).operation.providerDialectId, upstreamModelId: otherCustodian.upstreamModelId }, false),
+    fixtures: [nativeToolFixture({ dialect: singleWireOperation<any>(alternateOf(chatOther)).providerDialectId, upstreamModelId: otherCustodian.upstreamModelId }, false),
       success(alternateOf(chatOther))],
   }, false, [otherCustodian]);
 
@@ -168,16 +169,16 @@ function routingCases(): RoutingCases {
   const choiceDomains = new Map<string, any>(registries.behaviorContract.parameterDomains.map((row: any) => [row.parameterDomainId, row]));
   const forcedChoices = { named: ['tools.named-function-choice', { type: 'function', function: { name: 'lookup' } }], required: ['tools.required-choice', 'required'] } as const;
   const honouring = (g: any, d: any, capabilityId: string): 'exact' | 'lossy' | 'missing' => {
-    const grouped = new Set(g.operation.effectiveBehaviorBindings.filter((binding: any) => choiceContracts.get(binding.behaviorContractId)?.capabilityId === capabilityId)
+    const grouped = new Set(singleWireOperation<CompiledGroupOperation>(g).effectiveBehaviorBindings.filter((binding: any) => choiceContracts.get(binding.behaviorContractId)?.capabilityId === capabilityId)
       .map((binding: any) => binding.behaviorContractId));
-    const values = d.operations.find((op: any) => op.operationId === g.operation.operationId).effectiveBehaviorBindings
+    const values = d.operations.find((op: any) => op.operationId === singleWireOperation<CompiledGroupOperation>(g).operationId).effectiveBehaviorBindings
       .filter((binding: any) => grouped.has(binding.behaviorContractId)).flatMap((binding: any) => binding.parameterBindings)
       .filter((parameter: any) => parameter.parameterId === 'control.honoring').map((parameter: any) => choiceDomains.get(parameter.parameterDomainId).domain.values);
     if (values.length === 0) return 'missing';
     return values.every((domain: readonly string[]) => domain.includes('EXACT')) ? 'exact' : 'lossy';
   };
   const honoursEvery = (g: any, d: any, state: string) => Object.values(forcedChoices).every(([capabilityId]) => honouring(g, d, capabilityId) === state);
-  const forcing = select(chat, (g, ds) => g.operation.providerDialectId === chat && g.routingStrategy.routingStrategyId === 'routing.ordered.v1'
+  const forcing = select(chat, (g, ds) => singleWireOperation<CompiledGroupOperation>(g).providerDialectId === chat && g.routingStrategy.routingStrategyId === 'routing.ordered.v1'
     && ds.some((d) => honoursEvery(g, d, 'missing')) && ds.some((d) => honoursEvery(g, d, 'exact')));
   const unauthorised = hosts(forcing).find((d) => honoursEvery(forcing, d, 'missing'));
   const authorised = hosts(forcing).find((d) => honoursEvery(forcing, d, 'exact'));
@@ -197,15 +198,35 @@ function routingCases(): RoutingCases {
     ...chatCall(forced.publicModelId, { tools: [lookup], tool_choice: 'required' }), providers: [unauthorised.providerId],
     nativeHeaders: { 'x-tokedex-provider': unauthorised.providerId }, fixtures: [],
   }, false, [], (run) => assert.match(outcomeText(run), new RegExp(authorised.providerId, 'u')));
+  // A pin refusal recommends only a provider that has a key here and serves the request as sent, so
+  // following it never leads back to the provider the caller started from. With only the refusing
+  // member keyed, its own refusal names the setting to change, and a pin to the member without a key
+  // recommends nothing.
+  const onlyUnauthorisedKeyed = { credentials: { [unauthorised.credentialResolverRef.reference]: FIXTURE_PROVIDER_KEY } };
+  const recommends = (run: ReferenceRun): unknown => (run.golden.outcome as any).error?.providers;
+  scenario('a pin to a keyed member that refuses a forced tool choice names that refusal, not a provider without a key', {
+    ...chatCall(forced.publicModelId, { tools: [lookup], tool_choice: 'required' }), providers: [unauthorised.providerId],
+    nativeHeaders: { 'x-tokedex-provider': unauthorised.providerId }, fixtures: [], issuePath: '$.toolChoice',
+  }, false, [], (run) => {
+    assert.equal((run.golden.outcome as any).error?.code, 'unsupported');
+    assert.doesNotMatch(outcomeText(run), new RegExp(authorised.providerId, 'u'));
+  }, onlyUnauthorisedKeyed);
+  scenario('a pin to a member without a key recommends no provider that refuses the request', {
+    ...chatCall(forced.publicModelId, { tools: [lookup], tool_choice: 'required' }), providers: [authorised.providerId],
+    nativeHeaders: { 'x-tokedex-provider': authorised.providerId }, fixtures: [], messagePath: 'Providers that can serve it here: none.',
+  }, false, [], (run) => {
+    assert.deepEqual(recommends(run), []);
+    assert.match(outcomeText(run), /\$\.toolChoice/u, 'it says what the keyed provider refuses');
+  }, onlyUnauthorisedKeyed);
 
-  const multi = select(responses, (g, ds) => g.operation.providerDialectId === chat && ds.length >= 3
+  const multi = select(responses, (g, ds) => singleWireOperation<CompiledGroupOperation>(g).providerDialectId === chat && ds.length >= 3
     && g.routingStrategy.routingStrategyId === 'routing.ordered.v1' && new Set(ds.map((d) => d.providerId)).size === ds.length);
   // Cross-group fallback is not combined with follow-up retries, so the siblings use a strategy without them.
   const siblings = ['first', 'second', 'third'].map((name, i) => alias(multi, name, { routingStrategyRef: SINGLE_STRATEGY, maxTotalNativeAttempts: 1,
     ...(i === 0 ? { maxRequestNativeAttempts: 3, fallbackRules: [{ failureClassId: 'provider-unavailable', fallbackGroupIds: ['fixture-second', 'fixture-third'] }] } : {}),
   }, [...multi.deploymentIds.slice(i), ...multi.deploymentIds.slice(0, i)]));
   const next = alias(multi, 'one-attempt', { maxTotalNativeAttempts: 1 });
-  const other = select(responses, (g) => g.canonicalModelId !== multi.canonicalModelId && g.operation.providerDialectId === responses);
+  const other = select(responses, (g) => g.canonicalModelId !== multi.canonicalModelId && singleWireOperation<any>(g).providerDialectId === responses);
   const pinned = modelGroup('pinned', [siblings[0], other], { fallback: ['provider-unavailable'] });
   for (const delivery of ['create', 'stream']) {
     const operation = `responses.${delivery}`;
@@ -223,7 +244,7 @@ function routingCases(): RoutingCases {
   const errorStream = (data: any): any => ({ text: `event: error\ndata: ${JSON.stringify({ type: 'error', ...data })}\n\n` });
   const anthropicError = (type: string, message: string): any => errorStream({ error: { type, message } });
   const anthropicHttp = (status: number, type: string, message: string): any => ({ status, json: { type: 'error', error: { type, message } } });
-  const messagesHosted = select(messages, (g, ds) => g.operation.providerDialectId === messages && g.routing.whenUnavailableGroupId === undefined
+  const messagesHosted = select(messages, (g, ds) => singleWireOperation<CompiledGroupOperation>(g).providerDialectId === messages && g.routing.whenUnavailableGroupId === undefined
     && new Set(ds.map((d) => d.providerId)).size >= 2);
   const streamOf = (model: string): any => ({ operation: 'messages.stream', input: { model, messages: [{ role: 'user', content: 'Ready?' }], max_tokens: 64 } });
   const errorWalk = alias(messagesHosted, 'stream-error-walk', { maxTotalNativeAttempts: 2 });
@@ -250,18 +271,18 @@ function routingCases(): RoutingCases {
   lone('a lone member\'s HTTP 504 timeout error', anthropicHttp(504, 'timeout_error', 'Request timed out'), 503, 'ServerError');
   // A member that serves the model only buffered binds no streaming contract: a stream passes over it to a
   // member that streams, as the walk cases above do, and a stream pinned to it is refused before dispatch.
-  const streamsOn = (g: any, d: any): boolean => d.operations.find((op: any) => op.operationId === g.operation.operationId)
+  const streamsOn = (g: any, d: any): boolean => d.operations.find((op: any) => op.operationId === singleWireOperation<CompiledGroupOperation>(g).operationId)
     ?.effectiveBehaviorBindings.some((binding: any) => /\.streaming\.v\d+$/u.test(binding.behaviorContractId)) === true;
   // Nothing is dispatched, so a sibling that needs a tenant slot doesn't rule the Group out as it does in `available`.
   const partlyBuffered = compiled.deploymentGroups.find((g: any) => g.enabled && g.addressable !== false && g.clientDialectId === messages
-    && g.operation.providerDialectId === messages && hosts(g).some((d) => streamsOn(g, d)) && hosts(g).some((d) => !streamsOn(g, d)));
+    && singleWireOperation<CompiledGroupOperation>(g).providerDialectId === messages && hosts(g).some((d) => streamsOn(g, d)) && hosts(g).some((d) => !streamsOn(g, d)));
   assert.ok(partlyBuffered, 'a Messages Group with a member that streams and one that serves the model only buffered');
   retained.add(partlyBuffered.groupId);
   const bufferedOnly = hosts(partlyBuffered).find((d) => !streamsOn(partlyBuffered, d));
   scenario('a stream pinned to a member that serves the model only buffered is refused before dispatch', {
     ...streamOf(partlyBuffered.publicModelId), providers: [bufferedOnly.providerId], nativeHeaders: { 'x-tokedex-provider': bufferedOnly.providerId }, fixtures: [],
   }, false, []);
-  const responsesHosted = select(responses, (g) => g.operation.providerDialectId === responses && g.routing.whenUnavailableGroupId === undefined);
+  const responsesHosted = select(responses, (g) => singleWireOperation<CompiledGroupOperation>(g).providerDialectId === responses && g.routing.whenUnavailableGroupId === undefined);
   const responsesAlone = alias(responsesHosted, 'responses-stream-error-alone', { maxTotalNativeAttempts: 1 });
   for (const [label, store] of [['', false], [' with store left out', undefined], [' with store true', true]] as const) {
     scenario(`a lone Responses member's error event is the provider's error, not a refusal${label}`, {
@@ -302,7 +323,7 @@ function routingCases(): RoutingCases {
       fixtures: [success(multi), busy, busy, busy],
     }, false, Array(4).fill(hosts(multi)[0]), (run) => assert.match(outcomeText(run), /unavailable|503/iu));
   }
-  const chatOrdered = select(chat, (g, ds) => g.operation.providerDialectId === chat && g.routingStrategy.routingStrategyId === 'routing.ordered.v1'
+  const chatOrdered = select(chat, (g, ds) => singleWireOperation<any>(g).providerDialectId === chat && g.routingStrategy.routingStrategyId === 'routing.ordered.v1'
     && new Set(ds.map((d) => d.providerId)).size >= 2);
   retained.add(chatOrdered.groupId);
   // The first deployment of the last provider that is not the Group's first.
@@ -331,7 +352,7 @@ function routingCases(): RoutingCases {
   // the members that can serve it, on the first attempt and on fallback.
   const customContracts = new Set(registries.behaviorContract.behaviorContracts
     .filter((contract: any) => contract.capabilityId === 'tools.custom-roundtrip').map((contract: any) => contract.behaviorContractId));
-  const translatesCustom = (g: any, ds: any[]): boolean => ds.length === 1 && g.operation.providerDialectId === chat && g.capabilities.includes('tools.custom-roundtrip')
+  const translatesCustom = (g: any, ds: any[]): boolean => ds.length === 1 && singleWireOperation<CompiledGroupOperation>(g).providerDialectId === chat && g.capabilities.includes('tools.custom-roundtrip')
     && g.capabilities.includes('tools.function-roundtrip') && g.canonicalModelId !== pdf.canonicalModelId;
   const carrier = select(chat, translatesCustom);
   const nextCarrier = select(chat, (g, ds) => translatesCustom(g, ds) && g.canonicalModelId !== carrier.canonicalModelId);
@@ -344,7 +365,7 @@ function routingCases(): RoutingCases {
   const customNowhere = modelGroup('no-custom-tools', [withoutCustom]);
   const customCall = (model: string, fidelity: string, delivery = 'create'): any => ({ ...chatCall(model, { tools: [{ type: 'custom', custom: { name: 'lookup', description: 'Look up a phrase.' } }] }),
     operation: `chat.completions.${delivery}`, fidelity, nativeHeaders: { 'x-tokedex-fidelity-policy': fidelity } });
-  const calledWith = (g: any, stream: boolean): any => nativeToolFixture({ dialect: g.operation.providerDialectId, upstreamModelId: hosts(g)[0].upstreamModelId }, stream,
+  const calledWith = (g: any, stream: boolean): any => nativeToolFixture({ dialect: singleWireOperation<CompiledGroupOperation>(g).providerDialectId, upstreamModelId: hosts(g)[0].upstreamModelId }, stream,
     JSON.stringify({ input: 'a "quoted" λ' }));
   // Every attempt sent the tool as a function of one string, and the caller got a custom call back.
   const translated = (run: ReferenceRun): void => {
@@ -371,8 +392,8 @@ function routingCases(): RoutingCases {
   // A custom tool whose format is a grammar. A member that sends custom tools to a Responses API as a function of one
   // string can't carry the grammar, so a router passes over it for the next member, which describes the grammar to the
   // model, on the first attempt and on fallback. A router whose members all refuse it refuses before dispatch.
-  const sendsGrammarless = (g: any, ds: any[]): boolean => ds.length === 1 && g.operation.providerDialectId === responses
-    && g.capabilities.includes('tools.custom-roundtrip') && ds[0].operations.some((operation: any) => operation.operationId === g.operation.operationId
+  const sendsGrammarless = (g: any, ds: any[]): boolean => ds.length === 1 && singleWireOperation<CompiledGroupOperation>(g).providerDialectId === responses
+    && g.capabilities.includes('tools.custom-roundtrip') && ds[0].operations.some((operation: any) => operation.operationId === singleWireOperation<CompiledGroupOperation>(g).operationId
       && operation.continuationDomainId !== 'xai.responses.conversation'
       && operation.effectiveBehaviorBindings.some((binding: any) => binding.behaviorContractId === 'behavior.openai.responses.translated.custom-roundtrip.v1'));
   const grammarless = select(chat, sendsGrammarless);
@@ -410,9 +431,9 @@ function routingCases(): RoutingCases {
 
   const prices = new Map<string, any>(modelMetadata.endpoints.map((e: any) => [e.endpointId, e.prices]));
   // These decimal rates put the binary64 blend immediately below 0.34.
-  const boundary = select(messages, (g, ds) => ds.length === 1 && g.operation.providerDialectId === messages
+  const boundary = select(messages, (g, ds) => ds.length === 1 && singleWireOperation<any>(g).providerDialectId === messages
     && prices.get(ds[0].endpointId)?.input === '0.1' && prices.get(ds[0].endpointId)?.output === '0.5');
-  const above = select(messages, (g, ds) => ds.length === 1 && g.operation.providerDialectId === messages
+  const above = select(messages, (g, ds) => ds.length === 1 && singleWireOperation<any>(g).providerDialectId === messages
     && g.canonicalModelId !== boundary.canonicalModelId && Number(prices.get(ds[0].endpointId)?.input) > 1);
   const priceModel = modelGroup('price-blend', [boundary, above], { facts: { price: { source: 'token-blend', priceBlend: { inputWeight: 2, outputWeight: 3 } } },
     pipeline: [{ filter: { price: { '>=': 0.34 } } }] });
@@ -422,7 +443,7 @@ function routingCases(): RoutingCases {
   const variants = new Map<string, any>(modelMetadata.models.map((m: any) => [m.modelId, m.variants]));
   const domains = new Map<string, any>(compiled.parameterDomainDefinitions.map((p: any) => [p.parameterDomainId, p.domain]));
   function accepts(g: any, d: any, effort: string): boolean {
-    return d.operations.find((op: any) => op.operationId === g.operation.operationId)?.effectiveBehaviorBindings
+    return d.operations.find((op: any) => op.operationId === singleWireOperation<any>(g).operationId)?.effectiveBehaviorBindings
       .flatMap((binding: any) => binding.parameterBindings).some((p: any) => p.parameterId === 'reasoning.effort' && domains.get(p.parameterDomainId)?.values?.includes(effort));
   }
   const reviewed = reviewedStrategy('model-group.quality.v1');
@@ -445,7 +466,7 @@ function routingCases(): RoutingCases {
 
   // A Group offers every effort some member admits. When the only reachable member binds no effort,
   // an effort is refused before dispatch, in both modes, naming what the reachable members admit.
-  const bindsEffort = (g: any, d: any): boolean => d.operations.find((op: any) => op.operationId === g.operation.operationId)?.effectiveBehaviorBindings
+  const bindsEffort = (g: any, d: any): boolean => d.operations.find((op: any) => op.operationId === singleWireOperation<any>(g).operationId)?.effectiveBehaviorBindings
     .flatMap((binding: any) => binding.parameterBindings).some((p: any) => p.parameterId === 'reasoning.effort');
   const mixed = select(chat, (g, ds) => ds.some((d) => bindsEffort(g, d)) && ds.some((d) => !bindsEffort(g, d)));
   const [unbound] = hosts(mixed).filter((d) => !bindsEffort(mixed, d));
@@ -475,8 +496,8 @@ function routingCases(): RoutingCases {
   }, false, [], (run) => assert.match(outcomeText(run), /reasoning effort/iu),
   { credentials: { [narrow.credentialResolverRef.reference]: FIXTURE_PROVIDER_KEY } });
 
-  const bestEffort = select(responses, (g) => g.operation.providerDialectId === google && g.operation.fidelityAdmission?.defaultMode === 'best_effort'
-    && g.operation.fidelityAdmission.degradationDecisions.some((d: any) => d.degradationId === 'drop-reasoning-summary'));
+  const bestEffort = select(responses, (g) => singleWireOperation<any>(g).providerDialectId === google && singleWireOperation<any>(g).fidelityAdmission?.defaultMode === 'best_effort'
+    && singleWireOperation<any>(g).fidelityAdmission.degradationDecisions.some((d: any) => d.degradationId === 'drop-reasoning-summary'));
   const strictModel = modelGroup('strict', [bestEffort]);
   const summary = respond(strictModel, { reasoning: { summary: 'auto' } });
   // A request naming no policy admits each candidate under its own Group's default, here best effort.
@@ -488,8 +509,8 @@ function routingCases(): RoutingCases {
   scenario('a reviewed ModelGroup without credentials rejects before dispatch', { ...respond(noKey), fixtures: [] }, false, [],
     (run) => assert.equal(refusedWith(run), 404, outcomeText(run)), { credentials: {}, errorStatus: 404 });
   const limitedGroup = select(responses, (g, ds) => ds.length === 1 && ds[0].limits.maxOutputTokens > 0
-    && g.operation.providerDialectId === messages && g.capabilities.includes('input.file'));
-  const noFiles = select(responses, (g) => g.operation.providerDialectId === chat && !g.capabilities.includes('input.file')
+    && singleWireOperation<any>(g).providerDialectId === messages && g.capabilities.includes('input.file'));
+  const noFiles = select(responses, (g) => singleWireOperation<any>(g).providerDialectId === chat && !g.capabilities.includes('input.file')
     && g.canonicalModelId !== limitedGroup.canonicalModelId);
   const ordered = modelGroup('ordered-refusal', [limitedGroup, noFiles]);
   scenario('strict refusal reports the first authored candidate issue', { ...respond(ordered, {
@@ -508,7 +529,7 @@ function routingCases(): RoutingCases {
     assert.equal(body.tool_choice, 'required');
     assert.deepEqual(body.tools.map((tool: any) => tool.function.name), ['beta']);
   });
-  const cache = select(responses, (g, ds) => g.operation.providerDialectId === chat && ds.length === 1 && conventions.get(ds[0].providerId)?.promptCacheKeyHeader === 'x-session-affinity');
+  const cache = select(responses, (g, ds) => singleWireOperation<any>(g).providerDialectId === chat && ds.length === 1 && conventions.get(ds[0].providerId)?.promptCacheKeyHeader === 'x-session-affinity');
   retained.add(cache.groupId);
   scenario('Responses cache key is dispatched in the reviewed Chat header', { ...respond(cache.publicModelId, { prompt_cache_key: 'fixture-client-key' }), fixtures: [success(cache)] },
     true, hosts(cache), ({ upstream }) => {
@@ -541,7 +562,7 @@ function routingCases(): RoutingCases {
   });
   scenario('another 400 on a Group spanning continuation domains is not retried', { ...replay,
     fixtures: [refusal('invalid_value')] }, false, [hosts(spanning)[0]], (run) => assert.equal(refusedWith(run), 400, outcomeText(run)), { errorStatus: 400 });
-  const count = select(messages, (g, ds) => ds.length === 1 && g.operation.providerDialectId === google);
+  const count = select(messages, (g, ds) => ds.length === 1 && singleWireOperation<any>(g).providerDialectId === google);
   retained.add(count.groupId);
 
   const authority: Authority = retainAuthorityClosure(compileProviderConfiguration({ catalogue: source.catalogue, tenantConfiguration: sealArtifact('tenant-configuration.v1', {
@@ -614,7 +635,7 @@ function policyCases(): PolicyCases {
       fallbackEligibleFailureClasses: fallback, models: members });
     return model;
   }
-  const success = (host: any, group: any): any => nativeFixture({ dialect: group.operation.providerDialectId, upstreamModelId: host.upstreamModelId }, false);
+  const success = (host: any, group: any): any => nativeFixture({ dialect: singleWireOperation<any>(group).providerDialectId, upstreamModelId: host.upstreamModelId }, false);
   /** A generation (or Batch) case: the reference attempts these hosts, in order, with their upstream models. */
   const policyCase = ({ model, expected, fixtures, refusal, scenario, operation = 'messages.create', body, batch }: any): any => {
     const request = body ?? { messages: [{ role: 'user', content: 'Ready?' }], max_tokens: 64 };
@@ -633,7 +654,7 @@ function policyCases(): PolicyCases {
   const multi = groups.find((group: any) => {
     const candidates = hosts(group);
     const rates = candidates.map((host) => prices.get(host.endpointId));
-    return group.operation.providerDialectId === 'openai.chat-completions'
+    return singleWireOperation<any>(group).providerDialectId === 'openai.chat-completions'
       && group.routing.maxTotalNativeAttempts >= 2 && group.routing.withinGroupRetryableFailureClasses.includes('rate-limited')
       && candidates.length >= 4 && candidates.every((host) => !Object.keys(host.slots ?? {}).length)
       && new Set(candidates.map((host) => host.providerId)).size === candidates.length
@@ -654,7 +675,7 @@ function policyCases(): PolicyCases {
   cases.push({ model: retry, expected: [b, permitted], fixtures: [{ status: 429, json: { error: { message: 'fixture rate limit' } } }, success(permitted, multi)] });
 
   const direct = groups.filter((group: any) => hosts(group).length === 1 && hosts(group)[0].trustedImplementationId === 'anthropic.direct'
-    && group.operation.providerDialectId === POLICY_DIALECT && hosts(group)[0].nativeBatch?.status === 'supported');
+    && singleWireOperation<any>(group).providerDialectId === POLICY_DIALECT && hosts(group)[0].nativeBatch?.status === 'supported');
   const blend = (group: any): number => {
     const { input, output } = prices.get(hosts(group)[0].endpointId);
     return (Number(input) * 2 + Number(output) * 3) / 5;
@@ -701,7 +722,7 @@ function policyCases(): PolicyCases {
   for (const [fact, value] of facts) {
     const [lower, higher] = [...pair].sort((left, right) => value(left.variant) - value(right.variant));
     // Listed without a ranking variant, so it never ranks or dispatches, however many hosts serve it.
-    const missing = groups.find((group: any) => group.operation.providerDialectId === POLICY_DIALECT
+    const missing = groups.find((group: any) => singleWireOperation<CompiledGroupOperation>(group).providerDialectId === POLICY_DIALECT
       && !pair.some((row: any) => row.group.canonicalModelId === group.canonicalModelId));
     assert.ok(missing, 'a third native Messages model');
     const model = add(fact, [member(missing), ...[lower, higher].map(({ group, variant }: any) => member(group, { rankingVariantId: variant.variantId }))], {
@@ -864,7 +885,7 @@ function policyCases(): PolicyCases {
   };
   const [first, second] = orderedHosts;
   assert.ok(![b, c].includes(first), 'the reversed Group starts on a provider the caller orders behind');
-  const answer = (host: any, stream = false): any => nativeFixture({ dialect: multi.operation.providerDialectId, upstreamModelId: host.upstreamModelId }, stream);
+  const answer = (host: any, stream = false): any => nativeFixture({ dialect: singleWireOperation<any>(multi).providerDialectId, upstreamModelId: host.upstreamModelId }, stream);
   const followUp = [{ role: 'user', content: 'Ready?' }, { role: 'assistant', content: 'Ready.' }, { role: 'user', content: 'Go on.' }];
   // Retry-After: 0 replaces the backoff, so these retries do not wait; one case waits out the strategy's backoff.
   const busy = (status: number, retryAfter: string | undefined = '0'): any => ({ status, ...(retryAfter === undefined ? {} : { headers: { 'retry-after': retryAfter } }),

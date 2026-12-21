@@ -363,7 +363,7 @@
       "googleStatus": "FAILED_PRECONDITION",
       "retryable": false,
       "cause": "none of the requested providers can serve this request",
-      "fix": "Name a provider from the error's providers list in x-tokedex-provider, or drop the header. The model's details in the dashboard list the providers it can use.",
+      "fix": "Name a provider from the error's providers list in x-tokedex-provider, or drop the header. An empty list means no provider with a key here can serve the request as sent: change the setting the message names, or add a key for a provider that serves it. The model's details in the dashboard list the providers it can use.",
       "docsPath": "/gateway/errors-and-limits"
     },
     {

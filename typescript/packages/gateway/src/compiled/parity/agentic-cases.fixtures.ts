@@ -35,7 +35,9 @@ const sameMembers = (deploymentIds: readonly string[], recorded: readonly string
 /** A Group's closure with its members in a recorded order, as an operator's order would put them. */
 function recordedOrder(authority: Authority, groupId: string, deploymentIds: readonly string[]): Authority {
   const { revision: _revision, contentDigest: _digest, ...fields } = authority as any;
-  const deploymentGroups = fields.deploymentGroups.map((group: any) => group.groupId === groupId ? { ...group, deploymentIds: [...deploymentIds] } : group);
+  const deploymentGroups = fields.deploymentGroups.map((group: any) => group.groupId === groupId
+    ? { ...group, deploymentIds: [...deploymentIds] }
+    : group);
   return retainAuthorityClosure(sealArtifact('compiled-provider-configuration.v1', { ...fields, deploymentGroups }) as Authority, [groupId]);
 }
 

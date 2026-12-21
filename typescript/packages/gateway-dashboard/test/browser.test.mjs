@@ -2703,7 +2703,27 @@ test('router pick preview collapses members and updates the readable pick and pr
 test('saved generated router pick preview loads by identity without an editable body', async ({ t }) => {
   const page = await session(t);
   await managementRoutes(page);
-  await modelGroupGatewayRoutes(page);
+  const inventory = structuredClone(MG_INVENTORY);
+  const dialect = inventory.model_groups.find((entry) => entry.modelGroupId === 'fast-group').clientDialects[0];
+  dialect.strategyExplanation = { members: [
+    { model: 'catalogue:fixture-sol', rankingVariantId: 'fixture-high', outcome: 'ranked', position: 1, metrics: { intelligence: 44.5 } },
+    { model: 'catalogue:fixture-terra', outcome: 'excluded', reason: 'missing-fact', fact: 'cost-per-task', detail: 'no-ranking-variant' },
+  ] };
+  inventory.model_groups.find((entry) => entry.modelGroupId === 'fast-group').clientDialects.push({
+    ...dialect, clientDialectId: MESSAGES, strategyExplanation: { members: [
+      { model: 'catalogue:fixture-sol', rankingVariantId: 'fixture-low', outcome: 'ranked', position: 1, metrics: { intelligence: 30 } },
+    ] },
+  });
+  await modelGroupGatewayRoutes(page, { inventory });
+  await page.route('**/control/compiled/model-groups/preview', (route) => {
+    const input = route.request().postDataJSON();
+    assert.deepEqual(input, { modelGroupId: 'fast-group' });
+    const preview = routerPreview(input);
+    preview.members[0].sourceGroupIds[MESSAGES] = 'sol-messages';
+    return route.fulfill({ json: { ...preview, selection: 'intelligence',
+      strategyTree: { strategy: { pipeline: [{ filter: { 'cost-per-task': { '<=': 1 } } }, { sort: [{ intelligence: 'desc' }] }] } },
+    } });
+  });
   await page.goto(new URL('/models/', base).href);
   await modelsTab(page, 'Routing');
   const row = page.getByRole('table', { name: 'Built-in routers', exact: true }).getByRole('row').filter({ has: page.getByText('aa/fast', { exact: true }) });
@@ -2712,6 +2732,15 @@ test('saved generated router pick preview loads by identity without an editable 
   await drawer.locator('summary').filter({ hasText: /^\d+ models?$/ }).waitFor();
   assert.equal(await drawer.getByRole('list', { name: 'Router members' }).isVisible(), false);
   assert.equal(await drawer.getByText('Draft, not saved', { exact: true }).count(), 0);
+  const panel = drawer.getByRole('region', { name: 'Highest Intelligence Index' });
+  await panel.getByText('Require a cost of at most $1 per task.').waitFor();
+  assert.deepEqual(await panel.locator('tbody tr').first().locator('td').allInnerTexts(), ['Fixture Labs Sol\nhigh effort', '$0.29', '44.5', 'Ranked 1']);
+  assert.match(await panel.innerText(), /Fixture Labs Terra.*—.*—.*Excluded/s);
+  assert.doesNotMatch(await panel.innerText(), /catalogue:/);
+  await drawer.getByRole('button', { name: 'Messages', exact: true }).click();
+  assert.equal(await panel.locator('tbody tr').count(), 1);
+  assert.deepEqual(await panel.locator('tbody td').allInnerTexts(), ['Fixture Labs Sol', '$0.03', '30', 'Ranked 1']);
+  await panel.getByText('Low effort', { exact: true }).waitFor();
   await previewMembers(drawer);
   assert.ok(await page.getByRole('table', { name: 'Built-in routers', exact: true }).evaluate((table) => table.getBoundingClientRect().width <= window.innerWidth));
 });
@@ -7677,6 +7706,40 @@ test('a trace drawer splits its tokens into cache read, cache write and fresh in
   }
 });
 
+test('a saved benchmark ranking shows the chosen variants by model identity and keeps the gateway order', async ({ t }) => {
+  const page = await session(t);
+  await managementRoutes(page);
+  const operatorStrategies = {
+    language: 'strategy-tree.v1', fields: [], comparisons: ['>='], sortFields: ['cost-per-task'], metrics: ['fixture-index.v1'],
+    definitions: [{ id: 'budget', errors: [],
+      tree: { strategy: { pipeline: [{ filter: { intelligence: { '>=': 40 } } }, { sort: [{ 'cost-per-task': 'asc' }] }] },
+        facts: { intelligence: { metric: 'fixture-index.v1' }, 'cost-per-task': { metric: 'fixture-index.v1' } } },
+      modelGroups: [{ id: 'team', available: true, explanation: { members: [
+        { model: 'catalogue:fixture-haiku', outcome: 'excluded', reason: 'filter', actual: 25, test: { intelligence: { '>=': 40 } } },
+        { model: 'catalogue:fixture-sol', outcome: 'ranked', position: 1, metrics: { 'cost-per-task': 0.29 } },
+      ] } }],
+    }],
+  };
+  const team = { ...TEAM_BODY, strategy: { operator: 'budget' }, members: [
+    { sourceGroupIds: { [CHAT]: 'sol-chat' }, rankingVariantId: 'fixture-high' },
+    { sourceGroupIds: { [CHAT]: 'haiku-chat' }, rankingVariantId: 'fixture-default' },
+  ] };
+  const view = { ...MG_VIEW, intent: { ...MG_VIEW.intent, modelGroups: { team } } };
+  await modelGroupGatewayRoutes(page, { view, capabilities: { ...MG_CAPABILITIES, operatorStrategies } });
+  await page.goto(new URL('/models/', base).href);
+  await modelsTab(page, 'Routing');
+  await page.getByRole('button', { name: 'See how it ranked' }).click();
+  const panel = page.getByRole('region', { name: 'Lowest cost per task' });
+  await panel.getByText('Require an Intelligence Index of at least 40.').waitFor();
+  const rows = panel.locator('tbody tr');
+  assert.deepEqual(await rows.first().locator('td').allInnerTexts(), ['Fixture Labs Sol\nhigh effort', '44.5', '$0.29', 'Ranked 1']);
+  assert.deepEqual(await rows.last().locator('td').allInnerTexts(), ['Fixture Labs Haiku\nNo reasoning', '25', '$0.01', 'Excluded']);
+  assert.equal(await panel.locator('.rt-card-head .chip').count(), 0);
+  assert.doesNotMatch(await panel.innerText(), /catalogue:/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await panel.evaluate((element) => element.getBoundingClientRect().right <= window.innerWidth));
+});
+
 test('custom strategies an operator saved are explained in plain words, with how each ranked its router', async ({ t }) => {
   const page = await session(t);
   await managementRoutes(page);
@@ -7706,7 +7769,8 @@ test('custom strategies an operator saved are explained in plain words, with how
   await measured.getByText('the one router that uses it', { exact: false }).waitFor();
   const explanation = measured.getByRole('table', { name: 'How measured ranked the models in team-fb', exact: true });
   await explanation.getByText('Ranked 1', { exact: true }).waitFor();
-  await explanation.getByText('Intelligence Index 70', { exact: true }).waitFor();
+  await explanation.getByRole('columnheader', { name: 'Index', exact: true }).waitFor();
+  await explanation.getByRole('cell', { name: '70', exact: true }).waitFor();
   await explanation.getByText('Only an estimated Intelligence Index', { exact: true }).waitFor();
   const broken = section.getByRole('article', { name: 'Custom strategy broken', exact: true });
   await broken.getByText('It can’t be used until an operator fixes its definition.').waitFor();

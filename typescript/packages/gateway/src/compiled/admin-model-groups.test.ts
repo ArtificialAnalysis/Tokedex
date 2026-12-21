@@ -102,7 +102,12 @@ describe('operator ModelGroups in admin configuration', () => {
     const configured = { ...context, operatorStrategies: { compound, reversed } };
     assert.equal(previewOperatorModelGroup(context, primaryThenSecond()).selection, 'ordered');
     assert.equal(previewOperatorModelGroup(context, primaryThenSecond({ strategy: { reviewed: { modelGroupStrategyId: cost.id, modelGroupStrategyVersion: cost.version } } })).selection, 'price');
-    for (const operator of ['compound', 'reversed']) assert.equal(previewOperatorModelGroup(configured, primaryThenSecond({ strategy: { operator } })).selection, 'custom');
+    for (const operator of ['compound', 'reversed'] as const) {
+      const preview = previewOperatorModelGroup(configured, primaryThenSecond({ strategy: { operator } }));
+      assert.equal(preview.selection, 'custom');
+      assert.deepEqual(preview.strategyTree.strategy, configured.operatorStrategies[operator].strategy);
+      assert.deepEqual(preview.strategyTree.facts.price, tree.facts.price);
+    }
   });
 
   it('previews and saves price rankings using only authored providers', () => {
@@ -120,6 +125,7 @@ describe('operator ModelGroups in admin configuration', () => {
         ],
       });
       const preview = previewOperatorModelGroup(operatorModelGroupContext(authoring), team);
+      assert.deepEqual(preview.members.map((member) => member.rankingPrice), [1, 5]);
       assert.deepEqual(preview.explanation.members.map((member) => member.outcome), ['ranked', 'ranked']);
       assert.equal(preview.explanation.members[0]!.model, testModelId('fixture/fixture-multi-host'));
       assert.doesNotThrow(() => createAdminConfiguration(authoring, withTeam({ [CHAT]: { 'team-priced': at('team') } }, team)));

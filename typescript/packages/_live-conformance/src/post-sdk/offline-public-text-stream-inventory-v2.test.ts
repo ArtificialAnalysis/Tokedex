@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { getCompiledProviderConfiguration } from "@tokedex/provider-runtime-assets/compiled-runtime-authority";
@@ -45,13 +46,13 @@ test("offline public text/stream inventory covers every reviewed public Group de
   assert.deepEqual(first, second);
   const expected = COMPILED_PROVIDER_CONFIGURATION.deploymentGroups
     .filter((group) => group.enabled && group.discovery.listed
-      && REVIEWED_CLIENT_DIALECTS.includes(group.operation.clientDialectId)
-      && SUPPORTED_PROVIDER_DIALECTS.includes(group.operation.providerDialectId))
+      && REVIEWED_CLIENT_DIALECTS.includes(group.clientDialectId)
+      && SUPPORTED_PROVIDER_DIALECTS.includes(singleWireOperation(group).providerDialectId))
     .flatMap((group) => endpointMembers(group).flatMap((deploymentId, _, members) => {
       const id = keepsGroupId(deploymentId, members) ? group.groupId : `${group.groupId}.${deploymentId}`;
       return [
         `${id}.buffered`,
-        ...group.operation.effectiveBehaviorBindings.some((binding) => capabilityByBehavior.get(binding.behaviorContractId) === "streaming.lifecycle")
+        ...singleWireOperation(group).effectiveBehaviorBindings.some((binding) => capabilityByBehavior.get(binding.behaviorContractId) === "streaming.lifecycle")
           ? [`${id}.streamed`]
           : [],
       ];
@@ -73,7 +74,7 @@ test("offline public text/stream inventory covers every reviewed public Group de
   }
   for (const groupId of new Set(first.map((cell) => cell.groupId))) {
     const group = COMPILED_PROVIDER_CONFIGURATION.deploymentGroups.find((entry) => entry.groupId === groupId)!;
-    const admitsStreaming = group.operation.effectiveBehaviorBindings.some((binding) => capabilityByBehavior.get(binding.behaviorContractId) === "streaming.lifecycle");
+    const admitsStreaming = singleWireOperation(group).effectiveBehaviorBindings.some((binding) => capabilityByBehavior.get(binding.behaviorContractId) === "streaming.lifecycle");
     for (const deploymentId of endpointMembers(group)) {
       assert.deepEqual(first.filter((cell) => cell.deploymentId === deploymentId && cell.groupId === groupId).map((cell) => cell.stream), admitsStreaming ? [false, true] : [false]);
     }
@@ -85,7 +86,7 @@ test("a Group on a provider dialect the suite has no fixtures for is skipped by 
   const compiled = {
     ...COMPILED_PROVIDER_CONFIGURATION,
     deploymentGroups: COMPILED_PROVIDER_CONFIGURATION.deploymentGroups.map((group) => (
-      group.groupId === groupId ? { ...group, operation: { ...group.operation, providerDialectId: "fixture.private-wire" } } : group
+      group.groupId === groupId ? { ...group, operations: [{ ...singleWireOperation(group), providerDialectId: "fixture.private-wire" }] } : group
     )),
   };
   assert.deepEqual(createPostSdkOfflinePublicTextStreamInventoryV2(compiled), inventory().filter((cell) => cell.groupId !== groupId));

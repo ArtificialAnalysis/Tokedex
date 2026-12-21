@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import { createEngine, isCompiledGroupError, openAiChatDialectBinding, openAiResponsesDialectBinding, anthropicMessagesDialectBinding, googleGenerateContentDialectBinding } from '@tokedex/engine';
@@ -280,9 +281,9 @@ describe('provider-hosted custom models', () => {
         assert.ok(shared.every((decision) => approved.has(decision)), `${providerId} ${protocol}`);
       }
       for (const group of groups) {
-        assert.equal(group.operation.providerDialectId, protocol);
-        assert.ok(group.operation.fidelityAdmission.requestModes.includes('strict'));
-        for (const decision of group.operation.fidelityAdmission.degradationDecisions) {
+        assert.equal(singleWireOperation(group).providerDialectId, protocol);
+        assert.ok(singleWireOperation(group).fidelityAdmission.requestModes.includes('strict'));
+        for (const decision of singleWireOperation(group).fidelityAdmission.degradationDecisions) {
           assert.equal(decision.clientDialectId, group.clientDialectId);
           assert.ok(shared.includes(key(decision)), `${providerId} ${protocol}: ${key(decision)}`);
         }
@@ -292,11 +293,11 @@ describe('provider-hosted custom models', () => {
     const server = compileOperatorAuthority([models[0]!], REGISTRIES, bindings);
     assert.deepEqual(server.compiled.deploymentGroups.map((group) => group.clientDialectId), ['openai.chat-completions']);
     // Some provider model translates with at least one loss, so best effort is reachable.
-    assert.ok(authority.compiled.deploymentGroups.some((group) => group.operation.fidelityAdmission.requestModes.includes('best_effort')));
+    assert.ok(authority.compiled.deploymentGroups.some((group) => singleWireOperation(group).fidelityAdmission.requestModes.includes('best_effort')));
 
     const onChatWithEffort = authority.compiled.deploymentGroups.filter((group) => group.clientDialectId === 'openai.chat-completions'
-      && group.operation.effectiveBehaviorBindings.some(({ parameterBindings }) => parameterBindings.some(({ parameterId }) => parameterId === 'reasoning.effort')));
-    const responses = onChatWithEffort.find((group) => group.operation.providerDialectId === 'openai.responses');
+      && singleWireOperation(group).effectiveBehaviorBindings.some(({ parameterBindings }) => parameterBindings.some(({ parameterId }) => parameterId === 'reasoning.effort')));
+    const responses = onChatWithEffort.find((group) => singleWireOperation(group).providerDialectId === 'openai.responses');
     assert.ok(responses);
     const providerOf = (group: (typeof onChatWithEffort)[number]) => authority.deployments.get(group.deploymentIds[0]!)!;
     const implicitCandidate = onChatWithEffort.map(providerOf).find(({ providerId, model }) =>
@@ -305,10 +306,10 @@ describe('provider-hosted custom models', () => {
     const { model: implicitModel } = implicitCandidate;
     const implicit = compileOperatorAuthority([implicitModel], REGISTRIES, bindings, { passthrough: {} });
     const implicitOperations = [...implicit.compiled.deployments.flatMap(({ operations }) => operations),
-      ...implicit.compiled.deploymentGroups.map(({ operation }) => operation)];
+      ...implicit.compiled.deploymentGroups.flatMap(({ operations }) => operations)];
     assert.ok(implicitOperations.every(({ effectiveBehaviorBindings }) =>
       effectiveBehaviorBindings.every(({ parameterBindings }) => parameterBindings.length === 0)));
-    const chat = onChatWithEffort.find((group) => group.operation.providerDialectId === 'openai.chat-completions'
+    const chat = onChatWithEffort.find((group) => singleWireOperation(group).providerDialectId === 'openai.chat-completions'
       && providerOf(group).providerId !== providerOf(responses).providerId)!;
     assert.ok(chat);
     // The default Chat projection carries a Responses target's effort, so both use it.
@@ -324,9 +325,9 @@ describe('provider-hosted custom models', () => {
     assert.equal(alternatives.length, 2);
     for (const alternative of alternatives) {
       assert.equal(alternative.projectionContract.projectionContractId, responses.projectionContract.projectionContractId);
-      const original: (typeof alternatives)[number] = alternative.operation.providerDialectId === 'openai.responses' ? responses : chat;
-      assert.deepEqual(alternative.operation.effectiveBehaviorBindings, original.operation.effectiveBehaviorBindings);
-      assert.deepEqual(alternative.operation.fidelityAdmission, original.operation.fidelityAdmission);
+      const original: (typeof alternatives)[number] = singleWireOperation(alternative).providerDialectId === 'openai.responses' ? responses : chat;
+      assert.deepEqual(singleWireOperation(alternative).effectiveBehaviorBindings, singleWireOperation(original).effectiveBehaviorBindings);
+      assert.deepEqual(singleWireOperation(alternative).fidelityAdmission, singleWireOperation(original).fidelityAdmission);
     }
     const group = combined.compiled.modelGroups?.find((modelGroup) => modelGroup.publicModelId === publicModelId);
     assert.equal(group?.clientDialects.find((dialect) => dialect.clientDialectId === 'openai.chat-completions')?.candidates.length, 2);

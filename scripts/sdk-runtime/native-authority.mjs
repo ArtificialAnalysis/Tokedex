@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../../typescript/packages/provider-configuration/dist/group-operations.js';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { deriveGroupOperationFidelity, sealArtifact } from '../../typescript/packages/provider-configuration/dist/index.js';
@@ -20,23 +21,23 @@ function servingAlone(source, group, deploymentId) {
   assert.ok(group.deploymentIds.includes(deploymentId));
   if (group.deploymentIds.length === 1) return group;
   const member = source.compiled.deployments.find((row) => row.deploymentId === deploymentId)
-    ?.operations.find((operation) => operation.operationId === group.operation.operationId);
+    ?.operations.find((operation) => operation.operationId === singleWireOperation(group).operationId);
   assert.ok(member, `${deploymentId} serves ${group.groupId}'s operation`);
   const single = source.compiled.deploymentGroups.find((candidate) => candidate.routingStrategy.routingStrategyId === 'routing.single.v1');
   assert.ok(single, 'the authority installs single-attempt routing');
   const contracts = new Map(source.compiled.behaviorContractDefinitions.map((row) => [row.behaviorContractId, row]));
   const domains = new Map(source.compiled.parameterDomainDefinitions.map((row) => [row.parameterDomainId, row]));
-  const effectiveBehaviorBindings = memberSelections(group.operation.effectiveBehaviorBindings, member.effectiveBehaviorBindings, contracts, domains);
+  const effectiveBehaviorBindings = memberSelections(singleWireOperation(group).effectiveBehaviorBindings, member.effectiveBehaviorBindings, contracts, domains);
   const exact = exactChatControlFeatures(effectiveBehaviorBindings, {
     getBehaviorContract: (id) => contracts.get(id), getParameterDomain: (id) => domains.get(id),
   });
   const { fidelityAdmission, reviewedDegradationApprovals } = deriveGroupOperationFidelity([member], group.projectionContract, exact);
-  const { reviewedDegradationApprovals: _spanning, ...operation } = group.operation;
+  const { reviewedDegradationApprovals: _spanning, ...operation } = singleWireOperation(group);
   const capabilities = [...new Set(effectiveBehaviorBindings.map((binding) => contracts.get(binding.behaviorContractId)?.capabilityId)
     .filter((capability) => capability !== undefined))].sort();
   return {
     ...group, capabilities, deploymentIds: [deploymentId], routingStrategy: single.routingStrategy, routing: { ...group.routing, maxTotalNativeAttempts: 1 }, totalNativeAttemptCeiling: 1,
-    operation: { ...operation, effectiveBehaviorBindings, fidelityAdmission, ...(reviewedDegradationApprovals === undefined ? {} : { reviewedDegradationApprovals }) },
+    operations: [{ ...operation, effectiveBehaviorBindings, fidelityAdmission, ...(reviewedDegradationApprovals === undefined ? {} : { reviewedDegradationApprovals }) }],
   };
 }
 
@@ -131,7 +132,7 @@ export async function buildNativeAuthority(source) {
       const original = servedAloneOn(source, dialect, template.deploymentId);
       assert.ok(original, `native differential authority requires ${name}/${dialect}`);
       groups.push({ ...original, groupId: `fixture-${name}-${dialect}`, publicModelId: `fixture-${name}`, discovery: { listed: true } });
-      const operation = template.operations.find((operation) => operation.operationId === original.operation.operationId);
+      const operation = template.operations.find((operation) => operation.operationId === singleWireOperation(original).operationId);
       cells.push({ name, model: `fixture-${name}`, clientDialect: dialect, dialect: operation.providerDialectId,
         upstreamModelId: template.upstreamModelId, deploymentId: template.deploymentId,
         refusedControls: refusedControls(operation.providerDialectId, template.upstreamModelId) });

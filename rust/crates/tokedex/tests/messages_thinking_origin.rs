@@ -117,7 +117,7 @@ fn cases(require_signed_replay: bool) -> Vec<OriginCase> {
                 ("anthropic.thinking", "minimax.thinking")
             };
             let may_drop = group
-                .pointer("/operation/fidelityAdmission/degradationDecisions")
+                .pointer("/operations/0/fidelityAdmission/degradationDecisions")
                 .and_then(Value::as_array)
                 .is_some_and(|rows| {
                     rows.iter()

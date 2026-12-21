@@ -2,13 +2,14 @@
 // evaluates these against the installed catalogue and writes each entry to
 // conformance/parity/cases as language-neutral JSON.
 /* eslint-disable @typescript-eslint/no-explicit-any -- cases are built and edited as plain JSON */
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { nativeFixture, nativeResources } from './upstream.fixtures.js';
 import type { NativeData } from './authority.fixtures.js';
 
 /** Admission and upstream field preservation across independently selected client and provider dialects. */
 export function nativeRequestFieldCases({ authority, cells }: NativeData): any[] {
-  const bestEffort = (upstream: string, client: string): boolean => authority.deploymentGroups
-    .find((group: any) => group.groupId === `fixture-${upstream}-${client}`).operation.fidelityAdmission?.requestModes.includes('best_effort') === true;
+  const bestEffort = (upstream: string, client: string): boolean => singleWireOperation<any>(authority.deploymentGroups
+    .find((group: any) => group.groupId === `fixture-${upstream}-${client}`)).fidelityAdmission?.requestModes.includes('best_effort') === true;
   const responses = 'openai.responses', chat = 'openai.chat-completions', messages = 'anthropic.messages';
   const cases: any[] = [
     ...['chat', 'messages', 'google'].flatMap((upstream: any) => [

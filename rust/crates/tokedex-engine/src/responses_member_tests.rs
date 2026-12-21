@@ -137,7 +137,7 @@ fn cut_to_member(
                         .unwrap()
                         .iter()
                         .any(|operation| {
-                            operation["operationId"] == group["operation"]["operationId"]
+                            operation["operationId"] == group["operations"][0]["operationId"]
                                 && fits(operation)
                         })
             })
@@ -150,7 +150,7 @@ fn cut_to_member(
         .find_map(|(index, group)| {
             if group["enabled"] != true
                 || group["clientDialectId"] != client
-                || group["operation"]["providerDialectId"] != "openai.responses"
+                || group["operations"][0]["providerDialectId"] != "openai.responses"
             {
                 return None;
             }
@@ -201,13 +201,14 @@ fn responses_member(
                     is_seed_decision(rule) && rule["clientDialectId"] == "openai.chat-completions"
                 })
         });
-        let operation_id = authority["deploymentGroups"][index]["operation"]["operationId"].clone();
-        let mut group = authority["deploymentGroups"][index]["operation"].take();
+        let operation_id =
+            authority["deploymentGroups"][index]["operations"][0]["operationId"].clone();
+        let mut group = authority["deploymentGroups"][index]["operations"][0].take();
         edit(
             member_operation(authority, &member, &operation_id),
             &mut group,
         );
-        authority["deploymentGroups"][index]["operation"] = group;
+        authority["deploymentGroups"][index]["operations"][0] = group;
     });
     engine
 }
@@ -397,9 +398,9 @@ async fn canonical_history_keeps_store_true_local_and_replays_the_saved_turn() {
     let mut engine = engine(replay.clone());
     reseal(&mut engine, |authority| {
         let (index, member) = cut_to_member(authority, "openai.responses", |_| true);
-        let group = &mut authority["deploymentGroups"][index]["operation"];
+        let group = &mut authority["deploymentGroups"][index];
         group["continuationPolicyId"] = json!("canonical-history");
-        let operation_id = group["operationId"].clone();
+        let operation_id = group["operations"][0]["operationId"].clone();
         member_operation(authority, &member, &operation_id)["continuationPolicyId"] =
             json!("canonical-history");
     });
@@ -604,7 +605,7 @@ fn summary_group(authority: &mut Value, ordered: Value) {
         .unwrap()
         .push(silent);
     let group = &mut authority["deploymentGroups"][index];
-    group["operation"]["defaultReasoningSummary"] = json!("detailed");
+    group["defaultReasoningSummary"] = json!("detailed");
     group["deploymentIds"] = json!(["fixture-silent", member]);
     group["routingStrategy"] = ordered;
     group["totalNativeAttemptCeiling"] = json!(2);
@@ -644,11 +645,11 @@ async fn the_callers_own_reasoning_summary_wins_over_the_groups_default_even_whe
     reseal(&mut engine, |authority| {
         let fits = admits_summaries(authority, &["auto", "detailed"]);
         let (index, member) = cut_to_member(authority, "openai.responses", fits);
-        let operation_id = authority["deploymentGroups"][index]["operation"]["operationId"].clone();
+        let operation_id =
+            authority["deploymentGroups"][index]["operations"][0]["operationId"].clone();
         let operation = member_operation(authority, &member, &operation_id).clone();
         effort = effort_level(authority, &operation);
-        authority["deploymentGroups"][index]["operation"]["defaultReasoningSummary"] =
-            json!("detailed");
+        authority["deploymentGroups"][index]["defaultReasoningSummary"] = json!("detailed");
     });
 
     // A null summary counts as the caller's choice only beside another control.
@@ -690,7 +691,7 @@ fn group_members<'a>(authority: &'a Value, group: &Value) -> Vec<&'a Value> {
                 .find(|deployment| deployment["deploymentId"] == *id)
         })
         .flat_map(|deployment| deployment["operations"].as_array().unwrap())
-        .filter(|operation| operation["operationId"] == group["operation"]["operationId"])
+        .filter(|operation| operation["operationId"] == group["operations"][0]["operationId"])
         .collect()
 }
 
@@ -711,7 +712,7 @@ fn with_default(authority: &Value, level: &str, admitted: bool) -> Value {
                     == admitted
         })
         .expect("an installed Chat Group of that kind");
-    authority["deploymentGroups"][index]["operation"]["defaultReasoningSummary"] = json!(level);
+    authority["deploymentGroups"][index]["defaultReasoningSummary"] = json!(level);
     seal(&mut authority);
     authority
 }

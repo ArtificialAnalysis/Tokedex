@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { declareFixtureUpstreams, validateFixtureCompiled as validateCompiledProviderConfiguration, compileFixtureProviderConfiguration as compileProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { testCandidateAuthentication, testStaticAuthentication, type TestCredentialLog, type TestCredentialPool } from './compiled-authentication.fixtures.js';
 import type { CompiledAuthenticationResolver } from './compiled-bindings.js';
@@ -2433,7 +2434,7 @@ function withoutInputMembers(original: CompiledProviderConfiguration, models: re
     }),
     deploymentGroups: original.deploymentGroups.map((group) => !models.includes(group.canonicalModelId) ? group : {
       ...group, capabilities: group.capabilities.filter((capability) => capability !== capabilityId),
-      operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding) => !contracts.has(binding.behaviorContractId)) },
+      operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => !contracts.has(binding.behaviorContractId)) }],
     }),
     modelGroups: original.modelGroups?.map((group) => ({ ...group, clientDialects: group.clientDialects.map((dialect) => ({
       ...dialect, capabilities: dialect.capabilities.filter((capability) => capability !== capabilityId),
@@ -2531,11 +2532,11 @@ describe('whole-member image admission before ModelGroup availability', () => {
             || !['behavior.chat.image-input.v1', 'behavior.responses.image-input.v1'].includes(binding.behaviorContractId)),
         })),
       })), peer],
-      deploymentGroups: original.deploymentGroups.map((group) => !allIncapable && group.canonicalModelId === testModelId(models[1]!) ? {
-        ...group, deploymentIds: group.deploymentIds.includes(capable.deploymentId) ? [peer.deploymentId, ...group.deploymentIds] : group.deploymentIds,
+      deploymentGroups: original.deploymentGroups.map((group) => !allIncapable && group.canonicalModelId === testModelId(models[1]!) ? { ...group,
+        deploymentIds: group.deploymentIds.includes(capable.deploymentId) ? [peer.deploymentId, ...group.deploymentIds] : group.deploymentIds,
       } : { ...group,
         capabilities: group.capabilities.filter((capability) => capability !== 'input.image'),
-        operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding) => !['behavior.chat.image-input.v1', 'behavior.responses.image-input.v1'].includes(binding.behaviorContractId)) },
+        operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: singleWireOperation(group).effectiveBehaviorBindings.filter((binding) => !['behavior.chat.image-input.v1', 'behavior.responses.image-input.v1'].includes(binding.behaviorContractId)) }],
       }),
       modelGroups: original.modelGroups?.map((group) => ({ ...group, clientDialects: group.clientDialects.map((dialect) => ({ ...dialect, capabilities: dialect.capabilities.filter((capability) => capability !== 'input.image') })) })),
     }));
@@ -3043,6 +3044,8 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
     const row = compiled.modelGroups().find((entry) => entry.modelGroupId === 'test-effort')!;
     assert.deepEqual(row.clientProfile!.reasoningEfforts, ['none', 'low', 'medium', 'high', 'xhigh', 'max']);
     assert.deepEqual(explained(compiled), [[3, 62], [4, 60], [2, 68], [1, 70]]);
+    assert.deepEqual(row.strategyExplanation!.members.map((entry) => entry.rankingVariantId), ['v-t', 'v-w', 'v-x', 'v-w'],
+      'the explanation identifies the measured off, xhigh, high and xhigh variants, including after restore');
   });
 
   it('a model ranked below its unaccepted best effort is sent the next best effort its domain admits, and a failure falls back to a different model', async () => {
@@ -3431,15 +3434,15 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
     const plan = structuredClone(base);
     const own = plan.deploymentGroups.find((entry) => entry.groupId === memberGroup(modelId, dialect))!;
     const donors = [memberGroup(donorModelId, dialect), memberGroup(donorModelId, 'anthropic.messages')].map((groupId) => plan.deploymentGroups.find((entry) => entry.groupId === groupId));
-    const drop = donors.flatMap((donor) => donor?.operation.fidelityAdmission.degradationDecisions ?? []).find((entry) => entry.when.canonicalPath === path && entry.action !== 'approximate')!;
-    const decision = { ...drop, operationId: own.operation.operationId, clientDialectId: own.clientDialectId };
-    const admission = { ...own.operation.fidelityAdmission, requestModes: ['strict', 'best_effort'] as ('strict' | 'best_effort')[], degradationDecisions: [...own.operation.fidelityAdmission.degradationDecisions, decision] };
+    const drop = donors.flatMap((donor) => donor === undefined ? [] : singleWireOperation(donor).fidelityAdmission.degradationDecisions).find((entry) => entry.when.canonicalPath === path && entry.action !== 'approximate')!;
+    const decision = { ...drop, operationId: singleWireOperation(own).operationId, clientDialectId: own.clientDialectId };
+    const admission = { ...singleWireOperation(own).fidelityAdmission, requestModes: ['strict', 'best_effort'] as ('strict' | 'best_effort')[], degradationDecisions: [...singleWireOperation(own).fidelityAdmission.degradationDecisions, decision] };
     // Approvals stay in their sealed order.
     const key = (entry: typeof decision) => `${entry.degradationId}\0${entry.clientDialectId}\0${entry.reportCarrierId}`;
     const approve = (approvals: readonly (typeof decision)[] | undefined) => [...(approvals ?? []), decision].sort((left, right) => key(left) < key(right) ? -1 : 1);
-    own.operation = { ...own.operation, fidelityAdmission: admission, reviewedDegradationApprovals: approve(own.operation.reviewedDegradationApprovals) };
+    own.operations = [{ ...singleWireOperation(own), fidelityAdmission: admission, reviewedDegradationApprovals: approve(singleWireOperation(own).reviewedDegradationApprovals) }];
     for (const deployment of plan.deployments) if (own.deploymentIds.includes(deployment.deploymentId)) {
-      deployment.operations = deployment.operations.map((operation) => operation.operationId !== own.operation.operationId ? operation
+      deployment.operations = deployment.operations.map((operation) => operation.operationId !== singleWireOperation(own).operationId ? operation
         : { ...operation, reviewedDegradationApprovals: approve(operation.reviewedDegradationApprovals),
           fidelityAdmission: { ...operation.fidelityAdmission, degradationDecisions: [...operation.fidelityAdmission.degradationDecisions, decision] } });
     }
@@ -3449,7 +3452,7 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
       const implementation = REGISTRIES.adapters.get(id);
       if (implementation === undefined || id !== ref.trustedImplementationId) return implementation;
       return { ...implementation, manifests: implementation.manifests.map((manifest) => manifest.adapterId !== ref.adapterManifestRef.adapterId ? manifest : { ...manifest,
-        operations: manifest.operations.map((operation) => operation.operationId !== own.operation.operationId ? operation : { ...operation,
+        operations: manifest.operations.map((operation) => operation.operationId !== singleWireOperation(own).operationId ? operation : { ...operation,
           degradationRules: [...operation.degradationRules, rule],
           reportCarriers: operation.reportCarriers.some((carrier) => carrier.clientDialectId === decision.clientDialectId) ? operation.reportCarriers
             : [...operation.reportCarriers, { clientDialectId: decision.clientDialectId, reportCarrierId: decision.reportCarrierId, contractVersion: 'degradation-report.v1' as const }] }) }) };
@@ -3457,7 +3460,7 @@ describe('an Intelligence Index group ranked at the request\'s reasoning effort'
     const getUpstreamCapability = (providerApiId: string, upstreamModelId: string) => {
       const declared = REGISTRIES.behaviors.getUpstreamCapability(providerApiId, upstreamModelId);
       if (declared === undefined || providerApiId !== ref.providerApiId || upstreamModelId !== ref.upstreamModelId) return declared;
-      return { ...declared, routes: declared.routes.map((route) => route.operationId !== own.operation.operationId ? route : { ...route, degradationIds: [...route.degradationIds, decision.degradationId] }) };
+      return { ...declared, routes: declared.routes.map((route) => route.operationId !== singleWireOperation(own).operationId ? route : { ...route, degradationIds: [...route.degradationIds, decision.degradationId] }) };
     };
     const behaviors: typeof REGISTRIES.behaviors = { ...REGISTRIES.behaviors, getUpstreamCapability };
     return { plan, adapters, behaviors };

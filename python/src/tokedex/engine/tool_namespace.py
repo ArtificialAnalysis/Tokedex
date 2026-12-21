@@ -85,9 +85,7 @@ class Flattening:
                 "tool-requires-best-effort",
                 self.reshaped,
             )
-        decisions: list[Json] = own["operation"]["fidelityAdmission"].get(
-            "degradationDecisions", []
-        )
+        decisions: list[Json] = own["fidelityAdmission"].get("degradationDecisions", [])
         unowned = [
             loss
             for loss in self.degradations
@@ -200,13 +198,14 @@ def flatten_item(item: Json) -> Json:
     return flattened
 
 
-def flatten_tool_namespaces(request: Json, group: Json, policy: FidelityPolicy) -> Flattening:
+def flatten_tool_namespaces(
+    request: Json, group: Json, wire: Json, policy: FidelityPolicy
+) -> Flattening:
     """Flatten the caller's namespace tools and the history that names them, in place, as the
     Group reviews it. A target speaking the client's protocol keeps the caller's tools unless
     its Group declares a tool reshaping."""
-    operation = group["operation"]
-    decisions: list[Json] = operation["fidelityAdmission"].get("degradationDecisions", [])
-    same_protocol = operation["providerDialectId"] == group["clientDialectId"]
+    decisions: list[Json] = wire["fidelityAdmission"].get("degradationDecisions", [])
+    same_protocol = wire["providerDialectId"] == group["clientDialectId"]
     decision = _projection_decision(decisions, FEATURE)
     if same_protocol and decision is None:
         return Flattening()

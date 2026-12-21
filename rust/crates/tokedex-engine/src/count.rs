@@ -96,8 +96,25 @@ impl CompiledEngine {
             };
         // Counting runs on the first ready target of the caller's order.
         let targets = crate::provider_pin::order_targets(targets, order.as_deref());
-        let mut targets =
-            self.pin_targets(&request.model, targets, options.providers.as_deref(), false)?;
+        // The admission the count's own native request applies, below.
+        let preserved = options.messages_request.as_ref().is_some_and(|snapshot| {
+            snapshot.fallback_intent().is_some() || snapshot.has_message_effort()
+        });
+        let mut targets = self.pin_targets(
+            &request.model,
+            targets,
+            options.providers.as_deref(),
+            false,
+            |target| {
+                self.prepare_member_request(
+                    &value,
+                    target,
+                    preserved,
+                    options.messages_request.is_some(),
+                )
+                .map(|_| ())
+            },
+        )?;
         self.bind_file_references(
             &request.model,
             (false, options.client_dialect.as_deref()),

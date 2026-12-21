@@ -21,7 +21,7 @@ from tests.engine.support import (
     on_responses,
 )
 
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.core.ir import FidelityDecision, FidelityError
 from tokedex.engine.runtime import CallOptions
 
@@ -66,10 +66,10 @@ def install(monkeypatch: pytest.MonkeyPatch, *, lossy: str | None, unbound: str 
     document: Json = json.loads(GENERIC_AUTHORITY.read_text())
     group = next(row for row in document["deploymentGroups"] if row["groupId"] == MODEL)
     member = next(row for row in document["deployments"] if row["deploymentId"] == MODEL)
-    group["operation"] = on_responses(group["operation"])
+    group["operations"] = [on_responses(single_wire_operation(group))]
     operation = on_responses(member["operations"][0])
     member["operations"].append(operation)
-    for binding in group["operation"]["effectiveBehaviorBindings"]:
+    for binding in single_wire_operation(group)["effectiveBehaviorBindings"]:
         if binding["behaviorContractId"].startswith("responses."):
             binding["parameterBindings"][0]["parameterDomainId"] = (
                 "domain.control.honoring.ceiling.v1"
@@ -100,7 +100,7 @@ def install(monkeypatch: pytest.MonkeyPatch, *, lossy: str | None, unbound: str 
             if binding["behaviorContractId"] == f"responses.{lossy}":
                 binding["parameterBindings"][0]["parameterDomainId"] = LOSS_DOMAIN
         rule = grant_degradation(document, group, FORWARD)
-        for approved in (group["operation"], operation):
+        for approved in (single_wire_operation(group), operation):
             approved.setdefault("reviewedDegradationApprovals", []).append(rule)
     runtime = load_runtime()
     runtime["compiled"] = document

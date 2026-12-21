@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import { testStaticAuthentication } from './compiled-authentication.fixtures.js';
 import assert from 'node:assert/strict';
@@ -210,7 +211,7 @@ function withoutToolBindings(capability?: string): unknown {
   const { contentDigest: _digest, revision: _revision, ...body } = source;
   return sealArtifact('compiled-provider-configuration.v1', { ...body,
     deployments: source.deployments.map((deployment) => ({ ...deployment, operations: deployment.operations.map((operation) => ({ ...operation, effectiveBehaviorBindings: bindings(operation.effectiveBehaviorBindings) })) })),
-    deploymentGroups: source.deploymentGroups.map((group) => ({ ...group, capabilities: group.capabilities.filter((id) => !capabilities.has(id)), operation: { ...group.operation, effectiveBehaviorBindings: bindings(group.operation.effectiveBehaviorBindings) } })),
+    deploymentGroups: source.deploymentGroups.map((group) => ({ ...group, capabilities: group.capabilities.filter((id) => !capabilities.has(id)), operations: [{ ...singleWireOperation(group), effectiveBehaviorBindings: bindings(singleWireOperation(group).effectiveBehaviorBindings) }] })),
     modelGroups: source.modelGroups?.map((group) => ({ ...group, clientDialects: group.clientDialects.map((dialect) => ({ ...dialect, capabilities: dialect.capabilities.filter((id) => !capabilities.has(id)) })) })),
   });
 }

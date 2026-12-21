@@ -6,6 +6,7 @@
 // adds one model ceiling so an access key is seen obeying workspace policy. One clock drives the service and the gateway, so
 // expiry and grace are exercised without waiting.
 
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import type { LookupAddress } from 'node:dns';
 import { once } from 'node:events';
@@ -639,7 +640,7 @@ describe('provider-managed fallbacks with user management on', () => {
   // The source serves a named-fallback Messages Group; the target is the first model its fallback-target domain names.
   const catalogue = testCatalogue();
   const source = selectGroup(catalogue, traits.namedFallback, traits.onClientDialect('anthropic.messages'));
-  const targetDomainId = source.group.operation.effectiveBehaviorBindings.find((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID)!.parameterBindings[0]!.parameterDomainId;
+  const targetDomainId = singleWireOperation(source.group).effectiveBehaviorBindings.find((binding) => binding.behaviorContractId === FALLBACK_NAMED_ID)!.parameterBindings[0]!.parameterDomainId;
   const targetDomain = catalogue.compiled.parameterDomainDefinitions.find((definition) => definition.parameterDomainId === targetDomainId)!.domain;
   assert.ok(targetDomain.kind === 'enum');
   const SOURCE = source.group.publicModelId;

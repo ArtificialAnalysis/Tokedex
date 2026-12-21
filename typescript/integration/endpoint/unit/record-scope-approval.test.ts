@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createHash } from "node:crypto";
@@ -70,7 +71,7 @@ const group = compiledAuthority.deploymentGroups.find(
     group.enabled &&
     group.discovery.listed &&
     group.clientDialectId === "openai.responses" &&
-    group.operation.providerDialectId === group.clientDialectId &&
+    singleWireOperation(group).providerDialectId === group.clientDialectId &&
     group.deploymentIds.length === 1 &&
     group.routing.fallbackRules.length === 0 &&
     group.totalNativeAttemptCeiling === 1 &&
@@ -812,13 +813,16 @@ const memberOf = (candidate: { deploymentIds: readonly string[] }) =>
     (entry) => entry.deploymentId === candidate.deploymentIds[0],
   )!;
 const agentGroup = singleMemberGroup(
-  (entry) => entry.operation.providerDialectId === entry.clientDialectId,
+  (entry) =>
+    singleWireOperation(entry).providerDialectId === entry.clientDialectId,
 );
 const crossGroup = singleMemberGroup(
-  (entry) => entry.operation.providerDialectId === "anthropic.messages",
+  (entry) =>
+    singleWireOperation(entry).providerDialectId === "anthropic.messages",
 );
 const geminiGroup = singleMemberGroup(
-  (entry) => entry.operation.providerDialectId === "google.generate-content",
+  (entry) =>
+    singleWireOperation(entry).providerDialectId === "google.generate-content",
 );
 const agentSlugs = [agentGroup.publicModelId];
 const deployment = memberOf(agentGroup);
@@ -891,7 +895,7 @@ const agentPrices = new Map(
       guardEndpoint({
         ...compiledWire({
           providerId: member.providerId,
-          providerDialectId: entry.operation.providerDialectId,
+          providerDialectId: singleWireOperation(entry).providerDialectId,
         }),
         model: member.upstreamModelId,
       }),
@@ -1555,8 +1559,9 @@ test("a bounded cell's worst case multiplies attempts and takes each provider's 
       testAuthority.deploymentGroups
         .filter(
           (entry) =>
-            entry.operation.operationId === agentGroup.operation.operationId &&
-            entry.operation.providerDialectId === "openai.responses",
+            singleWireOperation(entry).operationId ===
+              singleWireOperation(agentGroup).operationId &&
+            singleWireOperation(entry).providerDialectId === "openai.responses",
         )
         .flatMap((entry) => entry.deploymentIds),
     ),
@@ -1599,7 +1604,7 @@ test("a bounded cell's worst case multiplies attempts and takes each provider's 
         provider: member.provider,
         wire: compiledWire({
           providerId: member.provider,
-          providerDialectId: multi.operation.providerDialectId,
+          providerDialectId: singleWireOperation(multi).providerDialectId,
         }).wire,
         model: member.model,
       }),

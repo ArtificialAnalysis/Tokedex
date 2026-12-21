@@ -38,12 +38,12 @@ pub(crate) fn emulates(operation: &Value) -> bool {
 }
 
 /// Whether the target member's selected operation has its stop sequences emulated.
-pub(crate) fn emulates_member(deployment: &Value, group: &Value) -> bool {
+pub(crate) fn emulates_member(deployment: &Value, slice: &Value) -> bool {
     deployment["operations"]
         .as_array()
         .into_iter()
         .flatten()
-        .find(|operation| operation["operationId"] == group["operation"]["operationId"])
+        .find(|operation| operation["operationId"] == slice["operationId"])
         .is_some_and(emulates)
 }
 
@@ -722,6 +722,16 @@ mod tests {
             operation[key] = value.clone();
         }
         operation
+    }
+
+    #[test]
+    fn the_member_s_own_slice_decides_whether_its_stops_are_emulated() {
+        let mut responses = operation("openai.responses", &[], json!({}));
+        responses["operationId"] = json!("responses");
+        let group = json!({"operations": [{"operationId": "chat"}, {"operationId": "responses"}]});
+        let deployment = json!({"operations": [responses]});
+        assert!(emulates_member(&deployment, &group["operations"][1]));
+        assert!(!emulates_member(&deployment, &group["operations"][0]));
     }
 
     #[test]

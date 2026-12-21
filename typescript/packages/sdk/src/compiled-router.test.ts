@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { createInMemoryContinuationLeaseStore } from '@tokedex/core/ir';
 import { admitCompiledGroups, createEngine, createInMemoryResponseContinuationStore } from '@tokedex/engine';
 import { admitInstalledRouters, type InstalledRouterAuthority } from '@tokedex/engine/internal/build-validated-groups';
@@ -641,7 +642,7 @@ function canonicalResponsesModel(capability?: string) {
   for (const group of COMPILED_PROVIDER_CONFIGURATION.deploymentGroups) {
     const deployment = group.deploymentIds.length === 1 ? deployments.get(group.deploymentIds[0]!) : undefined;
     if (
-      group.enabled && group.clientDialectId === 'openai.responses' && group.operation.continuationPolicyId === 'canonical-history'
+      group.enabled && group.clientDialectId === 'openai.responses' && group.continuationPolicyId === 'canonical-history'
       && deployment !== undefined && deployment.operations.every((operation) => operation.providerDialectId === 'openai.chat-completions')
       && deployment.credentialResolverRef.kind === 'environment'
       && (capability === undefined || group.capabilities.includes(capability))
@@ -695,7 +696,7 @@ describe('Router catalogue serving', () => {
       .filter((entry) => ranked(router.modelGroupId).includes(entry.modelId)).map((entry) => entry.groupId));
     const deployments = new Map(original.input.deployments.map((entry) => [entry.deploymentId, entry]));
     const group = original.input.deploymentGroups.find((entry) => ids.has(entry.groupId) && entry.capabilities.includes('tools.function-roundtrip') &&
-      deployments.get(entry.deploymentIds[0]!)?.operations.some((operation) => operation.nativeOperationId === entry.operation.nativeOperationId && operation.providerDialectId === 'openai.chat-completions'));
+      deployments.get(entry.deploymentIds[0]!)?.operations.some((operation) => operation.nativeOperationId === singleWireOperation(entry).nativeOperationId && operation.providerDialectId === 'openai.chat-completions'));
     assert.ok(group);
     const continuationStore = createInMemoryContinuationLeaseStore();
     const server = upstream([() => Response.json({ ...completion(''), choices: [{ index: 0, finish_reason: 'tool_calls', message: { role: 'assistant', content: null,

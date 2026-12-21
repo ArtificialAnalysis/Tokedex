@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import { validateFixtureCompiled as validateCompiledProviderConfiguration } from '../../../provider-configuration/src/compiled-validation.fixtures.js';
 import {
   sealArtifact,
@@ -53,7 +54,7 @@ export function selectCompiledFixture(
   const routingStrategies = source.routingStrategies.filter((strategy) => routingKeys.has(routingKey(strategy)));
   const bindings = [
     ...deployments.flatMap((deployment) => deployment.operations.flatMap((operation) => operation.effectiveBehaviorBindings)),
-    ...deploymentGroups.flatMap((group) => group.operation.effectiveBehaviorBindings),
+    ...deploymentGroups.flatMap((group) => singleWireOperation(group).effectiveBehaviorBindings),
     ...projectionContracts.flatMap((projection) => projection.behaviorCeiling),
   ];
   const contractIds = new Set(bindings.map((binding) => binding.behaviorContractId));

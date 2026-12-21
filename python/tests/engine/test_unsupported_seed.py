@@ -33,8 +33,8 @@ OMISSION: Json = {
 }
 MEMBER: Json = {"operation": {"fidelityAdmission": {"degradationDecisions": [OMISSION]}}}
 # The Group's ceiling admits the member's omission, or narrows it away.
-ADMITTED: Json = MEMBER
-NARROWED: Json = {"operation": {"fidelityAdmission": {"degradationDecisions": []}}}
+ADMITTED: Json = MEMBER["operation"]
+NARROWED: Json = {"fidelityAdmission": {"degradationDecisions": []}}
 
 
 def _admit(
@@ -73,5 +73,6 @@ def test_a_seed_is_refused_under_strict_or_without_the_ceiling_admitting_it() ->
     assert _unsupported(narrowed.value)
     # A request without a seed is served, and a member that takes one is left alone.
     assert _admit("strict", None)[1] is None
-    request, loss = _admit("strict", 7, NARROWED, NARROWED)
+    honours: Json = {"operation": {"fidelityAdmission": {"degradationDecisions": []}}}
+    request, loss = _admit("strict", 7, honours, NARROWED)
     assert loss is None and request["seed"] == 7

@@ -307,7 +307,7 @@ async fn changed_failure_class_stops_the_sibling_walk_before_a_third_dispatch() 
                 && g["addressable"] != false
                 && g["clientDialectId"] == "openai.responses"
                 && g["totalNativeAttemptCeiling"] == 1
-                && g["operation"]["providerDialectId"] == "openai.responses"
+                && g["operations"][0]["providerDialectId"] == "openai.responses"
                 && g["deploymentIds"]
                     .as_array()
                     .is_some_and(|ids| ids.len() == 1)

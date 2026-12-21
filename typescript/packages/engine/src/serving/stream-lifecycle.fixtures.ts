@@ -76,7 +76,7 @@ interface AuthorityShape {
     readonly publicModelId: string;
     readonly clientDialectId: string;
     readonly deploymentIds: readonly string[];
-    readonly operation: { readonly continuationPolicyId: string };
+    readonly continuationPolicyId: string;
   }[];
   readonly deployments: readonly {
     readonly deploymentId: string;
@@ -110,9 +110,9 @@ export function lifecycleFixtures(authority: AuthorityShape): LifecycleFixtures 
   return {
     fallbackChat: pick((group) => group.clientDialectId === 'openai.chat-completions', 'openai.chat-completions', 2),
     nativeResponses: pick((group) => group.clientDialectId === 'openai.responses'
-      && group.operation.continuationPolicyId === 'preserve-provider-state', 'openai.responses'),
+      && group.continuationPolicyId === 'preserve-provider-state', 'openai.responses'),
     canonicalResponses: pick((group) => group.clientDialectId === 'openai.responses'
-      && group.operation.continuationPolicyId === 'canonical-history' && group.deploymentIds.length === 1, 'openai.chat-completions'),
+      && group.continuationPolicyId === 'canonical-history' && group.deploymentIds.length === 1, 'openai.chat-completions'),
     responsesChat: pick((group) => group.clientDialectId === 'openai.chat-completions'
       && authority.deploymentGroups.filter((candidate) => candidate.enabled && candidate.publicModelId === group.publicModelId && candidate.clientDialectId === group.clientDialectId)
         .every((candidate) => candidate.deploymentIds.every((id) => deployments.get(id)?.operations.every((operation) => operation.providerDialectId === 'openai.responses'))), 'openai.responses'),

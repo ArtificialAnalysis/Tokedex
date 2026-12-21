@@ -140,7 +140,7 @@ export const PUBLIC_ERRORS = {
   },
   provider_not_served: {
     status: 422, retryable: false, message: 'none of the requested providers can serve this request', hosts: GATEWAY,
-    fix: 'Name a provider from the error\'s providers list in x-tokedex-provider, or drop the header. The model\'s details in the dashboard list the providers it can use.',
+    fix: 'Name a provider from the error\'s providers list in x-tokedex-provider, or drop the header. An empty list means no provider with a key here can serve the request as sent: change the setting the message names, or add a key for a provider that serves it. The model\'s details in the dashboard list the providers it can use.',
     openAiType: 'invalid_request_error', anthropicType: 'invalid_request_error', googleStatus: 'FAILED_PRECONDITION',
   },
   rate_limited: {

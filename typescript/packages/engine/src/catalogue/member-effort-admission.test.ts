@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 
@@ -38,7 +39,7 @@ const twoHostGroups = () => catalogue().compiled.deploymentGroups
   .filter((group) => group.clientDialectId === 'openai.chat-completions' && group.deploymentIds.length > 1)
   .map((group) => {
     const members = group.deploymentIds.map(deploymentOf);
-    const efforts = effortsOf(group.operation.effectiveBehaviorBindings);
+    const efforts = effortsOf(singleWireOperation(group).effectiveBehaviorBindings);
     return { group, members, efforts, memberEfforts: members.map((member) => effortsOf(member.operations[0]!.effectiveBehaviorBindings)) };
   })
   .filter(({ members, efforts, memberEfforts }) => new Set(members.map((member) => member.providerApiOrigin)).size === members.length
@@ -93,7 +94,7 @@ describe('a Group member serves only the efforts its own domain admits', () => {
     it(`${group.groupId} (${fidelity}): the authored order never sends a member an effort it does not admit`, async () => {
       // Best effort can serve through an earlier member with an explicit
       // reviewed drop. The wire must omit the effort and report the loss.
-      const groupDrop = fidelity === 'best_effort' ? reviewedEffortDrop(group.operation) : undefined;
+      const groupDrop = fidelity === 'best_effort' ? reviewedEffortDrop(singleWireOperation(group)) : undefined;
       const memberDrops = members.map((entry) => groupDrop !== undefined &&
         reviewedEffortDrop(entry.operations[0]!)?.degradationId === groupDrop.degradationId);
       for (const [index, member] of members.entries()) {

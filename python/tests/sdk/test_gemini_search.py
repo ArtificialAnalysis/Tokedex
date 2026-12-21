@@ -8,7 +8,7 @@ import pytest
 from tests.engine.support import omit_installed_router_rows
 
 from tokedex import AsyncRouter
-from tokedex.catalogue import load_runtime
+from tokedex.catalogue import load_runtime, single_wire_operation
 from tokedex.codecs.canonical import GOOGLE, RESPONSES, decode_response
 from tokedex.core.ir import FidelityDecision, FidelityError
 from tokedex.sdk._native_request_types import ResponseRequestTools
@@ -48,7 +48,7 @@ def route() -> tuple[str, str]:
     authority = load_runtime()["compiled"]
     deployments = {d["deploymentId"]: d for d in authority["deployments"]}
     for group in authority["deploymentGroups"]:
-        operation = group["operation"]
+        operation = single_wire_operation(group)
         if (
             group["enabled"]
             and group.get("addressable", True)
@@ -241,9 +241,9 @@ async def test_cached_translation_needs_group_and_member_approval(
             for d in authority["deployments"]
             if d["deploymentId"] in group["deploymentIds"]
             for op in d["operations"]
-            if op["operationId"] == group["operation"]["operationId"]
+            if op["operationId"] == single_wire_operation(group)["operationId"]
         ]
-        for operation in members if missing == "member" else [group["operation"]]:
+        for operation in members if missing == "member" else [single_wire_operation(group)]:
             admission = operation["fidelityAdmission"]
             admission["degradationDecisions"] = [
                 rule

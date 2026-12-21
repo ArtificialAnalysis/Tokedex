@@ -221,7 +221,7 @@ export function derivedTextStreamRunnerCells(compiled: CompiledProviderConfigura
     if (group === undefined || deployment === undefined || dialect === undefined
       || entry.canonicalModelId !== deployment.modelId
       || entry.upstreamModelId !== deployment.upstreamModelId
-      || group.operation.clientDialectId !== entry.clientDialectId
+      || group.clientDialectId !== entry.clientDialectId
       || !group.deploymentIds.includes(entry.deploymentId)) {
       throw new Error(`gateway inventory ${entry.id} does not match compiled authority`);
     }
@@ -629,7 +629,7 @@ export function assertTrustedProjection(
 ): void {
   const group = compiled.deploymentGroups.find((candidate) => candidate.groupId === expected.groupId);
   if (group === undefined
-    || group.operation.clientDialectId !== expected.clientDialectId
+    || group.clientDialectId !== expected.clientDialectId
     || group.projectionContract.projectionContractId !== expected.projectionContractId
     || group.projectionContract.projectionContractVersion !== expected.projectionContractVersion
     || !group.deploymentIds.some((deploymentId) => {
@@ -858,7 +858,7 @@ function catalogueModels(compiled: CompiledProviderConfiguration): readonly Cata
     models.set(key, { providerFamily: family, catalogueModelId: deployment.modelId, providerModelId: deployment.upstreamModelId, admittedDialects: new Set<ScoreboardDialect>() });
   }
   for (const group of compiled.deploymentGroups) {
-    const dialect = SCOREBOARD_DIALECTS.find((candidate) => candidate === group.operation.clientDialectId);
+    const dialect = SCOREBOARD_DIALECTS.find((candidate) => candidate === group.clientDialectId);
     if (dialect === undefined) continue;
     for (const deploymentId of group.deploymentIds) {
       const deployment = compiled.deployments.find((candidate) => candidate.deploymentId === deploymentId);

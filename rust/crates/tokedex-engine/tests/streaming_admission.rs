@@ -54,7 +54,7 @@ fn unstreamed_authority() -> (Value, String, String) {
             group["enabled"] == true
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.chat-completions"
-                && group["operation"]["providerDialectId"] == "openai.chat-completions"
+                && group["operations"][0]["providerDialectId"] == "openai.chat-completions"
                 && group["capabilities"]
                     .as_array()
                     .unwrap()
@@ -90,7 +90,7 @@ fn unstreamed_authority() -> (Value, String, String) {
         .as_array_mut()
         .unwrap()
         .retain(|capability| capability != "streaming.lifecycle");
-    row["operation"]["effectiveBehaviorBindings"]
+    row["operations"][0]["effectiveBehaviorBindings"]
         .as_array_mut()
         .unwrap()
         .retain(|binding| !streaming.contains(&binding["behaviorContractId"]));

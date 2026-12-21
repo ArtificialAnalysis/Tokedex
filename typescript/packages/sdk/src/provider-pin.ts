@@ -1,6 +1,7 @@
 import {
   CompiledProviderNotServedError,
   PROVIDER_PIN_HEADER,
+  providerNotServedPublicMessage,
   ProviderPinError,
   intersectProviderPins,
   providerPin,
@@ -36,7 +37,11 @@ export class ProviderNotServedError extends Error {
     message: string,
     /** The providers the call named. */
     readonly requested: readonly string[],
-    /** The providers that can serve this call: pin one of them, or drop the pin. */
+    /**
+     * The providers that can serve this call as sent, each with a key here:
+     * pin one of them, or drop the pin. Empty when none can; the message then
+     * says what the providers that have keys refuse.
+     */
     readonly providers: readonly string[],
   ) {
     super(message);
@@ -84,7 +89,7 @@ function headerPin(header: string): readonly string[] {
 /** Who served, from the response headers a gateway sends with every served call. */
 /** An embedded refusal of the call's own pin, as the caller sees it: the same error a gateway's raises. */
 export function callerPinError(error: unknown): unknown {
-  return error instanceof CompiledProviderNotServedError ? new ProviderNotServedError(error.message, error.requested, error.providers) : error;
+  return error instanceof CompiledProviderNotServedError ? new ProviderNotServedError(providerNotServedPublicMessage(error), error.requested, error.providers) : error;
 }
 
 export function servedFromHeaders(headers: Headers): Served | undefined {

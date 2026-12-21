@@ -1,3 +1,4 @@
+import { deploymentOperation, memberSlice } from '@tokedex/provider-configuration/group-operations';
 import { type UpstreamCapabilityAuthority } from '@tokedex/provider-configuration';
 import { admitCompiledAuthorityV2 } from './compiled-authority-v2.js';
 import {
@@ -75,7 +76,7 @@ export function selectPostSdkGroupDeploymentV2(
   const deployment = reachable.length === 1 ? reachable[0] : undefined;
   if (
     group === undefined || deployment === undefined ||
-    deployment.operations.length !== 1 || group.operation.operationId !== deployment.operations[0]?.operationId ||
+    deployment.operations.length !== 1 || memberSlice(group, deployment.deploymentId).operationId !== deploymentOperation(deployment).operationId ||
     deployment.limits.maxNativeAttempts !== 1 ||
     group.totalNativeAttemptCeiling > group.deploymentIds.length
   ) throw new Error(`post-SDK Group ${groupId} is not one sealed operation on one deployment`);
@@ -85,7 +86,7 @@ export function selectPostSdkGroupDeploymentV2(
 export function createPostSdkV2Authorization(input: { readonly plan: ConstructedConformancePlan; readonly authorization: RunAuthorization; readonly compiled: CompiledProviderConfiguration; readonly selections: readonly Readonly<{ readonly caseId: string; readonly groupId: string }>[] }, authority?: UpstreamCapabilityAuthority): PostSdkV2Authorization {
   const plan = validateConstructedConformancePlan(input.plan); const authorization = validateConstructedRunAuthorization(input.authorization); const compiled = admitCompiledAuthorityV2(input.compiled, authority);
   if (authorization.planDigest !== plan.planDigest || compiled.revision !== plan.source.compiledConfigurationRevision || compiled.contentDigest !== plan.source.compiledConfigurationDigest || input.selections.length !== plan.orderedCases.length) throw new Error('v2 authorization source mismatch');
-  const selections = input.selections.map((selection, index) => { const authority = plan.orderedCases[index]; const group = compiled.deploymentGroups.find((candidate) => candidate.groupId === selection.groupId); if (authority === undefined || authority.scenario.caseId !== selection.caseId || group === undefined || !group.deploymentIds.includes(authority.scenario.route.deploymentId) || group.operation.operationId !== authority.scenario.route.operationId) throw new Error('v2 authorization Group selection mismatch'); return Object.freeze({ caseId: selection.caseId, groupId: selection.groupId, groupAuthorityDigest: contentDigest('live-conformance-v2-selected-group.v1', group as never), deploymentId: authority.scenario.route.deploymentId, operationId: authority.scenario.route.operationId }); });
+  const selections = input.selections.map((selection, index) => { const authority = plan.orderedCases[index]; const group = compiled.deploymentGroups.find((candidate) => candidate.groupId === selection.groupId); if (authority === undefined || authority.scenario.caseId !== selection.caseId || group === undefined || !group.deploymentIds.includes(authority.scenario.route.deploymentId) || memberSlice(group, authority.scenario.route.deploymentId).operationId !== authority.scenario.route.operationId) throw new Error('v2 authorization Group selection mismatch'); return Object.freeze({ caseId: selection.caseId, groupId: selection.groupId, groupAuthorityDigest: contentDigest('live-conformance-v2-selected-group.v1', group as never), deploymentId: authority.scenario.route.deploymentId, operationId: authority.scenario.route.operationId }); });
   const value = Object.freeze({ contentDigest: contentDigest('live-conformance-v2-authorization.v1', { v1AuthorizationDigest: authorization.contentDigest, compiledConfigurationRevision: compiled.revision, compiledConfigurationDigest: compiled.contentDigest, selections } as never), v1AuthorizationDigest: authorization.contentDigest, compiledConfigurationRevision: compiled.revision, compiledConfigurationDigest: compiled.contentDigest, selections: Object.freeze(selections) }); constructedAuthorizations.add(value); return value;
 }
 export function validatePostSdkV2Authorization(input: unknown): PostSdkV2Authorization { if (input === null || typeof input !== 'object' || !constructedAuthorizations.has(input)) throw new Error('constructed v2 authorization required'); return input as PostSdkV2Authorization; }
@@ -109,7 +110,7 @@ export function createPostSdkRunBindingV2(input: PostSdkRunBindingV2 & { readonl
     const route = binding.authority.scenario.route;
     if (route.deploymentId !== binding.deploymentId || route.operationId !== binding.operationId || route.maxNativeAttempts !== 1) throw new Error('post-SDK case must bind its exact one-attempt route');
     const { group, deployment } = selectPostSdkGroupDeploymentV2(compiled, binding.groupId);
-    if (deployment.deploymentId !== binding.deploymentId || group.operation.operationId !== binding.operationId) throw new Error('post-SDK Group/deployment/operation binding mismatch');
+    if (deployment.deploymentId !== binding.deploymentId || !group.deploymentIds.includes(deployment.deploymentId) || memberSlice(group, deployment.deploymentId).operationId !== binding.operationId) throw new Error('post-SDK Group/deployment/operation binding mismatch');
     const selection = v2Authorization.selections[index];
     if (selection === undefined || selection.caseId !== binding.authority.scenario.caseId || selection.groupId !== binding.groupId || selection.deploymentId !== binding.deploymentId || selection.operationId !== binding.operationId) throw new Error('v2 authorization selection mismatch');
     return Object.freeze({ ...binding, groupAuthorityDigest: selection.groupAuthorityDigest });

@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -125,7 +126,7 @@ test("direct scope binds exact existing recordings without replay fallback", asy
         );
         assert.ok(route);
         assert.equal(
-          route.operation.providerDialectId,
+          singleWireOperation(route).providerDialectId,
           "openai.chat-completions",
         );
         const deployments = scope.authority!.deployments.filter((deployment) =>

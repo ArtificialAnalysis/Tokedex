@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { servesCalls } from "../../../packages/gateway/src/compiled/served-groups.fixtures.ts";
@@ -226,7 +227,7 @@ test("every deployment a pinned list, cell, route or deployment names has a seal
       if (deployment === undefined) continue; // the list's own case names it
       const { provider, wire } = compiledWire({
         providerId: deployment.providerId,
-        providerDialectId: group.operation.providerDialectId,
+        providerDialectId: singleWireOperation(group).providerDialectId,
       });
       const endpoint = guardEndpoint({
         provider,

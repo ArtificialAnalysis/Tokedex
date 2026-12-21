@@ -1,3 +1,4 @@
+import { singleWireOperation } from '@tokedex/provider-configuration/group-operations';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
@@ -15,7 +16,7 @@ for (const offSwitch of [true, false]) {
   test(`Fireworks Chat preserves a reasoning/tool turn with a model domain ${offSwitch ? 'including' : 'excluding'} none`, async () => {
     const catalogue = testCatalogue();
     const selected = selectGroup(catalogue, traits.onProvider('fireworks'), traits.onClientDialect('openai.chat-completions'));
-    const domainId = selected.group.operation.effectiveBehaviorBindings
+    const domainId = singleWireOperation(selected.group).effectiveBehaviorBindings
       .flatMap((binding) => binding.parameterBindings).find((binding) => binding.parameterId === 'reasoning.effort')!.parameterDomainId;
     const allowed = offSwitch ? EFFORTS : EFFORTS.filter((effort) => effort !== 'none');
     const original = defaultTestAuthority().authoring;

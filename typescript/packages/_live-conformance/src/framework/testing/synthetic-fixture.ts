@@ -1,6 +1,7 @@
 import {
   CompiledProviderConfigurationSchema,
   contentDigest,
+  deploymentOperation,
   sealArtifact,
   validateCompiledProviderConfiguration,
   createUpstreamCapabilityAuthority,
@@ -251,7 +252,7 @@ function syntheticDocuments() {
 }
 
 function routeIdentity(deployment: CompiledDeployment): RouteContractIdentity {
-  const operation = deployment.operations[0]!;
+  const operation = deploymentOperation(deployment);
   return {
     deploymentId: deployment.deploymentId,
     providerId: deployment.providerId,

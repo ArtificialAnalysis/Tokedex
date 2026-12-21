@@ -1,3 +1,4 @@
+import { singleWireOperation } from './group-operations.js';
 import { compileFixtureProviderConfiguration as compileProviderConfiguration } from './compiled-validation.fixtures.js';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -45,21 +46,21 @@ const testContents = () => generatedContents(testArtifact);
 test('public projection narrows admission without removing retained permission and rejects resealed widening', () => {
   const contents = testContents();
   const compiled = clone(contents.compiled);
-  const group = compiled.deploymentGroups.find((candidate) => candidate.operation.fidelityAdmission.defaultMode === 'best_effort'
-    && candidate.operation.reviewedDegradationApprovals?.length);
+  const group = compiled.deploymentGroups.find((candidate) => singleWireOperation(candidate).fidelityAdmission.defaultMode === 'best_effort'
+    && singleWireOperation(candidate).reviewedDegradationApprovals?.length);
   assert.ok(group);
-  const retained = clone(group.operation.reviewedDegradationApprovals);
+  const retained = clone(singleWireOperation(group).reviewedDegradationApprovals);
   const projection = clone(group.projectionContract);
   projection.projectionContractId += '.strict';
   projection.fidelityCeiling.allowedRequestModes = ['strict'];
   compiled.projectionContracts.push(projection);
   group.projectionContract = projection;
-  group.operation.fidelityAdmission = { defaultMode: 'strict', requestModes: ['strict'], degradationDecisions: [] };
+  singleWireOperation(group).fidelityAdmission = { defaultMode: 'strict', requestModes: ['strict'], degradationDecisions: [] };
   const authority = createUpstreamCapabilityAuthority(contents.registries.behaviorContract, { adapterRegistry: contents.registries.adapter });
   const validated = validateCompiledProviderConfiguration(reseal('compiled-provider-configuration.v1', compiled), authority);
-  assert.deepEqual(validated.deploymentGroups.find((candidate) => candidate.groupId === group.groupId)!.operation.reviewedDegradationApprovals, retained);
-  const originalAdmission = contents.compiled.deploymentGroups.find((candidate) => candidate.groupId === group.groupId)!.operation.fidelityAdmission;
-  group.operation.fidelityAdmission = clone(originalAdmission);
+  assert.deepEqual(singleWireOperation(validated.deploymentGroups.find((candidate) => candidate.groupId === group.groupId)!).reviewedDegradationApprovals, retained);
+  const originalAdmission = singleWireOperation(contents.compiled.deploymentGroups.find((candidate) => candidate.groupId === group.groupId)!).fidelityAdmission;
+  singleWireOperation(group).fidelityAdmission = clone(originalAdmission);
   assert.throws(() => validateCompiledProviderConfiguration(reseal('compiled-provider-configuration.v1', compiled), authority), /operation tuple is not derived from its members/u);
 });
 
@@ -67,13 +68,13 @@ test('a base read for comparison keeps a Group fidelity an older derivation stor
   // As an intersection stored it: strict, where its members now derive best effort.
   const contents = testContents();
   const compiled = clone(contents.compiled);
-  const group = compiled.deploymentGroups.find((candidate) => candidate.operation.fidelityAdmission.defaultMode === 'best_effort')!;
-  group.operation.fidelityAdmission = { ...group.operation.fidelityAdmission, defaultMode: 'strict' };
+  const group = compiled.deploymentGroups.find((candidate) => singleWireOperation(candidate).fidelityAdmission.defaultMode === 'best_effort')!;
+  singleWireOperation(group).fidelityAdmission = { ...singleWireOperation(group).fidelityAdmission, defaultMode: 'strict' };
   const authority = createUpstreamCapabilityAuthority(contents.registries.behaviorContract, { adapterRegistry: contents.registries.adapter });
   const sealed = reseal('compiled-provider-configuration.v1', compiled);
   assert.throws(() => validateCompiledProviderConfiguration(sealed, authority), /operation tuple is not derived from its members/u);
   const stored = validateCompiledProviderConfiguration(sealed, authority, undefined, { groupFidelity: 'stored' });
-  assert.equal(stored.deploymentGroups.find((candidate) => candidate.groupId === group.groupId)!.operation.fidelityAdmission.defaultMode, 'strict');
+  assert.equal(singleWireOperation(stored.deploymentGroups.find((candidate) => candidate.groupId === group.groupId)!).fidelityAdmission.defaultMode, 'strict');
   // Everything else is still checked.
   const other = clone(compiled);
   other.deploymentGroups.find((candidate) => candidate.groupId === group.groupId)!.deploymentIds.push('fixture-unknown-deployment');
@@ -208,12 +209,12 @@ test('retained reference hydration uses exact contextual authority and rejects d
   }
   for (const missing of ['member', 'operation', 'approval']) {
     const section = clone(original);
-    const group = section.deploymentGroups.find((group) => group.operation.reviewedDegradationApprovalRefs)!;
+    const group = section.deploymentGroups.find((group) => singleWireOperation(group).reviewedDegradationApprovalRefs)!;
     if (missing === 'member') group.deploymentIds[0] = 'missing-member';
-    else if (missing === 'operation') group.operation.operationId = 'unknown';
+    else if (missing === 'operation') singleWireOperation(group).operationId = 'unknown';
     else {
       const member = section.deployments.find((deployment) => deployment.deploymentId === group.deploymentIds[0])!;
-      const operation = member.operations.find((operation) => operation.operationId === group.operation.operationId)!;
+      const operation = member.operations.find((operation) => operation.operationId === singleWireOperation(group).operationId)!;
       assert.ok(operation.fidelityAdmission.degradationDecisions.length);
       delete operation.reviewedDegradationApprovalRefs;
     }
@@ -229,12 +230,12 @@ test('recomputed compiled seals do not turn reference dictionaries into route or
       const deployment = file.compiled.deployments.find((deployment: any) => deployment.operations.some((operation: any) => operation.reviewedDegradationApprovalRefs));
       deployment.endpointId = 'unreviewed-endpoint';
     } else if (kind === 'projection') {
-      const group = file.compiled.deploymentGroups.find((group: any) => group.operation.reviewedDegradationApprovalRefs && contents.compiled.deployments.find((deployment) => deployment.deploymentId === group.deploymentIds[0])?.operations.find((operation) => operation.operationId === group.operation.operationId)?.reviewedDegradationApprovals?.some((approval) => approval.clientDialectId !== group.clientDialectId));
+      const group = file.compiled.deploymentGroups.find((group: any) => singleWireOperation<any>(group).reviewedDegradationApprovalRefs && contents.compiled.deployments.find((deployment) => deployment.deploymentId === group.deploymentIds[0])?.operations.find((operation) => operation.operationId === singleWireOperation<any>(group).operationId)?.reviewedDegradationApprovals?.some((approval) => approval.clientDialectId !== group.clientDialectId));
       assert.ok(group);
       const member = contents.compiled.deployments.find((deployment) => deployment.deploymentId === group.deploymentIds[0])!;
-      const other = member.operations.find((operation) => operation.operationId === group.operation.operationId)!.reviewedDegradationApprovals!.find((approval) => approval.clientDialectId !== group.clientDialectId)!;
+      const other = member.operations.find((operation) => operation.operationId === singleWireOperation<any>(group).operationId)!.reviewedDegradationApprovals!.find((approval) => approval.clientDialectId !== group.clientDialectId)!;
       assert.ok(other);
-      group.operation.reviewedDegradationApprovalRefs[0] = [other.degradationId, other.clientDialectId, other.reportCarrierId];
+      singleWireOperation<any>(group).reviewedDegradationApprovalRefs[0] = [other.degradationId, other.clientDialectId, other.reportCarrierId];
     }
     const hydrated = hydrateCompiledSection(file.compiled, contents.registries) as CompiledProviderConfiguration;
     const sealed = reseal('compiled-provider-configuration.v1', hydrated);

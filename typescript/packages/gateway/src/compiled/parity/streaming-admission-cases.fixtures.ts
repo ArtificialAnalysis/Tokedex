@@ -23,7 +23,7 @@ function unstreamed({ authority, cells }: NativeData): Authority {
   const copy = {
     ...group, groupId: UNSTREAMED, publicModelId: UNSTREAMED,
     capabilities: group.capabilities.filter((capability: string) => capability !== 'streaming.lifecycle'),
-    operation: { ...group.operation, effectiveBehaviorBindings: group.operation.effectiveBehaviorBindings.filter((binding: any) => !streaming.has(binding.behaviorContractId)) },
+    operations: [{ ...group.operations[0], effectiveBehaviorBindings: group.operations[0].effectiveBehaviorBindings.filter((binding: any) => !streaming.has(binding.behaviorContractId)) }],
   };
   return sealArtifact('compiled-provider-configuration.v1', { ...unseal(authority), deploymentGroups: [...authority.deploymentGroups, copy] } as never);
 }

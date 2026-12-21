@@ -1,3 +1,4 @@
+import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -72,7 +73,7 @@ function singleDeploymentGroup(
       continue;
     if (
       group.clientDialectId !== clientDialectId ||
-      group.operation.providerDialectId !== providerDialectId
+      singleWireOperation(group).providerDialectId !== providerDialectId
     )
       continue;
     if (group.deploymentIds.length !== 1) continue;
@@ -420,7 +421,8 @@ test("a fault run fails over through a member whose deployment id contains a sla
       entry.enabled &&
       entry.discovery?.listed === true &&
       entry.clientDialectId === "openai.chat-completions" &&
-      entry.operation.providerDialectId === "openai.chat-completions" &&
+      singleWireOperation(entry).providerDialectId ===
+        "openai.chat-completions" &&
       entry.deploymentIds.length >= 2 &&
       entry.deploymentIds.every((id) =>
         AUTHORITY.deployments.some(
@@ -859,7 +861,7 @@ test("the compiled gateway target logs the admission digest the budget proxy com
     // A tool request without a stated effort is refused under strict only by
     // a Group that pins effort none for tools.
     const pinsTools = (group: (typeof candidates)[number]) =>
-      group.operation.fidelityAdmission?.degradationDecisions?.some(
+      singleWireOperation(group).fidelityAdmission?.degradationDecisions?.some(
         (decision) =>
           decision.degradationId === TOOLS_REQUIRE_EFFORT_NONE_DEGRADATION_ID,
       ) === true;
@@ -932,7 +934,8 @@ test("a record run that names hosts gives only their deployments a credential, s
       candidate.enabled &&
       candidate.discovery?.listed === true &&
       candidate.clientDialectId === "openai.chat-completions" &&
-      candidate.operation.providerDialectId === "openai.chat-completions" &&
+      singleWireOperation(candidate).providerDialectId ===
+        "openai.chat-completions" &&
       candidate.deploymentIds.length === 2 &&
       new Set(members(candidate).map((member) => member.providerId)).size ===
         2 &&

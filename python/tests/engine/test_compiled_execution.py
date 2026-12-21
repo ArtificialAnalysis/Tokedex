@@ -23,7 +23,7 @@ from tests.engine.support import (
 )
 
 from tokedex import run_tools, stream_tools
-from tokedex.catalogue import content_digest, load_runtime
+from tokedex.catalogue import content_digest, load_runtime, single_wire_operation
 from tokedex.codecs.canonical import decode_response
 from tokedex.core.errors import NetworkError, ProviderError
 from tokedex.core.ir import FidelityError, output_text
@@ -137,10 +137,10 @@ async def test_disabled_transport_does_not_claim_foreign_tool_handles(authority:
     )
     alternate = copy.deepcopy(primary)
     alternate.update(groupId="fixture-disabled-alternate", enabled=False, addressable=False)
-    alternate["operation"].update(
+    alternate["continuationPolicyId"] = "canonical-history"
+    single_wire_operation(alternate).update(
         replayContractId="google.generate-content.replay.v1",
         responseContractId="google.generate-content.response.v1",
-        continuationPolicyId="canonical-history",
         effectiveBehaviorBindings=[
             {"behaviorContractId": behavior}
             for behavior in (
@@ -292,7 +292,7 @@ async def test_member_must_bind_the_selected_behavior_contract_for_a_capability(
     operation = next(
         row
         for row in deployment["operations"]
-        if row["operationId"] == group["operation"]["operationId"]
+        if row["operationId"] == single_wire_operation(group)["operationId"]
     )
     binding = next(
         row
@@ -339,9 +339,9 @@ async def test_a_group_without_history_refuses_a_message_list_before_dispatch(
 ) -> None:
     group = next(row for row in authority["deploymentGroups"] if row["groupId"] == "fixture-alpha")
     group["capabilities"].remove("conversation.history")
-    group["operation"]["effectiveBehaviorBindings"] = [
+    single_wire_operation(group)["effectiveBehaviorBindings"] = [
         binding
-        for binding in group["operation"]["effectiveBehaviorBindings"]
+        for binding in single_wire_operation(group)["effectiveBehaviorBindings"]
         if binding["behaviorContractId"] != "behavior.chat.history.v1"
     ]
     dispatched: list[Json] = []
@@ -1904,7 +1904,7 @@ def grant_custom_carrier(authority: Json) -> None:
         group,
         {
             "degradationId": "custom-tool-as-string-function",
-            "operationId": group["operation"]["operationId"],
+            "operationId": single_wire_operation(group)["operationId"],
             "defaultEligible": False,
             "action": "approximate",
             "when": {"canonicalPath": "$.tools", "semanticFeatureId": "operational.custom-tool"},
@@ -2004,11 +2004,11 @@ async def test_responses_custom_carrier_follows_the_member_approval_on_both_turn
     group = authority["deploymentGroups"][0]
     member = authority["deployments"][0]
     group["clientDialectId"] = "openai.responses"
-    group["operation"] = on_responses(group["operation"])
+    group["operations"] = [on_responses(single_wire_operation(group))]
     member["operations"].append(on_responses(member["operations"][0]))
     if provider_state:
-        for operation in [group["operation"], member["operations"][-1]]:
-            operation["continuationPolicyId"] = "preserve-provider-state"
+        group["continuationPolicyId"] = "preserve-provider-state"
+        member["operations"][-1]["continuationPolicyId"] = "preserve-provider-state"
     if translated:
         grant_custom_carrier(authority)
     sent: list[Json] = []
@@ -2116,7 +2116,7 @@ async def test_custom_carrier_requires_a_permitted_translation(authority: Json, 
             if row["capabilityId"] == "tools.custom-roundtrip"
         }
         group["capabilities"].remove("tools.custom-roundtrip")
-        operation = group["operation"]
+        operation = single_wire_operation(group)
         operation["effectiveBehaviorBindings"] = [
             binding
             for binding in operation["effectiveBehaviorBindings"]

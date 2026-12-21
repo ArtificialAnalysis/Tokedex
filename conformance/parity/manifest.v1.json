@@ -1,8 +1,8 @@
 {
   "schemaVersion": "parity-manifest.v1",
   "catalogue": {
-    "typescript/catalogue/production/expected/compiled.v1.json": "bc112fdaf08247d1bda5b731e95b9acc1a1224aed2486d0a472a28579fcd5ef4",
-    "typescript/catalogue/sdk-runtime/runtime.v1.json": "115cff42cc0f6b7b7a155ff56cfe669c30d3313e34882b48a01a45beeb97c379"
+    "typescript/catalogue/production/expected/compiled.v1.json": "91b9de6a96bf47254a16ecae6a0ef669e3be7e102acfba159e32bd5273b05da6",
+    "typescript/catalogue/sdk-runtime/runtime.v1.json": "c31b56e77b3cc964b8db4e1da5e00b3d9f064a6b20163f2e7a4f8f33ca011517"
   },
   "contract": {
     "conformance/parity/operations.v1.json": "06fc3be1863bbe707d05b8e943522a8e8d17e6083b4aac181e47315005331f00",
@@ -2208,6 +2208,7 @@
     "forced-choice-effort/best-effort-stream-on-the-member": "529f4c8e49eaed9752d602037104e00be15d7b5503c983e7654849172321baec",
     "forced-choice-effort/strict-create-on-the-group": "aeb3ea75026ce08990a1344b0376b80dde3b8f965092e873410333f8ea1fd33a",
     "forced-choice-effort/strict-create-on-the-member": "4e292a3fdf515d6ad670bed7af143ba3f2ee3b52400f0ab1f5f7f7e0271a0ae6",
+    "forced-choice-effort/strict-create-on-the-member-names-every-setting-it-refuses": "6ebae7df10985637dfeca766fb6d48cc3a766963b61fead3c6a7d39b77bb3363",
     "forced-tool-choice/disabled-parallel-tool-use-a-messages-wire-ignores-best-effort": "30dc41ae2a5ba615ff13f707836b2a661727cf3d00de49b1142fa85253c51138",
     "forced-tool-choice/disabled-parallel-tool-use-a-messages-wire-ignores-strict": "590d2adb11966c4c412ffe7209678648573715284bc5a4bbfb37949ae35fc400",
     "forced-tool-choice/named-choice-a-messages-wire-ignores-best-effort-create": "6eb4877e60fa07cbc5a21e90ae71fb62440b1d82d5d8d944413b951706324690",
@@ -2806,6 +2807,8 @@
     "routing/a-named-tool-choice-passes-over-a-member-without-authority-for-it-at-best-effort-on-stream": "fda284ad6767cffb5926c6468248b3071a03f63f8cee2c268b02d69e3b020bc3",
     "routing/a-named-tool-choice-passes-over-a-member-without-authority-for-it-at-strict-on-create": "4f480874c79270f8b05e1e8ceb00caa44e4cf663af793beaa68dc84839eeb1fa",
     "routing/a-named-tool-choice-passes-over-a-member-without-authority-for-it-at-strict-on-stream": "a4440d9a461c5513d049fc8586ffe58ca87c0c3f80ca81749e01a53feccb480f",
+    "routing/a-pin-to-a-keyed-member-that-refuses-a-forced-tool-choice-names-that-refusal-not-a-provider-without-a-key": "eed67a73c303bb7fe39e822ff89c81a3155655806de47fcc5f2d2b0ecbca4de6",
+    "routing/a-pin-to-a-member-without-a-key-recommends-no-provider-that-refuses-the-request": "ea983aaa10859c6b6a21c0449e149b09fdbc5854cc6c530b85d96f362f03d142",
     "routing/a-pinned-follow-up-attempts-its-deployment-once-on-create": "139e6b5ecd47c4cb4c9f4342a8bf9ec7c46815f75abd41beeee8fe8a62f2e4d5",
     "routing/a-pinned-follow-up-attempts-its-deployment-once-on-stream": "0575d8c0a83b291cc538f1bb62de9bfdd6fc8ac9f264eef84df71293ab591ece",
     "routing/a-refused-encrypted-reasoning-item-is-retried-on-the-other-continuation-domain": "a23df6b433d4d4b1555b071420a2cca880cb0ee7dea8ab29280331ea352aad3a",
@@ -2940,5 +2943,5 @@
     "wire-values/messages-integer-valued-provider-numbers": "0fb86c712ff1fb6526c66120c70e57b3d96c3e1427d4af876846dedd925ffa10",
     "wire-values/responses-integer-valued-provider-numbers": "ee3aa0c59c02032c80daf9f24e369233a2f33c2741015624e33ae7879d72e12c"
   },
-  "authorities": "f778b50beef1e1a0a5dd8bc6b5db65ecc29d0b21a9da79377083f3ff3202516a"
+  "authorities": "6dde071c8be92e3d0d377f06312c32358b9303b6f028cc61021fe96516cd44fb"
 }

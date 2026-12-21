@@ -38,7 +38,7 @@ async fn compiled_tool_controls_require_reviewed_families_before_dispatch() {
         .find(|group| {
             group["enabled"] == true
                 && group["clientDialectId"] == "openai.responses"
-                && group["operation"]["providerDialectId"] == "openai.responses"
+                && group["operations"][0]["providerDialectId"] == "openai.responses"
                 && group["capabilities"]
                     .as_array()
                     .unwrap()

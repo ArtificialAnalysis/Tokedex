@@ -83,7 +83,7 @@ fn authority() -> (Value, Value) {
         .iter()
         .find(|g| {
             g["clientDialectId"] == native["providerDialectId"]
-                && g["operation"]["providerDialectId"] == native["providerDialectId"]
+                && g["operations"][0]["providerDialectId"] == native["providerDialectId"]
         })
         .unwrap()
         .clone();
@@ -112,17 +112,17 @@ fn authority() -> (Value, Value) {
         "replayContractId",
         "errorContractId",
         "continuationDomainId",
-        "continuationPolicyId",
         "effectiveBehaviorBindings",
     ] {
-        group["operation"][field] = native[field].clone();
+        group["operations"][0][field] = native[field].clone();
     }
+    group["continuationPolicyId"] = native["continuationPolicyId"].clone();
     // The singleton inherits only the native member's decisions within this projection.
     let exact = common::exact_features(catalogue, &native["effectiveBehaviorBindings"]);
     let (admission, approvals) =
         common::group_fidelity(&[native], &group["projectionContract"], &exact);
-    group["operation"]["fidelityAdmission"] = admission;
-    let operation = group["operation"].as_object_mut().unwrap();
+    group["operations"][0]["fidelityAdmission"] = admission;
+    let operation = group["operations"][0].as_object_mut().unwrap();
     if approvals.is_null() {
         operation.remove("reviewedDegradationApprovals");
     } else {
@@ -665,7 +665,7 @@ async fn compiled_authority_cannot_add_slots_to_a_literal_origin() {
         .find(|group| {
             group["enabled"] == true
                 && group["clientDialectId"] == "anthropic.messages"
-                && group["operation"]["providerDialectId"] == "anthropic.messages"
+                && group["operations"][0]["providerDialectId"] == "anthropic.messages"
                 && group["deploymentIds"].as_array().unwrap().len() == 1
                 && catalogue
                     .deployment(group["deploymentIds"][0].as_str().unwrap())

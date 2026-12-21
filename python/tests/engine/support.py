@@ -11,7 +11,7 @@ from typing import Any
 
 from pytest import MonkeyPatch
 
-from tokedex.catalogue import load_provider_facts, load_runtime
+from tokedex.catalogue import load_provider_facts, load_runtime, single_wire_operation
 from tokedex.catalogue.resolved_routers import Json
 from tokedex.codecs.canonical import RESPONSES
 from tokedex.engine.runtime import CompiledEngine
@@ -58,12 +58,12 @@ def grant_degradation(authority: Json, group: Json, rule: Json, *, replace: bool
         carrier.append({**carrier[0], **identity})
     deployments = {row["deploymentId"]: row for row in authority["deployments"]}
     for admission in [
-        group["operation"]["fidelityAdmission"],
+        single_wire_operation(group)["fidelityAdmission"],
         *(
             operation["fidelityAdmission"]
             for key in group["deploymentIds"]
             for operation in deployments[key]["operations"]
-            if operation["operationId"] == group["operation"]["operationId"]
+            if operation["operationId"] == single_wire_operation(group)["operationId"]
         ),
     ]:
         if "best_effort" not in admission["requestModes"]:

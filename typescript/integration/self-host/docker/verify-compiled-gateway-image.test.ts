@@ -1,3 +1,4 @@
+import { singleWireOperation } from '../../../packages/provider-configuration/src/group-operations.js';
 import assert from 'node:assert/strict';
 import { bundleInContainerModuleV2 } from '../../../packages/_live-conformance/src/post-sdk/in-container-module-v2.js';
 import { execFileSync } from 'node:child_process';
@@ -80,7 +81,7 @@ test('the Chat smoke reaches OpenAI through Responses when no OpenAI Chat Comple
   const selected = selectSmokeCases(input)['openai.chat-completions']!;
   const group = input.deploymentGroups.find((entry) => entry.clientDialectId === 'openai.chat-completions' && entry.publicModelId === selected.publicModelId)!;
   const deployment = input.deployments.find((entry) => entry.deploymentId === group.deploymentIds[0])!;
-  assert.equal(group.operation.providerDialectId, 'openai.responses');
+  assert.equal(singleWireOperation(group).providerDialectId, 'openai.responses');
   assert.equal(deployment.providerApiId, 'openai-responses');
   assert.equal(selected.providerDialectId, 'openai.responses');
   assert.equal(selected.url, `${deployment.providerApiOrigin}/v1/responses`);
@@ -91,7 +92,7 @@ test('the Chat smoke picks a Group the offline preload answers even when other h
   const deploymentOf = (group: CompiledProviderConfiguration['deploymentGroups'][number]) =>
     input.deployments.find((deployment) => deployment.deploymentId === group.deploymentIds[0])!;
   const chat = (group: CompiledProviderConfiguration['deploymentGroups'][number]) =>
-    group.clientDialectId === 'openai.chat-completions' && group.operation.providerDialectId === 'openai.chat-completions';
+    group.clientDialectId === 'openai.chat-completions' && singleWireOperation(group).providerDialectId === 'openai.chat-completions';
   const hosted = input.deploymentGroups.filter((group) => chat(group) && deploymentOf(group).providerApiId !== 'openai-chat-completions');
   assert.ok(hosted.some((group) => group.enabled && group.discovery.listed && group.capabilities.includes('streaming.lifecycle')));
   input.deploymentGroups = [...hosted, ...input.deploymentGroups.filter((group) => !hosted.includes(group))];
@@ -112,7 +113,7 @@ for (const reason of ['disabled-group', 'unlisted', 'disabled-deployment', 'miss
         for (const deployment of input.deployments.filter((entry) => group.deploymentIds.includes(entry.deploymentId))) deployment.enabled = false;
       }
       if (reason === 'missing-capability') group.capabilities = [];
-      if (reason === 'cross-dialect') group.operation.providerDialectId = 'anthropic.messages';
+      if (reason === 'cross-dialect') singleWireOperation(group).providerDialectId = 'anthropic.messages';
       if (reason === 'ambiguous-target') group.deploymentIds.push('another-deployment');
       for (const deployment of input.deployments.filter((entry) => group.deploymentIds.includes(entry.deploymentId))) {
         if (reason === 'unanswered-provider-api') deployment.providerApiId = 'deepinfra-chat-completions';

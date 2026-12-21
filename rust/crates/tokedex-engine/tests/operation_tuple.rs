@@ -16,13 +16,13 @@ fn resealed_operation_tuple_is_rejected() {
             .unwrap()
             .iter_mut()
             .find(|group| {
-                !group["operation"]["fidelityAdmission"]["degradationDecisions"]
+                !group["operations"][0]["fidelityAdmission"]["degradationDecisions"]
                     .as_array()
                     .unwrap()
                     .is_empty()
             })
             .unwrap();
-        let operation = &mut group["operation"];
+        let operation = &mut group["operations"][0];
         match field {
             "replayRetentionMs" => {
                 operation[field] = json!(operation[field].as_u64().unwrap_or(0) + 1)
@@ -62,6 +62,160 @@ fn resealed_operation_tuple_is_rejected() {
     }
 }
 
+/// The engine's refusal of the bundled authority, resealed after an edit to
+/// its first Group of several members.
+fn refusal_of_edited_group(edit: impl FnOnce(&mut Value)) -> String {
+    let mut authority = Catalogue::bundled().unwrap().compiled().clone();
+    let group = authority["deploymentGroups"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|group| group["deploymentIds"].as_array().unwrap().len() > 1)
+        .unwrap();
+    edit(group);
+    authority.as_object_mut().unwrap().remove("contentDigest");
+    authority["contentDigest"] = json!(content_digest(
+        "compiled-provider-configuration.v1/content",
+        &authority
+    ));
+    match CompiledEngine::new(EngineOptions {
+        authority: Some(authority),
+        ..Default::default()
+    }) {
+        Ok(_) => panic!("accepted the edited Group"),
+        Err(error) => error.to_string(),
+    }
+}
+
+#[test]
+fn a_group_requires_members_and_one_wire_slice() {
+    let error = refusal_of_edited_group(|group| group["deploymentIds"] = json!([]));
+    assert!(error.contains("group without members"), "{error}");
+    let error = refusal_of_edited_group(|group| group["deploymentIds"] = json!(["?"]));
+    assert!(
+        error.contains("group references missing deployment"),
+        "{error}"
+    );
+    let error = refusal_of_edited_group(|group| group["operations"] = json!([]));
+    assert!(
+        error.contains("has 0 wire slices; it is served from exactly one"),
+        "{error}"
+    );
+    let error = refusal_of_edited_group(|group| {
+        let mut members = group["deploymentIds"].clone();
+        members.as_array_mut().unwrap().reverse();
+        group["operations"][0]["deploymentIds"] = members;
+    });
+    assert!(
+        error.contains("wire slice without deploymentIds"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_group_on_two_wire_slices_is_refused() {
+    let error = refusal_of_edited_group(|group| {
+        let slices = group["operations"].as_array_mut().unwrap();
+        slices.push(slices[0].clone());
+    });
+    assert!(
+        error.contains("has 2 wire slices; it is served from exactly one"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_slice_that_omits_a_member_is_refused() {
+    let error = refusal_of_edited_group(|group| {
+        let mut members = group["deploymentIds"].clone();
+        members.as_array_mut().unwrap().pop();
+        group["operations"][0]["deploymentIds"] = members;
+    });
+    assert!(
+        error.contains("wire slice without deploymentIds"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_slice_that_repeats_a_member_is_refused() {
+    let error = refusal_of_edited_group(|group| {
+        let served = group["deploymentIds"].as_array_mut().unwrap();
+        let last = served.len() - 1;
+        served[last] = served[0].clone();
+    });
+    assert!(error.contains("duplicate group member"), "{error}");
+}
+
+#[test]
+fn a_slice_that_names_a_deployment_outside_its_group_is_refused() {
+    let catalogue = Catalogue::bundled().unwrap();
+    let error = refusal_of_edited_group(|group| {
+        let outsider = catalogue.compiled()["deployments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|deployment| &deployment["deploymentId"])
+            .find(|id| !group["deploymentIds"].as_array().unwrap().contains(id))
+            .unwrap()
+            .clone();
+        group["operations"][0]["deploymentIds"] = json!([outsider]);
+    });
+    assert!(
+        error.contains("wire slice without deploymentIds"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_groups_one_wire_slice_serves_exactly_its_members_in_its_routing_order() {
+    let catalogue = Catalogue::bundled().unwrap();
+    let groups = catalogue.compiled()["deploymentGroups"].as_array().unwrap();
+    assert!(!groups.is_empty());
+    for group in groups {
+        let slices = group["operations"].as_array().unwrap();
+        assert_eq!(slices.len(), 1, "{}", group["groupId"]);
+        assert!(slices[0].get("deploymentIds").is_none());
+        let members = group["deploymentIds"].as_array().unwrap();
+        assert!(!members.is_empty());
+        for id in members {
+            let deployment = catalogue.deployment(id.as_str().unwrap()).unwrap();
+            assert_eq!(
+                deployment["operations"][0]["operationId"],
+                slices[0]["operationId"]
+            );
+        }
+    }
+}
+
+#[test]
+fn a_deployment_with_two_operations_is_refused() {
+    let mut authority = Catalogue::bundled().unwrap().compiled().clone();
+    let operations = authority["deployments"][0]["operations"]
+        .as_array_mut()
+        .unwrap();
+    let mut second = operations[0].clone();
+    second["operationId"] = json!("responses");
+    operations.push(second);
+    authority.as_object_mut().unwrap().remove("contentDigest");
+    authority["contentDigest"] = json!(content_digest(
+        "compiled-provider-configuration.v1/content",
+        &authority
+    ));
+    let Err(error) = CompiledEngine::new(EngineOptions {
+        authority: Some(authority),
+        ..Default::default()
+    }) else {
+        panic!("accepted a deployment with two operations");
+    };
+    assert!(
+        error
+            .to_string()
+            .contains("has 2 operations; it serves exactly one"),
+        "{error}"
+    );
+}
+
 #[test]
 fn resealed_group_rejects_later_incompatible_execution_member() {
     let catalogue = Catalogue::bundled().unwrap();
@@ -85,7 +239,7 @@ fn resealed_group_rejects_later_incompatible_execution_member() {
                 .unwrap();
             let operation = first["operations"]
                 .as_array().unwrap().iter()
-                .find(|operation| operation["operationId"] == group["operation"]["operationId"])
+                .find(|operation| operation["operationId"] == group["operations"][0]["operationId"])
                 .unwrap();
             let ceiling = &group["projectionContract"]["fidelityCeiling"];
             let allowed = |decision: &Value| {
@@ -148,14 +302,17 @@ fn resealed_group_rejects_later_incompatible_execution_member() {
             .as_array()
             .unwrap()
             .iter()
-            .find(|operation| operation["operationId"] == group["operation"]["operationId"])
+            .find(|operation| operation["operationId"] == group["operations"][0]["operationId"])
             .unwrap()
     });
-    let exact = common::exact_features(catalogue, &group["operation"]["effectiveBehaviorBindings"]);
+    let exact = common::exact_features(
+        catalogue,
+        &group["operations"][0]["effectiveBehaviorBindings"],
+    );
     let (admission, approvals) =
         common::group_fidelity(&members, &group["projectionContract"], &exact);
-    selected["operation"]["fidelityAdmission"] = admission;
-    let operation = selected["operation"].as_object_mut().unwrap();
+    selected["operations"][0]["fidelityAdmission"] = admission;
+    let operation = selected["operations"][0].as_object_mut().unwrap();
     if approvals.is_null() {
         operation.remove("reviewedDegradationApprovals");
     } else {

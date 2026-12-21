@@ -26,7 +26,7 @@ export function nodeDiscoveryRows(
       .map((group) => ({
         id: group.publicModelId,
         object: "model",
-        client_dialect_id: group.operation.clientDialectId,
+        client_dialect_id: group.clientDialectId,
       })),
     ...(authority.modelGroups ?? [])
       .filter((group) => group.enabled && group.discovery?.listed)

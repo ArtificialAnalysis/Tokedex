@@ -90,7 +90,7 @@ async fn messages_defer_loading_reaches_anthropic_and_is_dropped_elsewhere_at_be
         .position(|group| {
             group["enabled"] == true
                 && group["clientDialectId"] == MESSAGES
-                && group["operation"]["providerDialectId"] == MESSAGES
+                && group["operations"][0]["providerDialectId"] == MESSAGES
                 && provider(&authority, group) == "anthropic"
         })
         .unwrap();
@@ -99,9 +99,9 @@ async fn messages_defer_loading_reaches_anthropic_and_is_dropped_elsewhere_at_be
         .position(|group| {
             group["enabled"] == true
                 && group["clientDialectId"] == MESSAGES
-                && group["operation"]["providerDialectId"] == "openai.responses"
+                && group["operations"][0]["providerDialectId"] == "openai.responses"
                 && provider(&authority, group) == "openai"
-                && group["operation"]["fidelityAdmission"]["degradationDecisions"]
+                && group["operations"][0]["fidelityAdmission"]["degradationDecisions"]
                     .as_array()
                     .unwrap()
                     .iter()

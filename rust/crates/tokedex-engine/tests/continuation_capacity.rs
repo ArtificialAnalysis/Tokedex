@@ -114,7 +114,7 @@ fn native_model() -> String {
             group["enabled"] == true
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.responses"
-                && group["operation"]["continuationPolicyId"] == "preserve-provider-state"
+                && group["continuationPolicyId"] == "preserve-provider-state"
         })
         .expect("installed native handle group")["publicModelId"]
         .as_str()

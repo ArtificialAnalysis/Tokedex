@@ -110,7 +110,7 @@ fn engine_with(reply: Reply, change: &dyn Fn(&mut Value, &str)) -> Fixture {
         .find(|group| {
             group["enabled"] == true
                 && group["clientDialectId"] == "openai.chat-completions"
-                && group["operation"]["providerDialectId"] == "openai.chat-completions"
+                && group["operations"][0]["providerDialectId"] == "openai.chat-completions"
                 && group["deploymentIds"].as_array().unwrap().len() == 1
                 && catalogue
                     .deployment(group["deploymentIds"][0].as_str().unwrap())
@@ -121,8 +121,8 @@ fn engine_with(reply: Reply, change: &dyn Fn(&mut Value, &str)) -> Fixture {
         })
         .unwrap();
     group["publicModelId"] = json!(MODEL);
-    group["operation"]["providerDialectId"] = json!("cohere.chat");
-    group["operation"]["continuationDomainId"] = json!("cohere.chat.conversation");
+    group["operations"][0]["providerDialectId"] = json!("cohere.chat");
+    group["operations"][0]["continuationDomainId"] = json!("cohere.chat.conversation");
     let id = group["deploymentIds"][0].as_str().unwrap().to_owned();
     rebind(deployment_mut(&mut compiled, &id));
     change(&mut compiled, &id);

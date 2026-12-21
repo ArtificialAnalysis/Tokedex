@@ -52,12 +52,11 @@
         "body": {
           "error": {
             "code": "provider_not_served",
-            "message": "None of the requested providers (azure) can serve this request. Providers that can serve it here: coreweave, parasail.",
+            "message": "None of the requested providers (azure) can serve this request. Providers that can serve it here: coreweave.",
             "type": "invalid_request_error",
             "param": "x-tokedex-provider",
             "providers": [
-              "coreweave",
-              "parasail"
+              "coreweave"
             ]
           }
         }
@@ -70,12 +69,11 @@
     "status": 422,
     "error": {
       "code": "provider_not_served",
-      "message": "None of the requested providers (azure) can serve this request. Providers that can serve it here: coreweave, parasail.",
+      "message": "None of the requested providers (azure) can serve this request. Providers that can serve it here: coreweave.",
       "type": "invalid_request_error",
       "param": "x-tokedex-provider",
       "providers": [
-        "coreweave",
-        "parasail"
+        "coreweave"
       ]
     }
   },

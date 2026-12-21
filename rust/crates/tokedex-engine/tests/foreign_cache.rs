@@ -85,7 +85,7 @@ async fn compiled_additional_tool_declarations_keep_their_narrow_native_contract
             group["enabled"] == true
                 && group["addressable"] != false
                 && group["clientDialectId"] == "openai.responses"
-                && group["operation"]["providerDialectId"] == "openai.responses"
+                && group["operations"][0]["providerDialectId"] == "openai.responses"
                 && group["capabilities"].as_array().is_some_and(|values| {
                     values
                         .iter()

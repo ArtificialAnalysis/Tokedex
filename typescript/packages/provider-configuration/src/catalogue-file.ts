@@ -72,7 +72,7 @@ const EncodedDeploymentSchema = z.strictObject({ ...CompiledDeploymentSchema.sha
 const EncodedDeploymentGroupSchema = CompiledDeploymentGroupSchema
   .omit({ projectionContract: true, routingStrategy: true })
   .extend({
-    operation: EncodedGroupOperationSchema,
+    operations: z.array(EncodedGroupOperationSchema).min(1),
     projectionContractRef: ProjectionContractReferenceSchema,
     routingStrategyRef: RoutingStrategyReferenceSchema,
   });
@@ -274,21 +274,21 @@ function hydrateApprovals<T extends { reviewedDegradationApprovalRefs?: Approval
 
 function groupApprovalResolver(deployments: CompiledProviderConfiguration['deployments'], resolve: ReturnType<typeof approvalResolver>) {
   const index = indexOnce(deployments, (deployment) => deployment.deploymentId, 'deployment');
-  return (group: { deploymentIds: string[]; operation: { operationId: string } }, ref: ApprovalRef, active = false): Approval => {
-    // A Group's decisions and approvals are the union of its members', so
-    // each reference resolves against the members that declare it. Where
+  return (memberIds: readonly string[], slice: { operationId: string }, ref: ApprovalRef, active = false): Approval => {
+    // A wire slice's decisions and approvals are the union of its members',
+    // so each reference resolves against the members that declare it. Where
     // they differ only in default eligibility, the eligible one is the
-    // Group's, as the compiler merges them.
+    // slice's, as the compiler merges them.
     const key = ref.join('\0');
-    const declaring = group.deploymentIds.flatMap((memberId) => {
+    const declaring = memberIds.flatMap((memberId) => {
       const member = lookup(index, memberId, 'static member');
-      const operation = lookup(indexOnce(member.operations, (operation) => operation.operationId, 'member operation'), group.operation.operationId, 'member operation');
+      const operation = lookup(indexOnce(member.operations, (operation) => operation.operationId, 'member operation'), slice.operationId, 'member operation');
       const declared = active ? operation.fidelityAdmission.degradationDecisions : operation.reviewedDegradationApprovals ?? [];
       const decision = declared.find((candidate) => approvalKey(candidate) === key);
       return decision === undefined ? [] : [{ member, decision }];
     });
     const chosen = declaring.find(({ decision }) => decision.defaultEligible !== false) ?? declaring[0];
-    if (active) return resolve(chosen?.member ?? lookup(index, group.deploymentIds[0]!, 'static member'), group.operation.operationId, ref);
+    if (active) return resolve(chosen?.member ?? lookup(index, memberIds[0]!, 'static member'), slice.operationId, ref);
     return chosen?.decision ?? lookup(new Map<string, Approval>(), key, 'member approval');
   };
 }
@@ -326,7 +326,7 @@ export function encodeCompiledSection(
       referenced(index.routingStrategies, refKey(routingRef(routingStrategy)), routingStrategy, 'routing strategy');
       return {
         ...group,
-        operation: encodeApprovals(group.operation, (ref) => resolveGroupApproval(group, ref), (ref) => resolveGroupApproval(group, ref, true)),
+        operations: group.operations.map((operation) => encodeApprovals(operation, (ref) => resolveGroupApproval(group.deploymentIds, operation, ref), (ref) => resolveGroupApproval(group.deploymentIds, operation, ref, true))),
         projectionContractRef: {
           projectionContractId: projectionContract.projectionContractId,
           projectionContractVersion: projectionContract.projectionContractVersion,
@@ -392,7 +392,7 @@ export function hydrateCompiledSection(section: unknown, registries: CatalogueRe
     ...(closure.modelGroupStrategies === undefined ? {} : { modelGroupStrategies: closure.modelGroupStrategies.map((strategy) => 'language' in strategy ? strategy : modelGroupStrategy(strategy)) }),
     deploymentGroups: deploymentGroups.map(({ projectionContractRef, routingStrategyRef, ...group }) => ({
       ...group,
-      operation: hydrateApprovals(group.operation, (ref) => resolveGroupApproval(group, ref), (ref) => resolveGroupApproval(group, ref, true)),
+      operations: group.operations.map((operation) => hydrateApprovals(operation, (ref) => resolveGroupApproval(group.deploymentIds, operation, ref), (ref) => resolveGroupApproval(group.deploymentIds, operation, ref, true))),
       projectionContract: projection(projectionContractRef),
       routingStrategy: routing(routingStrategyRef),
     })),
