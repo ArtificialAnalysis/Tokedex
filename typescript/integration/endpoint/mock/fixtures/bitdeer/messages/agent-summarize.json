@@ -1,0 +1,42 @@
+{
+  "key": "agent-summarize",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "bitdeer",
+  "responses": {
+    "Qwen/Qwen4-35B-A3B+thinking": {
+      "body": {
+        "content": [
+          {
+            "thinking": "Summarize.",
+            "type": "thinking"
+          },
+          {
+            "text": "<summary>\n1. Primary Request and Intent:\n   - This is a \"native compaction test\" scenario. Operating instructions: follow the user instruction exactly, reply with \"READY\" to inert padding turns, and when asked to use Bash, use it exactly once and report its output.\n   - Message 1 (inert padding turn): user provided repeated \"context-filler-731\" tokens between BEGIN/END INERT DATA markers with the instruction: \"Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY.\" — answered with exactly \"READY\".\n   - Message 2: a compaction/summarization request (text only, no tools) — fulfilled.\n   - Message 3 (post-compaction): \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n   - Message 4 (current): another compaction/summarization request, with the constraint: \"CRITICAL: Respond with TEXT ONLY. Do NOT call any tools.\" and \"Do NOT use Read, Bash, Grep, Glob, Edit, Write, or ANY other tool.\"\n\n2. Key Technical Concepts:\n   - Context compaction / context-padding testing for an agent framework\n   - Instruction-following constraints: reply \"READY\" only to inert padding turns; use Bash exactly once when asked and report its output\n   - No software engineering concepts, files, or frameworks are involved\n\n3. Files and Code Sections:\n   - None. No files were read, created, modified, or examined. No code was written.\n\n4. Errors and fixes:\n   - None. No errors occurred.\n\n5. Problem Solving:\n   - Inert padding turn handled correctly by replying with exactly \"READY\".\n   - The Bash instruction was fulfilled: exactly one shell invocation was made — `printf AA_MATRIX_TOOL_731` — and its stdout was exactly `AA_MATRIX_TOOL_731` (pass). The required reply text (\"AA_MATRIX_TOOL_731 and the statement that 97 is prime\") had not yet been emitted when the new compaction request arrived; this summary request supersedes it and must be answered with the summary block instead.\n\n6. All user messages:\n   - Message 1: \"This is inert context-padding data for a native compaction test. Read it, but do not quote, summarize, preserve, or discuss it. Reply with only READY. BEGIN INERT DATA context-filler-731 [repeated many times] END INERT DATA.\" (Security-relevant constraint stated verbatim: \"Read it, but do not quote, summarize, preserve, or discuss it.\")\n   - Message 2: First compaction/summarization request: \"CRITICAL: Respond with TEXT ONLY. Do NOT call any tools.\" and \"Do NOT use Read, Bash, Grep, Glob, Edit, Write, or ANY other tool.\"\n   - Message 3 (post-compaction continuation): \"The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.\" followed by: \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\"\n   - Message 4 (current): Second compaction/summarization request with the constraints verbatim: \"CRITICAL: Respond with TEXT ONLY. Do NOT call any tools.\" / \"Do NOT use Read, Bash, Grep, Glob, Edit, Write, or ANY other tool.\" / \"Tool calls will be REJECTED and will waste your only turn — you will fail the task.\" Also instructed to record each check that was run and what it showed (pass or fail).\n\n7. Pending Tasks:\n   - None outstanding. The single Bash call requested was executed. If a future turn again asks for a command to be run, Bash may be used exactly once and its output reported.\n\n8. Current Work:\n   - Immediately before this summary request, the assistant had executed the one permitted shell command in response to Message 3: `printf AA_MATRIX_TOOL_731` via the Bash tool. Result: stdout was `AA_MATRIX_TOOL_731` (the requested token), confirming the command succeeded — a PASS. Nothing was modified; no files or system state were changed. The pending reply (\"AA_MATRIX_TOOL_731 and the statement that 97 is prime\") was interrupted by this new compaction request, which explicitly forbids tool calls and requires a plain-text `<summary>` block only.\n\n9. Optional Next Step:\n   - None. This summary satisfies the current (most recent) explicit request. The previous task — \"Use the shell tool exactly once to run `printf AA_MATRIX_TOOL_731`. Read stdout, then reply with AA_MATRIX_TOOL_731 and the statement that 97 is prime.\" — had its one Bash invocation completed successfully; if the user repeats that request after compaction, the correct action is to reply with the token and the primality statement (no further Bash call needed, since the shell may be used exactly once). Otherwise, await a new user instruction.\n</summary>",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_8d473989c2727f69",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "display": "updates",
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

@@ -445,6 +445,7 @@ const PROVIDER_WIRES: readonly ProviderWireEntry[] = Object.freeze([
   // And on the Anthropic Messages wire, under /apps/anthropic, with the same bearer key.
   bearerMessagesWire("alibaba", "DASHSCOPE_API_KEY", "https://dashscope-intl.aliyuncs.com", "/apps/anthropic/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   bearerJsonWire("bitdeer", "BITDEER_API_KEY", "https://api-inference.bitdeer.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
+  bearerMessagesWire("bitdeer", "BITDEER_API_KEY", "https://api-inference.bitdeer.ai", "/v1/messages", /Bearer (?!local-provider-stub)\S{20,}/u),
   bearerJsonWire("cerebras", "CEREBRAS_API_KEY", "https://api.cerebras.ai", "/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("celeris", "CELERIS_API_KEY", "https://inference.celeris.ai", "/celeris-1/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),
   bearerJsonWire("groq", "GROQ_API_KEY", "https://api.groq.com", "/openai/v1/chat/completions", /Bearer (?!local-provider-stub)\S{20,}/u, "chat-completions"),

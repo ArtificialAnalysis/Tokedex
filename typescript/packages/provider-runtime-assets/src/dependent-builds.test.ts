@@ -1,34 +1,21 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { constants } from 'node:fs';
-import { cp, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { test } from 'vitest';
 import { promisify } from 'node:util';
+import { copyPublicTree } from '../../../scripts/workspace-copy.fixtures.mjs';
 
 const run = promisify(execFile);
-const workspace = fileURLToPath(new URL('../../../', import.meta.url));
 
 test('public install, dependent builds and exports leave committed authority untouched without private tools', async () => {
   const temporary = await mkdtemp(join(tmpdir(), 'runtime-assets-public-'));
-  const copied = join(temporary, 'typescript');
   try {
-    // Retain installed dependencies and incremental outputs, but never source
-    // them through symlinks back into the original workspace.
-    await cp(workspace, copied, {
-      recursive: true,
-      verbatimSymlinks: true,
-      mode: constants.COPYFILE_FICLONE,
-      filter: (source) => {
-        const path = relative(workspace, source);
-        return path !== 'apps' && path !== 'scripts/catalogue' &&
-          !basename(source).startsWith('.env') && basename(source) !== '.local';
-      },
-    });
+    const copied = await copyPublicTree(temporary);
     await assert.rejects(stat(join(temporary, 'catalogue-generation')), { code: 'ENOENT' });
     await assert.rejects(stat(join(copied, 'scripts/catalogue')), { code: 'ENOENT' });
+    await assert.rejects(stat(join(copied, 'packages/gateway-dashboard/dist')), { code: 'ENOENT' });
     const projections = ['authoring', 'runtime', 'predecessors'].map((name) =>
       join(copied, 'packages/provider-runtime-assets/generated', `${name}.v1.json`));
     const before = await Promise.all(projections.map(async (path) => ({
@@ -45,12 +32,6 @@ test('public install, dependent builds and exports leave committed authority unt
         throw new Error(`${failure.message}\n${failure.stdout ?? ''}\n${failure.stderr ?? ''}`, { cause: error });
       }
     };
-    // A fresh public install splits the reviewed file before the validator
-    // or runtime-assets outputs exist. Full admission follows compilation.
-    for (const name of ['provider-configuration', 'provider-runtime-assets']) {
-      await rm(join(copied, 'packages', name, 'dist'), { recursive: true, force: true });
-      await rm(join(copied, 'packages', name, 'tsconfig.tsbuildinfo'), { force: true });
-    }
     await rm(join(copied, 'packages/provider-runtime-assets/generated/worker.v1.json'), { force: true });
     await pnpm('install', '--offline', '--frozen-lockfile');
     // Gateway's dashboard DTO declarations are built separately from its

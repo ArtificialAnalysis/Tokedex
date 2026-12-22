@@ -13,9 +13,11 @@ export const REVIEWED_ANTHROPIC_MAX_OUTPUT_TOKENS: ReadonlyMap<string, number> =
   ['claude-opus-4-8', 128000],
   ['claude-opus-5', 128000],
   ['claude-opus-5-5', 128000],
+  ['claude-opus-5-6', 128000],
   ['claude-sonnet-4-6', 128000],
   ['claude-sonnet-5', 128000],
   ['claude-sonnet-5-5', 128000],
+  ['claude-sonnet-5-6', 128000],
 ]);
 export const REVIEWED_ANTHROPIC_MODEL_ALIASES: ReadonlyMap<string, string> = new Map([
   ['claude-haiku-4-5', 'claude-haiku-4-5-20251001'],
@@ -32,7 +34,9 @@ export const REVIEWED_ANTHROPIC_MESSAGES_WIRE: ReadonlyMap<string, AnthropicMess
   ['claude-opus-4-8', { midConversationSystem: 'accepted', thinkingBlock: 'absent', adaptiveThinking: 'accepted', outputEffort: 'accepted', disabledThinking: 'refused' }],
   ['claude-opus-5', { midConversationSystem: 'accepted', thinkingBlock: 'absent', adaptiveThinking: 'accepted', outputEffort: 'accepted', disabledThinking: 'accepted' }],
   ['claude-opus-5-5', { midConversationSystem: 'accepted', thinkingBlock: 'absent', adaptiveThinking: 'accepted', outputEffort: 'accepted', disabledThinking: 'refused', toolChoice: 'refused' }],
+  ['claude-opus-5-6', { midConversationSystem: 'accepted', thinkingBlock: 'absent', adaptiveThinking: 'accepted', outputEffort: 'accepted', disabledThinking: 'refused', toolChoice: 'refused' }],
   ['claude-sonnet-4-6', { midConversationSystem: 'absent', thinkingBlock: 'accepted', adaptiveThinking: 'accepted', outputEffort: 'accepted', disabledThinking: 'accepted' }],
   ['claude-sonnet-5', { midConversationSystem: 'accepted', thinkingBlock: 'absent', adaptiveThinking: 'accepted', outputEffort: 'accepted', disabledThinking: 'accepted' }],
   ['claude-sonnet-5-5', { midConversationSystem: 'accepted', thinkingBlock: 'absent', adaptiveThinking: 'accepted', outputEffort: 'accepted', disabledThinking: 'refused', toolChoice: 'refused' }],
+  ['claude-sonnet-5-6', { midConversationSystem: 'accepted', thinkingBlock: 'absent', adaptiveThinking: 'accepted', outputEffort: 'accepted', disabledThinking: 'refused', toolChoice: 'refused' }],
 ]);

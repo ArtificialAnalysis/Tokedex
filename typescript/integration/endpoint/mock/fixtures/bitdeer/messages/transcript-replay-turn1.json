@@ -1,0 +1,37 @@
+{
+  "key": "transcript-replay-turn1",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "bitdeer",
+  "responses": {
+    "Qwen/Qwen4-35B-A3B": {
+      "body": {
+        "content": [
+          {
+            "thinking": "The user is giving me context for later in the conversation: the project codename is \"violet-731\". They want a brief acknowledgment.\n\nThis is a simple request. I should just acknowledge it briefly. There's no trick here — they've told me something to keep in mind, and asked for a short acknowledgment.\n\nI should note: I don't have persistent memory across separate conversations, but within this conversation I can keep it in mind. The user said \"for later in this conversation\" — so they understand it's scoped to this conversation.\n\nBrief acknowledgment.",
+            "type": "thinking"
+          },
+          {
+            "text": "Noted — violet-731. Ready when you are.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_0898f5d1da9860d5",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

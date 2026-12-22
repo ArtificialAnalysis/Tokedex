@@ -16,7 +16,7 @@ resources and supports Helm 3 and 4.
 ## Install
 
 From the repository root, install into your current Kubernetes context. The
-chart pulls the public `tokedex/gateway:0.1.12` image from Docker Hub,
+chart pulls the public `tokedex/gateway:0.1.13` image from Docker Hub,
 which supports Linux AMD64 and ARM64.
 
 ```bash

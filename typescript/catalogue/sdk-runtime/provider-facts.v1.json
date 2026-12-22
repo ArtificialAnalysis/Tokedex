@@ -1,10 +1,10 @@
 {
   "schemaVersion": "sdk-provider-facts.v1",
   "revisionInputs": {
-    "runtimeDigest": "sha256:a4316ccea89cd0775581fa938cd0e17a53daa7e2587b947d09c73142121cb186",
-    "catalogueRevision": "sha256:2b0232b7ae994a4b7392ce891ca038d09223cc5cf022a3da1e81b5f8f43e0685",
-    "resolvedRoutersDigest": "sha256:0ba4e624740ef26e2e519f7749f3badffa20a8f4237920ca181f7217960bc555",
-    "reviewedSupplementDigest": "sha256:d6d7718600d7eaa2cf2d5636e5b7e9282b916a55d48e91291f5a9cd39a313f7f",
+    "runtimeDigest": "sha256:e4d1a6680b2d261f232fc89d2d866890f1bc207af20e6bea6f57a57ad2790dbc",
+    "catalogueRevision": "sha256:d7c357f099e169b7693c4196a1006abb95c981498b055cc2afbc8bf604a3e5e1",
+    "resolvedRoutersDigest": "sha256:fd73a07c39072d4a244ca2b55227cb387453e23a82b65ba5ea2d4010ac9488d4",
+    "reviewedSupplementDigest": "sha256:366df980379430a8a2fdce12d76ff3fc2855adffbce33d2ba747c91a5d585ad7",
     "compatibleHostsDigest": "sha256:71818e91f246036a1c9862457f70c2b2aca4eae5eb72523310698a14ac00ad99",
     "staticAuthProfilesDigest": "sha256:8b6b697595b42da713f58f215f0257db86dfc9b1c9d4cffae0b2d5f0d0d65209",
     "reservedCredentialsDigest": "sha256:7f5e626afe346577f73aff8041bdea31673f22cf7c75bd2cbb16bf18e74a3b5d",
@@ -59,6 +59,10 @@
         128000
       ],
       [
+        "claude-opus-5-6",
+        128000
+      ],
+      [
         "claude-sonnet-4-6",
         128000
       ],
@@ -68,6 +72,10 @@
       ],
       [
         "claude-sonnet-5-5",
+        128000
+      ],
+      [
+        "claude-sonnet-5-6",
         128000
       ]
     ],
@@ -192,6 +200,17 @@
         }
       ],
       [
+        "claude-opus-5-6",
+        {
+          "midConversationSystem": "accepted",
+          "thinkingBlock": "absent",
+          "adaptiveThinking": "accepted",
+          "outputEffort": "accepted",
+          "disabledThinking": "refused",
+          "toolChoice": "refused"
+        }
+      ],
+      [
         "claude-sonnet-4-6",
         {
           "midConversationSystem": "absent",
@@ -213,6 +232,17 @@
       ],
       [
         "claude-sonnet-5-5",
+        {
+          "midConversationSystem": "accepted",
+          "thinkingBlock": "absent",
+          "adaptiveThinking": "accepted",
+          "outputEffort": "accepted",
+          "disabledThinking": "refused",
+          "toolChoice": "refused"
+        }
+      ],
+      [
+        "claude-sonnet-5-6",
         {
           "midConversationSystem": "accepted",
           "thinkingBlock": "absent",
@@ -2769,6 +2799,13 @@
     },
     {
       "providerId": "bitdeer",
+      "trustedImplementationId": "bitdeer.messages",
+      "origin": "https://api-inference.bitdeer.ai",
+      "providerTenantId": "bitdeer-default",
+      "credential": "BITDEER_API_KEY"
+    },
+    {
+      "providerId": "bitdeer",
       "trustedImplementationId": "bitdeer.openai-compatible",
       "origin": "https://api-inference.bitdeer.ai",
       "providerTenantId": "bitdeer-default",
@@ -3429,6 +3466,6 @@
       "credential": "ZAI_API_KEY"
     }
   ],
-  "revision": "sha256:7c2a0a819e4262a180b08f0a305040d39e8391bdd8e5a4591272a6ca5c9cc483",
-  "contentDigest": "sha256:0f3d6807b10b2f797683b6917ae2707b486b9f2d690a725b31f61ea0c7e7e643"
+  "revision": "sha256:9b2acc3fa07b0d0bc9e2633b1b81ca94622ddb6d368430183a8439fadb3ab960",
+  "contentDigest": "sha256:eff4b40c84abedb4e8b6e227ed050f8a137a28c358a5284d87c1d137dd3ec3a1"
 }

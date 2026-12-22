@@ -261,6 +261,23 @@ const HOST_ROWS = Object.freeze([
     continuationDomainId: 'alibaba.messages.conversation',
     reportsUnhonouredControls: true,
   }),
+  // Bitdeer documents an Anthropic-compatible POST /v1/messages beside its Chat
+  // API, on the same origin and bearer key
+  // (https://developers.bitdeer.ai/docs/api/bitdeer-llm/text-generation/create-message). A 2026-12-21
+  // probe replayed its unsigned thinking to Alibaba, DeepInfra and Makora, and
+  // theirs to it, after a tool call.
+  Object.freeze({
+    implementationId: 'bitdeer.messages',
+    providerId: 'bitdeer',
+    providerApiId: 'bitdeer-messages',
+    displayName: 'Bitdeer',
+    origin: 'https://api-inference.bitdeer.ai',
+    providerTenantId: 'bitdeer-default',
+    credential: 'BITDEER_API_KEY',
+    authProfileId: 'bitdeer.bearer',
+    continuationDomainId: 'alibaba.messages.conversation',
+    reportsUnhonouredControls: true,
+  }),
 ] as const) satisfies readonly MessagesHost[];
 
 export const MESSAGES_HOSTS: readonly MessagesHost[] = HOST_ROWS;

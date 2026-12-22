@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,7 @@ import {
   matchesPublishedIntegrity, publishRelease, readRelease, releaseVersion,
 } from "./npm-release.mjs";
 import { stageSyntheticLineage, syntheticLineage } from "./pack-lineage.fixtures.mjs";
+import { copyPublicTree } from "./workspace-copy.fixtures.mjs";
 
 function fixture(version = "1.2.3") {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "npm-sdk-release-test-")));
@@ -330,27 +331,44 @@ test("the tagged gateway requires compiled entries and builds only the dashboard
   assert.deepEqual(calls, [{ args: ["--filter", "@tokedex/gateway-dashboard", "build"], cwd: root }]);
 });
 
-test("prepares the real tagged SDK and CLI deterministically without changing source manifests", () => {
+test("prepares the real tagged SDK and CLI deterministically without changing source manifests", async () => {
   const temporary = realpathSync(mkdtempSync(join(tmpdir(), "npm-sdk-release-pack-")));
   onTestFinished(() => rmSync(temporary, { recursive: true, force: true }));
-  const sdkPath = fileURLToPath(new URL("../packages/sdk/package.json", import.meta.url));
-  const cliPath = fileURLToPath(new URL("../packages/cli/package.json", import.meta.url));
+  const liveDashboard = fileURLToPath(new URL("../packages/gateway-dashboard/dist", import.meta.url));
+  const dashboardState = () => {
+    try {
+      const { ino, mtimeNs } = statSync(liveDashboard, { bigint: true });
+      return `${ino}:${mtimeNs}`;
+    } catch (error) {
+      if (error.code === "ENOENT") return "absent";
+      throw error;
+    }
+  };
+  const liveDashboardBefore = dashboardState();
+  const typescriptRoot = await copyPublicTree(join(temporary, "tokedex"));
+  const inCopy = (command, args) => {
+    const result = spawnSync(command, args, { cwd: typescriptRoot, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
+    assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  };
+  inCopy("pnpm", ["install", "--offline", "--frozen-lockfile"]);
+  inCopy("pnpm", ["build:refs"]);
+  const sdkPath = join(typescriptRoot, "packages/sdk/package.json");
+  const cliPath = join(typescriptRoot, "packages/cli/package.json");
   const original = readFileSync(sdkPath, "utf8");
   const originalCli = readFileSync(cliPath, "utf8");
   const { repository, bugs } = JSON.parse(original);
-  const typescriptRoot = fileURLToPath(new URL("..", import.meta.url));
   const input = stageSyntheticLineage(temporary);
   const pack = (directory) => {
-    const result = spawnSync(process.execPath, [
+    inCopy(process.execPath, [
       "scripts/npm-release.mjs", "prepare", "v2.3.4-beta.1", directory, "--generated-input-root", input,
-    ], { cwd: typescriptRoot, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
-    assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+    ]);
     return JSON.parse(readFileSync(join(directory, "manifest.json")));
   };
   const first = pack(join(temporary, "first"));
   const second = pack(join(temporary, "second"));
   assert.equal(readFileSync(sdkPath, "utf8"), original);
   assert.equal(readFileSync(cliPath, "utf8"), originalCli);
+  assert.equal(dashboardState(), liveDashboardBefore, "preparing a release must not rebuild the live workspace's dashboard");
   assert.deepEqual(first, second);
   const release = readRelease(join(temporary, "first"));
   assert.deepEqual(release.manifest.roots, ["@tokedex/sdk", "@tokedex/gateway", "@tokedex/cli"]);

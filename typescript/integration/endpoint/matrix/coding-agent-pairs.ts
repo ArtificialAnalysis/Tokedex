@@ -1,7 +1,7 @@
 // Every coding agent on every host of every model: the pairs the live sweep
 // (coding-agents.integration.test.ts) runs. It loads nothing built, so a
 // planner can list them from the committed catalogue alone.
-import { singleWireOperation } from "@tokedex/provider-configuration/group-operations";
+import { singleWireOperation } from "../../../packages/provider-configuration/src/group-operations.ts";
 import type { HeadlessAgentClient } from "./dimensions.ts";
 
 type Client = "claude-cli" | "codex-cli" | "copilot-cli" | HeadlessAgentClient;

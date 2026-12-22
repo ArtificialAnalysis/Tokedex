@@ -37,6 +37,7 @@
               "max_input_tokens": 1048576,
               "provider_ids": [
                 "alibaba",
+                "bitdeer",
                 "deepinfra",
                 "makora"
               ]
@@ -373,6 +374,7 @@
               "provider_ids": [
                 "alibaba",
                 "anthropic",
+                "bitdeer",
                 "deepinfra",
                 "makora"
               ]
@@ -551,6 +553,7 @@
               "provider_ids": [
                 "alibaba",
                 "anthropic",
+                "bitdeer",
                 "deepinfra",
                 "makora"
               ]
@@ -1117,6 +1120,7 @@
         "owned_by": "tokedex",
         "provider_ids": [
           "alibaba",
+          "bitdeer",
           "deepinfra",
           "makora"
         ]
@@ -1453,6 +1457,7 @@
         "provider_ids": [
           "alibaba",
           "anthropic",
+          "bitdeer",
           "deepinfra",
           "makora"
         ]
@@ -1631,6 +1636,7 @@
         "provider_ids": [
           "alibaba",
           "anthropic",
+          "bitdeer",
           "deepinfra",
           "makora"
         ]
@@ -1656,5 +1662,5 @@
       }
     ]
   },
-  "caseDigest": "d37768d03905910554ad8216b8800dcac0a3a9007e27b1e1a864ee3dc14164d9"
+  "caseDigest": "11deae3d513b6918930ba79766cc6eb2a2f7dd8fbcd25f29c015710b1446e7bb"
 }
