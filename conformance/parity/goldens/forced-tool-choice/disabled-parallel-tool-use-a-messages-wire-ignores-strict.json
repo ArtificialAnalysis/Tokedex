@@ -69,5 +69,5 @@
       "message": "request cannot be represented by this deployment without losing required state: $.parallelToolCalls; this model cannot guarantee parallel_tool_calls: false; omit it"
     }
   },
-  "caseDigest": "590d2adb11966c4c412ffe7209678648573715284bc5a4bbfb37949ae35fc400"
+  "caseDigest": "5c3d51e5e8744efcc2b7622da2043c47f49678ff96c182c043f42b376ecd9821"
 }

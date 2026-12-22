@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "parity-case.v1",
+  "id": "catalogue/bitdeer/bitdeer-messages-qwen-qwen4-35b-a3b-default/messages-create",
+  "source": "every installed deployment serves its native projection and Responses control, buffered and streamed > bitdeer-messages--Qwen/Qwen4-35B-A3B--default messages.create",
+  "authority": "catalogue-bitdeer",
+  "credentials": {
+    "BITDEER_API_KEY": "obvious-offline-fixture-key"
+  },
+  "router": {
+    "ownerKey": "virtual:01J00000000000000000000PAR"
+  },
+  "steps": [
+    {
+      "operation": "messages.create",
+      "body": {
+        "model": "sdk-qualification-dd4b6dd187601669958118be4daaf764",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready."
+          }
+        ]
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "json": {
+        "id": "msg_fixture",
+        "type": "message",
+        "role": "assistant",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "content": [
+          {
+            "type": "text",
+            "text": "ready λ"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 3,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "accepted": true,
+    "dispatches": 1,
+    "upstreamBody": {
+      "model": "Qwen/Qwen4-35B-A3B"
+    }
+  },
+  "generatedClocks": [
+    "completed_at",
+    "created_at"
+  ],
+  "modes": [
+    "embedded",
+    "gateway-client"
+  ]
+}

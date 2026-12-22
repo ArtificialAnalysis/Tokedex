@@ -4,6 +4,14 @@
     "deploymentId": "anthropic-messages--claude-opus-5-5--default"
   },
   {
+    "groupId": "anthropic-claude-opus-5-6-messages",
+    "deploymentId": "anthropic-messages--claude-opus-5-6--default"
+  },
+  {
+    "groupId": "anthropic-claude-sonnet-5-6-messages",
+    "deploymentId": "anthropic-messages--claude-sonnet-5-6--default"
+  },
+  {
     "groupId": "google-gemma-4-26b-a4b-it-generate-content",
     "deploymentId": "google-generate-content--gemma-4-26b-a4b-it--default"
   },

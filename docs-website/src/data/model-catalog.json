@@ -1,7 +1,7 @@
 {
   "note": "Generated from reviewed compiled authority and model metadata, plus the SDK provider descriptors that caller-routed createRouter uses. Routes a caller supplies to createRouter remain independent of compiled authority.",
-  "authorityDigest": "sha256:23e5056f416029d08a353413b4d091698714592bc2752e0f178c7de464167626",
-  "metadataDigest": "sha256:43e8dd783c018b1713c8d6bb5102250200427cc6f008ed40b2ebb45c3804cb04",
+  "authorityDigest": "sha256:87747a96fcce4bd78bb1e1694a532a3de93f8b01063f4e805b89739b8b851c17",
+  "metadataDigest": "sha256:529f253a6c0fc2ff66a5386d3ed570bb2a17ef5816d411075b8d0bd343429539",
   "deploymentGroups": [
     {
       "groupId": "agnes-ng-agnes-2-5-pro-chat-completions",
@@ -192,6 +192,7 @@
       "deploymentIds": [
         "makora-messages--Qwen/Qwen4-35B-A3B--default",
         "alibaba-messages--qwen4-35b-a3b--default",
+        "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
         "deepinfra-messages--Qwen/Qwen4-35B-A3B--default"
       ]
     },
@@ -204,6 +205,7 @@
       "deploymentIds": [
         "makora-messages--Qwen/Qwen4-35B-A3B--default",
         "alibaba-messages--qwen4-35b-a3b--default",
+        "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
         "deepinfra-messages--Qwen/Qwen4-35B-A3B--default"
       ]
     },
@@ -216,6 +218,7 @@
       "deploymentIds": [
         "makora-messages--Qwen/Qwen4-35B-A3B--default",
         "alibaba-messages--qwen4-35b-a3b--default",
+        "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
         "deepinfra-messages--Qwen/Qwen4-35B-A3B--default"
       ]
     },
@@ -628,6 +631,16 @@
       ]
     },
     {
+      "groupId": "anthropic-claude-opus-5-6-messages",
+      "publicModelId": "anthropic/claude-opus-5.6",
+      "clientDialectId": "anthropic.messages",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "anthropic-messages--claude-opus-5-6--default"
+      ]
+    },
+    {
       "groupId": "anthropic-claude-opus-5-messages",
       "publicModelId": "anthropic/claude-opus-5",
       "clientDialectId": "anthropic.messages",
@@ -672,6 +685,16 @@
         "anthropic-messages--claude-sonnet-5-5--default",
         "amazon-bedrock-invoke-messages--global.anthropic.claude-sonnet-5-5--default",
         "azure-foundry-messages--claude-sonnet-5-5--default"
+      ]
+    },
+    {
+      "groupId": "anthropic-claude-sonnet-5-6-messages",
+      "publicModelId": "anthropic/claude-sonnet-5.6",
+      "clientDialectId": "anthropic.messages",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "anthropic-messages--claude-sonnet-5-6--default"
       ]
     },
     {
@@ -4353,6 +4376,16 @@
       ]
     },
     {
+      "groupId": "openai-chat-claude-opus-5-6",
+      "publicModelId": "anthropic/claude-opus-5.6",
+      "clientDialectId": "openai.chat-completions",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "anthropic-messages--claude-opus-5-6--default"
+      ]
+    },
+    {
       "groupId": "openai-chat-claude-sonnet-4-6",
       "publicModelId": "anthropic/claude-sonnet-4.6",
       "clientDialectId": "openai.chat-completions",
@@ -4398,6 +4431,16 @@
         "anthropic-messages--claude-sonnet-5-5--default",
         "amazon-bedrock-invoke-messages--global.anthropic.claude-sonnet-5-5--default",
         "azure-foundry-messages--claude-sonnet-5-5--default"
+      ]
+    },
+    {
+      "groupId": "openai-chat-claude-sonnet-5-6",
+      "publicModelId": "anthropic/claude-sonnet-5.6",
+      "clientDialectId": "openai.chat-completions",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "anthropic-messages--claude-sonnet-5-6--default"
       ]
     },
     {
@@ -5072,6 +5115,16 @@
       ]
     },
     {
+      "groupId": "openai-responses-claude-opus-5-6",
+      "publicModelId": "anthropic/claude-opus-5.6",
+      "clientDialectId": "openai.responses",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "anthropic-messages--claude-opus-5-6--default"
+      ]
+    },
+    {
       "groupId": "openai-responses-claude-sonnet-4-6",
       "publicModelId": "anthropic/claude-sonnet-4.6",
       "clientDialectId": "openai.responses",
@@ -5117,6 +5170,16 @@
         "anthropic-messages--claude-sonnet-5-5--default",
         "amazon-bedrock-invoke-messages--global.anthropic.claude-sonnet-5-5--default",
         "azure-foundry-messages--claude-sonnet-5-5--default"
+      ]
+    },
+    {
+      "groupId": "openai-responses-claude-sonnet-5-6",
+      "publicModelId": "anthropic/claude-sonnet-5.6",
+      "clientDialectId": "openai.responses",
+      "enabled": true,
+      "listed": true,
+      "deploymentIds": [
+        "anthropic-messages--claude-sonnet-5-6--default"
       ]
     },
     {
@@ -6915,6 +6978,37 @@
       }
     },
     {
+      "endpointId": "anthropic-messages--claude-opus-5-6",
+      "prices": {
+        "input": "4",
+        "output": "20",
+        "cachedInput": "0.2",
+        "cacheWrite": "5",
+        "cacheWriteLong": "8",
+        "tiers": [],
+        "toolCalls": {
+          "web_search": "0.01"
+        }
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-21"
+        },
+        "cacheWriteLong": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-21"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-21"
+        }
+      }
+    },
+    {
       "endpointId": "anthropic-messages--claude-sonnet-4-6",
       "prices": {
         "input": "3",
@@ -7001,6 +7095,37 @@
           "kind": "reviewed",
           "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
           "retrievedAt": "2026-12-15"
+        }
+      }
+    },
+    {
+      "endpointId": "anthropic-messages--claude-sonnet-5-6",
+      "prices": {
+        "input": "2",
+        "output": "10",
+        "cachedInput": "0.1",
+        "cacheWrite": "2.5",
+        "cacheWriteLong": "4",
+        "tiers": [],
+        "toolCalls": {
+          "web_search": "0.01"
+        }
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-21"
+        },
+        "cacheWriteLong": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-21"
+        },
+        "toolCalls": {
+          "kind": "reviewed",
+          "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+          "retrievedAt": "2026-12-21"
         }
       }
     },
@@ -7891,6 +8016,25 @@
         "rates": {
           "kind": "capture",
           "capturedAt": "2026-11-29"
+        }
+      }
+    },
+    {
+      "endpointId": "bitdeer-messages--Qwen/Qwen4-35B-A3B",
+      "prices": {
+        "input": "0.06",
+        "output": "0.36",
+        "cachedInput": "0.03",
+        "cacheWrite": null,
+        "cacheWriteLong": null,
+        "tiers": [],
+        "toolCalls": {}
+      },
+      "sources": {
+        "rates": {
+          "kind": "reviewed",
+          "documentation": "https://www.bitdeer.ai/en/pricing/ai-models",
+          "retrievedAt": "2026-12-21"
         }
       }
     },

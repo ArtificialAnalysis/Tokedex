@@ -1,0 +1,76 @@
+{
+  "key": "agent-tool",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "bitdeer",
+  "responses": {
+    "Qwen/Qwen4-35B-A3B": {
+      "body": {
+        "content": [
+          {
+            "thinking": "The user wants to run the shell tool exactly once, execute printf AA_MATRIX_TOOL_731, read the standard output, and then reply with AA_MATRIX_TOOL_731 along with a statement indicating that 97 is a prime number.",
+            "type": "thinking"
+          },
+          {
+            "id": "chatcmpl-tool-aabce2bf0810a63e",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Print AA_MATRIX_TOOL_731"
+            },
+            "name": "bash",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_25492910bc8ed52f",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    },
+    "Qwen/Qwen4-35B-A3B+thinking": {
+      "body": {
+        "content": [
+          {
+            "id": "chatcmpl-tool-b8846c7c3ebaf216",
+            "input": {
+              "command": "printf AA_MATRIX_TOOL_731",
+              "description": "Print test token to stdout"
+            },
+            "name": "Bash",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_25492910bc8ed52f",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {
+        "thinking": {
+          "display": "updates",
+          "type": "adaptive"
+        }
+      },
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

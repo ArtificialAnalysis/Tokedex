@@ -546,6 +546,10 @@ const richProviders = {
     credential: ['authorization', 'Bearer synthetic-makora-key'],
     create: (_cell, fetch) => anthropic({ baseUrl: 'https://inference.makora.com', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-makora-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 262_144, fetch }),
   },
+  'bitdeer.messages': {
+    credential: ['authorization', 'Bearer synthetic-bitdeer-key'],
+    create: (_cell, fetch) => anthropic({ baseUrl: 'https://api-inference.bitdeer.ai', authorize: async (request) => ({ ...request.headers, authorization: 'Bearer synthetic-bitdeer-key' }), promptCachePlacement: 'automatic', maxOutputTokens: 131_072, fetch }),
+  },
   'digitalocean.openai-compatible': {
     credential: ['authorization', 'Bearer synthetic-digitalocean-key'],
     create: (_cell, fetch) => openAiCompatible({ name: 'digitalocean', baseUrl: 'https://inference.do-ai.run', pathPrefix: '/v1', apiKey: 'synthetic-digitalocean-key', capabilities: ['toolCalling'], fetch }),

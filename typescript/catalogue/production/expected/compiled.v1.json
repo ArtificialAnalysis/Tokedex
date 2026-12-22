@@ -1,7 +1,7 @@
 {
   "authoring": {
     "catalogue": {
-      "contentDigest": "sha256:f84dd7054eeaba7139a08ecc125d4b1bc3027a4b2aa2933b8618043363dd154c",
+      "contentDigest": "sha256:70ffce902e044a63ec2aeb1b8226e15156db11663a717bf6efbc392cefc14d17",
       "endpoints": [
         {
           "contextWindowTokens": 1000000,
@@ -4342,6 +4342,152 @@
         },
         {
           "contextWindowTokens": 1000000,
+          "endpointId": "anthropic-messages--claude-opus-5-6",
+          "maxOutputTokens": 128000,
+          "modelId": "aa-release:claude-opus-5-6",
+          "native": {
+            "adapterId": "anthropic.messages",
+            "messagesWire": {
+              "adaptiveThinking": "accepted",
+              "disabledThinking": "refused",
+              "midConversationSystem": "accepted",
+              "outputEffort": "accepted",
+              "thinkingBlock": "absent",
+              "toolChoice": "refused"
+            }
+          },
+          "nativeBatch": {
+            "sourceUrls": [
+              "https://platform.claude.com/docs/en/api/http/messages/batches/create",
+              "https://platform.claude.com/docs/en/models/opus-5-6/overview"
+            ],
+            "status": "supported"
+          },
+          "providerApiId": "anthropic-messages",
+          "routes": [
+            {
+              "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.chat.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    },
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-mode.v1",
+                      "parameterId": "reasoning.mode"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                      "parameterId": "continuation.signed-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.per-message-effort.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.named-fallback.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-opus-5-6.messages.fallback-targets.v1",
+                      "parameterId": "routing.provider-managed-fallback.target-model"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.default-fallback.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.file-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "degradationIds": [
+                "drop-reasoning-summary",
+                "flatten-tool-namespace",
+                "hoist-non-leading-instruction",
+                "drop-unbound-reasoning-effort",
+                "drop-foreign-reasoning-replay",
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit",
+                "translate-cached-web-search",
+                "translate-hosted-web-search",
+                "translate-hosted-web-search-explicit"
+              ],
+              "nativeOperationId": "anthropic.messages.create",
+              "operationId": "chat.completions",
+              "stopSequencesAnswerOnly": true
+            }
+          ],
+          "upstreamModelId": "claude-opus-5-6",
+          "variants": [
+            {
+              "displayName": "Claude Opus 5.6 (High, Default Fallback)",
+              "effort": "high",
+              "reasoning": "enabled",
+              "variantId": "high"
+            },
+            {
+              "displayName": "Claude Opus 5.6 (Low, Default Fallback)",
+              "effort": "low",
+              "reasoning": "enabled",
+              "variantId": "low"
+            },
+            {
+              "displayName": "Claude Opus 5.6 (Max, Default Fallback)",
+              "effort": "max",
+              "reasoning": "enabled",
+              "variantId": "max"
+            },
+            {
+              "displayName": "Claude Opus 5.6 (Medium, Default Fallback)",
+              "effort": "medium",
+              "reasoning": "enabled",
+              "variantId": "medium"
+            },
+            {
+              "displayName": "Claude Opus 5.6 (Xhigh, Default Fallback)",
+              "effort": "xhigh",
+              "reasoning": "enabled",
+              "variantId": "xhigh"
+            }
+          ]
+        },
+        {
+          "contextWindowTokens": 1000000,
           "endpointId": "anthropic-messages--claude-sonnet-4-6",
           "maxOutputTokens": 128000,
           "modelId": "aa-release:claude-sonnet-4-6",
@@ -4753,6 +4899,152 @@
             },
             {
               "displayName": "Claude Sonnet 5.5 (Xhigh, Default Fallback)",
+              "effort": "xhigh",
+              "reasoning": "enabled",
+              "variantId": "xhigh"
+            }
+          ]
+        },
+        {
+          "contextWindowTokens": 1000000,
+          "endpointId": "anthropic-messages--claude-sonnet-5-6",
+          "maxOutputTokens": 128000,
+          "modelId": "aa-release:claude-sonnet-5-6",
+          "native": {
+            "adapterId": "anthropic.messages",
+            "messagesWire": {
+              "adaptiveThinking": "accepted",
+              "disabledThinking": "refused",
+              "midConversationSystem": "accepted",
+              "outputEffort": "accepted",
+              "thinkingBlock": "absent",
+              "toolChoice": "refused"
+            }
+          },
+          "nativeBatch": {
+            "sourceUrls": [
+              "https://platform.claude.com/docs/en/api/http/messages/batches/create",
+              "https://platform.claude.com/docs/en/models/sonnet-5-6/overview"
+            ],
+            "status": "supported"
+          },
+          "providerApiId": "anthropic-messages",
+          "routes": [
+            {
+              "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.chat.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    },
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-mode.v1",
+                      "parameterId": "reasoning.mode"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                      "parameterId": "continuation.signed-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.per-message-effort.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.named-fallback.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.messages.fallback-targets.v1",
+                      "parameterId": "routing.provider-managed-fallback.target-model"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.default-fallback.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.file-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "degradationIds": [
+                "drop-reasoning-summary",
+                "flatten-tool-namespace",
+                "hoist-non-leading-instruction",
+                "drop-unbound-reasoning-effort",
+                "drop-foreign-reasoning-replay",
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit",
+                "translate-cached-web-search",
+                "translate-hosted-web-search",
+                "translate-hosted-web-search-explicit"
+              ],
+              "nativeOperationId": "anthropic.messages.create",
+              "operationId": "chat.completions",
+              "stopSequencesAnswerOnly": true
+            }
+          ],
+          "upstreamModelId": "claude-sonnet-5-6",
+          "variants": [
+            {
+              "displayName": "Claude Sonnet 5.6 (High, Default Fallback)",
+              "effort": "high",
+              "reasoning": "enabled",
+              "variantId": "high"
+            },
+            {
+              "displayName": "Claude Sonnet 5.6 (Low, Default Fallback)",
+              "effort": "low",
+              "reasoning": "enabled",
+              "variantId": "low"
+            },
+            {
+              "displayName": "Claude Sonnet 5.6 (Max, Default Fallback)",
+              "effort": "max",
+              "reasoning": "enabled",
+              "variantId": "max"
+            },
+            {
+              "displayName": "Claude Sonnet 5.6 (Medium, Default Fallback)",
+              "effort": "medium",
+              "reasoning": "enabled",
+              "variantId": "medium"
+            },
+            {
+              "displayName": "Claude Sonnet 5.6 (Xhigh, Default Fallback)",
               "effort": "xhigh",
               "reasoning": "enabled",
               "variantId": "xhigh"
@@ -9295,6 +9587,118 @@
               "effort": "max",
               "reasoning": "enabled",
               "variantId": "max"
+            }
+          ]
+        },
+        {
+          "contextWindowTokens": 1048576,
+          "endpointId": "bitdeer-messages--Qwen/Qwen4-35B-A3B",
+          "maxOutputTokens": 131072,
+          "modelId": "aa-release:qwen4-35b-a3b",
+          "native": {
+            "adapterId": "bitdeer.messages",
+            "messagesWire": {
+              "adaptiveThinking": "accepted",
+              "disabledThinking": "accepted",
+              "midConversationSystem": "absent",
+              "outputEffort": "accepted",
+              "stopSequences": "ignored",
+              "thinkingBlock": "accepted"
+            }
+          },
+          "nativeBatch": {
+            "sourceUrls": [
+              "https://developers.bitdeer.ai/docs/api",
+              "https://developers.bitdeer.ai/docs/api/bitdeer-llm/text-generation/create-message"
+            ],
+            "status": "unverified"
+          },
+          "providerApiId": "bitdeer-messages",
+          "routes": [
+            {
+              "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.chat.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.thinking-budget.v1",
+                      "parameterId": "reasoning.thinking-budget-tokens"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.bitdeer.qwen4-35b-a3b.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    },
+                    {
+                      "parameterDomainId": "domain.bitdeer.qwen4-35b-a3b.reasoning-mode.v1",
+                      "parameterId": "reasoning.mode"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                      "parameterId": "continuation.signed-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "degradationIds": [
+                "drop-reasoning-summary",
+                "flatten-tool-namespace",
+                "hoist-non-leading-instruction",
+                "drop-unbound-reasoning-effort",
+                "drop-foreign-reasoning-replay",
+                "forward-unhonoured-stop-sequences",
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
+              ],
+              "nativeOperationId": "anthropic.messages.create",
+              "operationId": "chat.completions"
+            }
+          ],
+          "upstreamModelId": "Qwen/Qwen4-35B-A3B",
+          "variants": [
+            {
+              "displayName": "Qwen4 35B A3B (Non-reasoning)",
+              "reasoning": "disabled",
+              "variantId": "non-reasoning"
+            },
+            {
+              "displayName": "Qwen4 35B A3B (Xhigh)",
+              "effort": "xhigh",
+              "reasoning": "enabled",
+              "variantId": "xhigh"
             }
           ]
         },
@@ -18212,6 +18616,11 @@
           ],
           "upstreamModelId": "Qwen/Qwen4-35B-A3B",
           "variants": [
+            {
+              "displayName": "Qwen4 35B A3B (Non-reasoning)",
+              "reasoning": "disabled",
+              "variantId": "non-reasoning"
+            },
             {
               "displayName": "Qwen4 35B A3B (Xhigh)",
               "effort": "xhigh",
@@ -41359,6 +41768,11 @@
           "modelId": "aa-release:claude-opus-5-5"
         },
         {
+          "addedAt": "2026-12-22",
+          "displayName": "Claude Opus 5.6",
+          "modelId": "aa-release:claude-opus-5-6"
+        },
+        {
           "addedAt": "2026-11-30",
           "displayName": "Claude Sonnet 4.6",
           "modelId": "aa-release:claude-sonnet-4-6"
@@ -41372,6 +41786,11 @@
           "addedAt": "2026-10-16",
           "displayName": "Claude Sonnet 5.5",
           "modelId": "aa-release:claude-sonnet-5-5"
+        },
+        {
+          "addedAt": "2026-12-21",
+          "displayName": "Claude Sonnet 5.6",
+          "modelId": "aa-release:claude-sonnet-5-6"
         },
         {
           "addedAt": "2026-11-27",
@@ -42377,6 +42796,16 @@
         },
         {
           "adapterManifestRef": {
+            "adapterId": "bitdeer.messages",
+            "adapterVersion": "1.0.0"
+          },
+          "displayName": "Bitdeer Messages",
+          "origin": "https://api-inference.bitdeer.ai",
+          "providerApiId": "bitdeer-messages",
+          "providerId": "bitdeer"
+        },
+        {
+          "adapterManifestRef": {
             "adapterId": "celeris.chat-completions",
             "adapterVersion": "1.0.0"
           },
@@ -43285,17 +43714,17 @@
           "providerId": "zai"
         }
       ],
-      "revision": "sha256:2b0232b7ae994a4b7392ce891ca038d09223cc5cf022a3da1e81b5f8f43e0685",
+      "revision": "sha256:d7c357f099e169b7693c4196a1006abb95c981498b055cc2afbc8bf604a3e5e1",
       "revisionInputs": {
         "generatorContractVersion": "provider-catalogue-generator.v1",
         "kind": "source-projection",
-        "selectorDigest": "sha256:a02ac0fd522794b39652c5a5033c4517e5340588c8ffaf346714d0ae3f97dc4b",
-        "sourceSnapshotDigest": "sha256:3bf1bad726c0d4dbe126d1ca9c47e630fbfe4cd177eb03ce607a494b09f6ee6e"
+        "selectorDigest": "sha256:eb94db463f6a1d354e23012f2c7ef6add8dd8e461bef505e12c161d3c9907bab",
+        "sourceSnapshotDigest": "sha256:a423cc239b02f5e6e2493c517fd2adffdc101d888820c3e301faf7f35191efd9"
       },
       "schemaVersion": "catalogue.v1"
     },
     "tenantConfiguration": {
-      "contentDigest": "sha256:3d47c35376bcf4bafaf9e6d62ca887983a55f5eda44e68d688ccbca2cf8d37fa",
+      "contentDigest": "sha256:d2384a84e1d7b50acf02fb3b4625beccdaf133f1368095b300ba6e29188df49d",
       "deploymentGroups": [
         {
           "behaviorSelections": [
@@ -49797,6 +50226,102 @@
               "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
               "parameterBindings": [
                 {
+                  "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                },
+                {
+                  "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-mode.v1",
+                  "parameterId": "reasoning.mode"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.chat.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                  "parameterId": "continuation.signed-state-kind"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.per-message-effort.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.named-fallback.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.claude-opus-5-6.messages.fallback-targets.v1",
+                  "parameterId": "routing.provider-managed-fallback.target-model"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.default-fallback.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
+            }
+          ],
+          "clientDialectId": "anthropic.messages",
+          "deploymentIds": [
+            "anthropic-messages--claude-opus-5-6--default"
+          ],
+          "discovery": {
+            "listed": true
+          },
+          "enabled": true,
+          "groupId": "anthropic-claude-opus-5-6-messages",
+          "operationId": "chat.completions",
+          "projectionContractRef": {
+            "projectionContractId": "gateway.anthropic-messages.v4",
+            "projectionContractVersion": "4.0.0"
+          },
+          "publicModelId": "anthropic/claude-opus-5.6",
+          "routing": {
+            "fallbackRules": [],
+            "maxTotalNativeAttempts": 1,
+            "routingStrategyRef": {
+              "routingStrategyId": "routing.single.v1",
+              "routingStrategyVersion": "1.0.0"
+            },
+            "withinGroupRetryableFailureClasses": [
+              "provider-unavailable",
+              "rate-limited",
+              "timeout",
+              "transport-error"
+            ]
+          }
+        },
+        {
+          "behaviorSelections": [
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+              "parameterBindings": [
+                {
                   "parameterDomainId": "domain.anthropic.claude-sonnet-5.reasoning-effort.v1",
                   "parameterId": "reasoning.effort"
                 },
@@ -49965,6 +50490,102 @@
             "routingStrategyRef": {
               "routingStrategyId": "routing.ordered.v1",
               "routingStrategyVersion": "2.0.0"
+            },
+            "withinGroupRetryableFailureClasses": [
+              "provider-unavailable",
+              "rate-limited",
+              "timeout",
+              "transport-error"
+            ]
+          }
+        },
+        {
+          "behaviorSelections": [
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                },
+                {
+                  "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-mode.v1",
+                  "parameterId": "reasoning.mode"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.chat.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                  "parameterId": "continuation.signed-state-kind"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.per-message-effort.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.named-fallback.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.messages.fallback-targets.v1",
+                  "parameterId": "routing.provider-managed-fallback.target-model"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.default-fallback.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
+            }
+          ],
+          "clientDialectId": "anthropic.messages",
+          "deploymentIds": [
+            "anthropic-messages--claude-sonnet-5-6--default"
+          ],
+          "discovery": {
+            "listed": true
+          },
+          "enabled": true,
+          "groupId": "anthropic-claude-sonnet-5-6-messages",
+          "operationId": "chat.completions",
+          "projectionContractRef": {
+            "projectionContractId": "gateway.anthropic-messages.v4",
+            "projectionContractVersion": "4.0.0"
+          },
+          "publicModelId": "anthropic/claude-sonnet-5.6",
+          "routing": {
+            "fallbackRules": [],
+            "maxTotalNativeAttempts": 1,
+            "routingStrategyRef": {
+              "routingStrategyId": "routing.single.v1",
+              "routingStrategyVersion": "1.0.0"
             },
             "withinGroupRetryableFailureClasses": [
               "provider-unavailable",
@@ -54336,6 +54957,76 @@
               "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
               "parameterBindings": [
                 {
+                  "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                },
+                {
+                  "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-mode.v1",
+                  "parameterId": "reasoning.mode"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.chat.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+              "parameterBindings": []
+            }
+          ],
+          "clientDialectId": "openai.chat-completions",
+          "deploymentIds": [
+            "anthropic-messages--claude-sonnet-5-6--default"
+          ],
+          "discovery": {
+            "listed": true
+          },
+          "enabled": true,
+          "groupId": "openai-chat-claude-sonnet-5-6",
+          "operationId": "chat.completions",
+          "projectionContractRef": {
+            "projectionContractId": "gateway.openai-chat.v5",
+            "projectionContractVersion": "5.0.0"
+          },
+          "publicModelId": "anthropic/claude-sonnet-5.6",
+          "routing": {
+            "fallbackRules": [],
+            "maxTotalNativeAttempts": 1,
+            "routingStrategyRef": {
+              "routingStrategyId": "routing.single.v1",
+              "routingStrategyVersion": "1.0.0"
+            },
+            "withinGroupRetryableFailureClasses": [
+              "provider-unavailable",
+              "rate-limited",
+              "timeout",
+              "transport-error"
+            ]
+          }
+        },
+        {
+          "behaviorSelections": [
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+              "parameterBindings": [
+                {
                   "parameterDomainId": "domain.anthropic.claude-sonnet-5.reasoning-effort.v1",
                   "parameterId": "reasoning.effort"
                 },
@@ -54500,6 +55191,90 @@
             "routingStrategyRef": {
               "routingStrategyId": "routing.ordered.v1",
               "routingStrategyVersion": "2.0.0"
+            },
+            "withinGroupRetryableFailureClasses": [
+              "provider-unavailable",
+              "rate-limited",
+              "timeout",
+              "transport-error"
+            ]
+          },
+          "targetOperationId": "chat.completions"
+        },
+        {
+          "behaviorSelections": [
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                },
+                {
+                  "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-mode.v1",
+                  "parameterId": "reasoning.mode"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.chat.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                  "parameterId": "continuation.signed-state-kind"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
+            }
+          ],
+          "clientDialectId": "openai.responses",
+          "deploymentIds": [
+            "anthropic-messages--claude-sonnet-5-6--default"
+          ],
+          "discovery": {
+            "listed": true
+          },
+          "enabled": true,
+          "groupId": "openai-responses-claude-sonnet-5-6",
+          "operationId": "responses",
+          "projectionContractRef": {
+            "projectionContractId": "gateway.openai-responses.v2",
+            "projectionContractVersion": "2.0.0"
+          },
+          "publicModelId": "anthropic/claude-sonnet-5.6",
+          "routing": {
+            "fallbackRules": [],
+            "maxTotalNativeAttempts": 1,
+            "routingStrategyRef": {
+              "routingStrategyId": "routing.single.v1",
+              "routingStrategyVersion": "1.0.0"
             },
             "withinGroupRetryableFailureClasses": [
               "provider-unavailable",
@@ -56650,6 +57425,76 @@
               "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
               "parameterBindings": [
                 {
+                  "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                },
+                {
+                  "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-mode.v1",
+                  "parameterId": "reasoning.mode"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.chat.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+              "parameterBindings": []
+            }
+          ],
+          "clientDialectId": "openai.chat-completions",
+          "deploymentIds": [
+            "anthropic-messages--claude-opus-5-6--default"
+          ],
+          "discovery": {
+            "listed": true
+          },
+          "enabled": true,
+          "groupId": "openai-chat-claude-opus-5-6",
+          "operationId": "chat.completions",
+          "projectionContractRef": {
+            "projectionContractId": "gateway.openai-chat.v5",
+            "projectionContractVersion": "5.0.0"
+          },
+          "publicModelId": "anthropic/claude-opus-5.6",
+          "routing": {
+            "fallbackRules": [],
+            "maxTotalNativeAttempts": 1,
+            "routingStrategyRef": {
+              "routingStrategyId": "routing.single.v1",
+              "routingStrategyVersion": "1.0.0"
+            },
+            "withinGroupRetryableFailureClasses": [
+              "provider-unavailable",
+              "rate-limited",
+              "timeout",
+              "transport-error"
+            ]
+          }
+        },
+        {
+          "behaviorSelections": [
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+              "parameterBindings": [
+                {
                   "parameterDomainId": "domain.anthropic.claude-opus-5.reasoning-effort.v1",
                   "parameterId": "reasoning.effort"
                 },
@@ -56813,6 +57658,90 @@
             "routingStrategyRef": {
               "routingStrategyId": "routing.ordered.v1",
               "routingStrategyVersion": "2.0.0"
+            },
+            "withinGroupRetryableFailureClasses": [
+              "provider-unavailable",
+              "rate-limited",
+              "timeout",
+              "transport-error"
+            ]
+          },
+          "targetOperationId": "chat.completions"
+        },
+        {
+          "behaviorSelections": [
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-effort.v1",
+                  "parameterId": "reasoning.effort"
+                },
+                {
+                  "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-mode.v1",
+                  "parameterId": "reasoning.mode"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.chat.history.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                  "parameterId": "continuation.signed-state-kind"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.image-input.v1",
+              "parameterBindings": []
+            },
+            {
+              "behaviorContractId": "behavior.chat.file-input.v1",
+              "parameterBindings": []
+            }
+          ],
+          "clientDialectId": "openai.responses",
+          "deploymentIds": [
+            "anthropic-messages--claude-opus-5-6--default"
+          ],
+          "discovery": {
+            "listed": true
+          },
+          "enabled": true,
+          "groupId": "openai-responses-claude-opus-5-6",
+          "operationId": "responses",
+          "projectionContractRef": {
+            "projectionContractId": "gateway.openai-responses.v2",
+            "projectionContractVersion": "2.0.0"
+          },
+          "publicModelId": "anthropic/claude-opus-5.6",
+          "routing": {
+            "fallbackRules": [],
+            "maxTotalNativeAttempts": 1,
+            "routingStrategyRef": {
+              "routingStrategyId": "routing.single.v1",
+              "routingStrategyVersion": "1.0.0"
             },
             "withinGroupRetryableFailureClasses": [
               "provider-unavailable",
@@ -69321,6 +70250,7 @@
           "deploymentIds": [
             "makora-messages--Qwen/Qwen4-35B-A3B--default",
             "alibaba-messages--qwen4-35b-a3b--default",
+            "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
             "deepinfra-messages--Qwen/Qwen4-35B-A3B--default"
           ],
           "discovery": {
@@ -69387,6 +70317,19 @@
               ]
             },
             {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                  "parameterId": "continuation.signed-state-kind"
+                }
+              ]
+            },
+            {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+              "parameterBindings": []
+            },
+            {
               "behaviorContractId": "behavior.anthropic.messages.signed-reasoning-state.v1",
               "parameterBindings": [
                 {
@@ -69409,6 +70352,7 @@
           "deploymentIds": [
             "makora-messages--Qwen/Qwen4-35B-A3B--default",
             "alibaba-messages--qwen4-35b-a3b--default",
+            "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
             "deepinfra-messages--Qwen/Qwen4-35B-A3B--default"
           ],
           "discovery": {
@@ -69470,6 +70414,15 @@
               "parameterBindings": []
             },
             {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+              "parameterBindings": [
+                {
+                  "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                  "parameterId": "continuation.signed-state-kind"
+                }
+              ]
+            },
+            {
               "behaviorContractId": "behavior.anthropic.messages.reasoning.v1",
               "parameterBindings": [
                 {
@@ -69488,6 +70441,10 @@
               ]
             },
             {
+              "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+              "parameterBindings": []
+            },
+            {
               "behaviorContractId": "behavior.anthropic.messages.signed-tool-continuation.v1",
               "parameterBindings": []
             },
@@ -69501,6 +70458,7 @@
           "deploymentIds": [
             "makora-messages--Qwen/Qwen4-35B-A3B--default",
             "alibaba-messages--qwen4-35b-a3b--default",
+            "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
             "deepinfra-messages--Qwen/Qwen4-35B-A3B--default"
           ],
           "discovery": {
@@ -95259,6 +96217,100 @@
                   "parameterBindings": []
                 },
                 {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    },
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-mode.v1",
+                      "parameterId": "reasoning.mode"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                      "parameterId": "continuation.signed-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.per-message-effort.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.named-fallback.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-opus-5-6.messages.fallback-targets.v1",
+                      "parameterId": "routing.provider-managed-fallback.target-model"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.default-fallback.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.file-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "operationId": "chat.completions"
+            }
+          ],
+          "continuationPolicies": [
+            {
+              "continuationDomainId": "anthropic.messages.conversation",
+              "continuationPolicyId": "canonical-history",
+              "operationId": "chat.completions"
+            }
+          ],
+          "deploymentId": "anthropic-messages--claude-opus-5-6--default",
+          "enabled": true,
+          "endpointId": "anthropic-messages--claude-opus-5-6",
+          "fidelityPolicyId": "codex-cross-dialect-anthropic-messages-reviewed-chat-custom-explicit-live-search",
+          "limits": {
+            "maxNativeAttempts": 1
+          },
+          "operationIds": [
+            "chat.completions"
+          ],
+          "providerTenantId": "anthropic-default"
+        },
+        {
+          "behaviorSelections": [
+            {
+              "bindings": [
+                {
+                  "behaviorContractId": "behavior.chat.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
                   "behaviorContractId": "behavior.anthropic.messages.reasoning.v1",
                   "parameterBindings": [
                     {
@@ -95516,6 +96568,100 @@
           "enabled": true,
           "endpointId": "anthropic-messages--claude-sonnet-5-5",
           "fidelityPolicyId": "codex-cross-dialect-anthropic-messages-reviewed-chat-custom-live-search",
+          "limits": {
+            "maxNativeAttempts": 1
+          },
+          "operationIds": [
+            "chat.completions"
+          ],
+          "providerTenantId": "anthropic-default"
+        },
+        {
+          "behaviorSelections": [
+            {
+              "bindings": [
+                {
+                  "behaviorContractId": "behavior.chat.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    },
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-mode.v1",
+                      "parameterId": "reasoning.mode"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                      "parameterId": "continuation.signed-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.per-message-effort.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.named-fallback.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.messages.fallback-targets.v1",
+                      "parameterId": "routing.provider-managed-fallback.target-model"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.default-fallback.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.file-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "operationId": "chat.completions"
+            }
+          ],
+          "continuationPolicies": [
+            {
+              "continuationDomainId": "anthropic.messages.conversation",
+              "continuationPolicyId": "canonical-history",
+              "operationId": "chat.completions"
+            }
+          ],
+          "deploymentId": "anthropic-messages--claude-sonnet-5-6--default",
+          "enabled": true,
+          "endpointId": "anthropic-messages--claude-sonnet-5-6",
+          "fidelityPolicyId": "codex-cross-dialect-anthropic-messages-reviewed-chat-custom-explicit-live-search",
           "limits": {
             "maxNativeAttempts": 1
           },
@@ -99018,6 +100164,88 @@
           "enabled": true,
           "endpointId": "bitdeer-chat-completions--zai-org/GLM-5.3",
           "fidelityPolicyId": "bitdeer-chat-completions-reviewed-chat-custom-explicit",
+          "limits": {
+            "maxNativeAttempts": 1
+          },
+          "operationIds": [
+            "chat.completions"
+          ],
+          "providerTenantId": "bitdeer-default"
+        },
+        {
+          "behaviorSelections": [
+            {
+              "bindings": [
+                {
+                  "behaviorContractId": "behavior.chat.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.thinking-budget.v1",
+                      "parameterId": "reasoning.thinking-budget-tokens"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.bitdeer.qwen4-35b-a3b.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    },
+                    {
+                      "parameterDomainId": "domain.bitdeer.qwen4-35b-a3b.reasoning-mode.v1",
+                      "parameterId": "reasoning.mode"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                      "parameterId": "continuation.signed-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "operationId": "chat.completions"
+            }
+          ],
+          "continuationPolicies": [
+            {
+              "continuationDomainId": "alibaba.messages.conversation",
+              "continuationPolicyId": "canonical-history",
+              "operationId": "chat.completions"
+            }
+          ],
+          "deploymentId": "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
+          "enabled": true,
+          "endpointId": "bitdeer-messages--Qwen/Qwen4-35B-A3B",
+          "fidelityPolicyId": "bitdeer-messages-reviewed-ad0cd1f71ef19ebe154d96638fefefda6779538ac8d211bff022f01d410dd9a9-reviewed-chat-custom",
           "limits": {
             "maxNativeAttempts": 1
           },
@@ -124927,6 +126155,91 @@
           "operationApprovals": [
             {
               "approvedDegradationIds": [
+                "drop-reasoning-summary",
+                "flatten-tool-namespace",
+                "hoist-non-leading-instruction",
+                "drop-unbound-reasoning-effort",
+                "custom-tool-as-string-function",
+                "drop-foreign-reasoning-replay",
+                "forward-unhonoured-parallel-false",
+                "forward-unhonoured-stop-sequences"
+              ],
+              "clientDialectId": "openai.responses",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "drop-foreign-reasoning-replay",
+                "forward-unhonoured-parallel-false",
+                "forward-unhonoured-stop-sequences",
+                "hoist-non-leading-instruction"
+              ],
+              "clientDialectId": "anthropic.messages",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "forward-unhonoured-parallel-false",
+                "forward-unhonoured-stop-sequences",
+                "drop-foreign-reasoning-replay"
+              ],
+              "clientDialectId": "openai.chat-completions",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            }
+          ],
+          "policyId": "bitdeer-messages",
+          "policyVersion": "fidelity-admission-policy.v1"
+        },
+        {
+          "defaultMode": "best_effort",
+          "mode": "best_effort",
+          "operationApprovals": [
+            {
+              "approvedDegradationIds": [
+                "drop-reasoning-summary",
+                "flatten-tool-namespace",
+                "hoist-non-leading-instruction",
+                "drop-unbound-reasoning-effort",
+                "custom-tool-as-string-function",
+                "drop-foreign-reasoning-replay",
+                "forward-unhonoured-stop-sequences"
+              ],
+              "clientDialectId": "openai.responses",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "drop-foreign-reasoning-replay",
+                "forward-unhonoured-stop-sequences",
+                "hoist-non-leading-instruction"
+              ],
+              "clientDialectId": "anthropic.messages",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "forward-unhonoured-stop-sequences",
+                "drop-foreign-reasoning-replay"
+              ],
+              "clientDialectId": "openai.chat-completions",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            }
+          ],
+          "policyId": "bitdeer-messages-reviewed-ad0cd1f71ef19ebe154d96638fefefda6779538ac8d211bff022f01d410dd9a9",
+          "policyVersion": "fidelity-admission-policy.v1"
+        },
+        {
+          "defaultMode": "best_effort",
+          "mode": "best_effort",
+          "operationApprovals": [
+            {
+              "approvedDegradationIds": [
                 "drop-anthropic-no-op-beta",
                 "drop-cross-dialect-cache-control",
                 "drop-anthropic-tool-deferral",
@@ -130930,6 +132243,48 @@
           "operationApprovals": [
             {
               "approvedDegradationIds": [
+                "drop-reasoning-summary",
+                "flatten-tool-namespace",
+                "hoist-non-leading-instruction",
+                "drop-unbound-reasoning-effort",
+                "custom-tool-as-string-function",
+                "drop-foreign-reasoning-replay",
+                "forward-unhonoured-stop-sequences"
+              ],
+              "clientDialectId": "openai.responses",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "drop-foreign-reasoning-replay",
+                "forward-unhonoured-stop-sequences",
+                "hoist-non-leading-instruction"
+              ],
+              "clientDialectId": "anthropic.messages",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            },
+            {
+              "approvedDegradationIds": [
+                "forward-unhonoured-stop-sequences",
+                "drop-foreign-reasoning-replay",
+                "custom-tool-as-string-function"
+              ],
+              "clientDialectId": "openai.chat-completions",
+              "operationId": "chat.completions",
+              "reportCarrierId": "fidelity-report-header"
+            }
+          ],
+          "policyId": "bitdeer-messages-reviewed-ad0cd1f71ef19ebe154d96638fefefda6779538ac8d211bff022f01d410dd9a9-reviewed-chat-custom",
+          "policyVersion": "fidelity-admission-policy.v1"
+        },
+        {
+          "defaultMode": "best_effort",
+          "mode": "best_effort",
+          "operationApprovals": [
+            {
+              "approvedDegradationIds": [
                 "drop-anthropic-no-op-beta",
                 "drop-cross-dialect-cache-control",
                 "drop-anthropic-tool-deferral",
@@ -135413,9 +136768,11 @@
             "anthropic-messages--claude-opus-4-8",
             "anthropic-messages--claude-opus-5",
             "anthropic-messages--claude-opus-5-5",
+            "anthropic-messages--claude-opus-5-6",
             "anthropic-messages--claude-sonnet-4-6",
             "anthropic-messages--claude-sonnet-5",
-            "anthropic-messages--claude-sonnet-5-5"
+            "anthropic-messages--claude-sonnet-5-5",
+            "anthropic-messages--claude-sonnet-5-6"
           ],
           "providerId": "anthropic",
           "providerTenantId": "anthropic-default"
@@ -135502,7 +136859,8 @@
           },
           "enabledEndpointIds": [
             "bitdeer-chat-completions--deepseek-ai/DeepSeek-V4.1-Flash-1214",
-            "bitdeer-chat-completions--zai-org/GLM-5.3"
+            "bitdeer-chat-completions--zai-org/GLM-5.3",
+            "bitdeer-messages--Qwen/Qwen4-35B-A3B"
           ],
           "providerId": "bitdeer",
           "providerTenantId": "bitdeer-default"
@@ -136219,9 +137577,9 @@
           "providerTenantId": "zai-default"
         }
       ],
-      "revision": "sha256:fae78ba66861244d907e63935f23e9d8f37b493a63b10b27332678f3302483b4",
+      "revision": "sha256:047cdb45171587f54f809b42d5142c9b0f62846ae45040ea4458f81ce00227e7",
       "revisionInputs": {
-        "authorityRevision": "sha256:3bf1bad726c0d4dbe126d1ca9c47e630fbfe4cd177eb03ce607a494b09f6ee6e"
+        "authorityRevision": "sha256:a423cc239b02f5e6e2493c517fd2adffdc101d888820c3e301faf7f35191efd9"
       },
       "schemaVersion": "tenant-configuration.v1",
       "tenantId": "production"
@@ -136367,6 +137725,9 @@
         "domain.anthropic.claude-opus-5-5.messages.fallback-targets.v1",
         "domain.anthropic.claude-opus-5-5.reasoning-effort.v1",
         "domain.anthropic.claude-opus-5-5.reasoning-mode.v1",
+        "domain.anthropic.claude-opus-5-6.messages.fallback-targets.v1",
+        "domain.anthropic.claude-opus-5-6.reasoning-effort.v1",
+        "domain.anthropic.claude-opus-5-6.reasoning-mode.v1",
         "domain.anthropic.claude-opus-5.reasoning-effort.v1",
         "domain.anthropic.claude-opus-5.reasoning-mode.v1",
         "domain.anthropic.claude-sonnet-4-6.reasoning-effort.v1",
@@ -136374,6 +137735,9 @@
         "domain.anthropic.claude-sonnet-5-5.messages.fallback-targets.v1",
         "domain.anthropic.claude-sonnet-5-5.reasoning-effort.v1",
         "domain.anthropic.claude-sonnet-5-5.reasoning-mode.v1",
+        "domain.anthropic.claude-sonnet-5-6.messages.fallback-targets.v1",
+        "domain.anthropic.claude-sonnet-5-6.reasoning-effort.v1",
+        "domain.anthropic.claude-sonnet-5-6.reasoning-mode.v1",
         "domain.anthropic.claude-sonnet-5.reasoning-effort.v1",
         "domain.anthropic.claude-sonnet-5.reasoning-mode.v1",
         "domain.anthropic.messages.fallback-targets.v1",
@@ -136434,6 +137798,8 @@
         "domain.baseten.reflection-beam.chat.reasoning-effort.v1",
         "domain.bitdeer.deepseek-v4-1-flash-1214.chat.reasoning-effort.v1",
         "domain.bitdeer.glm-5-3.chat.reasoning-effort.v1",
+        "domain.bitdeer.qwen4-35b-a3b.reasoning-effort.v1",
+        "domain.bitdeer.qwen4-35b-a3b.reasoning-mode.v1",
         "domain.celeris.celeris-1.chat.reasoning-off.v1",
         "domain.cerebras.gpt-oss-120b.chat.reasoning-effort.v1",
         "domain.chat.observation.final.explicit.output.ceiling.v1",
@@ -136749,7 +138115,7 @@
         }
       ]
     },
-    "contentDigest": "sha256:23e5056f416029d08a353413b4d091698714592bc2752e0f178c7de464167626",
+    "contentDigest": "sha256:87747a96fcce4bd78bb1e1694a532a3de93f8b01063f4e805b89739b8b851c17",
     "deploymentGroups": [
       {
         "canonicalModelId": "reviewed-release:agnes-2-5-pro",
@@ -139791,6 +141157,7 @@
         "deploymentIds": [
           "makora-messages--Qwen/Qwen4-35B-A3B--default",
           "alibaba-messages--qwen4-35b-a3b--default",
+          "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
           "deepinfra-messages--Qwen/Qwen4-35B-A3B--default"
         ],
         "discovery": {
@@ -139936,6 +141303,7 @@
         "deploymentIds": [
           "makora-messages--Qwen/Qwen4-35B-A3B--default",
           "alibaba-messages--qwen4-35b-a3b--default",
+          "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
           "deepinfra-messages--Qwen/Qwen4-35B-A3B--default"
         ],
         "discovery": {
@@ -139959,6 +141327,19 @@
                     "parameterId": "reasoning.mode"
                   }
                 ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                    "parameterId": "continuation.signed-state-kind"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                "parameterBindings": []
               },
               {
                 "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
@@ -140120,6 +141501,7 @@
         "deploymentIds": [
           "makora-messages--Qwen/Qwen4-35B-A3B--default",
           "alibaba-messages--qwen4-35b-a3b--default",
+          "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
           "deepinfra-messages--Qwen/Qwen4-35B-A3B--default"
         ],
         "discovery": {
@@ -140143,6 +141525,19 @@
                     "parameterId": "reasoning.mode"
                   }
                 ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                    "parameterId": "continuation.signed-state-kind"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                "parameterBindings": []
               },
               {
                 "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
@@ -146995,6 +148390,161 @@
         "totalNativeAttemptCeiling": 2
       },
       {
+        "canonicalModelId": "aa-release:claude-opus-5-6",
+        "capabilities": [
+          "continuation.signed-tool-state",
+          "conversation.history",
+          "input.file",
+          "input.image",
+          "reasoning.control",
+          "reasoning.per-message-effort",
+          "reasoning.signed-state",
+          "routing.provider-managed-fallback.default",
+          "routing.provider-managed-fallback.named",
+          "streaming.lifecycle",
+          "tools.function-roundtrip"
+        ],
+        "clientDialectId": "anthropic.messages",
+        "continuationPolicyId": "canonical-history",
+        "deploymentIds": [
+          "anthropic-messages--claude-opus-5-6--default"
+        ],
+        "discovery": {
+          "listed": true
+        },
+        "enabled": true,
+        "groupId": "anthropic-claude-opus-5-6-messages",
+        "operations": [
+          {
+            "continuationDomainId": "anthropic.messages.conversation",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  },
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-mode.v1",
+                    "parameterId": "reasoning.mode"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                    "parameterId": "continuation.signed-state-kind"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.default-fallback.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.named-fallback.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-opus-5-6.messages.fallback-targets.v1",
+                    "parameterId": "routing.provider-managed-fallback.target-model"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.per-message-effort.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.file-input.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.history.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.image-input.v1",
+                "parameterBindings": []
+              }
+            ],
+            "errorContractId": "anthropic.messages.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "strict",
+              "degradationDecisions": [
+                [
+                  "drop-foreign-reasoning-replay",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-hosted-web-search-explicit",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "anthropic.messages.create",
+            "operationId": "chat.completions",
+            "providerDialectId": "anthropic.messages",
+            "replayContractId": "anthropic.messages.replay.v1",
+            "requestContractId": "anthropic.messages.request.v2",
+            "responseContractId": "anthropic.messages.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              [
+                "drop-foreign-reasoning-replay",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search-explicit",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ]
+            ],
+            "streamContractId": "anthropic.messages.stream.v1"
+          }
+        ],
+        "projectionContractRef": {
+          "projectionContractId": "gateway.anthropic-messages.v4",
+          "projectionContractVersion": "4.0.0"
+        },
+        "publicModelId": "anthropic/claude-opus-5.6",
+        "routing": {
+          "fallbackRules": [],
+          "maxTotalNativeAttempts": 1,
+          "withinGroupRetryableFailureClasses": [
+            "provider-unavailable",
+            "rate-limited",
+            "timeout",
+            "transport-error"
+          ]
+        },
+        "routingStrategyRef": {
+          "routingStrategyId": "routing.single.v1",
+          "routingStrategyVersion": "1.0.0"
+        },
+        "totalNativeAttemptCeiling": 1
+      },
+      {
         "canonicalModelId": "aa-release:claude-opus-5",
         "capabilities": [
           "continuation.signed-tool-state",
@@ -147652,6 +149202,161 @@
           "routingStrategyVersion": "2.0.0"
         },
         "totalNativeAttemptCeiling": 2
+      },
+      {
+        "canonicalModelId": "aa-release:claude-sonnet-5-6",
+        "capabilities": [
+          "continuation.signed-tool-state",
+          "conversation.history",
+          "input.file",
+          "input.image",
+          "reasoning.control",
+          "reasoning.per-message-effort",
+          "reasoning.signed-state",
+          "routing.provider-managed-fallback.default",
+          "routing.provider-managed-fallback.named",
+          "streaming.lifecycle",
+          "tools.function-roundtrip"
+        ],
+        "clientDialectId": "anthropic.messages",
+        "continuationPolicyId": "canonical-history",
+        "deploymentIds": [
+          "anthropic-messages--claude-sonnet-5-6--default"
+        ],
+        "discovery": {
+          "listed": true
+        },
+        "enabled": true,
+        "groupId": "anthropic-claude-sonnet-5-6-messages",
+        "operations": [
+          {
+            "continuationDomainId": "anthropic.messages.conversation",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  },
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-mode.v1",
+                    "parameterId": "reasoning.mode"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                    "parameterId": "continuation.signed-state-kind"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.default-fallback.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.named-fallback.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.messages.fallback-targets.v1",
+                    "parameterId": "routing.provider-managed-fallback.target-model"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.per-message-effort.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.file-input.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.history.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.image-input.v1",
+                "parameterBindings": []
+              }
+            ],
+            "errorContractId": "anthropic.messages.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "strict",
+              "degradationDecisions": [
+                [
+                  "drop-foreign-reasoning-replay",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-hosted-web-search-explicit",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "anthropic.messages.create",
+            "operationId": "chat.completions",
+            "providerDialectId": "anthropic.messages",
+            "replayContractId": "anthropic.messages.replay.v1",
+            "requestContractId": "anthropic.messages.request.v2",
+            "responseContractId": "anthropic.messages.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              [
+                "drop-foreign-reasoning-replay",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search-explicit",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ]
+            ],
+            "streamContractId": "anthropic.messages.stream.v1"
+          }
+        ],
+        "projectionContractRef": {
+          "projectionContractId": "gateway.anthropic-messages.v4",
+          "projectionContractVersion": "4.0.0"
+        },
+        "publicModelId": "anthropic/claude-sonnet-5.6",
+        "routing": {
+          "fallbackRules": [],
+          "maxTotalNativeAttempts": 1,
+          "withinGroupRetryableFailureClasses": [
+            "provider-unavailable",
+            "rate-limited",
+            "timeout",
+            "transport-error"
+          ]
+        },
+        "routingStrategyRef": {
+          "routingStrategyId": "routing.single.v1",
+          "routingStrategyVersion": "1.0.0"
+        },
+        "totalNativeAttemptCeiling": 1
       },
       {
         "canonicalModelId": "aa-release:claude-sonnet-5",
@@ -212476,6 +214181,131 @@
         "totalNativeAttemptCeiling": 2
       },
       {
+        "canonicalModelId": "aa-release:claude-opus-5-6",
+        "capabilities": [
+          "conversation.history",
+          "input.file",
+          "input.image",
+          "reasoning.control",
+          "streaming.lifecycle",
+          "tools.custom-roundtrip",
+          "tools.function-roundtrip"
+        ],
+        "clientDialectId": "openai.chat-completions",
+        "continuationPolicyId": "canonical-history",
+        "deploymentIds": [
+          "anthropic-messages--claude-opus-5-6--default"
+        ],
+        "discovery": {
+          "listed": true
+        },
+        "enabled": true,
+        "groupId": "openai-chat-claude-opus-5-6",
+        "operations": [
+          {
+            "continuationDomainId": "anthropic.messages.conversation",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  },
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-mode.v1",
+                    "parameterId": "reasoning.mode"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.file-input.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.history.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.image-input.v1",
+                "parameterBindings": []
+              }
+            ],
+            "errorContractId": "anthropic.messages.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "strict",
+              "degradationDecisions": [
+                [
+                  "custom-tool-as-string-function-explicit",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-hosted-web-search-explicit",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "anthropic.messages.create",
+            "operationId": "chat.completions",
+            "providerDialectId": "anthropic.messages",
+            "replayContractId": "anthropic.messages.replay.v1",
+            "requestContractId": "anthropic.messages.request.v2",
+            "responseContractId": "anthropic.messages.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              [
+                "custom-tool-as-string-function-explicit",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search-explicit",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ]
+            ],
+            "streamContractId": "anthropic.messages.stream.v1"
+          }
+        ],
+        "projectionContractRef": {
+          "projectionContractId": "gateway.openai-chat.v5",
+          "projectionContractVersion": "5.0.0"
+        },
+        "publicModelId": "anthropic/claude-opus-5.6",
+        "routing": {
+          "fallbackRules": [],
+          "maxTotalNativeAttempts": 1,
+          "withinGroupRetryableFailureClasses": [
+            "provider-unavailable",
+            "rate-limited",
+            "timeout",
+            "transport-error"
+          ]
+        },
+        "routingStrategyRef": {
+          "routingStrategyId": "routing.single.v1",
+          "routingStrategyVersion": "1.0.0"
+        },
+        "totalNativeAttemptCeiling": 1
+      },
+      {
         "canonicalModelId": "aa-release:claude-sonnet-4-6",
         "capabilities": [
           "conversation.history",
@@ -212982,6 +214812,131 @@
           "routingStrategyVersion": "2.0.0"
         },
         "totalNativeAttemptCeiling": 2
+      },
+      {
+        "canonicalModelId": "aa-release:claude-sonnet-5-6",
+        "capabilities": [
+          "conversation.history",
+          "input.file",
+          "input.image",
+          "reasoning.control",
+          "streaming.lifecycle",
+          "tools.custom-roundtrip",
+          "tools.function-roundtrip"
+        ],
+        "clientDialectId": "openai.chat-completions",
+        "continuationPolicyId": "canonical-history",
+        "deploymentIds": [
+          "anthropic-messages--claude-sonnet-5-6--default"
+        ],
+        "discovery": {
+          "listed": true
+        },
+        "enabled": true,
+        "groupId": "openai-chat-claude-sonnet-5-6",
+        "operations": [
+          {
+            "continuationDomainId": "anthropic.messages.conversation",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  },
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-mode.v1",
+                    "parameterId": "reasoning.mode"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.file-input.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.history.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.image-input.v1",
+                "parameterBindings": []
+              }
+            ],
+            "errorContractId": "anthropic.messages.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "strict",
+              "degradationDecisions": [
+                [
+                  "custom-tool-as-string-function-explicit",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-hosted-web-search-explicit",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "anthropic.messages.create",
+            "operationId": "chat.completions",
+            "providerDialectId": "anthropic.messages",
+            "replayContractId": "anthropic.messages.replay.v1",
+            "requestContractId": "anthropic.messages.request.v2",
+            "responseContractId": "anthropic.messages.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              [
+                "custom-tool-as-string-function-explicit",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search-explicit",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ]
+            ],
+            "streamContractId": "anthropic.messages.stream.v1"
+          }
+        ],
+        "projectionContractRef": {
+          "projectionContractId": "gateway.openai-chat.v5",
+          "projectionContractVersion": "5.0.0"
+        },
+        "publicModelId": "anthropic/claude-sonnet-5.6",
+        "routing": {
+          "fallbackRules": [],
+          "maxTotalNativeAttempts": 1,
+          "withinGroupRetryableFailureClasses": [
+            "provider-unavailable",
+            "rate-limited",
+            "timeout",
+            "transport-error"
+          ]
+        },
+        "routingStrategyRef": {
+          "routingStrategyId": "routing.single.v1",
+          "routingStrategyVersion": "1.0.0"
+        },
+        "totalNativeAttemptCeiling": 1
       },
       {
         "canonicalModelId": "aa-release:gemini-3-1-pro-preview",
@@ -224467,6 +226422,206 @@
         "totalNativeAttemptCeiling": 2
       },
       {
+        "canonicalModelId": "aa-release:claude-opus-5-6",
+        "capabilities": [
+          "continuation.signed-tool-state",
+          "conversation.history",
+          "input.file",
+          "input.image",
+          "reasoning.control",
+          "reasoning.signed-state",
+          "streaming.lifecycle",
+          "tools.custom-roundtrip",
+          "tools.function-roundtrip"
+        ],
+        "clientDialectId": "openai.responses",
+        "continuationPolicyId": "canonical-history",
+        "deploymentIds": [
+          "anthropic-messages--claude-opus-5-6--default"
+        ],
+        "discovery": {
+          "listed": true
+        },
+        "enabled": true,
+        "groupId": "openai-responses-claude-opus-5-6",
+        "operations": [
+          {
+            "continuationDomainId": "anthropic.messages.conversation",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  },
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-mode.v1",
+                    "parameterId": "reasoning.mode"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                    "parameterId": "continuation.signed-state-kind"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.file-input.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.history.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.image-input.v1",
+                "parameterBindings": []
+              }
+            ],
+            "errorContractId": "anthropic.messages.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "best_effort",
+              "degradationDecisions": [
+                [
+                  "custom-tool-as-string-function",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-reasoning-summary",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-effort",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "flatten-tool-namespace",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "hoist-non-leading-instruction",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-cached-web-search",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-hosted-web-search",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "anthropic.messages.create",
+            "operationId": "chat.completions",
+            "providerDialectId": "anthropic.messages",
+            "replayContractId": "anthropic.messages.replay.v1",
+            "requestContractId": "anthropic.messages.request.v2",
+            "responseContractId": "anthropic.messages.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              [
+                "custom-tool-as-string-function",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-reasoning-summary",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "flatten-tool-namespace",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "hoist-non-leading-instruction",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-cached-web-search",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search",
+                "openai.responses",
+                "fidelity-report-header"
+              ]
+            ],
+            "streamContractId": "anthropic.messages.stream.v1"
+          }
+        ],
+        "projectionContractRef": {
+          "projectionContractId": "gateway.openai-responses.v2",
+          "projectionContractVersion": "2.0.0"
+        },
+        "publicModelId": "anthropic/claude-opus-5.6",
+        "routing": {
+          "fallbackRules": [],
+          "maxTotalNativeAttempts": 1,
+          "withinGroupRetryableFailureClasses": [
+            "provider-unavailable",
+            "rate-limited",
+            "timeout",
+            "transport-error"
+          ]
+        },
+        "routingStrategyRef": {
+          "routingStrategyId": "routing.single.v1",
+          "routingStrategyVersion": "1.0.0"
+        },
+        "totalNativeAttemptCeiling": 1
+      },
+      {
         "canonicalModelId": "aa-release:claude-sonnet-4-6",
         "capabilities": [
           "continuation.signed-tool-state",
@@ -225345,6 +227500,206 @@
           "routingStrategyVersion": "2.0.0"
         },
         "totalNativeAttemptCeiling": 2
+      },
+      {
+        "canonicalModelId": "aa-release:claude-sonnet-5-6",
+        "capabilities": [
+          "continuation.signed-tool-state",
+          "conversation.history",
+          "input.file",
+          "input.image",
+          "reasoning.control",
+          "reasoning.signed-state",
+          "streaming.lifecycle",
+          "tools.custom-roundtrip",
+          "tools.function-roundtrip"
+        ],
+        "clientDialectId": "openai.responses",
+        "continuationPolicyId": "canonical-history",
+        "deploymentIds": [
+          "anthropic-messages--claude-sonnet-5-6--default"
+        ],
+        "discovery": {
+          "listed": true
+        },
+        "enabled": true,
+        "groupId": "openai-responses-claude-sonnet-5-6",
+        "operations": [
+          {
+            "continuationDomainId": "anthropic.messages.conversation",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  },
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-mode.v1",
+                    "parameterId": "reasoning.mode"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                    "parameterId": "continuation.signed-state-kind"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.file-input.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.history.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.image-input.v1",
+                "parameterBindings": []
+              }
+            ],
+            "errorContractId": "anthropic.messages.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "best_effort",
+              "degradationDecisions": [
+                [
+                  "custom-tool-as-string-function",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-reasoning-summary",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-effort",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "flatten-tool-namespace",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "hoist-non-leading-instruction",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-cached-web-search",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-hosted-web-search",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "anthropic.messages.create",
+            "operationId": "chat.completions",
+            "providerDialectId": "anthropic.messages",
+            "replayContractId": "anthropic.messages.replay.v1",
+            "requestContractId": "anthropic.messages.request.v2",
+            "responseContractId": "anthropic.messages.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              [
+                "custom-tool-as-string-function",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-reasoning-summary",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "flatten-tool-namespace",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "hoist-non-leading-instruction",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-cached-web-search",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search",
+                "openai.responses",
+                "fidelity-report-header"
+              ]
+            ],
+            "streamContractId": "anthropic.messages.stream.v1"
+          }
+        ],
+        "projectionContractRef": {
+          "projectionContractId": "gateway.openai-responses.v2",
+          "projectionContractVersion": "2.0.0"
+        },
+        "publicModelId": "anthropic/claude-sonnet-5.6",
+        "routing": {
+          "fallbackRules": [],
+          "maxTotalNativeAttempts": 1,
+          "withinGroupRetryableFailureClasses": [
+            "provider-unavailable",
+            "rate-limited",
+            "timeout",
+            "transport-error"
+          ]
+        },
+        "routingStrategyRef": {
+          "routingStrategyId": "routing.single.v1",
+          "routingStrategyVersion": "1.0.0"
+        },
+        "totalNativeAttemptCeiling": 1
       },
       {
         "canonicalModelId": "aa-release:gemini-3-1-pro-preview",
@@ -253128,6 +255483,317 @@
           "kind": "environment",
           "reference": "ANTHROPIC_API_KEY"
         },
+        "deploymentId": "anthropic-messages--claude-opus-5-6--default",
+        "enabled": true,
+        "endpointId": "anthropic-messages--claude-opus-5-6",
+        "limits": {
+          "contextWindowTokens": 1000000,
+          "maxNativeAttempts": 1,
+          "maxOutputTokens": 128000
+        },
+        "modelId": "aa-release:claude-opus-5-6",
+        "native": {
+          "adapterId": "anthropic.messages",
+          "messagesWire": {
+            "adaptiveThinking": "accepted",
+            "disabledThinking": "refused",
+            "midConversationSystem": "accepted",
+            "outputEffort": "accepted",
+            "thinkingBlock": "absent",
+            "toolChoice": "refused"
+          }
+        },
+        "nativeBatch": {
+          "sourceUrls": [
+            "https://platform.claude.com/docs/en/api/http/messages/batches/create",
+            "https://platform.claude.com/docs/en/models/opus-5-6/overview"
+          ],
+          "status": "supported"
+        },
+        "nativeBatchTransport": {
+          "basePath": "/v1",
+          "driverId": "anthropic-messages",
+          "operations": [
+            {
+              "nativeOperationId": "anthropic.messages.create"
+            }
+          ],
+          "originPolicy": "root"
+        },
+        "operations": [
+          {
+            "authProfileId": "anthropic.api-key",
+            "continuationDomainId": "anthropic.messages.conversation",
+            "continuationPolicyId": "canonical-history",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  },
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-mode.v1",
+                    "parameterId": "reasoning.mode"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                    "parameterId": "continuation.signed-state-kind"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.default-fallback.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.named-fallback.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-opus-5-6.messages.fallback-targets.v1",
+                    "parameterId": "routing.provider-managed-fallback.target-model"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.per-message-effort.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.file-input.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.history.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.image-input.v1",
+                "parameterBindings": []
+              }
+            ],
+            "errorContractId": "anthropic.messages.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "best_effort",
+              "degradationDecisions": [
+                [
+                  "custom-tool-as-string-function",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "custom-tool-as-string-function-explicit",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-reasoning-summary",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-effort",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "flatten-tool-namespace",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "hoist-non-leading-instruction",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-cached-web-search",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-hosted-web-search",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-hosted-web-search-explicit",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-hosted-web-search-explicit",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "anthropic.messages.create",
+            "operationId": "chat.completions",
+            "providerDialectId": "anthropic.messages",
+            "replayContractId": "anthropic.messages.replay.v1",
+            "requestContractId": "anthropic.messages.request.v2",
+            "responseContractId": "anthropic.messages.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              [
+                "custom-tool-as-string-function",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "custom-tool-as-string-function-explicit",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-reasoning-summary",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "flatten-tool-namespace",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "hoist-non-leading-instruction",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-cached-web-search",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search-explicit",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search-explicit",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ]
+            ],
+            "stopSequencesAnswerOnly": true,
+            "streamContractId": "anthropic.messages.stream.v1"
+          }
+        ],
+        "providerApiId": "anthropic-messages",
+        "providerApiOrigin": "https://api.anthropic.com",
+        "providerId": "anthropic",
+        "providerTenantId": "anthropic-default",
+        "trustedImplementationId": "anthropic.direct",
+        "upstreamModelId": "claude-opus-5-6",
+        "variants": [
+          {
+            "displayName": "Claude Opus 5.6 (High, Default Fallback)",
+            "effort": "high",
+            "reasoning": "enabled",
+            "variantId": "high"
+          },
+          {
+            "displayName": "Claude Opus 5.6 (Low, Default Fallback)",
+            "effort": "low",
+            "reasoning": "enabled",
+            "variantId": "low"
+          },
+          {
+            "displayName": "Claude Opus 5.6 (Max, Default Fallback)",
+            "effort": "max",
+            "reasoning": "enabled",
+            "variantId": "max"
+          },
+          {
+            "displayName": "Claude Opus 5.6 (Medium, Default Fallback)",
+            "effort": "medium",
+            "reasoning": "enabled",
+            "variantId": "medium"
+          },
+          {
+            "displayName": "Claude Opus 5.6 (Xhigh, Default Fallback)",
+            "effort": "xhigh",
+            "reasoning": "enabled",
+            "variantId": "xhigh"
+          }
+        ]
+      },
+      {
+        "adapterManifestRef": {
+          "adapterId": "anthropic.messages",
+          "adapterVersion": "1.0.0"
+        },
+        "credentialResolverRef": {
+          "kind": "environment",
+          "reference": "ANTHROPIC_API_KEY"
+        },
         "deploymentId": "anthropic-messages--claude-sonnet-4-6--default",
         "enabled": true,
         "endpointId": "anthropic-messages--claude-sonnet-4-6",
@@ -254040,6 +256706,317 @@
           },
           {
             "displayName": "Claude Sonnet 5.5 (Xhigh, Default Fallback)",
+            "effort": "xhigh",
+            "reasoning": "enabled",
+            "variantId": "xhigh"
+          }
+        ]
+      },
+      {
+        "adapterManifestRef": {
+          "adapterId": "anthropic.messages",
+          "adapterVersion": "1.0.0"
+        },
+        "credentialResolverRef": {
+          "kind": "environment",
+          "reference": "ANTHROPIC_API_KEY"
+        },
+        "deploymentId": "anthropic-messages--claude-sonnet-5-6--default",
+        "enabled": true,
+        "endpointId": "anthropic-messages--claude-sonnet-5-6",
+        "limits": {
+          "contextWindowTokens": 1000000,
+          "maxNativeAttempts": 1,
+          "maxOutputTokens": 128000
+        },
+        "modelId": "aa-release:claude-sonnet-5-6",
+        "native": {
+          "adapterId": "anthropic.messages",
+          "messagesWire": {
+            "adaptiveThinking": "accepted",
+            "disabledThinking": "refused",
+            "midConversationSystem": "accepted",
+            "outputEffort": "accepted",
+            "thinkingBlock": "absent",
+            "toolChoice": "refused"
+          }
+        },
+        "nativeBatch": {
+          "sourceUrls": [
+            "https://platform.claude.com/docs/en/api/http/messages/batches/create",
+            "https://platform.claude.com/docs/en/models/sonnet-5-6/overview"
+          ],
+          "status": "supported"
+        },
+        "nativeBatchTransport": {
+          "basePath": "/v1",
+          "driverId": "anthropic-messages",
+          "operations": [
+            {
+              "nativeOperationId": "anthropic.messages.create"
+            }
+          ],
+          "originPolicy": "root"
+        },
+        "operations": [
+          {
+            "authProfileId": "anthropic.api-key",
+            "continuationDomainId": "anthropic.messages.conversation",
+            "continuationPolicyId": "canonical-history",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  },
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-mode.v1",
+                    "parameterId": "reasoning.mode"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                    "parameterId": "continuation.signed-state-kind"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.default-fallback.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.named-fallback.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.messages.fallback-targets.v1",
+                    "parameterId": "routing.provider-managed-fallback.target-model"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.per-message-effort.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.file-input.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.history.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.image-input.v1",
+                "parameterBindings": []
+              }
+            ],
+            "errorContractId": "anthropic.messages.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "best_effort",
+              "degradationDecisions": [
+                [
+                  "custom-tool-as-string-function",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "custom-tool-as-string-function-explicit",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-reasoning-summary",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-effort",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "flatten-tool-namespace",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "hoist-non-leading-instruction",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-cached-web-search",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-hosted-web-search",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-hosted-web-search-explicit",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
+                  "translate-hosted-web-search-explicit",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "anthropic.messages.create",
+            "operationId": "chat.completions",
+            "providerDialectId": "anthropic.messages",
+            "replayContractId": "anthropic.messages.replay.v1",
+            "requestContractId": "anthropic.messages.request.v2",
+            "responseContractId": "anthropic.messages.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              [
+                "custom-tool-as-string-function",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "custom-tool-as-string-function-explicit",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-reasoning-summary",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "flatten-tool-namespace",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "hoist-non-leading-instruction",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-cached-web-search",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search-explicit",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "translate-hosted-web-search-explicit",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ]
+            ],
+            "stopSequencesAnswerOnly": true,
+            "streamContractId": "anthropic.messages.stream.v1"
+          }
+        ],
+        "providerApiId": "anthropic-messages",
+        "providerApiOrigin": "https://api.anthropic.com",
+        "providerId": "anthropic",
+        "providerTenantId": "anthropic-default",
+        "trustedImplementationId": "anthropic.direct",
+        "upstreamModelId": "claude-sonnet-5-6",
+        "variants": [
+          {
+            "displayName": "Claude Sonnet 5.6 (High, Default Fallback)",
+            "effort": "high",
+            "reasoning": "enabled",
+            "variantId": "high"
+          },
+          {
+            "displayName": "Claude Sonnet 5.6 (Low, Default Fallback)",
+            "effort": "low",
+            "reasoning": "enabled",
+            "variantId": "low"
+          },
+          {
+            "displayName": "Claude Sonnet 5.6 (Max, Default Fallback)",
+            "effort": "max",
+            "reasoning": "enabled",
+            "variantId": "max"
+          },
+          {
+            "displayName": "Claude Sonnet 5.6 (Medium, Default Fallback)",
+            "effort": "medium",
+            "reasoning": "enabled",
+            "variantId": "medium"
+          },
+          {
+            "displayName": "Claude Sonnet 5.6 (Xhigh, Default Fallback)",
             "effort": "xhigh",
             "reasoning": "enabled",
             "variantId": "xhigh"
@@ -267617,6 +270594,275 @@
             "effort": "max",
             "reasoning": "enabled",
             "variantId": "max"
+          }
+        ]
+      },
+      {
+        "adapterManifestRef": {
+          "adapterId": "bitdeer.messages",
+          "adapterVersion": "1.0.0"
+        },
+        "credentialResolverRef": {
+          "kind": "environment",
+          "reference": "BITDEER_API_KEY"
+        },
+        "deploymentId": "bitdeer-messages--Qwen/Qwen4-35B-A3B--default",
+        "enabled": true,
+        "endpointId": "bitdeer-messages--Qwen/Qwen4-35B-A3B",
+        "limits": {
+          "contextWindowTokens": 1048576,
+          "maxNativeAttempts": 1,
+          "maxOutputTokens": 131072
+        },
+        "modelId": "aa-release:qwen4-35b-a3b",
+        "native": {
+          "adapterId": "bitdeer.messages",
+          "messagesWire": {
+            "adaptiveThinking": "accepted",
+            "disabledThinking": "accepted",
+            "midConversationSystem": "absent",
+            "outputEffort": "accepted",
+            "stopSequences": "ignored",
+            "thinkingBlock": "accepted"
+          }
+        },
+        "nativeBatch": {
+          "sourceUrls": [
+            "https://developers.bitdeer.ai/docs/api",
+            "https://developers.bitdeer.ai/docs/api/bitdeer-llm/text-generation/create-message"
+          ],
+          "status": "unverified"
+        },
+        "operations": [
+          {
+            "authProfileId": "bitdeer.bearer",
+            "continuationDomainId": "alibaba.messages.conversation",
+            "continuationPolicyId": "canonical-history",
+            "effectiveBehaviorBindings": [
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.bitdeer.qwen4-35b-a3b.reasoning-effort.v1",
+                    "parameterId": "reasoning.effort"
+                  },
+                  {
+                    "parameterDomainId": "domain.bitdeer.qwen4-35b-a3b.reasoning-mode.v1",
+                    "parameterId": "reasoning.mode"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                    "parameterId": "continuation.signed-state-kind"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.reasoning.v1",
+                "parameterBindings": [
+                  {
+                    "parameterDomainId": "domain.anthropic.thinking-budget.v1",
+                    "parameterId": "reasoning.thinking-budget-tokens"
+                  }
+                ]
+              },
+              {
+                "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.history.v1",
+                "parameterBindings": []
+              },
+              {
+                "behaviorContractId": "behavior.chat.image-input.v1",
+                "parameterBindings": []
+              }
+            ],
+            "errorContractId": "anthropic.messages.error.v1",
+            "fidelityAdmission": {
+              "defaultMode": "best_effort",
+              "degradationDecisions": [
+                [
+                  "custom-tool-as-string-function",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "custom-tool-as-string-function",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-foreign-reasoning-replay",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-reasoning-summary",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "drop-unbound-reasoning-effort",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "flatten-tool-namespace",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "forward-unhonoured-stop-sequences",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "forward-unhonoured-stop-sequences",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ],
+                [
+                  "forward-unhonoured-stop-sequences",
+                  "openai.chat-completions",
+                  "fidelity-report-header"
+                ],
+                [
+                  "hoist-non-leading-instruction",
+                  "openai.responses",
+                  "fidelity-report-header"
+                ],
+                [
+                  "hoist-non-leading-instruction",
+                  "anthropic.messages",
+                  "fidelity-report-header"
+                ]
+              ],
+              "requestModes": [
+                "strict",
+                "best_effort"
+              ]
+            },
+            "nativeOperationId": "anthropic.messages.create",
+            "operationId": "chat.completions",
+            "providerDialectId": "anthropic.messages",
+            "replayContractId": "anthropic.messages.replay.v1",
+            "requestContractId": "anthropic.messages.request.v2",
+            "responseContractId": "anthropic.messages.response.v1",
+            "reviewedDegradationApprovalRefs": [
+              [
+                "custom-tool-as-string-function",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "custom-tool-as-string-function",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-foreign-reasoning-replay",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-reasoning-summary",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "drop-unbound-reasoning-effort",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "flatten-tool-namespace",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "forward-unhonoured-stop-sequences",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "forward-unhonoured-stop-sequences",
+                "openai.chat-completions",
+                "fidelity-report-header"
+              ],
+              [
+                "forward-unhonoured-stop-sequences",
+                "openai.responses",
+                "fidelity-report-header"
+              ],
+              [
+                "hoist-non-leading-instruction",
+                "anthropic.messages",
+                "fidelity-report-header"
+              ],
+              [
+                "hoist-non-leading-instruction",
+                "openai.responses",
+                "fidelity-report-header"
+              ]
+            ],
+            "streamContractId": "anthropic.messages.stream.v1"
+          }
+        ],
+        "providerApiId": "bitdeer-messages",
+        "providerApiOrigin": "https://api-inference.bitdeer.ai",
+        "providerId": "bitdeer",
+        "providerTenantId": "bitdeer-default",
+        "trustedImplementationId": "bitdeer.messages",
+        "upstreamModelId": "Qwen/Qwen4-35B-A3B",
+        "variants": [
+          {
+            "displayName": "Qwen4 35B A3B (Non-reasoning)",
+            "reasoning": "disabled",
+            "variantId": "non-reasoning"
+          },
+          {
+            "displayName": "Qwen4 35B A3B (Xhigh)",
+            "effort": "xhigh",
+            "reasoning": "enabled",
+            "variantId": "xhigh"
           }
         ]
       },
@@ -296169,7 +299415,6 @@
             "streamContractId": "anthropic.messages.stream.v1"
           }
         ],
-        "outputTokensPerSecond": 101.629247623411,
         "providerApiId": "deepinfra-messages",
         "providerApiOrigin": "https://api.deepinfra.com/anthropic",
         "providerId": "deepinfra",
@@ -296177,6 +299422,11 @@
         "trustedImplementationId": "deepinfra.messages",
         "upstreamModelId": "Qwen/Qwen4-35B-A3B",
         "variants": [
+          {
+            "displayName": "Qwen4 35B A3B (Non-reasoning)",
+            "reasoning": "disabled",
+            "variantId": "non-reasoning"
+          },
           {
             "displayName": "Qwen4 35B A3B (Xhigh)",
             "effort": "xhigh",
@@ -366297,28 +369547,28 @@
         ]
       }
     ],
-    "revision": "sha256:d3b9609fe2d3afcad181e927eabf5b6e346c7673bca81d504806337ec2aec3f2",
+    "revision": "sha256:f4cde73ff7260b4bddcbd5bf7dd3d4b52fe5fc4370d8830b8191372fe5d414ac",
     "revisionInputs": {
-      "adapterRegistryDigest": "sha256:68657ecf1d0fb2eedffade881873aa7007a45537d46dd2af1ad706519af04e28",
+      "adapterRegistryDigest": "sha256:d3826ec28a694327e3cd56301a656c3a42bd255a2748a00992d087ba7b153c94",
       "behaviorContractRegistry": {
-        "contentDigest": "sha256:bfdd62aad35a7abfb87fd9f15112f4830ffb70acdd83c3a947a943f1293341ca",
-        "revision": "sha256:44733b22097d48e0a6e43df061507cbec3223a9f5827b0d4a93113ebbfef8c61"
+        "contentDigest": "sha256:832da76995d2df1d187d8a97e5c73821903e8be1cebb954bf5937be56c5f2ae1",
+        "revision": "sha256:bed70e7ca63f4eaa28dfe0483458532ab63513f11bb22a97a9deb3dde17fce02"
       },
-      "catalogueDigest": "sha256:f84dd7054eeaba7139a08ecc125d4b1bc3027a4b2aa2933b8618043363dd154c",
+      "catalogueDigest": "sha256:70ffce902e044a63ec2aeb1b8226e15156db11663a717bf6efbc392cefc14d17",
       "compilerContractVersion": "provider-configuration-compiler.v1",
-      "modelGroupStrategyRegistryDigest": "sha256:16904847a22a811febd25ea44010bc2b274b928b0c5613e6e32c559848ea27d9",
-      "projectionContractRegistryDigest": "sha256:5d663eba0bc0dab15cde5325e930dfa3ca2c8dfbb2fafe5c340dcc3bf67b18ff",
-      "reviewedSourceDigest": "sha256:3bf1bad726c0d4dbe126d1ca9c47e630fbfe4cd177eb03ce607a494b09f6ee6e",
-      "routingStrategyRegistryDigest": "sha256:86aa6908c9184650f31e3e0093eb5723c23ccb7746ea0478a5e198d3a5a546fe",
+      "modelGroupStrategyRegistryDigest": "sha256:c26db2bf304651fcc66a5a3d05eb1873b2afd94a7cdc94d39ade87b894bad53d",
+      "projectionContractRegistryDigest": "sha256:ed3abd973298b703643befc73237c1333e7d6701e7c5cf8bc0a251b6da5e9fa2",
+      "reviewedSourceDigest": "sha256:a423cc239b02f5e6e2493c517fd2adffdc101d888820c3e301faf7f35191efd9",
+      "routingStrategyRegistryDigest": "sha256:6aa1f5e576081a3aea5749213a7a9c555b821bc5566929b593ccb205a7bb41e4",
       "schemaContractVersion": "provider-configuration-schema.v1",
-      "selectorDigest": "sha256:a02ac0fd522794b39652c5a5033c4517e5340588c8ffaf346714d0ae3f97dc4b",
-      "tenantConfigurationDigest": "sha256:3d47c35376bcf4bafaf9e6d62ca887983a55f5eda44e68d688ccbca2cf8d37fa"
+      "selectorDigest": "sha256:eb94db463f6a1d354e23012f2c7ef6add8dd8e461bef505e12c161d3c9907bab",
+      "tenantConfigurationDigest": "sha256:d2384a84e1d7b50acf02fb3b4625beccdaf133f1368095b300ba6e29188df49d"
     },
     "schemaVersion": "compiled-provider-configuration.v1",
     "tenantId": "production"
   },
   "modelMetadata": {
-    "contentDigest": "sha256:43e8dd783c018b1713c8d6bb5102250200427cc6f008ed40b2ebb45c3804cb04",
+    "contentDigest": "sha256:529f253a6c0fc2ff66a5386d3ed570bb2a17ef5816d411075b8d0bd343429539",
     "endpoints": [
       {
         "endpointId": "agnes-ng-chat-completions--agnes-2.5-pro",
@@ -368817,6 +372067,73 @@
         }
       },
       {
+        "endpointId": "anthropic-messages--claude-opus-5-6",
+        "prices": {
+          "cacheWrite": "5",
+          "cacheWriteLong": "8",
+          "cachedInput": "0.2",
+          "input": "4",
+          "output": "20",
+          "tiers": [],
+          "toolCalls": {
+            "web_search": "0.01"
+          }
+        },
+        "schedule": [
+          {
+            "prices": {
+              "cacheWrite": "5",
+              "cacheWriteLong": "8",
+              "cachedInput": "0.2",
+              "input": "4",
+              "output": "20",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-21"
+              },
+              "rates": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-21"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-21"
+              }
+            },
+            "start": {
+              "at": "2026-12-21T00:00:00.000Z",
+              "kind": "first-observed"
+            }
+          }
+        ],
+        "sources": {
+          "cacheWriteLong": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-21"
+          },
+          "rates": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-21"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-21"
+          }
+        }
+      },
+      {
         "endpointId": "anthropic-messages--claude-sonnet-4-6",
         "prices": {
           "cacheWrite": "3.75",
@@ -369084,6 +372401,73 @@
             "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
             "kind": "reviewed",
             "retrievedAt": "2026-12-15"
+          }
+        }
+      },
+      {
+        "endpointId": "anthropic-messages--claude-sonnet-5-6",
+        "prices": {
+          "cacheWrite": "2.5",
+          "cacheWriteLong": "4",
+          "cachedInput": "0.1",
+          "input": "2",
+          "output": "10",
+          "tiers": [],
+          "toolCalls": {
+            "web_search": "0.01"
+          }
+        },
+        "schedule": [
+          {
+            "prices": {
+              "cacheWrite": "2.5",
+              "cacheWriteLong": "4",
+              "cachedInput": "0.1",
+              "input": "2",
+              "output": "10",
+              "tiers": [],
+              "toolCalls": {
+                "web_search": "0.01"
+              }
+            },
+            "sources": {
+              "cacheWriteLong": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-21"
+              },
+              "rates": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-21"
+              },
+              "toolCalls": {
+                "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-21"
+              }
+            },
+            "start": {
+              "at": "2026-12-21T00:00:00.000Z",
+              "kind": "first-observed"
+            }
+          }
+        ],
+        "sources": {
+          "cacheWriteLong": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-21"
+          },
+          "rates": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-21"
+          },
+          "toolCalls": {
+            "documentation": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-21"
           }
         }
       },
@@ -371321,6 +374705,49 @@
           "rates": {
             "capturedAt": "2026-11-29",
             "kind": "capture"
+          }
+        }
+      },
+      {
+        "endpointId": "bitdeer-messages--Qwen/Qwen4-35B-A3B",
+        "prices": {
+          "cacheWrite": null,
+          "cacheWriteLong": null,
+          "cachedInput": "0.03",
+          "input": "0.06",
+          "output": "0.36",
+          "tiers": [],
+          "toolCalls": {}
+        },
+        "schedule": [
+          {
+            "prices": {
+              "cacheWrite": null,
+              "cacheWriteLong": null,
+              "cachedInput": "0.03",
+              "input": "0.06",
+              "output": "0.36",
+              "tiers": [],
+              "toolCalls": {}
+            },
+            "sources": {
+              "rates": {
+                "documentation": "https://www.bitdeer.ai/en/pricing/ai-models",
+                "kind": "reviewed",
+                "retrievedAt": "2026-12-21"
+              }
+            },
+            "start": {
+              "at": "2026-12-21T00:00:00.000Z",
+              "kind": "first-observed"
+            }
+          }
+        ],
+        "sources": {
+          "rates": {
+            "documentation": "https://www.bitdeer.ai/en/pricing/ai-models",
+            "kind": "reviewed",
+            "retrievedAt": "2026-12-21"
           }
         }
       },
@@ -390230,19 +393657,19 @@
     ],
     "priceUnit": "usd-per-million-tokens",
     "qualityMetric": "aa-intelligence-index.v5",
-    "rankingAsOf": "2026-12-19T23:59:59.999Z",
-    "revision": "sha256:23034e50fcde2ab126a61a1f3fc7da908a6dad57cf9c8d9762a5e9e29c79bcfa",
+    "rankingAsOf": "2026-12-21T23:59:59.999Z",
+    "revision": "sha256:b97181c83c9d5fa2f9183839c9872365212c9ba7a3134fa48ebb9c6854cf5cdd",
     "revisionInputs": {
       "generatorContractVersion": "model-metadata-generator.v5",
       "metadataSnapshotDigest": "sha256:30bd09196c03df41c9490b553c3ec78063d935767662689ccaa35f91ffd946ad",
-      "priceLedgerDigest": "sha256:4f13bb330cb03f2492cc7ab188ba040d01cebb555e31c54e9e77a04bae23864b",
-      "projectionDigest": "sha256:a02ac0fd522794b39652c5a5033c4517e5340588c8ffaf346714d0ae3f97dc4b"
+      "priceLedgerDigest": "sha256:890489cdf6c212d78b26310d63bba5415800c6fa2de44266e5deea6f11780464",
+      "projectionDigest": "sha256:eb94db463f6a1d354e23012f2c7ef6add8dd8e461bef505e12c161d3c9907bab"
     },
     "schemaVersion": "model-metadata.v3"
   },
   "registries": {
     "adapter": {
-      "contentDigest": "sha256:68657ecf1d0fb2eedffade881873aa7007a45537d46dd2af1ad706519af04e28",
+      "contentDigest": "sha256:d3826ec28a694327e3cd56301a656c3a42bd255a2748a00992d087ba7b153c94",
       "manifests": [
         {
           "adapterId": "agnes-ng.chat-completions",
@@ -395971,6 +399398,317 @@
           ],
           "schemaVersion": "adapter-manifest.v1",
           "trustedImplementationId": "bitdeer.openai-compatible"
+        },
+        {
+          "adapterId": "bitdeer.messages",
+          "adapterVersion": "1.0.0",
+          "operations": [
+            {
+              "authProfileId": "bitdeer.bearer",
+              "behaviorCeiling": [
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.thinking-budget.v1",
+                      "parameterId": "reasoning.thinking-budget-tokens"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.signed-reasoning-state.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                      "parameterId": "continuation.signed-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.signed-tool-continuation.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.redacted-reasoning-state.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-sonnet-5.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    },
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-sonnet-5.reasoning-mode.v1",
+                      "parameterId": "reasoning.mode"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                      "parameterId": "continuation.signed-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-redacted-reasoning-state.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.reasoning-summary.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.reasoning-summary.v1",
+                      "parameterId": "reasoning.summary"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.per-message-effort.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.file-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "continuationDomainIds": [
+                "alibaba.messages.conversation"
+              ],
+              "continuationPolicyIds": [
+                "canonical-history"
+              ],
+              "degradationRules": [
+                {
+                  "action": "omit",
+                  "degradationId": "drop-reasoning-summary",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.reasoning_summary_omitted"
+                  },
+                  "semanticClass": "advisory",
+                  "when": {
+                    "canonicalPath": "$.reasoning.summary",
+                    "semanticFeatureId": "advisory.reasoning-summary"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "degradationId": "flatten-tool-namespace",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.tool_namespace_flattened"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.tool-namespace"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "degradationId": "hoist-non-leading-instruction",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.non_leading_instruction_hoisted"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.input",
+                    "semanticFeatureId": "operational.instruction-placement"
+                  }
+                },
+                {
+                  "action": "provider_default",
+                  "degradationId": "drop-unbound-reasoning-effort",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.reasoning_effort_omitted"
+                  },
+                  "semanticClass": "advisory",
+                  "when": {
+                    "canonicalPath": "$.reasoning.effort",
+                    "semanticFeatureId": "advisory.reasoning-effort"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "degradationId": "approximate-adaptive-thinking-manual-budget",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.adaptive_thinking_manual_budget"
+                  },
+                  "semanticClass": "advisory",
+                  "when": {
+                    "canonicalPath": "$.reasoning.mode",
+                    "semanticFeatureId": "advisory.reasoning-control"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "degradationId": "approximate-reasoning-effort-manual-budget",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.reasoning_effort_manual_budget"
+                  },
+                  "semanticClass": "advisory",
+                  "when": {
+                    "canonicalPath": "$.reasoning.effort",
+                    "semanticFeatureId": "advisory.reasoning-effort"
+                  }
+                },
+                {
+                  "action": "omit",
+                  "degradationId": "omit-thinking-budget-beside-effort",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.thinking_budget_omitted"
+                  },
+                  "semanticClass": "advisory",
+                  "when": {
+                    "canonicalPath": "$.reasoning.mode",
+                    "semanticFeatureId": "advisory.reasoning-control"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "degradationId": "custom-tool-as-string-function",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
+                },
+                {
+                  "action": "omit",
+                  "defaultEligible": false,
+                  "degradationId": "drop-foreign-reasoning-replay",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.foreign_reasoning_state_dropped"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.input",
+                    "semanticFeatureId": "operational.foreign-reasoning-replay"
+                  }
+                },
+                {
+                  "action": "forward_unhonoured",
+                  "degradationId": "forward-unhonoured-parallel-false",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.tools.parallel_false_unhonoured"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.parallelToolCalls",
+                    "semanticFeatureId": "operational.parallel-tool-calls-false"
+                  }
+                },
+                {
+                  "action": "forward_unhonoured",
+                  "degradationId": "forward-unhonoured-stop-sequences",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.output.stop_sequences_unhonoured"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.stop",
+                    "semanticFeatureId": "operational.stop-sequences"
+                  }
+                },
+                {
+                  "action": "approximate",
+                  "defaultEligible": false,
+                  "degradationId": "custom-tool-as-string-function-explicit",
+                  "operationId": "chat.completions",
+                  "resultContract": {
+                    "kind": "reported-degradation",
+                    "reportCode": "provider.degradation.anthropic.custom_tool_as_string_function"
+                  },
+                  "semanticClass": "operational",
+                  "when": {
+                    "canonicalPath": "$.tools",
+                    "semanticFeatureId": "operational.custom-tool"
+                  }
+                }
+              ],
+              "errorContractId": "anthropic.messages.error.v1",
+              "nativeOperationIds": [
+                "anthropic.messages.create"
+              ],
+              "operationId": "chat.completions",
+              "providerDialectId": "anthropic.messages",
+              "replayContractId": "anthropic.messages.replay.v1",
+              "reportCarriers": [
+                {
+                  "clientDialectId": "openai.responses",
+                  "contractVersion": "degradation-report.v1",
+                  "reportCarrierId": "fidelity-report-header"
+                },
+                {
+                  "clientDialectId": "anthropic.messages",
+                  "contractVersion": "degradation-report.v1",
+                  "reportCarrierId": "fidelity-report-header"
+                },
+                {
+                  "clientDialectId": "openai.chat-completions",
+                  "contractVersion": "degradation-report.v1",
+                  "reportCarrierId": "fidelity-report-header"
+                }
+              ],
+              "requestContractId": "anthropic.messages.request.v2",
+              "responseContractId": "anthropic.messages.response.v1",
+              "streamContractId": "anthropic.messages.stream.v1"
+            }
+          ],
+          "schemaVersion": "adapter-manifest.v1",
+          "trustedImplementationId": "bitdeer.messages"
         },
         {
           "adapterId": "celeris.chat-completions",
@@ -419325,9 +423063,9 @@
           "trustedImplementationId": "zai.messages"
         }
       ],
-      "revision": "sha256:721821deb71713d601c571e344f78c834d499344d8aec271786375e8d175d4d4",
+      "revision": "sha256:2fed741837c448e807c76cad412251a1a9e9e7d6821f74bd36a29f464d9b47bc",
       "revisionInputs": {
-        "authorityRevision": "sha256:3bf1bad726c0d4dbe126d1ca9c47e630fbfe4cd177eb03ce607a494b09f6ee6e"
+        "authorityRevision": "sha256:a423cc239b02f5e6e2493c517fd2adffdc101d888820c3e301faf7f35191efd9"
       },
       "schemaVersion": "adapter-registry-snapshot.v1"
     },
@@ -420373,7 +424111,7 @@
           "semanticOperationId": "responses"
         }
       ],
-      "contentDigest": "sha256:bfdd62aad35a7abfb87fd9f15112f4830ffb70acdd83c3a947a943f1293341ca",
+      "contentDigest": "sha256:832da76995d2df1d187d8a97e5c73821903e8be1cebb954bf5937be56c5f2ae1",
       "parameterDomains": [
         {
           "bindingScope": {
@@ -420461,6 +424199,7 @@
           "domain": {
             "kind": "enum",
             "values": [
+              "none",
               "low",
               "medium",
               "high",
@@ -421495,6 +425234,69 @@
             "upstreams": [
               {
                 "providerApiId": "anthropic-messages",
+                "upstreamModelId": "claude-opus-5-6"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "aa-release:claude-opus-4-8",
+              "aa-release:claude-opus-5",
+              "aa-release:claude-opus-5-5"
+            ]
+          },
+          "parameterDomainId": "domain.anthropic.claude-opus-5-6.messages.fallback-targets.v1",
+          "parameterId": "routing.provider-managed-fallback.target-model"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "anthropic-messages",
+                "upstreamModelId": "claude-opus-5-6"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ]
+          },
+          "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-effort.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "anthropic-messages",
+                "upstreamModelId": "claude-opus-5-6"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "adaptive"
+            ]
+          },
+          "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-mode.v1",
+          "parameterId": "reasoning.mode"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "anthropic-messages",
                 "upstreamModelId": "claude-opus-5"
               }
             ]
@@ -421641,6 +425443,68 @@
             "upstreams": [
               {
                 "providerApiId": "anthropic-messages",
+                "upstreamModelId": "claude-sonnet-5-6"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "aa-release:claude-sonnet-5",
+              "aa-release:claude-sonnet-5-5"
+            ]
+          },
+          "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.messages.fallback-targets.v1",
+          "parameterId": "routing.provider-managed-fallback.target-model"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "anthropic-messages",
+                "upstreamModelId": "claude-sonnet-5-6"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ]
+          },
+          "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-effort.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "anthropic-messages",
+                "upstreamModelId": "claude-sonnet-5-6"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "adaptive"
+            ]
+          },
+          "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-mode.v1",
+          "parameterId": "reasoning.mode"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "anthropic-messages",
                 "upstreamModelId": "claude-sonnet-5"
               }
             ]
@@ -421685,8 +425549,11 @@
           "domain": {
             "kind": "enum",
             "values": [
+              "aa-release:claude-opus-4-8",
               "aa-release:claude-opus-5",
-              "aa-release:claude-sonnet-5"
+              "aa-release:claude-opus-5-5",
+              "aa-release:claude-sonnet-5",
+              "aa-release:claude-sonnet-5-5"
             ]
           },
           "parameterDomainId": "domain.anthropic.messages.fallback-targets.v1",
@@ -421817,6 +425684,10 @@
               },
               {
                 "providerApiId": "anthropic-messages",
+                "upstreamModelId": "claude-opus-5-6"
+              },
+              {
+                "providerApiId": "anthropic-messages",
                 "upstreamModelId": "claude-sonnet-4-6"
               },
               {
@@ -421826,6 +425697,10 @@
               {
                 "providerApiId": "anthropic-messages",
                 "upstreamModelId": "claude-sonnet-5-5"
+              },
+              {
+                "providerApiId": "anthropic-messages",
+                "upstreamModelId": "claude-sonnet-5-6"
               },
               {
                 "providerApiId": "azure-foundry-messages",
@@ -421866,6 +425741,10 @@
               {
                 "providerApiId": "baseten-messages",
                 "upstreamModelId": "zai-org/GLM-5.4"
+              },
+              {
+                "providerApiId": "bitdeer-messages",
+                "upstreamModelId": "Qwen/Qwen4-35B-A3B"
               },
               {
                 "providerApiId": "crusoe-messages",
@@ -421973,6 +425852,10 @@
               {
                 "providerApiId": "baseten-messages",
                 "upstreamModelId": "zai-org/GLM-5.4"
+              },
+              {
+                "providerApiId": "bitdeer-messages",
+                "upstreamModelId": "Qwen/Qwen4-35B-A3B"
               },
               {
                 "providerApiId": "crusoe-messages",
@@ -423277,6 +427160,49 @@
           },
           "parameterDomainId": "domain.bitdeer.glm-5-3.chat.reasoning-effort.v1",
           "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "bitdeer-messages",
+                "upstreamModelId": "Qwen/Qwen4-35B-A3B"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ]
+          },
+          "parameterDomainId": "domain.bitdeer.qwen4-35b-a3b.reasoning-effort.v1",
+          "parameterId": "reasoning.effort"
+        },
+        {
+          "bindingScope": {
+            "kind": "upstreams",
+            "upstreams": [
+              {
+                "providerApiId": "bitdeer-messages",
+                "upstreamModelId": "Qwen/Qwen4-35B-A3B"
+              }
+            ]
+          },
+          "domain": {
+            "kind": "enum",
+            "values": [
+              "adaptive"
+            ]
+          },
+          "parameterDomainId": "domain.bitdeer.qwen4-35b-a3b.reasoning-mode.v1",
+          "parameterId": "reasoning.mode"
         },
         {
           "bindingScope": {
@@ -426379,6 +430305,7 @@
           "domain": {
             "kind": "enum",
             "values": [
+              "none",
               "low",
               "medium",
               "high",
@@ -427803,6 +431730,7 @@
           "domain": {
             "kind": "enum",
             "values": [
+              "none",
               "low",
               "medium",
               "high",
@@ -431536,9 +435464,9 @@
           "parameterId": "reasoning.mode"
         }
       ],
-      "revision": "sha256:44733b22097d48e0a6e43df061507cbec3223a9f5827b0d4a93113ebbfef8c61",
+      "revision": "sha256:bed70e7ca63f4eaa28dfe0483458532ab63513f11bb22a97a9deb3dde17fce02",
       "revisionInputs": {
-        "authorityRevision": "sha256:3bf1bad726c0d4dbe126d1ca9c47e630fbfe4cd177eb03ce607a494b09f6ee6e"
+        "authorityRevision": "sha256:a423cc239b02f5e6e2493c517fd2adffdc101d888820c3e301faf7f35191efd9"
       },
       "schemaVersion": "behavior-contract-registry-snapshot.v1",
       "upstreamCapabilities": [
@@ -435207,6 +439135,115 @@
             "adapterId": "anthropic.messages",
             "adapterVersion": "1.0.0"
           },
+          "endpointId": "anthropic-messages--claude-opus-5-6",
+          "modelId": "aa-release:claude-opus-5-6",
+          "native": {
+            "adapterId": "anthropic.messages",
+            "messagesWire": {
+              "adaptiveThinking": "accepted",
+              "disabledThinking": "refused",
+              "midConversationSystem": "accepted",
+              "outputEffort": "accepted",
+              "thinkingBlock": "absent",
+              "toolChoice": "refused"
+            }
+          },
+          "providerApiId": "anthropic-messages",
+          "routes": [
+            {
+              "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.chat.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    },
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-opus-5-6.reasoning-mode.v1",
+                      "parameterId": "reasoning.mode"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                      "parameterId": "continuation.signed-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.per-message-effort.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.named-fallback.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-opus-5-6.messages.fallback-targets.v1",
+                      "parameterId": "routing.provider-managed-fallback.target-model"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.default-fallback.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.file-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "degradationIds": [
+                "drop-reasoning-summary",
+                "flatten-tool-namespace",
+                "hoist-non-leading-instruction",
+                "drop-unbound-reasoning-effort",
+                "drop-foreign-reasoning-replay",
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit",
+                "translate-cached-web-search",
+                "translate-hosted-web-search",
+                "translate-hosted-web-search-explicit"
+              ],
+              "nativeOperationId": "anthropic.messages.create",
+              "operationId": "chat.completions",
+              "stopSequencesAnswerOnly": true
+            }
+          ],
+          "upstreamModelId": "claude-opus-5-6"
+        },
+        {
+          "adapterManifestRef": {
+            "adapterId": "anthropic.messages",
+            "adapterVersion": "1.0.0"
+          },
           "endpointId": "anthropic-messages--claude-sonnet-4-6",
           "modelId": "aa-release:claude-sonnet-4-6",
           "native": {
@@ -435526,6 +439563,115 @@
             }
           ],
           "upstreamModelId": "claude-sonnet-5-5"
+        },
+        {
+          "adapterManifestRef": {
+            "adapterId": "anthropic.messages",
+            "adapterVersion": "1.0.0"
+          },
+          "endpointId": "anthropic-messages--claude-sonnet-5-6",
+          "modelId": "aa-release:claude-sonnet-5-6",
+          "native": {
+            "adapterId": "anthropic.messages",
+            "messagesWire": {
+              "adaptiveThinking": "accepted",
+              "disabledThinking": "refused",
+              "midConversationSystem": "accepted",
+              "outputEffort": "accepted",
+              "thinkingBlock": "absent",
+              "toolChoice": "refused"
+            }
+          },
+          "providerApiId": "anthropic-messages",
+          "routes": [
+            {
+              "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.chat.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    },
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.reasoning-mode.v1",
+                      "parameterId": "reasoning.mode"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                      "parameterId": "continuation.signed-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.per-message-effort.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.named-fallback.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.claude-sonnet-5-6.messages.fallback-targets.v1",
+                      "parameterId": "routing.provider-managed-fallback.target-model"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.default-fallback.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.file-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "degradationIds": [
+                "drop-reasoning-summary",
+                "flatten-tool-namespace",
+                "hoist-non-leading-instruction",
+                "drop-unbound-reasoning-effort",
+                "drop-foreign-reasoning-replay",
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit",
+                "translate-cached-web-search",
+                "translate-hosted-web-search",
+                "translate-hosted-web-search-explicit"
+              ],
+              "nativeOperationId": "anthropic.messages.create",
+              "operationId": "chat.completions",
+              "stopSequencesAnswerOnly": true
+            }
+          ],
+          "upstreamModelId": "claude-sonnet-5-6"
         },
         {
           "adapterManifestRef": {
@@ -439516,6 +443662,100 @@
             }
           ],
           "upstreamModelId": "zai-org/GLM-5.3"
+        },
+        {
+          "adapterManifestRef": {
+            "adapterId": "bitdeer.messages",
+            "adapterVersion": "1.0.0"
+          },
+          "endpointId": "bitdeer-messages--Qwen/Qwen4-35B-A3B",
+          "modelId": "aa-release:qwen4-35b-a3b",
+          "native": {
+            "adapterId": "bitdeer.messages",
+            "messagesWire": {
+              "adaptiveThinking": "accepted",
+              "disabledThinking": "accepted",
+              "midConversationSystem": "absent",
+              "outputEffort": "accepted",
+              "stopSequences": "ignored",
+              "thinkingBlock": "accepted"
+            }
+          },
+          "providerApiId": "bitdeer-messages",
+          "routes": [
+            {
+              "behaviorBindings": [
+                {
+                  "behaviorContractId": "behavior.chat.history.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.streaming.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.function-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.thinking-budget.v1",
+                      "parameterId": "reasoning.thinking-budget-tokens"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-reasoning.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.bitdeer.qwen4-35b-a3b.reasoning-effort.v1",
+                      "parameterId": "reasoning.effort"
+                    },
+                    {
+                      "parameterDomainId": "domain.bitdeer.qwen4-35b-a3b.reasoning-mode.v1",
+                      "parameterId": "reasoning.mode"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-reasoning-state.v1",
+                  "parameterBindings": [
+                    {
+                      "parameterDomainId": "domain.anthropic.signed-tool-state.v1",
+                      "parameterId": "continuation.signed-state-kind"
+                    }
+                  ]
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.adaptive-signed-tool-continuation.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.anthropic.messages.custom-roundtrip.v1",
+                  "parameterBindings": []
+                },
+                {
+                  "behaviorContractId": "behavior.chat.image-input.v1",
+                  "parameterBindings": []
+                }
+              ],
+              "degradationIds": [
+                "drop-reasoning-summary",
+                "flatten-tool-namespace",
+                "hoist-non-leading-instruction",
+                "drop-unbound-reasoning-effort",
+                "drop-foreign-reasoning-replay",
+                "forward-unhonoured-stop-sequences",
+                "custom-tool-as-string-function",
+                "custom-tool-as-string-function-explicit"
+              ],
+              "nativeOperationId": "anthropic.messages.create",
+              "operationId": "chat.completions"
+            }
+          ],
+          "upstreamModelId": "Qwen/Qwen4-35B-A3B"
         },
         {
           "adapterManifestRef": {
@@ -468074,10 +472314,10 @@
       ]
     },
     "modelGroupStrategy": {
-      "contentDigest": "sha256:16904847a22a811febd25ea44010bc2b274b928b0c5613e6e32c559848ea27d9",
-      "revision": "sha256:132220ad507bddb58437c65282c8bae25bb90b83e2d52d10e239b116f24f3181",
+      "contentDigest": "sha256:c26db2bf304651fcc66a5a3d05eb1873b2afd94a7cdc94d39ade87b894bad53d",
+      "revision": "sha256:51a4c815be29e5ff4d05e69bad87047549e1788c40dd6b7f7be67f737d471ee6",
       "revisionInputs": {
-        "authorityRevision": "sha256:3bf1bad726c0d4dbe126d1ca9c47e630fbfe4cd177eb03ce607a494b09f6ee6e"
+        "authorityRevision": "sha256:a423cc239b02f5e6e2493c517fd2adffdc101d888820c3e301faf7f35191efd9"
       },
       "schemaVersion": "model-group-strategy-registry-snapshot.v1",
       "strategies": [
@@ -468163,7 +472403,7 @@
       ]
     },
     "projectionContract": {
-      "contentDigest": "sha256:5d663eba0bc0dab15cde5325e930dfa3ca2c8dfbb2fafe5c340dcc3bf67b18ff",
+      "contentDigest": "sha256:ed3abd973298b703643befc73237c1333e7d6701e7c5cf8bc0a251b6da5e9fa2",
       "contracts": [
         {
           "behaviorCeiling": [
@@ -469741,17 +473981,17 @@
           "trustedImplementationVersion": "2.0.0"
         }
       ],
-      "revision": "sha256:192530e83f996cc7be7d1164b8e649689c609aad1065e480490484aead2ce5a4",
+      "revision": "sha256:2fd81e3f7c715f6b677b05e0799d59ea9a4d69091b55fb964fce62898c44dd1d",
       "revisionInputs": {
-        "authorityRevision": "sha256:3bf1bad726c0d4dbe126d1ca9c47e630fbfe4cd177eb03ce607a494b09f6ee6e"
+        "authorityRevision": "sha256:a423cc239b02f5e6e2493c517fd2adffdc101d888820c3e301faf7f35191efd9"
       },
       "schemaVersion": "projection-contract-registry-snapshot.v1"
     },
     "routingStrategy": {
-      "contentDigest": "sha256:86aa6908c9184650f31e3e0093eb5723c23ccb7746ea0478a5e198d3a5a546fe",
-      "revision": "sha256:ab4452a526cec9e767b788f70682f4d5dba6ac83e04cfd6a76a8207988f35a0e",
+      "contentDigest": "sha256:6aa1f5e576081a3aea5749213a7a9c555b821bc5566929b593ccb205a7bb41e4",
+      "revision": "sha256:857bd0f7106c7df1d98c317d2cf53b135673e9315d3ef5bd8d4c5b6e9e3c8896",
       "revisionInputs": {
-        "authorityRevision": "sha256:3bf1bad726c0d4dbe126d1ca9c47e630fbfe4cd177eb03ce607a494b09f6ee6e"
+        "authorityRevision": "sha256:a423cc239b02f5e6e2493c517fd2adffdc101d888820c3e301faf7f35191efd9"
       },
       "schemaVersion": "routing-strategy-registry-snapshot.v1",
       "strategies": [

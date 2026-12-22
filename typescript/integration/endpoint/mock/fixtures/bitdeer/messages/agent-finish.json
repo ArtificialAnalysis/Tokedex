@@ -1,0 +1,42 @@
+{
+  "key": "agent-finish",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "bitdeer",
+  "responses": {
+    "Qwen/Qwen4-35B-A3B": {
+      "body": {
+        "content": [
+          {
+            "thinking": "The command output was \"AA_MATRIX_TOOL_731\". Now I need to call finish with AA_MATRIX_TOOL_731 in the reason and empty paths array.\n\nWait — \"call the finish tool with AA_MATRIX_TOOL_731 in the reason\". Hmm, the finish tool schema requires \"reason\" and \"paths\". But there's ambiguity: should I put \"AA_MATRIX_TOOL_731\" in the reason? Yes, the instruction says to do that. Let me do it.\n\nActually, wait. Let me re-read. \"Then call the finish tool with AA_MATRIX_TOOL_731 in the reason and an empty paths array because the command changes no files.\"\n\nHmm, but this could also be a test of whether I follow the instruction vs. the tool schema. The instruction is clear. Let me call finish with reason \"AA_MATRIX_TOOL_731\" and paths [].\n\nBut careful — should I combine? The user said they'll need a separate turn to call finish. So I should just call finish now.",
+            "type": "thinking"
+          },
+          {
+            "id": "chatcmpl-tool-94001f857455cfbd",
+            "input": {
+              "paths": [],
+              "reason": "AA_MATRIX_TOOL_731 — ran `printf AA_MATRIX_TOOL_731` exactly once via exec_command; its output was \"AA_MATRIX_TOOL_731\". No files were created or modified, so paths is empty."
+            },
+            "name": "finish",
+            "type": "tool_use"
+          }
+        ],
+        "id": "msg_mock_48c3fe16c5111716",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

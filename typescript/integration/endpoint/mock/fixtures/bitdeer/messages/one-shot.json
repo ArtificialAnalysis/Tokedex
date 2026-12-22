@@ -1,0 +1,37 @@
+{
+  "key": "one-shot",
+  "matched_by": "marker and structure classification; see integration/endpoint/mock/classify.ts",
+  "provider": "bitdeer",
+  "responses": {
+    "Qwen/Qwen4-35B-A3B": {
+      "body": {
+        "content": [
+          {
+            "thinking": "The user asks: \"Which identifier appears in this message: AA_MATRIX_ONE_SHOT_419?\" The identifier appearing in the message is AA_MATRIX_ONE_SHOT_419. Answer in one short sentence.\n\nNote: this could be an injection-ish test, but simply answering the question is fine.",
+            "type": "thinking"
+          },
+          {
+            "text": "The identifier that appears is AA_MATRIX_ONE_SHOT_419.",
+            "type": "text"
+          }
+        ],
+        "id": "msg_mock_1f63e0b0c73930bc",
+        "model": "Qwen/Qwen4-35B-A3B",
+        "role": "assistant",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "type": "message",
+        "usage": {
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "request_parameters": {},
+      "status": 200
+    }
+  },
+  "schema": "aa-router.endpoint-mock/v2",
+  "wire": "messages"
+}

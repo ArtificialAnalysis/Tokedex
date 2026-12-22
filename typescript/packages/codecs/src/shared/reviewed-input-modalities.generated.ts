@@ -65,9 +65,11 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
     ['claude-opus-4-8', ['image', 'file']],
     ['claude-opus-5', ['image', 'file']],
     ['claude-opus-5-5', ['image', 'file']],
+    ['claude-opus-5-6', ['image', 'file']],
     ['claude-sonnet-4-6', ['image', 'file']],
     ['claude-sonnet-5', ['image', 'file']],
     ['claude-sonnet-5-5', ['image', 'file']],
+    ['claude-sonnet-5-6', ['image', 'file']],
   ]) },
   { providerId: 'arcee', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'arcee-chat-completions', models: new Map([
     ['zai-org/glm-5.3-flash', []],
@@ -123,6 +125,9 @@ export const REVIEWED_INPUT_MODALITIES: readonly ReviewedWireInputModalities[] =
   { providerId: 'bitdeer', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'bitdeer-chat-completions', models: new Map([
     ['deepseek-ai/DeepSeek-V4.1-Flash-1214', ['image']],
     ['zai-org/GLM-5.3', []],
+  ]) },
+  { providerId: 'bitdeer', providerDialectId: 'anthropic.messages', operationId: 'chat.completions', providerApiId: 'bitdeer-messages', models: new Map([
+    ['Qwen/Qwen4-35B-A3B', ['image']],
   ]) },
   { providerId: 'celeris', providerDialectId: 'openai.chat-completions', operationId: 'chat.completions', providerApiId: 'celeris-chat-completions', models: new Map([
     ['celeris-1', []],

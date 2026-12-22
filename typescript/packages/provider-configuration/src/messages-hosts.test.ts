@@ -91,3 +91,11 @@ test('the Novita, Crusoe, Databricks, DeepInfra and Makora rows send each key to
     authProfileId: 'makora.bearer', continuationDomainId: 'alibaba.messages.conversation', reportsUnhonouredControls: true,
   });
 });
+
+test('the Bitdeer row sends its key, as a bearer, to the origin a probe reached', () => {
+  assert.deepEqual(messagesHost('bitdeer.messages'), {
+    implementationId: 'bitdeer.messages', providerId: 'bitdeer', providerApiId: 'bitdeer-messages', displayName: 'Bitdeer',
+    origin: 'https://api-inference.bitdeer.ai', providerTenantId: 'bitdeer-default', credential: 'BITDEER_API_KEY',
+    authProfileId: 'bitdeer.bearer', continuationDomainId: 'alibaba.messages.conversation', reportsUnhonouredControls: true,
+  });
+});
